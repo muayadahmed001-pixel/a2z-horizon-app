@@ -1028,7 +1028,7 @@ class LedgerPage extends StatelessWidget {
                     ]),
                   )),
               const Divider(height: 20),
-              const KV('القاعدة الذهبية', 'مدين = دائن ✅', vColor: A2Z.ok, bold: true),
+              const KV('توازن الحسابات', 'مدين = دائن ✓', vColor: A2Z.ok, bold: true),
             ]),
           );
         },

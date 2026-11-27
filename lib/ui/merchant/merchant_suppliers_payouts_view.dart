@@ -324,7 +324,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                             }),
                             const Divider(height: 12),
                             const Text(
-                              '✓ المعادلة الذهبية متوازنة (1101 = 2101 + 2105) — السداد مباشر بدون عمولات إضافية',
+                              '✓ السداد متوازن ومطابق — مباشر بدون عمولات إضافية',
                               style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF2E7D32)),
                             ),
                           ],

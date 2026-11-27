@@ -117,29 +117,6 @@ class _VpnRequiredScreen extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.75),
                   ),
                 ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1976D2).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFF64B5F6).withValues(alpha: 0.3)),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.info_outline_rounded, color: Color(0xFF90CAF9), size: 18),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'في النسخة النهائية يُفحص الاتصال تلقائياً بالتكامل مع شركات الاتصالات — هذه رسالة تأكيد تجريبية.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, height: 1.6, color: Color(0xFF90CAF9)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 28),
                 Row(
                   children: [

@@ -33,6 +33,9 @@ class AppState extends ChangeNotifier {
   bool vpnRequired = false;
   bool vpnAcknowledged = false;
 
+  // إصلاح زر الثيم: وضع ليلي حقيقي بحالة مركزية وحفظ دائم
+  bool isNight = false;
+
   String activePocketCurrency = 'YER';
   int activePocketIndex = 0;
 
@@ -198,6 +201,9 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString(ApiConfig.tokenKey);
 
+    // إصلاح زر الثيم: استرجاع الوضع الليلي المحفوظ قبل أي عرض
+    isNight = prefs.getBool('a2z_night_mode') ?? false;
+
     if (token != null && token.isNotEmpty) {
       try {
         final res = await ApiClient.instance.get(Endpoints.me);
@@ -232,6 +238,13 @@ class AppState extends ChangeNotifier {
       }
     }
     seeding = false;
+    notifyListeners();
+  }
+
+  /// إصلاح زر الثيم: تبديل حقيقي محفوظ — يطبق عبر themeMode في MaterialApp
+  void toggleTheme() {
+    isNight = !isNight;
+    SharedPreferences.getInstance().then((p) => p.setBool('a2z_night_mode', isNight));
     notifyListeners();
   }
 

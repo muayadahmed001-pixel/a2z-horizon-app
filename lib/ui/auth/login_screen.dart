@@ -1,6 +1,8 @@
 // ============================================================
-// A2Z HORIZON — شاشة الدخول والتسجيل والانضمام التجاري
-// (مطابقة 1:1 لـ auth-view.tsx في Next.js — الثيم الأزرق الملكي الفاخر)
+// A2Z HORIZON — شاشة الدخول والتسجيل (تصميم النشر الرسمي v15.2)
+// نظيفة ومباشرة: شعار التطبيق الحقيقي + بطاقة دخول واحدة
+// — حُذفت كل النصوص الداخلية غير المناسبة للنشر (معاينة الجيوب،
+//   معادلة القيود، فقرات التدقيق) — هذه ليست واجهة مستخدم نهائي.
 // ============================================================
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
@@ -172,136 +174,62 @@ class _LoginScreenState extends State<LoginScreen> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
+                constraints: const BoxConstraints(maxWidth: 440),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // ============ 1) شعار A2Z والرأس الأنيق (مطابقة auth-view.tsx) ============
+                    // ============ 1) الشعار الرسمي للتطبيق (أيقونة A2Z الحقيقية) ============
                     Center(
                       child: Container(
-                        width: 64,
-                        height: 64,
+                        width: 92,
+                        height: 92,
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.15),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.6),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: A2Z.gold.withValues(alpha: 0.9), width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              blurRadius: 22,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
                         ),
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.account_balance_rounded, size: 36, color: Colors.white),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(22),
+                          child: Image.asset(
+                            'assets/images/app_logo.png',
+                            width: 92,
+                            height: 92,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
                     const Text(
-                      'A2Z HORIZON',
+                      'A2Z Super App',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 22,
+                        fontSize: 24,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 2,
+                        letterSpacing: 1.2,
                         fontFamily: 'A2Z',
                       ),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'أموالك بأمان\nمن الألف إلى الياء',
+                      'محفظتك الآمنة — من الألف إلى الياء',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Color(0xFFBBDEFB),
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        height: 1.3,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'محفظة متعددة العملات، ذهب وفضة حقيقية، سوق تجاري، وعائلة عبر الحدود — أموالك محفوظة بالكامل ويمكن مراجعة كل عملية في أي وقت.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xFFE3F2FD),
-                        fontSize: 11.5,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 20),
 
-                    // ============ 2) بطاقة معاينة الجيوب الأربعة والقاعدة الذهبية (مطابقة auth-view.tsx) ============
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: const [
-                              Text('جيوبك الأربعة — لكل عملة جيب', style: TextStyle(color: Color(0xFFE3F2FD), fontSize: 10.5, fontWeight: FontWeight.w800)),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.lock_rounded, size: 12, color: Color(0xFFBBDEFB)),
-                                  SizedBox(width: 4),
-                                  Text('مقاصة فورية', style: TextStyle(color: Color(0xFFBBDEFB), fontSize: 10, fontWeight: FontWeight.w700)),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              _pocketMiniBox(code: 'YER', label: 'ريال'),
-                              const SizedBox(width: 6),
-                              _pocketMiniBox(code: 'SAR', label: 'ريال'),
-                              const SizedBox(width: 6),
-                              _pocketMiniBox(code: 'USD', label: 'دولار'),
-                              const SizedBox(width: 6),
-                              _pocketMiniBox(code: 'AU', label: 'ذهب'),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: const [
-                                Text('القاعدة الذهبية', style: TextStyle(color: Color(0xFFE3F2FD), fontSize: 10.5, fontWeight: FontWeight.w700)),
-                                Text('1101 = 2101+2105', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'A2Z'), textDirection: TextDirection.ltr),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // شريط الضمان الثلاثي
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.account_balance_rounded, size: 13, color: Color(0xFFBBDEFB)),
-                        SizedBox(width: 3),
-                        Text('أموالك محفوظة بالكامل', style: TextStyle(color: Color(0xFFBBDEFB), fontSize: 9.5, fontWeight: FontWeight.w600)),
-                        Padding(padding: EdgeInsets.symmetric(horizontal: 5), child: Text('•', style: TextStyle(color: Color(0xFF64B5F6)))),
-                        Icon(Icons.receipt_long_rounded, size: 13, color: Color(0xFFBBDEFB)),
-                        SizedBox(width: 3),
-                        Text('كل عملية موثقة', style: TextStyle(color: Color(0xFFBBDEFB), fontSize: 9.5, fontWeight: FontWeight.w600)),
-                        Padding(padding: EdgeInsets.symmetric(horizontal: 5), child: Text('•', style: TextStyle(color: Color(0xFF64B5F6)))),
-                        Icon(Icons.block_rounded, size: 13, color: Color(0xFFBBDEFB)),
-                        SizedBox(width: 3),
-                        Text('لا فوائد', style: TextStyle(color: Color(0xFFBBDEFB), fontSize: 9.5, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ============ 3) بطاقة الدخول / التسجيل البيضاء الفاخرة ============
+                    // ============ 2) بطاقة الدخول / التسجيل / التحقق ============
                     Container(
                       padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(
@@ -378,19 +306,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: const Text('← رجوع وتغيير الرقم', style: TextStyle(color: A2Z.ink3, fontWeight: FontWeight.w700, fontSize: 12)),
                             ),
                           ] else ...[
-                            // العنوان الفرعي حسب الوضع
-                            Text(
-                              _mode == 'login' ? 'مرحباً بعودتك' : 'أنشئ محفظتك',
-                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1)),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _mode == 'login' ? 'أمانتك محفوظة — سجّل دخولك للمتابعة' : 'دقيقة واحدة وتبدأ رحلتك المالية الكاملة',
-                              style: const TextStyle(fontSize: 12, color: A2Z.ink3),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // شريط التبديل بين الدخول وحساب جديد (Segments)
+                            // شريط التبديل بين الدخول وحساب جديد
                             Container(
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
@@ -426,7 +342,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                 controller: _nameCtrl,
                                 decoration: InputDecoration(
                                   labelText: 'الاسم الكامل',
-                                  hintText: 'مثال: زياد بن خالد ليث',
                                   prefixIcon: const Icon(Icons.person_outline, color: A2Z.primary),
                                   filled: true,
                                   fillColor: const Color(0xFFF8FAFC),
@@ -437,8 +352,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               DropdownButtonFormField<String>(
                                 initialValue: _country,
                                 decoration: InputDecoration(
-                                  labelText: 'دولة الإقامة (ثابتة)',
-                                  helperText: 'تُحدد عملات جيوبك وخزنة معادن دولتك',
+                                  labelText: 'دولة الإقامة',
                                   prefixIcon: const Icon(Icons.public, color: A2Z.primary),
                                   filled: true,
                                   fillColor: const Color(0xFFF8FAFC),
@@ -505,7 +419,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 18),
 
-                            // زر الدخول / التسجيل الأزرق الفاخر
+                            // زر الدخول / التسجيل
                             FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: const Color(0xFF0D47A1),
@@ -515,21 +429,14 @@ class _LoginScreenState extends State<LoginScreen> {
                               onPressed: _busy ? null : (_mode == 'login' ? _doLogin : _doRegister),
                               child: _busy
                                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                  : const Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          'دخول آمن',
-                                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                                        ),
-                                        SizedBox(width: 8),
-                                        Icon(Icons.arrow_forward_rounded, size: 20, color: Colors.white),
-                                      ],
+                                  : Text(
+                                      _mode == 'login' ? 'تسجيل الدخول' : 'إنشاء الحساب',
+                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                                     ),
                             ),
                             const SizedBox(height: 16),
 
-                            // فاصل "تملك منشأة تجارية؟"
+                            // فاصل + زر الانضمام التجاري
                             Row(
                               children: [
                                 const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
@@ -542,7 +449,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 12),
 
-                            // زر "انضم بنشاطك — سجّل منشأتك التجارية"
                             OutlinedButton(
                               onPressed: _openJoinFlowSheet,
                               style: OutlinedButton.styleFrom(
@@ -566,7 +472,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   const SizedBox(width: 10),
                                   const Text(
-                                    'انضم بنشاطك — سجّل منشأتك التجارية',
+                                    'سجّل منشأتك التجارية',
                                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontSize: 13),
                                   ),
                                 ],
@@ -600,79 +506,52 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
 
-                    // ملاحظة الأمان المطابقة لـ Next.js
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.security_rounded, size: 15, color: Color(0xFFBBDEFB)),
-                          SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'كل ريال في محفظتك مدعوم بنفس الريال في بنك حقيقي، وكل غرام ذهب محجوز في الخزنة — ميزان المراجعة = مجموع المحافظ = البنك، في كل ثانية.',
-                              textAlign: TextAlign.start,
-                              style: TextStyle(
-                                color: Color(0xFFBBDEFB),
-                                fontSize: 10.5,
-                                height: 1.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // ============ 4) شريط الحسابات التجريبية السريعة ============
-                    // إصلاح تدقيق A3: الحسابات وكلمات المرور التجريبية تظهر في وضع
-                    // التطوير فقط (kDebugMode) — إصدار المتجر لا يعرضها إطلاقاً
-                    if (kDebugMode)
+                    // ============ 3) الحسابات التجريبية — وضع التطوير فقط ============
+                    if (kDebugMode) ...[
+                      const SizedBox(height: 14),
                       Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                      ),
-                      child: Column(
-                        children: [
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.bolt_rounded, size: 18, color: Color(0xFF90CAF9)),
-                              SizedBox(width: 4),
-                              Text(
-                                'حسابات تجريبية — اضغط للدخول الفوري بنقرة واحدة:',
-                                style: TextStyle(color: Color(0xFFE3F2FD), fontSize: 11.5, fontWeight: FontWeight.w800),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: context.watch<AppState>().demoAccounts.map((acc) {
-                              return ActionChip(
-                                avatar: const Icon(Icons.person_rounded, size: 16, color: Color(0xFF1976D2)),
-                                label: Text(
-                                  '${acc['name']} (${Roles.labels[acc['role']] ?? acc['role']})',
-                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                        ),
+                        child: Column(
+                          children: [
+                            const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.bolt_rounded, size: 18, color: Color(0xFF90CAF9)),
+                                SizedBox(width: 4),
+                                Text(
+                                  'حسابات تجريبية — دخول فوري بنقرة:',
+                                  style: TextStyle(color: Color(0xFFE3F2FD), fontSize: 11.5, fontWeight: FontWeight.w800),
                                 ),
-                                backgroundColor: Colors.white,
-                                side: const BorderSide(color: Color(0xFFBBDEFB)),
-                                onPressed: () => _quickFillAndLogin(acc),
-                              );
-                            }).toList(),
-                          ),
-                        ],
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              alignment: WrapAlignment.center,
+                              children: context.watch<AppState>().demoAccounts.map((acc) {
+                                return ActionChip(
+                                  avatar: const Icon(Icons.person_rounded, size: 16, color: Color(0xFF1976D2)),
+                                  label: Text(
+                                    '${acc['name']} (${Roles.labels[acc['role']] ?? acc['role']})',
+                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+                                  ),
+                                  backgroundColor: Colors.white,
+                                  side: const BorderSide(color: Color(0xFFBBDEFB)),
+                                  onPressed: () => _quickFillAndLogin(acc),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
+                    ],
                   ],
                 ),
               ),
@@ -715,27 +594,4 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-
-  static Widget _pocketMiniBox({required String code, required String label}) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-        ),
-        alignment: Alignment.center,
-        child: Column(
-          children: [
-            Text(code, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, fontFamily: 'A2Z'), textDirection: TextDirection.ltr),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(color: Color(0xFFBBDEFB), fontSize: 9.5, fontWeight: FontWeight.w700)),
-          ],
-        ),
-      ),
-    );
-  }
 }
-
-

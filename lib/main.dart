@@ -29,6 +29,9 @@ class A2ZApp extends StatelessWidget {
             title: 'A2Z Horizon',
             debugShowCheckedModeBanner: false,
             theme: A2Z.theme(),
+            // إصلاح زر الثيم: الوضع الليلي الحقيقي — darkTheme + themeMode من الحالة المحفوظة
+            darkTheme: A2Z.darkTheme(),
+            themeMode: app.isNight ? ThemeMode.dark : ThemeMode.light,
             locale: const Locale('ar'),
             builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
             home: AnimatedSwitcher(

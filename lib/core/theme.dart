@@ -245,4 +245,180 @@ class A2Z {
       ),
     );
   }
+
+  // ============================================================
+  // الوضع الليلي الفاخر (إصلاح زر الثيم: ثيم داكن حقيقي بهوية A2Z)
+  // ليل ملكي: navy داكن + ذهبي + أزرق ملكي مضيء — نفس هوية شاشة الدخول
+  // ============================================================
+  static ThemeData darkTheme() {
+    const ColorScheme cs = ColorScheme(
+      brightness: Brightness.dark,
+      primary: Color(0xFF64B5F6),
+      onPrimary: Color(0xFF0A192F),
+      primaryContainer: Color(0xFF1E3A5F),
+      onPrimaryContainer: Color(0xFFD6E9FF),
+      secondary: Color(0xFF4DD0C4),
+      onSecondary: Color(0xFF0A192F),
+      secondaryContainer: Color(0xFF103B45),
+      onSecondaryContainer: Color(0xFFB2EBF2),
+      tertiary: Color(0xFFCE93D8),
+      onTertiary: Color(0xFF0A192F),
+      error: Color(0xFFEF9A9A),
+      onError: Color(0xFF3B0A0A),
+      errorContainer: Color(0xFF4A1A18),
+      onErrorContainer: Color(0xFFFDECEA),
+      surface: nightCard,
+      onSurface: Color(0xFFEAF1FB),
+      surfaceContainerHighest: nightCard2,
+      onSurfaceVariant: Color(0xFFB9C7DC),
+      outline: nightBorder,
+      outlineVariant: nightBorder,
+      shadow: Color(0x40000000),
+      inverseSurface: Color(0xFFEAF1FB),
+      onInverseSurface: Color(0xFF0A192F),
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      fontFamily: 'A2Z',
+      colorScheme: cs,
+      scaffoldBackgroundColor: nightBg,
+      appBarTheme: const AppBarThemeData(
+        centerTitle: true,
+        backgroundColor: nightBg,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: Color(0xFFEAF1FB),
+        elevation: 0,
+        scrolledUnderElevation: 0.8,
+        titleTextStyle: TextStyle(
+          fontSize: 16.5,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFFEAF1FB),
+        ),
+      ),
+      cardTheme: const CardThemeData(
+        elevation: 0,
+        color: nightCard,
+        surfaceTintColor: Colors.transparent,
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(rLg)),
+          side: BorderSide(color: nightBorder),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: nightCard,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: nightBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: nightBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF64B5F6), width: 2),
+        ),
+        labelStyle: const TextStyle(color: Color(0xFF8FA3C0), fontSize: 13.5),
+        hintStyle: const TextStyle(color: Color(0xFF6E82A0), fontSize: 13.5),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: nightCard2,
+        side: const BorderSide(color: nightBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        labelStyle: const TextStyle(fontSize: 12.5, color: Color(0xFFB9C7DC)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF0D2744),
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: const Color(0xFF1E3A5F),
+        elevation: 0,
+        height: 68,
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>(
+          (Set<WidgetState> states) {
+            if (states.contains(WidgetState.selected)) {
+              return const IconThemeData(color: Color(0xFF90CAF9), size: 24);
+            }
+            return const IconThemeData(color: Color(0xFF8FA3C0), size: 24);
+          },
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>(
+          (Set<WidgetState> states) {
+            if (states.contains(WidgetState.selected)) {
+              return const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF90CAF9));
+            }
+            return const TextStyle(
+                fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF8FA3C0));
+          },
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 50),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle:
+              const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          backgroundColor: const Color(0xFF1E88E5),
+          foregroundColor: Colors.white,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 50),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          side: const BorderSide(color: nightBorder),
+          foregroundColor: const Color(0xFFB9C7DC),
+          textStyle:
+              const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFF90CAF9),
+          textStyle:
+              const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: nightCard2,
+        contentTextStyle:
+            const TextStyle(color: Color(0xFFEAF1FB), fontSize: 13.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      dividerTheme: const DividerThemeData(color: nightBorder, thickness: 1),
+      listTileTheme: const ListTileThemeData(
+        iconColor: Color(0xFFB9C7DC),
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: nightCard,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        showDragHandle: true,
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: nightCard,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+        ),
+        titleTextStyle: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFFEAF1FB)),
+        contentTextStyle: TextStyle(
+            fontSize: 14, color: Color(0xFFB9C7DC), height: 1.5),
+      ),
+    );
+  }
 }

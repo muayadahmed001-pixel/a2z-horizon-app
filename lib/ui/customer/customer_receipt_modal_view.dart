@@ -198,7 +198,7 @@ class FinancialReceiptModal extends StatelessWidget {
                         ),
                         SizedBox(height: 1),
                         Text(
-                          'معادلة الأمانة مطابقة: 1101 = 2101 + ... + 2105',
+                          'تمت مطابقة القيد المزدوج بنجاح ✓',
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 10,

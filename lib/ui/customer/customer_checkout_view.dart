@@ -811,7 +811,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             children: [
                               Icon(Icons.balance, color: A2Z.navyDark, size: 18),
                               SizedBox(width: 8),
-                              Text('ملخص القيد المزدوج (1101 = 2101)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.navyDark)),
+                              Text('ملخص العملية المحاسبية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.navyDark)),
                             ],
                           ),
                           const SizedBox(height: 10),

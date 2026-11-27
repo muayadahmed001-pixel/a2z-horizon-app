@@ -722,17 +722,16 @@ class _MerchantHomeState extends State<_MerchantHome> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // أيقونات اليسار: الوضع الليلي واللغة
+                        // أيقونات اليسار: تبديل البوابة + الوضع الليلي (حقيقي) واللغة
                         Row(
                           children: [
-                            _buildAppBarCircleBtn(
-                              icon: Icons.nightlight_round,
-                              onTap: () => toast(context, 'الوضع الليلي مفعّل بالثيم الفاخر 🌙'),
-                            ),
+                            // إصلاح طلب المستخدم: زر واضح للتنقل بين لوحة العمل والمحفظة
+                            const PortalSwitchPill(),
                             const SizedBox(width: 12),
+                            // إصلاح زر الثيم: تبديل حقيقي محفوظ بدل الرسالة الشكلية
                             _buildAppBarCircleBtn(
-                              icon: Icons.language_rounded,
-                              onTap: () => toast(context, 'اللغة الحالية: العربية (اليمن) 🇾🇪'),
+                              icon: app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round,
+                              onTap: app.toggleTheme,
                             ),
                           ],
                         ),

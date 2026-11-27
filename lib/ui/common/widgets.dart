@@ -4,9 +4,11 @@
 // ============================================================
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../state/app_state.dart';
 import 'deluxe_feedback.dart';
 
 export 'deluxe_feedback.dart';
@@ -351,9 +353,21 @@ class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    // إصلاح موحد: زر تبديل البوابات الواضح + زر الثيم الحقيقي في كل الشاشات
+    // التي تستخدم A2ZAppBar (POS/السائق/الإدارة/التاجر/الصفحات الفرعية)
+    final defaultActions = <Widget>[
+      const PortalSwitchPill(),
+      IconButton(
+        icon: Icon(app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round),
+        tooltip: app.isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
+        onPressed: app.toggleTheme,
+      ),
+      if (actions != null) ...actions!,
+    ];
     return AppBar(
       title: Text(title),
-      actions: actions,
+      actions: defaultActions,
     );
   }
 
@@ -444,8 +458,177 @@ String orderStatusTone(String status) {
 }
 
 // ============================================================
+// زر تبديل البوابة الواضح — إصلاح طلب المستخدم:
+// عند تسجيل دخول تاجر/كاشير/كابتن يظهر زر بارز دائم في الرأس
+// يفتح قائمة بواباته للانتقال الفوري بين لوحة العمل والمحفظة الشخصية
+// (بدل البحث في قوائم "المزيد" المدفونة)
+// ============================================================
+class A2ZPortals {
+  A2ZPortals._();
+
+  static const Map<String, Map<String, dynamic>> meta = {
+    'client': {'title': 'محفظتي', 'short': 'المحفظة', 'icon': Icons.account_balance_wallet_rounded, 'sub': 'الرصيد، الذهب، التحويل، الفواتير'},
+    'merchant': {'title': 'لوحة التاجر', 'short': 'التاجر', 'icon': Icons.storefront_rounded, 'sub': 'الطلبات، المنتجات، الموردين'},
+    'pos': {'title': 'نقطة البيع', 'short': 'نقطة البيع', 'icon': Icons.point_of_sale_rounded, 'sub': 'المبيعات السريعة والباركود'},
+    'driver': {'title': 'بوابة الكابتن', 'short': 'الكابتن', 'icon': Icons.two_wheeler_rounded, 'sub': 'توصيل الطلبات وتأكيد التسليم'},
+    'admin': {'title': 'لوحة الإدارة', 'short': 'الإدارة', 'icon': Icons.admin_panel_settings_rounded, 'sub': 'المطابقة والرقابة والامتثال'},
+  };
+}
+
+class PortalSwitchPill extends StatelessWidget {
+  const PortalSwitchPill({super.key});
+
+  void _openPortalSheet(BuildContext context, AppState app) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: app.isNight ? A2Z.nightCard : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: const BoxDecoration(
+                        gradient: A2Z.goldGradient,
+                        borderRadius: BorderRadius.all(Radius.circular(10)),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.swap_horiz_rounded, size: 19, color: A2Z.navyDark),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'بواباتك — اختر لوحة العمل',
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ...app.availablePortals.map((p) {
+                  final meta = A2ZPortals.meta[p] ?? {'title': p, 'icon': Icons.apps_rounded, 'sub': ''};
+                  final isCurrent = app.activePortal == p;
+                  final IconData icon = meta['icon'] as IconData? ?? Icons.apps_rounded;
+                  final String title = meta['title'] as String? ?? p;
+                  final String sub = meta['sub'] as String? ?? '';
+                  final bool dark = app.isNight;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: isCurrent
+                          ? A2Z.primary.withValues(alpha: dark ? 0.30 : 0.12)
+                          : (dark ? A2Z.nightCard2 : A2Z.royalSoft),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isCurrent ? A2Z.primary : (dark ? A2Z.nightBorder : A2Z.line),
+                        width: isCurrent ? 1.6 : 1,
+                      ),
+                    ),
+                    child: ListTile(
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        if (!isCurrent) app.setPortal(p);
+                      },
+                      leading: Icon(icon, color: isCurrent ? A2Z.primary : (dark ? const Color(0xFF90CAF9) : A2Z.gradB)),
+                      title: Text(
+                        title + (isCurrent ? ' — الحالية' : ''),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13.5,
+                          color: dark ? const Color(0xFFEAF1FB) : A2Z.ink,
+                        ),
+                      ),
+                      subtitle: sub.isEmpty
+                          ? null
+                          : Text(
+                              sub,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: dark ? const Color(0xFF8FA3C0) : A2Z.ink3,
+                              ),
+                            ),
+                      trailing: isCurrent
+                          ? const Icon(Icons.check_circle_rounded, color: A2Z.ok)
+                          : const Icon(Icons.arrow_forward_ios, size: 14),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    // بوابة واحدة فقط → الزر مخفي (لا عناصر شكلية)
+    if (app.availablePortals.length <= 1) return const SizedBox.shrink();
+    final others = app.availablePortals.where((p) => p != app.activePortal).toList();
+    if (others.isEmpty) return const SizedBox.shrink();
+    final next = others.first;
+    final meta = A2ZPortals.meta[next] ?? {'title': next};
+    // التسمية القصيرة تضمن ظهور الزر كاملاً في كل الرؤوس دون قصّ
+    final String nextTitle =
+        (meta['short'] as String?) ?? (meta['title'] as String? ?? next);
+
+    return GestureDetector(
+      onTap: () => _openPortalSheet(context, app),
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          gradient: A2Z.goldGradient,
+          borderRadius: BorderRadius.circular(A2Z.rMd),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: A2Z.gold.withValues(alpha: 0.35),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.swap_horiz_rounded, size: 17, color: A2Z.navyDark),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                nextTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: A2Z.navyDark,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
 // الرأس الفاخر الذهبي (Next.js Header)
-// [إشعارات + قائمة ☰] | شعار A2Z الذهبي | [اللغة AR + الثيم ☀️/🌙]
+// [إشعارات + قائمة ☰] | شعار A2Z الذهبي | [تبديل البوابة + الثيم ☀️/🌙]
 // ============================================================
 class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onMenu;
@@ -453,8 +636,6 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
   final int unreadCount;
   final VoidCallback? onThemeToggle;
   final bool isNight;
-  final String lang;
-  final VoidCallback? onLangTap;
 
   const A2ZHeader({
     super.key,
@@ -463,8 +644,6 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
     this.unreadCount = 0,
     this.onThemeToggle,
     this.isNight = false,
-    this.lang = 'AR',
-    this.onLangTap,
   });
 
   @override
@@ -569,64 +748,37 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                 ],
               ),
 
-              // المنتصف: شعار A2Z الأزرق الملكي المتدرج
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [Colors.white, Color(0xFFE3F2FD), Color(0xFF90CAF9)],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ).createShader(bounds),
-                child: const Text(
-                  'A2Z',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 27,
-                    fontWeight: FontWeight.w900,
-                    fontStyle: FontStyle.italic,
-                    letterSpacing: 3,
-                    fontFamily: 'A2Z',
+              // المنتصف: شعار A2Z — Expanded يمنع تجاوز الصف على الشاشات الضيقة
+              // (السبب الجذري لاختفاء زر البوابات سابقاً: صف غير مرن يتجاوز عرض الشاشة)
+              Expanded(
+                child: Center(
+                  child: ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [Colors.white, Color(0xFFE3F2FD), Color(0xFF90CAF9)],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ).createShader(bounds),
+                    child: const Text(
+                      'A2Z',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w900,
+                        fontStyle: FontStyle.italic,
+                        letterSpacing: 3,
+                        fontFamily: 'A2Z',
+                      ),
+                    ),
                   ),
                 ),
               ),
 
-              // يسار في RTL: اللغة + تبديل الثيم
+              // يسار في RTL: زر تبديل البوابات + الثيم
+              // (حُذف زر اللغة الوهمي — كان يضغط الصف ويسبب قصّ زر البوابات)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  GestureDetector(
-                    onTap: onLangTap ?? () => _showLangDialog(context),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.12),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.language_rounded, size: 13, color: Color(0xFF1565C0)),
-                          const SizedBox(width: 4),
-                          Text(
-                            lang,
-                            style: const TextStyle(
-                              color: Color(0xFF1565C0),
-                              fontWeight: FontWeight.w900,
-                              fontSize: 11,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: Color(0xFF1565C0)),
-                        ],
-                      ),
-                    ),
-                  ),
+                  const PortalSwitchPill(),
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: onThemeToggle,
@@ -653,32 +805,6 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showLangDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('لغات المنصة', textAlign: TextAlign.center),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.language_rounded, color: Color(0xFF1976D2), size: 24),
-              title: const Text('العربية', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: const Icon(Icons.check, color: A2Z.ok),
-              onTap: () => Navigator.pop(ctx),
-            ),
-            ListTile(
-              leading: const Icon(Icons.translate_rounded, color: Color(0xFF1976D2), size: 24),
-              title: const Text('English'),
-              subtitle: const Text('قيد الإعداد', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
-              onTap: () => Navigator.pop(ctx),
-            ),
-          ],
         ),
       ),
     );

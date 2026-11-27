@@ -41,6 +41,21 @@ class AdminOverviewView extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
+              // ============ 0) شريط واضح: تبديل البوابات + الوضع الليلي ============
+              // إصلاح طلب المستخدم: زر بارز دائم للتنقل بين لوحة الإدارة والمحفظة
+              Row(
+                children: [
+                  const PortalSwitchPill(),
+                  const Spacer(),
+                  IconButton(
+                    icon: Icon(app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round),
+                    tooltip: app.isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
+                    onPressed: app.toggleTheme,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+
               // ============ 1) هيرو مركز القيادة ============
               _buildHeroCard(context, data),
               const SizedBox(height: 16),

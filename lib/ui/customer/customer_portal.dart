@@ -32,7 +32,6 @@ class CustomerPortal extends StatefulWidget {
 class _CustomerPortalState extends State<CustomerPortal> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentTab = 0; // 0 = الرئيسية, 1 = السوق, 2 = الأنشطة
-  bool _isNightTheme = false;
 
   @override
   Widget build(BuildContext context) {
@@ -63,8 +62,9 @@ class _CustomerPortalState extends State<CustomerPortal> {
           app.bump();
         },
         onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-        isNight: _isNightTheme,
-        onThemeToggle: () => setState(() => _isNightTheme = !_isNightTheme),
+        // إصلاح زر الثيم: الحالة المركزية المحفوظة بدل الحالة المحلية الوهمية
+        isNight: app.isNight,
+        onThemeToggle: app.toggleTheme,
       ),
       drawer: A2ZSideDrawer(
         userName: me.name,
