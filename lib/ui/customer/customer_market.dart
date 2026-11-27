@@ -134,6 +134,7 @@ class _MarketScreenState extends State<MarketScreen> {
     }
     try {
       await app.orders.addToCart(app.me!.id, p.id, 1);
+      if (!mounted) return; // إصلاح تدقيق A11: حماية بعد فجوة async قبل استخدام context/setState
       setState(() => _addedFlashId = p.id);
       A2ZToast.success(context, 'أُضيف «${p.name}» إلى السلة بنجاح ✓');
       app.bump();

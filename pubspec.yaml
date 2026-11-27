@@ -19,7 +19,6 @@ dependencies:
   intl: ^0.20.0
   cupertino_icons: ^1.0.8
   sqflite_common_ffi_web: ^1.0.2
-  font_awesome_flutter: ^11.0.0
 
 dev_dependencies:
   flutter_test:

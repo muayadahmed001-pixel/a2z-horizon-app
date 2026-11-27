@@ -140,7 +140,6 @@ class Engine {
 
       await d.update('users', {
         'password': hashPassword(newPassword),
-        'updatedAt': DateTime.now().toIso8601String(),
       }, where: 'id = ?', whereArgs: [userId]);
 
       return OpResult(true, 'تم تغيير كلمة المرور بنجاح ✓');

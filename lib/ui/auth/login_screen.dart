@@ -2,6 +2,7 @@
 // A2Z HORIZON — شاشة الدخول والتسجيل والانضمام التجاري
 // (مطابقة 1:1 لـ auth-view.tsx في Next.js — الثيم الأزرق الملكي الفاخر)
 // ============================================================
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
@@ -626,8 +627,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // ============ 4) شريط الحسابات التجريبية السريعة (دخول فوري بنقرة واحدة) ============
-                    Container(
+                    // ============ 4) شريط الحسابات التجريبية السريعة ============
+                    // إصلاح تدقيق A3: الحسابات وكلمات المرور التجريبية تظهر في وضع
+                    // التطوير فقط (kDebugMode) — إصدار المتجر لا يعرضها إطلاقاً
+                    if (kDebugMode)
+                      Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.12),

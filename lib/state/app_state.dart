@@ -48,7 +48,27 @@ class AppState extends ChangeNotifier {
   AppState()
       : eng = Engine(Db.instance),
         orders = OrderEngine(Engine(Db.instance)),
-        repo = Repo(Db.instance);
+        repo = Repo(Db.instance) {
+    // إصلاح تدقيق A2: ربط معالج 401 — انتهاء الجلسة على الخادم يفرغ الحالة المحلية فوراً
+    ApiClient.configure(onUnauthorized: _handleUnauthorized);
+  }
+
+  /// معالجة 401 من الخادم: تفريغ الجلسة بدون استدعاء الخادم (تجنّب حلقة 401).
+  /// حارس me == null يمنع التدخل أثناء فشل تسجيل دخول جديد (الخادم يرجع 401 عند كلمة مرور خاطئة).
+  void _handleUnauthorized() {
+    if (me == null) return;
+    me = null;
+    userPockets = [];
+    userWallet = null;
+    activePortal = 'client';
+    availablePortals = ['client'];
+    vpnAcknowledged = false;
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.remove(ApiConfig.tokenKey);
+      prefs.remove(ApiConfig.sessionUserIdKey);
+    });
+    notifyListeners();
+  }
 
   /// تحويل بيانات المستخدم القادمة من الـ API إلى نموذج User
   User _parseUser(Map<String, dynamic> m) {
@@ -372,16 +392,7 @@ class AppState extends ChangeNotifier {
     try {
       await ApiClient.instance.post(Endpoints.logout);
     } catch (_) {}
-    me = null;
-    userPockets = [];
-    userWallet = null;
-    activePortal = 'client';
-    availablePortals = ['client'];
-    vpnAcknowledged = false;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(ApiConfig.tokenKey);
-    await prefs.remove(ApiConfig.sessionUserIdKey);
-    notifyListeners();
+    _handleUnauthorized();
   }
 
   void setPortal(String p) {

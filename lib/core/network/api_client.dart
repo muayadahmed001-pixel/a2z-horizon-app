@@ -11,6 +11,15 @@ class ApiClient {
   static ApiClient? _instance;
   static ApiClient get instance => _instance ??= ApiClient();
 
+  /// تهيئة العميل الوحيد بخيارات مخصصة قبل أول استخدام.
+  /// إصلاح تدقيق A2: ربط معالج 401 — يجب استدعاؤها قبل أي طلب شبكي
+  /// (تُستدعى من مُنشئ AppState قبل bootstrap).
+  static void configure({void Function()? onUnauthorized}) {
+    if (_instance == null) {
+      _instance = ApiClient(onUnauthorized: onUnauthorized);
+    }
+  }
+
   ApiClient({
     String? baseUrl,
     void Function()? onUnauthorized,
