@@ -1,0 +1,1012 @@
+// ============================================================
+// A2Z HORIZON — الحدود التشغيلية والعقوبات والأسعار وقاطع الدائرة (Screen 18)
+// مطابقة كاملة 1:1 مع Next.js (LimitsAdmin + SanctionsAdmin + RatesAdmin + HaltsAdmin)
+// 1) الحدود وسقوف العمليات بالمكافئ الدولاري وفحص المعاملة
+// 2) قائمة العقوبات وحظر العمليات مع التدقيق
+// 3) أسعار الصرف والمعادن بالحساب التبادلي الحي
+// 4) سجل التوقف وقاطع الدائرة وإعادة تشغيل النظام
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+class AdminControlsView extends StatefulWidget {
+  final VoidCallback? onBack;
+  const AdminControlsView({super.key, this.onBack});
+
+  @override
+  State<AdminControlsView> createState() => _AdminControlsViewState();
+}
+
+class _AdminControlsViewState extends State<AdminControlsView> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 4, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الضوابط والرقابة التشغيلية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        leading: widget.onBack != null
+            ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: widget.onBack)
+            : null,
+        bottom: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
+          indicatorWeight: 3,
+          tabs: const [
+            Tab(text: 'الحدود التشغيلية 🎚️'),
+            Tab(text: 'قائمة العقوبات 🚫'),
+            Tab(text: 'أسعار الصرف والمعادن 💱'),
+            Tab(text: 'قاطع الدائرة والتوقف 🛑'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: const [
+          _LimitsTab(),
+          _SanctionsTab(),
+          _RatesTab(),
+          _HaltsTab(),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// التبويب 1: الحدود التشغيلية (LimitsAdmin)
+// ============================================================
+class _LimitsTab extends StatefulWidget {
+  const _LimitsTab();
+
+  @override
+  State<_LimitsTab> createState() => _LimitsTabState();
+}
+
+class _LimitsTabState extends State<_LimitsTab> {
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return RefreshIndicator(
+      onRefresh: () async => app.bump(),
+      child: FutureBuilder<List<dynamic>>(
+        future: Future.wait([
+          app.repo.limitRules(),
+          app.repo.providerReconcileStats(),
+          app.repo.idempotencyStats(),
+        ]),
+        builder: (context, snap) {
+          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب الحدود التشغيلية…');
+          final rules = snap.data![0] as List<LimitRule>;
+          final recon = snap.data![1] as Map<String, Object?>;
+          final idem = snap.data![2] as Map<String, int>;
+
+          final activeCount = rules.where((r) => r.active).length;
+          final matchedCount = (recon['confirmedIntentsCount'] as int?) ?? 0;
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // لافتة
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: const [
+                    Text('🎚️', style: TextStyle(fontSize: 26)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('الحدود التشغيلية — سقوف العمليات المالية', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          SizedBox(height: 2),
+                          Text(
+                            'سقوف يومية وشهرية بالمكافئ الدولاري — تُفحص داخل معاملة القيد نفسها لمنع التجاوز بالتزامن',
+                            style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // MiniStats
+              Row(
+                children: [
+                  _statTile('قواعد نشطة', '$activeCount / ${rules.length}', '🎚️', const Color(0xFF1976D2)),
+                  const SizedBox(width: 8),
+                  _statTile('تسوية المزود', 'مطابقة ($matchedCount نية)', '🔗', A2Z.ok),
+                  const SizedBox(width: 8),
+                  _statTile('Idempotency', '${idem["completed"]} ناجح', '🔑', Colors.deepPurple),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // قائمة القواعد
+              ...rules.map((r) {
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: r.active ? const Color(0xFFBBDEFB) : const Color(0xFFE2E8F0)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                r.operationLabel,
+                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: r.active ? const Color(0xFFD1FAE5) : const Color(0xFFFFE4E6),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                r.active ? 'مفعّلة' : 'معطلة',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: r.active ? const Color(0xFF065F46) : const Color(0xFF9F1239),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Text(
+                              'الدورة: ${r.period == "DAILY" ? "يومي" : r.period == "MONTHLY" ? "شهري" : "لكل عملية"}',
+                              style: TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w700),
+                            ),
+                            if (r.kycStatus != null) ...[
+                              Text(' • التوثيق: ${r.kycStatus == "VERIFIED" ? "موثّق" : "غير موثّق"}', style: TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w700)),
+                            ],
+                            if (r.subjectType != null) ...[
+                              Text(' • الكيان: ${r.subjectType == "MERCHANT" ? "تاجر" : "عميل"}', style: const TextStyle(fontSize: 11, color: Color(0xFF7C3AED), fontWeight: FontWeight.w800)),
+                            ],
+                          ],
+                        ),
+                        const Divider(height: 18),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('السقف الأعلى المسموح:', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
+                                Text('${r.maxAmountUsd.toInt()}\$ أمريكي', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
+                              ],
+                            ),
+                            if (r.minAmountUsd > 0)
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  const Text('الحد الأدنى للعملية:', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
+                                  Text('${r.minAmountUsd.toInt()}\$ (One Cash)', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFFB45309))),
+                                ],
+                              ),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF1F5F9),
+                                foregroundColor: const Color(0xFF0D47A1),
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              ),
+                              onPressed: () => _showEditLimitModal(context, r),
+                              icon: const Icon(Icons.edit, size: 14),
+                              label: const Text('تعديل الحد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showEditLimitModal(BuildContext context, LimitRule r) {
+    final app = context.read<AppState>();
+    final maxCtrl = TextEditingController(text: r.maxAmountUsd.toStringAsFixed(0));
+    final minCtrl = TextEditingController(text: r.minAmountUsd.toStringAsFixed(0));
+    bool active = r.active;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          return Container(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+                ),
+                const SizedBox(height: 16),
+                Text('تعديل حد «${r.operationLabel}»', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                const SizedBox(height: 2),
+                Text('الدورة: ${r.period} • الحساب بالمكافئ الدولاري الموحد', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                const SizedBox(height: 16),
+
+                TextField(
+                  controller: maxCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'السقف الأعلى بالمكافئ الدولاري (US\$)',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                ),
+                const SizedBox(height: 12),
+
+                TextField(
+                  controller: minCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'الحد الأدنى للعملية الواحدة (US\$) — نمط One Cash',
+                    helperText: '0 = بلا حد أدنى — يمنع تفتيت المبالغ الصغيرة',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('القاعدة مفعّلة — تفحص كل عملية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                  subtitle: const Text('عند التعطيل لن يتم اعتراض العمليات بهذا السقف', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  value: active,
+                  activeThumbColor: A2Z.ok,
+                  onChanged: (v) => setSheetState(() => active = v),
+                ),
+                const SizedBox(height: 16),
+
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1976D2),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () async {
+                    final maxVal = double.tryParse(maxCtrl.text.trim()) ?? r.maxAmountUsd;
+                    final minVal = double.tryParse(minCtrl.text.trim()) ?? r.minAmountUsd;
+                    Navigator.pop(ctx);
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      final res = await app.repo.updateLimitRule(
+                        id: r.id,
+                        maxAmountUsd: maxVal,
+                        minAmountUsd: minVal,
+                        active: active,
+                        adminId: app.me?.id ?? 1,
+                      );
+                      messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                      app.bump();
+                    } catch (e) {
+                      messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                    }
+                  },
+                  child: const Text('حفظ الحد التشغيلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _statTile(String label, String value, String icon, Color col) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0))),
+        child: Column(
+          children: [
+            Text(icon, style: const TextStyle(fontSize: 20)),
+            const SizedBox(height: 4),
+            Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: col), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(label, style: TextStyle(fontSize: 9.5, color: A2Z.ink3, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// التبويب 2: قائمة العقوبات (SanctionsAdmin)
+// ============================================================
+class _SanctionsTab extends StatefulWidget {
+  const _SanctionsTab();
+
+  @override
+  State<_SanctionsTab> createState() => _SanctionsTabState();
+}
+
+class _SanctionsTabState extends State<_SanctionsTab> {
+  final _nameCtrl = TextEditingController();
+  final _reasonCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return RefreshIndicator(
+      onRefresh: () async => app.bump(),
+      child: FutureBuilder<List<Sanction>>(
+        future: app.repo.sanctions(),
+        builder: (context, snap) {
+          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب قائمة العقوبات…');
+          final list = snap.data ?? [];
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // لافتة
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF991B1B), Color(0xFFDC2626)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: const [
+                    Text('🚫', style: TextStyle(fontSize: 26)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('قائمة العقوبات والحظر المالي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          SizedBox(height: 2),
+                          Text(
+                            'كل اسم هنا يُحظر فوراً من أي عملية إيداع أو تحويل أو سحب — تُفحص القائمة قبل كل عملية',
+                            style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // نموذج إضافة اسم للعقوبات
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFFECDD3))),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('إدراج شخص في قائمة العقوبات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _nameCtrl,
+                        decoration: const InputDecoration(labelText: 'الاسم الكامل (كما في الهوية)', border: OutlineInputBorder(), isDense: true),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _reasonCtrl,
+                        decoration: const InputDecoration(labelText: 'سبب الإدراج (مثال: قرار هيئة الرقابة)', border: OutlineInputBorder(), isDense: true),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: A2Z.destructive,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () => _confirmAdd(context),
+                        icon: const Icon(Icons.block, size: 16),
+                        label: const Text('إدراج في القائمة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // قائمة المعاقبين
+              const SectionHead(icon: '📋', title: 'الأسماء المحظورة حالياً', sub: 'تُفحص الأسماء والأرقام تلقائياً عند تنفيذ القيود'),
+              if (list.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          const Text('🛡️', style: TextStyle(fontSize: 32)),
+                          const SizedBox(height: 8),
+                          const Text('القائمة نظيفة — لا أسماء محظورة حالياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                          const SizedBox(height: 2),
+                          Text('كل عمليات المنصة تخضع للفحص التلقائي قبل التنفيذ', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                ...list.map((s) {
+                  return Card(
+                    margin: const EdgeInsets.only(top: 8),
+                    color: const Color(0xFFFFF1F2),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFFECDD3))),
+                    child: ListTile(
+                      leading: const CircleAvatar(backgroundColor: Color(0xFFFFE4E6), child: Text('🚫', style: TextStyle(fontSize: 16))),
+                      title: Text(s.fullName.isNotEmpty ? s.fullName : s.phone, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                      subtitle: Text('${s.country} • السبب: ${s.reason}', style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
+                      trailing: TextButton(
+                        style: TextButton.styleFrom(foregroundColor: A2Z.destructive),
+                        onPressed: () => _confirmRemove(context, s),
+                        child: const Text('إزالة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _confirmAdd(BuildContext context) {
+    final name = _nameCtrl.text.trim();
+    final reason = _reasonCtrl.text.trim();
+    if (name.isEmpty) return;
+
+    final app = context.read<AppState>();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأكيد إدراج الاسم بالعقوبات'),
+        content: Text('سيتم حظر «$name» من كل عمليات المنصة فوراً وتدوين العملية بسجل التدقيق.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructive, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                final res = await app.repo.addSanction(
+                  fullName: name,
+                  reason: reason.isNotEmpty ? reason : 'قرار عقوبات رقابي',
+                  adminId: app.me?.id ?? 1,
+                );
+                _nameCtrl.clear();
+                _reasonCtrl.clear();
+                messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                app.bump();
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+              }
+            },
+            child: const Text('إدراج نهائي'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmRemove(BuildContext context, Sanction s) {
+    final app = context.read<AppState>();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إزالة من قائمة العقوبات'),
+        content: Text('هل تريد إزالة «${s.fullName.isNotEmpty ? s.fullName : s.phone}» من قائمة العقوبات واستعادة نشاطه؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: A2Z.ok, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                final res = await app.repo.removeSanction(s.id, app.me?.id ?? 1);
+                messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                app.bump();
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+              }
+            },
+            child: const Text('إزالة واستعادة الحساب'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// التبويب 3: أسعار الصرف والمعادن (RatesAdmin)
+// ============================================================
+class _RatesTab extends StatefulWidget {
+  const _RatesTab();
+
+  @override
+  State<_RatesTab> createState() => _RatesTabState();
+}
+
+class _RatesTabState extends State<_RatesTab> {
+  String _fxFrom = 'USD';
+  String _fxTo = 'YER';
+  final _fxRateCtrl = TextEditingController(text: '530');
+
+  String _metalType = 'GOLD';
+  String _metalCur = 'YER';
+  final _metalPriceCtrl = TextEditingController(text: '62000');
+
+  @override
+  void dispose() {
+    _fxRateCtrl.dispose();
+    _metalPriceCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return RefreshIndicator(
+      onRefresh: () async => app.bump(),
+      child: FutureBuilder<List<dynamic>>(
+        future: Future.wait([
+          app.repo.allFxRates(),
+          app.repo.allMetalPrices(),
+        ]),
+        builder: (context, snap) {
+          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب الأسعار…');
+          final rates = snap.data![0] as List<RateRow>;
+          final metals = snap.data![1] as List<MetalPriceRow>;
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // كارت تحديث أسعار الصرف
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFBBDEFB))),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: const [
+                          Text('💱', style: TextStyle(fontSize: 20)),
+                          SizedBox(width: 8),
+                          Text('تحديث أسعار الصرف (FX)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('يُحدَّث بالاتجاهين — السعر العكسي يُحسب تلقائياً بدقة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _fxFrom,
+                              decoration: const InputDecoration(labelText: 'من عملة', border: OutlineInputBorder(), isDense: true),
+                              items: const [
+                                DropdownMenuItem(value: 'USD', child: Text('USD')),
+                                DropdownMenuItem(value: 'YER', child: Text('YER')),
+                                DropdownMenuItem(value: 'SAR', child: Text('SAR')),
+                              ],
+                              onChanged: (v) => setState(() => _fxFrom = v!),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _fxTo,
+                              decoration: const InputDecoration(labelText: 'إلى عملة', border: OutlineInputBorder(), isDense: true),
+                              items: const [
+                                DropdownMenuItem(value: 'YER', child: Text('YER')),
+                                DropdownMenuItem(value: 'USD', child: Text('USD')),
+                                DropdownMenuItem(value: 'SAR', child: Text('SAR')),
+                              ],
+                              onChanged: (v) => setState(() => _fxTo = v!),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _fxRateCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(labelText: 'سعر الصرف المعتمد', border: OutlineInputBorder(), isDense: true),
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1976D2), foregroundColor: Colors.white),
+                        onPressed: () async {
+                          final rVal = double.tryParse(_fxRateCtrl.text.trim()) ?? 0;
+                          if (rVal <= 0) return;
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            final res = await app.repo.updateFxRate(
+                              from: _fxFrom,
+                              to: _fxTo,
+                              rate: rVal,
+                              adminId: app.me?.id ?? 1,
+                            );
+                            messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                            app.bump();
+                          } catch (e) {
+                            messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                          }
+                        },
+                        child: const Text('تحديث سعر الصرف وحساب العكسي', style: TextStyle(fontWeight: FontWeight.w900)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // كارت تحديث أسعار المعادن
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFFDE68A))),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: const [
+                          Text('🪙', style: TextStyle(fontSize: 20)),
+                          SizedBox(width: 8),
+                          Text('تحديث سعر غرام المعدن الرسمي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('سعر شراء وبيع الذهب والفضة لجميع محافظ المنصة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _metalType,
+                              decoration: const InputDecoration(labelText: 'المعدن', border: OutlineInputBorder(), isDense: true),
+                              items: const [
+                                DropdownMenuItem(value: 'GOLD', child: Text('ذهب عيار 24')),
+                                DropdownMenuItem(value: 'SILVER', child: Text('فضة نقية')),
+                              ],
+                              onChanged: (v) => setState(() => _metalType = v!),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _metalCur,
+                              decoration: const InputDecoration(labelText: 'العملة', border: OutlineInputBorder(), isDense: true),
+                              items: const [
+                                DropdownMenuItem(value: 'YER', child: Text('YER')),
+                                DropdownMenuItem(value: 'SAR', child: Text('SAR')),
+                                DropdownMenuItem(value: 'USD', child: Text('USD')),
+                              ],
+                              onChanged: (v) => setState(() => _metalCur = v!),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _metalPriceCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(labelText: 'السعر للغرام الواحد', border: OutlineInputBorder(), isDense: true),
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB45309), foregroundColor: Colors.white),
+                        onPressed: () async {
+                          final pVal = double.tryParse(_metalPriceCtrl.text.trim()) ?? 0;
+                          if (pVal <= 0) return;
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            final res = await app.repo.updateMetalPrice(
+                              metalType: _metalType,
+                              currency: _metalCur,
+                              pricePerGram: pVal,
+                              adminId: app.me?.id ?? 1,
+                            );
+                            messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                            app.bump();
+                          } catch (e) {
+                            messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                          }
+                        },
+                        child: const Text('تحديث سعر المعدن', style: TextStyle(fontWeight: FontWeight.w900)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // ملخص الأسعار المعمول بها الآن
+              const SectionHead(icon: '📋', title: 'الأسعار السارية الآن في النظام', sub: 'تُسعَّر بها كل عمليات التبادل والشراء'),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('أسعار الصرف الرسمية:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: rates.map((r) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              '${r.fromCurrency} → ${r.toCurrency}: ${r.rate >= 1 ? r.rate.toStringAsFixed(2) : r.rate.toStringAsFixed(5)}',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'monospace'),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const Divider(height: 20),
+                      const Text('أسعار المعادن للغرام:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: metals.map((m) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: m.metalType == 'GOLD' ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${m.metalType == "GOLD" ? "🥇 ذهب" : "🥈 فضة"} (${m.currency}): ${m.pricePerGram.toStringAsFixed(1)}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: m.metalType == 'GOLD' ? const Color(0xFF92400E) : const Color(0xFF334155),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ============================================================
+// التبويب 4: سجل التوقف وقاطع الدائرة (HaltsAdmin)
+// ============================================================
+class _HaltsTab extends StatelessWidget {
+  const _HaltsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return RefreshIndicator(
+      onRefresh: () async => app.bump(),
+      child: FutureBuilder<List<Map<String, Object?>>>(
+        future: app.repo.systemHalts(),
+        builder: (context, snap) {
+          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب سجل التوقف…');
+          final halts = snap.data ?? [];
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // لافتة
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: const [
+                    Text('🛑', style: TextStyle(fontSize: 26)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('سجل قاطع الدائرة وحالات التوقف', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          SizedBox(height: 2),
+                          Text(
+                            'أي فشل في أي فحص رقابي يوقف النظام فوراً لحماية الأمانات — السجلات خالدة ولا تُمحى',
+                            style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              if (halts.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+                    child: Column(
+                      children: [
+                        const Text('🟢', style: TextStyle(fontSize: 38)),
+                        const SizedBox(height: 12),
+                        const Text('لا حالات توقف — قاطع الدائرة سليم والنظام يعمل بنجاح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                        const SizedBox(height: 4),
+                        Text('لم يتم تسجيل أي تعليق أو خرق محاسبي في دفتر الأستاذ', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ...halts.map((h) {
+                  final isResolved = (h['isResolved'] as int? ?? 0) == 1;
+                  final checkName = (h['checkName'] as String?) ?? 'فحص رقابي';
+                  final details = (h['details'] as String?) ?? '';
+                  final createdAt = (h['createdAt'] as String?) ?? '';
+                  final hid = h['id'] as int;
+
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    color: isResolved ? Colors.white : const Color(0xFFFFF1F2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: isResolved ? const Color(0xFFE2E8F0) : const Color(0xFFFECDD3)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Text(isResolved ? '✔' : '🛑', style: const TextStyle(fontSize: 18)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(checkName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isResolved ? const Color(0xFFD1FAE5) : const Color(0xFFFFE4E6),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isResolved ? 'معالَج' : 'توقف نشط',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: isResolved ? const Color(0xFF065F46) : const Color(0xFF9F1239),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(details, style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155))),
+                          const SizedBox(height: 6),
+                          Text('التاريخ: ${createdAt.split("T").first}', style: TextStyle(fontSize: 10, color: A2Z.ink3)),
+                          if (!isResolved) ...[
+                            const SizedBox(height: 10),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructive, foregroundColor: Colors.white),
+                              onPressed: () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                try {
+                                  final res = await app.repo.resolveHalt(hid, 'معالجة يدوية من مركز القيادة', app.me?.id ?? 1);
+                                  messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                                  app.bump();
+                                } catch (e) {
+                                  messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                                }
+                              },
+                              child: const Text('معالجة التوقف وإعادة التشغيل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

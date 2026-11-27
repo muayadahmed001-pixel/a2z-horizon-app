@@ -1,0 +1,1326 @@
+// ============================================================
+// A2Z HORIZON — طبقة البنوك والتسوية والمطابقة (Screen 14)
+// مطابقة كاملة 1:1 مع Next.js (admin-banking.tsx)
+// 1) المحافظ الرقابية الست  2) سجل البنوك  3) دفعات التسوية  4) المطابقة البنكية
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+import 'admin_fx_clearing_view.dart';
+
+class AdminBankingView extends StatefulWidget {
+  const AdminBankingView({super.key});
+
+  @override
+  State<AdminBankingView> createState() => _AdminBankingViewState();
+}
+
+class _AdminBankingViewState extends State<AdminBankingView> {
+  int _activeTab = 0; // 0 = المحافظ الست, 1 = سجل البنوك, 2 = دفعات التسوية, 3 = المطابقة البنكية
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return Scaffold(
+      appBar: A2ZAppBar(
+        title: 'المصرفية والخزينة الرقابية',
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'تحديث البيانات',
+            onPressed: () => app.bump(),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // شريط التبويبات العلوي الأنيق
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _tabChip('المحافظ الرقابية الست 🛡️', 0),
+                  const SizedBox(width: 8),
+                  _tabChip('سجل البنوك والحسابات 🏛️', 1),
+                  const SizedBox(width: 8),
+                  _tabChip('دفعات التسوية 📤', 2),
+                  const SizedBox(width: 8),
+                  _tabChip('المطابقة البنكية 🔍', 3),
+                  const SizedBox(width: 8),
+                  _tabChip('المقاصة وسحب الأرباح ⚡', 4),
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+          // محتوى التبويب المختار
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () async => app.bump(),
+              child: IndexedStack(
+                index: _activeTab,
+                children: const [
+                  _CustodyPocketsTab(),
+                  _BanksRegistryTab(),
+                  _SettlementsTab(),
+                  _ReconciliationTab(),
+                  _PayoutsAndClearingTab(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabChip(String label, int index) {
+    final selected = _activeTab == index;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      selectedColor: const Color(0xFF1976D2),
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : const Color(0xFF0A1F44),
+        fontWeight: FontWeight.w800,
+        fontSize: 12,
+      ),
+      onSelected: (_) => setState(() => _activeTab = index),
+    );
+  }
+}
+
+// ============================================================
+// 1) المحافظ الرقابية الست (توجيه العميل الحرفي)
+// ============================================================
+class _CustodyPocketsTab extends StatelessWidget {
+  const _CustodyPocketsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return FutureBuilder<MonitoringWallets>(
+      future: app.repo.bankingOverview(),
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const LoadingView(label: 'جارٍ تجميع أرصدة المحافظ الرقابية…');
+        }
+
+        final data = snap.data!;
+        final goldGrams = (data.savingsGrams['goldGrams'] as double? ?? 0.0);
+        final silverGrams = (data.savingsGrams['silverGrams'] as double? ?? 0.0);
+        final goldVals = (data.savingsGrams['goldValueByCurrency'] as List? ?? []);
+        final silVals = (data.savingsGrams['silverValueByCurrency'] as List? ?? []);
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // ترويسة
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0A1F44), Color(0xFF1565C0)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    '🛡️ المحافظ الرقابية الست — عين الإدارة على كل ريال',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'توجيه العميل: شاشات منفصلة تكشف أي خلل فوراً دون أن يمس ميزان المراجعة — مجمَّعة من الدفتر مباشرة',
+                    style: TextStyle(color: Colors.white70, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // البطاقات الست
+            // 1) رصيد قابل للتسوية — التجار
+            _buildPocketCard(
+              icon: Icons.storefront,
+              color: const Color(0xFF059669),
+              title: 'رصيد قابل للتسوية — التجار',
+              content: Column(
+                children: data.merchantSettleable.isEmpty
+                    ? [const Text('لا مستحقات حالياً', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    : data.merchantSettleable.map((m) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('${m['wallets']} مركز تاجر', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                              Text(
+                                Money.fmt((m['amount'] as int? ?? 0), cur: m['currency'] as String, withSymbol: true),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 2) رصيد مزودي الخدمات
+            _buildPocketCard(
+              icon: Icons.account_balance,
+              color: const Color(0xFF1976D2),
+              title: 'رصيد مزودي الخدمات (فواتير)',
+              content: Column(
+                children: data.providerBalances.isEmpty
+                    ? [const Text('لا أرصدة مزودين', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    : data.providerBalances.map((p) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              StatusChip('قابل للتسديد', tone: 'ok', small: true),
+                              Text(
+                                Money.fmt((p['settleable'] as int? ?? 0), cur: p['currency'] as String, withSymbol: true),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 3) إجمالي التسويات المنفذة
+            _buildPocketCard(
+              icon: Icons.check_circle_outline,
+              color: const Color(0xFF10B981),
+              title: 'إجمالي التسويات المنفذة (المحروقة)',
+              content: Column(
+                children: data.totalSettled.isEmpty
+                    ? [const Text('لا تسويات منفذة بعد', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    : data.totalSettled.map((s) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('${s['batches']} دفعة بنكية', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                              Text(
+                                Money.fmt((s['amount'] as int? ?? 0), cur: s['currency'] as String, withSymbol: true),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF059669), fontFamily: 'monospace'),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 4) إجمالي التغذية والاسترداد
+            _buildPocketCard(
+              icon: Icons.swap_vert,
+              color: const Color(0xFF2563EB),
+              title: 'إجمالي التغذية والاسترداد (دائن مقابل مدين)',
+              content: Column(
+                children: data.totalDepositWithdraw.isEmpty
+                    ? [const Text('لا حركات بعد', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    : data.totalDepositWithdraw.map((d) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('تغذية (دائن)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                                  Text(
+                                    '+${Money.fmt((d['deposits'] as int? ?? 0), cur: d['currency'] as String, withSymbol: true)}',
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF1D4ED8), fontFamily: 'monospace'),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('استرداد (مدين)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                                  Text(
+                                    '-${Money.fmt((d['withdraws'] as int? ?? 0), cur: d['currency'] as String, withSymbol: true)}',
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.red, fontFamily: 'monospace'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 5) المبدَّل والمصروف
+            _buildPocketCard(
+              icon: Icons.currency_exchange,
+              color: const Color(0xFF7C3AED),
+              title: 'المبدَّل والمصروف من الجيوب',
+              content: Column(
+                children: data.exchangedSpent.isEmpty
+                    ? [const Text('لا حركات بعد', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    : data.exchangedSpent.map((e) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Flexible(
+                                child: Text('تبديل: ${Money.fmt((e['exchanged'] as int? ?? 0), cur: e['currency'] as String, withSymbol: true)}',
+                                    style: const TextStyle(fontSize: 11, color: Color(0xFF7C3AED), fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              ),
+                              Text('صرف: ${Money.fmt((e['spent'] as int? ?? 0), cur: e['currency'] as String, withSymbol: true)}',
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 6) المدخرات بالجرامات مقابل القيمة
+            _buildPocketCard(
+              icon: Icons.savings_outlined,
+              color: const Color(0xFFD97706),
+              title: 'رصيد المدخرات — جرامات وقيمة حية',
+              content: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('🥇 ذهب العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF92400E), fontSize: 12)),
+                            Text('${goldGrams.toStringAsFixed(3)} غ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF92400E), fontFamily: 'monospace')),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: goldVals.map((v) {
+                            return Text(
+                              '${Money.fmtInt((v['value'] as int? ?? 0))} ${v['currency']}',
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('🥈 فضة العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF475569), fontSize: 12)),
+                            Text('${silverGrams.toStringAsFixed(3)} غ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF475569), fontFamily: 'monospace')),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: silVals.map((v) {
+                            return Text(
+                              '${Money.fmtInt((v['value'] as int? ?? 0))} ${v['currency']}',
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B)),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            if (data.reservedTotal.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Row(
+                  children: [
+                    const Text('💠', style: TextStyle(fontSize: 16)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'الأموال المحجوزة حالياً لخدمات قيد الإغلاق: ${data.reservedTotal.map((r) => "${Money.fmt((r['amount'] as int? ?? 0), cur: r['currency'] as String, withSymbol: true)} (${r['count']} حجز)").join(" • ")} — محمية من أي صرف آخر',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF1D4ED8), fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 14),
+            const Center(
+              child: Text(
+                'أرصدة مجمَّعة من الدفتر المحاسبي مباشرة — لا مصدر ثاني',
+                style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPocketCard({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required Widget content,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                child: Icon(icon, color: color, size: 18),
+              ),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const SizedBox(height: 8),
+          content,
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// 2) سجل البنوك والحسابات بالأغراض المعتمدة
+// ============================================================
+class _BanksRegistryTab extends StatelessWidget {
+  const _BanksRegistryTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return FutureBuilder<List<BankAccount>>(
+      future: app.repo.bankAccounts(),
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const LoadingView(label: 'جارٍ جلب سجل البنوك والحسابات…');
+        }
+
+        final accounts = snap.data!;
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text('🏛️ الحسابات البنكية بالأغراض المعتمدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                  SizedBox(height: 4),
+                  Text('أمانة العملاء / تسوية محلي / تسوية عابر للحدود / تشغيل المنصة — أرقام مقنعة فقط', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            ...accounts.map((a) {
+              final purposeNames = {
+                'TRUST': 'أمانة العملاء',
+                'LOCAL_SETTLEMENT': 'تسوية محلي',
+                'CROSS_BORDER_SETTLEMENT': 'تسوية عابر للحدود',
+                'OPERATING': 'تشغيل الشركة',
+              };
+              final purposeColors = {
+                'TRUST': const Color(0xFF059669),
+                'LOCAL_SETTLEMENT': const Color(0xFF1976D2),
+                'CROSS_BORDER_SETTLEMENT': const Color(0xFF7C3AED),
+                'OPERATING': const Color(0xFFD97706),
+              };
+              final pColor = purposeColors[a.accountPurpose] ?? const Color(0xFF64748B);
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                const Icon(Icons.account_balance, color: Color(0xFF1565C0), size: 20),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    a.bankName,
+                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44)),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: pColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: pColor.withValues(alpha: 0.3)),
+                            ),
+                            child: Text(
+                              purposeNames[a.accountPurpose] ?? a.accountPurpose,
+                              style: TextStyle(color: pColor, fontSize: 10, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('الدولة: ${a.countryCode} • رقم: ${a.maskedAccountNumber}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          StatusChip(a.connectionStatus == 'CONNECTED' ? 'متصل' : 'غير متصل', tone: a.connectionStatus == 'CONNECTED' ? 'ok' : 'muted', small: true),
+                        ],
+                      ),
+                      const Divider(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('رصيد كشف البنك الرسمي', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+                              Text(
+                                Money.fmt(a.currentBalance, cur: a.currency, withSymbol: true),
+                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                              ),
+                            ],
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: () => _openUpdateBalanceSheet(context, app, a),
+                            icon: const Icon(Icons.edit_note, size: 16),
+                            label: const Text('تحديث الكشف', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        );
+      },
+    );
+  }
+
+  void _openUpdateBalanceSheet(BuildContext context, AppState app, BankAccount a) {
+    final ctrl = TextEditingController(text: Money.fmtInt(a.currentBalance ~/ 100));
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.account_balance, color: Color(0xFF1976D2)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'تحديث رصيد كشف البنك — ${a.bankName}',
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'أدخل الرصيد الفعلي من كشف البنك الرسمي (${a.currency}) — يُستخدم مدخلاً للمطابقة البنكية، ولا يعدل أي قيد دفتري',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: ctrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: 'رصيد كشف الحساب (${a.currency})',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0A1F44), padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: () async {
+                final val = double.tryParse(ctrl.text.replaceAll(',', '').trim()) ?? 0.0;
+                final minor = (val * 100).round();
+                final res = await app.repo.updateBankAccountStatement(a.id, minor);
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                toast(context, res.message, error: !res.ok);
+                app.bump();
+              },
+              child: const Text('حفظ رصيد الكشف', style: TextStyle(fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// 3) دفعات التسوية — دورة الحياة الكاملة
+// ============================================================
+class _SettlementsTab extends StatefulWidget {
+  const _SettlementsTab();
+
+  @override
+  State<_SettlementsTab> createState() => _SettlementsTabState();
+}
+
+class _SettlementsTabState extends State<_SettlementsTab> {
+  String _country = 'YE';
+  String _currency = 'YER';
+  final _feeCtrl = TextEditingController(text: '0');
+  bool _building = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // بطاقة بناء دفعة تسوية تجار
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: const [
+                  Text('📤', style: TextStyle(fontSize: 18)),
+                  SizedBox(width: 8),
+                  Text('بناء دفعة تسوية تجار', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text('تجميع المستحقات القابلة للتسوية لكل تاجر بربط تفصيلي — لا تلمس الأرصدة حتى مرحلة التنفيذ', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _country,
+                      decoration: const InputDecoration(labelText: 'الدولة', isDense: true),
+                      items: const [
+                        DropdownMenuItem(value: 'YE', child: Text('اليمن (YE)')),
+                        DropdownMenuItem(value: 'SA', child: Text('السعودية (SA)')),
+                        DropdownMenuItem(value: 'AE', child: Text('الإمارات (AE)')),
+                      ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setState(() {
+                          _country = v;
+                          _currency = v == 'YE' ? 'YER' : (v == 'SA' ? 'SAR' : 'AED');
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _currency,
+                      decoration: const InputDecoration(labelText: 'العملة', isDense: true),
+                      items: const [
+                        DropdownMenuItem(value: 'YER', child: Text('YER')),
+                        DropdownMenuItem(value: 'SAR', child: Text('SAR')),
+                        DropdownMenuItem(value: 'AED', child: Text('AED')),
+                        DropdownMenuItem(value: 'USD', child: Text('USD')),
+                      ],
+                      onChanged: (v) => setState(() => _currency = v ?? 'YER'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0A1F44), padding: const EdgeInsets.symmetric(vertical: 12)),
+                onPressed: _building
+                    ? null
+                    : () async {
+                        setState(() => _building = true);
+                        final feeBps = int.tryParse(_feeCtrl.text.trim()) ?? 0;
+                        final res = await app.repo.buildSettlementBatch(country: _country, currency: _currency, bankFeeBps: feeBps);
+                        setState(() => _building = false);
+                        if (!context.mounted) return;
+                        toast(context, res.message, error: !res.ok);
+                        if (res.ok) app.bump();
+                      },
+                icon: const Icon(Icons.send, size: 16),
+                label: Text(_building ? 'جارٍ البناء…' : 'بناء دفعة التسوية', style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // سجل دفعات التسوية
+        const SectionHead(icon: '🧾', title: 'سجل دفعات التسوية', sub: 'دورة الحياة: انتظار ➔ تقديم ➔ إقرار البنك ➔ تنفيذ نهائي وحرق الرصيد'),
+        FutureBuilder<List<SettlementBatch>>(
+          future: app.repo.settlementBatches(),
+          builder: (context, snap) {
+            final batches = snap.data ?? [];
+            if (batches.isEmpty) {
+              return const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(
+                    child: Text('لا توجد دفعات تسوية بعد — ابنِ أول دفعة من مستحقات التجار أعلاه', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                  ),
+                ),
+              );
+            }
+
+            return Column(
+              children: batches.map((b) => _buildBatchCard(context, app, b)).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBatchCard(BuildContext context, AppState app, SettlementBatch b) {
+    final statusMap = {
+      'PENDING': {'text': 'بانتظار التقديم', 'tone': 'muted'},
+      'SUBMITTED': {'text': 'مُقدَّم للبنك', 'tone': 'info'},
+      'ACKNOWLEDGED': {'text': 'إقرار البنك', 'tone': 'warn'},
+      'SETTLED': {'text': 'مُسوّى نهائياً ✅', 'tone': 'ok'},
+    };
+    final sInfo = statusMap[b.status] ?? {'text': b.status, 'tone': 'muted'};
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(b.batchNumber, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'monospace')),
+                StatusChip(sInfo['text']!, tone: sInfo['tone']!, small: true),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('${b.merchantCount} تاجر • إجمالي:', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                Text(
+                  Money.fmt(b.grossAmount, cur: b.currencyFrom, withSymbol: true),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('صافي الصرف لبنوك التجار:', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                Text(
+                  Money.fmt(b.netAmount, cur: b.currencyFrom, withSymbol: true),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF059669), fontFamily: 'monospace'),
+                ),
+              ],
+            ),
+            if (b.batchReference != null) ...[
+              const SizedBox(height: 4),
+              Text('مرجع البنك: ${b.batchReference}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8), fontFamily: 'monospace')),
+            ],
+            const Divider(height: 16),
+
+            // أزرار دورة الحياة
+            Row(
+              children: [
+                if (b.status == 'PENDING')
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1976D2)),
+                      onPressed: () async {
+                        final res = await app.repo.submitSettlementBatch(b.id);
+                        if (!context.mounted) return;
+                        toast(context, res.message, error: !res.ok);
+                        app.bump();
+                      },
+                      icon: const Icon(Icons.send, size: 16),
+                      label: const Text('تقديم للبنك'),
+                    ),
+                  ),
+                if (b.status == 'SUBMITTED')
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD97706)),
+                      onPressed: () async {
+                        final ref = 'ACK-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
+                        final res = await app.repo.acknowledgeSettlementBatch(b.id, ref);
+                        if (!context.mounted) return;
+                        toast(context, res.message, error: !res.ok);
+                        app.bump();
+                      },
+                      icon: const Icon(Icons.check, size: 16),
+                      label: const Text('تسجيل إقرار البنك'),
+                    ),
+                  ),
+                if (b.status == 'ACKNOWLEDGED')
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                      onPressed: () async {
+                        final ok = await confirmMoney(
+                          context,
+                          title: 'تنفيذ التسوية المحاسبية',
+                          amountLine: 'حرق الرصيد الرقمي وصرف ${Money.fmt(b.netAmount, cur: b.currencyFrom, withSymbol: true)} لبنوك التجار',
+                          confirmLabel: 'تنفيذ التسوية الآن',
+                        );
+                        if (!ok || !context.mounted) return;
+                        final res = await app.repo.executeSettlementBatch(b.id, app.me!.id);
+                        if (!context.mounted) return;
+                        toast(context, res.message, error: !res.ok);
+                        app.bump();
+                      },
+                      icon: const Icon(Icons.flash_on, size: 16),
+                      label: const Text('تنفيذ التسوية وحرق الرصيد ⚡'),
+                    ),
+                  ),
+                if (b.status == 'SETTLED')
+                  const Expanded(
+                    child: Center(
+                      child: Text('تمت التسوية بنجاح واستقرت القيود بالدفتر', style: TextStyle(color: Color(0xFF059669), fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// 4) المطابقة البنكية (رصيد الدفتر 1101 مقابل كشف البنك)
+// ============================================================
+class _ReconciliationTab extends StatefulWidget {
+  const _ReconciliationTab();
+
+  @override
+  State<_ReconciliationTab> createState() => _ReconciliationTabState();
+}
+
+class _ReconciliationTabState extends State<_ReconciliationTab> {
+  int? _selectedAccountId;
+  bool _running = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // تشغيل مطابقة بنكية
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: const [
+                  Text('🔍', style: TextStyle(fontSize: 18)),
+                  SizedBox(width: 8),
+                  Text('تشغيل مطابقة بنكية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text('رصيد الدفتر (1101) مقابل كشف البنك — كل فرق يولّد بنداً مصنفاً بمسؤول وسبب وحالة معالجة', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              const SizedBox(height: 12),
+              FutureBuilder<List<BankAccount>>(
+                future: app.repo.bankAccounts(),
+                builder: (context, snap) {
+                  final accounts = snap.data ?? [];
+                  if (accounts.isEmpty) return const SizedBox.shrink();
+                  _selectedAccountId ??= accounts.first.id;
+
+                  return DropdownButtonFormField<int>(
+                    initialValue: _selectedAccountId,
+                    decoration: const InputDecoration(labelText: 'الحساب البنكي المراد مطابقته', isDense: true),
+                    items: accounts.map((a) {
+                      return DropdownMenuItem(
+                        value: a.id,
+                        child: Text('${a.bankName} (${a.currency}) - ${a.accountPurpose}'),
+                      );
+                    }).toList(),
+                    onChanged: (v) => setState(() => _selectedAccountId = v),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0A1F44), padding: const EdgeInsets.symmetric(vertical: 12)),
+                onPressed: _running
+                    ? null
+                    : () async {
+                        if (_selectedAccountId == null) return;
+                        setState(() => _running = true);
+                        final res = await app.repo.runReconciliation(_selectedAccountId!, app.me!.id);
+                        setState(() => _running = false);
+                        if (!context.mounted) return;
+                        toast(context, res.message, error: !res.ok);
+                        app.bump();
+                      },
+                icon: const Icon(Icons.manage_search, size: 18),
+                label: Text(_running ? 'جارٍ الفحص والمطابقة…' : 'تشغيل المطابقة البنكية الآن', style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // سجل التشغيلات السابقة
+        const SectionHead(icon: '📋', title: 'سجل تشغيلات المطابقة', sub: 'لا تصفير لفروقات بلا مستند وموافقة وسجل تدقيق'),
+        FutureBuilder<List<ReconciliationRun>>(
+          future: app.repo.reconciliationRuns(),
+          builder: (context, snap) {
+            final runs = snap.data ?? [];
+            if (runs.isEmpty) {
+              return const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(
+                    child: Text('لا توجد تشغيلات سابقة — شغّل أول مطابقة أعلاه', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                  ),
+                ),
+              );
+            }
+
+            return Column(
+              children: runs.map((r) => _buildRunCard(context, app, r)).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRunCard(BuildContext context, AppState app, ReconciliationRun r) {
+    final isMatched = r.differenceAmount == 0;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(r.runNumber, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'monospace')),
+                StatusChip(isMatched ? 'مكتملة ومطابقة ✓' : 'تتطلب مراجعة ⚠️', tone: isMatched ? 'ok' : 'warn', small: true),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text('${r.bankName} • فترة حتى ${r.periodEnd}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+            const SizedBox(height: 10),
+
+            // شبكة الإحصائيات الأربعة
+            Row(
+              children: [
+                _miniStatTile('رصيد الدفتر (1101)', Money.fmt(r.systemBalance, cur: r.currency, withSymbol: true), const Color(0xFF1976D2)),
+                const SizedBox(width: 8),
+                _miniStatTile('رصيد كشف البنك', Money.fmt(r.bankBalance, cur: r.currency, withSymbol: true), const Color(0xFF0A1F44)),
+              ],
+            ),
+            if (!isMatched) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFECACA))),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('فرق المطابقة المرصود:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5, color: Colors.red)),
+                    Text(
+                      Money.fmt(r.differenceAmount.abs(), cur: r.currency, withSymbol: true),
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.red, fontFamily: 'monospace'),
+                    ),
+                  ],
+                ),
+              ),
+              if (r.reviewNote == null) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => _openReviewDialog(context, app, r),
+                  icon: const Icon(Icons.rate_review, size: 16),
+                  label: const Text('إقرار ومراجعة الفرق بمبرر'),
+                ),
+              ] else ...[
+                const SizedBox(height: 8),
+                Text('مبرر المراجعة: ${r.reviewNote} (${r.reviewedBy})', style: const TextStyle(fontSize: 10.5, color: Color(0xFF059669), fontWeight: FontWeight.w700)),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _miniStatTile(String label, String val, Color c) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE2E8F0))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+            const SizedBox(height: 2),
+            Text(val, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: c, fontFamily: 'monospace')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openReviewDialog(BuildContext context, AppState app, ReconciliationRun r) {
+    final noteCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('مراجعة فرق المطابقة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('الفرق المرصود: ${Money.fmt(r.differenceAmount.abs(), cur: r.currency, withSymbol: true)}'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: noteCtrl,
+              decoration: const InputDecoration(labelText: 'سبب ومبرر الفرق (رسوم بنكية/عمليات معلقة)', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () async {
+              if (noteCtrl.text.trim().isEmpty) return;
+              final res = await app.repo.submitReconciliationReview(r.id, noteCtrl.text.trim(), app.me!.id);
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              toast(context, res.message, error: !res.ok);
+              app.bump();
+            },
+            child: const Text('حفظ واعتماد'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// 5) سحب أرباح المتاجر وغرفة المقاصة ACH
+// ============================================================
+class _PayoutsAndClearingTab extends StatelessWidget {
+  const _PayoutsAndClearingTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // ============ غرفة المقاصة الآلية ACH ============
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: const [
+                  Text('⚡', style: TextStyle(fontSize: 26)),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('غرفة المقاصة الآلية اليومية (ACH Netting)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                        Text('تسوية وتصفية مبيعات اليوم لجميع المتاجر وحسابات الضمانات', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                onPressed: () async {
+                  final ok = await confirmMoney(
+                    context,
+                    title: 'تشغيل دورة المقاصة الآلية',
+                    amountLine: 'تصفية وتسوية مبيعات اليوم لجميع المتاجر النشطة',
+                    confirmLabel: 'بدء دورة المقاصة الآن ⚡',
+                  );
+                  if (!ok || !context.mounted) return;
+                  final r = await app.orders.runAutomatedClearing(adminId: app.me!.id);
+                  if (!context.mounted) return;
+                  toast(context, r.message, error: !r.ok);
+                  if (r.ok) app.bump();
+                },
+                icon: const Icon(Icons.flash_on),
+                label: const Text('تشغيل دورة المقاصة ACH الآن ⚡', style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white70),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AdminFxClearingView()),
+                  );
+                },
+                icon: const Icon(Icons.currency_exchange_rounded, size: 18),
+                label: const Text('فتح مركز المقاصة الشامل وشهادة النزاهة 💱', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // ============ طلبات سحب أرباح المتاجر للحسابات البنكية ============
+        const SectionHead(icon: '🏦', title: 'طلبات سحب الأرباح البنكية للمتاجر', sub: 'صرف الأرباح لحسابات الآيبان والتسوية مع بنك الأمانة'),
+        FutureBuilder<List<StorePayoutRequest>>(
+          future: app.repo.storePayoutRequests(status: 'PENDING'),
+          builder: (ctx, snap) {
+            final list = snap.data ?? [];
+            if (list.isEmpty) {
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: const [
+                      Icon(Icons.check_circle_outline, color: Color(0xFF059669), size: 20),
+                      SizedBox(width: 10),
+                      Text('لا توجد طلبات سحب أرباح معلقة حالياً — الحسابات مستقرة', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                    ],
+                  ),
+                ),
+              );
+            }
+            return Column(
+              children: list.map((req) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(10)),
+                            child: const Icon(Icons.account_balance, color: Color(0xFF1D4ED8), size: 20),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${req.bankName} • IBAN: ${req.accountIban}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF0A1F44))),
+                                Text('طلب سحب رقم #${req.id} • ${Dates.ago(req.createdAt)}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            Money.fmt(req.amount, cur: req.currency, withSymbol: true),
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, fontFamily: 'monospace', color: Color(0xFF1565C0)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                              onPressed: () async {
+                                final ok = await confirmMoney(
+                                  context,
+                                  title: 'رفض طلب السحب #${req.id}',
+                                  amountLine: 'هل أنت متأكد من رفض طلب تحويل ${Money.fmt(req.amount, cur: req.currency, withSymbol: true)}؟',
+                                  confirmLabel: 'تأكيد الرفض ❌',
+                                );
+                                if (!ok || !context.mounted) return;
+                                final r = await app.orders.adminApproveStorePayout(adminId: app.me!.id, payoutId: req.id, approve: false);
+                                if (!context.mounted) return;
+                                toast(context, r.message, error: !r.ok);
+                                if (r.ok) app.bump();
+                              },
+                              icon: const Icon(Icons.close, size: 16),
+                              label: const Text('رفض ❌'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                              onPressed: () async {
+                                final ok = await confirmMoney(
+                                  context,
+                                  title: 'اعتماد وصرف الأرباح #${req.id}',
+                                  amountLine: 'تحويل ${Money.fmt(req.amount, cur: req.currency, withSymbol: true)} إلى ${req.bankName}',
+                                  confirmLabel: 'اعتماد وصرف بنكي ✅',
+                                );
+                                if (!ok || !context.mounted) return;
+                                final r = await app.orders.adminApproveStorePayout(adminId: app.me!.id, payoutId: req.id, approve: true);
+                                if (!context.mounted) return;
+                                toast(context, r.message, error: !r.ok);
+                                if (r.ok) app.bump();
+                              },
+                              icon: const Icon(Icons.check, size: 16),
+                              label: const Text('اعتماد وصرف ✅'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              )).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+

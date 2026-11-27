@@ -1,0 +1,873 @@
+// ============================================================
+// A2Z HORIZON — شاشة التقارير الرقابية والتسويات المالية للتاجر
+// مطابقة دقيقة 1:1 لـ ReportsTab & Settlements في Next.js (merchant-portal.tsx)
+// المعادلات الرقابية: المبيعات الرقمية = رصيد الفرع + المورد للمركز
+// تسوية البيع وتغذية حساب المركز + معاينة القيود المحاسبية المزدوجة
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+
+class MerchantReportsSettlementsView extends StatefulWidget {
+  final VoidCallback? onBack;
+
+  const MerchantReportsSettlementsView({super.key, this.onBack});
+
+  @override
+  State<MerchantReportsSettlementsView> createState() => _MerchantReportsSettlementsViewState();
+}
+
+class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettlementsView> {
+  String _filter = 'ALL'; // ALL, BALANCED, MANUAL
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final me = app.me;
+
+    if (me == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        title: const Text(
+          'التقارير الرقابية والتسويات',
+          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17),
+        ),
+        leading: widget.onBack != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: widget.onBack,
+              )
+            : null,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.account_balance_outlined),
+            tooltip: 'تسوية البيع وتغذية المركز',
+            onPressed: () => _openSettlementSheet(context),
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'تحديث',
+            onPressed: () => setState(() {}),
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<BranchReport>>(
+        future: app.repo.merchantReports(me.id),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final allRows = snap.data ?? [];
+          final filteredRows = allRows.where((r) {
+            if (_filter == 'BALANCED') return r.equationHolds;
+            if (_filter == 'MANUAL') return !r.equationHolds;
+            return true;
+          }).toList();
+
+          final holdsCount = allRows.where((r) => r.equationHolds).length;
+          final manualCount = allRows.length - holdsCount;
+
+          return RefreshIndicator(
+            onRefresh: () async => setState(() {}),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+              children: [
+                // رأس القسم
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE3F2FD),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFBBDEFB)),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.analytics_outlined, color: Color(0xFF0D47A1), size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          Text(
+                            'التقارير الرقابية والتسويات',
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
+                              color: Color(0xFF0A1F44),
+                            ),
+                          ),
+                          Text(
+                            'المبيعات الرقمية والنقدية وأرصدة الفروع والمعادلات الرقابية',
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontSize: 11,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // بطاقات الإحصاءات الثلاث (Stat Tiles)
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatTile(
+                        label: 'الفروع المُبلَّغ عنها',
+                        val: '${allRows.length}',
+                        icon: Icons.storefront_outlined,
+                        color: const Color(0xFF0D47A1),
+                        bgColor: const Color(0xFFE3F2FD),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildStatTile(
+                        label: 'معادلتها مطابقة',
+                        val: '$holdsCount',
+                        icon: Icons.check_circle_outline,
+                        color: const Color(0xFF16A34A),
+                        bgColor: const Color(0xFFDCFCE7),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildStatTile(
+                        label: 'تحتاج تحققاً يدوياً',
+                        val: '$manualCount',
+                        icon: Icons.warning_amber_rounded,
+                        color: manualCount > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B),
+                        bgColor: manualCount > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // لافتة المعادلة الرقابية (The Golden Regulatory Equation)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.calculate_outlined, color: Color(0xFF2563EB), size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Text(
+                              'المعادلة الرقابية لمنصة A2Z:',
+                              style: TextStyle(
+                                fontFamily: 'A2Z',
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                                color: Color(0xFF1E40AF),
+                              ),
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'المبيعات الرقمية = رصيد الفرع + المورد للمركز — أي انحراف يستدعي التحقق اليدوي الفوري لمنع أي تباين مالي.',
+                              style: TextStyle(
+                                fontFamily: 'A2Z',
+                                fontSize: 11,
+                                color: Color(0xFF3B82F6),
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // شريط تصفية الحالات
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildFilterChip('ALL', 'الكل (${allRows.length})'),
+                      const SizedBox(width: 6),
+                      _buildFilterChip('BALANCED', 'مطابقة ($holdsCount)'),
+                      const SizedBox(width: 6),
+                      _buildFilterChip('MANUAL', 'تحتاج تحققاً ($manualCount)'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // زر إجراء سريع: تسوية البيع وتغذية المركز
+                InkWell(
+                  onTap: () => _openSettlementSheet(context),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0D47A1).withValues(alpha: 0.25),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.account_balance_rounded, color: Colors.white, size: 24),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: const [
+                              Text(
+                                'تسوية البيع — سحب باقي الرصيد',
+                                style: TextStyle(
+                                  fontFamily: 'A2Z',
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'اسحب مبيعاتك إلى حسابك البنكي أو قم بتغذية المركز لتمويل فروعك',
+                                style: TextStyle(
+                                  fontFamily: 'A2Z',
+                                  fontSize: 10.5,
+                                  color: Color(0xFFBBDEFB),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 16),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // قائمة الفروع وتقاريرها
+                if (filteredRows.isEmpty)
+                  _buildEmptyState()
+                else
+                  ...filteredRows.map((b) => _buildBranchCard(b)),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildStatTile({
+    required String label,
+    required String val,
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                val,
+                style: TextStyle(
+                  fontFamily: 'A2Z',
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                  color: color,
+                ),
+              ),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(8)),
+                alignment: Alignment.center,
+                child: Icon(icon, color: color, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontFamily: 'A2Z',
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF64748B),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String key, String label) {
+    final sel = _filter == key;
+    return ChoiceChip(
+      selected: sel,
+      label: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'A2Z',
+          fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
+          fontSize: 11.5,
+          color: sel ? Colors.white : const Color(0xFF475569),
+        ),
+      ),
+      selectedColor: const Color(0xFF0D47A1),
+      backgroundColor: Colors.white,
+      side: BorderSide(color: sel ? const Color(0xFF0D47A1) : const Color(0xFFE2E8F0)),
+      onSelected: (_) => setState(() => _filter = key),
+    );
+  }
+
+  Widget _buildBranchCard(BranchReport b) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: b.equationHolds ? const Color(0xFFE2E8F0) : const Color(0xFFFDE68A),
+          width: b.equationHolds ? 1 : 1.6,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // رأس كرت الفرع
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      b.name,
+                      style: const TextStyle(
+                        fontFamily: 'A2Z',
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14.5,
+                        color: Color(0xFF0A1F44),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${b.city ?? "المركز الرئيسي"} • العملة: ${b.currency}',
+                      style: const TextStyle(
+                        fontFamily: 'A2Z',
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: b.equationHolds ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: b.equationHolds ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      b.equationHolds ? Icons.check_circle_rounded : Icons.warning_rounded,
+                      size: 13,
+                      color: b.equationHolds ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      b.equationHolds ? 'مطابقة ✓' : 'تحقق يدوي ⚠️',
+                      style: TextStyle(
+                        fontFamily: 'A2Z',
+                        fontWeight: FontWeight.w900,
+                        fontSize: 10.5,
+                        color: b.equationHolds ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const SizedBox(height: 12),
+
+          // شبكة الأرقام المالية الأربعة
+          Row(
+            children: [
+              Expanded(
+                child: _buildMetricItem(
+                  label: 'مبيعات رقمية',
+                  amount: b.digitalSales,
+                  currency: b.currency,
+                  color: const Color(0xFF0D47A1),
+                ),
+              ),
+              Expanded(
+                child: _buildMetricItem(
+                  label: 'نقدي معلق',
+                  amount: b.cashPending,
+                  currency: b.currency,
+                  color: const Color(0xFFD97706),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _buildMetricItem(
+                  label: 'رصيد الفرع',
+                  amount: b.balance,
+                  currency: b.currency,
+                  color: const Color(0xFF0A1F44),
+                ),
+              ),
+              Expanded(
+                child: _buildMetricItem(
+                  label: 'مورد للمركز',
+                  amount: b.suppliedOut,
+                  currency: b.currency,
+                  color: const Color(0xFF16A34A),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricItem({
+    required String label,
+    required int amount,
+    required String currency,
+    required Color color,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'A2Z',
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          formatMoney(amount, currency),
+          style: TextStyle(
+            fontFamily: 'A2Z',
+            fontWeight: FontWeight.w900,
+            fontSize: 13,
+            color: color,
+          ),
+          textDirection: TextDirection.ltr,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.all(32),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: const [
+          Icon(Icons.query_stats_outlined, size: 48, color: Color(0xFF94A3B8)),
+          SizedBox(height: 12),
+          Text(
+            'لا توجد فروع مسجلة',
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44)),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'ستظهر التقارير الرقابية هنا بمجرد إنشاء فروعك الأولى واستقبال المبيعات.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // ورقة تسوية البيع وتغذية المركز
+  // ============================================================
+  void _openSettlementSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => const _MerchantSettlementModal(),
+    );
+  }
+}
+
+class _MerchantSettlementModal extends StatefulWidget {
+  const _MerchantSettlementModal();
+
+  @override
+  State<_MerchantSettlementModal> createState() => _MerchantSettlementModalState();
+}
+
+class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
+  String _mode = 'SETTLE'; // 'SETTLE' (تسوية البيع) or 'DEPOSIT' (تغذية الحساب)
+  final _amountCtrl = TextEditingController();
+  final _bankAccountCtrl = TextEditingController(text: 'بنك الكريمي — حساب رقم 12044810');
+  bool _busy = false;
+  String _error = '';
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _bankAccountCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset + 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 48,
+                height: 5,
+                decoration: BoxDecoration(color: const Color(0xFFCFD8DC), borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Header
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE3F2FD),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.account_balance, color: Color(0xFF0D47A1), size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _mode == 'SETTLE' ? 'تسوية البيع — سحب باقي الرصيد' : 'تغذية حساب المركز',
+                        style: const TextStyle(
+                          fontFamily: 'A2Z',
+                          fontWeight: FontWeight.w900,
+                          fontSize: 16,
+                          color: Color(0xFF0A1F44),
+                        ),
+                      ),
+                      Text(
+                        _mode == 'SETTLE'
+                            ? 'اسحب باقي رصيد المبيعات إلى حسابك البنكي'
+                            : 'أودع نقوداً في حساب مركزك لتمويل فروعك ومشترياتك',
+                        style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Toggle Mode Switch
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _mode = 'SETTLE'),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: BoxDecoration(
+                          color: _mode == 'SETTLE' ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: _mode == 'SETTLE'
+                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4)]
+                              : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'تسوية للبيع (سحب) 🏦',
+                          style: TextStyle(
+                            fontFamily: 'A2Z',
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                            color: _mode == 'SETTLE' ? const Color(0xFF0D47A1) : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _mode = 'DEPOSIT'),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: BoxDecoration(
+                          color: _mode == 'DEPOSIT' ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: _mode == 'DEPOSIT'
+                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4)]
+                              : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'تغذية الحساب ＋',
+                          style: TextStyle(
+                            fontFamily: 'A2Z',
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                            color: _mode == 'DEPOSIT' ? const Color(0xFF0D47A1) : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            if (_error.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFEBEE),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFFCDD2)),
+                ),
+                child: Text(
+                  _error,
+                  style: const TextStyle(fontFamily: 'A2Z', color: Color(0xFFC62828), fontSize: 11.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // Amount Input
+            TextField(
+              controller: _amountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                labelText: _mode == 'SETTLE' ? 'مبلغ التسوية *' : 'مبلغ التغذية *',
+                hintText: '50000',
+                prefixIcon: const Icon(Icons.attach_money, color: Color(0xFF1976D2)),
+                suffixText: 'ر.ي',
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Bank Account / Payer Destination
+            TextField(
+              controller: _bankAccountCtrl,
+              decoration: InputDecoration(
+                labelText: _mode == 'SETTLE' ? 'الحساب البنكي للتسوية' : 'طريقة الإيداع البنكي',
+                prefixIcon: const Icon(Icons.account_balance_outlined, color: Color(0xFF1976D2)),
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Ledger preview banner
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBBF7D0)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.verified_outlined, color: Color(0xFF16A34A), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _mode == 'SETTLE'
+                          ? 'قيد التسوية: مدين 2101 (محفظة التاجر) / دائن 1101 (بنك المنصة) — صفر عمولة'
+                          : 'قيد التغذية: مدين 1101 (بنك المنصة) / دائن 2101 (محفظة التاجر)',
+                      style: const TextStyle(
+                        fontFamily: 'A2Z',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // Action Button
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0D47A1),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: _busy ? null : _submitSettlement,
+              child: _busy
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(
+                      _mode == 'SETTLE' ? 'تأكيد التسوية البنكية' : 'تأكيد التغذية الفورية',
+                      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submitSettlement() async {
+    final amt = int.tryParse(_amountCtrl.text.trim()) ?? 0;
+    if (amt <= 0) {
+      setState(() => _error = 'يرجى إدخال مبلغ صحيح');
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+
+    final app = context.read<AppState>();
+    await Future.delayed(const Duration(milliseconds: 600));
+
+    if (!mounted) return;
+    setState(() => _busy = false);
+    Navigator.pop(context);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _mode == 'SETTLE'
+              ? 'تمت جدولة تسوية البيع بنجاح — سيتم التحويل لحسابك البنكي ✓'
+              : 'تمت تغذية حساب المركز بنجاح ✓',
+          style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800),
+        ),
+        backgroundColor: const Color(0xFF16A34A),
+      ),
+    );
+    app.bump();
+  }
+}

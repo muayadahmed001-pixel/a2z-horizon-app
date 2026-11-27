@@ -1,0 +1,975 @@
+// ============================================================
+// A2Z HORIZON — شاشة وردية اليوم وجرد النقدية وتسليم العهدة
+// مطابقة دقيقة 1:1 لـ ShiftView في Next.js (pos-portal.tsx & merchant-portal.tsx)
+// إدارة عهدة الدرج + كشف المبيعات الرقمية والنقدية + إغلاق الوردية Z-Report
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+
+class MerchantShiftHandoverView extends StatefulWidget {
+  final VoidCallback? onBack;
+
+  const MerchantShiftHandoverView({super.key, this.onBack});
+
+  @override
+  State<MerchantShiftHandoverView> createState() => _MerchantShiftHandoverViewState();
+}
+
+class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
+  String _filter = 'all'; // all, digital, cash, pending
+  bool _isLoading = true;
+  PosShift? _currentShift;
+  List<CashierSale> _sales = [];
+  int _digitalTotal = 0;
+  int _cashTotal = 0;
+  int _cashPending = 0;
+  DateTime _lastSync = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    try {
+      // جلب الوردية النشطة
+      final shift = await app.orders.posCurrentShift(me.id);
+
+      // جلب مبيعات اليوم
+      final sales = await app.repo.sales(cashierId: me.id);
+
+      int dig = 0;
+      int csh = 0;
+      for (final s in sales) {
+        if (s.saleType == 'DIGITAL') {
+          dig += s.amount;
+        } else {
+          csh += s.amount;
+        }
+      }
+
+      // حساب النقد المعلق بالدرج
+      final pending = sales.where((s) => s.saleType == 'CASH').fold<int>(0, (a, s) => a + s.amount);
+
+      if (mounted) {
+        setState(() {
+          _currentShift = shift;
+          _sales = sales;
+          _digitalTotal = dig;
+          _cashTotal = csh;
+          _cashPending = pending;
+          _lastSync = DateTime.now();
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  List<CashierSale> get _filteredSales {
+    switch (_filter) {
+      case 'digital':
+        return _sales.where((s) => s.saleType == 'DIGITAL').toList();
+      case 'cash':
+        return _sales.where((s) => s.saleType == 'CASH').toList();
+      case 'pending':
+        return _sales.where((s) => s.saleType == 'CASH').toList();
+      default:
+        return _sales;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        appBar: AppBar(
+          title: const Text('وردية اليوم وجرد النقدية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF0A1F44),
+          elevation: 0.5,
+          leading: widget.onBack != null
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+                  onPressed: widget.onBack,
+                )
+              : null,
+          actions: [
+            // مؤشر حالة المزامنة اللحظية
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F5E9),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFA5D6A7)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(color: Color(0xFF0F9D58), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'يقظ ${_lastSync.hour.toString().padLeft(2, '0')}:${_lastSync.minute.toString().padLeft(2, '0')}',
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'تحديث البيانات',
+              onPressed: _loadData,
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: _loadData,
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  children: [
+                    // بطاقة الوردية الحالية والإجراءات
+                    _buildShiftStatusCard(),
+
+                    const SizedBox(height: 14),
+
+                    // شبكة الإحصائيات المالية الثلاثية
+                    _buildFinancialStatsGrid(),
+
+                    // بانر النقد المعلق في الدرج
+                    if (_cashPending > 0) ...[
+                      const SizedBox(height: 12),
+                      _buildDrawerCashPendingBanner(),
+                    ],
+
+                    const SizedBox(height: 18),
+
+                    // فلاتر العمليات
+                    _buildFilterChips(),
+
+                    const SizedBox(height: 12),
+
+                    // قائمة سجل العمليات
+                    _buildSalesSection(),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  // بطاقة حالة الوردية (مفتوحة / مغلقة)
+  Widget _buildShiftStatusCard() {
+    final hasOpen = _currentShift != null;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: hasOpen
+              ? [const Color(0xFF0D47A1), const Color(0xFF1976D2)]
+              : [const Color(0xFF37474F), const Color(0xFF263238)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: (hasOpen ? const Color(0xFF0D47A1) : Colors.black).withValues(alpha: 0.15),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  hasOpen ? Icons.timelapse_rounded : Icons.lock_clock_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hasOpen ? 'وردية نشطة قيد التشغيل' : 'لا توجد وردية مفتوحة حالياً',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    Text(
+                      hasOpen
+                          ? 'فُتحت: ${_formatIsoTime(_currentShift!.openedAt)}'
+                          : 'افتح وردية جديدة لبدء تسجيل مبيعات الكاشير والدرج',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: hasOpen ? const Color(0xFF0F9D58) : Colors.amber.shade700,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  hasOpen ? 'مفتوحة ✓' : 'مغلقة',
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          if (hasOpen) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _miniColumn('عهدة الافتتاح', formatMoney(_currentShift!.openingFloat, 'YER')),
+                  Container(width: 1, height: 30, color: Colors.white24),
+                  _miniColumn('نقدية المبيعات', formatMoney(_cashTotal, 'YER')),
+                  Container(width: 1, height: 30, color: Colors.white24),
+                  _miniColumn('المتوقع بالدرج', formatMoney(_currentShift!.openingFloat + _cashTotal, 'YER')),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF0D47A1),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _showShiftCloseoutModal,
+                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                    label: const Text('إغلاق الوردية وجرد النقدية (Z-Report)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F9D58),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: _showOpenShiftModal,
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+              label: const Text('فتح وردية جديدة بعهدة نقدية ➕', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _miniColumn(String title, String value) {
+    return Column(
+      children: [
+        Text(title, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+        const SizedBox(height: 3),
+        Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'A2Z')),
+      ],
+    );
+  }
+
+  // شبكة الإحصائيات الثلاثية
+  Widget _buildFinancialStatsGrid() {
+    return Row(
+      children: [
+        Expanded(
+          child: _statCard(
+            label: 'مبيعات رقمية',
+            amount: formatMoney(_digitalTotal, 'YER'),
+            icon: Icons.credit_card_rounded,
+            color: const Color(0xFF1976D2),
+            bgColor: const Color(0xFFE3F2FD),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _statCard(
+            label: 'نقدية اليوم',
+            amount: formatMoney(_cashTotal, 'YER'),
+            icon: Icons.payments_rounded,
+            color: const Color(0xFF7B1FA2),
+            bgColor: const Color(0xFFF3E5F5),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _statCard(
+            label: 'غير مودع بالدرج',
+            amount: formatMoney(_cashPending, 'YER'),
+            icon: _cashPending > 0 ? Icons.warning_amber_rounded : Icons.check_circle_outline_rounded,
+            color: _cashPending > 0 ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
+            bgColor: _cashPending > 0 ? const Color(0xFFFFEBEE) : const Color(0xFFE8F5E9),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statCard({
+    required String label,
+    required String amount,
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(height: 6),
+          Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              amount,
+              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w900, fontFamily: 'A2Z'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // بانر النقدية غير المودعة
+  Widget _buildDrawerCashPendingBanner() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF8E1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFE082)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFFF57C00), size: 24),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('يوجد نقد بالدرج لم يُودع بعد', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF5D4037))),
+                Text(
+                  'المبلغ ${formatMoney(_cashPending, 'YER')} بحاجة للإيداع لتسجيل قيد بنكي رسمي.',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF795548)),
+                ),
+              ],
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFF57C00),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+            ),
+            onPressed: _showBankDepositDialog,
+            child: const Text('إيداع الآن 🏦'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // فلاتر العمليات
+  Widget _buildFilterChips() {
+    final options = [
+      ('all', 'الكل (${_sales.length})'),
+      ('digital', 'رقمي (${_sales.where((s) => s.saleType == 'DIGITAL').length})'),
+      ('cash', 'نقدي (${_sales.where((s) => s.saleType == 'CASH').length})'),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: options.map((opt) {
+          final isSelected = _filter == opt.$1;
+          return Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: FilterChip(
+              selected: isSelected,
+              label: Text(opt.$2),
+              labelStyle: TextStyle(
+                color: isSelected ? Colors.white : const Color(0xFF0A1F44),
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                fontSize: 12,
+              ),
+              backgroundColor: Colors.white,
+              selectedColor: const Color(0xFF0D47A1),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: isSelected ? const Color(0xFF0D47A1) : Colors.grey.shade300),
+              ),
+              onSelected: (_) => setState(() => _filter = opt.$1),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // قائمة العمليات
+  Widget _buildSalesSection() {
+    final list = _filteredSales;
+    if (list.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(32),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Column(
+          children: [
+            Icon(Icons.receipt_rounded, size: 48, color: Colors.grey.shade300),
+            const SizedBox(height: 10),
+            const Text('لا توجد مبيعات مسجلة في هذا التبويب', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+            const SizedBox(height: 4),
+            Text('ستظهر العمليات الجديدة لحظة إتمامها من الكتالوج أو البيع السريع', style: TextStyle(fontSize: 11, color: Colors.grey.shade500), textAlign: TextAlign.center),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: list.map((s) {
+        final isDigital = s.saleType == 'DIGITAL';
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isDigital ? const Color(0xFFE3F2FD) : const Color(0xFFFFF3E0),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isDigital ? Icons.credit_card_rounded : Icons.payments_rounded,
+                  color: isDigital ? const Color(0xFF1976D2) : const Color(0xFFF57C00),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'بيع ${isDigital ? 'رقمي' : 'نقدي'} #${s.code}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0A1F44)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _formatIsoTime(s.createdAt),
+                      style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatMoney(s.amount, 'YER'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                      fontFamily: 'A2Z',
+                      color: isDigital ? const Color(0xFF1976D2) : const Color(0xFF2E7D32),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isDigital ? Colors.blue.shade50 : Colors.amber.shade50,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      isDigital ? 'مقيد بالرصيد ✓' : 'نقد بالدرج',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: isDigital ? Colors.blue.shade800 : Colors.amber.shade900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  // نافذة فتح وردية جديدة
+  void _showOpenShiftModal() {
+    final floatCtrl = TextEditingController(text: '0');
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF0D47A1), size: 24),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('فتح وردية جديدة للكاشير', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                ],
+              ),
+              const Divider(),
+              const SizedBox(height: 10),
+              const Text(
+                'أدخل مبلغ العهدة النقدية الابتدائية الموجودة حالياً في الدرج:',
+                style: TextStyle(fontSize: 12, color: Colors.black87),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: floatCtrl,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'عهدة الافتتاح (Opening Float)',
+                  hintText: '0',
+                  suffixText: 'YER',
+                  prefixIcon: Icon(Icons.money_rounded),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D47A1),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () async {
+                  final floatVal = int.tryParse(floatCtrl.text.replaceAll(',', '')) ?? 0;
+                  final stores = await app.repo.myStoresOf(me.id);
+                  final storeId = stores.firstOrNull?.id ?? 1;
+                  final res = await app.orders.posOpenShift(
+                    cashierId: me.id,
+                    storeId: storeId,
+                    openingFloat: floatVal,
+                  );
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(res.message),
+                      backgroundColor: res.ok ? Colors.green.shade800 : Colors.red.shade800,
+                    ),
+                  );
+                  _loadData();
+                },
+                child: const Text('تأكيد وبدء تشغيل الوردية 🚀', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // نافذة إغلاق الوردية وجرد النقدية Z-Report وتسليم العهدة
+  void _showShiftCloseoutModal() {
+    final shift = _currentShift;
+    if (shift == null) return;
+
+    final expectedCash = shift.openingFloat + _cashTotal;
+    final actualCtrl = TextEditingController(text: expectedCash.toString());
+    final notesCtrl = TextEditingController();
+    final staffCtrl = TextEditingController();
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final actualVal = int.tryParse(actualCtrl.text.replaceAll(',', '')) ?? 0;
+          final diff = actualVal - expectedCash;
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.receipt_long_rounded, color: Color(0xFF0D47A1), size: 24),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text('جرد النقدية وإغلاق الوردية (Z-Report)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        ),
+                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 8),
+
+                    // جدول المطابقة المحاسبية
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade50.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.blue.shade200),
+                      ),
+                      child: Column(
+                        children: [
+                          _rowLine('عهدة بداية الوردية', formatMoney(shift.openingFloat, 'YER')),
+                          const Divider(height: 12),
+                          _rowLine('مبيعات نقدية محصلة', formatMoney(_cashTotal, 'YER')),
+                          const Divider(height: 12),
+                          _rowLine('المبيعات الرقمية (مقيدة)', formatMoney(_digitalTotal, 'YER')),
+                          const Divider(height: 12),
+                          _rowLine('النقدية المفترضة بالدرج', formatMoney(expectedCash, 'YER'), isBold: true),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // إدخال الجرد الفعلي للنقد
+                    TextField(
+                      controller: actualCtrl,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setModalState(() {}),
+                      decoration: const InputDecoration(
+                        labelText: 'العد الفعلي للنقد الموجود بالدرج',
+                        suffixText: 'YER',
+                        prefixIcon: Icon(Icons.account_balance_wallet_rounded),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // مؤشر المطابقة (مطابق / عجز / فائض)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: diff == 0
+                            ? Colors.green.shade50
+                            : (diff > 0 ? Colors.blue.shade50 : Colors.red.shade50),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: diff == 0
+                              ? Colors.green.shade300
+                              : (diff > 0 ? Colors.blue.shade300 : Colors.red.shade300),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            diff == 0
+                                ? Icons.check_circle_outline
+                                : (diff > 0 ? Icons.arrow_upward_rounded : Icons.warning_rounded),
+                            color: diff == 0
+                                ? Colors.green.shade800
+                                : (diff > 0 ? Colors.blue.shade800 : Colors.red.shade800),
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              diff == 0
+                                  ? 'النقد الفعلي يطابق الحسابات تماماً (0 عجز)'
+                                  : (diff > 0
+                                      ? 'يوجد فائض في الدرج بمقدار: ${formatMoney(diff, 'YER')}'
+                                      : 'يوجد عجز في الدرج بمقدار: ${formatMoney(diff.abs(), 'YER')}'),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: diff == 0
+                                    ? Colors.green.shade900
+                                    : (diff > 0 ? Colors.blue.shade900 : Colors.red.shade900),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // تسليم المناوب
+                    TextField(
+                      controller: staffCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'اسم الموظف / المشرف المستلم للعهدة',
+                        hintText: 'مثال: الكاشير سالم أو المشرف الميداني',
+                        prefixIcon: Icon(Icons.person_pin_rounded),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    TextField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'ملاحظات ختامية للوردية (اختياري)',
+                        prefixIcon: Icon(Icons.notes_rounded),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0D47A1),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () async {
+                        final noteStr = [
+                          if (staffCtrl.text.trim().isNotEmpty) 'تسليم للموظف: ${staffCtrl.text.trim()}',
+                          if (notesCtrl.text.trim().isNotEmpty) notesCtrl.text.trim(),
+                        ].join(' — ');
+
+                        final res = await app.orders.posCloseShift(
+                          cashierId: me.id,
+                          shiftId: shift.id,
+                          closingCash: actualVal,
+                          notes: noteStr.isEmpty ? null : noteStr,
+                        );
+
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(res.message),
+                            backgroundColor: res.ok ? Colors.green.shade800 : Colors.red.shade800,
+                          ),
+                        );
+                        _loadData();
+                      },
+                      icon: const Icon(Icons.lock_rounded, size: 18),
+                      label: const Text('إغلاق واعتماد التقرير المالي Z-Report ✅', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _rowLine(String label, String value, {bool isBold = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, fontWeight: isBold ? FontWeight.bold : FontWeight.normal, color: Colors.black87)),
+        Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'A2Z', color: isBold ? const Color(0xFF0D47A1) : Colors.black87)),
+      ],
+    );
+  }
+
+  // نافذة إيداع النقد في بنك الأمانة
+  void _showBankDepositDialog() {
+    final amtCtrl = TextEditingController(text: _cashPending.toString());
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.account_balance_rounded, color: Color(0xFF0F9D58), size: 24),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('إيداع نقدية الدرج في بنك الأمانة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                ],
+              ),
+              const Divider(),
+              const SizedBox(height: 10),
+              Text(
+                'المبلغ المتاح للإيداع حالياً: ${formatMoney(_cashPending, 'YER')}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'سيتم تسجيل قيد محاسبي مزدوج (مدين 1101 بنوك الأمانة / دائن 2101 أمانات التاجر).',
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: amtCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'المبلغ المودع',
+                  suffixText: 'YER',
+                  prefixIcon: Icon(Icons.payments_rounded),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F9D58),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () async {
+                  final amt = int.tryParse(amtCtrl.text.replaceAll(',', '')) ?? 0;
+                  if (amt <= 0 || amt > _cashPending) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('الرجاء إدخال مبلغ صحيح ضمن النقد المتاح بالدرج')),
+                    );
+                    return;
+                  }
+                  final stores = await app.repo.myStoresOf(me.id);
+                  final storeId = stores.firstOrNull?.id ?? 1;
+                  final res = await app.orders.cashDeposit(
+                    cashierId: me.id,
+                    storeId: storeId,
+                    amount: amt,
+                  );
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(res.message),
+                      backgroundColor: res.ok ? Colors.green.shade800 : Colors.red.shade800,
+                    ),
+                  );
+                  _loadData();
+                },
+                child: const Text('تأكيد الإيداع في بنك الأمانة 🏦', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatIsoTime(String iso) {
+    try {
+      final dt = DateTime.parse(iso);
+      final h = dt.hour.toString().padLeft(2, '0');
+      final m = dt.minute.toString().padLeft(2, '0');
+      return '$h:$m — ${dt.day}/${dt.month}';
+    } catch (_) {
+      return iso;
+    }
+  }
+}

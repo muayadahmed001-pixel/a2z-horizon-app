@@ -1,0 +1,684 @@
+// ============================================================
+// A2Z HORIZON — مركز القيادة: نظرة عامة (Screen 13)
+// مطابقة كاملة 1:1 مع Next.js (admin-overview.tsx و admin-portal.tsx)
+// KPIs حية + الفحوص الرقابية الثمانية + آخر القيود + روابط سريعة
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+class AdminOverviewView extends StatelessWidget {
+  final ValueChanged<int> onNavigateTab;
+  final VoidCallback? onOpenAmanah;
+
+  const AdminOverviewView({
+    super.key,
+    required this.onNavigateTab,
+    this.onOpenAmanah,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return FutureBuilder<AdminOverviewData>(
+      future: app.repo.adminOverview(),
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const LoadingView(label: 'جارٍ جلب نبض مركز القيادة…');
+        }
+
+        final data = snap.data!;
+        final checksPassed = data.checks.where((c) => c.passed).length;
+        final allPassed = checksPassed == data.checks.length && data.checks.isNotEmpty;
+
+        return RefreshIndicator(
+          onRefresh: () async => app.bump(),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
+              // ============ 1) هيرو مركز القيادة ============
+              _buildHeroCard(context, data),
+              const SizedBox(height: 16),
+
+              // ============ 2) بطاقات KPI الأربعة ============
+              _buildKpiGrid(context, data),
+              const SizedBox(height: 20),
+
+              // ============ 3) الفحوص الرقابية الثمانية الحية ============
+              _buildSupervisoryChecksCard(context, data, allPassed, checksPassed),
+              const SizedBox(height: 20),
+
+              // ============ 4) آخر القيود المحاسبية المزدوجة ============
+              _buildRecentEntriesCard(context, data),
+              const SizedBox(height: 20),
+
+              // ============ 5) روابط سريعة لأقسام الإدارة ============
+              _buildQuickNavCard(context),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHeroCard(BuildContext context, AdminOverviewData data) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0A1F44), Color(0xFF0D47A1), Color(0xFF1976D2)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D47A1).withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // شريط الرأس: قاطع الدائرة + آخر قيد
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: const [
+                        Icon(Icons.shield_outlined, color: Color(0xFF90CAF9), size: 16),
+                        SizedBox(width: 6),
+                        Text(
+                          'مركز القيادة المالي — A2Z',
+                          style: TextStyle(
+                            color: Color(0xFFBBDEFB),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'نبض المنصة لحظة بلحظة',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'مجمَّع مباشرة من الدفتر بقيد مزدوج حقيقي — قاعدة ذهبية صارمة 1:1 بلا توليد نقود.',
+                      style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  // شارة قاطع الدائرة
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: data.systemHalted
+                          ? Colors.red.withValues(alpha: 0.25)
+                          : const Color(0xFF10B981).withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: data.systemHalted ? Colors.redAccent : const Color(0xFF34D399),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: data.systemHalted ? Colors.redAccent : const Color(0xFF34D399),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          data.systemHalted
+                              ? 'النظام متوقف — ${data.haltReason ?? "فحص رقابي"}'
+                              : 'النظام يعمل — قاطع الدائرة سليم',
+                          style: TextStyle(
+                            color: data.systemHalted ? Colors.red[100] : const Color(0xFFD1FAE5),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (data.lastEntry != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'آخر قيد: ${data.lastEntry!.code} • ${data.lastEntry!.opType}',
+                      style: const TextStyle(color: Colors.white60, fontSize: 10.5, fontFamily: 'monospace'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+          const Divider(color: Colors.white24, height: 1),
+          const SizedBox(height: 12),
+
+          // توزيع حالات التوثيق KYC
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text('حالة التوثيق:', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
+              _buildKycPill('موثّق', data.kyc['VERIFIED'] ?? 0, const Color(0xFF10B981)),
+              _buildKycPill('قيد المراجعة', data.kyc['SUBMITTED'] ?? 0, const Color(0xFFF59E0B)),
+              _buildKycPill('بانتظار التوثيق', data.kyc['PENDING'] ?? 0, Colors.white60),
+              _buildKycPill('مرفوض', data.kyc['REJECTED'] ?? 0, Colors.redAccent),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKycPill(String label, int count, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 5),
+          Text(
+            '$count',
+            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'monospace'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiGrid(BuildContext context, AdminOverviewData data) {
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.45,
+      children: [
+        _buildKpiCard(
+          icon: Icons.people_alt_outlined,
+          label: 'المستخدمون',
+          value: '${data.usersTotal}',
+          sub: 'جديد اليوم: ${data.usersNewToday} • موثق: ${data.kyc['VERIFIED'] ?? 0}',
+          color: const Color(0xFF1976D2),
+          onTap: () => onNavigateTab(4), // Users tab
+        ),
+        _buildKpiCard(
+          icon: Icons.storefront_outlined,
+          label: 'المتاجر',
+          value: '${data.storesTotal}',
+          sub: 'الفعّالة: ${data.storesActive} • سوق بتغطية كاملة',
+          color: const Color(0xFF7C3AED),
+          onTap: () => onNavigateTab(3), // Orders / Merchant
+        ),
+        _buildKpiCard(
+          icon: Icons.receipt_long_outlined,
+          label: 'طلبات اليوم',
+          value: '${data.ordersToday}',
+          sub: 'من إجمالي ${data.ordersTotal} طلباً على المنصة',
+          color: const Color(0xFFD97706),
+          onTap: () => onNavigateTab(3), // Orders
+        ),
+        _buildKpiCard(
+          icon: Icons.layers_outlined,
+          label: 'قيود اليوم',
+          value: '${data.entriesToday}',
+          sub: data.todayVolumeUsd > 0
+              ? 'إجمالي ${data.entriesTotal} • حجم اليوم ≈ \$${data.todayVolumeUsd.toStringAsFixed(0)}'
+              : 'من إجمالي ${data.entriesTotal} قيداً دفترياً',
+          color: const Color(0xFF059669),
+          onTap: () => onNavigateTab(1), // Banking
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKpiCard({
+    required IconData icon,
+    required String label,
+    required String value,
+    required String sub,
+    required Color color,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, color: color, size: 18),
+                ),
+              ],
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: const Color(0xFF0A1F44),
+                fontFamily: 'monospace',
+              ),
+            ),
+            Text(
+              sub,
+              style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSupervisoryChecksCard(
+    BuildContext context,
+    AdminOverviewData data,
+    bool allPassed,
+    int checksPassed,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: const [
+                  Text('🧪', style: TextStyle(fontSize: 18)),
+                  SizedBox(width: 8),
+                  Text(
+                    'الفحوص الرقابية الثمانية — قراءة حية',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44)),
+                  ),
+                ],
+              ),
+              StatusChip(
+                allPassed ? 'الثمانية سليمة ✓' : '${data.checks.length - checksPassed} فحصاً فاشلاً',
+                tone: allPassed ? 'ok' : 'bad',
+                small: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'محسوبة الآن من الدفتر مباشرة بلا تسجيل — الفحص الرسمي المسجَّل يُشغَّل من قسم الأمانة',
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
+          ),
+          const SizedBox(height: 14),
+
+          // شبكة الفحوص الثمانية
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 2.1,
+            ),
+            itemCount: data.checks.length,
+            itemBuilder: (context, idx) {
+              final c = data.checks[idx];
+              final iconMap = {
+                1: '🔗',
+                2: '👥',
+                3: '🏪',
+                4: '🥇',
+                5: '🥈',
+                6: '👨‍👩‍👧',
+                7: '⚖️',
+                8: '📊',
+              };
+              return Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: c.passed ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: c.passed ? const Color(0xFFA7F3D0) : const Color(0xFFFECACA),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Text(iconMap[c.id] ?? '🧪', style: const TextStyle(fontSize: 13)),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  c.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 11,
+                                    color: Color(0xFF0A1F44),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          c.passed ? '✓' : '✖',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: c.passed ? const Color(0xFF059669) : Colors.red,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      c.details,
+                      style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: onOpenAmanah ?? () => onNavigateTab(2),
+              icon: const Icon(Icons.arrow_back, size: 14),
+              label: const Text('تشغيل الفحص الرسمي المسجَّل والأمانة'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentEntriesCard(BuildContext context, AdminOverviewData data) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: const [
+              Row(
+                children: [
+                  Text('📒', style: TextStyle(fontSize: 18)),
+                  SizedBox(width: 8),
+                  Text(
+                    'آخر القيود المحاسبية المزدوجة',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44)),
+                  ),
+                ],
+              ),
+              Text(
+                'أحدث 8 قيود',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (data.recentEntries.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text('لا توجد قيود مسجلة بعد — ستظهر القيود المزدوجة فور تنفيذ أول عملية', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+              ),
+            )
+          else
+            ...data.recentEntries.map((e) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDBEAFE),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        e.code,
+                        style: const TextStyle(
+                          color: Color(0xFF1D4ED8),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            e.opType,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF0A1F44)),
+                          ),
+                          Text(
+                            e.note.isEmpty ? 'قيد نظام آلي' : e.note,
+                            style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          Money.fmt(e.amount, cur: e.currency, withSymbol: true),
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0A1F44)),
+                        ),
+                        Text(
+                          Dates.ago(e.createdAt),
+                          style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickNavCard(BuildContext context) {
+    final navItems = [
+      {'title': 'الأمانة والتغطية', 'sub': 'الرصيد الحقيقي مقابل الدفتر', 'icon': Icons.shield_outlined, 'tab': 2},
+      {'title': 'المصرفية والخزينة', 'sub': 'المحافظ الست والبنوك والتسوية', 'icon': Icons.account_balance_outlined, 'tab': 1},
+      {'title': 'طلبات السوق', 'sub': 'مراقبة المبيعات والعمولات', 'icon': Icons.receipt_long_outlined, 'tab': 3},
+      {'title': 'إدارة المستخدمين', 'sub': 'العملاء والتوثيق والأنشطة', 'icon': Icons.people_outline, 'tab': 4},
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: const [
+              Text('🧭', style: TextStyle(fontSize: 18)),
+              SizedBox(width: 8),
+              Text(
+                'روابط سريعة لأقسام الرقابة والتشغيل',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 2.3,
+            ),
+            itemCount: navItems.length,
+            itemBuilder: (context, idx) {
+              final it = navItems[idx];
+              return InkWell(
+                onTap: () => onNavigateTab(it['tab'] as int),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1976D2).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(it['icon'] as IconData, color: const Color(0xFF1976D2), size: 18),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              it['title'] as String,
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: Color(0xFF0A1F44)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              it['sub'] as String,
+                              style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}

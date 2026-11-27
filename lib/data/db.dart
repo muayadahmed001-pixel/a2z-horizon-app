@@ -1,0 +1,1156 @@
+// ============================================================
+// A2Z HORIZON — قاعدة البيانات المحلية SQLite (تعمل دون إنترنت)
+// مطابقة معمارية مشروع الويب: جيوب + قيود مزدوجة + مفاتيح Idempotency
+// ============================================================
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path/path.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+
+class Db {
+  static Database? _db;
+
+  static Future<Database> instance() async {
+    if (_db != null) return _db!;
+    _db = await _open();
+    return _db!;
+  }
+
+  /// للفحوصات — حقن قاعدة في الذاكرة
+  static void inject(Database db) => _db = db;
+
+  static Future<Database> _open() async {
+    if (kIsWeb) {
+      databaseFactory = databaseFactoryFfiWeb;
+      return databaseFactory.openDatabase(
+        'a2z_horizon.db',
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, v) => createSchema(db),
+          onOpen: (db) => _migrateSafe(db),
+        ),
+      );
+    }
+    if (Platform.isWindows || Platform.isLinux) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+    final dir = await getDatabasesPath();
+    return openDatabase(
+      join(dir, 'a2z_horizon.db'),
+      version: 1,
+      onCreate: (db, v) => createSchema(db),
+      onOpen: (db) => _migrateSafe(db),
+    );
+  }
+
+  static Future<void> _migrateSafe(Database db) async {
+    try { await db.execute("ALTER TABLE orders ADD COLUMN deliveryPin TEXT NOT NULL DEFAULT '1234'"); } catch (_) {}
+    try { await db.execute("ALTER TABLE orders ADD COLUMN stage TEXT NOT NULL DEFAULT 'PENDING'"); } catch (_) {}
+    try { await db.execute("ALTER TABLE orders ADD COLUMN clientRating REAL"); } catch (_) {}
+    try { await db.execute("ALTER TABLE orders ADD COLUMN clientReview TEXT"); } catch (_) {}
+    try { await db.execute("ALTER TABLE orders ADD COLUMN pickedUpAt TEXT"); } catch (_) {}
+    try { await db.execute("ALTER TABLE orders ADD COLUMN orderType TEXT NOT NULL DEFAULT 'DELIVERY'"); } catch (_) {}
+    try { await db.execute("ALTER TABLE orders ADD COLUMN tableNumber INTEGER"); } catch (_) {}
+
+    // ضمان وجود المحافظ الثلاث (يمني YER، سعودي SAR، دولار USD) لجميع العملاء
+    try {
+      final clients = await db.query('users', where: "role = 'CLIENT'");
+      for (final c in clients) {
+        final uid = c['id'] as int;
+        final yerP = await db.query('pockets', where: 'userId = ? AND currency = ?', whereArgs: [uid, 'YER']);
+        if (yerP.isEmpty) {
+          await db.insert('pockets', {'userId': uid, 'number': 1, 'currency': 'YER', 'balance': 25000000});
+        }
+        final sarP = await db.query('pockets', where: 'userId = ? AND currency = ?', whereArgs: [uid, 'SAR']);
+        if (sarP.isEmpty) {
+          await db.insert('pockets', {'userId': uid, 'number': 2, 'currency': 'SAR', 'balance': 500000});
+        }
+        final usdP = await db.query('pockets', where: 'userId = ? AND currency = ?', whereArgs: [uid, 'USD']);
+        if (usdP.isEmpty) {
+          await db.insert('pockets', {'userId': uid, 'number': 3, 'currency': 'USD', 'balance': 125000});
+        }
+      }
+    } catch (_) {}
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pos_shifts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cashierId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        openingFloat INTEGER NOT NULL DEFAULT 0,
+        closingCash INTEGER,
+        expectedCash INTEGER,
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        notes TEXT,
+        openedAt TEXT NOT NULL,
+        closedAt TEXT
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pos_held_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cashierId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        customerPhone TEXT,
+        label TEXT NOT NULL,
+        total INTEGER NOT NULL DEFAULT 0,
+        itemsJson TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS coupons (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        storeId INTEGER,
+        discountPercent INTEGER NOT NULL DEFAULT 10,
+        maxDiscount INTEGER NOT NULL DEFAULT 500000,
+        minOrder INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        usedCount INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actorId INTEGER,
+        action TEXT NOT NULL,
+        details TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      )''');
+
+    // صلاحيات فريق المبيعات المستقلة (الجزء 2)
+    try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canViewSales INTEGER NOT NULL DEFAULT 1"); } catch (_) {}
+    try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canWalletTransfer INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canWalletWithdraw INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canSettlement INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+
+    // تعديلات الجزء الرابع: فصل محافظ الفروع، الحساب العائلي المقيد، والتسويات، وباقات الإحالة
+    try { await db.execute("ALTER TABLE users ADD COLUMN isFamilyRestricted INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try { await db.execute("ALTER TABLE users ADD COLUMN familyHeadId INTEGER"); } catch (_) {}
+    try { await db.execute("ALTER TABLE stores ADD COLUMN balance INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try { await db.execute("ALTER TABLE store_payout_requests ADD COLUMN payoutMethod TEXT NOT NULL DEFAULT 'BANK'"); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN variants TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS referral_packs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        targetCount INTEGER NOT NULL,
+        rewardPoints INTEGER NOT NULL,
+        currentCount INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+        createdAt TEXT NOT NULL,
+        completedAt TEXT
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS referral_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        referrerId INTEGER NOT NULL,
+        referredUserId INTEGER NOT NULL,
+        packId INTEGER,
+        createdAt TEXT NOT NULL,
+        UNIQUE(referrerId, referredUserId)
+      )''');
+  }
+
+  static Future<void> createSchema(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+    await db.execute('''
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        phone TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        kyc TEXT NOT NULL DEFAULT 'UNVERIFIED',
+        country TEXT NOT NULL DEFAULT 'YE',
+        avatar TEXT NOT NULL DEFAULT '👤',
+        isFamilyRestricted INTEGER NOT NULL DEFAULT 0,
+        familyHeadId INTEGER,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE pockets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        number INTEGER NOT NULL,
+        currency TEXT,
+        balance INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(userId, number)
+      )''');
+    await db.execute('''
+      CREATE TABLE metal_vault (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        metal TEXT NOT NULL,
+        milliGrams INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(userId, metal)
+      )''');
+    await db.execute('''
+      CREATE TABLE metal_locks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        metal TEXT NOT NULL,
+        lastBuyAt TEXT,
+        UNIQUE(userId, metal)
+      )''');
+    await db.execute('''
+      CREATE TABLE journal_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        opType TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        currency TEXT NOT NULL DEFAULT 'YER',
+        amount INTEGER NOT NULL DEFAULT 0,
+        actorId INTEGER,
+        refType TEXT,
+        refId INTEGER,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE journal_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entryId INTEGER NOT NULL,
+        accountCode TEXT NOT NULL,
+        side TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX idx_lines_entry ON journal_lines(entryId)');
+    await db.execute('CREATE INDEX idx_entries_actor ON journal_entries(actorId)');
+    await db.execute('''
+      CREATE TABLE idempotency_keys (
+        key TEXT PRIMARY KEY,
+        opType TEXT NOT NULL,
+        userId INTEGER NOT NULL,
+        resultNote TEXT,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE stores (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ownerId INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT '',
+        emoji TEXT NOT NULL DEFAULT '🏪',
+        type TEXT NOT NULL DEFAULT 'HQ',
+        parentId INTEGER,
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        isOpen INTEGER NOT NULL DEFAULT 1,
+        minFreeDelivery INTEGER NOT NULL DEFAULT 0,
+        rating REAL NOT NULL DEFAULT 4.5,
+        balance INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE merchant_roles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        userId INTEGER NOT NULL,
+        roleType TEXT NOT NULL,
+        canViewSales INTEGER NOT NULL DEFAULT 1,
+        canWalletTransfer INTEGER NOT NULL DEFAULT 0,
+        canWalletWithdraw INTEGER NOT NULL DEFAULT 0,
+        canSettlement INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(storeId, userId)
+      )''');
+    await db.execute('''
+      CREATE TABLE products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        desc TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL DEFAULT '',
+        price INTEGER NOT NULL DEFAULT 0,
+        wholesalePrice INTEGER NOT NULL DEFAULT 0,
+        wholesaleMinQty INTEGER NOT NULL DEFAULT 6,
+        bulkPrice INTEGER NOT NULL DEFAULT 0,
+        bulkMinQty INTEGER NOT NULL DEFAULT 24,
+        stock INTEGER NOT NULL DEFAULT 0,
+        unit TEXT NOT NULL DEFAULT 'قطعة',
+        unitPackQty INTEGER NOT NULL DEFAULT 1,
+        barcode TEXT NOT NULL DEFAULT '',
+        minStockAlert INTEGER NOT NULL DEFAULT 5,
+        supplierId INTEGER,
+        supplierName TEXT NOT NULL DEFAULT '',
+        costPrice INTEGER NOT NULL DEFAULT 0,
+        reorderLevel INTEGER NOT NULL DEFAULT 10,
+        emoji TEXT NOT NULL DEFAULT '📦',
+        active INTEGER NOT NULL DEFAULT 1
+      )''');
+    await db.execute('''
+      CREATE TABLE cart_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        productId INTEGER NOT NULL,
+        qty INTEGER NOT NULL DEFAULT 1,
+        UNIQUE(userId, productId)
+      )''');
+    await db.execute('''
+      CREATE TABLE orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        customerId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        merchantId INTEGER NOT NULL,
+        riderId INTEGER,
+        total INTEGER NOT NULL DEFAULT 0,
+        deliveryFee INTEGER NOT NULL DEFAULT 0,
+        commission INTEGER NOT NULL DEFAULT 0,
+        paymentMethod TEXT NOT NULL DEFAULT 'WALLET',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        stage TEXT NOT NULL DEFAULT 'PENDING',
+        deliveryPin TEXT NOT NULL DEFAULT '1234',
+        clientRating REAL,
+        clientReview TEXT,
+        pickedUpAt TEXT,
+        orderType TEXT NOT NULL DEFAULT 'DELIVERY',
+        tableNumber INTEGER,
+        address TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX idx_orders_customer ON orders(customerId)');
+    await db.execute('CREATE INDEX idx_orders_merchant ON orders(merchantId)');
+    await db.execute('CREATE INDEX idx_orders_status ON orders(status)');
+    await db.execute('''
+      CREATE TABLE order_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        orderId INTEGER NOT NULL,
+        productId INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        price INTEGER NOT NULL,
+        qty INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE bill_providers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        emoji TEXT NOT NULL DEFAULT '🧾',
+        countryCode TEXT NOT NULL DEFAULT 'YE',
+        currency TEXT NOT NULL DEFAULT 'YER'
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS bill_favorites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        providerId INTEGER NOT NULL,
+        accountNumber TEXT NOT NULL,
+        label TEXT,
+        createdAt TEXT NOT NULL,
+        UNIQUE(userId, providerId, accountNumber)
+      )''');
+    await db.execute('''
+      CREATE TABLE bills (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        providerId INTEGER NOT NULL,
+        accountNo TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE family_groups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        headUserId INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE family_members (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        groupId INTEGER NOT NULL,
+        userId INTEGER NOT NULL,
+        UNIQUE(groupId, userId)
+      )''');
+    await db.execute('''
+      CREATE TABLE rewards (
+        userId INTEGER PRIMARY KEY,
+        points INTEGER NOT NULL DEFAULT 0
+      )''');
+    await db.execute('''
+      CREATE TABLE reward_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        points INTEGER NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE cashier_sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        cashierId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        customerId INTEGER,
+        amount INTEGER NOT NULL,
+        fee INTEGER NOT NULL DEFAULT 0,
+        saleType TEXT NOT NULL,
+        authCodeId INTEGER,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE pos_auth_codes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        code TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        expiresAt TEXT NOT NULL,
+        usedAt TEXT,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE refund_consents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        merchantId INTEGER NOT NULL,
+        userId INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        createdAt TEXT NOT NULL,
+        resolvedAt TEXT
+      )''');
+    await db.execute('''
+      CREATE TABLE sanctions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        phone TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        active INTEGER NOT NULL DEFAULT 1,
+        createdBy INTEGER,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        type TEXT NOT NULL DEFAULT 'system',
+        read INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX idx_notif_user ON notifications(userId)');
+    await db.execute('''
+      CREATE TABLE deposit_intents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        pocketId INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        method TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'CONFIRMED',
+        createdAt TEXT NOT NULL,
+        confirmedAt TEXT
+      )''');
+    await db.execute('''
+      CREATE TABLE supply_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        branchStoreId INTEGER NOT NULL,
+        hqStoreId INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL',
+        createdAt TEXT NOT NULL,
+        resolvedAt TEXT
+      )''');
+    await db.execute('''
+      CREATE TABLE settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE seq (
+        key TEXT PRIMARY KEY,
+        value INTEGER NOT NULL DEFAULT 0
+      )''');
+    await db.execute('''
+      CREATE TABLE bank_trust (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        balance INTEGER NOT NULL DEFAULT 0
+      )''');
+    await db.execute('''
+      CREATE TABLE join_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        submittedByUserId INTEGER,
+        applicantName TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        username TEXT NOT NULL,
+        passwordHash TEXT NOT NULL,
+        bizName TEXT NOT NULL,
+        topCategory TEXT NOT NULL,
+        activityType TEXT NOT NULL,
+        city TEXT NOT NULL,
+        street TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        reviewNote TEXT,
+        createdUserId INTEGER,
+        createdStoreId INTEGER,
+        createdAt TEXT NOT NULL,
+        resolvedAt TEXT
+      )''');
+    await db.execute('CREATE INDEX idx_join_status ON join_requests(status)');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pos_shifts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cashierId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        openingFloat INTEGER NOT NULL DEFAULT 0,
+        closingCash INTEGER,
+        expectedCash INTEGER,
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        notes TEXT,
+        openedAt TEXT NOT NULL,
+        closedAt TEXT
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pos_held_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cashierId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        customerPhone TEXT,
+        label TEXT NOT NULL,
+        total INTEGER NOT NULL DEFAULT 0,
+        itemsJson TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS coupons (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        storeId INTEGER,
+        discountPercent INTEGER NOT NULL DEFAULT 10,
+        maxDiscount INTEGER NOT NULL DEFAULT 500000,
+        minOrder INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        usedCount INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actorId INTEGER,
+        action TEXT NOT NULL,
+        details TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      )''');
+
+    // جداول الأنظمة المتقدمة
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS escrow_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        creatorUserId INTEGER NOT NULL,
+        buyerUserId INTEGER,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        title TEXT NOT NULL,
+        desc TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        createdAt TEXT NOT NULL,
+        completedAt TEXT
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS split_bills (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        orderId INTEGER,
+        creatorUserId INTEGER NOT NULL,
+        totalAmount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        title TEXT NOT NULL DEFAULT 'تقسيم فاتورة',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        createdAt TEXT NOT NULL
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS split_bill_participants (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        splitBillId INTEGER NOT NULL,
+        phone TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        amount INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        paidAt TEXT
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS recurring_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        recipientPhone TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        title TEXT NOT NULL,
+        frequency TEXT NOT NULL DEFAULT 'MONTHLY',
+        nextRunAt TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS saved_addresses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        emoji TEXT NOT NULL DEFAULT '🏠',
+        city TEXT NOT NULL DEFAULT 'صنعاء',
+        street TEXT NOT NULL,
+        details TEXT NOT NULL DEFAULT '',
+        isDefault INTEGER NOT NULL DEFAULT 0
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS driver_settlements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        driverId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        cashAmount INTEGER NOT NULL,
+        orderCount INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'CONFIRMED',
+        settledAt TEXT NOT NULL
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS disputes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        orderId INTEGER,
+        complainantUserId INTEGER NOT NULL,
+        respondentUserId INTEGER,
+        reason TEXT NOT NULL,
+        amount INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        resolution TEXT,
+        createdAt TEXT NOT NULL,
+        resolvedAt TEXT
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS store_payout_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        merchantUserId INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        bankName TEXT NOT NULL,
+        accountIban TEXT NOT NULL,
+        payoutMethod TEXT NOT NULL DEFAULT 'BANK',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        createdAt TEXT NOT NULL,
+        resolvedAt TEXT
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS referral_packs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        targetCount INTEGER NOT NULL,
+        rewardPoints INTEGER NOT NULL,
+        currentCount INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+        createdAt TEXT NOT NULL,
+        completedAt TEXT
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS referral_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        referrerId INTEGER NOT NULL,
+        referredUserId INTEGER NOT NULL,
+        packId INTEGER,
+        createdAt TEXT NOT NULL,
+        UNIQUE(referrerId, referredUserId)
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS inquiries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        userId INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        reply TEXT,
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        repliedByUserId INTEGER,
+        createdAt TEXT NOT NULL,
+        repliedAt TEXT
+      )''');
+
+    // أعمدة إضافية للطلبات والمنتجات
+    try {
+      await db.execute("ALTER TABLE orders ADD COLUMN tableNumber TEXT");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE orders ADD COLUMN orderType TEXT DEFAULT 'DELIVERY'");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE orders ADD COLUMN vehicleType TEXT DEFAULT 'MOTO'");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN expiryDate TEXT");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN batchNo TEXT");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN category TEXT DEFAULT ''");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN barcode TEXT DEFAULT ''");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN wholesalePrice INTEGER DEFAULT 0");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN unit TEXT DEFAULT 'قطعة'");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN minStockAlert INTEGER DEFAULT 5");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN wholesaleMinQty INTEGER DEFAULT 6");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN bulkPrice INTEGER DEFAULT 0");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN bulkMinQty INTEGER DEFAULT 24");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN unitPackQty INTEGER DEFAULT 1");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN supplierId INTEGER");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN supplierName TEXT DEFAULT ''");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN costPrice INTEGER DEFAULT 0");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE products ADD COLUMN reorderLevel INTEGER DEFAULT 10");
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS merchant_offers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          storeId INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          desc TEXT NOT NULL DEFAULT '',
+          productId INTEGER,
+          discountPercent INTEGER NOT NULL DEFAULT 0,
+          offerPrice INTEGER,
+          badgeText TEXT NOT NULL DEFAULT 'عرض خاص 🔥',
+          active INTEGER NOT NULL DEFAULT 1,
+          startsAt TEXT NOT NULL,
+          expiresAt TEXT NOT NULL,
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE coupons ADD COLUMN title TEXT NOT NULL DEFAULT ''");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE coupons ADD COLUMN discountAmount INTEGER NOT NULL DEFAULT 0");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE order_items ADD COLUMN notes TEXT DEFAULT ''");
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS product_modifiers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          storeId INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          extraPrice INTEGER NOT NULL DEFAULT 0,
+          category TEXT NOT NULL DEFAULT 'عام',
+          active INTEGER NOT NULL DEFAULT 1,
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+
+    // ضمان وجود الجيوب النقدية الثلاثة (YER, SAR, USD) لكل عميل
+    try {
+      final clients = await db.query('users', where: "role = 'CLIENT'");
+      for (final c in clients) {
+        final uid = c['id'] as int;
+        final phone = (c['phone'] as String?) ?? '';
+        // 1. YER
+        final p1 = await db.query('pockets', where: 'userId = ? AND number = 1', whereArgs: [uid]);
+        if (p1.isEmpty) {
+          await db.insert('pockets', {'userId': uid, 'number': 1, 'currency': 'YER', 'balance': 0});
+        }
+        // 2. SAR
+        final p2 = await db.query('pockets', where: 'userId = ? AND number = 2', whereArgs: [uid]);
+        if (p2.isEmpty) {
+          await db.insert('pockets', {'userId': uid, 'number': 2, 'currency': 'SAR', 'balance': phone == '770000001' ? 5000000 : 0});
+        }
+        // 3. USD
+        final p3 = await db.query('pockets', where: 'userId = ? AND number = 3', whereArgs: [uid]);
+        if (p3.isEmpty) {
+          await db.insert('pockets', {'userId': uid, 'number': 3, 'currency': 'USD', 'balance': phone == '770000001' ? 1250000 : 0});
+        }
+      }
+    } catch (_) {}
+
+    // جدول المفضلة للفواتير (نمط جيب)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS bill_favorites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        providerId INTEGER NOT NULL,
+        accountNumber TEXT NOT NULL,
+        label TEXT,
+        createdAt TEXT NOT NULL,
+        UNIQUE(userId, providerId, accountNumber)
+      )''');
+
+    // أعمدة إضافية لمزودي الفواتير
+    try {
+      await db.execute("ALTER TABLE bill_providers ADD COLUMN countryCode TEXT NOT NULL DEFAULT 'YE'");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE bill_providers ADD COLUMN currency TEXT NOT NULL DEFAULT 'YER'");
+    } catch (_) {}
+
+    // تغذية مزودي الفواتير المتكاملين (نمط جيب)
+    try {
+      final pCount = (await db.rawQuery('SELECT COUNT(*) as c FROM bill_providers')).first['c'] as int? ?? 0;
+      if (pCount <= 4) {
+        final providers = [
+          {'name': 'يمن موبايل 4G/5G', 'category': 'اتصالات', 'emoji': '📱', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'سبأفون (SabaFon)', 'category': 'اتصالات', 'emoji': '📞', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'يو للاتصالات (YOU)', 'category': 'اتصالات', 'emoji': '📶', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'واي للاتصالات (Y-Telecom)', 'category': 'اتصالات', 'emoji': '📡', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'الهاتف الثابت والانترنت المنزلي (PTC)', 'category': 'اتصالات', 'emoji': '☎️', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'يمن نت ADSL السريع', 'category': 'إنترنت', 'emoji': '🌐', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'عدن نت 4G اللاسلكي', 'category': 'إنترنت', 'emoji': '💻', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'المؤسسة العامة للكهرباء - صنعاء', 'category': 'كهرباء', 'emoji': '⚡', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'مؤسسة كهرباء عدن', 'category': 'كهرباء', 'emoji': '⚡', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'مؤسسة المياه والصرف الصحي - صنعاء', 'category': 'مياه', 'emoji': '💧', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'مؤسسة المياه والصرف الصحي - عدن', 'category': 'مياه', 'emoji': '🚰', 'countryCode': 'YE', 'currency': 'YER'},
+          {'name': 'شركة الغاز اليمنية (YGC)', 'category': 'غاز', 'emoji': '🔥', 'countryCode': 'YE', 'currency': 'YER'},
+        ];
+        for (final p in providers) {
+          final exists = await db.query('bill_providers', where: 'name = ?', whereArgs: [p['name']]);
+          if (exists.isEmpty) {
+            await db.insert('bill_providers', p);
+          }
+        }
+      }
+    } catch (_) {}
+
+    // جداول طبقة البنوك والتسوية والرقابة (مطابقة admin-banking.tsx و admin-overview.tsx)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS bank_accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bankName TEXT NOT NULL,
+        countryCode TEXT NOT NULL DEFAULT 'YE',
+        currency TEXT NOT NULL DEFAULT 'YER',
+        accountPurpose TEXT NOT NULL DEFAULT 'TRUST',
+        maskedAccountNumber TEXT NOT NULL,
+        currentBalance INTEGER NOT NULL DEFAULT 0,
+        lastStatementAt TEXT,
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        connectionStatus TEXT NOT NULL DEFAULT 'CONNECTED'
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS settlement_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        batchNumber TEXT UNIQUE NOT NULL,
+        countryFrom TEXT NOT NULL DEFAULT 'YE',
+        currencyFrom TEXT NOT NULL DEFAULT 'YER',
+        merchantCount INTEGER NOT NULL DEFAULT 0,
+        grossAmount INTEGER NOT NULL DEFAULT 0,
+        platformCommission INTEGER NOT NULL DEFAULT 0,
+        bankFeeAmount INTEGER NOT NULL DEFAULT 0,
+        netAmount INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        batchReference TEXT,
+        statusHistory TEXT NOT NULL DEFAULT '[]',
+        itemsJson TEXT NOT NULL DEFAULT '[]',
+        createdAt TEXT NOT NULL,
+        submittedAt TEXT,
+        settledAt TEXT
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS reconciliation_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        runNumber TEXT UNIQUE NOT NULL,
+        bankAccountId INTEGER NOT NULL,
+        periodStart TEXT NOT NULL,
+        periodEnd TEXT NOT NULL,
+        runStatus TEXT NOT NULL DEFAULT 'COMPLETED',
+        matchedCount INTEGER NOT NULL DEFAULT 0,
+        unmatchedCount INTEGER NOT NULL DEFAULT 0,
+        systemBalance INTEGER NOT NULL DEFAULT 0,
+        bankBalance INTEGER NOT NULL DEFAULT 0,
+        differenceAmount INTEGER NOT NULL DEFAULT 0,
+        reviewedBy TEXT,
+        reviewNote TEXT,
+        triggeredBy TEXT NOT NULL DEFAULT 'ADMIN',
+        breakdownJson TEXT NOT NULL DEFAULT '[]',
+        createdAt TEXT NOT NULL
+      )''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS system_halts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        checkName TEXT NOT NULL,
+        details TEXT NOT NULL,
+        isResolved INTEGER NOT NULL DEFAULT 0,
+        resolvedBy TEXT,
+        resolvedAt TEXT,
+        createdAt TEXT NOT NULL
+      )''');
+
+    // تغذية الحسابات البنكية المعتمدة أول مرة
+    try {
+      final bCount = (await db.rawQuery('SELECT COUNT(*) as c FROM bank_accounts')).first['c'] as int? ?? 0;
+      if (bCount == 0) {
+        final now = DateTime.now().toIso8601String();
+        final banks = [
+          {
+            'bankName': 'بنك التضامن الإسلامي',
+            'countryCode': 'YE',
+            'currency': 'YER',
+            'accountPurpose': 'TRUST',
+            'maskedAccountNumber': '•••• 4821',
+            'currentBalance': 1250000000,
+            'lastStatementAt': now,
+            'status': 'ACTIVE',
+            'connectionStatus': 'CONNECTED',
+          },
+          {
+            'bankName': 'البنك الأهلي السعودي (SNB)',
+            'countryCode': 'SA',
+            'currency': 'SAR',
+            'accountPurpose': 'TRUST',
+            'maskedAccountNumber': '•••• 9102',
+            'currentBalance': 25000000,
+            'lastStatementAt': now,
+            'status': 'ACTIVE',
+            'connectionStatus': 'CONNECTED',
+          },
+          {
+            'bankName': 'بنك أبوظبي الأول (FAB)',
+            'countryCode': 'AE',
+            'currency': 'AED',
+            'accountPurpose': 'LOCAL_SETTLEMENT',
+            'maskedAccountNumber': '•••• 3044',
+            'currentBalance': 15000000,
+            'lastStatementAt': now,
+            'status': 'ACTIVE',
+            'connectionStatus': 'CONNECTED',
+          },
+          {
+            'bankName': 'بنك اليمن والكويت (YKB)',
+            'countryCode': 'YE',
+            'currency': 'USD',
+            'accountPurpose': 'OPERATING',
+            'maskedAccountNumber': '•••• 7712',
+            'currentBalance': 5000000,
+            'lastStatementAt': now,
+            'status': 'ACTIVE',
+            'connectionStatus': 'CONNECTED',
+          },
+          {
+            'bankName': 'بنك الكريمي للتمويل الأصغر',
+            'countryCode': 'YE',
+            'currency': 'YER',
+            'accountPurpose': 'LOCAL_SETTLEMENT',
+            'maskedAccountNumber': '•••• 6631',
+            'currentBalance': 850000000,
+            'lastStatementAt': now,
+            'status': 'ACTIVE',
+            'connectionStatus': 'CONNECTED',
+          },
+        ];
+        for (final b in banks) {
+          await db.insert('bank_accounts', b);
+        }
+      }
+    } catch (_) {}
+
+    // أعمدة التوثيق KYC للمستخدمين
+    try {
+      await db.execute("ALTER TABLE users ADD COLUMN kycDocumentRef TEXT");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE users ADD COLUMN kycReviewedAt TEXT");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE users ADD COLUMN kycRejectionReason TEXT");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE users ADD COLUMN kycSubmittedAt TEXT");
+    } catch (_) {}
+
+    // بذور طلب توثيق قيد المراجعة لفحص شاشة KYC
+    try {
+      final subUser = await db.query('users', where: "kyc = 'SUBMITTED'");
+      if (subUser.isEmpty) {
+        final candidate = await db.query('users', where: "role = 'CLIENT' AND kyc != 'VERIFIED' LIMIT 1");
+        if (candidate.isNotEmpty) {
+          final cid = candidate.first['id'] as int;
+          await db.update('users', {
+            'kyc': 'SUBMITTED',
+            'kycDocumentRef': 'ID-YE-2024-88419',
+            'kycSubmittedAt': DateTime.now().subtract(const Duration(hours: 3)).toIso8601String(),
+          }, where: 'id = ?', whereArgs: [cid]);
+        }
+      }
+    } catch (_) {}
+
+    // أعمدة العقوبات وطلبات الانضمام
+    try {
+      await db.execute("ALTER TABLE sanctions ADD COLUMN fullName TEXT");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE sanctions ADD COLUMN country TEXT DEFAULT 'YE'");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE join_requests ADD COLUMN mapCoords TEXT");
+    } catch (_) {}
+    try {
+      await db.execute("ALTER TABLE join_requests ADD COLUMN licenseImageRef TEXT");
+    } catch (_) {}
+
+    // جدول الحدود التشغيلية (مطابقة Next.js LimitsAdmin)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS limit_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        operationType TEXT NOT NULL,
+        operationLabel TEXT NOT NULL,
+        period TEXT NOT NULL DEFAULT 'DAILY',
+        kycStatus TEXT,
+        subjectType TEXT,
+        maxAmountUsd REAL NOT NULL,
+        minAmountUsd REAL NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1
+      )''');
+
+    // تغذية الحدود التشغيلية الافتراضية
+    try {
+      final lCount = (await db.rawQuery('SELECT COUNT(*) as c FROM limit_rules')).first['c'] as int? ?? 0;
+      if (lCount == 0) {
+        final defaultLimits = [
+          {
+            'operationType': 'TRANSFERS',
+            'operationLabel': 'التحويل المالي بين الأفراد (P2P)',
+            'period': 'DAILY',
+            'kycStatus': 'VERIFIED',
+            'subjectType': 'CLIENT',
+            'maxAmountUsd': 2000.0,
+            'minAmountUsd': 1.0,
+            'active': 1,
+          },
+          {
+            'operationType': 'TRANSFERS',
+            'operationLabel': 'التحويل المالي بين الأفراد (P2P)',
+            'period': 'DAILY',
+            'kycStatus': 'PENDING',
+            'subjectType': 'CLIENT',
+            'maxAmountUsd': 200.0,
+            'minAmountUsd': 1.0,
+            'active': 1,
+          },
+          {
+            'operationType': 'WITHDRAWALS',
+            'operationLabel': 'سحب رصيد المحفظة إلى بنك الأمانة',
+            'period': 'DAILY',
+            'kycStatus': 'VERIFIED',
+            'subjectType': 'CLIENT',
+            'maxAmountUsd': 5000.0,
+            'minAmountUsd': 5.0,
+            'active': 1,
+          },
+          {
+            'operationType': 'MERCHANT_PAYOUT',
+            'operationLabel': 'سحب أرباح التاجر (2105 إلى البنك)',
+            'period': 'DAILY',
+            'kycStatus': 'VERIFIED',
+            'subjectType': 'MERCHANT',
+            'maxAmountUsd': 50000.0,
+            'minAmountUsd': 10.0,
+            'active': 1,
+          },
+          {
+            'operationType': 'POS_SALES',
+            'operationLabel': 'مبيعات الكاشير الرقمية اليومية',
+            'period': 'DAILY',
+            'kycStatus': null,
+            'subjectType': 'MERCHANT',
+            'maxAmountUsd': 20000.0,
+            'minAmountUsd': 0.0,
+            'active': 1,
+          },
+          {
+            'operationType': 'P2P_ESCROW',
+            'operationLabel': 'الضمان المالي المشروط (Escrow)',
+            'period': 'PER_TX',
+            'kycStatus': 'VERIFIED',
+            'subjectType': null,
+            'maxAmountUsd': 10000.0,
+            'minAmountUsd': 5.0,
+            'active': 1,
+          },
+        ];
+        for (final l in defaultLimits) {
+          await db.insert('limit_rules', l);
+        }
+      }
+    } catch (_) {}
+
+    // ضمان وجود عمود العملة في الطلبات
+    try {
+      await db.execute("ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'YER'");
+    } catch (_) {}
+
+    // بذر نزاعات تجريبية في حال كان الجدول فارغاً
+    try {
+      final dispCount = await db.rawQuery('SELECT COUNT(*) as n FROM disputes');
+      if (((dispCount.first['n'] as int?) ?? 0) == 0) {
+        final clients = await db.query('users', where: "role = 'CLIENT'", limit: 1);
+        final stores = await db.query('stores', limit: 1);
+        final cid = clients.isNotEmpty ? (clients.first['id'] as int) : 2;
+        final sid = stores.isNotEmpty ? (stores.first['id'] as int) : 1;
+        await db.insert('disputes', {
+          'orderId': 1,
+          'complainantUserId': cid,
+          'respondentUserId': sid,
+          'reason': 'تأخر استلام الطلب وتلف الوجبة أثناء النقل',
+          'amount': 250000,
+          'status': 'OPEN',
+          'resolution': null,
+          'createdAt': DateTime.now().subtract(const Duration(hours: 3)).toIso8601String(),
+          'resolvedAt': null,
+        });
+        await db.insert('disputes', {
+          'orderId': 2,
+          'complainantUserId': cid,
+          'respondentUserId': sid,
+          'reason': 'خصم مضاعف من المحفظة عند الدفع في نقطة البيع',
+          'amount': 150000,
+          'status': 'RESOLVED',
+          'resolution': 'تمت مطابقة قيود الدفتر وإرجاع المبلغ الزائد إلى المحفظة',
+          'createdAt': DateTime.now().subtract(const Duration(days: 2)).toIso8601String(),
+          'resolvedAt': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
+        });
+      }
+    } catch (_) {}
+  }
+}
+

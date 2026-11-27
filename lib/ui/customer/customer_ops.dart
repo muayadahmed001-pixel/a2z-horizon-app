@@ -1,0 +1,457 @@
+// ============================================================
+// A2Z HORIZON — أوراق العمليات المالية للعميل (M3 BottomSheets)
+// كل عملية: اختيار جيب → مبلغ → مراجعة (مبلغ/عملة/الجيب) → تأكيد ذري
+// ============================================================
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+// ==================== لوحة اختيار الجيب ====================
+class PocketPicker extends StatelessWidget {
+  final List<Pocket> pockets;
+  final Pocket? selected;
+  final ValueChanged<Pocket> onSelect;
+  final bool cashOnly;
+
+  const PocketPicker({super.key, required this.pockets, required this.selected, required this.onSelect, this.cashOnly = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final list = cashOnly ? pockets.where((p) => p.currency != null).toList() : pockets;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('من جيب', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.ink3)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: list
+              .map((p) => ChoiceChip(
+                    label: Text('${p.currency ?? 'معادن'} • ${Money.fmt(p.balance)}'),
+                    selected: selected?.id == p.id,
+                    onSelected: (_) => onSelect(p),
+                  ))
+              .toList(),
+        ),
+      ],
+    );
+  }
+}
+
+Future<List<Pocket>> _loadPockets(BuildContext context) async {
+  final app = context.read<AppState>();
+  return app.repo.pockets(app.me!.id);
+}
+
+void _resultToast(BuildContext context, dynamic r) {
+  toast(context, r.message, error: !r.ok);
+  if (r.ok) context.read<AppState>().bump();
+}
+
+// ==================== تغذية الحساب ====================
+void showDepositSheet(BuildContext context) {
+  final amount = TextEditingController();
+  Pocket? selected;
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: FutureBuilder<List<Pocket>>(
+          future: _loadPockets(ctx),
+          builder: (ctx, snap) {
+            final pockets = snap.data ?? [];
+            if (selected == null && pockets.isNotEmpty) selected = pockets.first;
+            return Container(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('تغذية الحساب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                  const SizedBox(height: 4),
+                  const Text('محاكاة بوابة دفع فورية — تُقيد في بنك الأمانة ثم جيبك', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  if (pockets.isEmpty)
+                    const LoadingView()
+                  else ...[
+                    PocketPicker(pockets: pockets, selected: selected, onSelect: (p) => setS(() => selected = p)),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: amount,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: 'المبلغ (${selected?.currency ?? ''})', prefixIcon: const Icon(Icons.add_card)),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final quick in const [5000, 10000, 50000])
+                          ActionChip(label: Text(Money.fmtInt(quick)), onPressed: () => amount.text = '$quick'),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () async {
+                        final app = ctx.read<AppState>();
+                        final amt = Money.parse(amount.text);
+                        if (amt <= 0 || selected == null) {
+                          toast(ctx, 'أدخل مبلغاً صحيحاً', error: true);
+                          return;
+                        }
+                        final ok = await confirmMoney(ctx, title: 'مراجعة الإيداع',
+                            amountLine: '${Money.fmt(amt, withSymbol: true, cur: selected!.currency!)} إلى ${selected!.label}',
+                            sub: 'سيصدر قيد مزدوج: مدين بنوك الأمانة / دائن أمانة العملاء', confirmLabel: 'تأكيد الإيداع');
+                        if (!ok || !ctx.mounted) return;
+                        final r = await app.eng.deposit(userId: app.me!.id, pocketId: selected!.id, amount: amt, idemKey: 'dep:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}');
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        _resultToast(context, r);
+                      },
+                      child: const Text('تغذية الآن'),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+// ==================== سحب ====================
+void showWithdrawSheet(BuildContext context) {
+  final amount = TextEditingController();
+  Pocket? selected;
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: FutureBuilder<List<Pocket>>(
+          future: _loadPockets(ctx),
+          builder: (ctx, snap) {
+            final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
+            if (selected == null && pockets.isNotEmpty) selected = pockets.first;
+            return Container(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('سحب نقدي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  if (pockets.isEmpty)
+                    const LoadingView()
+                  else ...[
+                    PocketPicker(pockets: pockets, selected: selected, onSelect: (p) => setS(() => selected = p)),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: amount,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: 'المبلغ (${selected?.currency ?? ''}) — المتاح ${Money.fmt(selected?.balance ?? 0, withSymbol: true, cur: selected?.currency ?? 'YER')}', prefixIcon: const Icon(Icons.local_atm)),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () async {
+                        final app = ctx.read<AppState>();
+                        final amt = Money.parse(amount.text);
+                        if (amt <= 0 || selected == null) {
+                          toast(ctx, 'أدخل مبلغاً صحيحاً', error: true);
+                          return;
+                        }
+                        final ok = await confirmMoney(ctx, title: 'مراجعة السحب',
+                            amountLine: '${Money.fmt(amt, withSymbol: true, cur: selected!.currency!)} من ${selected!.label}',
+                            sub: 'مدين أمانة العملاء / دائن بنوك الأمانة', confirmLabel: 'تأكيد السحب', danger: true);
+                        if (!ok || !ctx.mounted) return;
+                        final r = await app.eng.withdraw(userId: app.me!.id, pocketId: selected!.id, amount: amt, idemKey: 'wd:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}');
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        _resultToast(context, r);
+                      },
+                      child: const Text('سحب الآن'),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+// ==================== تحويل / إهداء ====================
+void showTransferSheet(BuildContext context, {bool gift = false}) {
+  final amount = TextEditingController();
+  final phoneCtrl = TextEditingController();
+  final noteCtrl = TextEditingController();
+  Pocket? selected;
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: FutureBuilder<List<Pocket>>(
+          future: _loadPockets(ctx),
+          builder: (ctx, snap) {
+            final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
+            if (selected == null && pockets.isNotEmpty) selected = pockets.first;
+            return Container(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(gift ? 'إهداء رصيد 🎁' : 'تحويل رصيد ⇄', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                  const SizedBox(height: 4),
+                  const Text('مباشر بين المحافظ الفردية — يخضع للحد اليومي حسب التوثيق', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  if (pockets.isEmpty)
+                    const LoadingView()
+                  else ...[
+                    TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم هاتف المستلم', prefixIcon: Icon(Icons.person_search))),
+                    const SizedBox(height: 12),
+                    PocketPicker(pockets: pockets, selected: selected, onSelect: (p) => setS(() => selected = p)),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: amount,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: 'المبلغ (${selected?.currency ?? ''})', prefixIcon: const Icon(Icons.payments_outlined)),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(controller: noteCtrl, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () async {
+                        final app = ctx.read<AppState>();
+                        final amt = Money.parse(amount.text);
+                        if (amt <= 0 || selected == null || phoneCtrl.text.trim().isEmpty) {
+                          toast(ctx, 'أكمل البيانات أولاً', error: true);
+                          return;
+                        }
+                        final ok = await confirmMoney(ctx, title: gift ? 'مراجعة الإهداء' : 'مراجعة التحويل',
+                            amountLine: '${Money.fmt(amt, withSymbol: true, cur: selected!.currency!)} إلى ${phoneCtrl.text.trim()}',
+                            sub: 'من جيبك ${selected!.label} — قيد مزدوج فوري مع إشعار للمستلم', confirmLabel: gift ? 'أرسل الهدية' : 'أرسل التحويل');
+                        if (!ok || !ctx.mounted) return;
+                        final r = await app.eng.sendMoney(
+                            fromUserId: app.me!.id,
+                            fromPocketId: selected!.id,
+                            toPhone: phoneCtrl.text.trim(),
+                            amount: amt,
+                            asGift: gift,
+                            note: noteCtrl.text,
+                            idemKey: 'send:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}');
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        _resultToast(context, r);
+                      },
+                      child: Text(gift ? 'أرسل الهدية' : 'أرسل التحويل'),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+void showGiftSheet(BuildContext context) => showTransferSheet(context, gift: true);
+
+// ==================== تبديل عملة ====================
+void showExchangeSheet(BuildContext context) {
+  Pocket? from;
+  Pocket? to;
+  final amount = TextEditingController();
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: FutureBuilder<List<Pocket>>(
+          future: _loadPockets(ctx),
+          builder: (ctx, snap) {
+            final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
+            if (from == null && pockets.isNotEmpty) from = pockets.first;
+            if ((to == null || to!.id == from?.id) && pockets.length > 1) to = pockets.last;
+            return Container(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('تبديل عملة 💱', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                  const SizedBox(height: 4),
+                  const Text('بين جيوبك — يمر عبر مقاصة الأمانة (رصيدها يبقى صفراً)', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  if (pockets.isEmpty)
+                    const LoadingView()
+                  else ...[
+                    Row(children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('من جيب', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3)),
+                        DropdownButton<Pocket>(
+                          value: from,
+                          isExpanded: true,
+                          underline: const SizedBox(),
+                          items: pockets.map((p) => DropdownMenuItem(value: p, child: Text('${p.currency} • ${Money.fmt(p.balance)}'))).toList(),
+                          onChanged: (p) => setS(() => from = p),
+                        ),
+                      ])),
+                      const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.arrow_back, size: 18)),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('إلى جيب', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3)),
+                        DropdownButton<Pocket>(
+                          value: to,
+                          isExpanded: true,
+                          underline: const SizedBox(),
+                          items: pockets.map((p) => DropdownMenuItem(value: p, child: Text('${p.currency} • ${Money.fmt(p.balance)}'))).toList(),
+                          onChanged: (p) => setS(() => to = p),
+                        ),
+                      ])),
+                    ]),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: amount,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setS(() {}),
+                      decoration: InputDecoration(labelText: 'المبلغ (${from?.currency ?? ''})', prefixIcon: const Icon(Icons.currency_exchange)),
+                    ),
+                    if (from!.currency != null && to!.currency != null && from!.currency != to!.currency)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text('السعر الإداري الحالي: 1 ${from!.currency} = ${(demoRate(from!.currency!, to!.currency!)).toStringAsFixed(2)} ${to!.currency}', style: const TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                      ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () async {
+                        final app = ctx.read<AppState>();
+                        final amt = Money.parse(amount.text);
+                        if (amt <= 0 || from == null || to == null) {
+                          toast(ctx, 'أكمل البيانات أولاً', error: true);
+                          return;
+                        }
+                        final ok = await confirmMoney(ctx, title: 'مراجعة التبديل',
+                            amountLine: '${Money.fmt(amt, withSymbol: true, cur: from!.currency!)} → جيب ${to!.currency}',
+                            sub: 'السعر يُطبق من جدول العملات الإداري عند التنفيذ', confirmLabel: 'تبديل');
+                        if (!ok || !ctx.mounted) return;
+                        final r = await app.eng.exchange(userId: app.me!.id, fromPocketId: from!.id, toPocketId: to!.id, amount: amt, idemKey: 'ex:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}');
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        _resultToast(context, r);
+                      },
+                      child: const Text('تبديل الآن'),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+// ==================== تفويض نقطة البيع (رمز 6 خانات) ====================
+void showPosAuthSheet(BuildContext context) {
+  final amount = TextEditingController();
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('تفويض نقطة البيع 🔐', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+              const SizedBox(height: 4),
+              const Text('يولّد رمزاً من 6 خانات يعطيه الكاشير — صالح 5 دقائق لمرة واحدة وبسقف مبلغ. بلا رمز صالح لا يجوز الخصم من محفظتك.',
+                  style: TextStyle(fontSize: 12, color: A2Z.ink3, height: 1.7), textAlign: TextAlign.center),
+              const SizedBox(height: 14),
+              TextField(
+                controller: amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'سقف المبلغ المسموح (ر.ي)', prefixIcon: Icon(Icons.shield_outlined)),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () async {
+                  final app = ctx.read<AppState>();
+                  final amt = Money.parse(amount.text);
+                  if (amt <= 0) {
+                    toast(ctx, 'أدخل سقفاً صحيحاً', error: true);
+                    return;
+                  }
+                  final r = await app.eng.createPosAuthCode(userId: app.me!.id, amount: amt);
+                  if (!ctx.mounted) return;
+                  if (!r.ok) {
+                    toast(ctx, r.message, error: true);
+                    return;
+                  }
+                  final code = (r.data['code'] ?? '') as String;
+                  setS(() {});
+                  await showDialog(context: ctx, builder: (dctx) => AlertDialog(
+                    title: const Text('رمز التفويض'),
+                    content: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(color: A2Z.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+                        child: Text(code, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 8, color: A2Z.onPrimaryContainer, fontFamily: 'A2Z')),
+                      ),
+                      const SizedBox(height: 10),
+                      Text('سقف ${Money.fmt(amt, withSymbol: true)} — صالح 5 دقائق — لمرة واحدة', style: const TextStyle(fontSize: 12, color: A2Z.ink3)),
+                    ]),
+                    actions: [FilledButton(onPressed: () => Navigator.pop(dctx), child: const Text('تم'))],
+                  ));
+                },
+                child: const Text('توليد رمز'),
+              ),
+              const SizedBox(height: 10),
+              FutureBuilder<List<Map<String, Object?>>>(
+                future: _activeCodes(context),
+                builder: (ctx, snap) {
+                  final codes = snap.data ?? [];
+                  if (codes.isEmpty) return const SizedBox.shrink();
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('رموز نشطة:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                    ...codes.map((c) => ListTile(dense: true, leading: const Icon(Icons.key), title: Text('${c['code']}', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 4)), subtitle: Text('سقف ${Money.fmt((c['amount'] ?? 0) as int, withSymbol: true)}', style: const TextStyle(fontSize: 11)))),
+                  ]);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<List<Map<String, Object?>>> _activeCodes(BuildContext context) async {
+  final app = context.read<AppState>();
+  return app.repo.activeAuthCodes(app.me!.id);
+}
+
+double demoRate(String fromCur, String toCur) {
+  const rates = {'YER': 1.0, 'SAR': 141.33, 'USD': 530.5, 'AED': 144.4, 'EGP': 11.4};
+  return (rates[fromCur] ?? 1) / (rates[toCur] ?? 1);
+}

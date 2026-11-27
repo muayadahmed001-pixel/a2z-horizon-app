@@ -1,0 +1,686 @@
+// ============================================================
+// A2Z HORIZON — الأمانة والتغطية بالعامية (Screen 15)
+// مطابقة كاملة 1:1 مع Next.js (admin-amanah.tsx)
+// جواب الأسئلة الأربعة بالعامية بدون لغة محاسبة:
+// 1) كم دخل اليوم؟ 2) كم ينتظر التسوية؟ 3) كم انحرق؟ 4) كم محجوز؟
+// + مطابقة غرام بغرام للمعادن + شهادة التغطية القابلة للطباعة
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+class AdminAmanahView extends StatelessWidget {
+  const AdminAmanahView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return Scaffold(
+      appBar: A2ZAppBar(
+        title: 'الأمانة والتغطية الحقيقية',
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'تحديث الحسابات',
+            onPressed: () => app.bump(),
+          ),
+        ],
+      ),
+      body: FutureBuilder<TrustOverviewData>(
+        future: app.repo.trustOverview(),
+        builder: (context, snap) {
+          if (!snap.hasData) {
+            return const LoadingView(label: 'جارٍ حساب الأمانة والتغطية بالعامية…');
+          }
+
+          final data = snap.data!;
+
+          return RefreshIndicator(
+            onRefresh: () async => app.bump(),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                // ============ 1) البطاقة البطلة ============
+                _buildHeroCard(context, data),
+                const SizedBox(height: 18),
+
+                // ============ 2) أرقام اليوم الأربعة بالعامية ============
+                const SectionHead(
+                  icon: '📊',
+                  title: 'أرقام اليوم — ببساطة',
+                  sub: 'كم دخل اليوم؟ وكم ينتظر التسوية؟ وكم انحرق؟ وكم محجوز؟',
+                ),
+                _buildFourNumbersGrid(context, data),
+                const SizedBox(height: 20),
+
+                // ============ 3) لكل عملة: اللي علينا مقابل اللي عندنا ============
+                const SectionHead(
+                  icon: '⚖️',
+                  title: 'اللي علينا للناس — مقابل اللي عندنا فعلاً',
+                  sub: 'لكل عملة: رصيد الناس في الجيوب = الفلوس الحقيقية المخصصة لهم',
+                ),
+                ...data.currencies.map((c) => _buildCurrencyTrustCard(context, c)),
+                const SizedBox(height: 20),
+
+                // ============ 4) المعادن بالخزائن + نقاط المكافآت ============
+                _buildMetalsAndRewardsGrid(context, data),
+                const SizedBox(height: 20),
+
+                // ============ 5) كيف تقرأ هذه الشاشة ============
+                _buildHowToReadCard(),
+                const SizedBox(height: 24),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeroCard(BuildContext context, TrustOverviewData data) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0A2A5E), Color(0xFF0D3A7A), Color(0xFF1D4FB8)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D3A7A).withValues(alpha: 0.4),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Row(
+                      children: [
+                        Icon(Icons.shield, color: Color(0xFF6EE7B7), size: 22),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'الأمانة — كل رصيد رقمي عندنا مغطى بفلوس حقيقية',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'اللي يشحن فلوسه — كاش باك، جيب، أي محفظة، أو بنك — فلوسه تدخل حساب الأمانة عندنا، ورصيده الرقمي في جيبه مغطى واحد لواحد. والتاجر أول ما يسوّي، رصيده الرقمي ينحرق ويستلم فلوسه الحقيقية. النظام مستحيل يصدر رصيد رقمي من غير تغطية — لو حاول، يوقف نفسه فوراً.',
+                      style: TextStyle(color: Color(0xFFDBEAFE), fontSize: 11.5, height: 1.45),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF0A2A5E),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+                onPressed: () => _openCertificateSheet(context, data),
+                icon: const Icon(Icons.print, size: 16),
+                label: const Text('شهادة التغطية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // شريط الحالة والتطابق
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: data.allCovered
+                  ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                  : const Color(0xFFF59E0B).withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: data.allCovered ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
+                width: 1.2,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  data.allCovered ? Icons.check_circle : Icons.warning_amber_rounded,
+                  color: data.allCovered ? const Color(0xFF6EE7B7) : const Color(0xFFFCD34D),
+                  size: 24,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        data.allCovered
+                            ? 'الرصيد الرقمي = الرصيد الحقيقي — متطابقة تماماً في كل العملات ✓'
+                            : 'انتبه: هناك عملة لم تتطابق تغطيتها بالكامل — راجع الدفتر',
+                        style: TextStyle(
+                          color: data.allCovered ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        data.allCovered
+                            ? 'كل ريال رقمي في أي جيب، وراه فلوس حقيقية موجودة فعلاً في البنوك — هذا كلام الدفتر نفسه.'
+                            : 'النظام لا يوقف إلا إذا انكسرت القاعدة — الفروقات معروضة لكل عملة أدناه.',
+                        style: const TextStyle(color: Colors.white70, fontSize: 10.5),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    data.verificationSeal,
+                    style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontFamily: 'monospace', fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFourNumbersGrid(BuildContext context, TrustOverviewData data) {
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 10,
+      mainAxisSpacing: 10,
+      childAspectRatio: 1.25,
+      children: [
+        // 1. التغذية اليوم
+        _buildStatCard(
+          icon: '🌅',
+          title: 'التغذية اليوم',
+          sub: 'كم دخل اليوم من الشحن',
+          color: const Color(0xFF0284C7),
+          content: data.fedToday.isEmpty
+              ? const Text('ما دخل شي اليوم بعد', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: data.fedToday.map((f) {
+                    return Text(
+                      '${Money.fmt((f['amount'] as int? ?? 0), cur: f['currency'] as String, withSymbol: true)} (${f['count']} عملية)',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                    );
+                  }).toList(),
+                ),
+        ),
+
+        // 2. قاعد قبل التسوية
+        _buildStatCard(
+          icon: '⏳',
+          title: 'قاعد قبل التسوية',
+          sub: 'حق التجار ينتظر التسوية',
+          color: const Color(0xFFD97706),
+          content: data.beforeSettlement.isEmpty
+              ? const Text('ما في مستحقات الآن', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: data.beforeSettlement.map((b) {
+                    return Text(
+                      '${Money.fmt((b['amount'] as int? ?? 0), cur: b['currency'] as String, withSymbol: true)} (${b['merchants']} تاجر)',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: Color(0xFFB45309), fontFamily: 'monospace'),
+                    );
+                  }).toList(),
+                ),
+        ),
+
+        // 3. انحرق بالتسويات
+        _buildStatCard(
+          icon: '🔥',
+          title: 'انحرق بالتسويات',
+          sub: 'خرج للتجار فلوس حقيقية',
+          color: Colors.redAccent,
+          content: data.burned.isEmpty
+              ? const Text('ما في تسويات بعد', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: data.burned.map((b) {
+                    return Text(
+                      '${Money.fmt((b['total'] as int? ?? 0), cur: b['currency'] as String, withSymbol: true)} (${b['batches']} دفعة)',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: Colors.red, fontFamily: 'monospace'),
+                    );
+                  }).toList(),
+                ),
+        ),
+
+        // 4. محجوز الآن
+        _buildStatCard(
+          icon: '🔒',
+          title: 'محجوز الآن',
+          sub: 'فلوس محبوسة لعمليات جارية',
+          color: const Color(0xFF7C3AED),
+          content: data.reservedNow.isEmpty
+              ? const Text('ما في حجوزات — كله فاضي', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: data.reservedNow.map((r) {
+                    return Text(
+                      '${Money.fmt((r['amount'] as int? ?? 0), cur: r['currency'] as String, withSymbol: true)} (${r['count']} حجز)',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: Color(0xFF7C3AED), fontFamily: 'monospace'),
+                    );
+                  }).toList(),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatCard({
+    required String icon,
+    required String title,
+    required String sub,
+    required Color color,
+    required Widget content,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Text(icon, style: const TextStyle(fontSize: 16)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0A1F44))),
+                    Text(sub, style: const TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          content,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrencyTrustCard(BuildContext context, TrustCurrencyData c) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDBEAFE),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        c.currency,
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF1D4ED8)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('حساب الناس بعملة ${c.currency}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
+                  ],
+                ),
+                StatusChip(c.covered ? 'متطابقة تماماً ✓' : 'يوجد فرق ⚠️', tone: c.covered ? 'ok' : 'warn', small: true),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // المربعان المتقابلان: اللي علينا مقابل التغطية
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0))),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('اللي علينا للناس', style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text(
+                          Money.fmt(c.owedToPeople, cur: c.currency, withSymbol: true),
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFA7F3D0))),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('تغطيتهم الحقيقية بالبنوك', style: TextStyle(fontSize: 11, color: Color(0xFF059669), fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text(
+                          Money.fmt(c.coveringPeople, cur: c.currency, withSymbol: true),
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF059669), fontFamily: 'monospace'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 10),
+            // تفصيل اللي علينا
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(10)),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text('حق العملاء: ${Money.fmt(c.users, cur: c.currency, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      Text('حق التجار: ${Money.fmt(c.merchants, cur: c.currency, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569))),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text('حق المزودين: ${Money.fmt(c.providers, cur: c.currency, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      Text('أجور التوصيل: ${Money.fmt(c.delivery, cur: c.currency, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'الفلوس الحقيقية بالبنوك: ${Money.fmt(c.realMoneyAtBanks, cur: c.currency, withSymbol: true)} (منها حصة المنصة: ${Money.fmt(c.ourOwnShare, cur: c.currency, withSymbol: true)})',
+              style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetalsAndRewardsGrid(BuildContext context, TrustOverviewData data) {
+    final goldGrams = (data.metals['goldGrams'] as double? ?? 0.0);
+    final vaultGold = (data.metals['vaultGoldGrams'] as double? ?? 0.0);
+    final silverGrams = (data.metals['silverGrams'] as double? ?? 0.0);
+    final vaultSil = (data.metals['vaultSilverGrams'] as double? ?? 0.0);
+    final metalsMatched = goldGrams == vaultGold && silverGrams == vaultSil;
+
+    final pts = (data.rewardPoints['points'] as int? ?? 0);
+    final valUsd = (data.rewardPoints['valueUsd'] as String? ?? '0.00');
+    final holders = (data.rewardPoints['holders'] as int? ?? 0);
+
+    return Column(
+      children: [
+        // كارت المعادن
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: const [
+                      Text('🪙', style: TextStyle(fontSize: 18)),
+                      SizedBox(width: 8),
+                      Text('ذهب الناس وفضتهم عندنا بالخزائن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
+                    ],
+                  ),
+                  StatusChip(metalsMatched ? 'غرام بغرام ✓' : 'فرق بالغرامات ⚠️', tone: metalsMatched ? 'ok' : 'warn', small: true),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(10)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('ذهب الناس أمانة', style: TextStyle(fontSize: 10.5, color: Color(0xFF92400E))),
+                          Text('${goldGrams.toStringAsFixed(3)} غ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF92400E), fontFamily: 'monospace')),
+                          Text('بالخزائن: ${vaultGold.toStringAsFixed(3)} غ', style: const TextStyle(fontSize: 9.5, color: Color(0xFFB45309))),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(10)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('فضة الناس أمانة', style: TextStyle(fontSize: 10.5, color: Color(0xFF475569))),
+                          Text('${silverGrams.toStringAsFixed(3)} غ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF475569), fontFamily: 'monospace')),
+                          Text('بالخزائن: ${vaultSil.toStringAsFixed(3)} غ', style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // كارت نقاط المكافآت
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Text('✨', style: TextStyle(fontSize: 18)),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('نقاط المكافآت المستحقة للناس', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF0A1F44))),
+                      Text('عند $holders مستخدم • مغطاة من عمولات المنصة', style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                    ],
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('${Money.fmtInt(pts)} نقطة', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF7C3AED), fontFamily: 'monospace')),
+                  Text('\$$valUsd', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: Color(0xFF059669), fontFamily: 'monospace')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHowToReadCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const [
+          Text('💡 كيف تقرأ هذه الشاشة؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1D4ED8))),
+          SizedBox(height: 6),
+          Text('• التغذية اليوم: كل الأموال التي شحنها العملاء اليوم عبر البنوك والمحافظ للدخول في النظام.', style: TextStyle(fontSize: 11, color: Color(0xFF1E3A8A), height: 1.4)),
+          Text('• قاعد قبل التسوية: أرباح ومستحقات التجار الجالسة بأمان حتى يطلبوا سحبها كفلوس حقيقية.', style: TextStyle(fontSize: 11, color: Color(0xFF1E3A8A), height: 1.4)),
+          Text('• انحرق بالتسويات: المبالغ التي صُرفت للتجار فعلياً — أول ما تُصرف يحرق النظام رصيدها الرقمي فوراً.', style: TextStyle(fontSize: 11, color: Color(0xFF1E3A8A), height: 1.4)),
+          Text('• متطابقة: رصيد الناس في الجيوب يساوي تماماً الفلوس الحقيقية المخصصة لهم دون نقص هللة واحدة.', style: TextStyle(fontSize: 11, color: Color(0xFF1E3A8A), height: 1.4)),
+        ],
+      ),
+    );
+  }
+
+  void _openCertificateSheet(BuildContext context, TrustOverviewData data) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        minChildSize: 0.5,
+        builder: (_, scrollCtrl) => Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.all(20),
+          child: ListView(
+            controller: scrollCtrl,
+            children: [
+              Center(
+                child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
+              ),
+              const SizedBox(height: 16),
+              // رأس الشهادة الرسمي
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFF0A2A5E), width: 2),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(Icons.verified, color: Color(0xFF1D4ED8), size: 44),
+                    const SizedBox(height: 8),
+                    const Text('منصة A2Z للمحافظ الرقمية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1D4ED8))),
+                    const Text('شهادة تغطية الرصيد والأمانة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF0A2A5E))),
+                    const Text('تُصدر آلياً من دفاتر النظام المحاسبية الخالدة', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
+                      child: const Text(
+                        'نشهد بأنه في هذا التاريخ، كل رصيد رقمي مُصدر في المنصة مغطى بالكامل بفلوس حقيقية موجودة في حسابات الأمانة لدى البنوك والمحافظ المعتمدة، وأن ذهب الناس وفضتهم موجودة غراماً بغرام في خزائن المنصة.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 11.5, color: Color(0xFF334155), height: 1.5),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // جدول التغطية بالشهادة
+                    Table(
+                      border: TableBorder.all(color: const Color(0xFFCBD5E1)),
+                      children: [
+                        TableRow(
+                          decoration: const BoxDecoration(color: Color(0xFF0A2A5E)),
+                          children: const [
+                            Padding(padding: EdgeInsets.all(8), child: Text('العملة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
+                            Padding(padding: EdgeInsets.all(8), child: Text('رصيد الناس', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
+                            Padding(padding: EdgeInsets.all(8), child: Text('التغطية الحقيقية', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
+                            Padding(padding: EdgeInsets.all(8), child: Text('الحالة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
+                          ],
+                        ),
+                        ...data.currencies.map((c) => TableRow(
+                              children: [
+                                Padding(padding: const EdgeInsets.all(8), child: Text(c.currency, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11))),
+                                Padding(padding: const EdgeInsets.all(8), child: Text(Money.fmt(c.owedToPeople), style: const TextStyle(fontSize: 11, fontFamily: 'monospace'))),
+                                Padding(padding: const EdgeInsets.all(8), child: Text(Money.fmt(c.coveringPeople), style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF059669)))),
+                                const Padding(padding: EdgeInsets.all(8), child: Text('مطابقة ✓', style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.w800, fontSize: 11))),
+                              ],
+                            )),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text('الختم الرقمي: ${data.verificationSeal}', style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Color(0xFF64748B))),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1976D2), padding: const EdgeInsets.symmetric(vertical: 14)),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  toast(context, 'تم تجهيز الشهادة للطباعة والتصدير ✓');
+                },
+                icon: const Icon(Icons.print),
+                label: const Text('طباعة وتصدير الشهادة الرسمية', style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

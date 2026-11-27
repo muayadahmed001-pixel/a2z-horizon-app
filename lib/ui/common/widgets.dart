@@ -1,0 +1,1231 @@
+// ============================================================
+// A2Z HORIZON — ويدجت مشتركة (مطابقة لطبقة bits.tsx في الويب)
+// SectionHead / StatTile / StatusChip / EmptyState / ConfirmMoney / MoneyText
+// ============================================================
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../../core/constants.dart';
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import 'deluxe_feedback.dart';
+
+export 'deluxe_feedback.dart';
+
+class SectionHead extends StatelessWidget {
+  final dynamic icon;
+  final String title;
+  final String? sub;
+  final Widget? action;
+
+  const SectionHead({super.key, required this.icon, required this.title, this.sub, this.action});
+
+  static IconData iconForEmoji(String emoji) {
+    switch (emoji) {
+      case '🏪': return Icons.storefront_rounded;
+      case '🧺': return Icons.shopping_basket_rounded;
+      case '📦': return Icons.inventory_2_rounded;
+      case '🍽️': return Icons.restaurant_rounded;
+      case '🛍️': return Icons.shopping_bag_rounded;
+      case '🧾': return Icons.receipt_long_rounded;
+      case '👥': return Icons.people_alt_rounded;
+      case '🏛': return Icons.account_balance_rounded;
+      case '⚙️': return Icons.settings_rounded;
+      case '🔒': return Icons.lock_rounded;
+      case '🛡️': return Icons.shield_rounded;
+      case '💱': return Icons.currency_exchange_rounded;
+      case '📤': return Icons.upload_rounded;
+      case '📥': return Icons.download_rounded;
+      case '⛔': return Icons.block_rounded;
+      case '📊': return Icons.bar_chart_rounded;
+      case '⚡': return Icons.bolt_rounded;
+      case '💬': return Icons.chat_bubble_outline_rounded;
+      case '💰': return Icons.monetization_on_rounded;
+      case '💳': return Icons.credit_card_rounded;
+      case '🔑': return Icons.vpn_key_rounded;
+      case '🥇': return Icons.workspace_premium_rounded;
+      case '🛵': return Icons.two_wheeler_rounded;
+      case '🚚': return Icons.local_shipping_rounded;
+      case '📍': return Icons.pin_drop_rounded;
+      case '🏷️': return Icons.label_rounded;
+      case '📄': return Icons.description_rounded;
+      case '🏗️': return Icons.construction_rounded;
+      case '⚖️': return Icons.balance_rounded;
+      case '🔧': return Icons.build_rounded;
+      case '📜': return Icons.history_edu_rounded;
+      case '👤': return Icons.person_rounded;
+      case '🏠': return Icons.home_rounded;
+      case '🏢': return Icons.business_rounded;
+      case '⭐': return Icons.star_rounded;
+      case '👨‍👩‍👧': return Icons.family_restroom_rounded;
+      case '📒': return Icons.menu_book_rounded;
+      case '🎁': return Icons.card_giftcard_rounded;
+      case '✅': return Icons.fact_check_rounded;
+      case '🔐': return Icons.lock_open_rounded;
+      case '📱': return Icons.phone_iphone_rounded;
+      case '💼': return Icons.work_history_rounded;
+      case '☕': return Icons.local_cafe_rounded;
+      case '🍔': return Icons.fastfood_rounded;
+      case '🍕': return Icons.local_pizza_rounded;
+      case '🥦': return Icons.eco_rounded;
+      case '👕': return Icons.checkroom_rounded;
+      case '💻': return Icons.devices_other_rounded;
+      case '🛒': return Icons.shopping_cart_rounded;
+      case '🎯': return Icons.track_changes_rounded;
+      case '🔔': return Icons.notifications_rounded;
+      case '🔄': return Icons.refresh_rounded;
+      case '✨': return Icons.auto_awesome_rounded;
+      case '📈': return Icons.trending_up_rounded;
+      case '📉': return Icons.trending_down_rounded;
+      case '🤝': return Icons.handshake_rounded;
+      case '🏆': return Icons.emoji_events_rounded;
+      case '💡': return Icons.lightbulb_rounded;
+      case '🚀': return Icons.rocket_launch_rounded;
+      case '🌐': return Icons.language_rounded;
+      case '🔍': return Icons.search_rounded;
+      case '❌': return Icons.cancel_rounded;
+      case '⚠️': return Icons.warning_amber_rounded;
+      case 'ℹ️': return Icons.info_outline_rounded;
+      case '⬇️': return Icons.arrow_downward_rounded;
+      case '🏧': return Icons.local_atm_rounded;
+      case '⇄': return Icons.swap_horiz_rounded;
+      case '↩️': return Icons.replay_rounded;
+      case '📘': return Icons.menu_book_rounded;
+      case '🪙': return Icons.monetization_on_rounded;
+      case '🧰': return Icons.grid_view_rounded;
+      case '📶': return Icons.wifi_rounded;
+      case '🎮': return Icons.sports_esports_rounded;
+      case '📷': return Icons.qr_code_scanner_rounded;
+      case '📕': return Icons.menu_book_rounded;
+      case '🗺️': return Icons.map_rounded;
+      default: return Icons.widgets_rounded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final IconData iconData = icon is IconData ? (icon as IconData) : iconForEmoji(icon.toString());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10, top: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEFF6FF),
+              borderRadius: BorderRadius.circular(A2Z.rMd),
+              border: Border.all(color: const Color(0xFFBFDBFE), width: 1.2),
+            ),
+            alignment: Alignment.center,
+            child: Icon(iconData, color: const Color(0xFF1976D2), size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                if (sub != null && sub!.isNotEmpty)
+                  Text(sub!, style: const TextStyle(fontSize: 12, color: A2Z.ink3, height: 1.5), maxLines: 2, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          if (action != null) action!,
+        ],
+      ),
+    );
+  }
+}
+
+class StatTile extends StatelessWidget {
+  final String label;
+  final dynamic icon;
+  final String value;
+  final String? sub;
+  final Color? tone;
+
+  const StatTile({super.key, required this.label, required this.icon, required this.value, this.sub, this.tone});
+
+  @override
+  Widget build(BuildContext context) {
+    final IconData iconData = icon is IconData ? (icon as IconData) : SectionHead.iconForEmoji(icon.toString());
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: A2Z.card,
+        borderRadius: BorderRadius.circular(A2Z.rLg),
+        border: Border.all(color: A2Z.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(iconData, size: 18, color: const Color(0xFF1976D2)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(label, style: const TextStyle(fontSize: 11.5, color: A2Z.ink3, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: tone ?? A2Z.ink, fontFamily: 'A2Z')),
+          ),
+          if (sub != null) Text(sub!, style: const TextStyle(fontSize: 10.5, color: A2Z.inkSoft)),
+        ],
+      ),
+    );
+  }
+}
+
+/// رقاقة حالة ملوّنة دلالياً (M3)
+class StatusChip extends StatelessWidget {
+  final String label;
+  final String tone; // ok / warn / bad / info / mute
+  final bool small;
+
+  const StatusChip(this.label, {super.key, this.tone = 'info', this.small = false});
+
+  Color get _bg {
+    switch (tone) {
+      case 'ok':
+        return A2Z.okSoft;
+      case 'warn':
+        return A2Z.warnSoft;
+      case 'bad':
+        return A2Z.badSoft;
+      case 'info':
+        return A2Z.secondaryContainer;
+      default:
+        return A2Z.muted;
+    }
+  }
+
+  Color get _fg {
+    switch (tone) {
+      case 'ok':
+        return A2Z.ok;
+      case 'warn':
+        return A2Z.warn;
+      case 'bad':
+        return A2Z.destructive;
+      case 'info':
+        return A2Z.onPrimaryContainer;
+      default:
+        return A2Z.ink3;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: small ? 8 : 10, vertical: small ? 3 : 4),
+      decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8)),
+      child: Text(label, style: TextStyle(color: _fg, fontSize: small ? 10.5 : 12, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  final dynamic icon;
+  final String title;
+  final String? sub;
+
+  const EmptyState({super.key, required this.icon, required this.title, this.sub});
+
+  @override
+  Widget build(BuildContext context) {
+    final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFBFDBFE), width: 1.5),
+              ),
+              alignment: Alignment.center,
+              child: Icon(iconData, size: 34, color: const Color(0xFF1976D2)),
+            ),
+            const SizedBox(height: 14),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15), textAlign: TextAlign.center),
+            if (sub != null) ...[
+              const SizedBox(height: 6),
+              Text(sub!, style: const TextStyle(fontSize: 12.5, color: A2Z.ink3, height: 1.6), textAlign: TextAlign.center),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class LoadingView extends StatelessWidget {
+  final String? label;
+  const LoadingView({super.key, this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          if (label != null) ...[const SizedBox(height: 12), Text(label!, style: const TextStyle(color: A2Z.ink3, fontSize: 13))],
+        ],
+      ),
+    );
+  }
+}
+
+/// بطاقة معلومة مفتاح/قيمة
+class KV extends StatelessWidget {
+  final String k;
+  final String v;
+  final Color? vColor;
+  final bool bold;
+
+  const KV(this.k, this.v, {super.key, this.vColor, this.bold = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(k, style: const TextStyle(fontSize: 12.5, color: A2Z.ink3))),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              v,
+              style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: vColor ?? A2Z.ink, fontFamily: 'A2Z'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// حوار تأكيد مالي — يعرض المبلغ والعملة والأثر قبل التنفيذ (متطلب تصميم الويب)
+Future<bool> confirmMoney(
+  BuildContext context, {
+  required String title,
+  required String amountLine,
+  String? sub,
+  String confirmLabel = 'تأكيد',
+  bool danger = false,
+}) async {
+  return A2ZDialogs.confirm(
+    context,
+    title: title,
+    message: sub ?? '',
+    amountLine: amountLine,
+    confirmLabel: confirmLabel,
+    danger: danger,
+  );
+}
+
+void toast(BuildContext context, String msg, {bool error = false}) {
+  A2ZToast.show(
+    context,
+    msg,
+    type: error ? ToastType.error : ToastType.success,
+  );
+}
+
+/// شريط علوي مخصص لصفحات الأدوار (خلفية بيضاء + أفاتار + إشعارات)
+class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final String title;
+  final List<Widget>? actions;
+
+  const A2ZAppBar({super.key, required this.title, this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      title: Text(title),
+      actions: actions,
+    );
+  }
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+/// صف قيد/عملية في القوائم
+class TxRow extends StatelessWidget {
+  final dynamic icon;
+  final String title;
+  final String sub;
+  final int amount; // موجب = دائن للأخضر، سالب = مدين أحمر
+  final String currency;
+  final String? trailing;
+  final VoidCallback? onTap;
+
+  const TxRow({super.key, required this.icon, required this.title, required this.sub, required this.amount, this.currency = 'YER', this.trailing, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final isCredit = amount >= 0;
+    final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(A2Z.rMd),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: isCredit ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: (isCredit ? const Color(0xFF81C784) : const Color(0xFFE57373)).withValues(alpha: 0.4)),
+              ),
+              alignment: Alignment.center,
+              child: Icon(iconData, size: 20, color: isCredit ? const Color(0xFF2E7D32) : const Color(0xFFC62828)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(sub, style: const TextStyle(fontSize: 11, color: A2Z.inkSoft), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${isCredit ? '+' : '-'}${Money.fmt(amount.abs())}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: isCredit ? A2Z.ok : A2Z.destructive,
+                    fontFamily: 'A2Z',
+                  ),
+                ),
+                if (trailing != null) Text(trailing!, style: const TextStyle(fontSize: 10, color: A2Z.inkSoft)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String orderStatusTone(String status) {
+  switch (status) {
+    case OrderStatus.pending:
+      return 'warn';
+    case OrderStatus.confirmed:
+      return 'info';
+    case OrderStatus.inDelivery:
+      return 'info';
+    case OrderStatus.delivered:
+      return 'ok';
+    default:
+      return 'bad';
+  }
+}
+
+// ============================================================
+// الرأس الفاخر الذهبي (Next.js Header)
+// [إشعارات + قائمة ☰] | شعار A2Z الذهبي | [اللغة AR + الثيم ☀️/🌙]
+// ============================================================
+class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
+  final VoidCallback onMenu;
+  final VoidCallback onNotifications;
+  final int unreadCount;
+  final VoidCallback? onThemeToggle;
+  final bool isNight;
+  final String lang;
+  final VoidCallback? onLangTap;
+
+  const A2ZHeader({
+    super.key,
+    required this.onMenu,
+    required this.onNotifications,
+    this.unreadCount = 0,
+    this.onThemeToggle,
+    this.isNight = false,
+    this.lang = 'AR',
+    this.onLangTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: isNight
+            ? const LinearGradient(
+                colors: [Color(0xFF061426), Color(0xFF0A192F), Color(0xFF0F2B48)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              )
+            : const LinearGradient(
+                colors: [Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1976D2)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+        border: Border(
+          bottom: BorderSide(
+            color: Colors.white.withValues(alpha: 0.15),
+            width: 1,
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (isNight ? Colors.black : const Color(0xFF0D47A1)).withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // يمين في RTL: إشعارات + قائمة ☰
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: onNotifications,
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(A2Z.rMd),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          width: 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 22),
+                          if (unreadCount > 0)
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEF4444),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 1.5),
+                                ),
+                                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                                child: Text(
+                                  '$unreadCount',
+                                  style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: onMenu,
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(A2Z.rMd),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          width: 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.menu_rounded, color: Colors.white, size: 22),
+                    ),
+                  ),
+                ],
+              ),
+
+              // المنتصف: شعار A2Z الأزرق الملكي المتدرج
+              ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [Colors.white, Color(0xFFE3F2FD), Color(0xFF90CAF9)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ).createShader(bounds),
+                child: const Text(
+                  'A2Z',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 27,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    letterSpacing: 3,
+                    fontFamily: 'A2Z',
+                  ),
+                ),
+              ),
+
+              // يسار في RTL: اللغة + تبديل الثيم
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: onLangTap ?? () => _showLangDialog(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.language_rounded, size: 13, color: Color(0xFF1565C0)),
+                          const SizedBox(width: 4),
+                          Text(
+                            lang,
+                            style: const TextStyle(
+                              color: Color(0xFF1565C0),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: Color(0xFF1565C0)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: onThemeToggle,
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(A2Z.rMd),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          width: 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round,
+                        color: isNight ? const Color(0xFFFFD54F) : Colors.white,
+                        size: 19,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showLangDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('لغات المنصة', textAlign: TextAlign.center),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.language_rounded, color: Color(0xFF1976D2), size: 24),
+              title: const Text('العربية', style: TextStyle(fontWeight: FontWeight.w800)),
+              trailing: const Icon(Icons.check, color: A2Z.ok),
+              onTap: () => Navigator.pop(ctx),
+            ),
+            ListTile(
+              leading: const Icon(Icons.translate_rounded, color: Color(0xFF1976D2), size: 24),
+              title: const Text('English'),
+              subtitle: const Text('قيد الإعداد', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+              onTap: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Size get preferredSize => const Size.fromHeight(62);
+}
+
+// ============================================================
+// القائمة الجانبية (Next.js Side Drawer)
+// ============================================================
+class A2ZSideDrawer extends StatelessWidget {
+  final String userName;
+  final String userPhone;
+  final String userRole;
+  final String userAvatar;
+  final bool isVerified;
+  final String currentPortal;
+  final List<String> availablePortals;
+  final ValueChanged<String>? onSelectPortal;
+  final ValueChanged<String> onNavigate;
+  final VoidCallback onLogout;
+
+  const A2ZSideDrawer({
+    super.key,
+    required this.userName,
+    required this.userPhone,
+    required this.userRole,
+    required this.userAvatar,
+    required this.isVerified,
+    required this.currentPortal,
+    this.availablePortals = const ['client'],
+    this.onSelectPortal,
+    required this.onNavigate,
+    required this.onLogout,
+  });
+
+  static const _portalMeta = {
+    'client': {'title': 'محفظتي الشخصية', 'icon': Icons.account_balance_wallet_rounded, 'sub': 'رصيد، ذهب، تحويل، فواتير'},
+    'merchant': {'title': 'بوابة التاجر', 'icon': Icons.storefront_rounded, 'sub': 'الطلبات، المنتجات، الموردين'},
+    'pos': {'title': 'نقطة البيع الكاشير', 'icon': Icons.point_of_sale_rounded, 'sub': 'المبيعات السريعة والباركود'},
+    'driver': {'title': 'بوابة الكابتن', 'icon': Icons.two_wheeler_rounded, 'sub': 'توصيل الطلبات وتأكيد التسليم'},
+    'admin': {'title': 'الإدارة والرقابة', 'icon': Icons.admin_panel_settings_rounded, 'sub': 'مطابقة الحسابات والامتثال'},
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      backgroundColor: const Color(0xFF0A1F44),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ترويسة المستخدم الفاخرة
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0D2552),
+                border: Border(bottom: BorderSide(color: const Color(0xFF1E3A8A).withValues(alpha: 0.5))),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF153A60),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF90CAF9), width: 1.5),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.person_rounded, size: 28, color: Color(0xFF90CAF9)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(userName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                        const SizedBox(height: 3),
+                        Text(userPhone, style: const TextStyle(color: Color(0xFF90CAF9), fontSize: 12, fontFamily: 'A2Z')),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isVerified ? A2Z.okSoft : A2Z.warnSoft,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                isVerified ? '✓ موثق' : 'غير موثق',
+                                style: TextStyle(color: isVerified ? A2Z.ok : A2Z.warn, fontSize: 10, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text('📍 YE', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // قائمة التنقل
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                children: [
+                  if (availablePortals.length > 1) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      child: Text('بواباتك — بدّل بضغطة واحدة', style: TextStyle(color: const Color(0xFF90CAF9).withValues(alpha: 0.9), fontSize: 11, fontWeight: FontWeight.w900)),
+                    ),
+                    ...availablePortals.map((p) {
+                      final meta = _portalMeta[p] ?? {'title': p, 'icon': Icons.apps_rounded, 'sub': ''};
+                      final isCurrent = currentPortal == p;
+                      final IconData portalIcon = meta['icon'] as IconData? ?? Icons.apps_rounded;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        decoration: BoxDecoration(
+                          color: isCurrent ? const Color(0xFF1976D2).withValues(alpha: 0.25) : const Color(0xFF0F2B48),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: isCurrent ? const Color(0xFF64B5F6) : const Color(0xFF1E3A8A)),
+                        ),
+                        child: ListTile(
+                          dense: true,
+                          leading: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isCurrent ? const Color(0xFF1976D2).withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(portalIcon, color: isCurrent ? const Color(0xFF64B5F6) : Colors.white70, size: 20),
+                          ),
+                          title: Text(meta['title']! as String, style: TextStyle(color: isCurrent ? const Color(0xFF90CAF9) : Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          subtitle: Text(meta['sub']! as String, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10.5)),
+                          trailing: isCurrent ? const Icon(Icons.check_circle, color: Color(0xFF64B5F6), size: 18) : const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 12),
+                          onTap: () => onSelectPortal?.call(p),
+                        ),
+                      );
+                    }),
+                    const Divider(color: Color(0xFF1E3A8A), height: 20),
+                  ],
+                  _DrawerItem(icon: Icons.person_rounded, title: 'حسابي والتوثيق', sub: 'بياناتك والحدود', onTap: () => onNavigate('account')),
+                  _DrawerItem(icon: Icons.workspace_premium_rounded, title: 'الذهب والفضة', sub: 'خزنتك الآمنة بالغرام الخالص', onTap: () => onNavigate('metals')),
+                  _DrawerItem(icon: Icons.family_restroom_rounded, title: 'الحساب العائلي', sub: 'أفراد عائلتك والتمويل المشترك', onTap: () => onNavigate('family')),
+                  _DrawerItem(icon: Icons.receipt_long_rounded, title: 'سداد الفواتير', sub: 'واي فاي، كهرباء، مياه، ألعاب', onTap: () => onNavigate('bills')),
+                  _DrawerItem(icon: Icons.menu_book_rounded, title: 'سجل القيود المالي', sub: 'كل قيد موثق ومدين ودائن', onTap: () => onNavigate('ledger')),
+                  _DrawerItem(icon: Icons.card_giftcard_rounded, title: 'مكافآتي وإحالاتي', sub: 'استبدال النقاط بمبالغ نقدية', onTap: () => onNavigate('rewards')),
+                  _DrawerItem(icon: Icons.fact_check_rounded, title: 'موافقاتي', sub: 'طلبات الاسترداد بانتظار قرارك', onTap: () => onNavigate('consents')),
+                  _DrawerItem(icon: Icons.lock_open_rounded, title: 'تفويض نقطة البيع POS', sub: 'رمز سري مؤقت للدفع للكاشير', onTap: () => onNavigate('posauth')),
+                ],
+              ),
+            ),
+
+            // تسجيل الخروج
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Color(0xFF1E3A8A))),
+              ),
+              child: OutlinedButton.icon(
+                onPressed: onLogout,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFEF5350),
+                  side: const BorderSide(color: Color(0xFFEF5350)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('تسجيل الخروج', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DrawerItem extends StatelessWidget {
+  final dynamic icon;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+
+  const _DrawerItem({required this.icon, required this.title, required this.sub, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
+    return ListTile(
+      dense: true,
+      onTap: onTap,
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: const Color(0xFF153A60),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF1E3A8A)),
+        ),
+        alignment: Alignment.center,
+        child: Icon(iconData, size: 18, color: const Color(0xFF90CAF9)),
+      ),
+      title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
+      subtitle: Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11)),
+      trailing: const Icon(Icons.chevron_left, color: Color(0xFF90CAF9), size: 18),
+    );
+  }
+}
+
+// ============================================================
+// رأس الصفحة الفرعية مع زر الرجوع (SubPageHeader)
+// مطابقة لطلب العميل الحرفي: زر عودة + عنوان واضح + إخفاء الناف السفلي
+// ============================================================
+class SubPageHeader extends StatelessWidget {
+  final dynamic icon;
+  final String title;
+  final String? sub;
+  final VoidCallback onBack;
+
+  const SubPageHeader({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.sub,
+    required this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: onBack,
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(A2Z.rMd),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF1976D2)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(iconData, size: 20, color: const Color(0xFF1976D2)),
+                    const SizedBox(width: 8),
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.ink)),
+                  ],
+                ),
+                if (sub != null && sub!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(sub!, style: const TextStyle(fontSize: 11.5, color: A2Z.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// شريط التنقل السفلي الفاخر (3 أزرار حصرية للعميل كما في Next.js)
+// الرئيسية | السوق | الأنشطة
+// ============================================================
+class A2ZBottomNav extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  const A2ZBottomNav({super.key, required this.currentIndex, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1F44),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFF1E3A8A), width: 1.2),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 4))],
+      ),
+      child: Row(
+        children: [
+          _NavItem(icon: Icons.account_balance_wallet_rounded, label: 'الرئيسية', active: currentIndex == 0, onTap: () => onTap(0)),
+          _NavItem(icon: Icons.storefront_rounded, label: 'السوق', active: currentIndex == 1, onTap: () => onTap(1)),
+          _NavItem(icon: Icons.store_rounded, label: 'النشاط التجاري', active: currentIndex == 2, onTap: () => onTap(2)),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final dynamic icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _NavItem({required this.icon, required this.label, required this.active, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedScale(
+              scale: active ? 1.15 : 1.0,
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                iconData,
+                size: 24,
+                color: active ? const Color(0xFF64B5F6) : Colors.white60,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: active ? const Color(0xFF90CAF9) : Colors.white60,
+                fontWeight: active ? FontWeight.w900 : FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// مولّد وراسم كود QR محلي بدون حزم خارجية (Procedural QR Visual)
+// ============================================================
+class QrVisual extends StatelessWidget {
+  final String text;
+  final double size;
+
+  const QrVisual({super.key, required this.text, this.size = 64});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(A2Z.rSm),
+        border: Border.all(color: A2Z.gold, width: 1.5),
+      ),
+      child: CustomPaint(painter: _QrPainter(text: text)),
+    );
+  }
+}
+
+class _QrPainter extends CustomPainter {
+  final String text;
+  _QrPainter({required this.text});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = Colors.black..style = PaintingStyle.fill;
+    final grid = 17;
+    final cellSize = size.width / grid;
+
+    // رسم محددات الزوايا الثلاث الرسمية (Corner Finders)
+    void drawFinder(int startX, int startY) {
+      for (var r = 0; r < 5; r++) {
+        for (var c = 0; c < 5; c++) {
+          final isBorder = r == 0 || r == 4 || c == 0 || c == 4;
+          final isCenter = r == 2 && c == 2;
+          if (isBorder || isCenter) {
+            canvas.drawRect(Rect.fromLTWH((startX + c) * cellSize, (startY + r) * cellSize, cellSize, cellSize), paint);
+          }
+        }
+      }
+    }
+
+    drawFinder(0, 0);
+    drawFinder(grid - 5, 0);
+    drawFinder(0, grid - 5);
+
+    // ملء بقية الشبكة بناءً على تجزئة النص hash
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < text.length; i++) {
+      hash ^= text.codeUnitAt(i);
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+
+    for (var r = 0; r < grid; r++) {
+      for (var c = 0; c < grid; c++) {
+        // تجنب الزوايا
+        if ((r < 5 && c < 5) || (r < 5 && c >= grid - 5) || (r >= grid - 5 && c < 5)) continue;
+        hash = (hash ^ (r * 31 + c * 17)) & 0x7FFFFFFF;
+        if (hash % 3 == 0) {
+          canvas.drawRect(Rect.fromLTWH(c * cellSize, r * cellSize, cellSize, cellSize), paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// عرض نافذة كود الدفع السريع QR للعميل (ديناميكي دوّار مع عداد لمنع الاحتيال)
+void showQrPaymentDialog(BuildContext context, {required String phone, required String name}) {
+  showDialog(
+    context: context,
+    builder: (ctx) => _DynamicQrDialog(phone: phone, name: name),
+  );
+}
+
+class _DynamicQrDialog extends StatefulWidget {
+  final String phone;
+  final String name;
+  const _DynamicQrDialog({required this.phone, required this.name});
+
+  @override
+  State<_DynamicQrDialog> createState() => _DynamicQrDialogState();
+}
+
+class _DynamicQrDialogState extends State<_DynamicQrDialog> {
+  late Timer _timer;
+  int _secondsLeft = 30;
+  late String _nonce;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshNonce();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      setState(() {
+        if (_secondsLeft <= 1) {
+          _secondsLeft = 30;
+          _refreshNonce();
+        } else {
+          _secondsLeft--;
+        }
+      });
+    });
+  }
+
+  void _refreshNonce() {
+    _nonce = (100000 + (DateTime.now().millisecondsSinceEpoch % 900000)).toString();
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final code = 'A2Z-${widget.phone.length > 6 ? widget.phone.substring(widget.phone.length - 6) : widget.phone}';
+    final payload = '{"t":"A2Z-PAY","phone":"${widget.phone}","nonce":"$_nonce"}';
+
+    return AlertDialog(
+      title: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.shield_outlined, color: A2Z.primary, size: 22),
+          SizedBox(width: 8),
+          Text('رمز الدفع الديناميكي الآمن', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: A2Z.gold, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: A2Z.gold.withValues(alpha: 0.15),
+                  blurRadius: 16,
+                  spreadRadius: 2,
+                ),
+              ],
+            ),
+            child: QrVisual(text: payload, size: 160),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  value: _secondsLeft / 30.0,
+                  strokeWidth: 2.5,
+                  color: A2Z.gold,
+                  backgroundColor: A2Z.line,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'يتجدد الرمز خلال $_secondsLeft ثانية لمنع الاحتيال 🔒',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: A2Z.primary, letterSpacing: 2, fontFamily: 'A2Z')),
+          const SizedBox(height: 4),
+          Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 8),
+          const Text('امسح هذا الرمز في أي نقطة بيع A2Z للدفع الفوري والمحمي من محفظتك.', style: TextStyle(fontSize: 11, color: A2Z.ink3, height: 1.5), textAlign: TextAlign.center),
+        ],
+      ),
+      actions: [
+        Center(child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق'))),
+      ],
+    );
+  }
+}
+

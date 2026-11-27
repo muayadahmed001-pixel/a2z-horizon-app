@@ -1,0 +1,43 @@
+// ============================================================
+// A2Z HORIZON — نقطة الإطلاق
+// ============================================================
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'core/theme.dart';
+import 'state/app_state.dart';
+import 'ui/auth/login_screen.dart';
+import 'ui/shell.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
+  runApp(const A2ZApp());
+}
+
+class A2ZApp extends StatelessWidget {
+  const A2ZApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => AppState()..bootstrap(),
+      child: Consumer<AppState>(
+        builder: (context, app, _) {
+          final logged = app.me != null;
+          return MaterialApp(
+            title: 'A2Z Horizon',
+            debugShowCheckedModeBanner: false,
+            theme: A2Z.theme(),
+            locale: const Locale('ar'),
+            builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+            home: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              child: logged ? const Shell(key: ValueKey('shell')) : const LoginScreen(key: ValueKey('login')),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

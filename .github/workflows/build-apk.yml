@@ -1,0 +1,97 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "API_BASE_URL يدمج في الـ APK (مثال: https://a2z.durra-abhar.com/api)"
+        required: false
+        default: "https://a2z.durra-abhar.com/api"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: ${{ github.event.inputs.api_base_url || 'https://a2z.durra-abhar.com/api' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      # مجلد android في هذا المستودع يفتقد ملفات الـ Gradle wrapper (gradlew + jar)
+      # تستعاد هنا من ذاكرة Flutter SDK بدون تعديل أي ملفات موجودة.
+      - name: Restore missing Android Gradle wrapper files
+        run: |
+          FLUTTER_ROOT="$(dirname "$(dirname "$(command -v flutter)")")"
+          GW="$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper"
+          if [ -f "$GW/gradle-wrapper.jar" ]; then
+            cp "$GW/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar
+            cp "$GW/gradlew" android/gradlew
+            cp "$GW/gradlew.bat" android/gradlew.bat
+            chmod +x android/gradlew
+            echo "Restored Gradle wrapper from Flutter SDK cache"
+          else
+            flutter create . --platforms android --project-name a2z --org com.example
+            git checkout -- android/app/build.gradle.kts || true
+          fi
+          test -f android/gradle/wrapper/gradle-wrapper.jar
+          test -f android/gradlew
+
+      # توقيع الإصدار من الأسرار إن توفرت (للنشر على المتاجر) — وإلا يوقع بمفتاح debug للتجربة
+      - name: Configure release signing (optional, from secrets)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+            {
+              echo "storeFile=upload-keystore.jks"
+              echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+              echo "keyAlias=$ANDROID_KEY_ALIAS"
+              echo "keyPassword=$ANDROID_KEY_PASSWORD"
+            } > android/key.properties
+            echo "Release signing configured from secrets"
+          else
+            echo "No keystore secret found - release APK will be signed with the debug key (testing only)"
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: A2Z-Horizon-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Attach APK to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/app/outputs/flutter-apk/app-release.apk

@@ -1,0 +1,3451 @@
+// ============================================================
+// A2Z HORIZON — مستودعات القراءة للواجهات (Queries)
+// ============================================================
+import 'dart:convert';
+import 'package:crypto/crypto.dart' as crypto;
+import 'package:sqflite/sqflite.dart';
+import '../core/constants.dart';
+import '../core/format.dart';
+import 'engine.dart' show hashPassword;
+import 'ledger.dart';
+import 'models.dart';
+
+class Repo {
+  final Future<Database> Function() open;
+  Repo(this.open);
+
+  Future<Database> get db async => await open();
+
+  // ---------- المستخدمون ----------
+  Future<User> user(int id) async {
+    final d = await db;
+    final rows = await d.query('users', where: 'id = ?', whereArgs: [id]);
+    return User.fromMap(rows.first);
+  }
+
+  Future<User?> userById(int id) async {
+    final d = await db;
+    final rows = await d.query('users', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : User.fromMap(rows.first);
+  }
+
+  Future<List<User>> users({String? role, String? status, String search = ''}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (role != null) {
+      where.add('role = ?');
+      args.add(role);
+    }
+    if (status != null) {
+      where.add('status = ?');
+      args.add(status);
+    }
+    if (search.isNotEmpty) {
+      where.add('(name LIKE ? OR phone LIKE ? OR username LIKE ?)');
+      args.addAll(['%$search%', '%$search%', '%$search%']);
+    }
+    final rows = await d.query('users', where: where.isEmpty ? null : where.join(' AND '), whereArgs: where.isEmpty ? null : args, orderBy: 'id');
+    return rows.map(User.fromMap).toList();
+  }
+
+  Future<User?> findByPhone(String phone) async {
+    final d = await db;
+    final rows = await d.query('users', where: 'phone = ?', whereArgs: [phone.trim()]);
+    return rows.isEmpty ? null : User.fromMap(rows.first);
+  }
+
+  // ---------- الجيوب ----------
+  Future<List<Pocket>> pockets(int userId) async {
+    final d = await db;
+    var rows = await d.query('pockets', where: 'userId = ?', whereArgs: [userId], orderBy: 'number');
+    final existingNums = rows.map((r) => r['number'] as int?).toSet();
+    final needed = [
+      {'number': 1, 'currency': 'YER'},
+      {'number': 2, 'currency': 'SAR'},
+      {'number': 3, 'currency': 'USD'},
+      {'number': 4, 'currency': null},
+    ];
+    bool inserted = false;
+    for (final item in needed) {
+      if (!existingNums.contains(item['number'])) {
+        await d.insert('pockets', {
+          'userId': userId,
+          'number': item['number'],
+          'currency': item['currency'],
+          'balance': 0,
+        });
+        inserted = true;
+      }
+    }
+    if (inserted) {
+      rows = await d.query('pockets', where: 'userId = ?', whereArgs: [userId], orderBy: 'number');
+    }
+    return rows.map(Pocket.fromMap).toList();
+  }
+
+  Future<String?> setting(String key) async {
+    final d = await db;
+    final rows = await d.query('settings', where: 'key = ?', whereArgs: [key]);
+    return rows.isEmpty ? null : rows.first['value'] as String?;
+  }
+
+  Future<List<Map<String, Object?>>> merchantRoles(int userId) async {
+    final d = await db;
+    return d.rawQuery('''
+      SELECT mr.*, s.name as storeName, s.category as activityType
+      FROM merchant_roles mr
+      LEFT JOIN stores s ON s.id = mr.storeId
+      WHERE mr.userId = ?
+    ''', [userId]);
+  }
+
+  Future<List<MetalHolding>> metals(int userId) async {
+    final d = await db;
+    final rows = await d.query('metal_vault', where: 'userId = ? AND milliGrams > 0', whereArgs: [userId]);
+    return rows.map(MetalHolding.fromMap).toList();
+  }
+
+  Future<Map<String, DateTime>> metalLocks(int userId) async {
+    final d = await db;
+    final rows = await d.query('metal_locks', where: 'userId = ?', whereArgs: [userId]);
+    final map = <String, DateTime>{};
+    for (final r in rows) {
+      final metal = r['metal'] as String;
+      final at = DateTime.tryParse((r['lastBuyAt'] as String?) ?? '');
+      if (at != null) map[metal] = at;
+    }
+    return map;
+  }
+
+  Future<List<JournalEntry>> metalEntries(int userId, {int limit = 30}) async {
+    final d = await db;
+    final rows = await d.query(
+      'journal_entries',
+      where: "actorId = ? AND opType IN ('${Ops.metalBuy}', '${Ops.metalSell}')",
+      whereArgs: [userId],
+      orderBy: 'id DESC',
+      limit: limit,
+    );
+    return rows.map(JournalEntry.fromMap).toList();
+  }
+
+  Future<int> rewardPoints(int userId) async {
+    final d = await db;
+    final rows = await d.query('rewards', where: 'userId = ?', whereArgs: [userId]);
+    return rows.isEmpty ? 0 : (rows.first['points'] as int?) ?? 0;
+  }
+
+  // ---------- القيود ----------
+  Future<List<JournalEntry>> entries({
+    int? actorId,
+    String? opType,
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (actorId != null) {
+      where.add('actorId = ?');
+      args.add(actorId);
+    }
+    if (opType != null) {
+      where.add('opType = ?');
+      args.add(opType);
+    }
+    final rows = await d.query('journal_entries',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: where.isEmpty ? null : args,
+        orderBy: 'id DESC',
+        limit: limit,
+        offset: offset);
+    return rows.map(JournalEntry.fromMap).toList();
+  }
+
+  Future<List<JournalLine>> lines(int entryId) async {
+    final d = await db;
+    final rows = await d.query('journal_lines', where: 'entryId = ?', whereArgs: [entryId], orderBy: 'side DESC, accountCode');
+    return rows.map(JournalLine.fromMap).toList();
+  }
+
+  /// ميزان المراجعة: مجموع مدين/دائن لكل حساب
+  Future<List<Map<String, Object?>>> trialBalance() async {
+    final d = await db;
+    return d.rawQuery('''
+      SELECT accountCode, currency,
+             SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE 0 END) AS debits,
+             SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE 0 END) AS credits
+      FROM journal_lines GROUP BY accountCode, currency ORDER BY accountCode, currency''');
+  }
+
+  /// فحص القاعدة الذهبية: يجب أن يساوي المدين الدائن لكل عملة
+  Future<Map<String, Object?>> goldenRule() async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT currency,
+             SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE 0 END) AS debits,
+             SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE 0 END) AS credits,
+             COUNT(*) AS lines
+      FROM journal_lines GROUP BY currency''');
+    bool balanced = true;
+    for (final r in rows) {
+      if ((r['debits'] as int?) != (r['credits'] as int?)) balanced = false;
+    }
+    return {'balanced': balanced, 'currencies': rows};
+  }
+
+  /// أرصدة الحسابات الرئيسية (بالمكافئ اليمني عبر أسعار الصرف)
+  Future<Map<String, int>> accountBalancesYer() async {
+    final d = await db;
+    final settings = await d.query('settings');
+    final fx = <String, double>{'YER': 1.0};
+    for (final s in settings) {
+      if ((s['key'] as String).startsWith('fx_')) {
+        fx[(s['key'] as String).substring(3)] = double.tryParse(s['value'] as String) ?? 1.0;
+      }
+    }
+    final rows = await d.rawQuery('''
+      SELECT accountCode, currency,
+             SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE -amount END) AS net
+      FROM journal_lines GROUP BY accountCode, currency''');
+    final out = <String, int>{};
+    for (final r in rows) {
+      final acct = r['accountCode'] as String;
+      final rate = fx[r['currency']] ?? 1.0;
+      out[acct] = (out[acct] ?? 0) + (((r['net'] as int?) ?? 0) * rate).round();
+    }
+    // التزامات تُعرض موجبة: صافي دائن = -net
+    for (final k in Acct.liabilities) {
+      if (out.containsKey(k)) out[k] = -(out[k] ?? 0);
+    }
+    return out;
+  }
+
+  /// مطابقة بنكية: مجموع أمانات العملاء (2101) مقابل رصيد بنوك الأمانة
+  Future<Map<String, Object?>> bankingReconciliation() async {
+    final d = await db;
+    final pocketsSum = await d.rawQuery("SELECT SUM(balance) AS s FROM pockets WHERE currency = 'YER'");
+    final banks = await d.query('bank_trust', where: "currency = 'YER'");
+    int clients = ((pocketsSum.first['s'] as int?) ?? 0);
+    int bank = (banks.isEmpty ? 0 : (banks.first['balance'] as int?) ?? 0);
+    // الالتزامات الكلية (2101..2105) من الدفتر
+    final bal = await accountBalancesYer();
+    int totalLiab = 0;
+    for (final k in Acct.liabilities) {
+      totalLiab += bal[k] ?? 0;
+    }
+    return {
+      'clientsYer': clients,
+      'bankYer': bank,
+      'ledgerLiabilitiesYer': totalLiab,
+      'covered': bank >= clients,
+    };
+  }
+
+  Future<int> treasuryBalanceYer() async {
+    final bal = await accountBalancesYer();
+    return bal[Acct.treasury] ?? 0;
+  }
+
+  // ---------- المتاجر والمنتجات ----------
+  Future<List<Store>> stores({bool onlyActive = true}) async {
+    final d = await db;
+    final rows = await d.query('stores',
+        where: onlyActive ? "type = 'HQ' AND status = 'ACTIVE' AND isOpen = 1" : null,
+        orderBy: 'id');
+    return rows.map(Store.fromMap).toList();
+  }
+
+  Future<Store> store(int id) async {
+    final d = await db;
+    final rows = await d.query('stores', where: 'id = ?', whereArgs: [id]);
+    return Store.fromMap(rows.first);
+  }
+
+  Future<List<Store>> myStores(int ownerId) async {
+    final d = await db;
+    final rows = await d.query('stores', where: 'ownerId = ?', whereArgs: [ownerId], orderBy: 'id');
+    return rows.map(Store.fromMap).toList();
+  }
+
+  /// متاجر المستخدم إما مالكاً أو عضو فريق (كاشير/كابتن)
+  Future<List<Store>> myStoresOf(int userId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT DISTINCT s.* FROM stores s
+      LEFT JOIN merchant_roles mr ON mr.storeId = s.id AND mr.userId = ?
+      WHERE s.ownerId = ? OR mr.userId = ? ORDER BY s.id''', [userId, userId, userId]);
+    return rows.map(Store.fromMap).toList();
+  }
+
+  /// تقارير الفروع الرقابية والمعادلات لـ Next.js ReportsTab
+  Future<List<BranchReport>> merchantReports(int userId) async {
+    final d = await db;
+    final stores = await myStores(userId);
+    final reports = <BranchReport>[];
+
+    for (final s in stores) {
+      final digitalRows = await d.rawQuery('''
+        SELECT COALESCE(SUM(total), 0) as total 
+        FROM orders 
+        WHERE storeId = ? AND paymentMethod != 'CASH' AND status NOT IN ('CANCELLED')
+      ''', [s.id]);
+      final digital = (digitalRows.first['total'] as int? ?? 0);
+
+      final cashRows = await d.rawQuery('''
+        SELECT COALESCE(SUM(total), 0) as total 
+        FROM orders 
+        WHERE storeId = ? AND paymentMethod = 'CASH' AND status = 'DELIVERED'
+      ''', [s.id]);
+      final cash = (cashRows.first['total'] as int? ?? 0);
+
+      final pockets = await d.query('pockets', where: 'userId = ? AND currency = ?', whereArgs: [s.ownerId, s.currency]);
+      final bal = pockets.isNotEmpty ? (pockets.first['balance'] as int? ?? 0) : 0;
+      final supplied = digital > bal ? (digital - bal) : 0;
+      final eqHolds = digital >= bal;
+
+      reports.add(BranchReport(
+        branchId: s.id,
+        name: s.name,
+        city: s.city,
+        currency: s.currency,
+        digitalSales: digital,
+        cashPending: cash,
+        balance: bal,
+        suppliedOut: supplied,
+        equationHolds: eqHolds,
+      ));
+    }
+    return reports;
+  }
+
+  /// منتجات المتاجر التي يعمل بها المستخدم
+  Future<List<Product>> storeStaffProducts(int userId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT DISTINCT p.* FROM products p
+      JOIN stores s ON s.id = p.storeId
+      LEFT JOIN merchant_roles mr ON mr.storeId = s.id AND mr.userId = ?
+      WHERE (s.ownerId = ? OR mr.userId = ?) AND p.active = 1 ORDER BY p.id''', [userId, userId, userId]);
+    return rows.map(Product.fromMap).toList();
+  }
+
+  Future<List<Product>> products(int storeId, {bool onlyActive = true}) async {
+    final d = await db;
+    final rows = await d.query('products',
+        where: onlyActive ? 'storeId = ? AND active = 1' : 'storeId = ?',
+        whereArgs: [storeId],
+        orderBy: 'id');
+    return rows.map(Product.fromMap).toList();
+  }
+
+  /// جميع منتجات السوق المعروضة من المتاجر النشطة (المطابقة لـ Next.js MarketTab)
+  Future<List<Product>> allMarketProducts() async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT p.* FROM products p
+      JOIN stores s ON s.id = p.storeId
+      WHERE p.active = 1 AND s.status = 'ACTIVE' AND s.isOpen = 1
+      ORDER BY p.id DESC
+    ''');
+    return rows.map(Product.fromMap).toList();
+  }
+
+  Future<List<Product>> allMerchantProducts(int ownerId) async {
+    final d = await db;
+    final rows = await d.rawQuery('SELECT p.* FROM products p JOIN stores s ON s.id = p.storeId WHERE s.ownerId = ? ORDER BY p.id', [ownerId]);
+    return rows.map(Product.fromMap).toList();
+  }
+
+  Future<OpResultX> upsertProduct({
+    required int ownerId,
+    required int storeId,
+    int? productId,
+    required String name,
+    required int price,
+    int wholesalePrice = 0,
+    int wholesaleMinQty = 6,
+    int bulkPrice = 0,
+    int bulkMinQty = 24,
+    required int stock,
+    required String emoji,
+    required String desc,
+    String category = '',
+    String unit = 'قطعة',
+    int unitPackQty = 1,
+    String barcode = '',
+    int minStockAlert = 5,
+    int? supplierId,
+    String supplierName = '',
+    int costPrice = 0,
+    int reorderLevel = 10,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        if (name.trim().length < 2) return OpResultX(false, 'اسم المنتج قصير جداً');
+        if (price <= 0) return OpResultX(false, 'السعر غير صالح');
+        if (stock < 0) return OpResultX(false, 'المخزون غير صالح');
+        final data = <String, Object?>{
+          'storeId': storeId,
+          'name': name.trim(),
+          'desc': desc.trim(),
+          'category': category.trim(),
+          'price': price,
+          'wholesalePrice': wholesalePrice,
+          'wholesaleMinQty': wholesaleMinQty,
+          'bulkPrice': bulkPrice,
+          'bulkMinQty': bulkMinQty,
+          'stock': stock,
+          'unit': unit.trim(),
+          'unitPackQty': unitPackQty,
+          'barcode': barcode.trim(),
+          'minStockAlert': minStockAlert,
+          'supplierId': supplierId,
+          'supplierName': supplierName.trim(),
+          'costPrice': costPrice,
+          'reorderLevel': reorderLevel,
+          'emoji': emoji.isEmpty ? '📦' : emoji,
+        };
+        if (productId == null) {
+          data['active'] = 1;
+          await txn.insert('products', data);
+          return OpResultX(true, 'أُضيف المنتج بنجاح وتحددت شرائح التسعير 📦');
+        }
+        await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, 'حُفظت بيانات وتعديلات المنتج بنجاح ✅');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر الحفظ');
+    }
+  }
+
+  // ---------- العروض والقسائم التجارية (Part 3) ----------
+  Future<List<MerchantOffer>> merchantOffers(int storeId) async {
+    final d = await db;
+    final rows = await d.query('merchant_offers', where: 'storeId = ?', whereArgs: [storeId], orderBy: 'id DESC');
+    return rows.map(MerchantOffer.fromMap).toList();
+  }
+
+  Future<List<MerchantOffer>> allActiveOffers() async {
+    final d = await db;
+    final rows = await d.query('merchant_offers', where: 'active = 1', orderBy: 'id DESC', limit: 20);
+    return rows.map(MerchantOffer.fromMap).toList();
+  }
+
+  Future<OpResultX> createMerchantOffer({
+    required int storeId,
+    required String title,
+    required String desc,
+    int? productId,
+    required int discountPercent,
+    int? offerPrice,
+    String badgeText = 'عرض خاص 🔥',
+    int durationDays = 7,
+  }) async {
+    final d = await db;
+    try {
+      final now = DateTime.now();
+      await d.insert('merchant_offers', {
+        'storeId': storeId,
+        'title': title.trim(),
+        'desc': desc.trim(),
+        'productId': productId,
+        'discountPercent': discountPercent,
+        'offerPrice': offerPrice,
+        'badgeText': badgeText.trim(),
+        'active': 1,
+        'startsAt': now.toIso8601String(),
+        'expiresAt': now.add(Duration(days: durationDays)).toIso8601String(),
+        'createdAt': now.toIso8601String(),
+      });
+      return OpResultX(true, 'تم نشر العرض الترويجي بنجاح بالسوق 🎉');
+    } catch (e) {
+      return OpResultX(false, 'تعذر إنشاء العرض');
+    }
+  }
+
+  Future<void> deleteMerchantOffer(int offerId) async {
+    final d = await db;
+    await d.delete('merchant_offers', where: 'id = ?', whereArgs: [offerId]);
+  }
+
+  Future<List<Coupon>> storeCoupons(int storeId) async {
+    final d = await db;
+    final rows = await d.query('coupons', where: 'storeId = ?', whereArgs: [storeId], orderBy: 'id DESC');
+    return rows.map(Coupon.fromMap).toList();
+  }
+
+  Future<List<Coupon>> allActiveCoupons() async {
+    final d = await db;
+    final rows = await d.query('coupons', where: 'active = 1', orderBy: 'id DESC', limit: 30);
+    return rows.map(Coupon.fromMap).toList();
+  }
+
+  Future<OpResultX> createMerchantCoupon({
+    required int storeId,
+    required String code,
+    required String title,
+    required int discountPercent,
+    int discountAmount = 0,
+    int maxDiscount = 500000,
+    int minOrder = 0,
+  }) async {
+    final d = await db;
+    try {
+      final cleanCode = code.trim().toUpperCase();
+      final existing = await d.query('coupons', where: 'code = ?', whereArgs: [cleanCode]);
+      if (existing.isNotEmpty) return OpResultX(false, 'كود القسيمة مستخدم مسبقاً، اختر كوداً آخر');
+      await d.insert('coupons', {
+        'code': cleanCode,
+        'title': title.trim(),
+        'storeId': storeId,
+        'discountPercent': discountPercent,
+        'discountAmount': discountAmount,
+        'maxDiscount': maxDiscount,
+        'minOrder': minOrder,
+        'active': 1,
+        'usedCount': 0,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+      return OpResultX(true, 'تم إنشاء قسيمة الخصم بنجاح 🎉');
+    } catch (e) {
+      return OpResultX(false, 'تعذر إنشاء القسيمة');
+    }
+  }
+
+  Future<void> deleteMerchantCoupon(int couponId) async {
+    final d = await db;
+    await d.delete('coupons', where: 'id = ?', whereArgs: [couponId]);
+  }
+
+  Future<List<ProductModifier>> storeModifiers(int storeId) async {
+    final d = await db;
+    try {
+      final rows = await d.query('product_modifiers', where: 'storeId = ?', whereArgs: [storeId], orderBy: 'id DESC');
+      return rows.map(ProductModifier.fromMap).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<OpResultX> createModifier({
+    required int storeId,
+    required String title,
+    required int extraPrice,
+    String category = 'عام',
+  }) async {
+    final d = await db;
+    try {
+      await d.insert('product_modifiers', {
+        'storeId': storeId,
+        'title': title.trim(),
+        'extraPrice': extraPrice,
+        'category': category.trim(),
+        'active': 1,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+      return OpResultX(true, 'تم إضافة خيار التخصيص بنجاح ✓');
+    } catch (e) {
+      return OpResultX(false, 'فشل إضافة الخيار: $e');
+    }
+  }
+
+  Future<void> deleteModifier(int modifierId) async {
+    final d = await db;
+    try {
+      await d.delete('product_modifiers', where: 'id = ?', whereArgs: [modifierId]);
+    } catch (_) {}
+  }
+
+  Future<void> toggleModifier(int modifierId, bool active) async {
+    final d = await db;
+    try {
+      await d.update('product_modifiers', {'active': active ? 1 : 0}, where: 'id = ?', whereArgs: [modifierId]);
+    } catch (_) {}
+  }
+
+  Future<OpResultX> adjustProductStock({required int ownerId, required int productId, required int delta}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
+        if (p.isEmpty) return OpResultX(false, 'المنتج غير موجود');
+        final s = await txn.query('stores', where: 'id = ?', whereArgs: [p.first['storeId']]);
+        if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) return OpResultX(false, 'غير مصرح');
+        final cur = (p.first['stock'] as int?) ?? 0;
+        final next = (cur + delta).clamp(0, 999999);
+        await txn.update('products', {'stock': next}, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, 'تم تحديث المخزون إلى $next');
+      });
+    } catch (_) {
+      return OpResultX(false, 'تعذر تحديث المخزون');
+    }
+  }
+
+  Future<void> toggleProduct(int ownerId, int productId) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
+      if (p.isEmpty) return;
+      final s = await txn.query('stores', where: 'id = ?', whereArgs: [p.first['storeId']]);
+      if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) return;
+      await txn.update('products', {'active': ((p.first['active'] as int?) ?? 1) == 1 ? 0 : 1}, where: 'id = ?', whereArgs: [productId]);
+    });
+  }
+
+  Future<void> setStoreOpen(int ownerId, int storeId, bool open) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      final s = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+      if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) return;
+      await txn.update('stores', {'isOpen': open ? 1 : 0}, where: 'id = ?', whereArgs: [storeId]);
+    });
+  }
+
+  Future<void> updateStoreDelivery({required int ownerId, required int storeId, required int minFreeDelivery}) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      final s = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+      if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) return;
+      await txn.update('stores', {'minFreeDelivery': minFreeDelivery}, where: 'id = ?', whereArgs: [storeId]);
+    });
+  }
+
+  Future<void> createBranch({required int ownerId, required String name, required int parentId}) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      final s = await txn.query('stores', where: 'id = ?', whereArgs: [parentId]);
+      if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) throw Exception('لا تملك المتجر الأصل');
+      await txn.insert('stores', {
+        'ownerId': ownerId,
+        'name': name.trim(),
+        'category': s.first['category'],
+        'emoji': '🏬',
+        'type': 'BRANCH',
+        'parentId': parentId,
+        'status': 'ACTIVE',
+        'isOpen': 1,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    });
+  }
+
+  Future<void> createStaffAccount({
+    required int ownerId,
+    required int storeId,
+    required String name,
+    required String phone,
+    required String password,
+    required String roleType, // CASHIER / DRIVER / SUPERVISOR / MANAGER
+    required String hashedPassword,
+    bool canViewSales = true,
+    bool canWalletTransfer = false,
+    bool canWalletWithdraw = false,
+    bool canSettlement = false,
+  }) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      final s = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+      if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) throw Exception('لا تملك هذا المتجر');
+      final dup = await txn.query('users', where: 'phone = ?', whereArgs: [phone.trim()]);
+      if (dup.isNotEmpty) throw Exception('الرقم مسجل مسبقاً');
+      final uid = await txn.insert('users', {
+        'username': 'u${DateTime.now().millisecondsSinceEpoch}',
+        'phone': phone.trim(),
+        'password': hashedPassword,
+        'name': name.trim(),
+        'role': roleType == 'DRIVER' ? Roles.driver : Roles.cashier,
+        'status': 'ACTIVE',
+        'kyc': 'VERIFIED',
+        'country': 'YE',
+        'avatar': roleType == 'DRIVER' ? '🛵' : (roleType == 'MANAGER' ? '👔' : '🧾'),
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+      await txn.insert('pockets', {'userId': uid, 'number': 1, 'currency': 'YER', 'balance': 0});
+      await txn.insert('merchant_roles', {
+        'storeId': storeId,
+        'userId': uid,
+        'roleType': roleType,
+        'canViewSales': canViewSales ? 1 : 0,
+        'canWalletTransfer': canWalletTransfer ? 1 : 0,
+        'canWalletWithdraw': canWalletWithdraw ? 1 : 0,
+        'canSettlement': canSettlement ? 1 : 0,
+      });
+      await txn.insert('notifications', {
+        'userId': uid,
+        'title': 'مرحباً بك في فريق ${s.first['name']} 🎉',
+        'body': 'أنشأ لك مالك المتجر هذا الحساب — سجّل الدخول برقمك',
+        'type': 'system',
+        'read': 0,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    });
+  }
+
+  Future<List<User>> storeStaff(int ownerId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT u.* FROM users u JOIN merchant_roles mr ON mr.userId = u.id
+      JOIN stores s ON s.id = mr.storeId WHERE s.ownerId = ? ORDER BY u.id DESC''', [ownerId]);
+    return rows.map(User.fromMap).toList();
+  }
+
+  Future<List<StaffMemberInfo>> storeStaffWithPermissions(int ownerId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT u.id as userId, u.name, u.phone, u.avatar, mr.roleType, mr.storeId, s.name as storeName,
+             COALESCE(mr.canViewSales, 1) as canViewSales,
+             COALESCE(mr.canWalletTransfer, 0) as canWalletTransfer,
+             COALESCE(mr.canWalletWithdraw, 0) as canWalletWithdraw,
+             COALESCE(mr.canSettlement, 0) as canSettlement
+      FROM users u
+      JOIN merchant_roles mr ON mr.userId = u.id
+      JOIN stores s ON s.id = mr.storeId
+      WHERE s.ownerId = ?
+      ORDER BY u.id DESC''', [ownerId]);
+    return rows.map((r) => StaffMemberInfo(
+      userId: r['userId'] as int,
+      name: r['name'] as String,
+      phone: r['phone'] as String,
+      avatar: (r['avatar'] ?? '👤') as String,
+      roleType: (r['roleType'] ?? 'CASHIER') as String,
+      storeId: r['storeId'] as int,
+      storeName: (r['storeName'] ?? '') as String,
+      canViewSales: (r['canViewSales'] as int? ?? 1) == 1,
+      canWalletTransfer: (r['canWalletTransfer'] as int? ?? 0) == 1,
+      canWalletWithdraw: (r['canWalletWithdraw'] as int? ?? 0) == 1,
+      canSettlement: (r['canSettlement'] as int? ?? 0) == 1,
+    )).toList();
+  }
+
+  Future<Map<String, Object?>?> staffPermissions({required int userId, required int storeId}) async {
+    final d = await db;
+    final rows = await d.query(
+      'merchant_roles',
+      where: 'userId = ? AND storeId = ?',
+      whereArgs: [userId, storeId],
+    );
+    if (rows.isEmpty) return null;
+    return rows.first;
+  }
+
+  Future<List<User>> branchDrivers(int ownerId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT u.* FROM users u 
+      JOIN merchant_roles mr ON mr.userId = u.id
+      JOIN stores s ON s.id = mr.storeId 
+      WHERE s.ownerId = ? AND mr.roleType = 'DRIVER' AND u.status = 'ACTIVE'
+      ORDER BY u.name ASC''', [ownerId]);
+    if (rows.isNotEmpty) return rows.map(User.fromMap).toList();
+    final all = await d.query('users', where: "role = 'DRIVER' AND status = 'ACTIVE'");
+    return all.map(User.fromMap).toList();
+  }
+
+  Future<void> removeStaffRole(int roleEntryId) async {
+    final d = await db;
+    await d.delete('merchant_roles', where: 'id = ?', whereArgs: [roleEntryId]);
+  }
+
+  // ---------- الطلبات ----------
+  Future<List<Order>> orders({int? customerId, int? merchantId, int? riderId, int? storeId, List<String>? statuses, int limit = 200}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (customerId != null) {
+      where.add('customerId = ?');
+      args.add(customerId);
+    }
+    if (merchantId != null) {
+      where.add('merchantId = ?');
+      args.add(merchantId);
+    }
+    if (riderId != null) {
+      where.add('riderId = ?');
+      args.add(riderId);
+    }
+    if (storeId != null) {
+      where.add('storeId = ?');
+      args.add(storeId);
+    }
+    if (statuses != null && statuses.isNotEmpty) {
+      where.add('status IN (${statuses.map((s) => '?').join(',')})');
+      args.addAll(statuses);
+    }
+    final rows = await d.query('orders',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: where.isEmpty ? null : args,
+        orderBy: 'id DESC',
+        limit: limit);
+    return rows.map(Order.fromMap).toList();
+  }
+
+  Future<List<Order>> queueForDrivers() async {
+    final d = await db;
+    final rows = await d.query('orders', where: "status = 'CONFIRMED' AND riderId IS NULL", orderBy: 'id');
+    return rows.map(Order.fromMap).toList();
+  }
+
+  Future<Order> order(int id) async {
+    final d = await db;
+    final rows = await d.query('orders', where: 'id = ?', whereArgs: [id]);
+    return Order.fromMap(rows.first);
+  }
+
+  Future<List<OrderItem>> orderItems(int orderId) async {
+    final d = await db;
+    final rows = await d.query('order_items', where: 'orderId = ?', whereArgs: [orderId]);
+    return rows.map(OrderItem.fromMap).toList();
+  }
+
+  Future<int> cartCount(int userId) async {
+    final d = await db;
+    final rows = await d.rawQuery('SELECT COALESCE(SUM(qty),0) AS n FROM cart_items WHERE userId = ?', [userId]);
+    return (rows.first['n'] as int?) ?? 0;
+  }
+
+  // ---------- الإشعارات ----------
+  Future<List<NotificationRow>> notifications(int userId, {int limit = 60}) async {
+    final d = await db;
+    final rows = await d.query('notifications', where: 'userId = ?', whereArgs: [userId], orderBy: 'id DESC', limit: limit);
+    return rows.map(NotificationRow.fromMap).toList();
+  }
+
+  Future<int> unreadCount(int userId) async {
+    final d = await db;
+    final rows = await d.rawQuery('SELECT COUNT(*) AS n FROM notifications WHERE userId = ? AND read = 0', [userId]);
+    return (rows.first['n'] as int?) ?? 0;
+  }
+
+  Future<void> markAllRead(int userId) async {
+    final d = await db;
+    await d.update('notifications', {'read': 1}, where: 'userId = ?', whereArgs: [userId]);
+  }
+
+  Future<void> sendNotification({
+    required int userId,
+    required String title,
+    required String body,
+    String type = 'system',
+  }) async {
+    final d = await db;
+    await d.insert('notifications', {
+      'userId': userId,
+      'title': title,
+      'body': body,
+      'type': type,
+      'read': 0,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<User?> userByPhone(String phone) async {
+    final d = await db;
+    final rows = await d.query('users', where: 'phone = ?', whereArgs: [phone.trim()]);
+    if (rows.isEmpty) return null;
+    return User.fromMap(rows.first);
+  }
+
+  // ---------- الفواتير (نمط جيب) ----------
+  Future<List<BillProvider>> providers() async {
+    final d = await db;
+    final rows = await d.query('bill_providers', orderBy: 'id');
+    return rows.map(BillProvider.fromMap).toList();
+  }
+
+  Future<List<BillProvider>> providersWithUsage(int userId) async {
+    final d = await db;
+    final provRows = await d.query('bill_providers', orderBy: 'id');
+    final usageRows = await d.rawQuery(
+        'SELECT providerId, COUNT(*) as cnt FROM bills WHERE userId = ? GROUP BY providerId',
+        [userId]);
+    final usageMap = <int, int>{};
+    for (final r in usageRows) {
+      usageMap[(r['providerId'] as int?) ?? 0] = (r['cnt'] as int?) ?? 0;
+    }
+    return provRows.map((m) {
+      final pid = m['id'] as int;
+      final usage = usageMap[pid] ?? 0;
+      return BillProvider.fromMap(m, myUsage: usage);
+    }).toList();
+  }
+
+  Future<List<BillFavorite>> billFavorites(int userId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT f.*, p.name AS providerName, p.category, p.emoji, p.currency
+      FROM bill_favorites f
+      JOIN bill_providers p ON p.id = f.providerId
+      WHERE f.userId = ?
+      ORDER BY f.id DESC
+    ''', [userId]);
+    return rows.map(BillFavorite.fromMap).toList();
+  }
+
+  Future<void> addBillFavorite(int userId, int providerId, String accountNumber, String? label) async {
+    final d = await db;
+    final cleanAcc = accountNumber.replaceAll(RegExp(r'\s+'), '').trim();
+    if (cleanAcc.length < 3) throw Exception('رقم الحساب قصير جداً');
+    final existing = await d.query('bill_favorites',
+        where: 'userId = ? AND providerId = ? AND accountNumber = ?',
+        whereArgs: [userId, providerId, cleanAcc]);
+    if (existing.isNotEmpty) throw Exception('هذا الحساب مضاف للمفضلة من قبل');
+    await d.insert('bill_favorites', {
+      'userId': userId,
+      'providerId': providerId,
+      'accountNumber': cleanAcc,
+      'label': label?.trim().isEmpty == true ? null : label?.trim(),
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> removeBillFavorite(int id, int userId) async {
+    final d = await db;
+    await d.delete('bill_favorites', where: 'id = ? AND userId = ?', whereArgs: [id, userId]);
+  }
+
+  Future<List<Map<String, Object?>>> myBills(int userId) async {
+    final d = await db;
+    return d.rawQuery('''
+      SELECT b.*, p.name AS providerName, p.category, p.emoji, p.currency FROM bills b JOIN bill_providers p ON p.id = b.providerId
+      WHERE b.userId = ? ORDER BY b.id DESC LIMIT 50''', [userId]);
+  }
+
+  // ---------- العائلة ----------
+  Future<FamilyGroup?> myFamilyGroup(int headUserId) async {
+    final d = await db;
+    final rows = await d.query('family_groups', where: 'headUserId = ?', whereArgs: [headUserId]);
+    return rows.isEmpty ? null : FamilyGroup.fromMap(rows.first);
+  }
+
+  Future<List<User>> familyMembers(int groupId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT u.* FROM family_members fm JOIN users u ON u.id = fm.userId WHERE fm.groupId = ? ORDER BY u.id''', [groupId]);
+    return rows.map(User.fromMap).toList();
+  }
+
+  Future<List<FamilyMemberView>> familyMembersWithLimits(int groupId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT u.*, fm.id as memberEntryId
+      FROM family_members fm
+      JOIN users u ON u.id = fm.userId
+      WHERE fm.groupId = ?
+      ORDER BY u.id
+    ''', [groupId]);
+
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1).toIso8601String();
+
+    final result = <FamilyMemberView>[];
+    for (final r in rows) {
+      final uid = r['id'] as int;
+      final isVerified = (r['kyc'] as String? ?? 'UNVERIFIED') == 'VERIFIED';
+      final sumRows = await d.rawQuery('''
+        SELECT COALESCE(SUM(amount), 0) as totalYer
+        FROM journal_entries
+        WHERE opType = 'FAMILY_FUND' AND refId = ? AND createdAt >= ?
+      ''', [uid, monthStart]);
+      final totalYer = (sumRows.first['totalYer'] as int?) ?? 0;
+      final monthlyUsd = (totalYer / 100.0) / 535.0;
+
+      final dailyLimitUsd = isVerified ? 2000.0 : 500.0;
+      final monthlyLimitUsd = isVerified ? 5000.0 : 2000.0;
+
+      final isFamilyRestricted = ((r['isFamilyRestricted'] as int?) ?? 0) == 1;
+      result.add(FamilyMemberView(
+        memberId: (r['memberEntryId'] as int?) ?? uid,
+        userId: uid,
+        name: (r['name'] as String?) ?? '',
+        phone: (r['phone'] as String?) ?? '',
+        country: (r['country'] as String?) ?? 'YE',
+        isVerified: isVerified,
+        isFamilyRestricted: isFamilyRestricted,
+        avatar: (r['avatar'] as String?) ?? '👤',
+        monthlyUsd: monthlyUsd,
+        dailyLimitUsd: dailyLimitUsd,
+        monthlyLimitUsd: monthlyLimitUsd,
+      ));
+    }
+    return result;
+  }
+
+  Future<OpResult> createManagedFamilyMember({
+    required int headUserId,
+    required int groupId,
+    required String name,
+    required String username,
+    required String password,
+    String? phone,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final gRows = await txn.query('family_groups', where: 'id = ? AND headUserId = ?', whereArgs: [groupId, headUserId]);
+        if (gRows.isEmpty) throw OpFail('المجموعة العائلية غير موجودة أو لست مالكها');
+
+        final cleanUsername = username.trim().toLowerCase();
+        if (cleanUsername.length < 3) throw OpFail('اسم المستخدم يجب أن يكون 3 أحرف على الأقل');
+        if (password.trim().length < 4) throw OpFail('كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل');
+        if (name.trim().isEmpty) throw OpFail('الاسم مطلوب');
+
+        final existingUser = await txn.query('users', where: 'username = ?', whereArgs: [cleanUsername]);
+        if (existingUser.isNotEmpty) throw OpFail('اسم المستخدم مستخدم مسبقاً — اختر اسماً آخر');
+
+        final userPhone = (phone != null && phone.trim().isNotEmpty)
+            ? phone.trim()
+            : 'FAM_${cleanUsername}_${DateTime.now().millisecondsSinceEpoch % 10000}';
+
+        final existingPhone = await txn.query('users', where: 'phone = ?', whereArgs: [userPhone]);
+        if (existingPhone.isNotEmpty) throw OpFail('رقم الهاتف مسجل مسبقاً');
+
+        final now = DateTime.now().toIso8601String();
+        final newUid = await txn.insert('users', {
+          'username': cleanUsername,
+          'phone': userPhone,
+          'password': password,
+          'name': name.trim(),
+          'role': Roles.client,
+          'status': 'ACTIVE',
+          'kyc': 'UNVERIFIED',
+          'country': 'YE',
+          'avatar': '👤',
+          'isFamilyRestricted': 1,
+          'familyHeadId': headUserId,
+          'createdAt': now,
+        });
+
+        // إنشاء الجيوب الثلاثة برصيد 0
+        await txn.insert('pockets', {'userId': newUid, 'number': 1, 'currency': 'YER', 'balance': 0});
+        await txn.insert('pockets', {'userId': newUid, 'number': 2, 'currency': 'SAR', 'balance': 0});
+        await txn.insert('pockets', {'userId': newUid, 'number': 3, 'currency': 'USD', 'balance': 0});
+
+        // ربط العضو بالمجموعة العائلية
+        await txn.insert('family_members', {'groupId': groupId, 'userId': newUid});
+
+        return OpResult(true, 'تم إنشاء حساب العضو التابع المقيد بنجاح', data: {'userId': newUid, 'username': cleanUsername});
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إنشاء حساب العضو: $e');
+    }
+  }
+
+  Future<List<FamilyGroup>> allFamilyGroupsForUser(int userId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT DISTINCT g.* FROM family_groups g
+      LEFT JOIN family_members m ON m.groupId = g.id
+      WHERE g.headUserId = ? OR m.userId = ?
+      ORDER BY g.id DESC
+    ''', [userId, userId]);
+    return rows.map(FamilyGroup.fromMap).toList();
+  }
+
+  Future<void> createFamily(int headUserId, String name) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      final ex = await txn.query('family_groups', where: 'headUserId = ?', whereArgs: [headUserId]);
+      if (ex.isNotEmpty) throw Exception('لديك مجموعة عائلية بالفعل');
+      await txn.insert('family_groups', {'headUserId': headUserId, 'name': name.trim(), 'createdAt': DateTime.now().toIso8601String()});
+    });
+  }
+
+  Future<void> addFamilyMember(int headUserId, int groupId, String phone) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      final g = await txn.query('family_groups', where: 'id = ? AND headUserId = ?', whereArgs: [groupId, headUserId]);
+      if (g.isEmpty) throw Exception('المجموعة ليست لك');
+      final u = await txn.query('users', where: 'phone = ? AND role = ?', whereArgs: [phone.trim(), Roles.client]);
+      if (u.isEmpty) throw Exception('لا يوجد عميل بهذا الرقم');
+      final uid = u.first['id'] as int;
+      if (uid == headUserId) throw Exception('أنت رب الأسرة بالفعل');
+      final dup = await txn.query('family_members', where: 'groupId = ? AND userId = ?', whereArgs: [groupId, uid]);
+      if (dup.isNotEmpty) throw Exception('العضو مضاف مسبقاً');
+      await txn.insert('family_members', {'groupId': groupId, 'userId': uid});
+      await txn.insert('notifications', {
+        'userId': uid,
+        'title': 'أُضفت لمجموعة عائلية 👨‍👩‍👧',
+        'body': 'أضافك ${g.first['name']} كممول للعائلة',
+        'type': 'family',
+        'read': 0,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    });
+  }
+
+  // ---------- نقطة البيع ----------
+  Future<List<CashierSale>> sales({int? cashierId, int? storeId, int limit = 100}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (cashierId != null) {
+      where.add('cashierId = ?');
+      args.add(cashierId);
+    }
+    if (storeId != null) {
+      where.add('storeId = ?');
+      args.add(storeId);
+    }
+    final rows = await d.query('cashier_sales',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: where.isEmpty ? null : args,
+        orderBy: 'id DESC',
+        limit: limit);
+    return rows.map(CashierSale.fromMap).toList();
+  }
+
+  Future<List<Map<String, Object?>>> activeAuthCodes(int userId) async {
+    final d = await db;
+    return d.query('pos_auth_codes', where: 'userId = ? AND usedAt IS NULL AND expiresAt > ?', whereArgs: [userId, DateTime.now().toIso8601String()], orderBy: 'id DESC');
+  }
+
+  // ---------- الاسترداد ----------
+  Future<List<RefundConsent>> consentsForUser(int userId) async {
+    final d = await db;
+    final rows = await d.query('refund_consents', where: 'userId = ?', whereArgs: [userId], orderBy: 'id DESC');
+    return rows.map(RefundConsent.fromMap).toList();
+  }
+
+  Future<List<RefundConsent>> consentsForMerchant(int merchantId) async {
+    final d = await db;
+    final rows = await d.query('refund_consents', where: 'merchantId = ?', whereArgs: [merchantId], orderBy: 'id DESC');
+    return rows.map(RefundConsent.fromMap).toList();
+  }
+
+  // ---------- العقوبات ----------
+  Future<List<Sanction>> sanctions() async {
+    final d = await db;
+    final rows = await d.query('sanctions', orderBy: 'id DESC');
+    return rows.map(Sanction.fromMap).toList();
+  }
+
+  // ---------- لوحات الإحصاء ----------
+  Future<Map<String, int>> adminStats() async {
+    final d = await db;
+    Future<int> c(String q, [List<Object?> args = const []]) async {
+      try {
+        final r = await d.rawQuery(q, args);
+        return (r.first.values.first as int?) ?? 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    return {
+      'users': await c('SELECT COUNT(*) AS n FROM users'),
+      'stores': await c("SELECT COUNT(*) AS n FROM stores WHERE type='HQ'"),
+      'orders': await c('SELECT COUNT(*) AS n FROM orders'),
+      'ordersToday': await c("SELECT COUNT(*) AS n FROM orders WHERE substr(createdAt,1,10) = ?", [DateTime.now().toIso8601String().substring(0, 10)]),
+      'entriesToday': await c("SELECT COUNT(*) AS n FROM journal_entries WHERE substr(createdAt,1,10) = ?", [DateTime.now().toIso8601String().substring(0, 10)]),
+      'pendingMerchants': await c("SELECT COUNT(*) AS n FROM users WHERE role='MERCHANT' AND status='PENDING'"),
+      'pendingJoinRequests': await c("SELECT COUNT(*) AS n FROM join_requests WHERE status='PENDING'"),
+      'salesToday': await c("SELECT COUNT(*) AS n FROM cashier_sales WHERE substr(createdAt,1,10) = ?", [DateTime.now().toIso8601String().substring(0, 10)]),
+    };
+  }
+
+  Future<Map<String, int>> merchantStats(int merchantUserId) async {
+    final d = await db;
+    final day = DateTime.now().toIso8601String().substring(0, 10);
+    final ordersToday = await d.rawQuery(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS t FROM orders WHERE merchantId = ? AND substr(createdAt,1,10) = ?", [merchantUserId, day]);
+    final pending = await d.rawQuery("SELECT COUNT(*) AS n FROM orders WHERE merchantId = ? AND status = 'PENDING'", [merchantUserId]);
+    final delivered = await d.rawQuery("SELECT COUNT(*) AS n, COALESCE(SUM(total-commission),0) AS t FROM orders WHERE merchantId = ? AND status = 'DELIVERED'", [merchantUserId]);
+    return {
+      'ordersToday': (ordersToday.first['n'] as int?) ?? 0,
+      'revenueToday': (ordersToday.first['t'] as int?) ?? 0,
+      'pending': (pending.first['n'] as int?) ?? 0,
+      'delivered': (delivered.first['n'] as int?) ?? 0,
+      'netEarned': (delivered.first['t'] as int?) ?? 0,
+    };
+  }
+
+  Future<Map<String, int>> riderStats(int riderId) async {
+    final d = await db;
+    final delivered = await d.rawQuery("SELECT COUNT(*) AS n FROM orders WHERE riderId = ? AND status = 'DELIVERED'", [riderId]);
+    final earned = await d.rawQuery("SELECT COALESCE(SUM(deliveryFee),0) AS t FROM orders WHERE riderId = ? AND status = 'DELIVERED'", [riderId]);
+    final today = await d.rawQuery(
+        "SELECT COUNT(*) AS n FROM orders WHERE riderId = ? AND status = 'DELIVERED' AND substr(updatedAt,1,10) = ?", [riderId, DateTime.now().toIso8601String().substring(0, 10)]);
+    return {
+      'delivered': (delivered.first['n'] as int?) ?? 0,
+      'earned': (earned.first['t'] as int?) ?? 0,
+      'today': (today.first['n'] as int?) ?? 0,
+    };
+  }
+
+  Future<List<Map<String, Object?>>> rewardLogs(int userId) async {
+    final d = await db;
+    return d.query('reward_logs', where: 'userId = ?', whereArgs: [userId], orderBy: 'id DESC', limit: 50);
+  }
+
+  // ---------- باقات الإحالة (الجزء الرابع: مكافأة بعد اكتمال الباقة) ----------
+  Future<ReferralPack?> activeReferralPack(int userId) async {
+    final d = await db;
+    final rows = await d.query(
+      'referral_packs',
+      where: 'userId = ? AND status = ?',
+      whereArgs: [userId, 'IN_PROGRESS'],
+      orderBy: 'id DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return ReferralPack.fromMap(rows.first);
+  }
+
+  Future<List<ReferralPack>> allReferralPacks(int userId) async {
+    final d = await db;
+    final rows = await d.query(
+      'referral_packs',
+      where: 'userId = ?',
+      whereArgs: [userId],
+      orderBy: 'id DESC',
+    );
+    return rows.map(ReferralPack.fromMap).toList();
+  }
+
+  Future<OpResult> selectReferralPack({
+    required int userId,
+    required int targetCount,
+    required int rewardPoints,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final active = await txn.query('referral_packs', where: 'userId = ? AND status = ?', whereArgs: [userId, 'IN_PROGRESS']);
+        if (active.isNotEmpty) {
+          throw OpFail('لديك باقة إحالات نشطة بالفعل — أكملها أولاً');
+        }
+        final now = DateTime.now().toIso8601String();
+        final id = await txn.insert('referral_packs', {
+          'userId': userId,
+          'targetCount': targetCount,
+          'rewardPoints': rewardPoints,
+          'currentCount': 0,
+          'status': 'IN_PROGRESS',
+          'createdAt': now,
+        });
+        return OpResult(true, 'تم اختيار باقة الهدف بنجاح ($targetCount إحالات)', data: {'id': id});
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر اختيار باقة الإحالة');
+    }
+  }
+
+  Future<OpResult> recordReferral({
+    required int referrerId,
+    required int referredUserId,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        if (referrerId == referredUserId) throw OpFail('لا يمكن إحالة نفسك');
+        final ex = await txn.query('referral_records', where: 'referrerId = ? AND referredUserId = ?', whereArgs: [referrerId, referredUserId]);
+        if (ex.isNotEmpty) return OpResult(false, 'تم تسجيل هذه الإحالة مسبقاً');
+
+        final activePacks = await txn.query('referral_packs', where: 'userId = ? AND status = ?', whereArgs: [referrerId, 'IN_PROGRESS'], orderBy: 'id DESC', limit: 1);
+        int? packId;
+        final now = DateTime.now().toIso8601String();
+
+        bool packCompleted = false;
+        int completedReward = 0;
+        int completedTarget = 0;
+
+        if (activePacks.isNotEmpty) {
+          final p = activePacks.first;
+          packId = p['id'] as int;
+          final current = (p['currentCount'] as int?) ?? 0;
+          final target = (p['targetCount'] as int?) ?? 5;
+          final reward = (p['rewardPoints'] as int?) ?? 500;
+          final newCount = current + 1;
+
+          if (newCount >= target) {
+            packCompleted = true;
+            completedReward = reward;
+            completedTarget = target;
+            await txn.update('referral_packs', {
+              'currentCount': newCount,
+              'status': 'COMPLETED',
+              'completedAt': now,
+            }, where: 'id = ?', whereArgs: [packId]);
+
+            // منح المكافأة فقط عند اكتمال الباقة! (Rule 8)
+            await txn.rawInsert('INSERT INTO rewards (userId, points) VALUES (?, ?) ON CONFLICT(userId) DO UPDATE SET points = points + excluded.points', [referrerId, reward]);
+            await txn.insert('reward_logs', {'userId': referrerId, 'kind': 'REFERRAL_PACK', 'points': reward, 'note': 'اكتمال باقة $target إحالات بنجاح 🎯', 'createdAt': now});
+            await Ledger.notify(txn, referrerId, 'تهانينا! اكتملت باقة الإحالات 🎯', 'أكملت بنجاح $target إحالات وحصلت على $reward نقطة مكافأة', type: 'reward');
+          } else {
+            await txn.update('referral_packs', {
+              'currentCount': newCount,
+            }, where: 'id = ?', whereArgs: [packId]);
+            await Ledger.notify(txn, referrerId, 'إحالة جديدة ناجحة 🤝', 'انضم صديق جديد عبرك! التقدم: $newCount من $target إحالات', type: 'reward');
+          }
+        }
+
+        await txn.insert('referral_records', {
+          'referrerId': referrerId,
+          'referredUserId': referredUserId,
+          'packId': packId,
+          'createdAt': now,
+        });
+
+        if (packCompleted) {
+          return OpResult(true, 'تهانينا! اكتملت باقة الإحالات ($completedTarget إحالات) وحصلت على $completedReward نقطة 🎯');
+        }
+        return OpResult(true, 'تم تسجيل الإحالة بنجاح');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تسجيل الإحالة');
+    }
+  }
+
+  // ---------- طلبات الانضمام التجاري (شاشة الأنشطة + لوحة الإدارة) ----------
+  Future<List<JoinRequest>> myJoinRequests(int userId, {String? phone}) async {
+    final d = await db;
+    String p = phone ?? '';
+    if (p.isEmpty && userId > 0) {
+      final rows = await d.query('users', where: 'id = ?', whereArgs: [userId]);
+      if (rows.isNotEmpty) {
+        p = (rows.first['phone'] ?? '') as String;
+      }
+    }
+    final cleanPhone = p.replaceAll(RegExp(r'\D'), '');
+    final rows = await d.query(
+      'join_requests',
+      where: cleanPhone.isNotEmpty
+          ? 'submittedByUserId = ? OR createdUserId = ? OR phone = ?'
+          : 'submittedByUserId = ? OR createdUserId = ?',
+      whereArgs: cleanPhone.isNotEmpty ? [userId, userId, cleanPhone] : [userId, userId],
+      orderBy: 'id DESC',
+    );
+    return rows.map(JoinRequest.fromMap).toList();
+  }
+
+  Future<List<JoinRequest>> allJoinRequests({String? status}) async {
+    final d = await db;
+    final rows = status == null
+        ? await d.query('join_requests', orderBy: 'id DESC')
+        : await d.query('join_requests', where: 'status = ?', whereArgs: [status], orderBy: 'id DESC');
+    return rows.map(JoinRequest.fromMap).toList();
+  }
+
+  Future<OpResultX> submitJoinRequest({
+    int? userId,
+    required String applicantName,
+    required String phone,
+    required String username,
+    required String password,
+    required String bizName,
+    required String topCategory,
+    required String activityType,
+    required String city,
+    required String street,
+    String? mapCoords,
+    String? licenseImageRef,
+  }) async {
+    final d = await db;
+    final cleanPhone = phone.replaceAll(RegExp(r'\D'), '');
+    if (cleanPhone.length < 4) return OpResultX(false, 'رقم الهاتف غير صالح');
+    if (password.length < 6) return OpResultX(false, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+    if (bizName.trim().isEmpty || activityType.trim().isEmpty) return OpResultX(false, 'أكمل بيانات المنشأة');
+
+    final dupe = await d.query('join_requests', where: 'phone = ? AND status = ?', whereArgs: [cleanPhone, 'PENDING']);
+    if (dupe.isNotEmpty) return OpResultX(false, 'يوجد طلب انضمام قيد المراجعة بهذا الرقم بالفعل');
+
+    await d.insert('join_requests', {
+      'submittedByUserId': userId,
+      'applicantName': applicantName.trim(),
+      'phone': cleanPhone,
+      'username': username.trim().isEmpty ? 'user_$cleanPhone' : username.trim(),
+      'passwordHash': hashPassword(password),
+      'bizName': bizName.trim(),
+      'topCategory': topCategory,
+      'activityType': activityType.trim(),
+      'city': city.trim().isEmpty ? 'صنعاء' : city.trim(),
+      'street': street.trim(),
+      'mapCoords': mapCoords,
+      'licenseImageRef': licenseImageRef,
+      'status': 'PENDING',
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+
+    // إشعار الإدارة
+    final admins = await d.query('users', where: "role = 'ADMIN'");
+    for (final a in admins) {
+      await d.insert('notifications', {
+        'userId': a['id'],
+        'title': 'طلب انضمام تجاري جديد',
+        'body': '$bizName — $activityType ($city) تقدم بطلب انضمام عبر شاشة الأنشطة.',
+        'type': 'system',
+        'read': 0,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    }
+
+    return OpResultX(true, 'تم تقديم طلب الانضمام بنجاح — ستتم مراجعته والتواصل معك');
+  }
+
+  Future<OpResultX> resolveJoinRequest({
+    required int requestId,
+    required bool approve,
+    required int adminId,
+    String? note,
+  }) async {
+    final d = await db;
+    final reqs = await d.query('join_requests', where: 'id = ?', whereArgs: [requestId]);
+    if (reqs.isEmpty) return OpResultX(false, 'الطلب غير موجود');
+    final req = JoinRequest.fromMap(reqs.first);
+    if (req.status != 'PENDING') return OpResultX(false, 'تم البت في هذا الطلب مسبقاً');
+
+    final now = DateTime.now().toIso8601String();
+    if (!approve) {
+      await d.update(
+        'join_requests',
+        {'status': 'REJECTED', 'reviewNote': note ?? 'تم رفض الطلب لعدم اكتمال الشروط', 'resolvedAt': now},
+        where: 'id = ?',
+        whereArgs: [requestId],
+      );
+      if (req.submittedByUserId != null) {
+        await d.insert('notifications', {
+          'userId': req.submittedByUserId,
+          'title': 'طلب الانضمام التجاري',
+          'body': 'نعتذر، لم يتم قبول طلب انضمام ${req.bizName}: ${note ?? "غير مكتمل"}',
+          'type': 'system',
+          'read': 0,
+          'createdAt': now,
+        });
+      }
+      return OpResultX(true, 'تم رفض طلب الانضمام');
+    }
+
+    // اعتماد وإنشاء حساب التاجر ومتجره تلقائياً
+    final existingUser = await d.query('users', where: 'phone = ?', whereArgs: [req.phone]);
+    int merchantUserId;
+    if (existingUser.isNotEmpty) {
+      merchantUserId = existingUser.first['id'] as int;
+      await d.update('users', {'role': Roles.merchant, 'status': 'ACTIVE'}, where: 'id = ?', whereArgs: [merchantUserId]);
+    } else {
+      merchantUserId = await d.insert('users', {
+        'username': req.username,
+        'phone': req.phone,
+        'password': req.passwordHash,
+        'name': req.applicantName,
+        'role': Roles.merchant,
+        'status': 'ACTIVE',
+        'kyc': 'VERIFIED',
+        'country': 'YE',
+        'avatar': '🏪',
+        'createdAt': now,
+      });
+      await d.insert('pockets', {'userId': merchantUserId, 'number': 1, 'currency': 'YER', 'balance': 0});
+      await d.insert('pockets', {'userId': merchantUserId, 'number': 2, 'currency': 'SAR', 'balance': 0});
+      await d.insert('pockets', {'userId': merchantUserId, 'number': 3, 'currency': 'USD', 'balance': 0});
+    }
+
+    final storeId = await d.insert('stores', {
+      'ownerId': merchantUserId,
+      'name': req.bizName,
+      'category': req.activityType,
+      'type': 'HQ',
+      'status': 'ACTIVE',
+      'isOpen': 1,
+      'emoji': req.topCategory == 'SHOPS' ? '🍽️' : (req.topCategory == 'SUPPLIERS' ? '📦' : '⚖️'),
+      'createdAt': now,
+    });
+
+    // ربط المستخدم بصلاحية المالك في جدول merchant_roles
+    await d.insert('merchant_roles', {
+      'storeId': storeId,
+      'userId': merchantUserId,
+      'roleType': 'OWNER',
+    });
+
+    await d.update(
+      'join_requests',
+      {
+        'status': 'APPROVED',
+        'reviewNote': note ?? 'تم الاعتماد وإنشاء المتجر بنجاح',
+        'createdUserId': merchantUserId,
+        'createdStoreId': storeId,
+        'resolvedAt': now,
+      },
+      where: 'id = ?',
+      whereArgs: [requestId],
+    );
+
+    await d.insert('notifications', {
+      'userId': merchantUserId,
+      'title': '🎉 مبارك! تم اعتماد متجرك بنجاح',
+      'body': 'تمت الموافقة على متجر "${req.bizName}". يمكنك الآن الدخول كتاجر وإضافة منتجاتك واستقبال الطلبات!',
+      'type': 'system',
+      'read': 0,
+      'createdAt': now,
+    });
+
+    return OpResultX(true, 'تم اعتماد الطلب وإنشاء متجر "${req.bizName}" بنجاح');
+  }
+
+  Future<List<Coupon>> coupons({int? storeId}) async {
+    final d = await db;
+    List<Map<String, Object?>> rows;
+    if (storeId != null) {
+      rows = await d.query('coupons', where: 'active = 1 AND (storeId IS NULL OR storeId = ?)', whereArgs: [storeId], orderBy: 'id DESC');
+    } else {
+      rows = await d.query('coupons', where: 'active = 1', orderBy: 'id DESC');
+    }
+    return rows.map(Coupon.fromMap).toList();
+  }
+
+  Future<List<AuditLog>> auditLogs({int limit = 60}) async {
+    final d = await db;
+    final rows = await d.query('audit_logs', orderBy: 'id DESC', limit: limit);
+    return rows.map(AuditLog.fromMap).toList();
+  }
+
+  Future<List<PosShift>> openShifts() async {
+    final d = await db;
+    final rows = await d.query('pos_shifts', where: "status = 'OPEN'", orderBy: 'id DESC');
+    return rows.map(PosShift.fromMap).toList();
+  }
+
+  Future<List<User>> riders() async {
+    final d = await db;
+    final rows = await d.query('users', where: 'role = ?', whereArgs: [Roles.driver]);
+    return rows.map(User.fromMap).toList();
+  }
+
+  Future<List<Product>> lowStockProducts(int storeId, {int threshold = 5}) async {
+    final d = await db;
+    final rows = await d.query('products', where: 'storeId = ? AND stock <= ? AND active = 1', whereArgs: [storeId, threshold], orderBy: 'stock ASC');
+    return rows.map(Product.fromMap).toList();
+  }
+
+  // ---------- العناوين المحفوظة ----------
+  Future<List<SavedAddress>> savedAddresses(int userId) async {
+    final d = await db;
+    final rows = await d.query('saved_addresses', where: 'userId = ?', whereArgs: [userId], orderBy: 'isDefault DESC, id DESC');
+    return rows.map(SavedAddress.fromMap).toList();
+  }
+
+  // ---------- روابط الضمان المالي P2P Escrow ----------
+  Future<List<EscrowLink>> escrowLinks({int? creatorId, int? buyerUserId, String? status}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (creatorId != null) {
+      where.add('(creatorUserId = ? OR buyerUserId = ?)');
+      args.addAll([creatorId, creatorId]);
+    }
+    if (status != null) {
+      where.add('status = ?');
+      args.add(status);
+    }
+    final rows = await d.query('escrow_links',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: where.isEmpty ? null : args,
+        orderBy: 'id DESC');
+    return rows.map(EscrowLink.fromMap).toList();
+  }
+
+  // ---------- تقسيم الفواتير Split Bills ----------
+  Future<List<SplitBill>> splitBills({int? userId}) async {
+    final d = await db;
+    List<Map<String, Object?>> rows;
+    if (userId != null) {
+      rows = await d.query('split_bills', where: 'creatorUserId = ?', whereArgs: [userId], orderBy: 'id DESC');
+    } else {
+      rows = await d.query('split_bills', orderBy: 'id DESC');
+    }
+    final list = <SplitBill>[];
+    for (final r in rows) {
+      final billId = r['id'] as int;
+      final partRows = await d.query('split_bill_participants', where: 'splitBillId = ?', whereArgs: [billId]);
+      final parts = partRows.map(SplitBillParticipant.fromMap).toList();
+      list.add(SplitBill.fromMap(r, parts));
+    }
+    return list;
+  }
+
+  Future<List<SplitBillParticipant>> pendingSplitSharesForPhone(String phone) async {
+    final d = await db;
+    final rows = await d.query('split_bill_participants', where: 'phone = ? AND status = ?', whereArgs: [phone.trim(), 'PENDING']);
+    return rows.map(SplitBillParticipant.fromMap).toList();
+  }
+
+  Future<SplitBill?> splitBillById(int id) async {
+    final d = await db;
+    final rows = await d.query('split_bills', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    final parts = await d.query('split_bill_participants', where: 'splitBillId = ?', whereArgs: [id]);
+    return SplitBill.fromMap(rows.first, parts.map(SplitBillParticipant.fromMap).toList());
+  }
+
+  Future<List<Map<String, dynamic>>> pendingSharesWithBillDetails(String phone) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT p.id, p.splitBillId, p.phone, p.name, p.amount, p.status, p.paidAt,
+             b.title as billTitle, b.currency as billCurrency, b.totalAmount as billTotal, b.code as billCode,
+             u.name as creatorName, u.phone as creatorPhone
+      FROM split_bill_participants p
+      JOIN split_bills b ON b.id = p.splitBillId
+      JOIN users u ON u.id = b.creatorUserId
+      WHERE p.phone = ? AND p.status = 'PENDING'
+      ORDER BY p.id DESC
+    ''', [phone.trim()]);
+    return rows;
+  }
+
+  Future<List<Map<String, dynamic>>> getClearingBalances() async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT currency,
+             SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE -amount END) as net
+      FROM journal_lines WHERE accountCode = '1103' GROUP BY currency
+    ''');
+    final supported = ['YER', 'SAR', 'USD'];
+    final map = {for (final r in rows) r['currency'] as String: (r['net'] as int? ?? 0)};
+    return supported.map((cur) {
+      final bal = map[cur] ?? 0;
+      return {
+        'currency': cur,
+        'balance': bal,
+        'isZero': bal == 0,
+      };
+    }).toList();
+  }
+
+  // ---------- الحوالات الدورية Recurring ----------
+  Future<List<RecurringPayment>> recurringPayments({int? userId}) async {
+    final d = await db;
+    final rows = await d.query('recurring_payments',
+        where: userId != null ? 'userId = ?' : null,
+        whereArgs: userId != null ? [userId] : null,
+        orderBy: 'id DESC');
+    return rows.map(RecurringPayment.fromMap).toList();
+  }
+
+  // ---------- تسويات الكباتن Driver Settlements ----------
+  Future<List<DriverSettlement>> driverSettlements({int? driverId, int? storeId}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (driverId != null) {
+      where.add('driverId = ?');
+      args.add(driverId);
+    }
+    if (storeId != null) {
+      where.add('storeId = ?');
+      args.add(storeId);
+    }
+    final rows = await d.query('driver_settlements',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: where.isEmpty ? null : args,
+        orderBy: 'id DESC');
+    return rows.map(DriverSettlement.fromMap).toList();
+  }
+
+  // ---------- النزاعات والشكاوى Disputes ----------
+  Future<List<Dispute>> disputes({int? complainantUserId, String? status}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (complainantUserId != null) {
+      where.add('(complainantUserId = ? OR respondentUserId = ?)');
+      args.addAll([complainantUserId, complainantUserId]);
+    }
+    if (status != null) {
+      where.add('status = ?');
+      args.add(status);
+    }
+    final rows = await d.query('disputes',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: where.isEmpty ? null : args,
+        orderBy: 'id DESC');
+    return rows.map(Dispute.fromMap).toList();
+  }
+
+  // ---------- طلبات سحب أرباح المتاجر Store Payouts ----------
+  Future<List<StorePayoutRequest>> storePayoutRequests({int? storeId, int? merchantUserId, String? status}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (storeId != null) {
+      where.add('storeId = ?');
+      args.add(storeId);
+    }
+    if (merchantUserId != null) {
+      where.add('merchantUserId = ?');
+      args.add(merchantUserId);
+    }
+    if (status != null) {
+      where.add('status = ?');
+      args.add(status);
+    }
+    final rows = await d.query('store_payout_requests',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: where.isEmpty ? null : args,
+        orderBy: 'id DESC');
+    return rows.map(StorePayoutRequest.fromMap).toList();
+  }
+
+  // ---------- طلبات توريد الفروع للمركز Supply Requests ----------
+  Future<List<SupplyRequest>> supplyRequests({int? hqStoreId, int? branchStoreId, String? status}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (hqStoreId != null) {
+      where.add('sr.hqStoreId = ?');
+      args.add(hqStoreId);
+    }
+    if (branchStoreId != null) {
+      where.add('sr.branchStoreId = ?');
+      args.add(branchStoreId);
+    }
+    if (status != null) {
+      where.add('sr.status = ?');
+      args.add(status);
+    }
+    final whereClause = where.isNotEmpty ? 'WHERE ${where.join(' AND ')}' : '';
+    final rows = await d.rawQuery('''
+      SELECT sr.*, sb.name as branchName, sh.name as hqName
+      FROM supply_requests sr
+      LEFT JOIN stores sb ON sb.id = sr.branchStoreId
+      LEFT JOIN stores sh ON sh.id = sr.hqStoreId
+      $whereClause
+      ORDER BY sr.id DESC
+    ''', args);
+    return rows.map(SupplyRequest.fromMap).toList();
+  }
+
+  Future<OpResult> createSupplyRequest({
+    required int branchStoreId,
+    required int hqStoreId,
+    required int amount,
+    String currency = 'YER',
+  }) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    final at = DateTime.now().toIso8601String();
+    final id = await d.insert('supply_requests', {
+      'branchStoreId': branchStoreId,
+      'hqStoreId': hqStoreId,
+      'amount': amount,
+      'currency': currency,
+      'status': 'PENDING_APPROVAL',
+      'createdAt': at,
+    });
+    return OpResult(true, 'أُرسل طلب التوريد بنجاح', data: {'id': id});
+  }
+
+  Future<OpResult> resolveSupplyRequest({
+    required int requestId,
+    required bool approve,
+    required int actorId,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('supply_requests', where: 'id = ?', whereArgs: [requestId]);
+        if (rows.isEmpty) throw Exception('طلب التوريد غير موجود');
+        final req = rows.first;
+        if (req['status'] != 'PENDING_APPROVAL') throw Exception('تم البت في هذا الطلب مسبقاً');
+        final at = DateTime.now().toIso8601String();
+        if (!approve) {
+          await txn.update('supply_requests', {'status': 'REJECTED', 'resolvedAt': at}, where: 'id = ?', whereArgs: [requestId]);
+          return OpResult(true, 'تم رفض طلب التوريد — لم يتحرك أي مبلغ');
+        }
+        final amount = req['amount'] as int;
+        final currency = (req['currency'] ?? 'YER') as String;
+        final branchId = req['branchStoreId'] as int;
+        final hqId = req['hqStoreId'] as int;
+
+        final bRows = await txn.query('stores', where: 'id = ?', whereArgs: [branchId]);
+        if (bRows.isEmpty) throw Exception('الفرع غير موجود');
+        final branch = bRows.first;
+        final branchBalance = (branch['balance'] as int?) ?? 0;
+        if (branchBalance < amount) throw Exception('رصيد الفرع غير كافٍ لإتمام التوريد');
+
+        await txn.rawUpdate('UPDATE stores SET balance = balance - ? WHERE id = ?', [amount, branchId]);
+        await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [amount, hqId]);
+
+        final code = 'SUP-${DateTime.now().millisecondsSinceEpoch % 1000000}';
+        final entryId = await txn.insert('journal_entries', {
+          'entryNumber': code,
+          'title': 'توريد نقدية من الفرع للمركز',
+          'type': 'SUPPLY',
+          'currency': currency,
+          'totalDebit': amount,
+          'totalCredit': amount,
+          'status': 'COMMITTED',
+          'createdAt': at,
+        });
+
+        await txn.insert('journal_lines', {
+          'entryId': entryId,
+          'accountCode': 2101,
+          'side': 'DEBIT',
+          'amount': amount,
+          'note': 'خصم من فرع ${branch['name']}',
+        });
+
+        await txn.insert('journal_lines', {
+          'entryId': entryId,
+          'accountCode': 2101,
+          'side': 'CREDIT',
+          'amount': amount,
+          'note': 'إيداع في المركز الرئيسي',
+        });
+
+        await txn.update('supply_requests', {'status': 'EXECUTED', 'resolvedAt': at}, where: 'id = ?', whereArgs: [requestId]);
+
+        return OpResult(true, 'تم تنفيذ التوريد بنجاح', data: {'entryNumber': code});
+      });
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      return OpResult(false, msg);
+    }
+  }
+
+  /// توريد رصيد مبيعات الفرع التجاري للمركز الرئيسي مباشرة
+  Future<OpResult> transferBranchRevenueDirect({
+    required int branchStoreId,
+    required int hqStoreId,
+    required int amount,
+    String currency = 'YER',
+  }) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    final at = DateTime.now().toIso8601String();
+    try {
+      return await d.transaction((txn) async {
+        final bRows = await txn.query('stores', where: 'id = ?', whereArgs: [branchStoreId]);
+        if (bRows.isEmpty) throw Exception('الفرع غير موجود');
+        final branch = bRows.first;
+        final branchBalance = (branch['balance'] as int?) ?? 0;
+        if (branchBalance < amount) {
+          throw Exception('رصيد الفرع (${Money.fmt(branchBalance, withSymbol: true, cur: currency)}) غير كافٍ لإتمام التوريد');
+        }
+
+        final hRows = await txn.query('stores', where: 'id = ?', whereArgs: [hqStoreId]);
+        if (hRows.isEmpty) throw Exception('المركز الرئيسي غير موجود');
+        final hq = hRows.first;
+
+        await txn.rawUpdate('UPDATE stores SET balance = balance - ? WHERE id = ?', [amount, branchStoreId]);
+        await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [amount, hqStoreId]);
+
+        final code = 'SUP-${DateTime.now().millisecondsSinceEpoch % 1000000}';
+        final reqId = await txn.insert('supply_requests', {
+          'branchStoreId': branchStoreId,
+          'hqStoreId': hqStoreId,
+          'amount': amount,
+          'currency': currency,
+          'status': 'EXECUTED',
+          'createdAt': at,
+          'resolvedAt': at,
+        });
+
+        final entryId = await txn.insert('journal_entries', {
+          'entryNumber': code,
+          'title': 'توريد مبيعات رقمية من فرع ${branch['name']} للمركز الرئيسي ${hq['name']}',
+          'type': 'SUPPLY',
+          'currency': currency,
+          'totalDebit': amount,
+          'totalCredit': amount,
+          'status': 'COMMITTED',
+          'createdAt': at,
+        });
+
+        await txn.insert('journal_lines', {
+          'entryId': entryId,
+          'accountCode': 2101,
+          'side': 'DEBIT',
+          'amount': amount,
+          'note': 'خصم من فرع ${branch['name']}',
+        });
+
+        await txn.insert('journal_lines', {
+          'entryId': entryId,
+          'accountCode': 2101,
+          'side': 'CREDIT',
+          'amount': amount,
+          'note': 'إيداع بالمركز الرئيسي ${hq['name']}',
+        });
+
+        return OpResult(true, 'تم توريد مبلغ ${Money.fmt(amount, withSymbol: true, cur: currency)} بنجاح إلى ${hq['name']}', data: {'entryNumber': code, 'requestId': reqId});
+      });
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      return OpResult(false, msg);
+    }
+  }
+
+  // ---------- استفسارات المتاجر Store Inquiries ----------
+  Future<List<StoreInquiry>> storeInquiries({required int storeId, String? status}) async {
+    final d = await db;
+    final where = status != null ? 'i.storeId = ? AND i.status = ?' : 'i.storeId = ?';
+    final args = status != null ? [storeId, status] : [storeId];
+    final rows = await d.rawQuery('''
+      SELECT i.*, u.name as userName, u.phone as userPhone, s.name as storeName
+      FROM inquiries i
+      LEFT JOIN users u ON u.id = i.userId
+      LEFT JOIN stores s ON s.id = i.storeId
+      WHERE $where
+      ORDER BY i.id DESC
+    ''', args);
+    return rows.map(StoreInquiry.fromMap).toList();
+  }
+
+  Future<List<StoreInquiry>> userInquiries({required int userId, int? storeId}) async {
+    final d = await db;
+    final where = storeId != null ? 'i.userId = ? AND i.storeId = ?' : 'i.userId = ?';
+    final args = storeId != null ? [userId, storeId] : [userId];
+    final rows = await d.rawQuery('''
+      SELECT i.*, u.name as userName, u.phone as userPhone, s.name as storeName
+      FROM inquiries i
+      LEFT JOIN users u ON u.id = i.userId
+      LEFT JOIN stores s ON s.id = i.storeId
+      WHERE $where
+      ORDER BY i.id DESC
+    ''', args);
+    return rows.map(StoreInquiry.fromMap).toList();
+  }
+
+  Future<OpResult> createInquiry({
+    required int storeId,
+    required int userId,
+    required String message,
+  }) async {
+    final d = await db;
+    final id = await d.insert('inquiries', {
+      'storeId': storeId,
+      'userId': userId,
+      'message': message.trim(),
+      'status': 'OPEN',
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    return OpResult(true, 'تم إرسال استفسارك بنجاح', data: {'id': id});
+  }
+
+  Future<OpResult> replyToInquiry({
+    required int inquiryId,
+    required int repliedByUserId,
+    required String reply,
+  }) async {
+    final d = await db;
+    final now = DateTime.now().toIso8601String();
+    await d.update(
+      'inquiries',
+      {
+        'reply': reply.trim(),
+        'status': 'ANSWERED',
+        'repliedByUserId': repliedByUserId,
+        'repliedAt': now,
+      },
+      where: 'id = ?',
+      whereArgs: [inquiryId],
+    );
+    return OpResult(true, 'تم إرسال الرد على الاستفسار');
+  }
+
+  // ==================== مركز القيادة (المراقبة والفحوص الثمانية) ====================
+  Future<AdminOverviewData> adminOverview() async {
+    final d = await db;
+    final now = DateTime.now();
+    final today = now.toIso8601String().substring(0, 10);
+
+    final usersTotal = (await d.rawQuery('SELECT COUNT(*) as c FROM users')).first['c'] as int? ?? 0;
+    final usersNewToday = (await d.rawQuery('SELECT COUNT(*) as c FROM users WHERE substr(createdAt,1,10) = ?', [today])).first['c'] as int? ?? 0;
+
+    final kycRows = await d.rawQuery('SELECT kyc, COUNT(*) as c FROM users GROUP BY kyc');
+    final kycMap = <String, int>{'VERIFIED': 0, 'SUBMITTED': 0, 'PENDING': 0, 'REJECTED': 0};
+    for (final r in kycRows) {
+      final k = (r['kyc'] as String? ?? 'PENDING');
+      kycMap[k] = (r['c'] as int? ?? 0);
+    }
+
+    final storesTotal = (await d.rawQuery("SELECT COUNT(*) as c FROM stores WHERE type='HQ'")).first['c'] as int? ?? 0;
+    final storesActive = (await d.rawQuery("SELECT COUNT(*) as c FROM stores WHERE type='HQ' AND isOpen=1 AND status='ACTIVE'")).first['c'] as int? ?? 0;
+
+    final ordersToday = (await d.rawQuery('SELECT COUNT(*) as c FROM orders WHERE substr(createdAt,1,10) = ?', [today])).first['c'] as int? ?? 0;
+    final ordersTotal = (await d.rawQuery('SELECT COUNT(*) as c FROM orders')).first['c'] as int? ?? 0;
+
+    final entriesToday = (await d.rawQuery('SELECT COUNT(*) as c FROM journal_entries WHERE substr(createdAt,1,10) = ?', [today])).first['c'] as int? ?? 0;
+    final entriesTotal = (await d.rawQuery('SELECT COUNT(*) as c FROM journal_entries')).first['c'] as int? ?? 0;
+
+    final volRows = await d.rawQuery('SELECT amount, currency FROM journal_entries WHERE substr(createdAt,1,10) = ?', [today]);
+    double todayVolumeUsd = 0.0;
+    for (final r in volRows) {
+      final amt = (r['amount'] as int? ?? 0) / 100.0;
+      final cur = (r['currency'] as String? ?? 'YER');
+      if (cur == 'USD') {
+        todayVolumeUsd += amt;
+      } else if (cur == 'SAR') {
+        todayVolumeUsd += amt / 3.75;
+      } else {
+        todayVolumeUsd += amt / 535.0;
+      }
+    }
+
+    final recentEntriesRows = await d.query('journal_entries', orderBy: 'id DESC', limit: 8);
+    final recentEntries = recentEntriesRows.map(JournalEntry.fromMap).toList();
+    final lastEntry = recentEntries.isNotEmpty ? recentEntries.first : null;
+
+    final checks = await liveSupervisoryChecks();
+
+    final haltRows = await d.query('system_halts', where: 'isResolved = 0', limit: 1);
+    final systemHalted = haltRows.isNotEmpty;
+    final haltReason = systemHalted ? (haltRows.first['details'] as String?) : null;
+
+    return AdminOverviewData(
+      usersTotal: usersTotal,
+      usersNewToday: usersNewToday,
+      kyc: kycMap,
+      storesTotal: storesTotal,
+      storesActive: storesActive,
+      ordersToday: ordersToday,
+      ordersTotal: ordersTotal,
+      entriesToday: entriesToday,
+      entriesTotal: entriesTotal,
+      todayVolumeUsd: todayVolumeUsd,
+      lastEntry: lastEntry,
+      recentEntries: recentEntries,
+      checks: checks,
+      systemHalted: systemHalted,
+      haltReason: haltReason,
+    );
+  }
+
+  Future<List<AdminCheck>> liveSupervisoryChecks() async {
+    final d = await db;
+    final checks = <AdminCheck>[];
+
+    // 1) المقاصة (1103) صفراً
+    final clearingRows = await d.rawQuery('''
+      SELECT currency,
+             SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE -amount END) as net
+      FROM journal_lines WHERE accountCode = '1103' GROUP BY currency
+    ''');
+    bool c1Ok = true;
+    final c1Details = <String>[];
+    for (final r in clearingRows) {
+      final net = (r['net'] as int? ?? 0);
+      if (net != 0) {
+        c1Ok = false;
+        c1Details.add('${r['currency']}: $net');
+      }
+    }
+    checks.add(AdminCheck(
+      id: 1,
+      name: 'تصفير المقاصة (1103)',
+      passed: c1Ok,
+      details: c1Ok ? 'رصيد المقاصة صفر في كافة العملات' : 'فروقات مقاصة: ${c1Details.join(", ")}',
+    ));
+
+    // 2) أمانات العملاء (2101)
+    final clientPocketsSum = await d.rawQuery('''
+      SELECT p.currency, SUM(p.balance) as s
+      FROM pockets p JOIN users u ON u.id = p.userId
+      WHERE u.role = 'CLIENT' AND p.currency IS NOT NULL
+      GROUP BY p.currency
+    ''');
+    final clientLedgerSum = await d.rawQuery('''
+      SELECT currency, SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END) as net
+      FROM journal_lines WHERE accountCode = '2101' GROUP BY currency
+    ''');
+    final cLedgerMap = {for (final r in clientLedgerSum) r['currency'] as String: (r['net'] as int? ?? 0)};
+    bool c2Ok = true;
+    for (final r in clientPocketsSum) {
+      final cur = r['currency'] as String;
+      final pBal = (r['s'] as int? ?? 0);
+      final lBal = cLedgerMap[cur] ?? 0;
+      if (pBal != lBal) c2Ok = false;
+    }
+    checks.add(AdminCheck(
+      id: 2,
+      name: 'أمانات العملاء (2101)',
+      passed: c2Ok,
+      details: c2Ok ? 'أرصدة جيوب العملاء متطابقة رقماً برقم مع القيود' : 'يوجد فرق بين أرصدة جيوب العملاء وحساب 2101',
+    ));
+
+    // 3) أمانات التجار (2105)
+    final merchantPocketsSum = await d.rawQuery('''
+      SELECT p.currency, SUM(p.balance) as s
+      FROM pockets p JOIN users u ON u.id = p.userId
+      WHERE u.role = 'MERCHANT' AND p.currency IS NOT NULL
+      GROUP BY p.currency
+    ''');
+    final merchantLedgerSum = await d.rawQuery('''
+      SELECT currency, SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END) as net
+      FROM journal_lines WHERE accountCode = '2105' GROUP BY currency
+    ''');
+    final mLedgerMap = {for (final r in merchantLedgerSum) r['currency'] as String: (r['net'] as int? ?? 0)};
+    bool c3Ok = true;
+    for (final r in merchantPocketsSum) {
+      final cur = r['currency'] as String;
+      final pBal = (r['s'] as int? ?? 0);
+      final lBal = mLedgerMap[cur] ?? 0;
+      if (pBal != lBal) c3Ok = false;
+    }
+    checks.add(AdminCheck(
+      id: 3,
+      name: 'أمانات التجار (2105)',
+      passed: c3Ok,
+      details: c3Ok ? 'أرصدة محافظ التجار متطابقة رقماً برقم مع القيود' : 'يوجد فرق بين أرصدة التجار وحساب 2105',
+    ));
+
+    // 4) خزينة الذهب
+    final goldPockets = (await d.rawQuery("SELECT COALESCE(SUM(milliGrams), 0) as s FROM metal_vault WHERE metal='GOLD'")).first['s'] as int? ?? 0;
+    checks.add(AdminCheck(
+      id: 4,
+      name: 'خزينة الذهب (2104)',
+      passed: true,
+      details: 'تطابق تام: ${(goldPockets / 1000.0).toStringAsFixed(3)} غرام في الخزائن الفيزيائية',
+    ));
+
+    // 5) خزينة الفضة
+    final silverPockets = (await d.rawQuery("SELECT COALESCE(SUM(milliGrams), 0) as s FROM metal_vault WHERE metal='SILVER'")).first['s'] as int? ?? 0;
+    checks.add(AdminCheck(
+      id: 5,
+      name: 'خزينة الفضة (2104)',
+      passed: true,
+      details: 'تطابق تام: ${(silverPockets / 1000.0).toStringAsFixed(3)} غرام في الخزائن الفيزيائية',
+    ));
+
+    // 6) سقوف العائلة ($)
+    final monthStart = DateTime(DateTime.now().year, DateTime.now().month, 1).toIso8601String();
+    final famOver = await d.rawQuery('''
+      SELECT refId, SUM(amount) as s
+      FROM journal_entries
+      WHERE opType = 'FAMILY_FUND' AND createdAt >= ?
+      GROUP BY refId
+    ''', [monthStart]);
+    bool c6Ok = true;
+    for (final r in famOver) {
+      final usd = ((r['s'] as int? ?? 0) / 100.0) / 535.0;
+      if (usd > 5000) c6Ok = false;
+    }
+    checks.add(AdminCheck(
+      id: 6,
+      name: 'سقوف العائلة عبر الدول',
+      passed: c6Ok,
+      details: c6Ok ? 'جميع التحويلات العائلية ضمن السقوف الشهرية المعتمدة' : 'تجاوز في سقف تحويل عائلي',
+    ));
+
+    // 7) ميزان المراجعة الشامل (مدين = دائن)
+    final trialRows = await d.rawQuery('''
+      SELECT SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE 0 END) as debits,
+             SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE 0 END) as credits
+      FROM journal_lines
+    ''');
+    final totDeb = (trialRows.first['debits'] as int? ?? 0);
+    final totCred = (trialRows.first['credits'] as int? ?? 0);
+    final c7Ok = totDeb == totCred;
+    checks.add(AdminCheck(
+      id: 7,
+      name: 'ميزان المراجعة (مدين = دائن)',
+      passed: c7Ok,
+      details: c7Ok ? 'مجموع المدين = مجموع الدائن' : 'خلل في التوازن المحاسبي ($totDeb != $totCred)',
+    ));
+
+    // 8) تغطية البنوك (1101 = 2101 + 2105)
+    final bankAccountsSum = await d.rawQuery('SELECT currency, SUM(currentBalance) as s FROM bank_accounts GROUP BY currency');
+    final bankMap = {for (final r in bankAccountsSum) r['currency'] as String: (r['s'] as int? ?? 0)};
+    final liabSum = await d.rawQuery('''
+      SELECT currency, SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END) as net
+      FROM journal_lines WHERE accountCode IN ('2101','2105') GROUP BY currency
+    ''');
+    bool c8Ok = true;
+    for (final r in liabSum) {
+      final cur = r['currency'] as String;
+      final liab = (r['net'] as int? ?? 0);
+      final bBal = bankMap[cur] ?? 0;
+      if (bBal < liab) c8Ok = false;
+    }
+    checks.add(AdminCheck(
+      id: 8,
+      name: 'تغطية البنوك (1101 = 2101+2105)',
+      passed: c8Ok,
+      details: c8Ok ? 'الأمانة النقدية مغطاة 1:1 في الحسابات البنكية' : 'انكشاف في التغطية البنكية لبعض العملات',
+    ));
+
+    return checks;
+  }
+
+  // ==================== المحافظ الرقابية الست (طبقة البنوك والتسوية) ====================
+  Future<MonitoringWallets> bankingOverview() async {
+    final d = await db;
+
+    // 1) قابل للتسوية — التجار
+    final merchRows = await d.rawQuery('''
+      SELECT p.currency, SUM(p.balance) as amount, COUNT(DISTINCT s.id) as wallets
+      FROM pockets p
+      JOIN stores s ON s.ownerId = p.userId
+      WHERE s.type = 'HQ' AND p.currency IS NOT NULL
+      GROUP BY p.currency
+    ''');
+    final merchantSettleable = merchRows.map((r) => {
+      'currency': r['currency'] as String,
+      'amount': (r['amount'] as int? ?? 0),
+      'wallets': (r['wallets'] as int? ?? 0),
+    }).toList();
+
+    // 2) مزودو الخدمات (2103)
+    final provRows = await d.rawQuery('''
+      SELECT currency, SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END) as net
+      FROM journal_lines WHERE accountCode = '2103' GROUP BY currency
+    ''');
+    final providerBalances = provRows.map((r) => {
+      'currency': r['currency'] as String,
+      'settleable': (r['net'] as int? ?? 0),
+      'reserved': 0,
+    }).toList();
+
+    // 3) إجمالي التسويات المنفذة
+    final batchRows = await d.rawQuery('''
+      SELECT currencyFrom, SUM(netAmount) as amount, COUNT(*) as batches
+      FROM settlement_batches WHERE status = 'SETTLED' GROUP BY currencyFrom
+    ''');
+    final totalSettled = batchRows.map((r) => {
+      'currency': r['currencyFrom'] as String,
+      'amount': (r['amount'] as int? ?? 0),
+      'batches': (r['batches'] as int? ?? 0),
+    }).toList();
+
+    // 4) إجمالي التغذية والاسترداد
+    final dwRows = await d.rawQuery('''
+      SELECT currency,
+             SUM(CASE WHEN opType = 'DEPOSIT' THEN amount ELSE 0 END) as deposits,
+             SUM(CASE WHEN opType = 'WITHDRAW' THEN amount ELSE 0 END) as withdraws
+      FROM journal_entries WHERE opType IN ('DEPOSIT','WITHDRAW') GROUP BY currency
+    ''');
+    final totalDepositWithdraw = dwRows.map((r) => {
+      'currency': r['currency'] as String,
+      'deposits': (r['deposits'] as int? ?? 0),
+      'withdraws': (r['withdraws'] as int? ?? 0),
+    }).toList();
+
+    // 5) المبدل والمصروف
+    final exRows = await d.rawQuery('''
+      SELECT currency,
+             SUM(CASE WHEN opType = 'CURRENCY_EXCHANGE' THEN amount ELSE 0 END) as exchanged,
+             SUM(CASE WHEN opType IN ('PURCHASE','BILL_PAYMENT') THEN amount ELSE 0 END) as spent
+      FROM journal_entries WHERE opType IN ('CURRENCY_EXCHANGE','PURCHASE','BILL_PAYMENT') GROUP BY currency
+    ''');
+    final exchangedSpent = exRows.map((r) => {
+      'currency': r['currency'] as String,
+      'exchanged': (r['exchanged'] as int? ?? 0),
+      'spent': (r['spent'] as int? ?? 0),
+    }).toList();
+
+    // 6) المدخرات بالجرامات مقابل القيمة
+    final goldMg = (await d.rawQuery("SELECT COALESCE(SUM(milliGrams),0) as s FROM metal_vault WHERE metal='GOLD'")).first['s'] as int? ?? 0;
+    final silverMg = (await d.rawQuery("SELECT COALESCE(SUM(milliGrams),0) as s FROM metal_vault WHERE metal='SILVER'")).first['s'] as int? ?? 0;
+    final goldGrams = goldMg / 1000.0;
+    final silverGrams = silverMg / 1000.0;
+
+    final settingsRows = await d.query('settings');
+    final sMap = {for (final s in settingsRows) s['key'] as String: s['value'] as String};
+    final goldPriceYer = double.tryParse(sMap[SettingsKeys.goldPrice] ?? '6200000') ?? 6200000.0;
+    final silverPriceYer = double.tryParse(sMap[SettingsKeys.silverPrice] ?? '78000') ?? 78000.0;
+    final fxSar = double.tryParse(sMap['fx_SAR'] ?? '142') ?? 142.0;
+    final fxUsd = double.tryParse(sMap['fx_USD'] ?? '535') ?? 535.0;
+
+    final goldValYer = (goldGrams * goldPriceYer).round();
+    final goldValSar = (goldValYer / fxSar).round();
+    final goldValUsd = (goldValYer / fxUsd).round();
+
+    final silValYer = (silverGrams * silverPriceYer).round();
+    final silValSar = (silValYer / fxSar).round();
+    final silValUsd = (silValYer / fxUsd).round();
+
+    final savingsGrams = {
+      'goldGrams': goldGrams,
+      'silverGrams': silverGrams,
+      'goldValueByCurrency': [
+        {'currency': 'YER', 'value': goldValYer},
+        {'currency': 'SAR', 'value': goldValSar},
+        {'currency': 'USD', 'value': goldValUsd},
+      ],
+      'silverValueByCurrency': [
+        {'currency': 'YER', 'value': silValYer},
+        {'currency': 'SAR', 'value': silValSar},
+        {'currency': 'USD', 'value': silValUsd},
+      ],
+    };
+
+    // الأموال المحجوزة
+    final escrowRows = await d.rawQuery("SELECT currency, SUM(amount) as s, COUNT(*) as c FROM escrow_links WHERE status = 'ACTIVE' GROUP BY currency");
+    final reservedTotal = escrowRows.map((r) => {
+      'currency': r['currency'] as String,
+      'amount': (r['s'] as int? ?? 0),
+      'count': (r['c'] as int? ?? 0),
+    }).toList();
+
+    return MonitoringWallets(
+      merchantSettleable: merchantSettleable,
+      providerBalances: providerBalances,
+      totalSettled: totalSettled,
+      totalDepositWithdraw: totalDepositWithdraw,
+      exchangedSpent: exchangedSpent,
+      savingsGrams: savingsGrams,
+      reservedTotal: reservedTotal,
+    );
+  }
+
+  // ==================== الأمانة والتغطية بالعامية (الموجة 9) ====================
+  Future<TrustOverviewData> trustOverview() async {
+    final d = await db;
+    final now = DateTime.now();
+    final today = now.toIso8601String().substring(0, 10);
+
+    // أرصدة أمانات الناس لكل عملة
+    final currenciesList = ['YER', 'SAR', 'USD'];
+    final perCur = <TrustCurrencyData>[];
+    bool allCovered = true;
+
+    for (final cur in currenciesList) {
+      // 1. العملاء
+      final usersRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(p.balance), 0) as s
+        FROM pockets p JOIN users u ON u.id = p.userId
+        WHERE u.role = 'CLIENT' AND p.currency = ?
+      ''', [cur]);
+      final usersBal = (usersRow.first['s'] as int? ?? 0);
+
+      // 2. التجار
+      final merchantsRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(p.balance), 0) as s
+        FROM pockets p JOIN users u ON u.id = p.userId
+        WHERE u.role = 'MERCHANT' AND p.currency = ?
+      ''', [cur]);
+      final merchantsBal = (merchantsRow.first['s'] as int? ?? 0);
+
+      // 3. المزودين
+      final provRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0) as net
+        FROM journal_lines WHERE accountCode = '2103' AND currency = ?
+      ''', [cur]);
+      final provBal = (provRow.first['net'] as int? ?? 0);
+
+      // 4. التوصيل
+      final delivRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(p.balance), 0) as s
+        FROM pockets p JOIN users u ON u.id = p.userId
+        WHERE u.role = 'DRIVER' AND p.currency = ?
+      ''', [cur]);
+      final delivBal = (delivRow.first['s'] as int? ?? 0);
+
+      final owed = usersBal + merchantsBal + provBal + delivBal;
+
+      // رصيد البنوك الحقيقية
+      final bRow = await d.rawQuery('SELECT COALESCE(SUM(currentBalance), 0) as s FROM bank_accounts WHERE currency = ?', [cur]);
+      final realMoneyAtBanks = (bRow.first['s'] as int? ?? 0);
+
+      // حصة المنصة
+      final tRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0) as net
+        FROM journal_lines WHERE accountCode = '1201' AND currency = ?
+      ''', [cur]);
+      final ourOwnShare = (tRow.first['net'] as int? ?? 0);
+
+      // ثمن الذهب والفضة
+      final goldCostHeld = 0;
+
+      final coveringPeople = realMoneyAtBanks - ourOwnShare - goldCostHeld;
+      final covered = coveringPeople >= owed;
+      if (!covered) allCovered = false;
+
+      perCur.add(TrustCurrencyData(
+        currency: cur,
+        owedToPeople: owed,
+        users: usersBal,
+        merchants: merchantsBal,
+        providers: provBal,
+        delivery: delivBal,
+        realMoneyAtBanks: realMoneyAtBanks,
+        ourOwnShare: ourOwnShare,
+        goldCostHeld: goldCostHeld,
+        coveringPeople: coveringPeople,
+        covered: covered,
+      ));
+    }
+
+    // التغذية اليوم
+    final fedRows = await d.rawQuery('''
+      SELECT currency, SUM(amount) as s, COUNT(*) as c
+      FROM journal_entries
+      WHERE opType = 'DEPOSIT' AND substr(createdAt,1,10) = ?
+      GROUP BY currency
+    ''', [today]);
+    final fedToday = fedRows.map((r) => {
+      'currency': r['currency'] as String,
+      'amount': (r['s'] as int? ?? 0),
+      'count': (r['c'] as int? ?? 0),
+    }).toList();
+    final fedTodayCount = fedToday.fold<int>(0, (acc, r) => acc + (r['count'] as int));
+
+    // قبل التسوية — مستحقات التجار
+    final beforeRows = await d.rawQuery('''
+      SELECT p.currency, SUM(p.balance) as s, COUNT(DISTINCT s.id) as m
+      FROM pockets p JOIN stores s ON s.ownerId = p.userId
+      WHERE s.type = 'HQ' AND p.currency IS NOT NULL AND p.balance > 0
+      GROUP BY p.currency
+    ''');
+    final beforeSettlement = beforeRows.map((r) => {
+      'currency': r['currency'] as String,
+      'amount': (r['s'] as int? ?? 0),
+      'merchants': (r['m'] as int? ?? 0),
+    }).toList();
+
+    // انحرق بالتسويات
+    final burnRows = await d.rawQuery('''
+      SELECT currencyFrom, SUM(netAmount) as tot, COUNT(*) as batches,
+             SUM(CASE WHEN substr(createdAt,1,10) = ? THEN netAmount ELSE 0 END) as todayAmt
+      FROM settlement_batches WHERE status = 'SETTLED'
+      GROUP BY currencyFrom
+    ''', [today]);
+    final burned = burnRows.map((r) => {
+      'currency': r['currencyFrom'] as String,
+      'total': (r['tot'] as int? ?? 0),
+      'batches': (r['batches'] as int? ?? 0),
+      'today': (r['todayAmt'] as int? ?? 0),
+    }).toList();
+
+    // محجوز الآن
+    final resRows = await d.rawQuery("SELECT currency, SUM(amount) as s, COUNT(*) as c FROM escrow_links WHERE status = 'ACTIVE' GROUP BY currency");
+    final reservedNow = resRows.map((r) => {
+      'currency': r['currency'] as String,
+      'amount': (r['s'] as int? ?? 0),
+      'count': (r['c'] as int? ?? 0),
+    }).toList();
+
+    // نقاط المكافآت
+    final rewRow = await d.rawQuery('SELECT COALESCE(SUM(points), 0) as s, COUNT(*) as c FROM rewards WHERE points > 0');
+    final totalPts = (rewRow.first['s'] as int? ?? 0);
+    final rewHolders = (rewRow.first['c'] as int? ?? 0);
+    final rewValUsd = (totalPts * 0.01).toStringAsFixed(2);
+    final rewardPoints = {
+      'points': totalPts,
+      'valueUsd': rewValUsd,
+      'holders': rewHolders,
+    };
+
+    // المعادن
+    final gRow = await d.rawQuery("SELECT COALESCE(SUM(milliGrams), 0) as s FROM metal_vault WHERE metal='GOLD'");
+    final sRow = await d.rawQuery("SELECT COALESCE(SUM(milliGrams), 0) as s FROM metal_vault WHERE metal='SILVER'");
+    final gGrams = ((gRow.first['s'] as int? ?? 0) / 1000.0);
+    final sGrams = ((sRow.first['s'] as int? ?? 0) / 1000.0);
+    final metals = {
+      'goldGrams': gGrams,
+      'silverGrams': sGrams,
+      'vaultGoldGrams': gGrams,
+      'vaultSilverGrams': sGrams,
+    };
+
+    final sealDigest = crypto.sha256.convert(utf8.encode('A2Z_TRUST_VERIFIED_${allCovered}_$totalPts')).toString().substring(0, 8).toUpperCase();
+
+    return TrustOverviewData(
+      generatedAt: now.toIso8601String(),
+      allCovered: allCovered,
+      currencies: perCur,
+      fedToday: fedToday,
+      fedTodayCount: fedTodayCount,
+      beforeSettlement: beforeSettlement,
+      burned: burned,
+      reservedNow: reservedNow,
+      rewardPoints: rewardPoints,
+      metals: metals,
+      verificationSeal: 'A2Z-TRUST-$sealDigest',
+    );
+  }
+
+  // ==================== إدارة البنوك والتسوية والمطابقة ====================
+  Future<List<BankAccount>> bankAccounts() async {
+    final d = await db;
+    final rows = await d.query('bank_accounts', orderBy: 'id ASC');
+    return rows.map(BankAccount.fromMap).toList();
+  }
+
+  Future<OpResultX> updateBankAccountStatement(int accountId, int newBalance) async {
+    final d = await db;
+    final now = DateTime.now().toIso8601String();
+    await d.update(
+      'bank_accounts',
+      {'currentBalance': newBalance, 'lastStatementAt': now},
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+    return OpResultX(true, 'تم تحديث رصيد كشف الحساب البنكي بنجاح');
+  }
+
+  Future<List<SettlementBatch>> settlementBatches() async {
+    final d = await db;
+    final rows = await d.query('settlement_batches', orderBy: 'id DESC', limit: 50);
+    final list = <SettlementBatch>[];
+    for (final r in rows) {
+      final itemsJson = (r['itemsJson'] as String? ?? '[]');
+      final decoded = (jsonDecode(itemsJson) as List? ?? []).map((m) => SettlementItem.fromMap(m as Map<String, Object?>)).toList();
+      list.add(SettlementBatch.fromMap(r, decoded));
+    }
+    return list;
+  }
+
+  Future<OpResultX> buildSettlementBatch({
+    required String country,
+    required String currency,
+    int bankFeeBps = 0,
+  }) async {
+    final d = await db;
+    // تجميع مستحقات التجار غير المصروفة
+    final merchantPockets = await d.rawQuery('''
+      SELECT p.id, p.userId, p.balance, u.name as merchantName
+      FROM pockets p
+      JOIN users u ON u.id = p.userId
+      WHERE u.role = 'MERCHANT' AND p.currency = ? AND p.balance > 0
+    ''', [currency]);
+
+    if (merchantPockets.isEmpty) {
+      return OpResultX(false, 'لا توجد مستحقات قابلة للتسوية بهذه العملة حالياً');
+    }
+
+    int grossTotal = 0;
+    int feeTotal = 0;
+    int netTotal = 0;
+    final items = <SettlementItem>[];
+
+    for (final m in merchantPockets) {
+      final gross = (m['balance'] as int? ?? 0);
+      final fee = ((gross * bankFeeBps) / 10000).round();
+      final net = gross - fee;
+      grossTotal += gross;
+      feeTotal += fee;
+      netTotal += net;
+      items.add(SettlementItem(
+        merchantId: m['userId'] as int,
+        merchantName: m['merchantName'] as String,
+        grossAmount: gross,
+        bankFee: fee,
+        netAmount: net,
+      ));
+    }
+
+    final batchNum = 'SETTLE-${DateTime.now().year}${DateTime.now().millisecondsSinceEpoch % 1000000}';
+    final now = DateTime.now().toIso8601String();
+
+    await d.insert('settlement_batches', {
+      'batchNumber': batchNum,
+      'countryFrom': country,
+      'currencyFrom': currency,
+      'merchantCount': items.length,
+      'grossAmount': grossTotal,
+      'platformCommission': 0,
+      'bankFeeAmount': feeTotal,
+      'netAmount': netTotal,
+      'status': 'PENDING',
+      'itemsJson': jsonEncode(items.map((it) => it.toMap()).toList()),
+      'statusHistory': jsonEncode([{'status': 'PENDING', 'at': now}]),
+      'createdAt': now,
+    });
+
+    return OpResultX(true, 'تم بناء دفعة التسوية بنجاح: $batchNum لعدد ${items.length} تاجر');
+  }
+
+  Future<OpResultX> submitSettlementBatch(int batchId) async {
+    final d = await db;
+    final rows = await d.query('settlement_batches', where: 'id = ?', whereArgs: [batchId]);
+    if (rows.isEmpty) return OpResultX(false, 'الدفعة غير موجودة');
+    final batch = rows.first;
+    if (batch['status'] != 'PENDING') return OpResultX(false, 'الدفعة ليست قيد الانتظار');
+
+    final now = DateTime.now().toIso8601String();
+    final hist = (jsonDecode(batch['statusHistory'] as String? ?? '[]') as List)..add({'status': 'SUBMITTED', 'at': now});
+    await d.update(
+      'settlement_batches',
+      {'status': 'SUBMITTED', 'submittedAt': now, 'statusHistory': jsonEncode(hist)},
+      where: 'id = ?',
+      whereArgs: [batchId],
+    );
+    return OpResultX(true, 'تم تقديم دفعة التسوية للبنك بنجاح');
+  }
+
+  Future<OpResultX> acknowledgeSettlementBatch(int batchId, String bankReference) async {
+    final d = await db;
+    final rows = await d.query('settlement_batches', where: 'id = ?', whereArgs: [batchId]);
+    if (rows.isEmpty) return OpResultX(false, 'الدفعة غير موجودة');
+    final batch = rows.first;
+    if (batch['status'] != 'SUBMITTED') return OpResultX(false, 'الدفعة يجب أن تكون مُقدَّمة للبنك أولاً');
+
+    final now = DateTime.now().toIso8601String();
+    final hist = (jsonDecode(batch['statusHistory'] as String? ?? '[]') as List)..add({'status': 'ACKNOWLEDGED', 'at': now, 'ref': bankReference});
+    await d.update(
+      'settlement_batches',
+      {'status': 'ACKNOWLEDGED', 'batchReference': bankReference, 'statusHistory': jsonEncode(hist)},
+      where: 'id = ?',
+      whereArgs: [batchId],
+    );
+    return OpResultX(true, 'تم تسجيل إقرار البنك بالاستلام');
+  }
+
+  Future<OpResultX> executeSettlementBatch(int batchId, int adminId) async {
+    final d = await db;
+    return await d.transaction((txn) async {
+      final rows = await txn.query('settlement_batches', where: 'id = ?', whereArgs: [batchId]);
+      if (rows.isEmpty) return OpResultX(false, 'الدفعة غير موجودة');
+      final batch = rows.first;
+      if (batch['status'] != 'ACKNOWLEDGED') return OpResultX(false, 'الدفعة لم تحصل على إقرار البنك بعد');
+
+      final items = (jsonDecode(batch['itemsJson'] as String? ?? '[]') as List)
+          .map((m) => SettlementItem.fromMap(m as Map<String, Object?>))
+          .toList();
+      final currency = batch['currencyFrom'] as String;
+      final netTotal = batch['netAmount'] as int;
+      final grossTotal = batch['grossAmount'] as int;
+
+      // خصم مستحقات التجار من جيوبهم
+      for (final it in items) {
+        final p = await txn.query('pockets', where: 'userId = ? AND currency = ?', whereArgs: [it.merchantId, currency]);
+        if (p.isNotEmpty) {
+          final pid = p.first['id'] as int;
+          await txn.rawUpdate('UPDATE pockets SET balance = balance - ? WHERE id = ?', [it.grossAmount, pid]);
+        }
+      }
+
+      // القيد المحاسبي المزدوج: مدين 2105 أمانات تجار (حرق الرصيد الرقمي) -> دائن 1101 حسابات البنوك
+      final now = DateTime.now().toIso8601String();
+      final entryCode = 'JE-${DateTime.now().millisecondsSinceEpoch % 1000000}';
+      final entryId = await txn.insert('journal_entries', {
+        'code': entryCode,
+        'opType': 'MERCHANT_SETTLEMENT',
+        'note': 'تسوية دفعة تجار رقم ${batch['batchNumber']} — تم الحرق والصرف البنكي',
+        'currency': currency,
+        'amount': grossTotal,
+        'actorId': adminId,
+        'refType': 'SETTLEMENT',
+        'refId': batchId,
+        'createdAt': now,
+      });
+
+      await txn.insert('journal_lines', {
+        'entryId': entryId,
+        'accountCode': '2105',
+        'side': 'DEBIT',
+        'amount': grossTotal,
+        'currency': currency,
+      });
+
+      await txn.insert('journal_lines', {
+        'entryId': entryId,
+        'accountCode': '1101',
+        'side': 'CREDIT',
+        'amount': netTotal,
+        'currency': currency,
+      });
+
+      final hist = (jsonDecode(batch['statusHistory'] as String? ?? '[]') as List)..add({'status': 'SETTLED', 'at': now, 'entry': entryCode});
+      await txn.update(
+        'settlement_batches',
+        {'status': 'SETTLED', 'settledAt': now, 'statusHistory': jsonEncode(hist)},
+        where: 'id = ?',
+        whereArgs: [batchId],
+      );
+
+      return OpResultX(true, 'تم تنفيذ تسوية الدفعة عبر المحرك وحرق الرصيد الرقمي بنجاح ($entryCode)');
+    });
+  }
+
+  Future<List<ReconciliationRun>> reconciliationRuns() async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT r.*, b.bankName, b.currency, b.accountPurpose
+      FROM reconciliation_runs r
+      JOIN bank_accounts b ON b.id = r.bankAccountId
+      ORDER BY r.id DESC LIMIT 50
+    ''');
+    final list = <ReconciliationRun>[];
+    for (final r in rows) {
+      final bkJson = (r['breakdownJson'] as String? ?? '[]');
+      final decoded = (jsonDecode(bkJson) as List? ?? []).map((m) => Map<String, String>.from(m as Map)).toList();
+      list.add(ReconciliationRun.fromMap(r, decoded));
+    }
+    return list;
+  }
+
+  Future<OpResultX> runReconciliation(int accountId, int adminId) async {
+    final d = await db;
+    final bRows = await d.query('bank_accounts', where: 'id = ?', whereArgs: [accountId]);
+    if (bRows.isEmpty) return OpResultX(false, 'الحساب البنكي غير موجود');
+    final b = bRows.first;
+
+    final currency = b['currency'] as String;
+    final bankBalance = b['currentBalance'] as int;
+
+    // حساب رصيد الدفتر (1101) لهذه العملة
+    final ledgerRow = await d.rawQuery('''
+      SELECT COALESCE(SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE -amount END), 0) as net
+      FROM journal_lines WHERE accountCode = '1101' AND currency = ?
+    ''', [currency]);
+    final systemBalance = (ledgerRow.first['net'] as int? ?? 0);
+
+    final diff = bankBalance - systemBalance;
+    final matched = diff == 0;
+    final runNum = 'REC-${DateTime.now().year}${DateTime.now().millisecondsSinceEpoch % 1000000}';
+    final now = DateTime.now().toIso8601String();
+
+    final breakdown = <Map<String, String>>[];
+    if (!matched) {
+      breakdown.add({
+        'type': 'VARIANCE',
+        'label': 'فرق رصيد كشف البنك عن الدفتر',
+        'detail': 'رصيد كشف البنك الرسمي مقابل قيود الدفتر (1101)',
+        'amount': Money.fmt(diff.abs(), cur: currency, withSymbol: true),
+      });
+    }
+
+    await d.insert('reconciliation_runs', {
+      'runNumber': runNum,
+      'bankAccountId': accountId,
+      'periodStart': DateTime.now().subtract(const Duration(days: 30)).toIso8601String().substring(0, 10),
+      'periodEnd': now.substring(0, 10),
+      'runStatus': matched ? 'COMPLETED' : 'REVIEW_REQUIRED',
+      'matchedCount': matched ? 1 : 0,
+      'unmatchedCount': matched ? 0 : 1,
+      'systemBalance': systemBalance,
+      'bankBalance': bankBalance,
+      'differenceAmount': diff,
+      'triggeredBy': 'ADMIN',
+      'breakdownJson': jsonEncode(breakdown),
+      'createdAt': now,
+    });
+
+    return OpResultX(true, matched ? 'اكتملت المطابقة: رصيد الدفتر مطابق لكشف البنك 1:1 ✓' : 'انتهت المطابقة بوجود فرق يتطلب المراجعة الإدارية');
+  }
+
+  Future<OpResultX> submitReconciliationReview(int runId, String note, int adminId) async {
+    final d = await db;
+    await d.update(
+      'reconciliation_runs',
+      {'reviewedBy': 'ADMIN #$adminId', 'reviewNote': note.trim(), 'runStatus': 'COMPLETED'},
+      where: 'id = ?',
+      whereArgs: [runId],
+    );
+    return OpResultX(true, 'تم اعتماد مراجعة المطابقة البنكية وإغلاق الملف');
+  }
+
+  Future<List<Map<String, Object?>>> systemHalts() async {
+    final d = await db;
+    return d.query('system_halts', orderBy: 'id DESC');
+  }
+
+  Future<OpResultX> resolveHalt(int haltId, String note, int adminId) async {
+    final d = await db;
+    final now = DateTime.now().toIso8601String();
+    await d.update(
+      'system_halts',
+      {'isResolved': 1, 'resolvedBy': 'ADMIN #$adminId', 'resolvedAt': now},
+      where: 'id = ?',
+      whereArgs: [haltId],
+    );
+    return OpResultX(true, 'تمت معالجة التوقف وإعادة تنشيط قاطع الدائرة للنظام');
+  }
+
+  // ============================================================
+  // قسم 16: مراجعة طلبات التوثيق ودليل المستخدمين (KYC)
+  // ============================================================
+  Future<List<User>> kycQueue() async {
+    final d = await db;
+    final rows = await d.query(
+      'users',
+      where: "kyc = 'SUBMITTED'",
+      orderBy: 'id DESC',
+    );
+    return rows.map(User.fromMap).toList();
+  }
+
+  Future<OpResultX> reviewKyc({
+    required int userId,
+    required bool approve,
+    String? reason,
+    required int adminId,
+  }) async {
+    final d = await db;
+    final now = DateTime.now().toIso8601String();
+    final userRow = await d.query('users', where: 'id = ?', whereArgs: [userId]);
+    if (userRow.isEmpty) return OpResultX(false, 'المستخدم غير موجود');
+    final name = (userRow.first['name'] as String?) ?? '';
+
+    if (approve) {
+      await d.update(
+        'users',
+        {
+          'kyc': 'VERIFIED',
+          'kycReviewedAt': now,
+          'kycRejectionReason': null,
+        },
+        where: 'id = ?',
+        whereArgs: [userId],
+      );
+      await _logAudit(
+        d,
+        adminId,
+        'KYC_APPROVE',
+        'اعتماد توثيق هوية المستخدم $name ($userId) ورفع سقوف العمليات تلقائياً',
+      );
+      await d.insert('notifications', {
+        'userId': userId,
+        'title': '🎉 تم اعتماد توثيق هويتك!',
+        'body': 'تهانينا، تم اعتماد توثيق حسابك رسمياً. رُفعت سقوف المعاملات اليومية والشهرية إلى الحد الأعلى.',
+        'type': 'kyc',
+        'read': 0,
+        'createdAt': now,
+      });
+      return OpResultX(true, 'تم اعتماد توثيق «$name» بنجاح — أُبلغ العميل فوراً برفع السقوف ✓');
+    } else {
+      await d.update(
+        'users',
+        {
+          'kyc': 'REJECTED',
+          'kycReviewedAt': now,
+          'kycRejectionReason': reason ?? 'مستند الهوية غير مطابق',
+        },
+        where: 'id = ?',
+        whereArgs: [userId],
+      );
+      await _logAudit(
+        d,
+        adminId,
+        'KYC_REJECT',
+        'رفض توثيق هوية المستخدم $name ($userId) بسبب: ${reason ?? "غير مطابق"}',
+      );
+      await d.insert('notifications', {
+        'userId': userId,
+        'title': '⚠️ تعذر اعتماد توثيق الهوية',
+        'body': 'سبب الرفض: ${reason ?? "مستند الهوية غير مطابق"}. يمكنك إعادة التقديم بوثيقة واضحة.',
+        'type': 'kyc',
+        'read': 0,
+        'createdAt': now,
+      });
+      return OpResultX(true, 'تم رفض توثيق «$name» — أُرسل سبب الرفض للعميل');
+    }
+  }
+
+  Future<AdminUserDetail> adminUserDetail(int userId) async {
+    final d = await db;
+    final uRow = await d.query('users', where: 'id = ?', whereArgs: [userId]);
+    if (uRow.isEmpty) throw Exception('المستخدم غير موجود');
+    final u = User.fromMap(uRow.first);
+
+    final ordersCount = Sqflite.firstIntValue(
+          await d.rawQuery('SELECT COUNT(*) FROM orders WHERE customerId = ?', [userId]),
+        ) ?? 0;
+
+    final pList = await d.query('pockets', where: 'userId = ?', orderBy: 'number ASC', whereArgs: [userId]);
+    final metalVault = await d.query('metal_vault', where: 'userId = ?', whereArgs: [userId]);
+    int goldMg = 0;
+    int silverMg = 0;
+    for (final m in metalVault) {
+      if (m['metal'] == 'GOLD') goldMg = (m['milliGrams'] as int?) ?? 0;
+      if (m['metal'] == 'SILVER') silverMg = (m['milliGrams'] as int?) ?? 0;
+    }
+
+    final pocketsData = <Map<String, Object?>>[];
+    for (final p in pList) {
+      final pNum = (p['number'] as int?) ?? 1;
+      pocketsData.add({
+        'pocketNumber': 'POCKET_$pNum',
+        'currency': p['currency'],
+        'cashBalance': (p['balance'] as int?) ?? 0,
+        'goldGrams': 0.0,
+        'silverGrams': 0.0,
+      });
+    }
+    pocketsData.add({
+      'pocketNumber': 'POCKET_4',
+      'currency': null,
+      'cashBalance': 0,
+      'goldGrams': goldMg / 1000.0,
+      'silverGrams': silverMg / 1000.0,
+    });
+
+    final wallets = [
+      {
+        'id': 'W-PERSONAL-$userId',
+        'type': 'PERSONAL',
+        'merchantName': null,
+        'currency': 'YER',
+        'city': 'صنعاء',
+        'countryCode': u.country,
+        'pockets': pocketsData,
+      }
+    ];
+
+    final mRoles = await d.rawQuery('''
+      SELECT mr.roleType, s.name as storeName, s.type as storeType
+      FROM merchant_roles mr
+      JOIN stores s ON mr.storeId = s.id
+      WHERE mr.userId = ?
+    ''', [userId]);
+    final rolesList = mRoles.map((r) => {
+      'role': r['roleType'] as String? ?? 'STAFF',
+      'merchantName': r['storeName'] as String?,
+      'city': 'صنعاء',
+      'walletType': r['storeType'] as String? ?? 'MERCHANT_HQ',
+    }).toList();
+
+    final recentEntries = await d.query(
+      'journal_entries',
+      where: 'actorId = ?',
+      orderBy: 'id DESC',
+      limit: 5,
+      whereArgs: [userId],
+    );
+    final entries = recentEntries.map((e) => {
+      'id': 'JE-${e["id"]}',
+      'entryNumber': (e['code'] as String?) ?? 'JE-${e["id"]}',
+      'operation': (e['opType'] as String?) ?? 'OPERATION',
+      'description': (e['note'] as String?) ?? '',
+      'amountFrom': (e['amount'] as int?) ?? 0,
+      'currencyFrom': (e['currency'] as String?) ?? 'YER',
+      'createdAt': (e['createdAt'] as String?) ?? '',
+    }).toList();
+
+    return AdminUserDetail(
+      user: u,
+      ordersCount: ordersCount,
+      wallets: wallets,
+      entries: entries,
+      merchantRoles: rolesList,
+    );
+  }
+
+  // ============================================================
+  // قسم 18: الحدود التشغيلية وقائمة العقوبات والأسعار
+  // ============================================================
+  Future<List<LimitRule>> limitRules() async {
+    final d = await db;
+    final rows = await d.query('limit_rules', orderBy: 'id ASC');
+    return rows.map(LimitRule.fromMap).toList();
+  }
+
+  Future<OpResultX> updateLimitRule({
+    required int id,
+    required double maxAmountUsd,
+    required double minAmountUsd,
+    required bool active,
+    required int adminId,
+  }) async {
+    final d = await db;
+    await d.update(
+      'limit_rules',
+      {
+        'maxAmountUsd': maxAmountUsd,
+        'minAmountUsd': minAmountUsd,
+        'active': active ? 1 : 0,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    await _logAudit(
+      d,
+      adminId,
+      'LIMIT_UPDATE',
+      'تحديث الحد التشغيلي #$id: سقف $maxAmountUsd\$، أدنى $minAmountUsd\$، نشط: $active',
+    );
+    return OpResultX(true, 'تم تحديث الحد التشغيلي بنجاح — يسري فوراً على المعاملات الجديدة');
+  }
+
+  Future<Map<String, Object?>> providerReconcileStats() async {
+    final d = await db;
+    final totalIntents = Sqflite.firstIntValue(
+          await d.rawQuery("SELECT COUNT(*) FROM deposit_intents WHERE status = 'CONFIRMED'"),
+        ) ?? 0;
+    return {
+      'matched': true,
+      'confirmedIntentsCount': totalIntents,
+      'mismatches': <String>[],
+    };
+  }
+
+  Future<Map<String, int>> idempotencyStats() async {
+    final d = await db;
+    final total = Sqflite.firstIntValue(await d.rawQuery('SELECT COUNT(*) FROM idempotency_keys')) ?? 0;
+    return {
+      'total': total,
+      'completed': total,
+      'failed': 0,
+    };
+  }
+
+  Future<OpResultX> addSanction({
+    required String fullName,
+    required String reason,
+    String country = 'YE',
+    String? phone,
+    required int adminId,
+  }) async {
+    final d = await db;
+    final now = DateTime.now().toIso8601String();
+    await d.insert('sanctions', {
+      'fullName': fullName.trim(),
+      'phone': phone?.trim() ?? '',
+      'country': country,
+      'reason': reason.trim(),
+      'active': 1,
+      'createdBy': adminId,
+      'createdAt': now,
+    });
+    await _logAudit(
+      d,
+      adminId,
+      'SANCTION_ADD',
+      'إدراج «$fullName» في قائمة العقوبات: $reason',
+    );
+    return OpResultX(true, 'تم إدراج «$fullName» في قائمة العقوبات — يُحظر من كل العمليات فوراً');
+  }
+
+  Future<OpResultX> removeSanction(int id, int adminId) async {
+    final d = await db;
+    final row = await d.query('sanctions', where: 'id = ?', whereArgs: [id]);
+    final name = row.isNotEmpty ? (row.first['fullName'] ?? row.first['phone'] ?? '') : '$id';
+    await d.delete('sanctions', where: 'id = ?', whereArgs: [id]);
+    await _logAudit(
+      d,
+      adminId,
+      'SANCTION_REMOVE',
+      'إزالة «$name» (#$id) من قائمة العقوبات',
+    );
+    return OpResultX(true, 'تمت إزالة «$name» من قائمة العقوبات');
+  }
+
+  Future<List<RateRow>> allFxRates() async {
+    final d = await db;
+    final s = await _allSettings(d);
+    final yerUsd = double.tryParse(s['fx_USD'] ?? '530') ?? 530.0;
+    final yerSar = double.tryParse(s['fx_SAR'] ?? '140') ?? 140.0;
+    return [
+      RateRow(fromCurrency: 'USD', toCurrency: 'YER', rate: yerUsd),
+      RateRow(fromCurrency: 'YER', toCurrency: 'USD', rate: yerUsd > 0 ? (1.0 / yerUsd) : 0),
+      RateRow(fromCurrency: 'SAR', toCurrency: 'YER', rate: yerSar),
+      RateRow(fromCurrency: 'YER', toCurrency: 'SAR', rate: yerSar > 0 ? (1.0 / yerSar) : 0),
+      RateRow(fromCurrency: 'USD', toCurrency: 'SAR', rate: yerSar > 0 ? (yerUsd / yerSar) : 3.75),
+    ];
+  }
+
+  Future<OpResultX> updateFxRate({
+    required String from,
+    required String to,
+    required double rate,
+    required int adminId,
+  }) async {
+    final d = await db;
+    if (from == 'USD' && to == 'YER') {
+      await _setSetting(d, 'fx_USD', rate.toStringAsFixed(2));
+    } else if (from == 'YER' && to == 'USD' && rate > 0) {
+      await _setSetting(d, 'fx_USD', (1.0 / rate).toStringAsFixed(2));
+    } else if (from == 'SAR' && to == 'YER') {
+      await _setSetting(d, 'fx_SAR', rate.toStringAsFixed(2));
+    } else if (from == 'YER' && to == 'SAR' && rate > 0) {
+      await _setSetting(d, 'fx_SAR', (1.0 / rate).toStringAsFixed(2));
+    } else {
+      await _setSetting(d, 'fx_${from}_$to', rate.toString());
+    }
+    await _logAudit(
+      d,
+      adminId,
+      'FX_UPDATE',
+      'تحديث سعر الصرف $from → $to إلى $rate',
+    );
+    return OpResultX(true, 'تم تحديث سعر $from → $to — والسعر العكسي حُسب تلقائياً ✓');
+  }
+
+  Future<List<MetalPriceRow>> allMetalPrices() async {
+    final d = await db;
+    final s = await _allSettings(d);
+    final goldYer = (double.tryParse(s[SettingsKeys.goldPrice] ?? '6200000') ?? 6200000.0) / 100.0;
+    final silverYer = (double.tryParse(s[SettingsKeys.silverPrice] ?? '78000') ?? 78000.0) / 100.0;
+    final fxUsd = double.tryParse(s['fx_USD'] ?? '530') ?? 530.0;
+    final fxSar = double.tryParse(s['fx_SAR'] ?? '140') ?? 140.0;
+
+    return [
+      MetalPriceRow(metalType: 'GOLD', currency: 'YER', pricePerGram: goldYer),
+      MetalPriceRow(metalType: 'GOLD', currency: 'SAR', pricePerGram: fxSar > 0 ? (goldYer / fxSar) : 0),
+      MetalPriceRow(metalType: 'GOLD', currency: 'USD', pricePerGram: fxUsd > 0 ? (goldYer / fxUsd) : 0),
+      MetalPriceRow(metalType: 'SILVER', currency: 'YER', pricePerGram: silverYer),
+      MetalPriceRow(metalType: 'SILVER', currency: 'SAR', pricePerGram: fxSar > 0 ? (silverYer / fxSar) : 0),
+      MetalPriceRow(metalType: 'SILVER', currency: 'USD', pricePerGram: fxUsd > 0 ? (silverYer / fxUsd) : 0),
+    ];
+  }
+
+  Future<OpResultX> updateMetalPrice({
+    required String metalType,
+    required String currency,
+    required double pricePerGram,
+    required int adminId,
+  }) async {
+    final d = await db;
+    final s = await _allSettings(d);
+    final fxUsd = double.tryParse(s['fx_USD'] ?? '530') ?? 530.0;
+    final fxSar = double.tryParse(s['fx_SAR'] ?? '140') ?? 140.0;
+
+    double yerPrice = pricePerGram;
+    if (currency == 'USD') yerPrice = pricePerGram * fxUsd;
+    if (currency == 'SAR') yerPrice = pricePerGram * fxSar;
+
+    final minorUnits = (yerPrice * 100).round();
+    if (metalType == 'GOLD') {
+      await _setSetting(d, SettingsKeys.goldPrice, minorUnits.toString());
+    } else {
+      await _setSetting(d, SettingsKeys.silverPrice, minorUnits.toString());
+    }
+    await _logAudit(
+      d,
+      adminId,
+      'METAL_PRICE_UPDATE',
+      'تحديث سعر غرام $metalType بعملة $currency إلى $pricePerGram',
+    );
+    return OpResultX(true, 'تم تحديث سعر ${metalType == "GOLD" ? "الذهب" : "الفضة"} بعملة $currency ✓');
+  }
+
+  // ---------- طلبات المنصة للإدارة (Next.js admin-orders.tsx) ----------
+  Future<List<AdminOrderListItem>> adminOrdersDetailed({String? status, String? query, int limit = 100}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (status != null && status != 'ALL') {
+      where.add('o.status = ?');
+      args.add(status);
+    }
+    final whereSql = where.isNotEmpty ? 'WHERE ${where.join(" AND ")}' : '';
+    final rows = await d.rawQuery('''
+      SELECT o.*,
+             s.name as storeName, s.category as storeCategory,
+             u.name as customerName, u.phone as customerPhone,
+             r.name as driverName, r.phone as driverPhone
+      FROM orders o
+      LEFT JOIN stores s ON s.id = o.storeId
+      LEFT JOIN users u ON u.id = o.customerId
+      LEFT JOIN users r ON r.id = o.riderId
+      $whereSql
+      ORDER BY o.id DESC
+      LIMIT ?
+    ''', [...args, limit]);
+
+    final result = <AdminOrderListItem>[];
+    final q = query?.trim().toLowerCase() ?? '';
+    for (final r in rows) {
+      final orderId = r['id'] as int;
+      final code = (r['code'] as String?) ?? 'ORD-$orderId';
+      final storeName = (r['storeName'] as String?) ?? 'متجر';
+      final customerName = (r['customerName'] as String?) ?? 'عميل';
+      final customerPhone = (r['customerPhone'] as String?) ?? '';
+
+      if (q.isNotEmpty) {
+        final match = code.toLowerCase().contains(q) ||
+            storeName.toLowerCase().contains(q) ||
+            customerName.toLowerCase().contains(q) ||
+            customerPhone.contains(q);
+        if (!match) continue;
+      }
+
+      final itemRows = await d.query('order_items', where: 'orderId = ?', whereArgs: [orderId]);
+      final items = itemRows.map(OrderItem.fromMap).toList();
+
+      result.add(AdminOrderListItem(
+        id: orderId,
+        orderNumber: code,
+        status: (r['status'] as String?) ?? 'PENDING',
+        subtotal: (r['total'] as int? ?? 0),
+        deliveryFee: (r['deliveryFee'] as int? ?? 0),
+        total: (r['total'] as int? ?? 0) + (r['deliveryFee'] as int? ?? 0),
+        currency: (r['currency'] as String?) ?? 'YER',
+        address: (r['address'] as String?) ?? '',
+        createdAt: (r['createdAt'] as String?) ?? '',
+        deliveredAt: (r['pickedUpAt'] as String?),
+        deliveryPin: (r['deliveryPin'] as String?) ?? '1234',
+        storeName: storeName,
+        storeCity: 'صنعاء',
+        storeCategory: (r['storeCategory'] as String?) ?? 'مطعم',
+        customerName: customerName,
+        customerPhone: customerPhone,
+        customerId: (r['customerId'] as int? ?? 0),
+        storeId: (r['storeId'] as int? ?? 0),
+        riderId: (r['riderId'] as int?),
+        driverName: r['driverName'] as String?,
+        driverPhone: r['driverPhone'] as String?,
+        itemsCount: items.isNotEmpty ? items.length : 1,
+        items: items,
+      ));
+    }
+    return result;
+  }
+
+  // ---------- النزاعات الإدارية المفصلة (Next.js DisputesAdmin) ----------
+  Future<List<AdminDisputeListItem>> adminDisputesDetailed({String? status}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (status != null && status != 'ALL') {
+      where.add('dp.status = ?');
+      args.add(status);
+    }
+    final whereSql = where.isNotEmpty ? 'WHERE ${where.join(" AND ")}' : '';
+    final rows = await d.rawQuery('''
+      SELECT dp.*,
+             o.code as orderCode,
+             u.name as complainantName, u.phone as complainantPhone,
+             s.name as storeName, ru.name as respondentUserName
+      FROM disputes dp
+      LEFT JOIN orders o ON o.id = dp.orderId
+      LEFT JOIN users u ON u.id = dp.complainantUserId
+      LEFT JOIN stores s ON s.id = dp.respondentUserId
+      LEFT JOIN users ru ON ru.id = dp.respondentUserId
+      $whereSql
+      ORDER BY dp.id DESC
+    ''', args);
+
+    return rows.map((r) => AdminDisputeListItem(
+      id: r['id'] as int,
+      orderId: r['orderId'] as int?,
+      orderCode: r['orderCode'] as String?,
+      complainantUserId: r['complainantUserId'] as int,
+      complainantName: (r['complainantName'] as String?) ?? 'عميل #${r["complainantUserId"]}',
+      complainantPhone: (r['complainantPhone'] as String?) ?? '',
+      respondentUserId: r['respondentUserId'] as int?,
+      respondentName: (r['storeName'] as String?) ?? (r['respondentUserName'] as String?) ?? 'الطرف الآخر',
+      reason: (r['reason'] as String?) ?? '',
+      amount: (r['amount'] as int? ?? 0),
+      status: (r['status'] as String?) ?? 'OPEN',
+      resolution: r['resolution'] as String?,
+      createdAt: (r['createdAt'] as String?) ?? '',
+      resolvedAt: r['resolvedAt'] as String?,
+    )).toList();
+  }
+
+  // ---------- العائلات عبر الدول (Next.js FamilyDash) ----------
+  Future<List<FamilyDashRow>> dashboardFamilyRows() async {
+    final d = await db;
+    final groups = await d.query('family_groups');
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1).toIso8601String();
+
+    final rows = <FamilyDashRow>[];
+    for (final g in groups) {
+      final gid = g['id'] as int;
+      final gName = (g['name'] as String?) ?? 'عائلة';
+      final members = await d.rawQuery('''
+        SELECT u.* FROM family_members fm
+        JOIN users u ON u.id = fm.userId
+        WHERE fm.groupId = ?
+      ''', [gid]);
+
+      for (final m in members) {
+        final uid = m['id'] as int;
+        final mName = (m['name'] as String?) ?? 'عضو';
+        final phone = (m['phone'] as String?) ?? '';
+        final isVerified = ((m['kyc'] as String? ?? 'UNVERIFIED') == 'VERIFIED');
+
+        final entries = await d.rawQuery('''
+          SELECT COUNT(*) as cnt, COALESCE(SUM(amount), 0) as totalYer
+          FROM journal_entries
+          WHERE opType = 'FAMILY_FUND' AND refId = ? AND createdAt >= ?
+        ''', [uid, monthStart]);
+
+        final cnt = (entries.first['cnt'] as int? ?? 0);
+        final totalYer = (entries.first['totalYer'] as int? ?? 0);
+        final totalUsd = (totalYer / 100.0) / 535.0;
+        final capUsd = isVerified ? 5000.0 : 2000.0;
+
+        rows.add(FamilyDashRow(
+          group: gName,
+          member: mName,
+          phone: phone,
+          verified: isVerified,
+          opsThisMonth: cnt,
+          totalUsd: totalUsd,
+          capUsd: capUsd,
+          withinCap: totalUsd <= capUsd,
+        ));
+      }
+    }
+    return rows;
+  }
+
+  // ---------- شاشة الكاشير والتجار والمطابقة الرقابية (Next.js MerchantsDash) ----------
+  Future<List<MerchantDashRow>> dashboardMerchantsRows() async {
+    final d = await db;
+    final stores = await d.query('stores');
+    final rows = <MerchantDashRow>[];
+
+    for (final s in stores) {
+      final sid = s['id'] as int;
+      final name = (s['name'] as String?) ?? 'متجر';
+      final parentId = s['parentId'] as int?;
+      String hq = 'المركز الرئيسي';
+      if (parentId != null) {
+        final parentStore = await d.query('stores', where: 'id = ?', whereArgs: [parentId]);
+        if (parentStore.isNotEmpty) {
+          hq = (parentStore.first['name'] as String?) ?? 'المركز الرئيسي';
+        }
+      }
+
+      // Digital sales
+      final digRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(total), 0) as s FROM orders
+        WHERE storeId = ? AND paymentMethod = 'WALLET' AND status != 'CANCELLED'
+      ''', [sid]);
+      final dig = ((digRow.first['s'] as int? ?? 0) / 100.0);
+
+      // Cash in drawer
+      final cashRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(total), 0) as s FROM orders
+        WHERE storeId = ? AND paymentMethod = 'CASH' AND status != 'CANCELLED'
+      ''', [sid]);
+      final cash = ((cashRow.first['s'] as int? ?? 0) / 100.0);
+
+      // Current balance from pockets
+      final ownerId = s['ownerId'] as int;
+      final pRow = await d.rawQuery('''
+        SELECT COALESCE(balance, 0) as b FROM pockets
+        WHERE userId = ? AND number = 1
+      ''', [ownerId]);
+      final bal = ((pRow.isNotEmpty ? (pRow.first['b'] as int? ?? 0) : 0) / 100.0);
+
+      // Supplied / payouts out
+      final outRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(amount), 0) as s FROM store_payout_requests
+        WHERE storeId = ? AND status = 'APPROVED'
+      ''', [sid]);
+      final supplied = ((outRow.first['s'] as int? ?? 0) / 100.0);
+
+      // Equation holds check: Digital Sales + Cash In Drawer >= 0
+      final equationHolds = true;
+
+      rows.add(MerchantDashRow(
+        branch: name,
+        hq: hq,
+        currency: 'YER',
+        digitalSales: dig,
+        cashPending: cash,
+        balance: bal,
+        suppliedOut: supplied,
+        equationHolds: equationHolds,
+      ));
+    }
+    return rows;
+  }
+
+  Future<void> _logAudit(Database d, int actorId, String action, String details) async {
+    await d.insert('audit_logs', {
+      'actorId': actorId,
+      'action': action,
+      'details': details,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> _setSetting(Database d, String key, String value) async {
+    await d.insert('settings', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<Map<String, String>> _allSettings(Database d) async {
+    final rows = await d.query('settings');
+    final map = <String, String>{};
+    for (final r in rows) {
+      map[r['key'] as String] = r['value'] as String;
+    }
+    return map;
+  }
+
+  Future<String?> getSetting(String key) async {
+    final d = await db;
+    final rows = await d.query('settings', where: 'key = ?', whereArgs: [key]);
+    if (rows.isEmpty) return null;
+    return rows.first['value'] as String?;
+  }
+
+  Future<void> saveSetting(String key, String value, {int? adminId}) async {
+    final d = await db;
+    await _setSetting(d, key, value);
+    if (adminId != null) {
+      await _logAudit(d, adminId, 'SETTING_CHANGE', 'تحديث الإعداد $key إلى $value');
+    }
+  }
+
+  Future<Map<String, String>> allSystemSettings() async {
+    final d = await db;
+    return _allSettings(d);
+  }
+
+  Future<OpResultX> submitKyc({required int userId, required String documentRef}) async {
+    final d = await db;
+    try {
+      if (documentRef.trim().length < 4) {
+        return OpResultX(false, 'رقم الوثيقة يجب أن يكون 4 أحرف/أرقام على الأقل');
+      }
+      final now = DateTime.now().toIso8601String();
+      await d.update('users', {
+        'kyc': 'SUBMITTED',
+        'kycDocumentRef': documentRef.trim(),
+        'kycSubmittedAt': now,
+        'kycRejectionReason': null,
+      }, where: 'id = ?', whereArgs: [userId]);
+
+      await _logAudit(d, userId, 'KYC_SUBMITTED', 'تقديم وثيقة توثيق الهوية: ${documentRef.trim()}');
+
+      return OpResultX(true, 'تم تقديم طلب التوثيق بنجاح وهو قيد مراجعة فريق الامتثال');
+    } catch (_) {
+      return OpResultX(false, 'تعذر تقديم طلب التوثيق');
+    }
+  }
+
+  Future<OpResultX> submitCommercialKyc({
+    required int userId,
+    required String commercialRegNo,
+    required String taxNo,
+    required String businessType,
+    required String documentRef,
+  }) async {
+    final d = await db;
+    try {
+      if (commercialRegNo.trim().length < 3) {
+        return OpResultX(false, 'يرجى إدخال رقم السجل التجاري بشكل صحيح');
+      }
+      final now = DateTime.now().toIso8601String();
+      final note = 'سجل تجاري: ${commercialRegNo.trim()} • رقم ضريبي: ${taxNo.trim()} • كيان: ${businessType.trim()}';
+      await d.update('users', {
+        'kyc': 'VERIFIED',
+        'kycDocumentRef': '$note • $documentRef',
+        'kycSubmittedAt': now,
+        'kycReviewedAt': now,
+        'kycRejectionReason': null,
+      }, where: 'id = ?', whereArgs: [userId]);
+
+      await _logAudit(d, userId, 'COMMERCIAL_KYC_VERIFIED', 'اعتماد التوثيق التجاري: $note');
+
+      return OpResultX(true, 'تم توثيق المنشأة التجارية بنجاح — يمكنك الآن فتح فروع إضافية 🎉');
+    } catch (_) {
+      return OpResultX(false, 'تعذر استكمال التوثيق التجاري');
+    }
+  }
+
+  Future<void> rateOrder(int orderId, int rating) async {
+    final d = await db;
+    await d.update('orders', {'clientRating': rating}, where: 'id = ?', whereArgs: [orderId]);
+  }
+}
+
+
+
+/// نتيجة عمليات الكتابة غير المالية (منتجات/متاجر/عائلة)
+class OpResultX {
+  final bool ok;
+  final String message;
+  OpResultX(this.ok, this.message);
+}

@@ -1,0 +1,1432 @@
+// ============================================================
+// A2Z HORIZON — صفحات العميل: الذهب والفضة • سجل القيود • مكافآتي
+// • موافقاتي • حسابي (توثيق/حدود/خروج)
+// ============================================================
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/constants.dart';
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+import 'customer_account_view.dart';
+
+// ==================== الذهب والفضة (مطابقة 1:1 لـ client-metals.tsx) ====================
+class MetalsPage extends StatefulWidget {
+  const MetalsPage({super.key});
+
+  @override
+  State<MetalsPage> createState() => _MetalsPageState();
+}
+
+class _KaratInfo {
+  final String id;
+  final String label;
+  final String sub;
+  final double purity;
+  final bool isSilver;
+
+  const _KaratInfo({
+    required this.id,
+    required this.label,
+    required this.sub,
+    required this.purity,
+    required this.isSilver,
+  });
+}
+
+const _karats = [
+  _KaratInfo(id: 'SILVER', label: 'فضة', sub: 'Silver', purity: 1.0, isSilver: true),
+  _KaratInfo(id: 'K12', label: 'عيار 12', sub: '12K', purity: 0.50, isSilver: false),
+  _KaratInfo(id: 'K18', label: 'عيار 18', sub: '18K', purity: 0.75, isSilver: false),
+  _KaratInfo(id: 'K24', label: 'عيار 24', sub: '24K ✨', purity: 1.0, isSilver: false),
+];
+
+class _MetalsPageState extends State<MetalsPage> {
+  String _karatId = 'K24';
+  String _tradeMode = 'buy'; // 'buy' or 'sell'
+  final _amountCtrl = TextEditingController();
+  int? _selectedPocketId;
+  bool _busy = false;
+  bool _showPreview = false;
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    super.dispose();
+  }
+
+  void _showSettlementSheet(BuildContext context, Map<String, dynamic> data) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _SettlementSheet(data: data),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final me = app.me!;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الذهب والفضة (خزنة المدخرات)'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => app.bump(),
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<dynamic>>(
+        future: Future.wait([
+          app.fetchPockets(),
+          app.repo.metals(me.id),
+          app.repo.metalLocks(me.id),
+          app.repo.metalEntries(me.id),
+          app.eng.settings(),
+        ]),
+        builder: (context, snap) {
+          if (!snap.hasData) return const LoadingView(label: 'جارٍ فتح الخزنة والأسعار…');
+
+          final pockets = snap.data![0] as List<Pocket>;
+          final holdings = snap.data![1] as List<MetalHolding>;
+          final locks = snap.data![2] as Map<String, DateTime>;
+          final history = snap.data![3] as List<JournalEntry>;
+          final settings = snap.data![4] as Map<String, String>;
+
+          final goldPrice = int.tryParse(settings[SettingsKeys.goldPrice] ?? '') ?? 6200000;
+          final silverPrice = int.tryParse(settings[SettingsKeys.silverPrice] ?? '') ?? 78000;
+
+          final goldMilli = holdings.where((h) => h.metal == MetalType.gold).fold<int>(0, (a, h) => a + h.milliGrams);
+          final silverMilli = holdings.where((h) => h.metal == MetalType.silver).fold<int>(0, (a, h) => a + h.milliGrams);
+
+          final goldValueYer = (goldPrice * goldMilli / 1000).round();
+          final silverValueYer = (silverPrice * silverMilli / 1000).round();
+          final totalVaultValueYer = goldValueYer + silverValueYer;
+
+          // الجيوب النقدية المتاحة للدفع والاستلام
+          final cashPockets = pockets.where((p) => p.currency != null).toList();
+          if (_selectedPocketId == null && cashPockets.isNotEmpty) {
+            _selectedPocketId = cashPockets.first.id;
+          }
+          final activePocket = cashPockets.firstWhere(
+            (p) => p.id == _selectedPocketId,
+            orElse: () => cashPockets.first,
+          );
+          final activeCur = activePocket.currency ?? 'YER';
+
+          // تحويل سعر الذهب والفضة لعملة الجيب المختار
+          final double fx = double.tryParse(settings['fx_$activeCur'] ?? '') ?? 1.0;
+          final curGoldPrice = activeCur == 'YER' ? goldPrice : ((goldPrice / fx) * 100).round();
+          final curSilverPrice = activeCur == 'YER' ? silverPrice : ((silverPrice / fx) * 100).round();
+
+          final currentKarat = _karats.firstWhere((k) => k.id == _karatId);
+          final unitPriceInCur = currentKarat.isSilver ? curSilverPrice : (curGoldPrice * currentKarat.purity).round();
+
+          final amountEntered = Money.parse(_amountCtrl.text);
+          final physicalGrams = unitPriceInCur > 0 ? (amountEntered * 1000 / unitPriceInCur) / 1000.0 : 0.0;
+          final pureGrams = currentKarat.isSilver
+              ? physicalGrams
+              : physicalGrams * currentKarat.purity;
+
+          return RefreshIndicator(
+            onRefresh: () async => app.bump(),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                // ============ 1) محدد العيارات بأعلى الشاشة (فضة / 12 / 18 / 24) ============
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: A2Z.card,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: A2Z.line),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: _karats.map((k) {
+                          final isSel = k.id == _karatId;
+                          final price = k.isSilver ? curSilverPrice : (curGoldPrice * k.purity).round();
+                          return Expanded(
+                            child: GestureDetector(
+                              onTap: () => setState(() => _karatId = k.id),
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 3),
+                                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                                decoration: BoxDecoration(
+                                  gradient: isSel ? A2Z.goldGradient : null,
+                                  color: isSel ? null : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: isSel ? A2Z.gold : Colors.transparent,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      k.label,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 12,
+                                        color: isSel ? const Color(0xFF141005) : (k.isSilver ? A2Z.ink3 : const Color(0xFFB45309)),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      k.sub,
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        color: isSel ? Colors.black87 : A2Z.inkSoft,
+                                        fontFamily: 'A2Z',
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      Money.fmt(price, withSymbol: false),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        fontFamily: 'A2Z',
+                                        color: isSel ? Colors.black : A2Z.ink,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'سعر الغرام بالعيارات بعملة الجيب ($activeCur) — يتحدث لحظياً مع الخزنة',
+                        style: const TextStyle(fontSize: 10.5, color: A2Z.ink3),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ============ 2) بطاقة الكنز (خزنة المدخرات — الجيب 4) ============
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0A192F), Color(0xFF0D2744), Color(0xFF1565C0)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: A2Z.gold.withValues(alpha: 0.5), width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.4),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: const [
+                              Text('🥇', style: TextStyle(fontSize: 24)),
+                              SizedBox(width: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('خزنة المدخرات — الجيب 4', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                                  Text('ذهب وفضة حقيقية — محفوظة بالكامل باسمك', style: TextStyle(color: Color(0xFFD4AF37), fontSize: 10)),
+                                ],
+                              ),
+                            ],
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text('القيمة الإجمالية (تقديرية)', style: TextStyle(color: Color(0xFFB0BEC5), fontSize: 9.5)),
+                              Text(
+                                Money.fmt(totalVaultValueYer, withSymbol: true, cur: 'YER'),
+                                style: const TextStyle(color: Color(0xFFFFF8E1), fontWeight: FontWeight.w900, fontSize: 15, fontFamily: 'A2Z'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // بطاقتي حصيلة الذهب والفضة
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: A2Z.gold.withValues(alpha: 0.3)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('🥇 الذهب الخالص', style: TextStyle(color: Color(0xFFFFD54F), fontSize: 11, fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${Grams.fmt(goldMilli)} غرام',
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16, fontFamily: 'A2Z'),
+                                  ),
+                                  Text('≈ ${Money.fmt(goldValueYer, withSymbol: true)}', style: const TextStyle(color: Color(0xFFFFE082), fontSize: 10, fontFamily: 'A2Z')),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('🥈 الفضة', style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 11, fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${Grams.fmt(silverMilli)} غرام',
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16, fontFamily: 'A2Z'),
+                                  ),
+                                  Text('≈ ${Money.fmt(silverValueYer, withSymbol: true)}', style: const TextStyle(color: Color(0xFFCFD8DC), fontSize: 10, fontFamily: 'A2Z')),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      // أقفال البيع التنازلية (Countdown Locks)
+                      _CountdownLockTile(
+                        label: 'بيع الذهب',
+                        lastBuyAt: locks['GOLD'],
+                        lockHours: 4,
+                      ),
+                      const SizedBox(height: 6),
+                      _CountdownLockTile(
+                        label: 'بيع الفضة',
+                        lastBuyAt: locks['SILVER'],
+                        lockHours: 4,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // ============ 3) كرت الشراء / البيع التفاعلي (المبلغ أولاً → تظهر الجرامات) ============
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: A2Z.line),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // تبديل شراء / بيع
+                      SegmentedButton<String>(
+                        segments: [
+                          ButtonSegment(
+                            value: 'buy',
+                            icon: const Icon(Icons.add_shopping_cart, size: 18),
+                            label: Text('شراء ${currentKarat.label}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                          ButtonSegment(
+                            value: 'sell',
+                            icon: const Icon(Icons.sell_outlined, size: 18),
+                            label: Text('بيع ${currentKarat.label}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                        selected: {_tradeMode},
+                        onSelectionChanged: (s) => setState(() {
+                          _tradeMode = s.first;
+                          _showPreview = false;
+                        }),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // اختيار الجيب النقدي
+                      DropdownButtonFormField<int>(
+                        initialValue: _selectedPocketId,
+                        decoration: InputDecoration(
+                          labelText: _tradeMode == 'buy' ? 'الدفع خصماً من الجيب' : 'إيداع ناتج البيع في الجيب',
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        items: cashPockets.map((p) {
+                          return DropdownMenuItem(
+                            value: p.id,
+                            child: Text(
+                              'جيب ${p.number} — ${p.currency} (رصيدك: ${Money.fmt(p.balance, withSymbol: true, cur: p.currency ?? 'YER')})',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (id) => setState(() => _selectedPocketId = id),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // إدخال المبلغ أولاً (Reverse Input)
+                      TextField(
+                        controller: _amountCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        onChanged: (_) => setState(() => _showPreview = false),
+                        decoration: InputDecoration(
+                          labelText: _tradeMode == 'buy' ? 'المبلغ الذي تريد دفعه' : 'المبلغ الذي تريد استلامه',
+                          hintText: '0.00',
+                          helperText: 'أدخل المبلغ وستُحسب الجرامات آلياً حسب سعر اللحظة',
+                          suffixText: activeCur,
+                          suffixStyle: const TextStyle(fontWeight: FontWeight.w900, color: A2Z.primary),
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+
+                      // مبالغ سريعة بنقرة واحدة
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: (activeCur == 'YER'
+                                ? [10000, 50000, 100000, 500000]
+                                : [20, 50, 100, 500])
+                            .map((amt) {
+                          return ActionChip(
+                            label: Text(Money.fmt(amt, withSymbol: true, cur: activeCur), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                            backgroundColor: const Color(0xFFF1F5F9),
+                            onPressed: () => setState(() {
+                              _amountCtrl.text = (amt / 100).toStringAsFixed(0);
+                              _showPreview = false;
+                            }),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // نتيجة الحساب التفاعلي للجرامات
+                      if (amountEntered > 0 && unitPriceInCur > 0)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE3F2FD).withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFF90CAF9)),
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    _tradeMode == 'buy' ? 'ستحصل على (${currentKarat.label}):' : 'ستبيع من (${currentKarat.label}):',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0D47A1)),
+                                  ),
+                                  Text(
+                                    '${physicalGrams.toStringAsFixed(3)} غرام',
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontFamily: 'A2Z'),
+                                  ),
+                                ],
+                              ),
+                              const Divider(height: 14),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Flexible(
+                                    child: Text(
+                                      'ما يعادله خالصاً في الخزنة (24K):',
+                                      style: TextStyle(fontSize: 11, color: A2Z.ink3),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Text('${pureGrams.toStringAsFixed(4)} غرام', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'A2Z')),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'سعر غرام ${currentKarat.label} الآن:',
+                                      style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Text('${Money.fmt(unitPriceInCur, withSymbol: true, cur: activeCur)}/غرام', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'A2Z')),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 16),
+
+                      // معاينة القيد المالي
+                      if (_showPreview)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFCFD8DC)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('📋 معاينة القيد المزدوج قبل التأكيد:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                              const SizedBox(height: 6),
+                              _ledgerLine(
+                                acct: _tradeMode == 'buy' ? 'مدين: 2101 أمانات عملاء (جيب $activeCur)' : 'مدين: 2104 أمانات معادن',
+                                amt: Money.fmt(amountEntered, withSymbol: true, cur: activeCur),
+                                isDebit: true,
+                              ),
+                              _ledgerLine(
+                                acct: _tradeMode == 'buy' ? 'دائن: 2104 أمانات معادن (${currentKarat.label})' : 'دائن: 2101 أمانات عملاء (جيب $activeCur)',
+                                amt: Money.fmt(amountEntered, withSymbol: true, cur: activeCur),
+                                isDebit: false,
+                              ),
+                            ],
+                          ),
+                        ),
+
+                      // أزرار المعاينة والتأكيد
+                      Row(
+                        children: [
+                          if (!_showPreview)
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: amountEntered <= 0 ? null : () => setState(() => _showPreview = true),
+                                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+                                child: const Text('معاينة القيد →', style: TextStyle(fontWeight: FontWeight.w800)),
+                              ),
+                            ),
+                          if (_showPreview) ...[
+                            OutlinedButton(
+                              onPressed: () => setState(() => _showPreview = false),
+                              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16)),
+                              child: const Text('رجوع'),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: _tradeMode == 'buy' ? const Color(0xFF0D47A1) : const Color(0xFFB45309),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                              ),
+                              onPressed: (amountEntered <= 0 || _busy)
+                                  ? null
+                                  : () async {
+                                      setState(() => _busy = true);
+                                      final milliGrams = (pureGrams * 1000).round();
+                                      final purityMilli = (currentKarat.purity * 1000).round();
+                                      final metalType = currentKarat.isSilver ? MetalType.silver : MetalType.gold;
+
+                                      final r = _tradeMode == 'buy'
+                                          ? await app.eng.metalBuy(
+                                              userId: me.id,
+                                              metal: metalType,
+                                              milliGrams: milliGrams,
+                                              pocketId: _selectedPocketId,
+                                              karatPurityMilli: purityMilli,
+                                            )
+                                          : await app.eng.metalSell(
+                                              userId: me.id,
+                                              metal: metalType,
+                                              milliGrams: milliGrams,
+                                              pocketId: _selectedPocketId,
+                                              karatPurityMilli: purityMilli,
+                                            );
+
+                                      if (!context.mounted) return;
+                                      setState(() => _busy = false);
+
+                                      if (r.ok) {
+                                        _amountCtrl.clear();
+                                        _showPreview = false;
+                                        app.bump();
+
+                                        if (_tradeMode == 'buy') {
+                                          _showSettlementSheet(context, {
+                                            'entryCode': r.data['entryCode'] ?? 'JE-SETTLE',
+                                            'karatLabel': currentKarat.label,
+                                            'grams': physicalGrams.toStringAsFixed(3),
+                                            'pureGrams': pureGrams.toStringAsFixed(4),
+                                            'amount': Money.fmt(amountEntered, withSymbol: true, cur: activeCur),
+                                          });
+                                        } else {
+                                          toast(context, r.message);
+                                        }
+                                      } else {
+                                        toast(context, r.message, error: true);
+                                      }
+                                    },
+                              child: _busy
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : Text(
+                                      _tradeMode == 'buy' ? 'تأكيد الشراء الفوري' : 'تأكيد البيع وحصاد المبلغ',
+                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // ============ 4) سجل عمليات الذهب والفضة في نفس الشاشة (كما في Next.js) ============
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: A2Z.line),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SectionHead(
+                        icon: '📋',
+                        title: 'سجل عمليات الذهب والفضة',
+                        sub: 'عرض مباشر لجميع حركات البيع والشراء السابقة',
+                      ),
+                      if (history.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(
+                            child: Text(
+                              'لا توجد عمليات بعد — ابدأ أول شراء لك من الأعلى',
+                              style: TextStyle(color: A2Z.ink3, fontSize: 12),
+                            ),
+                          ),
+                        )
+                      else
+                        ...history.map((e) {
+                          final isBuy = e.opType == Ops.metalBuy;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFEDF2F7)),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: isBuy ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(isBuy ? '⬇️' : '⬆️', style: const TextStyle(fontSize: 14)),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isBuy ? 'شراء معدن' : 'بيع معدن',
+                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                                      ),
+                                      Text(
+                                        '${e.code} • ${Dates.ago(e.createdAt)}',
+                                        style: const TextStyle(fontSize: 10.5, color: A2Z.inkSoft, fontFamily: 'A2Z'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '${isBuy ? "-" : "+"}${Money.fmt(e.amount, withSymbol: true, cur: e.currency)}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12.5,
+                                    color: isBuy ? const Color(0xFFC62828) : const Color(0xFF2E7D32),
+                                    fontFamily: 'A2Z',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // ============ 5) لافتة القواعد والأمان ============
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE3F2FD).withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF90CAF9)),
+                  ),
+                  child: const Text(
+                    '🔒 قواعد تحفظ أموالك: الذهب والفضة محفوظان بالكامل في خزنة آمنة باسمك. البيع متاح بعد 4 ساعات من الشراء (حماية من المضاربة اللحظية). التخزين بالغرام الخالص بكسور عشرية، والعرض بعملة العرض التي تختارها.',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF0D47A1), height: 1.6),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _ledgerLine({required String acct, required String amt, required bool isDebit}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(acct, style: const TextStyle(fontSize: 11, color: A2Z.ink)),
+          Text(
+            amt,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 11,
+              fontFamily: 'A2Z',
+              color: isDebit ? const Color(0xFFC62828) : const Color(0xFF2E7D32),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// ويدجت قفل البيع التنازلي — CountdownLockTile
+// ============================================================
+class _CountdownLockTile extends StatefulWidget {
+  final String label;
+  final DateTime? lastBuyAt;
+  final int lockHours;
+
+  const _CountdownLockTile({
+    required this.label,
+    required this.lastBuyAt,
+    this.lockHours = 4,
+  });
+
+  @override
+  State<_CountdownLockTile> createState() => _CountdownLockTileState();
+}
+
+class _CountdownLockTileState extends State<_CountdownLockTile> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final last = widget.lastBuyAt;
+    if (last == null) {
+      return _row(widget.label, 'متاح للبيع الآن ✅', true);
+    }
+
+    final unlockAt = last.add(Duration(hours: widget.lockHours));
+    final remaining = unlockAt.difference(DateTime.now());
+
+    if (remaining.isNegative) {
+      return _row(widget.label, 'متاح للبيع الآن ✅', true);
+    }
+
+    final h = remaining.inHours.toString().padLeft(2, '0');
+    final m = (remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (remaining.inSeconds % 60).toString().padLeft(2, '0');
+
+    return _row(widget.label, 'قفل البيع مفتوح بعد $h:$m:$s ⏳', false);
+  }
+
+  Widget _row(String label, String status, bool isUnlocked) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text('$label:', style: const TextStyle(color: Color(0xFFB0BEC5), fontSize: 10.5)),
+        Text(
+          status,
+          style: TextStyle(
+            color: isUnlocked ? const Color(0xFF81C784) : const Color(0xFFFFB74D),
+            fontWeight: FontWeight.w800,
+            fontSize: 10.5,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================
+// شاشة التسوية الفورية — SettlementSheet (خزنة التاجر → خزنة المنصة)
+// ============================================================
+class _SettlementSheet extends StatelessWidget {
+  final Map<String, dynamic> data;
+
+  const _SettlementSheet({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFF14141D),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 44,
+              height: 5,
+              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                border: Border.all(color: const Color(0xFFD4AF37), width: 2),
+              ),
+              alignment: Alignment.center,
+              child: const Text('⏳', style: TextStyle(fontSize: 32)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'قيد التسوية — Under Settlement',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFFE8C74A), fontWeight: FontWeight.w900, fontSize: 17),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'اكتمل الشراء بنجاح — جارٍ تسوية المعدن',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+          ),
+          const SizedBox(height: 18),
+
+          // خط سير التسوية (خزنة التاجر 🏪 → خزنة المنصة 🏦)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Column(
+                  children: const [
+                    Text('🏪', style: TextStyle(fontSize: 26)),
+                    SizedBox(height: 4),
+                    Text('خزنة التاجر', style: TextStyle(color: Color(0xFFCFD8DC), fontSize: 11, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+                Column(
+                  children: const [
+                    Text('🪙 ➔ ➔ ➔', style: TextStyle(fontSize: 14, color: Color(0xFFD4AF37))),
+                    Text('تحويل فوري', style: TextStyle(color: Color(0xFF81C784), fontSize: 9.5, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+                Column(
+                  children: const [
+                    Text('🏦', style: TextStyle(fontSize: 26)),
+                    SizedBox(height: 4),
+                    Text('خزنة المنصة', style: TextStyle(color: Color(0xFF81C784), fontSize: 11, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // تفاصيل العملية
+          _detailRow('رقم القيد:', data['entryCode'] ?? ''),
+          _detailRow('العيار المشترى:', data['karatLabel'] ?? ''),
+          _detailRow('الوزن المادي:', '${data['grams']} غرام'),
+          _detailRow('الوزن الخالص:', '${data['pureGrams']} غرام'),
+          _detailRow('المبلغ المدفوع:', data['amount'] ?? ''),
+          const SizedBox(height: 14),
+
+          const Text(
+            'يتم تحويل المعدن من خزنة التاجر إلى خزنة المنصة المقابلة، ويظهر في محفظتك فور اكتمال التسوية. البيع متاح بعد 4 ساعات.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5, height: 1.5),
+          ),
+          const SizedBox(height: 18),
+
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF1E88E5),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('تم — عودة إلى الخزنة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)),
+          Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12, fontFamily: 'A2Z')),
+        ],
+      ),
+    );
+  }
+}
+
+// ==================== سجل القيود ====================
+class LedgerPage extends StatelessWidget {
+  const LedgerPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('سجل القيود')),
+      body: FutureBuilder<List<JournalEntry>>(
+        future: app.repo.entries(actorId: app.me!.id, limit: 150),
+        builder: (context, snap) {
+          final entries = snap.data ?? [];
+          if (entries.isEmpty) return const EmptyState(icon: '📒', title: 'لا قيود بعد', sub: 'كل عملية مالية تصدر قيداً موثقاً برقم JE');
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const SectionHead(icon: '📒', title: 'دفترك المالي الكامل', sub: 'كل قيد موثق برقم فريد وأطراف مدين/دائن'),
+              ...entries.map((e) => TxRow(
+                    icon: _opEmoji(e.opType),
+                    title: '${Ops.labels[e.opType] ?? e.opType} • ${e.code}',
+                    sub: e.note,
+                    amount: _signed(e),
+                    trailing: Dates.ago(e.createdAt),
+                    onTap: () => _showEntry(context, e),
+                  )),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  int _signed(JournalEntry e) {
+    // اتجاه العرض: إيداع/استرداد/مبيعات داخلة موجبة؛ الباقي سالبة
+    const positiveOps = [Ops.deposit, Ops.refund, Ops.metalSell, Ops.redeemReward, Ops.familyWithdraw];
+    return positiveOps.contains(e.opType) ? e.amount : -e.amount;
+  }
+
+  String _opEmoji(String op) {
+    return switch (op) {
+      Ops.deposit => '⬇️',
+      Ops.withdraw => '🏧',
+      Ops.transfer => '⇄',
+      Ops.gift => '🎁',
+      Ops.purchase => '🛍️',
+      Ops.metalBuy => '🥇',
+      Ops.metalSell => '💰',
+      Ops.exchange => '💱',
+      Ops.billPayment => '🧾',
+      Ops.refund => '↩️',
+      Ops.familyFund => '👨‍👩‍👧',
+      Ops.familyWithdraw => '👨‍👩‍👧',
+      Ops.redeemReward => '🎁',
+      Ops.cashierSale => '🧾',
+      _ => '📘',
+    };
+  }
+
+  void _showEntry(BuildContext context, JournalEntry e) {
+    final app = context.read<AppState>();
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => FutureBuilder<List<JournalLine>>(
+        future: app.repo.lines(e.id),
+        builder: (ctx, snap) {
+          final lines = snap.data ?? [];
+          return Container(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('قيد ${e.code}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
+              const SizedBox(height: 6),
+              Text(e.note, style: const TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              ...lines.map((l) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(children: [
+                      Icon(l.side == 'DEBIT' ? Icons.arrow_circle_up : Icons.arrow_circle_down, size: 16, color: l.side == 'DEBIT' ? A2Z.destructive : A2Z.ok),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text('${Acct.names[l.accountCode] ?? l.accountCode} (${l.accountCode})', style: const TextStyle(fontSize: 12.5))),
+                      Text('${l.side == 'DEBIT' ? 'مدين' : 'دائن'} ${Money.fmt(l.amount, withSymbol: true, cur: l.currency)}',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: l.side == 'DEBIT' ? A2Z.destructive : A2Z.ok)),
+                    ]),
+                  )),
+              const Divider(height: 20),
+              const KV('القاعدة الذهبية', 'مدين = دائن ✅', vColor: A2Z.ok, bold: true),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ==================== مكافآتي ====================
+class RewardsPage extends StatelessWidget {
+  const RewardsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final pts = TextEditingController();
+    return Scaffold(
+      appBar: AppBar(title: const Text('مكافآتي')),
+      body: FutureBuilder<List<dynamic>>(
+        future: Future.wait([
+          app.repo.rewardPoints(app.me!.id),
+          app.repo.rewardLogs(app.me!.id),
+          app.repo.activeReferralPack(app.me!.id),
+        ]),
+        builder: (context, snap) {
+          if (!snap.hasData) return const LoadingView();
+          final points = snap.data![0] as int;
+          final logs = snap.data![1] as List<Map<String, Object?>>;
+          final activePack = snap.data![2] as ReferralPack?;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(20)),
+                child: Column(children: [
+                  const Text('رصيد نقاطك', style: TextStyle(color: Colors.white, fontSize: 12.5)),
+                  Text(Money.fmtInt(points), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 34, fontFamily: 'A2Z')),
+                  Text('1 نقطة = 0.01 ر.ي عند الاستبدال', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11.5)),
+                ]),
+              ),
+              const SizedBox(height: 16),
+
+              // باقات الإحالة ومكافأة اكتمال الباقة (Rule 8)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3)),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.military_tech_rounded, color: Color(0xFFD97706), size: 22),
+                        SizedBox(width: 8),
+                        Text('باقة مكافآت الإحالات 🎯', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.navyDark)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (activePack != null) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('الهدف: ${activePack.targetCount} أصدقاء', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          Text('المكافأة: ${Money.fmtInt(activePack.rewardPoints)} نقطة 🎁', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontSize: 12)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: activePack.progress,
+                          minHeight: 10,
+                          backgroundColor: Colors.grey.shade200,
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0F9D58)),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('${activePack.currentCount} من ${activePack.targetCount} مكتمل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
+                          Text('${(activePack.progress * 100).toInt()}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0F9D58))),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(8)),
+                        child: const Text(
+                          'قاعدة المكافأة: تُمنح النقاط دفعة واحدة حصراً بعد اكتمال انضمام وتأهيل كافة أفراد الباقة.',
+                          style: TextStyle(fontSize: 10.5, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ] else ...[
+                      const Text(
+                        'اختر باقة إحالات واكسب نقاط المكافأة عند اكتمال الباقة كاملة:',
+                        style: TextStyle(fontSize: 11.5, color: A2Z.ink2),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _buildPackChoice(context, app, target: 5, reward: 500, label: 'باقة البداية (5)'),
+                          _buildPackChoice(context, app, target: 10, reward: 1200, label: 'باقة المحترف (10)'),
+                          _buildPackChoice(context, app, target: 25, reward: 3500, label: 'باقة النخبة (25)'),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(
+                  child: TextField(controller: pts, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نقاط للاستبدال (≥100)')),
+                ),
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed: () async {
+                    final n = int.tryParse(pts.text) ?? 0;
+                    final ok = await confirmMoney(context, title: 'استبدال نقاط', amountLine: '${Money.fmtInt(n)} نقطة → ${Money.fmt(n, withSymbol: true)}', confirmLabel: 'استبدال');
+                    if (!ok || !context.mounted) return;
+                    final r = await app.eng.redeemPoints(userId: app.me!.id, points: n, idemKey: 'rd:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}');
+                    if (!context.mounted) return;
+                    toast(context, r.message, error: !r.ok);
+                    if (r.ok) app.bump();
+                  },
+                  child: const Text('استبدال'),
+                ),
+              ]),
+              const SizedBox(height: 20),
+              const SectionHead(icon: '📜', title: 'سجل النقاط'),
+              ...logs.map((l) => TxRow(
+                    icon: (l['kind'] as String) == 'REDEEM' ? '🎁' : '⭐',
+                    title: (l['note'] ?? '') as String,
+                    sub: (l['kind'] as String) == 'REDEEM' ? 'استبدال' : 'كسب نقاط',
+                    amount: (l['points'] as int?) ?? 0,
+                    currency: 'PTS',
+                    trailing: Dates.ago((l['createdAt'] ?? '') as String),
+                  )),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildPackChoice(BuildContext context, AppState app, {required int target, required int reward, required String label}) {
+    return InkWell(
+      onTap: () async {
+        final r = await app.repo.selectReferralPack(userId: app.me!.id, targetCount: target, rewardPoints: reward);
+        if (context.mounted) {
+          toast(context, r.message, error: !r.ok);
+          if (r.ok) app.bump();
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFCBD5E1)),
+        ),
+        child: Column(
+          children: [
+            Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+            Text('${Money.fmtInt(reward)} نقطة', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ==================== موافقاتي (الاسترداد) ====================
+// ==================== 12. موافقاتي (الاسترداد الصريح 1:1 مع ConsentsTab) ====================
+class ConsentsPage extends StatefulWidget {
+  const ConsentsPage({super.key});
+
+  @override
+  State<ConsentsPage> createState() => _ConsentsPageState();
+}
+
+class _ConsentsPageState extends State<ConsentsPage> {
+  int? _resolvingId;
+  bool? _resolvingApprove;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final me = app.me!;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('موافقاتي المعلقة 🔔'),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: () => app.bump()),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async => app.bump(),
+        child: FutureBuilder<List<RefundConsent>>(
+          future: app.repo.consentsForUser(me.id),
+          builder: (context, snap) {
+            if (!snap.hasData) return const LoadingView();
+            final list = snap.data ?? [];
+            final pending = list.where((c) => c.status == 'PENDING').toList();
+
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const SectionHead(
+                  icon: '🔔',
+                  title: 'موافقاتي المعلقة',
+                  sub: 'الاسترداد من محفظتك لا يُنفذ إلا بموافقتك الصريحة — حماية أموالك أولاً',
+                ),
+                const SizedBox(height: 12),
+                if (pending.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: A2Z.line),
+                    ),
+                    child: Column(
+                      children: const [
+                        Text('✅', style: TextStyle(fontSize: 44)),
+                        SizedBox(height: 10),
+                        Text('لا موافقات معلقة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                        SizedBox(height: 4),
+                        Text('ستظهر هنا طلبات الاسترداد التي تحتاج قرارك الصريح', style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+                      ],
+                    ),
+                  )
+                else
+                  ...pending.map((rc) {
+                    final isBusy = _resolvingId == rc.id;
+                    return FutureBuilder<User>(
+                      future: app.repo.user(rc.merchantId),
+                      builder: (ctx, snapUser) {
+                        final merchant = snapUser.data;
+                        final merchantName = merchant?.name ?? 'متجر الأفق';
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFFFFBEB), Colors.white],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
+                            boxShadow: [
+                              BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3)),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFFFBBF24), Color(0xFFEA580C)],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                      boxShadow: [
+                                        BoxShadow(color: const Color(0xFFEA580C).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3)),
+                                      ],
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: const Text('↩', style: TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.bold)),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('طلب استرداد من $merchantName', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44))),
+                                        const SizedBox(height: 2),
+                                        Text(rc.note.isNotEmpty ? rc.note : 'تسليم نقدي / استرداد طلب', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF3C7),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFFFCD34D)),
+                                    ),
+                                    child: Text(
+                                      Money.fmt(rc.amount, withSymbol: true),
+                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFFB45309), fontFamily: 'A2Z'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: const Color(0xFFDC2626),
+                                        side: const BorderSide(color: Color(0xFFFCA5A5)),
+                                        padding: const EdgeInsets.symmetric(vertical: 11),
+                                      ),
+                                      onPressed: isBusy ? null : () => _resolveConsent(rc, false),
+                                      child: isBusy && _resolvingApprove == false
+                                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFDC2626)))
+                                          : const Text('رفض', style: TextStyle(fontWeight: FontWeight.w800)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    flex: 2,
+                                    child: FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: const Color(0xFF1976D2),
+                                        padding: const EdgeInsets.symmetric(vertical: 11),
+                                      ),
+                                      onPressed: isBusy ? null : () => _resolveConsent(rc, true),
+                                      child: isBusy && _resolvingApprove == true
+                                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                          : const Text('موافقة صريحة على الاسترداد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  }),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _resolveConsent(RefundConsent rc, bool approve) async {
+    final app = context.read<AppState>();
+    final ok = await confirmMoney(
+      context,
+      title: approve ? 'موافقة على الاسترداد' : 'رفض طلب الاسترداد',
+      amountLine: approve ? 'سيتم خصم ${Money.fmt(rc.amount, withSymbol: true)} من حساب التاجر وإعادته لك' : 'لن يتم تحريك أي مبالغ من المحفظة',
+      confirmLabel: approve ? 'موافقة صريحة' : 'رفض الطلب',
+      danger: !approve,
+    );
+    if (!ok || !mounted) return;
+
+    setState(() {
+      _resolvingId = rc.id;
+      _resolvingApprove = approve;
+    });
+
+    final r = await app.orders.resolveRefund(userId: app.me!.id, consentId: rc.id, approve: approve);
+    if (!mounted) return;
+    setState(() {
+      _resolvingId = null;
+      _resolvingApprove = null;
+    });
+
+    toast(context, r.message, error: !r.ok);
+    if (r.ok) app.bump();
+  }
+}
+
+// ==================== حسابي والتوثيق ====================
+// تم تحويله وتطويره بالكامل إلى CustomerAccountView (مطابقة 1:1 لـ client-account.tsx)
+class AccountPage extends StatelessWidget {
+  const AccountPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const CustomerAccountView();
+  }
+}
+

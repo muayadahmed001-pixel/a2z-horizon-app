@@ -1,0 +1,1101 @@
+// ============================================================
+// A2Z HORIZON — شاشة مركز العائلة والجيوب العائلية عبر الدول
+// مطابقة دقيقة 1:1 لـ FamilyTab في Next.js (client-family-bills.tsx)
+// إدارة المجموعات العائلية + سقوف الإنفاق الشهرية + التغذية عبر المقاصة 1103
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+
+class CustomerFamilyPocketsView extends StatefulWidget {
+  final VoidCallback? onBack;
+
+  const CustomerFamilyPocketsView({super.key, this.onBack});
+
+  @override
+  State<CustomerFamilyPocketsView> createState() => _CustomerFamilyPocketsViewState();
+}
+
+class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
+  bool _isLoading = true;
+  bool _showCreateGroup = false;
+  final TextEditingController _groupNameCtrl = TextEditingController();
+  int? _activeAddMemberGroupId;
+  bool _isManagedMemberMode = false;
+  final TextEditingController _memberPhoneCtrl = TextEditingController();
+  final TextEditingController _managedNameCtrl = TextEditingController();
+  final TextEditingController _managedUsernameCtrl = TextEditingController();
+  final TextEditingController _managedPasswordCtrl = TextEditingController();
+
+  List<FamilyGroup> _groups = [];
+  final Map<int, List<FamilyMemberView>> _membersMap = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  @override
+  void dispose() {
+    _groupNameCtrl.dispose();
+    _memberPhoneCtrl.dispose();
+    _managedNameCtrl.dispose();
+    _managedUsernameCtrl.dispose();
+    _managedPasswordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    try {
+      final groups = await app.repo.allFamilyGroupsForUser(me.id);
+      final Map<int, List<FamilyMemberView>> members = {};
+
+      for (final g in groups) {
+        final mList = await app.repo.familyMembersWithLimits(g.id);
+        members[g.id] = mList;
+      }
+
+      if (mounted) {
+        setState(() {
+          _groups = groups;
+          _membersMap.clear();
+          _membersMap.addAll(members);
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _createGroup() async {
+    final name = _groupNameCtrl.text.trim();
+    if (name.isEmpty) return;
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    try {
+      await app.repo.createFamily(me.id, name);
+      _groupNameCtrl.clear();
+      setState(() => _showCreateGroup = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم إنشاء المجموعة العائلية بنجاح 🎉'),
+            backgroundColor: Color(0xFF0F9D58),
+          ),
+        );
+      }
+      _loadData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر الإنشاء: ${e.toString()}'), backgroundColor: Colors.red.shade800),
+        );
+      }
+    }
+  }
+
+  Future<void> _addMember(int groupId) async {
+    final phone = _memberPhoneCtrl.text.trim();
+    if (phone.isEmpty) return;
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    try {
+      await app.repo.addFamilyMember(me.id, groupId, phone);
+      _memberPhoneCtrl.clear();
+      setState(() => _activeAddMemberGroupId = null);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تمت إضافة العضو إلى المجموعة العائلية بنجاح ✓'),
+            backgroundColor: Color(0xFF0F9D58),
+          ),
+        );
+      }
+      _loadData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر إضافة العضو: ${e.toString()}'), backgroundColor: Colors.red.shade800),
+        );
+      }
+    }
+  }
+
+  Future<void> _createManagedMember(int groupId) async {
+    final name = _managedNameCtrl.text.trim();
+    final username = _managedUsernameCtrl.text.trim();
+    final pass = _managedPasswordCtrl.text.trim();
+    if (name.isEmpty || username.isEmpty || pass.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('جميع الحقول مطلوبة لإعداد الحساب')));
+      return;
+    }
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    final res = await app.repo.createManagedFamilyMember(
+      headUserId: me.id,
+      groupId: groupId,
+      name: name,
+      username: username,
+      password: pass,
+    );
+
+    if (mounted) {
+      if (res.ok) {
+        _managedNameCtrl.clear();
+        _managedUsernameCtrl.clear();
+        _managedPasswordCtrl.clear();
+        setState(() => _activeAddMemberGroupId = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(res.message), backgroundColor: const Color(0xFF0F9D58)),
+        );
+        _loadData();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(res.message), backgroundColor: Colors.red.shade800),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        appBar: AppBar(
+          title: const Text('مركز العائلة والجيوب المشتركة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF0A1F44),
+          elevation: 0.5,
+          leading: widget.onBack != null
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+                  onPressed: widget.onBack,
+                )
+              : null,
+          actions: [
+            TextButton.icon(
+              onPressed: () => setState(() => _showCreateGroup = !_showCreateGroup),
+              icon: Icon(_showCreateGroup ? Icons.close : Icons.add, size: 18, color: const Color(0xFF0D47A1)),
+              label: Text(
+                _showCreateGroup ? 'إلغاء' : 'مجموعة ➕',
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0D47A1)),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'تحديث',
+              onPressed: _loadData,
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: _loadData,
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  children: [
+                    // بانر المقدمة الملكي
+                    _buildIntroBanner(),
+
+                    // نموذج إنشاء مجموعة جديدة
+                    if (_showCreateGroup) ...[
+                      const SizedBox(height: 14),
+                      _buildCreateGroupCard(),
+                    ],
+
+                    const SizedBox(height: 16),
+
+                    // قائمة المجموعات العائلية
+                    if (_groups.isEmpty)
+                      _buildEmptyState()
+                    else
+                      ..._groups.map((g) => _buildGroupCard(g)),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  // بانر المقدمة الملكي
+  Widget _buildIntroBanner() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D47A1).withValues(alpha: 0.2),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.family_restroom_rounded, color: Colors.white, size: 28),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('مركز العائلة عبر الدول', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 4),
+                Text(
+                  'غذِّ أفراد عائلتك في أي دولة بضغطة واحدة ضمن سقوف شهرية مريحة وبحماية المقاصة الدولية 1103.',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5, height: 1.3),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // كرت إنشاء مجموعة
+  Widget _buildCreateGroupCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.blue.shade200),
+        boxShadow: [
+          BoxShadow(color: Colors.blue.shade900.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.stars_rounded, color: Color(0xFF0D47A1), size: 20),
+              SizedBox(width: 8),
+              Text('إنشاء مجموعة عائلية جديدة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0A1F44))),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _groupNameCtrl,
+            decoration: const InputDecoration(
+              labelText: 'اسم المجموعة العائلية',
+              hintText: 'مثال: عائلة اليماني أو أسرة الرياض',
+              prefixIcon: Icon(Icons.groups_rounded),
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0D47A1),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: _createGroup,
+            child: const Text('إنشاء المجموعة 👨‍👩‍👧', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // كرت المجموعة العائلية
+  Widget _buildGroupCard(FamilyGroup g) {
+    final app = context.watch<AppState>();
+    final me = app.me;
+    final isHead = me != null && g.headUserId == me.id;
+    final members = _membersMap[g.id] ?? [];
+    final isAddingThis = _activeAddMemberGroupId == g.id;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 3)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // رأس المجموعة
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF1976D2), Color(0xFF0D47A1)]),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.family_restroom_rounded, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(g.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44))),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Text('${members.length} أفراد', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                        if (isHead) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                            decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(6)),
+                            child: const Text('أنت رب العائلة 👑', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (isHead)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0D47A1),
+                    side: const BorderSide(color: Color(0xFF0D47A1)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _activeAddMemberGroupId = isAddingThis ? null : g.id;
+                      _memberPhoneCtrl.clear();
+                    });
+                  },
+                  icon: Icon(isAddingThis ? Icons.close : Icons.person_add_rounded, size: 16),
+                  label: Text(isAddingThis ? 'إلغاء' : '+ فرد', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+            ],
+          ),
+
+          // نموذج إضافة فرد (مسجل أو تابع مقيد)
+          if (isAddingThis) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFA7F3D0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Text('هاتف مسجل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          selected: !_isManagedMemberMode,
+                          onSelected: (v) => setState(() => _isManagedMemberMode = !v),
+                          selectedColor: const Color(0xFF0F9D58),
+                          labelStyle: TextStyle(color: !_isManagedMemberMode ? Colors.white : const Color(0xFF065F46)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Text('حساب تابع مقيد 🔒', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          selected: _isManagedMemberMode,
+                          onSelected: (v) => setState(() => _isManagedMemberMode = v),
+                          selectedColor: const Color(0xFF7C3AED),
+                          labelStyle: TextStyle(color: _isManagedMemberMode ? Colors.white : const Color(0xFF5B21B6)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (!_isManagedMemberMode) ...[
+                    const Text('إضافة فرد للعائلة برقم هاتفه المسجل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _memberPhoneCtrl,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              hintText: 'مثال: 770000004',
+                              isDense: true,
+                              prefixIcon: Icon(Icons.phone_iphone_rounded, size: 18),
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0F9D58),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: () => _addMember(g.id),
+                          child: const Text('إضافة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F3FF),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFDDD6FE)),
+                      ),
+                      child: const Text(
+                        '🔒 الحساب التابع المقيد لا يمكنه السحب النقدي أو الشحن الخارجي، وتغذيته واسترداده تتم حصرياً عبر رب الأسرة.',
+                        style: TextStyle(fontSize: 10.5, color: Color(0xFF5B21B6), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    TextField(
+                      controller: _managedNameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'الاسم الكامل للفرد التابع',
+                        isDense: true,
+                        prefixIcon: Icon(Icons.badge_outlined, size: 18),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _managedUsernameCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'اسم المستخدم للولوج',
+                              hintText: 'مثال: ammar_son',
+                              isDense: true,
+                              prefixIcon: Icon(Icons.alternate_email, size: 18),
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _managedPasswordCtrl,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'كلمة المرور',
+                              isDense: true,
+                              prefixIcon: Icon(Icons.lock_outline, size: 18),
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF7C3AED),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () => _createManagedMember(g.id),
+                      child: const Text('إنشاء الحساب التابع وربطه بالعائلة 🔒', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+
+          const Divider(height: 24),
+
+          // قائمة الأفراد
+          if (members.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: Text('لا يوجد أفراد مسجلون في هذه المجموعة بعد', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+              ),
+            )
+          else
+            ...members.map((m) => _buildMemberTile(g, m, isHead)),
+        ],
+      ),
+    );
+  }
+
+  // كرت الفرد مع شريط الإنفاق والأزرار
+  Widget _buildMemberTile(FamilyGroup g, FamilyMemberView m, bool isHead) {
+    final pct = (m.monthlyUsd / (m.monthlyLimitUsd > 0 ? m.monthlyLimitUsd : 1.0)) * 100.0;
+    final isHigh = pct > 85.0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: m.isFamilyRestricted
+                        ? [const Color(0xFF7C3AED), const Color(0xFF6D28D9)]
+                        : (m.isVerified
+                            ? [const Color(0xFF10B981), const Color(0xFF059669)]
+                            : [const Color(0xFF64748B), const Color(0xFF475569)]),
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  m.name.isNotEmpty ? m.name.characters.first : '👤',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0A1F44))),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${m.country} • ${m.phone}',
+                      style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, fontFamily: 'A2Z'),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: m.isFamilyRestricted
+                      ? const Color(0xFFF3E8FF)
+                      : (m.isVerified ? const Color(0xFFE8F5E9) : Colors.amber.shade50),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  m.isFamilyRestricted
+                      ? 'حساب مقيد 🔒'
+                      : (m.isVerified ? 'موثق ✓' : 'غير موثق ⚠️'),
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                    color: m.isFamilyRestricted
+                        ? const Color(0xFF6B21A8)
+                        : (m.isVerified ? const Color(0xFF065F46) : Colors.amber.shade900),
+                  ),
+                ),
+              ),
+              if (isHead) ...[
+                const SizedBox(width: 6),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0D47A1),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    elevation: 0,
+                  ),
+                  onPressed: () => _showFundMemberModal(m),
+                  child: const Text('⚡ تغذية', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
+                ),
+                if (m.isFamilyRestricted || !m.isVerified) ...[
+                  const SizedBox(width: 4),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFDC2626),
+                      side: const BorderSide(color: Color(0xFFDC2626)),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () => _showReclaimMemberModal(m),
+                    child: const Text('استرداد ⤓', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ],
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // شريط نسبة استهلاك السقف الشهري
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: (pct / 100.0).clamp(0.0, 1.0),
+              minHeight: 6,
+              backgroundColor: Colors.grey.shade200,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isHigh ? const Color(0xFFE11D48) : const Color(0xFF1976D2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'استهلاك الشهر: ${m.monthlyUsd.toInt()}\$ / حد ${m.monthlyLimitUsd.toInt()}\$',
+                style: TextStyle(fontSize: 10, color: Colors.grey.shade600, fontFamily: 'A2Z'),
+              ),
+              Text(
+                '${pct.clamp(0, 100).toInt()}%',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'A2Z',
+                  color: isHigh ? const Color(0xFFE11D48) : Colors.grey.shade700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // نافذة تغذية فرد العائلة
+  Future<void> _showFundMemberModal(FamilyMemberView member) async {
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    final allPockets = await app.repo.pockets(me.id);
+    final pockets = allPockets.where((p) => p.currency != null).toList();
+    if (pockets.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لا توجد جيوب نقدية متاحة للتمويل')),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    int selectedPocketId = pockets.first.id;
+    final amtCtrl = TextEditingController(text: '100');
+    bool showReceipt = false;
+    String receiptCode = '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final curPocket = pockets.firstWhere((p) => p.id == selectedPocketId, orElse: () => pockets.first);
+          final cur = curPocket.currency ?? 'YER';
+
+          if (showReceipt) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE8F5E9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.check_circle_rounded, color: Color(0xFF0F9D58), size: 40),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('وصلت التغذية العائلية بنجاح 🎉', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: Color(0xFF0A1F44))),
+                    const SizedBox(height: 6),
+                    Text('رقم القيد الرسمي: $receiptCode', style: const TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'A2Z')),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Column(
+                        children: [
+                          _receiptRow('المستفيد', member.name),
+                          const Divider(height: 12),
+                          _receiptRow('المبلغ المودع', formatMoney(num.tryParse(amtCtrl.text) ?? 0, cur)),
+                          const Divider(height: 12),
+                          _receiptRow('الحساب الوسيط', '1103 مقاصة دولية وتسويات عائلية'),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0D47A1),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _loadData();
+                      },
+                      child: const Text('تم — إغلاق الإيصال', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.monetization_on_rounded, color: Color(0xFF0D47A1), size: 24),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text('تغذية محفظة ${member.name}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        ),
+                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 6),
+                    Text(
+                      'السقف اليومي المتاح: ${member.dailyLimitUsd.toInt()}\$ • الشهري: ${member.monthlyLimitUsd.toInt()}\$',
+                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // اختيار الجيب المصدر
+                    const Text('من جيبك النقدي:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<int>(
+                      initialValue: selectedPocketId,
+                      decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+                      items: pockets.map((p) {
+                        return DropdownMenuItem<int>(
+                          value: p.id,
+                          child: Text('جيب ${p.currency} (الرصيد: ${formatMoney(p.balance, p.currency ?? '')})'),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) setModalState(() => selectedPocketId = val);
+                      },
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // إدخال المبلغ
+                    TextField(
+                      controller: amtCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'المبلغ المراد تحويله',
+                        suffixText: cur,
+                        prefixIcon: const Icon(Icons.payments_rounded),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // مبالغ سريعة
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [50, 100, 250, 500].map((v) {
+                        return InkWell(
+                          onTap: () {
+                            setModalState(() => amtCtrl.text = v.toString());
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.blue.shade200),
+                            ),
+                            child: Text('+$v', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0D47A1), fontSize: 12)),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // بانر المقاصة الدولية 1103
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFBAE6FD)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.public_rounded, color: Color(0xFF0369A1), size: 22),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('مسار المقاصة الدولية 1103', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Color(0xFF0369A1))),
+                                Text(
+                                  'يمر التحويل عبر حساب المقاصة والتسويات الدولية مع التحقق اللحظي من السقوف والعقوبات.',
+                                  style: TextStyle(fontSize: 10.5, color: Color(0xFF075985)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0D47A1),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () async {
+                        final amt = int.tryParse(amtCtrl.text.replaceAll(',', '')) ?? 0;
+                        if (amt <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('الرجاء إدخال مبلغ صحيح')),
+                          );
+                          return;
+                        }
+
+                        final res = await app.eng.familyFund(
+                          headUserId: me.id,
+                          memberUserId: member.userId,
+                          amount: amt,
+                          fromPocketId: selectedPocketId,
+                        );
+
+                        if (!ctx.mounted) return;
+                        if (res.ok) {
+                          final eCode = (res.data['entryNumber'] as String?) ?? 'JE-1103';
+                          setModalState(() {
+                            showReceipt = true;
+                            receiptCode = eCode;
+                          });
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(res.message), backgroundColor: Colors.red.shade800),
+                          );
+                        }
+                      },
+                      child: const Text('تأكيد التغذية الفورية 💸', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _showReclaimMemberModal(FamilyMemberView member) async {
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+
+    final amtCtrl = TextEditingController(text: '5000');
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('استرداد رصيد من ${member.name}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECACA)),
+                ),
+                child: const Text(
+                  'يحق لرب الأسرة استرداد الأموال من الحسابات التابعة المقيدة والأعضاء غير الموثقين لحمايتها.',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF991B1B)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amtCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'المبلغ المطلوب استرداده',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.payments_outlined),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () async {
+                  final amt = int.tryParse(amtCtrl.text.replaceAll(',', '')) ?? 0;
+                  if (amt <= 0) return;
+                  final res = await app.eng.familyWithdraw(
+                    headUserId: me.id,
+                    memberUserId: member.userId,
+                    amount: amt,
+                  );
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (res.ok) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(res.message), backgroundColor: const Color(0xFF0F9D58)),
+                    );
+                    _loadData();
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(res.message), backgroundColor: Colors.red.shade800),
+                    );
+                  }
+                },
+                child: const Text('تأكيد الاسترداد لمحفظتك ⤓', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _receiptRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0A1F44))),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.all(32),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.family_restroom_rounded, size: 52, color: Colors.grey.shade300),
+          const SizedBox(height: 12),
+          const Text('لا توجد مجموعات عائلية حتى الآن', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.grey)),
+          const SizedBox(height: 6),
+          Text(
+            'أنشئ مجموعة عائلية وأضف أفراد أسرتك في أي دولة لتغذية محافظهم بضغطة واحدة.',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0D47A1),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () => setState(() => _showCreateGroup = true),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('إنشاء مجموعة عائلية الآن'),
+          ),
+        ],
+      ),
+    );
+  }
+}

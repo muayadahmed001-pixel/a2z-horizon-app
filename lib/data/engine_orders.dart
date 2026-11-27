@@ -1,0 +1,2341 @@
+// ============================================================
+// A2Z HORIZON — المحرك المالي (الجزء 2): السوق والطلبات وPOS والإدارة
+// ============================================================
+import 'package:sqflite/sqflite.dart';
+import '../core/constants.dart';
+import '../core/format.dart';
+import 'engine.dart';
+import 'ledger.dart';
+import 'models.dart';
+
+/// رسوم المنصة المتدرجة على التاجر حسب إجمالي الفاتورة بالريال اليمني
+/// شرائح متدرجة غير متداخلة تُخصم حصراً من تسوية التاجر ولا يتحملها العميل أبداً
+int calculateTieredPlatformCommission(int invoiceTotalYer) {
+  final amountYer = invoiceTotalYer ~/ 100;
+  if (amountYer <= 10000) return 50 * 100; // 50 YER
+  if (amountYer <= 25000) return 80 * 100; // 80 YER
+  if (amountYer <= 50000) return 100 * 100; // 100 YER
+  if (amountYer <= 100000) return 180 * 100; // 180 YER
+  return 200 * 100; // 200 YER
+}
+
+class OrderEngine {
+  final Engine eng;
+  OrderEngine(this.eng);
+
+  Future<Database> get db => eng.db;
+
+  // ==================== السلة ====================
+  Future<int> addToCart(int userId, int productId, int qty) async {
+    final d = await db;
+    return d.transaction((txn) async {
+      final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
+      if (p.isEmpty) throw OpFail('المنتج غير موجود');
+      if ((p.first['stock'] as int?)! < 1) throw OpFail('نفد مخزون المنتج');
+      if ((p.first['active'] as int?) != 1) throw OpFail('المنتج غير متاح');
+      final ex = await txn.query('cart_items', where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
+      if (ex.isNotEmpty) {
+        final newQty = ((ex.first['qty'] as int?) ?? 0) + qty;
+        if (newQty > (p.first['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
+        await txn.update('cart_items', {'qty': newQty}, where: 'id = ?', whereArgs: [ex.first['id']]);
+        return newQty;
+      }
+      await txn.insert('cart_items', {'userId': userId, 'productId': productId, 'qty': qty});
+      return qty;
+    });
+  }
+
+  Future<void> setCartQty(int userId, int productId, int qty) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      if (qty <= 0) {
+        await txn.delete('cart_items', where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
+      } else {
+        final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
+        if (p.isEmpty) throw OpFail('المنتج غير موجود');
+        if (qty > (p.first['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
+        await txn.update('cart_items', {'qty': qty}, where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
+      }
+    });
+  }
+
+  Future<List<Map<String, Object?>>> cartDetailed(int userId) async {
+    final d = await db;
+    return d.rawQuery('''
+      SELECT c.id AS cartId, c.qty, p.id AS productId, p.name, p.price, p.emoji, p.stock, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji
+      FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
+      WHERE c.userId = ? ORDER BY c.id''', [userId]);
+  }
+
+  // ==================== معاينة الشراء المزدوج (مطابقة Next.js) ====================
+  Future<Map<String, dynamic>> previewCheckout({
+    required int userId,
+    required int? pocketId,
+    required String paymentMethod,
+    String? couponCode,
+  }) async {
+    final d = await db;
+    return d.transaction((txn) async {
+      final items = await txn.rawQuery('''
+        SELECT c.qty, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, s.id AS storeId, s.ownerId, s.name AS storeName, s.minFreeDelivery
+        FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
+        WHERE c.userId = ?''', [userId]);
+      if (items.isEmpty) return {'ok': false, 'message': 'السلة فارغة'};
+
+      int total = 0;
+      for (final it in items) {
+        final qty = (it['qty'] as int?) ?? 1;
+        final retail = (it['price'] as int?) ?? 0;
+        final wholesale = (it['wholesalePrice'] as int?) ?? 0;
+        final wholesaleMin = (it['wholesaleMinQty'] as int?) ?? 0;
+        final bulk = (it['bulkPrice'] as int?) ?? 0;
+        final bulkMin = (it['bulkMinQty'] as int?) ?? 0;
+
+        int unitPrice = retail;
+        if (bulk > 0 && bulkMin > 0 && qty >= bulkMin) {
+          unitPrice = bulk;
+        } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
+          unitPrice = wholesale;
+        }
+        total += unitPrice * qty;
+      }
+
+      int discount = 0;
+      if (couponCode != null && couponCode.trim().isNotEmpty) {
+        final cleanCode = couponCode.trim().toUpperCase();
+        final cRows = await txn.query('coupons', where: 'code = ? AND active = 1', whereArgs: [cleanCode]);
+        if (cRows.isNotEmpty) {
+          final c = Coupon.fromMap(cRows.first);
+          if (total >= c.minOrder) {
+            if (c.discountAmount > 0) {
+              discount = c.discountAmount;
+            } else {
+              discount = (total * c.discountPercent ~/ 100);
+            }
+            if (discount > c.maxDiscount) discount = c.maxDiscount;
+            if (discount > total) discount = total;
+          }
+        }
+      }
+      final finalTotal = total - discount;
+      final minFree = (items.first['minFreeDelivery'] as int?) ?? 0;
+      final s = await eng.settings(txn);
+      final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
+      final deliveryFee = (minFree > 0 && finalTotal >= minFree) ? 0 : baseFee;
+      final grandYer = finalTotal + deliveryFee;
+
+      Pocket pocket;
+      if (pocketId != null) {
+        final pRows = await txn.query('pockets', where: 'id = ? AND userId = ?', whereArgs: [pocketId, userId]);
+        pocket = pRows.isNotEmpty ? Pocket.fromMap(pRows.first) : await eng.mainPocket(txn, userId);
+      } else {
+        pocket = await eng.mainPocket(txn, userId);
+      }
+
+      final pocketCur = pocket.currency ?? 'YER';
+      int debitAmount = grandYer;
+      double rate = 1.0;
+      if (pocketCur != 'YER') {
+        final fx = double.tryParse(s['fx_$pocketCur'] ?? '') ?? (pocketCur == 'SAR' ? 665.0 : 2500.0);
+        rate = fx / 100.0;
+        debitAmount = ((grandYer / fx) * 100).round();
+      }
+
+      final lines = [
+        {'acct': '2101 أمانات عملاء (جيب $pocketCur)', 'type': 'DEBIT', 'amount': debitAmount, 'cur': pocketCur},
+        {'acct': '2105 أمانات تجار ولوجستيات (حجز ضمان)', 'type': 'CREDIT', 'amount': debitAmount, 'cur': pocketCur},
+      ];
+
+      final commission = calculateTieredPlatformCommission(finalTotal);
+
+      return {
+        'ok': true,
+        'itemsTotal': total,
+        'subtotal': finalTotal,
+        'discount': discount,
+        'deliveryFee': deliveryFee,
+        'commission': commission,
+        'grandYer': grandYer,
+        'debitAmount': debitAmount,
+        'pocketCurrency': pocketCur,
+        'exchangeRate': rate,
+        'pocketBalance': pocket.balance,
+        'balanceAfter': pocket.balance - debitAmount,
+        'freeDeliveryApplied': deliveryFee == 0,
+        'lines': lines,
+      };
+    });
+  }
+
+  // ==================== إتمام الشراء ====================
+  Future<OpResult> checkout({
+    required int userId,
+    required String address,
+    required String paymentMethod, // WALLET / CASH / OTHER
+    String? payerName,
+    int? pocketId,
+    double? deliveryLat,
+    double? deliveryLng,
+    String? note,
+    String? couponCode,
+    String? idemKey,
+    DateTime? at,
+  }) async {
+    if (address.trim().length < 5) return OpResult(false, 'اكتب عنوان التوصيل بشكل واضح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final customer = await eng.userById(txn, userId);
+        if (!customer.isActive) throw OpFail('حسابك غير نشط');
+
+        final items = await txn.rawQuery('''
+          SELECT c.qty, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery
+          FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
+          WHERE c.userId = ?''', [userId]);
+        if (items.isEmpty) throw OpFail('السلة فارغة');
+
+        // كل السلة من متجر واحد (السوق يفرض ذلك)
+        final storeId = items.first['storeId'] as int;
+        final merchantId = items.first['ownerId'] as int;
+        final storeName = items.first['storeName'] as String;
+        if ((items.first['isOpen'] as int? ?? 0) != 1) throw OpFail('المتجر مغلق حالياً — لا يستقبل طلبات');
+
+        int total = 0;
+        final itemPrices = <int, int>{};
+        for (final it in items) {
+          final pId = it['productId'] as int;
+          final qty = (it['qty'] as int?) ?? 1;
+          final retail = (it['price'] as int?) ?? 0;
+          final wholesale = (it['wholesalePrice'] as int?) ?? 0;
+          final wholesaleMin = (it['wholesaleMinQty'] as int?) ?? 0;
+          final bulk = (it['bulkPrice'] as int?) ?? 0;
+          final bulkMin = (it['bulkMinQty'] as int?) ?? 0;
+
+          int unitPrice = retail;
+          if (bulk > 0 && bulkMin > 0 && qty >= bulkMin) {
+            unitPrice = bulk;
+          } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
+            unitPrice = wholesale;
+          }
+          itemPrices[pId] = unitPrice;
+          total += unitPrice * qty;
+        }
+
+        int discount = 0;
+        if (couponCode != null && couponCode.trim().isNotEmpty) {
+          final cleanCode = couponCode.trim().toUpperCase();
+          final cRows = await txn.query('coupons', where: 'code = ? AND active = 1', whereArgs: [cleanCode]);
+          if (cRows.isNotEmpty) {
+            final c = Coupon.fromMap(cRows.first);
+            if ((c.storeId == null || c.storeId == storeId) && total >= c.minOrder) {
+              if (c.discountAmount > 0) {
+                discount = c.discountAmount;
+              } else {
+                discount = (total * c.discountPercent ~/ 100);
+              }
+              if (discount > c.maxDiscount) discount = c.maxDiscount;
+              if (discount > total) discount = total;
+              await txn.rawUpdate('UPDATE coupons SET usedCount = usedCount + 1 WHERE id = ?', [c.id]);
+            }
+          }
+        }
+        final finalTotal = total - discount;
+
+        final minFree = (items.first['minFreeDelivery'] as int?) ?? 0;
+        final s = await eng.settings(txn);
+        final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
+        final deliveryFee = (minFree > 0 && finalTotal >= minFree) ? 0 : baseFee;
+        final commission = calculateTieredPlatformCommission(finalTotal);
+
+        // خصم مخزون شرطي ذري (مطابق لإصلاح P-09 في الويب)
+        for (final it in items) {
+          final n = await txn.rawUpdate('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ? AND active = 1',
+              [it['qty'], it['productId'], it['qty']]);
+          if (n != 1) throw OpFail('نفد مخزون «${it['name']}» أثناء المراجعة — حدّث السلة');
+        }
+
+        final code = await Ledger.nextCode(txn, SettingsKeys.ordCounter, 'ORD');
+        final deliveryPin = (1000 + (DateTime.now().microsecondsSinceEpoch % 9000)).toString();
+        final orderId = await txn.insert('orders', {
+          'code': code,
+          'customerId': userId,
+          'storeId': storeId,
+          'merchantId': merchantId,
+          'riderId': null,
+          'total': finalTotal,
+          'deliveryFee': deliveryFee,
+          'commission': commission,
+          'paymentMethod': paymentMethod,
+          'status': OrderStatus.pending,
+          'stage': 'PENDING',
+          'deliveryPin': deliveryPin,
+          'address': address.trim(),
+          'note': (note ?? '').trim(),
+          'createdAt': (at ?? DateTime.now()).toIso8601String(),
+          'updatedAt': (at ?? DateTime.now()).toIso8601String(),
+        });
+        for (final it in items) {
+          final pId = it['productId'] as int;
+          final appliedPrice = itemPrices[pId] ?? (it['price'] as int? ?? 0);
+          await txn.insert('order_items', {'orderId': orderId, 'productId': pId, 'name': it['name'], 'price': appliedPrice, 'qty': it['qty']});
+        }
+        await txn.delete('cart_items', where: 'userId = ?', whereArgs: [userId]);
+
+        if (paymentMethod == 'WALLET') {
+          // الحجز في أمانة التاجر واللوجستيات (ضمان — Escrow)
+          Pocket pocket;
+          if (pocketId != null) {
+            final pRows = await txn.query('pockets', where: 'id = ? AND userId = ?', whereArgs: [pocketId, userId]);
+            pocket = pRows.isNotEmpty ? Pocket.fromMap(pRows.first) : await eng.mainPocket(txn, userId);
+          } else {
+            pocket = await eng.mainPocket(txn, userId);
+          }
+
+          final grandYer = finalTotal + deliveryFee;
+          final pocketCur = pocket.currency ?? 'YER';
+          int grandInPocketCur = grandYer;
+          double exchangeRate = 1.0;
+
+          if (pocketCur != 'YER') {
+            final fx = double.tryParse(s['fx_$pocketCur'] ?? '') ?? (pocketCur == 'SAR' ? 665.0 : 2500.0);
+            exchangeRate = fx / 100.0;
+            grandInPocketCur = ((grandYer / fx) * 100).round();
+          }
+
+          if (pocket.balance < grandInPocketCur) {
+            throw OpFail('رصيد جيب $pocketCur غير كافٍ — المطلوب ${Money.fmt(grandInPocketCur, withSymbol: true, cur: pocketCur)} والمتاح ${Money.fmt(pocket.balance, withSymbol: true, cur: pocketCur)}');
+          }
+
+          await Ledger.movePocket(txn, pocket.id, -grandInPocketCur);
+          await Ledger.entry(txn,
+              opType: Ops.purchase,
+              note: 'تسوق من $storeName — طلب $code — ${customer.name}${pocketCur != 'YER' ? " (خصم $pocketCur بسعر صرف $exchangeRate)" : ""}${discount > 0 ? " (خصم كوبون: ${Money.fmt(discount, withSymbol: true)})" : ""}',
+              currency: pocketCur,
+              amount: grandInPocketCur,
+              actorId: userId,
+              refType: 'ORDER',
+              refId: orderId,
+              at: at,
+              lines: [
+                (Acct.clientCash, 'DEBIT', grandInPocketCur),
+                (Acct.merchantEscrow, 'CREDIT', grandInPocketCur),
+              ]);
+          // كاش باك فوري للتسوق الرقمي
+          final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
+          await eng.earnPoints(txn, userId, finalTotal * cashbackBps ~/ 10000, 'EARN_CASHBACK', 'كاش باك طلب $code', at: at);
+        }
+
+        await Ledger.notify(txn, merchantId, 'طلب جديد 🛎️',
+            'طلب $code من ${customer.name} بقيمة ${Money.fmt(finalTotal, withSymbol: true)} — بانتظار تأكيدك',
+            type: 'order', at: at);
+        await Ledger.notify(txn, userId, 'تم إنشاء طلبك 🧾',
+            'طلبك $code من $storeName بقيمة ${Money.fmt(finalTotal + deliveryFee, withSymbol: true)} — ${paymentMethod == 'WALLET' ? 'حُجز المبلغ في أمانة المنصة حتى التسليم' : 'الدفع نقداً عند الاستلام'}',
+            type: 'order', at: at);
+        final createdOrderRow = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        final createdOrder = Order.fromMap(createdOrderRow.first);
+        final res = OpResult(true, 'أُنشئ الطلب $code بنجاح', data: {
+          'order': createdOrder,
+          'orderId': orderId,
+          'code': code,
+          'total': finalTotal,
+          'deliveryFee': deliveryFee,
+        });
+        await eng.idemPut(txn, idemKey, Ops.purchase, userId, res.message);
+        return res;
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إتمام الشراء — أعد المحاولة');
+    }
+  }
+
+  // ==================== تأكيد التاجر ====================
+  Future<OpResult> merchantConfirm({required int merchantUserId, required int orderId, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(rows.first);
+        if (o.status != OrderStatus.pending) throw OpFail('الطلب ليس في حالة الانتظار');
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [o.storeId]);
+        final isOwner = store.isNotEmpty && (store.first['ownerId'] as int) == merchantUserId;
+        final isStaff = (await txn.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [o.storeId, merchantUserId])).isNotEmpty;
+        if (!isOwner && !isStaff) {
+          throw OpFail('لا تملك صلاحية تأكيد هذا الطلب');
+        }
+        // إسناد تلقائي إن كان كابتن واحد نشط (قاعدة الويب)
+        final drivers = await txn.query('users', where: "role = 'DRIVER' AND status = 'ACTIVE'");
+        int? autoRider = drivers.length == 1 ? drivers.first['id'] as int : null;
+        final n = await txn.rawUpdate("UPDATE orders SET status = 'CONFIRMED', stage = 'ACCEPTED', riderId = ?, updatedAt = ? WHERE id = ? AND status = 'PENDING'",
+            [autoRider, (at ?? DateTime.now()).toIso8601String(), orderId]);
+        if (n != 1) throw OpFail('تعذر تأكيد الطلب — حاول مجدداً');
+        await Ledger.notify(txn, o.customerId, 'متجرك أكّد الطلب ✅', 'طلب ${o.code} مؤكد الآن${autoRider != null ? ' — سُند للكابتن' : ' — بانتظار قبول كابتن'}', type: 'order', at: at);
+        if (autoRider != null) {
+          await Ledger.notify(txn, autoRider, 'مهمة توصيل جديدة 🛵', 'طلب ${o.code} بانتظار قبولك من طابور المهام', type: 'order', at: at);
+        }
+        return OpResult(true, 'أُكد الطلب ${o.code}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التأكيد — أعد المحاولة');
+    }
+  }
+
+  // ==================== قبول الكابتن ====================
+  Future<OpResult> driverAccept({required int riderId, required int orderId, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rider = await eng.userById(txn, riderId);
+        if (rider.role != Roles.driver || !rider.isActive) throw OpFail('غير مصرح — هذا القسم للكباتن النشطين فقط');
+        final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(rows.first);
+        if (o.status != OrderStatus.confirmed) throw OpFail('المهمة لم تعد متاحة في الطابور');
+        // مطالبة ذرية (إصلاح P-13 في الويب)
+        final n = await txn.rawUpdate(
+            "UPDATE orders SET status = 'IN_DELIVERY', stage = 'HEADING_TO_STORE', riderId = ?, updatedAt = ? WHERE id = ? AND status = 'CONFIRMED' AND (riderId IS NULL OR riderId = ?)",
+            [riderId, (at ?? DateTime.now()).toIso8601String(), orderId, riderId]);
+        if (n != 1) throw OpFail('سبقك كابتن آخر لهذه المهمة');
+        await Ledger.notify(txn, o.customerId, 'طلبك في الطريق 🛵', 'الكابتن ${rider.name} في طريقه للمتجر لاستلام طلب ${o.code}', type: 'order', at: at);
+        await Ledger.notify(txn, o.merchantId, 'انطلق التوصيل 🛵', 'الكابتن ${rider.name} قبل طلب ${o.code}', type: 'order', at: at);
+        return OpResult(true, 'استلمت المهمة ${o.code}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر قبول المهمة — أعد المحاولة');
+    }
+  }
+
+  // ==================== التسليم (تحرير الضمان + تحقق PIN) ====================
+  Future<OpResult> deliver({required int riderId, required int orderId, String? pin, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rider = await eng.userById(txn, riderId);
+        final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(rows.first);
+        if (o.status != OrderStatus.inDelivery) throw OpFail('الطلب ليس قيد التوصيل');
+        if (o.riderId != riderId) throw OpFail('هذه المهمة مسندة لكابتن آخر');
+        if (pin != null && pin.trim().isNotEmpty) {
+          if (pin.trim() != o.deliveryPin.trim()) {
+            throw OpFail('رمز التسليم (PIN) غير صحيح! اطلب الرمز المكون من 4 أرقام من العميل');
+          }
+        }
+        final n = await txn.rawUpdate("UPDATE orders SET status = 'DELIVERED', stage = 'DELIVERED', updatedAt = ? WHERE id = ? AND status = 'IN_DELIVERY' AND riderId = ?",
+            [(at ?? DateTime.now()).toIso8601String(), orderId, riderId]);
+        if (n != 1) throw OpFail('تعذر تسجيل التسليم');
+
+        final s = await eng.settings(txn);
+        final customer = await eng.userById(txn, o.customerId);
+        final merchantPocket = await eng.mainPocket(txn, o.merchantId);
+        final riderPocket = await eng.mainPocket(txn, riderId);
+
+        if (o.paymentMethod == 'WALLET') {
+          // تحرير أمانة التاجر: عمولة للخزينة والباقي للتاجر والفرع
+          final netMerchant = o.total - o.commission;
+          await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
+          await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, o.storeId]);
+          await Ledger.entry(txn,
+              opType: Ops.purchase,
+              note: 'تحرير أمانة التاجر عند تسليم ${o.code} — عمولة المنصة ${Money.fmt(o.commission, withSymbol: true)}',
+              currency: 'YER',
+              amount: o.total,
+              actorId: riderId,
+              refType: 'ORDER',
+              refId: o.id,
+              at: at,
+              lines: [
+                (Acct.merchantEscrow, 'DEBIT', o.total),
+                (Acct.treasury, 'CREDIT', o.commission),
+                (Acct.clientCash, 'CREDIT', netMerchant),
+              ]);
+          // صرف أجرة التوصيل للكابتن من أمانة اللوجستيات
+          if (o.deliveryFee > 0) {
+            await Ledger.movePocket(txn, riderPocket.id, o.deliveryFee);
+            await Ledger.entry(txn,
+                opType: Ops.driverPayout,
+                note: 'أتعاب توصيل ${o.code} — ${rider.name}',
+                currency: 'YER',
+                amount: o.deliveryFee,
+                actorId: riderId,
+                refType: 'ORDER',
+                refId: o.id,
+                at: at,
+                lines: [(Acct.logisticsEscrow, 'DEBIT', o.deliveryFee), (Acct.clientCash, 'CREDIT', o.deliveryFee)]);
+          }
+        } else {
+          // دفع عند الاستلام: النقد تحصّل فعلياً — قيد تحصيل شامل متوازن
+          final netMerchant = o.total - o.commission;
+          await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
+          await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, o.storeId]);
+          await Ledger.movePocket(txn, riderPocket.id, o.deliveryFee);
+          await Ledger.entry(txn,
+              opType: Ops.cashDeposit,
+              note: 'تحصيل نقدي عند تسليم ${o.code} — ${customer.name}',
+              currency: 'YER',
+              amount: o.total + o.deliveryFee,
+              actorId: riderId,
+              refType: 'ORDER',
+              refId: o.id,
+              at: at,
+              lines: [
+                (Acct.trustBanks, 'DEBIT', o.total + o.deliveryFee),
+                (Acct.treasury, 'CREDIT', o.commission),
+                (Acct.clientCash, 'CREDIT', netMerchant),
+                if (o.deliveryFee > 0) (Acct.clientCash, 'CREDIT', o.deliveryFee),
+              ]);
+          // كاش باك للطلبات النقدية يُحتسب عند التسليم
+          final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
+          await eng.earnPoints(txn, o.customerId, o.total * cashbackBps ~/ 10000, 'EARN_CASHBACK', 'كاش باك طلب نقدي ${o.code}', at: at);
+        }
+
+        await Ledger.notify(txn, o.customerId, 'سُلم طلبك ✅', 'طلب ${o.code} وصل — نتمنى لك تجربة سعيدة', type: 'order', at: at);
+        await Ledger.notify(txn, o.merchantId, 'انتهى الطلب 💰',
+            o.paymentMethod == 'WALLET' ? 'أُودع ${Money.fmt(o.total - o.commission, withSymbol: true)} (بعد عمولة ${Money.fmt(o.commission, withSymbol: true)}) في محفظتك' : 'سُلم طلبك النقدي ${o.code}',
+            type: 'order', at: at);
+        return OpResult(true, 'سُلم الطلب ${o.code} — أتعابك ${Money.fmt(o.deliveryFee, withSymbol: true)}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر تسجيل التسليم — أعد المحاولة');
+    }
+  }
+
+  // ==================== إلغاء العميل (قبل التسليم) ====================
+  Future<OpResult> cancelByCustomer({required int userId, required int orderId, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(rows.first);
+        if (o.customerId != userId) throw OpFail('هذا الطلب ليس لك');
+        if (o.status != OrderStatus.pending && o.status != OrderStatus.confirmed) {
+          throw OpFail('لا يمكن الإلغاء بعد انطلاق التوصيل — تواصل مع المتجر');
+        }
+        final n = await txn.rawUpdate("UPDATE orders SET status = 'CANCELLED', updatedAt = ? WHERE id = ? AND status IN ('PENDING','CONFIRMED')",
+            [(at ?? DateTime.now()).toIso8601String(), orderId]);
+        if (n != 1) throw OpFail('تعذر الإلغاء — حاول مجدداً');
+        // إرجاع المخزون
+        final items = await txn.query('order_items', where: 'orderId = ?', whereArgs: [orderId]);
+        for (final it in items) {
+          await txn.rawUpdate('UPDATE products SET stock = stock + ? WHERE id = ?', [it['qty'], it['productId']]);
+        }
+        if (o.paymentMethod == 'WALLET') {
+          // استرداد من أمانتي التاجر واللوجستيات (لم يُحرَّر شيء بعد)
+          final pocket = await eng.mainPocket(txn, userId);
+          await Ledger.movePocket(txn, pocket.id, o.total + o.deliveryFee);
+          await Ledger.entry(txn,
+              opType: Ops.refund,
+              note: 'استرداد مبلغ الطلب ${o.code} بعد الإلغاء',
+              currency: 'YER',
+              amount: o.total + o.deliveryFee,
+              actorId: userId,
+              refType: 'ORDER',
+              refId: o.id,
+              at: at,
+              lines: [
+                (Acct.merchantEscrow, 'DEBIT', o.total),
+                if (o.deliveryFee > 0) (Acct.logisticsEscrow, 'DEBIT', o.deliveryFee),
+                (Acct.clientCash, 'CREDIT', o.total + o.deliveryFee),
+              ]);
+        }
+        await Ledger.notify(txn, o.merchantId, 'أُلغي الطلب ❌', 'ألغى العميل طلب ${o.code} — عُدّ المخزون', type: 'order', at: at);
+        return OpResult(true, 'أُلغي الطلب ${o.code}${o.paymentMethod == 'WALLET' ? ' وعُد المبلغ لمحفظتك' : ''}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الإلغاء — أعد المحاولة');
+    }
+  }
+
+  // ==================== نقطة البيع ====================
+  Future<OpResult> posDigitalSale({
+    required int cashierId,
+    required int storeId,
+    required String customerPhone,
+    required int amount,
+    required String authCode,
+    String? idemKey,
+    DateTime? at,
+  }) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final cashier = await eng.userById(txn, cashierId);
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty) throw OpFail('المتجر غير موجود');
+        // الكاشير يجب أن يكون له دور في هذا المتجر (حماية صلاحيات)
+        final role = await txn.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [storeId, cashierId]);
+        if (role.isEmpty && (store.first['ownerId'] as int) != cashierId) throw OpFail('لست كاشيراً في هذا المتجر');
+
+        final customer = await eng.userByPhone(txn, customerPhone);
+        if (customer.role != Roles.client) throw OpFail('البيع الرقمي لعملاء المنصة فقط');
+        if (!customer.isActive) throw OpFail('حساب العميل غير نشط');
+
+        // التحقق من رمز التفويض — بلا رمز صالح لا يجوز الخصم (P-12)
+        final codeRows = await txn.query('pos_auth_codes',
+            where: 'userId = ? AND code = ? AND usedAt IS NULL AND expiresAt > ?',
+            whereArgs: [customer.id, authCode.trim(), Dates.nowIso()]);
+        if (codeRows.isEmpty) throw OpFail('رمز التفويض غير صالح أو منتهي — اطلب من العميل توليد رمز جديد');
+        final authAmount = (codeRows.first['amount'] as int?) ?? 0;
+        if (amount > authAmount) throw OpFail('المبلغ يتجاوز سقف التفويض (${Money.fmt(authAmount, withSymbol: true)})');
+
+        final pocket = await eng.mainPocket(txn, customer.id);
+        if (pocket.balance < amount) throw OpFail('رصيد العميل غير كافٍ');
+
+        final s = await eng.settings(txn);
+        final feeBps = int.tryParse(s[SettingsKeys.posFeeBps] ?? '') ?? 150;
+        final fee = amount * feeBps ~/ 10000;
+        final netMerchant = amount - fee;
+        final merchantId = store.first['ownerId'] as int;
+        final merchantPocket = await eng.mainPocket(txn, merchantId);
+
+        await Ledger.movePocket(txn, pocket.id, -amount);
+        await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
+        await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, storeId]);
+        await txn.update('pos_auth_codes', {'usedAt': (at ?? DateTime.now()).toIso8601String()}, where: 'id = ?', whereArgs: [codeRows.first['id']]);
+        final saleCode = await Ledger.nextCode(txn, SettingsKeys.saleCounter, 'CS');
+        await txn.insert('cashier_sales', {
+          'code': saleCode,
+          'cashierId': cashierId,
+          'storeId': storeId,
+          'customerId': customer.id,
+          'amount': amount,
+          'fee': fee,
+          'saleType': 'DIGITAL',
+          'authCodeId': codeRows.first['id'],
+          'createdAt': (at ?? DateTime.now()).toIso8601String(),
+        });
+        await Ledger.entry(txn,
+            opType: Ops.cashierSale,
+            note: 'بيع رقمي $saleCode — كاشير ${cashier.name} — عميل ${customer.name}',
+            currency: 'YER',
+            amount: amount,
+            actorId: cashierId,
+            refType: 'SALE',
+            at: at,
+            lines: [
+              (Acct.clientCash, 'DEBIT', amount),
+              (Acct.merchantEscrow, 'CREDIT', netMerchant),
+              if (fee > 0) (Acct.treasury, 'CREDIT', fee),
+            ]);
+        final posCashbackBps = int.tryParse(s[SettingsKeys.posCashbackBps] ?? '') ?? 50;
+        await eng.earnPoints(txn, customer.id, amount * posCashbackBps ~/ 10000, 'EARN_POS', 'كاش باك شراء نقطة البيع $saleCode', at: at);
+        await Ledger.notify(txn, customer.id, 'خصم من نقطة البيع 🧾',
+            'دُفع ${Money.fmt(amount, withSymbol: true)} في ${store.first['name']} — وفرت نقاط كاش باك',
+            type: 'pos', at: at);
+        await Ledger.notify(txn, merchantId, 'بيع رقمي جديد 💳', 'بيع $saleCode بمبلغ ${Money.fmt(netMerchant, withSymbol: true)} (بعد عمولة ${Money.fmt(fee, withSymbol: true)})', type: 'pos', at: at);
+        final res = OpResult(true, 'أُنجز البيع $saleCode — حُسم ${Money.fmt(amount, withSymbol: true)} من العميل');
+        await eng.idemPut(txn, idemKey, Ops.cashierSale, cashierId, res.message);
+        return res;
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إتمام البيع — أعد المحاولة');
+    }
+  }
+
+  Future<OpResult> posCashSale({required int cashierId, required int storeId, required int amount, DateTime? at}) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        await eng.userById(txn, cashierId);
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty) throw OpFail('المتجر غير موجود');
+        final role = await txn.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [storeId, cashierId]);
+        if (role.isEmpty && (store.first['ownerId'] as int) != cashierId) throw OpFail('لست كاشيراً في هذا المتجر');
+        final saleCode = await Ledger.nextCode(txn, SettingsKeys.saleCounter, 'CS');
+        await txn.insert('cashier_sales', {
+          'code': saleCode,
+          'cashierId': cashierId,
+          'storeId': storeId,
+          'customerId': null,
+          'amount': amount,
+          'fee': 0,
+          'saleType': 'CASH',
+          'authCodeId': null,
+          'createdAt': (at ?? DateTime.now()).toIso8601String(),
+        });
+        await Ledger.notify(txn, store.first['ownerId'] as int, 'بيع نقدي جديد 💵', 'بيع $saleCode بمبلغ ${Money.fmt(amount, withSymbol: true)} — نقد في الدرج', type: 'pos', at: at);
+        return OpResult(true, 'سُجل بيع نقدي $saleCode — ${Money.fmt(amount, withSymbol: true)}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر تسجيل البيع');
+    }
+  }
+
+  /// إيداع المبيعات النقدية في بنك الأمانة (DR 1101 / CR 2101 التاجر)
+  Future<OpResult> cashDeposit({required int cashierId, required int storeId, required int amount, DateTime? at}) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty) throw OpFail('المتجر غير موجود');
+        final merchantId = store.first['ownerId'] as int;
+        final bank = await txn.query('bank_trust', where: 'currency = ?', whereArgs: ['YER']);
+        if (bank.isEmpty) throw OpFail('لا يوجد بنك أمانة مُهيأ');
+        await txn.rawUpdate('UPDATE bank_trust SET balance = balance + ? WHERE id = ?', [amount, bank.first['id']]);
+        final merchantPocket = await eng.mainPocket(txn, merchantId);
+        await Ledger.movePocket(txn, merchantPocket.id, amount);
+        await Ledger.entry(txn,
+            opType: Ops.cashDeposit,
+            note: 'إيداع مبيعات نقدية في بنك الأمانة — ${store.first['name']}',
+            currency: 'YER',
+            amount: amount,
+            actorId: cashierId,
+            refType: 'CASH_DEPOSIT',
+            refId: storeId,
+            at: at,
+            lines: [(Acct.trustBanks, 'DEBIT', amount), (Acct.clientCash, 'CREDIT', amount)]);
+        await Ledger.notify(txn, merchantId, 'إيداع مبيعات نقدية 🏦', 'أُودع ${Money.fmt(amount, withSymbol: true)} في محفظتك من مبيعات الدرج', type: 'wallet', at: at);
+        return OpResult(true, 'أُودع ${Money.fmt(amount, withSymbol: true)} في بنك الأمانة');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الإيداع — أعد المحاولة');
+    }
+  }
+
+  // ==================== الاسترداد بموافقة العميل ====================
+  Future<OpResult> requestRefund({required int merchantUserId, required int storeId, required String customerPhone, required int amount, required String note, DateTime? at}) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    if (note.trim().isEmpty) return OpResult(false, 'اذكر سبب الاسترداد');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != merchantUserId) throw OpFail('لا تملك هذا المتجر');
+        final customer = await eng.userByPhone(txn, customerPhone);
+        if (customer.role != Roles.client) throw OpFail('المستلم عميل غير صالح');
+        await txn.insert('refund_consents', {
+          'merchantId': merchantUserId,
+          'userId': customer.id,
+          'amount': amount,
+          'note': note.trim(),
+          'status': 'PENDING',
+          'createdAt': (at ?? DateTime.now()).toIso8601String(),
+        });
+        await Ledger.notify(txn, customer.id, 'طلب استرداد ينتظر موافقتك ⏳',
+            'يطلب المتجر «${store.first['name']}» إعادة ${Money.fmt(amount, withSymbol: true)} لك — راجع موافقاتي', type: 'refund', at: at);
+        return OpResult(true, 'أُرسل طلب الاسترداد — ينتظر موافقة العميل');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إرسال الطلب');
+    }
+  }
+
+  Future<OpResult> resolveRefund({required int userId, required int consentId, required bool approve, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('refund_consents', where: 'id = ?', whereArgs: [consentId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final rc = RefundConsent.fromMap(rows.first);
+        if (rc.userId != userId) throw OpFail('هذا الطلب ليس موجهاً لك');
+        if (rc.status != 'PENDING') throw OpFail('تمت معالجة الطلب مسبقاً');
+        await txn.update('refund_consents', {'status': approve ? 'APPROVED' : 'REJECTED', 'resolvedAt': (at ?? DateTime.now()).toIso8601String()},
+            where: 'id = ?', whereArgs: [consentId]);
+        if (approve) {
+          final merchant = await eng.userById(txn, rc.merchantId);
+          final merchantPocket = await eng.mainPocket(txn, rc.merchantId);
+          if (merchantPocket.balance < rc.amount) throw OpFail('رصيد التاجر غير كافٍ لتنفيذ الاسترداد');
+          final userPocket = await eng.mainPocket(txn, userId);
+          await Ledger.movePocket(txn, merchantPocket.id, -rc.amount);
+          await Ledger.movePocket(txn, userPocket.id, rc.amount);
+          await Ledger.entry(txn,
+              opType: Ops.refund,
+              note: 'استرداد بموافقة العميل — ${merchant.name}',
+              currency: 'YER',
+              amount: rc.amount,
+              actorId: userId,
+              refType: 'REFUND',
+              refId: rc.id,
+              at: at,
+              lines: [(Acct.clientCash, 'DEBIT', rc.amount), (Acct.clientCash, 'CREDIT', rc.amount)]);
+          await Ledger.notify(txn, userId, 'تم الاسترداد ✅', 'أُضيف ${Money.fmt(rc.amount, withSymbol: true)} إلى محفظتك من ${merchant.name}', type: 'wallet', at: at);
+        }
+        await Ledger.notify(txn, rc.merchantId, approve ? 'وافق العميل على الاسترداد ✅' : 'رفض العميل الاسترداد ❌',
+            approve ? 'أُعيد ${Money.fmt(rc.amount, withSymbol: true)} إلى العميل من محفظتك' : 'لم يُخصم شيء', type: 'refund', at: at);
+        return OpResult(true, approve ? 'نُفذ الاسترداد' : 'رُفض الطلب');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر تنفيذ العملية');
+    }
+  }
+
+  // ==================== العمليات الإدارية ====================
+  Future<OpResult> adminApproveMerchant({required int adminId, required int userId, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('للمدير فقط');
+        final u = await eng.userById(txn, userId);
+        if (u.role != Roles.merchant) throw OpFail('الحساب ليس تاجراً');
+        await txn.update('users', {'status': 'ACTIVE'}, where: 'id = ?', whereArgs: [userId]);
+        await txn.update('stores', {'status': 'ACTIVE'}, where: 'ownerId = ?', whereArgs: [userId]);
+        await Ledger.notify(txn, userId, 'قُبل متجرك 🎉', 'راجعت الإدارة طلبك — متجرك يستقبل الطلبات الآن', type: 'system', at: at);
+        return OpResult(true, 'قُبل التاجر ${u.name}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر تنفيذ الموافقة');
+    }
+  }
+
+  Future<OpResult> adminSetUserStatus({required int adminId, required int userId, required String status}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('للمدير فقط');
+        final u = await eng.userById(txn, userId);
+        if (u.role == Roles.admin) throw OpFail('لا يمكن تعديل حساب مدير');
+        if (![UserStatus.active, UserStatus.suspended, UserStatus.pending].contains(status)) throw OpFail('حالة غير صالحة');
+        await txn.update('users', {'status': status}, where: 'id = ?', whereArgs: [userId]);
+        if (u.role == Roles.merchant) {
+          await txn.update('stores', {'status': status == UserStatus.active ? 'ACTIVE' : 'SUSPENDED'}, where: 'ownerId = ?', whereArgs: [userId]);
+        }
+        await Ledger.notify(txn, userId, status == UserStatus.suspended ? 'أُوقف حسابك' : 'عُود تفعيل حسابك',
+            status == UserStatus.suspended ? 'أوقفت الإدارة حسابك — راجع الإدارة' : 'يمكنك استخدام المنصة من جديد',
+            type: 'system');
+        return OpResult(true, 'حُدثت حالة ${u.name}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التحديث');
+    }
+  }
+
+  Future<OpResult> adminVerifyKyc({required int adminId, required int userId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('للمدير فقط');
+        final u = await eng.userById(txn, userId);
+        await txn.update('users', {'kyc': Kyc.verified}, where: 'id = ?', whereArgs: [userId]);
+        await Ledger.notify(txn, userId, 'تم توثيق حسابك ✅', 'ارتفعت حدودك اليومية — أهلاً بمستوى الثقة الأعلى', type: 'system');
+        return OpResult(true, 'وُثق حساب ${u.name}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التوثيق');
+    }
+  }
+
+  Future<OpResult> adminSetSetting({required int adminId, required String key, required String value}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('للمدير فقط');
+        if (value.isEmpty) throw OpFail('قيمة فارغة');
+        final ex = await txn.query('settings', where: 'key = ?', whereArgs: [key]);
+        if (ex.isEmpty) {
+          await txn.insert('settings', {'key': key, 'value': value});
+        } else {
+          await txn.update('settings', {'value': value}, where: 'key = ?', whereArgs: [key]);
+        }
+        return OpResult(true, 'حُفظ الإعداد');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الحفظ');
+    }
+  }
+
+  Future<OpResult> adminSanction({required int adminId, required String phone, required String reason, required bool add}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('للمدير فقط');
+        if (add) {
+          await txn.insert('sanctions', {'phone': phone.trim(), 'reason': reason.trim(), 'active': 1, 'createdBy': adminId, 'createdAt': Dates.nowIso()});
+        } else {
+          await txn.update('sanctions', {'active': 0}, where: 'phone = ?', whereArgs: [phone.trim()]);
+        }
+        return OpResult(true, add ? 'أُضيف الرقم للعقوبات' : 'رُفع القيد عن الرقم');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التنفيذ');
+    }
+  }
+
+  /// تسديد المنصة للمزود الحقيقي من أمانة المزودين
+  Future<OpResult> adminProviderSettle({required int adminId, required int providerId, required int amount, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('للمدير فقط');
+        final prov = await txn.query('bill_providers', where: 'id = ?', whereArgs: [providerId]);
+        if (prov.isEmpty) throw OpFail('المزود غير موجود');
+        if (amount <= 0) throw OpFail('المبلغ غير صالح');
+        final bank = await txn.query('bank_trust', where: 'currency = ?', whereArgs: ['YER']);
+        if (bank.isEmpty) throw OpFail('لا يوجد بنك أمانة مُهيأ');
+        final n = await txn.rawUpdate('UPDATE bank_trust SET balance = balance - ? WHERE id = ? AND balance - ? >= 0', [amount, bank.first['id'], amount]);
+        if (n != 1) throw OpFail('رصيد بنك الأمانة غير كافٍ للتسديد');
+        await Ledger.entry(txn,
+            opType: Ops.providerSettle,
+            note: 'تسديد المنصة للمزود ${prov.first['name']}',
+            currency: 'YER',
+            amount: amount,
+            actorId: adminId,
+            refType: 'PROVIDER',
+            refId: providerId,
+            at: at,
+            lines: [(Acct.providerEscrow, 'DEBIT', amount), (Acct.trustBanks, 'CREDIT', amount)]);
+        return OpResult(true, 'سُدد للمزود ${prov.first['name']}: ${Money.fmt(amount, withSymbol: true)}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التسديد');
+    }
+  }
+
+  // ==================== مراحل التوصيل الذكية (الكابتن) ====================
+  Future<OpResult> driverUpdateStage({required int riderId, required int orderId, required String stage, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(rows.first);
+        if (o.riderId != riderId) throw OpFail('هذه المهمة مسندة لكابتن آخر');
+
+        final updates = <String, Object?>{
+          'stage': stage,
+          'updatedAt': (at ?? DateTime.now()).toIso8601String(),
+        };
+        if (stage == 'PICKED_UP') {
+          updates['pickedUpAt'] = (at ?? DateTime.now()).toIso8601String();
+        }
+        await txn.update('orders', updates, where: 'id = ?', whereArgs: [orderId]);
+
+        String msg = '';
+        if (stage == 'ARRIVED_STORE') msg = 'وصل الكابتن إلى المتجر لاستلام طلبك 🏪';
+        if (stage == 'PICKED_UP') msg = 'استلم الكابتن طلبك وهو في الطريق إليك 📦';
+        if (stage == 'HEADING_TO_CLIENT') msg = 'الكابتن متوجه لموقعك الآن 🛵';
+        if (stage == 'ARRIVED_CLIENT') msg = 'وصل الكابتن لموقعك! جهز رمز الاستلام PIN: ${o.deliveryPin} 📍';
+
+        if (msg.isNotEmpty) {
+          await Ledger.notify(txn, o.customerId, 'تحديث التوصيل 🛵', msg, type: 'order', at: at);
+        }
+        return OpResult(true, 'تم تحديث المرحلة بنجاح');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تحديث مرحلة التوصيل');
+    }
+  }
+
+  // ==================== شاشة المطبخ والتحضير (KDS للتاجر) ====================
+  Future<OpResult> merchantSetKitchenStage({required int merchantUserId, required int orderId, required String stage, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(rows.first);
+        final isOwner = o.merchantId == merchantUserId;
+        final isStaff = (await txn.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [o.storeId, merchantUserId])).isNotEmpty;
+        if (!isOwner && !isStaff) throw OpFail('لا تملك صلاحية على هذا الطلب');
+
+        await txn.update('orders', {'stage': stage, 'updatedAt': (at ?? DateTime.now()).toIso8601String()}, where: 'id = ?', whereArgs: [orderId]);
+
+        String msg = stage == 'PREPARING' ? 'طلبك قيد التحضير في المطبخ الآن 🍳' : 'طلبك جاهز للتسليم للكابتن 🛍️';
+        await Ledger.notify(txn, o.customerId, 'تحديث التحضير', msg, type: 'order', at: at);
+        if (o.riderId != null) {
+          await Ledger.notify(txn, o.riderId!, 'جاهزية الطلب', 'طلب ${o.code} $msg', type: 'order', at: at);
+        }
+        return OpResult(true, 'تم تحديث حالة التحضير');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تحديث التحضير');
+    }
+  }
+
+  // ==================== تقييم الطلب من العميل ====================
+  Future<OpResult> clientRateOrder({required int customerId, required int orderId, required double rating, String? review}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(rows.first);
+        if (o.customerId != customerId) throw OpFail('غير مصرح بتقييم هذا الطلب');
+        if (o.status != OrderStatus.delivered) throw OpFail('يمكن تقييم الطلب بعد استلامه فقط');
+
+        await txn.update('orders', {
+          'clientRating': rating,
+          'clientReview': review?.trim(),
+        }, where: 'id = ?', whereArgs: [orderId]);
+
+        // تحديث متوسط تقييم المتجر
+        final allRatings = await txn.rawQuery('SELECT AVG(clientRating) as avgR FROM orders WHERE storeId = ? AND clientRating IS NOT NULL', [o.storeId]);
+        final avg = (allRatings.first['avgR'] as num?)?.toDouble() ?? rating;
+        await txn.update('stores', {'rating': double.parse(avg.toStringAsFixed(1))}, where: 'id = ?', whereArgs: [o.storeId]);
+
+        return OpResult(true, 'شكراً لمشاركتك تقييمك! ⭐');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر حفظ التقييم');
+    }
+  }
+
+  // ==================== إدارة ورديات الكاشير (Shift & Z-Report) ====================
+  Future<OpResult> posOpenShift({required int cashierId, required int storeId, required int openingFloat}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final existing = await txn.query('pos_shifts', where: "cashierId = ? AND status = 'OPEN'", whereArgs: [cashierId]);
+        if (existing.isNotEmpty) throw OpFail('لديك وردية مفتوحة بالفعل — أغلقها أولاً');
+
+        final id = await txn.insert('pos_shifts', {
+          'cashierId': cashierId,
+          'storeId': storeId,
+          'openingFloat': openingFloat,
+          'status': 'OPEN',
+          'openedAt': DateTime.now().toIso8601String(),
+        });
+        return OpResult(true, 'تم فتح الوردية بنجاح — رصيد الدرج الابتدائي ${Money.fmt(openingFloat, withSymbol: true)}', data: {'shiftId': id});
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر فتح الوردية');
+    }
+  }
+
+  Future<OpResult> posCloseShift({required int cashierId, required int shiftId, required int closingCash, String? notes}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('pos_shifts', where: 'id = ? AND cashierId = ?', whereArgs: [shiftId, cashierId]);
+        if (rows.isEmpty) throw OpFail('الوردية غير موجودة');
+        final shift = PosShift.fromMap(rows.first);
+        if (shift.status == 'CLOSED') throw OpFail('هذه الوردية مغلقة مسبقاً');
+
+        final sales = await txn.rawQuery('''
+          SELECT COALESCE(SUM(amount), 0) AS cashTotal
+          FROM cashier_sales
+          WHERE cashierId = ? AND saleType = 'CASH' AND createdAt >= ?
+        ''', [cashierId, shift.openedAt]);
+        final cashSales = (sales.first['cashTotal'] as int?) ?? 0;
+        final expectedCash = shift.openingFloat + cashSales;
+        final variance = closingCash - expectedCash;
+
+        await txn.update('pos_shifts', {
+          'closingCash': closingCash,
+          'expectedCash': expectedCash,
+          'status': 'CLOSED',
+          'notes': notes ?? (variance == 0 ? 'ميزان سليم بلا عجز' : (variance > 0 ? 'فائض ${Money.fmt(variance)}' : 'عجز ${Money.fmt(variance.abs())}')),
+          'closedAt': DateTime.now().toIso8601String(),
+        }, where: 'id = ?', whereArgs: [shiftId]);
+
+        return OpResult(true, 'تم إغلاق الوردية (Z-Report) — النقد المقفل: ${Money.fmt(closingCash, withSymbol: true)}', data: {
+          'openingFloat': shift.openingFloat,
+          'cashSales': cashSales,
+          'expectedCash': expectedCash,
+          'closingCash': closingCash,
+          'variance': variance,
+        });
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إغلاق الوردية');
+    }
+  }
+
+  Future<PosShift?> posCurrentShift(int cashierId) async {
+    final d = await db;
+    final rows = await d.query('pos_shifts', where: "cashierId = ? AND status = 'OPEN'", whereArgs: [cashierId], orderBy: 'id DESC', limit: 1);
+    if (rows.isEmpty) return null;
+    return PosShift.fromMap(rows.first);
+  }
+
+  // ==================== تعليق الطلبات في الكاشير (Park / Hold Orders) ====================
+  Future<OpResult> posParkOrder({required int cashierId, required int storeId, String? customerPhone, required String label, required int total, required String itemsJson}) async {
+    final d = await db;
+    final id = await d.insert('pos_held_orders', {
+      'cashierId': cashierId,
+      'storeId': storeId,
+      'customerPhone': customerPhone,
+      'label': label,
+      'total': total,
+      'itemsJson': itemsJson,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    return OpResult(true, 'تم تعليق الطلب «$label» بنجاح', data: {'id': id});
+  }
+
+  Future<List<PosHeldOrder>> posHeldOrders(int cashierId) async {
+    final d = await db;
+    final rows = await d.query('pos_held_orders', where: 'cashierId = ?', whereArgs: [cashierId], orderBy: 'id DESC');
+    return rows.map(PosHeldOrder.fromMap).toList();
+  }
+
+  Future<void> posDeleteHeldOrder(int id) async {
+    final d = await db;
+    await d.delete('pos_held_orders', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ==================== كوبونات الخصم ====================
+  Future<OpResult> applyCoupon({required String code, required int cartTotal, int? storeId}) async {
+    final d = await db;
+    final rows = await d.query('coupons', where: 'code = ? AND active = 1', whereArgs: [code.trim().toUpperCase()]);
+    if (rows.isEmpty) return OpResult(false, 'كود الخصم غير صحيح أو منتهي الصلاحية');
+    final c = Coupon.fromMap(rows.first);
+    if (c.storeId != null && storeId != null && c.storeId != storeId) {
+      return OpResult(false, 'هذا الكود مخصص لمتجر آخر');
+    }
+    if (cartTotal < c.minOrder) {
+      return OpResult(false, 'الحد الأدنى للطلب لتفعيل هذا الكود هو ${Money.fmt(c.minOrder, withSymbol: true)}');
+    }
+    int discount = (cartTotal * c.discountPercent ~/ 100);
+    if (discount > c.maxDiscount) discount = c.maxDiscount;
+    return OpResult(true, 'تم تطبيق الخصم بنجاح! 🎉', data: {'discount': discount, 'percent': c.discountPercent, 'code': c.code});
+  }
+
+  Future<OpResult> createCoupon({required String code, int? storeId, required int discountPercent, int maxDiscount = 500000, int minOrder = 0}) async {
+    final d = await db;
+    try {
+      await d.insert('coupons', {
+        'code': code.trim().toUpperCase(),
+        'storeId': storeId,
+        'discountPercent': discountPercent,
+        'maxDiscount': maxDiscount,
+        'minOrder': minOrder,
+        'active': 1,
+        'usedCount': 0,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+      return OpResult(true, 'تم إنشاء الكوبون $code بنجاح');
+    } catch (_) {
+      return OpResult(false, 'الكود موجود مسبقاً أو غير صالح');
+    }
+  }
+
+  // ==================== سجل التدقيق الأمني (Audit Logs) ====================
+  Future<void> logAudit({DatabaseExecutor? executor, int? actorId, required String action, required String details}) async {
+    try {
+      final exec = executor ?? (await db);
+      await exec.insert('audit_logs', {
+        'actorId': actorId,
+        'action': action,
+        'details': details,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {}
+  }
+
+  // ==================== إعادة إسناد السائق (برج المراقبة) ====================
+  Future<OpResult> adminReassignDriver({required int adminId, required int orderId, required int newRiderId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('غير مصرح');
+        final rider = await eng.userById(txn, newRiderId);
+        if (rider.role != Roles.driver) throw OpFail('المستخدم ليس سائقاً');
+        final ordRows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (ordRows.isEmpty) throw OpFail('الطلب غير موجود');
+        final ord = Order.fromMap(ordRows.first);
+        await txn.update('orders', {
+          'riderId': newRiderId,
+          'status': OrderStatus.inDelivery,
+          'stage': 'HEADING_TO_STORE',
+          'updatedAt': Dates.nowIso(),
+        }, where: 'id = ?', whereArgs: [orderId]);
+        await logAudit(executor: txn, actorId: adminId, action: 'REASSIGN_DRIVER', details: 'إعادة إسناد الطلب ${ord.code} للكابتن ${rider.name}');
+        await Ledger.notify(txn, newRiderId, 'مهمة توصيل جديدة (إداري) 🛵', 'تم إسناد الطلب ${ord.code} لك بواسطة برج المراقبة', type: 'order');
+        return OpResult(true, 'تم إسناد الطلب للكابتن ${rider.name} بنجاح');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إعادة إسناد السائق');
+    }
+  }
+
+  // ==================== إسناد سائق يدوياً من التاجر ====================
+  Future<OpResult> merchantAssignDriver({required int merchantUserId, required int orderId, required int driverUserId, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final driver = await eng.userById(txn, driverUserId);
+        if (driver.role != Roles.driver) throw OpFail('المستخدم المختار ليس سائقاً مسجلاً');
+        final ordRows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (ordRows.isEmpty) throw OpFail('الطلب غير موجود');
+        final ord = Order.fromMap(ordRows.first);
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [ord.storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != merchantUserId) {
+          throw OpFail('لا تملك صلاحية إسناد سائق لهذا الطلب');
+        }
+        if (ord.status == OrderStatus.delivered || ord.status == OrderStatus.cancelled) {
+          throw OpFail('لا يمكن تعيين سائق لطلب مسلَّم أو ملغي');
+        }
+        await txn.update('orders', {
+          'riderId': driverUserId,
+          'status': OrderStatus.inDelivery,
+          'stage': 'HEADING_TO_STORE',
+          'updatedAt': (at ?? DateTime.now()).toIso8601String(),
+        }, where: 'id = ?', whereArgs: [orderId]);
+        await Ledger.notify(txn, driverUserId, 'مهمة توصيل جديدة 🛵', 'طلب ${ord.code} من متجر ${store.first['name']} بانتظارك للاستلام', type: 'order', at: at);
+        await Ledger.notify(txn, ord.customerId, 'طلبك مع السائق 🛵', 'السائق ${driver.name} استلم طلبك ${ord.code} وهو في طريقه إليك', type: 'order', at: at);
+        return OpResult(true, 'تم إسناد الطلب ${ord.code} للكابتن ${driver.name}');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إسناد السائق للطلب');
+    }
+  }
+
+  // ==================== إلغاء واسترداد التاجر للطلب ====================
+  Future<OpResult> merchantCancelOrder({required int merchantUserId, required int orderId, DateTime? at}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final ordRows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (ordRows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(ordRows.first);
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [o.storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != merchantUserId) {
+          throw OpFail('لا تملك صلاحية إلغاء هذا الطلب');
+        }
+        if (o.status == OrderStatus.delivered) throw OpFail('لا يمكن إلغاء طلب تم تسليمه');
+        if (o.status == OrderStatus.cancelled) throw OpFail('الطلب ملغى بالفعل');
+
+        final n = await txn.rawUpdate("UPDATE orders SET status = 'CANCELLED', updatedAt = ? WHERE id = ? AND status != 'DELIVERED' AND status != 'CANCELLED'",
+            [(at ?? DateTime.now()).toIso8601String(), orderId]);
+        if (n != 1) throw OpFail('تعذر الإلغاء — حالة الطلب تغيرت');
+
+        // إرجاع المخزون
+        final items = await txn.query('order_items', where: 'orderId = ?', whereArgs: [orderId]);
+        for (final it in items) {
+          await txn.rawUpdate('UPDATE products SET stock = stock + ? WHERE id = ?', [it['qty'], it['productId']]);
+        }
+
+        if (o.paymentMethod == 'WALLET') {
+          // استرداد أموال العميل من أمانات المنصة (2105 -> 2101)
+          final pocket = await eng.mainPocket(txn, o.customerId);
+          await Ledger.movePocket(txn, pocket.id, o.total + o.deliveryFee);
+          await Ledger.entry(txn,
+              opType: Ops.refund,
+              note: 'استرداد مبلغ الطلب ${o.code} بإلغاء من المتجر',
+              currency: 'YER',
+              amount: o.total + o.deliveryFee,
+              actorId: merchantUserId,
+              refType: 'ORDER',
+              refId: o.id,
+              at: at,
+              lines: [
+                (Acct.merchantEscrow, 'DEBIT', o.total),
+                if (o.deliveryFee > 0) (Acct.logisticsEscrow, 'DEBIT', o.deliveryFee),
+                (Acct.clientCash, 'CREDIT', o.total + o.deliveryFee),
+              ]);
+        }
+        await Ledger.notify(txn, o.customerId, 'أُلغي طلبك من المتجر ❌', 'الطلب ${o.code} ألغاه المتجر — استُردت قيمته كاملة إلى محفظتك', type: 'order', at: at);
+        return OpResult(true, 'أُلغي الطلب ${o.code} واستُردت قيمته للمشتري وأُعيد المخزون');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إلغاء الطلب');
+    }
+  }
+
+  // ==================== تزويد المخزون ====================
+  Future<OpResult> restockProduct({required int merchantUserId, required int productId, required int addQty}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
+        if (rows.isEmpty) throw OpFail('المنتج غير موجود');
+        final p = rows.first;
+        final storeId = p['storeId'] as int;
+        final storeRows = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (storeRows.isEmpty || (storeRows.first['ownerId'] as int) != merchantUserId) {
+          throw OpFail('غير مصرح لك بتعديل هذا المنتج');
+        }
+        await txn.rawUpdate('UPDATE products SET stock = stock + ? WHERE id = ?', [addQty, productId]);
+        return OpResult(true, 'تم تزويد المخزون بـ $addQty بنجاح ✅');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تزويد المخزون');
+    }
+  }
+
+  // ==================== تسوية وتوريد نقد الكابتن للتاجر ====================
+  Future<OpResult> driverSettleCash({
+    required int driverId,
+    required int storeId,
+    required int amount,
+    int orderCount = 1,
+    String? note,
+    DateTime? at,
+  }) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final driver = await eng.userById(txn, driverId);
+        final storeRows = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (storeRows.isEmpty) throw OpFail('المتجر غير موجود');
+        final store = storeRows.first;
+        final merchantId = store['ownerId'] as int;
+
+        final now = (at ?? DateTime.now()).toIso8601String();
+        await txn.insert('driver_settlements', {
+          'driverId': driverId,
+          'storeId': storeId,
+          'cashAmount': amount,
+          'orderCount': orderCount,
+          'status': 'CONFIRMED',
+          'settledAt': now,
+        });
+
+        await Ledger.entry(txn,
+          opType: Ops.cashDeposit,
+          note: 'توريد نقد توصيل ($orderCount طلبات) من الكابتن ${driver.name} لمتجر ${store['name']}',
+          currency: 'YER',
+          amount: amount,
+          actorId: driverId,
+          refType: 'DRIVER_SETTLEMENT',
+          refId: storeId,
+          at: at,
+          lines: [
+            (Acct.trustBanks, 'DEBIT', amount),
+            (Acct.clientCash, 'CREDIT', amount),
+          ],
+        );
+
+        await Ledger.notify(txn, merchantId, 'توريد نقد توصيل 💵',
+            'استلمت المنصة توريد نقد بمبلغ ${Money.fmt(amount, withSymbol: true)} من الكابتن ${driver.name}',
+            type: 'driver', at: at);
+        await Ledger.notify(txn, driverId, 'تم توريد النقد بنجاح ✅',
+            'تم تسجيل توريد ${Money.fmt(amount, withSymbol: true)} لمتجر ${store['name']}',
+            type: 'driver', at: at);
+
+        return OpResult(true, 'تم توريد ${Money.fmt(amount, withSymbol: true)} بنجاح وتم تأكيد التسوية ✅');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إتمام التوريد — أعد المحاولة');
+    }
+  }
+
+  // ==================== بلاغ تعثر التوصيل ====================
+  Future<OpResult> reportDeliveryIssue({
+    required int riderId,
+    required int orderId,
+    required String reason,
+    DateTime? at,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final o = Order.fromMap(rows.first);
+        if (o.riderId != riderId) throw OpFail('هذا الطلب ليس مسنداً إليك');
+
+        await txn.update('orders', {
+          'stage': 'ISSUE_REPORTED',
+          'updatedAt': (at ?? DateTime.now()).toIso8601String(),
+        }, where: 'id = ?', whereArgs: [orderId]);
+
+        await txn.insert('disputes', {
+          'orderId': orderId,
+          'complainantUserId': riderId,
+          'respondentUserId': o.customerId,
+          'reason': 'بلاغ تعثر تسليم: $reason',
+          'amount': o.total,
+          'status': 'OPEN',
+          'createdAt': (at ?? DateTime.now()).toIso8601String(),
+        });
+
+        await Ledger.notify(txn, o.merchantId, '⚠️ بلاغ تعثر توصيل',
+            'أبلغ الكابتن عن مشكلة في توصيل الطلب ${o.code}: $reason',
+            type: 'order', at: at);
+
+        return OpResult(true, 'تم رفع البلاغ لإدارة العمليات والمتجر بنجاح');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر رفع البلاغ');
+    }
+  }
+
+  // ==================== نقطة البيع المتقدمة (دفع مجزأ: كاش + محفظة + كوبون) ====================
+  Future<OpResult> posSplitPayment({
+    required int cashierId,
+    required int storeId,
+    required int cashAmount,
+    required int walletAmount,
+    String? authCode,
+    String? customerPhone,
+    int? customerId,
+    required List<Map<String, dynamic>> items,
+    String? couponCode,
+    int discountAmount = 0,
+    String orderType = 'DINE_IN',
+    int? tableNumber,
+    DateTime? at,
+  }) async {
+    final totalPaid = cashAmount + walletAmount + discountAmount;
+    if (totalPaid <= 0) return OpResult(false, 'إجمالي الفاتورة غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cashier = await eng.userById(txn, cashierId);
+        final storeRows = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (storeRows.isEmpty) throw OpFail('المتجر غير موجود');
+        final store = storeRows.first;
+        final merchantId = store['ownerId'] as int;
+
+        User? customer;
+        if (walletAmount > 0) {
+          if (customerPhone == null && customerId == null) {
+            throw OpFail('يرجى تحديد هاتف العميل للدفع من المحفظة');
+          }
+          if (customerId != null) {
+            customer = await eng.userById(txn, customerId);
+          } else {
+            customer = await eng.userByPhone(txn, customerPhone!);
+          }
+
+          if (authCode != null && authCode.trim().isNotEmpty) {
+            final codeRows = await txn.query('pos_auth_codes',
+                where: 'userId = ? AND code = ? AND usedAt IS NULL AND expiresAt > ?',
+                whereArgs: [customer.id, authCode.trim(), Dates.nowIso()]);
+            if (codeRows.isEmpty) throw OpFail('رمز التفويض غير صالح أو منتهي');
+            final authAmount = (codeRows.first['amount'] as int?) ?? 0;
+            if (walletAmount > authAmount) throw OpFail('المبلغ يتجاوز سقف التفويض (${Money.fmt(authAmount, withSymbol: true)})');
+            await txn.update('pos_auth_codes', {'usedAt': (at ?? DateTime.now()).toIso8601String()}, where: 'id = ?', whereArgs: [codeRows.first['id']]);
+          }
+
+          final pocket = await eng.mainPocket(txn, customer.id);
+          if (pocket.balance < walletAmount) throw OpFail('رصيد المحفظة غير كافٍ');
+          await Ledger.movePocket(txn, pocket.id, -walletAmount);
+        }
+
+        // خصم المخزون
+        for (final it in items) {
+          final pId = it['productId'] as int;
+          final qty = (it['qty'] as int?) ?? 1;
+          await txn.rawUpdate('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?', [qty, pId]);
+        }
+
+        final s = await eng.settings(txn);
+        final feeBps = int.tryParse(s[SettingsKeys.posFeeBps] ?? '') ?? 150;
+        final fee = (walletAmount > 0) ? (walletAmount * feeBps ~/ 10000) : 0;
+        final netMerchant = (walletAmount > 0) ? (walletAmount - fee) : 0;
+        final merchantPocket = await eng.mainPocket(txn, merchantId);
+
+        if (netMerchant > 0) {
+          await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
+          await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, storeId]);
+        }
+
+        final saleCode = await Ledger.nextCode(txn, SettingsKeys.saleCounter, 'POS');
+        final now = (at ?? DateTime.now()).toIso8601String();
+
+        await txn.insert('cashier_sales', {
+          'code': saleCode,
+          'cashierId': cashierId,
+          'storeId': storeId,
+          'customerId': customer?.id,
+          'amount': totalPaid,
+          'fee': fee,
+          'saleType': walletAmount > 0 && cashAmount > 0 ? 'SPLIT' : (walletAmount > 0 ? 'DIGITAL' : 'CASH'),
+          'authCodeId': null,
+          'createdAt': now,
+        });
+
+        if (walletAmount > 0) {
+          await Ledger.entry(txn,
+            opType: Ops.cashierSale,
+            note: 'نقطة بيع $saleCode — محفظة: ${Money.fmt(walletAmount, withSymbol: true)}',
+            currency: 'YER',
+            amount: walletAmount,
+            actorId: cashierId,
+            refType: 'SALE',
+            at: at,
+            lines: [
+              (Acct.clientCash, 'DEBIT', walletAmount),
+              (Acct.merchantEscrow, 'CREDIT', netMerchant),
+              if (fee > 0) (Acct.treasury, 'CREDIT', fee),
+            ],
+          );
+        }
+
+        if (cashAmount > 0) {
+          await Ledger.entry(txn,
+            opType: Ops.cashDeposit,
+            note: 'تحصيل كاشير نقدي $saleCode — ${store['name']}',
+            currency: 'YER',
+            amount: cashAmount,
+            actorId: cashierId,
+            refType: 'SALE',
+            at: at,
+            lines: [
+              (Acct.trustBanks, 'DEBIT', cashAmount),
+              (Acct.clientCash, 'CREDIT', cashAmount),
+            ],
+          );
+        }
+
+        if (couponCode != null && couponCode.isNotEmpty) {
+          await txn.rawUpdate('UPDATE coupons SET usedCount = usedCount + 1 WHERE code = ?', [couponCode.toUpperCase()]);
+        }
+
+        return OpResult(true, 'تمت عملية البيع بنجاح — فاتورة #$saleCode', data: {
+          'saleCode': saleCode,
+          'total': totalPaid,
+          'cash': cashAmount,
+          'wallet': walletAmount,
+          'discount': discountAmount,
+          'tableNumber': tableNumber,
+          'orderType': orderType,
+          'storeName': store['name'],
+          'cashierName': cashier.name,
+          'date': now,
+        });
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إتمام عملية البيع — $e');
+    }
+  }
+
+  // ==================== سحب أرباح التاجر للبنك ====================
+  Future<OpResult> requestStorePayout({
+    required int merchantId,
+    required int storeId,
+    required int amountMinor,
+    required String bankName,
+    required String iban,
+    String payoutMethod = 'BANK',
+    String currency = 'YER',
+    DateTime? at,
+  }) async {
+    if (amountMinor <= 0) return OpResult(false, 'المبلغ غير صالح');
+    if (bankName.trim().isEmpty || iban.trim().isEmpty) return OpResult(false, 'يرجى إدخال اسم البنك ورقم الحساب/الآيبان/المحفظة');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final sRows = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (sRows.isEmpty) throw OpFail('المتجر غير موجود');
+        final isOwner = (sRows.first['ownerId'] as int) == merchantId;
+        if (!isOwner) {
+          final permRows = await txn.query('merchant_roles',
+              where: 'storeId = ? AND userId = ?', whereArgs: [storeId, merchantId]);
+          final canSettle = permRows.isNotEmpty && (permRows.first['canSettlement'] == 1);
+          if (!canSettle) {
+            throw OpFail('لست مالكاً للمتجر ولا تملك صلاحية التسوية وسحب الأرباح');
+          }
+        }
+        final storeBal = (sRows.first['balance'] as int?) ?? 0;
+        final pocket = await eng.mainPocket(txn, merchantId);
+        if (storeBal < amountMinor && pocket.balance < amountMinor) {
+          throw OpFail('رصيد الفرع التشغيلي والمحفظة غير كافٍ لسحب هذا المبلغ');
+        }
+
+        final now = (at ?? DateTime.now()).toIso8601String();
+        final id = await txn.insert('store_payout_requests', {
+          'storeId': storeId,
+          'merchantUserId': merchantId,
+          'amount': amountMinor,
+          'currency': currency,
+          'bankName': bankName.trim(),
+          'accountIban': iban.trim(),
+          'payoutMethod': payoutMethod,
+          'status': 'PENDING',
+          'createdAt': now,
+        });
+
+        final methodLabel = payoutMethod == 'WALLET' ? 'المحفظة الإلكترونية' : (payoutMethod == 'AGENT' ? 'وكيل الصرافة' : 'الحساب البنكي');
+        await Ledger.notify(txn, merchantId, 'طلب تسوية وسحب أرباح 🏦',
+            'تم استلام طلبك لسحب ${Money.fmt(amountMinor, withSymbol: true)} عبر $methodLabel ($bankName)، قيد التدقيق الإداري',
+            type: 'payout', at: at);
+
+        return OpResult(true, 'تم تقديم طلب السحب بنجاح برقم #$id', data: {'id': id});
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تقديم طلب السحب');
+    }
+  }
+
+  // ==================== سداد الموردين B2B (تاجر لتاجر) ====================
+  Future<OpResult> b2bPay({
+    required int fromMerchantId,
+    required String toPhone,
+    required int amount,
+    String? note,
+    bool preview = false,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        if (amount <= 0) throw OpFail('المبلغ يجب أن يكون أكبر من صفر');
+        final target = await txn.query('users', where: 'phone = ?', whereArgs: [toPhone.trim()]);
+        if (target.isEmpty) throw OpFail('لم يتم العثور على حساب بهذا الرقم');
+        final targetUser = User.fromMap(target.first);
+        final senderPocket = await eng.mainPocket(txn, fromMerchantId);
+        if (senderPocket.balance < amount) throw OpFail('رصيد المحفظة غير كافٍ');
+
+        if (preview) {
+          final lines = [
+            {'account': Acct.merchantEscrow, 'accountName': 'أمانات تجار (حسابك)', 'side': 'DEBIT', 'amount': Money.fmt(amount), 'currency': 'YER', 'description': 'سداد مورد: ${targetUser.name}'},
+            {'account': Acct.merchantEscrow, 'accountName': 'أمانات تجار (حساب المورد)', 'side': 'CREDIT', 'amount': Money.fmt(amount), 'currency': 'YER', 'description': 'استلام سداد من تاجر'},
+          ];
+          return OpResult(true, 'معاينة القيد', data: {'preview': lines, 'toName': targetUser.name});
+        }
+
+        final recPocket = await eng.mainPocket(txn, targetUser.id);
+        await Ledger.movePocket(txn, senderPocket.id, -amount);
+        await Ledger.movePocket(txn, recPocket.id, amount);
+        final entry = await Ledger.entry(txn,
+            opType: Ops.transfer,
+            note: note ?? 'سداد تجاري لمورد: ${targetUser.name}',
+            currency: 'YER',
+            amount: amount,
+            actorId: fromMerchantId,
+            lines: [
+              (Acct.merchantEscrow, 'DEBIT', amount),
+              (Acct.merchantEscrow, 'CREDIT', amount),
+            ]);
+        await Ledger.notify(txn, targetUser.id, 'دفعة تجارية جديدة 🤝', 'استلمت ${Money.fmt(amount, withSymbol: true)} من تاجر', type: 'transfer');
+        return OpResult(true, 'تم السداد بنجاح للمورد ${targetUser.name}', data: {'entryNumber': 'TX-$entry'});
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إتمام عملية السداد للمورد');
+    }
+  }
+
+  Future<OpResult> adminApproveStorePayout({
+    required int adminId,
+    required int payoutId,
+    required bool approve,
+    String? rejectionReason,
+    DateTime? at,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('غير مصرح — للمدير فقط');
+
+        final rows = await txn.query('store_payout_requests', where: 'id = ?', whereArgs: [payoutId]);
+        if (rows.isEmpty) throw OpFail('الطلب غير موجود');
+        final req = StorePayoutRequest.fromMap(rows.first);
+        if (req.status != 'PENDING') throw OpFail('تمت معالجة الطلب مسبقاً');
+
+        final now = (at ?? DateTime.now()).toIso8601String();
+        if (!approve) {
+          await txn.update('store_payout_requests', {
+            'status': 'REJECTED',
+            'resolvedAt': now,
+          }, where: 'id = ?', whereArgs: [payoutId]);
+          await Ledger.notify(txn, req.merchantUserId, 'رفض طلب السحب ❌',
+              'تم رفض طلب السحب بمبلغ ${Money.fmt(req.amount, withSymbol: true)}. السبب: ${rejectionReason ?? "عدم مطابقة البيانات"}',
+              type: 'payout', at: at);
+          return OpResult(true, 'تم رفض طلب السحب');
+        }
+
+        final sRows = await txn.query('stores', where: 'id = ?', whereArgs: [req.storeId]);
+        final storeBal = sRows.isNotEmpty ? ((sRows.first['balance'] as int?) ?? 0) : 0;
+        if (storeBal >= req.amount) {
+          await txn.rawUpdate('UPDATE stores SET balance = balance - ? WHERE id = ?', [req.amount, req.storeId]);
+        } else {
+          await txn.rawUpdate('UPDATE stores SET balance = 0 WHERE id = ?', [req.storeId]);
+        }
+
+        final pocket = await eng.mainPocket(txn, req.merchantUserId);
+        if (pocket.balance >= req.amount) {
+          await Ledger.movePocket(txn, pocket.id, -req.amount);
+        }
+
+        final bank = await txn.query('bank_trust', where: 'currency = ?', whereArgs: [req.currency]);
+        if (bank.isNotEmpty) {
+          await txn.rawUpdate('UPDATE bank_trust SET balance = MAX(0, balance - ?) WHERE id = ?', [req.amount, bank.first['id']]);
+        }
+
+        await Ledger.entry(txn,
+          opType: Ops.withdraw,
+          note: 'تحويل أرباح متجر لحساب بنكي خارجي (${req.bankName} - ${req.accountIban})',
+          currency: req.currency,
+          amount: req.amount,
+          actorId: adminId,
+          refType: 'PAYOUT',
+          refId: req.id,
+          at: at,
+          lines: [
+            (Acct.clientCash, 'DEBIT', req.amount),
+            (Acct.trustBanks, 'CREDIT', req.amount),
+          ],
+        );
+
+        await txn.update('store_payout_requests', {
+          'status': 'APPROVED',
+          'resolvedAt': now,
+        }, where: 'id = ?', whereArgs: [payoutId]);
+
+        await Ledger.notify(txn, req.merchantUserId, 'تم اعتماد تحويل الأرباح ✅',
+            'تم تحويل ${Money.fmt(req.amount, withSymbol: true)} إلى حسابك في ${req.bankName}',
+            type: 'payout', at: at);
+
+        return OpResult(true, 'تم اعتماد وصرف مبلغ السحب بنجاح');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر معالجة طلب السحب');
+    }
+  }
+
+  // ==================== الضمان المالي P2P Escrow ====================
+  Future<OpResult> createEscrowLink({
+    required int creatorId,
+    required int amountMinor,
+    required String currency,
+    required String title,
+    String desc = '',
+    DateTime? at,
+  }) async {
+    if (amountMinor <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final pocket = await eng.mainPocket(txn, creatorId);
+        if (pocket.balance < amountMinor) throw OpFail('رصيد المحفظة غير كافٍ لإنشاء الضمان');
+
+        await Ledger.movePocket(txn, pocket.id, -amountMinor);
+
+        final code = 'ESC-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+        final now = (at ?? DateTime.now()).toIso8601String();
+
+        final id = await txn.insert('escrow_links', {
+          'code': code,
+          'creatorUserId': creatorId,
+          'buyerUserId': null,
+          'amount': amountMinor,
+          'currency': currency,
+          'title': title.trim(),
+          'desc': desc.trim(),
+          'status': 'ACTIVE',
+          'createdAt': now,
+        });
+
+        await Ledger.entry(txn,
+          opType: Ops.purchase,
+          note: 'حجز أمانة ضمان مالي P2P [$code] — $title',
+          currency: currency,
+          amount: amountMinor,
+          actorId: creatorId,
+          refType: 'ESCROW',
+          refId: id,
+          at: at,
+          lines: [
+            (Acct.clientCash, 'DEBIT', amountMinor),
+            (Acct.merchantEscrow, 'CREDIT', amountMinor),
+          ],
+        );
+
+        return OpResult(true, 'تم إنشاء رابط الضمان المالي بنجاح 🛡️', data: {'code': code, 'id': id});
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إنشاء الضمان المالي');
+    }
+  }
+
+  Future<OpResult> releaseEscrowLink({
+    required int escrowId,
+    required int actorId,
+    required int beneficiaryUserId,
+    DateTime? at,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('escrow_links', where: 'id = ?', whereArgs: [escrowId]);
+        if (rows.isEmpty) throw OpFail('الضمان غير موجود');
+        final esc = EscrowLink.fromMap(rows.first);
+        if (esc.status != 'ACTIVE') throw OpFail('حالة الضمان لا تسمح بالتحرير (${esc.status})');
+        if (esc.creatorUserId != actorId) {
+          final u = await eng.userById(txn, actorId);
+          if (u.role != Roles.admin) throw OpFail('غير مصرح لك بتحرير هذا الضمان');
+        }
+
+        final benPocket = await eng.mainPocket(txn, beneficiaryUserId);
+        await Ledger.movePocket(txn, benPocket.id, esc.amount);
+
+        final now = (at ?? DateTime.now()).toIso8601String();
+        await txn.update('escrow_links', {
+          'status': 'COMPLETED',
+          'buyerUserId': beneficiaryUserId,
+          'completedAt': now,
+        }, where: 'id = ?', whereArgs: [escrowId]);
+
+        await Ledger.entry(txn,
+          opType: Ops.transfer,
+          note: 'تحرير ضمان مالي P2P [${esc.code}] للمستفيد',
+          currency: esc.currency,
+          amount: esc.amount,
+          actorId: actorId,
+          refType: 'ESCROW',
+          refId: escrowId,
+          at: at,
+          lines: [
+            (Acct.merchantEscrow, 'DEBIT', esc.amount),
+            (Acct.clientCash, 'CREDIT', esc.amount),
+          ],
+        );
+
+        await Ledger.notify(txn, beneficiaryUserId, 'استلام دفعة ضمان مالي 💰',
+            'تم تحرير مبلغ الضمان ${Money.fmt(esc.amount, withSymbol: true)} إلى محفظتك بنجاح',
+            type: 'wallet', at: at);
+
+        return OpResult(true, 'تم تحرير مبلغ الضمان للمستفيد بنجاح ✅');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تحرير الضمان');
+    }
+  }
+
+  Future<OpResult> cancelEscrowLink({
+    required int escrowId,
+    required int actorId,
+    DateTime? at,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('escrow_links', where: 'id = ?', whereArgs: [escrowId]);
+        if (rows.isEmpty) throw OpFail('الضمان غير موجود');
+        final esc = EscrowLink.fromMap(rows.first);
+        if (esc.status != 'ACTIVE') throw OpFail('لا يمكن إلغاء الضمان بحالته الحالية');
+        if (esc.creatorUserId != actorId) {
+          final u = await eng.userById(txn, actorId);
+          if (u.role != Roles.admin) throw OpFail('غير مصرح بإلغاء الضمان');
+        }
+
+        final pocket = await eng.mainPocket(txn, esc.creatorUserId);
+        await Ledger.movePocket(txn, pocket.id, esc.amount);
+
+        final now = (at ?? DateTime.now()).toIso8601String();
+        await txn.update('escrow_links', {
+          'status': 'CANCELLED',
+          'completedAt': now,
+        }, where: 'id = ?', whereArgs: [escrowId]);
+
+        await Ledger.entry(txn,
+          opType: Ops.refund,
+          note: 'إلغاء واسترداد أمانة ضمان مالي P2P [${esc.code}]',
+          currency: esc.currency,
+          amount: esc.amount,
+          actorId: actorId,
+          refType: 'ESCROW',
+          refId: escrowId,
+          at: at,
+          lines: [
+            (Acct.merchantEscrow, 'DEBIT', esc.amount),
+            (Acct.clientCash, 'CREDIT', esc.amount),
+          ],
+        );
+
+        return OpResult(true, 'تم إلغاء الضمان واستعادة المبلغ لمحفظتك بنجاح');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إلغاء الضمان');
+    }
+  }
+
+  // ==================== تقسيم الفاتورة (Split Bill) ====================
+  Future<OpResult> createSplitBill({
+    required int creatorId,
+    required int totalAmountMinor,
+    required String currency,
+    required String title,
+    required List<Map<String, dynamic>> participants,
+    int? orderId,
+    DateTime? at,
+  }) async {
+    if (totalAmountMinor <= 0) return OpResult(false, 'المبلغ غير صالح');
+    if (participants.isEmpty) return OpResult(false, 'أضف مشاركاً واحداً على الأقل');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final code = 'SPLIT-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+        final now = (at ?? DateTime.now()).toIso8601String();
+
+        final billId = await txn.insert('split_bills', {
+          'code': code,
+          'orderId': orderId,
+          'creatorUserId': creatorId,
+          'totalAmount': totalAmountMinor,
+          'currency': currency,
+          'title': title.trim(),
+          'status': 'PENDING',
+          'createdAt': now,
+        });
+
+        for (final p in participants) {
+          await txn.insert('split_bill_participants', {
+            'splitBillId': billId,
+            'phone': p['phone'],
+            'name': p['name'],
+            'amount': p['amount'],
+            'status': 'PENDING',
+          });
+
+          final uRows = await txn.query('users', where: 'phone = ?', whereArgs: [p['phone']]);
+          if (uRows.isNotEmpty) {
+            await Ledger.notify(txn, uRows.first['id'] as int, 'دعوة لتقسيم فاتورة 🧾',
+                'دعاك صديقك لتقسيم فاتورة "$title" بمبلغ ${Money.fmt(p['amount'] as int, withSymbol: true)}',
+                type: 'split', at: at);
+          }
+        }
+
+        return OpResult(true, 'تم إنشاء طلب تقسيم الفاتورة بنجاح 👥', data: {'id': billId, 'code': code});
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر إنشاء تقسيم الفاتورة');
+    }
+  }
+
+  Future<OpResult> paySplitBillParticipant({
+    required int participantId,
+    required int payerUserId,
+    DateTime? at,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final pRows = await txn.query('split_bill_participants', where: 'id = ?', whereArgs: [participantId]);
+        if (pRows.isEmpty) throw OpFail('حصة الفاتورة غير موجودة');
+        final part = SplitBillParticipant.fromMap(pRows.first);
+        if (part.status == 'PAID') throw OpFail('تم دفع هذه الحصة مسبقاً');
+
+        final billRows = await txn.query('split_bills', where: 'id = ?', whereArgs: [part.splitBillId]);
+        if (billRows.isEmpty) throw OpFail('الفاتورة غير موجودة');
+        final bill = SplitBill.fromMap(billRows.first);
+
+        final payerPocket = await eng.mainPocket(txn, payerUserId);
+        if (payerPocket.balance < part.amount) throw OpFail('رصيد المحفظة غير كافٍ');
+
+        final creatorPocket = await eng.mainPocket(txn, bill.creatorUserId);
+
+        await Ledger.movePocket(txn, payerPocket.id, -part.amount);
+        await Ledger.movePocket(txn, creatorPocket.id, part.amount);
+
+        final now = (at ?? DateTime.now()).toIso8601String();
+        await txn.update('split_bill_participants', {
+          'status': 'PAID',
+          'paidAt': now,
+        }, where: 'id = ?', whereArgs: [participantId]);
+
+        final remaining = await txn.query('split_bill_participants',
+            where: "splitBillId = ? AND status = 'PENDING'", whereArgs: [bill.id]);
+        if (remaining.isEmpty) {
+          await txn.update('split_bills', {'status': 'SETTLED'}, where: 'id = ?', whereArgs: [bill.id]);
+        }
+
+        await Ledger.entry(txn,
+          opType: Ops.transfer,
+          note: 'سداد حصة تقسيم فاتورة [${bill.code}] - ${bill.title}',
+          currency: bill.currency,
+          amount: part.amount,
+          actorId: payerUserId,
+          refType: 'SPLIT_BILL',
+          refId: bill.id,
+          at: at,
+          lines: [
+            (Acct.clientCash, 'DEBIT', part.amount),
+            (Acct.clientCash, 'CREDIT', part.amount),
+          ],
+        );
+
+        await Ledger.notify(txn, bill.creatorUserId, 'سداد حصة فاتورة 💵',
+            'سدّد ${part.name} حصته بمبلغ ${Money.fmt(part.amount, withSymbol: true)} من فاتورة ${bill.title}',
+            type: 'split', at: at);
+
+        return OpResult(true, 'تم سداد حصتك من الفاتورة بنجاح 🎉');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر سداد الحصة');
+    }
+  }
+
+  // ==================== الحوالات الدورية ====================
+  Future<OpResult> createRecurringPayment({
+    required int userId,
+    required String recipientPhone,
+    required int amountMinor,
+    required String currency,
+    required String title,
+    required String frequency,
+    required String nextRunAt,
+    DateTime? at,
+  }) async {
+    if (amountMinor <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        await txn.insert('recurring_payments', {
+          'userId': userId,
+          'recipientPhone': recipientPhone.trim(),
+          'amount': amountMinor,
+          'currency': currency,
+          'title': title.trim(),
+          'frequency': frequency,
+          'nextRunAt': nextRunAt,
+          'active': 1,
+          'createdAt': (at ?? DateTime.now()).toIso8601String(),
+        });
+        return OpResult(true, 'تمت جدولة الحوالة الدورية بنجاح 🔄');
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر إنشاء الحوالة الدورية');
+    }
+  }
+
+  Future<OpResult> toggleRecurringPayment({
+    required int recurringId,
+    required int userId,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('recurring_payments', where: 'id = ? AND userId = ?', whereArgs: [recurringId, userId]);
+        if (rows.isEmpty) throw OpFail('الحوالة المجدولة غير موجودة');
+        final curr = (rows.first['active'] as int?) ?? 1;
+        final next = curr == 1 ? 0 : 1;
+        await txn.update('recurring_payments', {'active': next}, where: 'id = ?', whereArgs: [recurringId]);
+        return OpResult(true, next == 1 ? 'تم تفعيل الحوالة المجدولة' : 'تم إيقاف الحوالة المجدولة مؤقتاً');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر التعديل');
+    }
+  }
+
+  // ==================== مركز النزاعات والشكاوى ====================
+  Future<OpResult> createDispute({
+    required int complainantUserId,
+    int? respondentUserId,
+    int? orderId,
+    required String reason,
+    required int amount,
+    DateTime? at,
+  }) async {
+    if (reason.trim().isEmpty) return OpResult(false, 'يرجى كتابة سبب النزاع');
+    final d = await db;
+    try {
+      final now = (at ?? DateTime.now()).toIso8601String();
+      final id = await d.insert('disputes', {
+        'orderId': orderId,
+        'complainantUserId': complainantUserId,
+        'respondentUserId': respondentUserId,
+        'reason': reason.trim(),
+        'amount': amount,
+        'status': 'OPEN',
+        'createdAt': now,
+      });
+      return OpResult(true, 'تم تسجيل النزاع برقم #$id وسيقوم فريق الوساطة بفحصه ⚖️');
+    } catch (_) {
+      return OpResult(false, 'تعذر تسجيل النزاع');
+    }
+  }
+
+  Future<OpResult> resolveDispute({
+    required int adminId,
+    required int disputeId,
+    required String resolution,
+    required bool refundComplainant,
+    DateTime? at,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('للمدير فقط');
+
+        final rows = await txn.query('disputes', where: 'id = ?', whereArgs: [disputeId]);
+        if (rows.isEmpty) throw OpFail('النزاع غير موجود');
+        final disp = Dispute.fromMap(rows.first);
+        if (disp.status != 'OPEN') throw OpFail('تمت تسوية هذا النزاع مسبقاً');
+
+        final now = (at ?? DateTime.now()).toIso8601String();
+        if (refundComplainant && disp.amount > 0) {
+          final compPocket = await eng.mainPocket(txn, disp.complainantUserId);
+          await Ledger.movePocket(txn, compPocket.id, disp.amount);
+
+          await Ledger.entry(txn,
+            opType: Ops.refund,
+            note: 'تسوية نزاع #${disp.id}: تعويض الشاكي — $resolution',
+            currency: 'YER',
+            amount: disp.amount,
+            actorId: adminId,
+            refType: 'DISPUTE',
+            refId: disp.id,
+            at: at,
+            lines: [
+              (Acct.treasury, 'DEBIT', disp.amount),
+              (Acct.clientCash, 'CREDIT', disp.amount),
+            ],
+          );
+        }
+
+        await txn.update('disputes', {
+          'status': refundComplainant ? 'RESOLVED' : 'REJECTED',
+          'resolution': resolution.trim(),
+          'resolvedAt': now,
+        }, where: 'id = ?', whereArgs: [disputeId]);
+
+        await Ledger.notify(txn, disp.complainantUserId, 'نتيجة تسوية النزاع #${disp.id} ⚖️',
+            'القرار الإداري: $resolution ${refundComplainant ? "— تم إيداع التعويض في محفظتك" : ""}',
+            type: 'dispute', at: at);
+
+        return OpResult(true, 'تمت تسوية النزاع بنجاح');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تسوية النزاع');
+    }
+  }
+
+  // ==================== العناوين المحفوظة ====================
+  Future<OpResult> saveDeliveryAddress({
+    required int userId,
+    required String label,
+    required String street,
+    String city = 'صنعاء',
+    String details = '',
+    String emoji = '📍',
+    bool isDefault = false,
+  }) async {
+    if (street.trim().isEmpty) return OpResult(false, 'يرجى كتابة اسم الشارع أو العنوان');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        if (isDefault) {
+          await txn.update('saved_addresses', {'isDefault': 0}, where: 'userId = ?', whereArgs: [userId]);
+        }
+        final id = await txn.insert('saved_addresses', {
+          'userId': userId,
+          'label': label.trim(),
+          'emoji': emoji,
+          'city': city.trim(),
+          'street': street.trim(),
+          'details': details.trim(),
+          'isDefault': isDefault ? 1 : 0,
+        });
+        return OpResult(true, 'تم حفظ العنوان بنجاح 📍', data: {'id': id});
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر حفظ العنوان');
+    }
+  }
+
+  Future<OpResult> deleteSavedAddress({
+    required int userId,
+    required int addressId,
+  }) async {
+    final d = await db;
+    try {
+      await d.delete('saved_addresses', where: 'id = ? AND userId = ?', whereArgs: [addressId, userId]);
+      return OpResult(true, 'تم حذف العنوان');
+    } catch (_) {
+      return OpResult(false, 'تعذر حذف العنوان');
+    }
+  }
+
+  // ==================== المقاصة الآلية ACH ====================
+  Future<OpResult> runAutomatedClearing({
+    required int adminId,
+    DateTime? at,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final admin = await eng.userById(txn, adminId);
+        if (admin.role != Roles.admin) throw OpFail('غير مصرح — للمدير فقط');
+
+        final stores = await txn.query('stores', where: "status = 'ACTIVE'");
+        int clearedStoresCount = 0;
+        int totalNetCleared = 0;
+
+        for (final s in stores) {
+          final storeId = s['id'] as int;
+          final orders = await txn.rawQuery('''
+            SELECT SUM(total - commission) as netMerchantTotal
+            FROM orders
+            WHERE storeId = ? AND status = 'DELIVERED'
+          ''', [storeId]);
+          final net = (orders.first['netMerchantTotal'] as int?) ?? 0;
+          if (net > 0) {
+            clearedStoresCount++;
+            totalNetCleared += net;
+          }
+        }
+
+        await logAudit(executor: txn, actorId: adminId, action: 'ACH_NETTING_RUN',
+            details: 'تنفيذ دورة المقاصة الآلية ACH: تمت تصفية حسابات $clearedStoresCount متجراً بإجمالي ${Money.fmt(totalNetCleared, withSymbol: true)}');
+
+        return OpResult(true, 'تمت دورة المقاصة اليومية ACH بنجاح لـ $clearedStoresCount متجراً ✅', data: {
+          'clearedStores': clearedStoresCount,
+          'totalAmount': totalNetCleared,
+        });
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر تنفيذ دورة المقاصة: $e');
+    }
+  }
+
+  // ==================== استفسارات المتاجر (Store Inquiries) ====================
+  Future<OpResult> sendStoreInquiry({
+    required int storeId,
+    required int userId,
+    required String message,
+    DateTime? at,
+  }) async {
+    if (message.trim().isEmpty) return OpResult(false, 'اكتب نص الاستفسار');
+    final d = await db;
+    try {
+      final now = (at ?? DateTime.now()).toIso8601String();
+      final id = await d.insert('inquiries', {
+        'storeId': storeId,
+        'userId': userId,
+        'message': message.trim(),
+        'status': 'OPEN',
+        'createdAt': now,
+      });
+
+      // إشعار موظفي المتجر (الكاشير والمالك)
+      final storeRows = await d.query('stores', where: 'id = ?', whereArgs: [storeId]);
+      if (storeRows.isNotEmpty) {
+        final storeName = storeRows.first['name'];
+        final ownerId = storeRows.first['ownerId'] as int;
+        await Ledger.notify(d, ownerId, 'استفسار جديد من عميل 💬',
+            'استفسار جديد موجه لـ $storeName: "${message.trim()}"',
+            type: 'inquiry', at: at);
+      }
+
+      return OpResult(true, 'تم إرسال استفسارك للمتجر بنجاح 💬', data: {'id': id});
+    } catch (_) {
+      return OpResult(false, 'تعذر إرسال الاستفسار');
+    }
+  }
+
+  Future<OpResult> replyStoreInquiry({
+    required int inquiryId,
+    required int cashierUserId,
+    required String reply,
+    DateTime? at,
+  }) async {
+    if (reply.trim().isEmpty) return OpResult(false, 'اكتب الرد على الاستفسار');
+    final d = await db;
+    try {
+      final rows = await d.query('inquiries', where: 'id = ?', whereArgs: [inquiryId]);
+      if (rows.isEmpty) return OpResult(false, 'الاستفسار غير موجود');
+      final inq = rows.first;
+      final customerUserId = inq['userId'] as int;
+      final storeId = inq['storeId'] as int;
+
+      final now = (at ?? DateTime.now()).toIso8601String();
+      await d.update('inquiries', {
+        'reply': reply.trim(),
+        'status': 'ANSWERED',
+        'repliedByUserId': cashierUserId,
+        'repliedAt': now,
+      }, where: 'id = ?', whereArgs: [inquiryId]);
+
+      final storeRows = await d.query('stores', where: 'id = ?', whereArgs: [storeId]);
+      final storeName = storeRows.isNotEmpty ? storeRows.first['name'] : 'المتجر';
+
+      await Ledger.notify(d, customerUserId, 'رد جديد من $storeName 💬',
+          'رد المتجر على استفسارك: "${reply.trim()}"',
+          type: 'inquiry', at: at);
+
+      return OpResult(true, 'تم إرسال الرد للعميل بنجاح ✅');
+    } catch (_) {
+      return OpResult(false, 'تعذر إرسال الرد');
+    }
+  }
+
+  Future<OpResult> closeStoreInquiry({
+    required int inquiryId,
+  }) async {
+    final d = await db;
+    try {
+      await d.update('inquiries', {'status': 'CLOSED'}, where: 'id = ?', whereArgs: [inquiryId]);
+      return OpResult(true, 'تم إغلاق الاستفسار');
+    } catch (_) {
+      return OpResult(false, 'تعذر إغلاق الاستفسار');
+    }
+  }
+}
+

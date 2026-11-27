@@ -1,0 +1,874 @@
+// ============================================================
+// A2Z HORIZON — اعرف عميلك ودليل المستخدمين (Screen 16)
+// مطابقة كاملة 1:1 مع Next.js (admin-portal.tsx KycAdmin + admin-users.tsx UsersTab & UserDetailSheet)
+// 1) طابور طلبات التوثيق الإلزامية (لا توثيق ذاتياً)
+// 2) دليل المستخدمين مع فلاتر الأدوار والتوثيق والبحث الفوري
+// 3) ورقة ملف المستخدم الكاملة: الجيوب الأربعة + المعادن + الأدوار + القيود
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+class AdminKycView extends StatefulWidget {
+  final VoidCallback? onBack;
+  const AdminKycView({super.key, this.onBack});
+
+  @override
+  State<AdminKycView> createState() => _AdminKycViewState();
+}
+
+class _AdminKycViewState extends State<AdminKycView> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('اعرف عميلك والمستخدمين (KYC)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        leading: widget.onBack != null
+            ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: widget.onBack)
+            : null,
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
+          indicatorWeight: 3,
+          tabs: const [
+            Tab(text: 'طلبات التوثيق (KYC) 🪪'),
+            Tab(text: 'دليل المستخدمين 👥'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: const [
+          _KycQueueTab(),
+          _UsersDirectoryTab(),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// التبويب 1: طابور طلبات التوثيق (KycAdmin)
+// ============================================================
+class _KycQueueTab extends StatefulWidget {
+  const _KycQueueTab();
+
+  @override
+  State<_KycQueueTab> createState() => _KycQueueTabState();
+}
+
+class _KycQueueTabState extends State<_KycQueueTab> {
+  final Map<int, String> _reasons = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return RefreshIndicator(
+      onRefresh: () async => app.bump(),
+      child: FutureBuilder<List<User>>(
+        future: app.repo.kycQueue(),
+        builder: (context, snap) {
+          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب طلبات التوثيق…');
+          final users = snap.data ?? [];
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // لافتة الرقابة الإلزامية
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: const [
+                    Text('🪪', style: TextStyle(fontSize: 26)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'طلبات التوثيق (KYC) — اعتماد إداري إلزامي',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'لا توثيق ذاتياً في A2Z إطلاقاً — الاعتماد يرفع السقوف المالية ويُخطر العميل فوراً',
+                            style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              if (users.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                    child: Column(
+                      children: [
+                        const Text('✅', style: TextStyle(fontSize: 40)),
+                        const SizedBox(height: 12),
+                        const Text('لا طلبات توثيق بانتظار المراجعة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                        const SizedBox(height: 4),
+                        Text('ستظهر طلبات التوثيق هنا فور تقديمها من العملاء من صفحة الحساب', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ...users.map((u) {
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFF1976D2), Color(0xFF0D47A1)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF0D47A1).withValues(alpha: 0.25),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  u.name.isNotEmpty ? u.name.substring(0, 1) : '👤',
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(u.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                                    const SizedBox(height: 2),
+                                    Text(u.phone, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: A2Z.ink3)),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        _badge('📍 ${u.country}', const Color(0xFFF1F5F9), const Color(0xFF475569)),
+                                        _badge('🪪 ${u.kycDocumentRef ?? "مستند الهوية"}', const Color(0xFFE3F2FD), const Color(0xFF0D47A1)),
+                                        if (u.kycSubmittedAt != null)
+                                          _badge('🕒 ${u.kycSubmittedAt!.split("T").first}', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 24),
+
+                          // حقل سبب الرفض
+                          TextField(
+                            decoration: const InputDecoration(
+                              labelText: 'سبب الرفض (اختياري — يُبلَّغ به العميل)',
+                              hintText: 'مثال: صورة المستند غير واضحة أو منتهية الصلاحية',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            style: const TextStyle(fontSize: 12),
+                            onChanged: (val) => _reasons[u.id] = val,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // أزرار اتخاذ القرار
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: A2Z.destructive,
+                                    side: BorderSide(color: A2Z.destructive),
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                  onPressed: () => _showReviewConfirmation(context, u, false),
+                                  icon: const Icon(Icons.close, size: 16),
+                                  label: const Text('رفض الطلب', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: A2Z.ok,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                  onPressed: () => _showReviewConfirmation(context, u, true),
+                                  icon: const Icon(Icons.check, size: 16),
+                                  label: const Text('اعتماد التوثيق ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showReviewConfirmation(BuildContext context, User u, bool approve) {
+    final app = context.read<AppState>();
+    final reason = _reasons[u.id];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: approve ? A2Z.okSoft : A2Z.badSoft,
+                    child: Text(approve ? '✅' : '⛔', style: const TextStyle(fontSize: 18)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          approve ? 'اعتماد توثيق «${u.name}»؟' : 'رفض توثيق «${u.name}»؟',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                        ),
+                        Text(
+                          approve
+                              ? 'يرتفع سقفه المالي ويرقى حسابه لحساب موثّق ويُخطر فوراً'
+                              : 'سيُرسل سبب الرفض للعميل ويمكنه إعادة التقديم مجدداً',
+                          style: TextStyle(fontSize: 11, color: A2Z.ink3),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (!approve && reason != null && reason.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: A2Z.badSoft, borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.destructive.withValues(alpha: 0.3))),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('سبب الرفض المعتمد:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.destructive)),
+                      const SizedBox(height: 2),
+                      Text(reason, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('إلغاء'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: approve ? A2Z.ok : A2Z.destructive,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          final res = await app.repo.reviewKyc(
+                            userId: u.id,
+                            approve: approve,
+                            reason: reason,
+                            adminId: app.me?.id ?? 1,
+                          );
+                          messenger.showSnackBar(SnackBar(
+                            content: Text(res.message),
+                            backgroundColor: res.ok ? A2Z.ok : A2Z.destructive,
+                          ));
+                          app.bump();
+                        } catch (e) {
+                          messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                        }
+                      },
+                      child: Text(approve ? 'اعتماد نهائي' : 'تأكيد الرفض', style: const TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _badge(String text, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      child: Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
+    );
+  }
+}
+
+// ============================================================
+// التبويب 2: دليل المستخدمين والبحث الفوري (UsersTab)
+// ============================================================
+class _UsersDirectoryTab extends StatefulWidget {
+  const _UsersDirectoryTab();
+
+  @override
+  State<_UsersDirectoryTab> createState() => _UsersDirectoryTabState();
+}
+
+class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
+  String _search = '';
+  String _roleFilter = 'ALL';
+  String _kycFilter = 'ALL';
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return RefreshIndicator(
+      onRefresh: () async => app.bump(),
+      child: FutureBuilder<List<User>>(
+        future: app.repo.users(),
+        builder: (context, snap) {
+          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب المستخدمين…');
+          final allUsers = snap.data ?? [];
+
+          // الفلترة الفورية
+          final filtered = allUsers.where((u) {
+            if (_roleFilter != 'ALL' && u.role != _roleFilter) return false;
+            if (_kycFilter != 'ALL') {
+              if (_kycFilter == 'VERIFIED' && !u.isVerified) return false;
+              if (_kycFilter == 'SUBMITTED' && !u.isSubmitted) return false;
+              if (_kycFilter == 'PENDING' && !u.isPending) return false;
+              if (_kycFilter == 'REJECTED' && !u.isRejected) return false;
+            }
+            if (_search.trim().isNotEmpty) {
+              final q = _search.trim().toLowerCase();
+              return u.name.toLowerCase().contains(q) || u.phone.contains(q);
+            }
+            return true;
+          }).toList();
+
+          final statsTotal = allUsers.length;
+          final statsVerified = allUsers.where((u) => u.isVerified).length;
+          final statsSubmitted = allUsers.where((u) => u.isSubmitted).length;
+          final statsAdmins = allUsers.where((u) => u.role == 'ADMIN').length;
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // إحصاءات المستخدمين المصغرة (MiniStats)
+              Row(
+                children: [
+                  _statCard('إجمالي المستخدمين', '$statsTotal', '👥', const Color(0xFF1976D2)),
+                  const SizedBox(width: 8),
+                  _statCard('موثّقون (KYC)', '$statsVerified', '✅', A2Z.ok),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _statCard('قيد المراجعة', '$statsSubmitted', '⏳', A2Z.warn),
+                  const SizedBox(width: 8),
+                  _statCard('مديرو المنصة', '$statsAdmins', '🛡️', Colors.deepPurple),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // شريط البحث
+              TextField(
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  hintText: 'بحث بالاسم أو رقم الهاتف…',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  filled: true,
+                  fillColor: Colors.white,
+                  isDense: true,
+                ),
+                style: const TextStyle(fontSize: 13),
+                onChanged: (v) => setState(() => _search = v),
+              ),
+              const SizedBox(height: 10),
+
+              // فلاتر الأدوار
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _filterChip('كل الأدوار', 'ALL', _roleFilter, (v) => setState(() => _roleFilter = v)),
+                    _filterChip('العملاء', 'CLIENT', _roleFilter, (v) => setState(() => _roleFilter = v)),
+                    _filterChip('المديرون', 'ADMIN', _roleFilter, (v) => setState(() => _roleFilter = v)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+
+              // فلاتر التوثيق
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _filterChip('كل الحالات', 'ALL', _kycFilter, (v) => setState(() => _kycFilter = v)),
+                    _filterChip('موثّق', 'VERIFIED', _kycFilter, (v) => setState(() => _kycFilter = v)),
+                    _filterChip('قيد المراجعة', 'SUBMITTED', _kycFilter, (v) => setState(() => _kycFilter = v)),
+                    _filterChip('بانتظار', 'PENDING', _kycFilter, (v) => setState(() => _kycFilter = v)),
+                    _filterChip('مرفوض', 'REJECTED', _kycFilter, (v) => setState(() => _kycFilter = v)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // قائمة المستخدمين
+              if (filtered.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Center(
+                      child: Text('لا نتائج مطابقة — جرّب تغيير البحث أو الفلاتر', style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+                    ),
+                  ),
+                )
+              else
+                ...filtered.map((u) {
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                      leading: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: u.role == 'ADMIN' ? Colors.deepPurple.shade100 : const Color(0xFFE3F2FD),
+                        child: Text(
+                          u.name.isNotEmpty ? u.name.substring(0, 1) : '👤',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: u.role == 'ADMIN' ? Colors.deepPurple : const Color(0xFF0D47A1),
+                          ),
+                        ),
+                      ),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              u.name,
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _kycStatusPill(u.kyc),
+                        ],
+                      ),
+                      subtitle: Text(
+                        '${u.phone} • ${u.country} • ${u.role == "ADMIN" ? "مدير" : "عميل"}',
+                        style: TextStyle(fontSize: 11, color: A2Z.ink3),
+                      ),
+                      trailing: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          foregroundColor: const Color(0xFF0D47A1),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => _showUserDetailSheet(context, u.id),
+                        child: const Text('عرض', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showUserDetailSheet(BuildContext context, int userId) {
+    final app = context.read<AppState>();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.85,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          builder: (_, scrollController) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: FutureBuilder<AdminUserDetail>(
+                future: app.repo.adminUserDetail(userId),
+                builder: (context, snap) {
+                  if (!snap.hasData) return const LoadingView(label: 'جارٍ فتح ملف المستخدم…');
+                  final d = snap.data!;
+                  final u = d.user;
+
+                  return ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      Center(
+                        child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // هيدر البطاقة الشخصية
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [const Color(0xFFE3F2FD), Colors.blue.shade50],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFBBDEFB)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CircleAvatar(
+                              radius: 26,
+                              backgroundColor: u.role == 'ADMIN' ? Colors.deepPurple : const Color(0xFF0D47A1),
+                              child: Text(
+                                u.name.isNotEmpty ? u.name.substring(0, 1) : '👤',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          u.name,
+                                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                                        ),
+                                      ),
+                                      _kycStatusPill(u.kyc),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(u.phone, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: A2Z.ink3)),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      _pill('🌍 ${u.country}'),
+                                      _pill('🛡️ ${u.role == "ADMIN" ? "مدير" : "عميل"}'),
+                                      _pill('🧾 ${d.ordersCount} طلباً'),
+                                      _pill('🗓️ انضم ${u.createdAt.split("T").first}'),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // المحافظ والجيوب
+                      const SectionHead(icon: '💼', title: 'المحافظ والجيوب الأربعة', sub: 'أرصدة النقد والمعادن المحفوظة'),
+                      ...d.wallets.map((w) {
+                        final pockets = (w['pockets'] as List<Map<String, Object?>>?) ?? [];
+                        return Card(
+                          margin: const EdgeInsets.only(top: 8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.account_balance_wallet_outlined, size: 18, color: A2Z.primary),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      (w['merchantName'] as String?) ?? 'محفظة الحساب الشخصية',
+                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                GridView.count(
+                                  crossAxisCount: 2,
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  childAspectRatio: 2.3,
+                                  mainAxisSpacing: 8,
+                                  crossAxisSpacing: 8,
+                                  children: pockets.map((p) {
+                                    final pNum = p['pocketNumber'] as String;
+                                    if (pNum == 'POCKET_4') {
+                                      final g = p['goldGrams'] as double? ?? 0.0;
+                                      final s = p['silverGrams'] as double? ?? 0.0;
+                                      return Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFDE68A))),
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            const Text('خزنة المعادن 🥇🥈', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
+                                            Text('${g.toStringAsFixed(2)}g ذهب • ${s.toStringAsFixed(2)}g فضة', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                                          ],
+                                        ),
+                                      );
+                                    }
+                                    final cur = (p['currency'] as String?) ?? 'YER';
+                                    final bal = (p['cashBalance'] as int?) ?? 0;
+                                    return Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE2E8F0))),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text('جيب $cur', style: TextStyle(fontSize: 10, color: A2Z.ink3, fontWeight: FontWeight.w700)),
+                                          Text(Money.fmt(bal, withSymbol: true, cur: cur), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0A1F44))),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 16),
+
+                      // الأدوار التجارية إن وجدت
+                      if (d.merchantRoles.isNotEmpty) ...[
+                        const SectionHead(icon: '🏪', title: 'الأدوار التجارية', sub: 'الربط بمراكز وفروع المتاجر'),
+                        ...d.merchantRoles.map((mr) => Card(
+                              margin: const EdgeInsets.only(top: 6),
+                              child: ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.storefront, color: A2Z.primary),
+                                title: Text((mr['merchantName'] as String?) ?? 'متجر', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                                subtitle: Text('الصفة: ${mr["role"]} • المدينة: ${mr["city"]}', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                              ),
+                            )),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // آخر 5 قيود محاسبية
+                      const SectionHead(icon: '📒', title: 'آخر 5 قيود محاسبية في الدفتر', sub: 'سجل القيود المزدوجة الخاصة بالمستخدم'),
+                      if (d.entries.isEmpty)
+                        Padding(padding: const EdgeInsets.all(12), child: Text('لا توجد قيود مسجلة بعد', style: TextStyle(fontSize: 11, color: A2Z.ink3)))
+                      else
+                        ...d.entries.map((e) => Card(
+                              margin: const EdgeInsets.only(top: 6),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
+                                      child: Text(e['entryNumber'] as String, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 10, color: Color(0xFF1976D2))),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(e['operation'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                                          Text(e['description'] as String, style: TextStyle(fontSize: 9.5, color: A2Z.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      Money.fmt((e['amountFrom'] as int?) ?? 0, withSymbol: true, cur: (e['currencyFrom'] as String?) ?? 'YER'),
+                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: Color(0xFF0A1F44)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )),
+                      const SizedBox(height: 20),
+
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF1F5F9), foregroundColor: const Color(0xFF0A1F44)),
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('إغلاق ملف المستخدم', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _statCard(String label, String value, String icon, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
+        child: Row(
+          children: [
+            Text(icon, style: const TextStyle(fontSize: 22)),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color)),
+                Text(label, style: TextStyle(fontSize: 10, color: A2Z.ink3, fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, String value, String current, ValueChanged<String> onSelected) {
+    final sel = value == current;
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: sel,
+        selectedColor: const Color(0xFF1976D2),
+        labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: sel ? Colors.white : const Color(0xFF0A1F44)),
+        onSelected: (_) => onSelected(value),
+      ),
+    );
+  }
+
+  Widget _kycStatusPill(String status) {
+    Color bg;
+    Color fg;
+    String label;
+    if (status == 'VERIFIED') {
+      bg = const Color(0xFFD1FAE5);
+      fg = const Color(0xFF065F46);
+      label = 'موثّق';
+    } else if (status == 'SUBMITTED') {
+      bg = const Color(0xFFFEF3C7);
+      fg = const Color(0xFF92400E);
+      label = 'قيد المراجعة';
+    } else if (status == 'REJECTED') {
+      bg = const Color(0xFFFFE4E6);
+      fg = const Color(0xFF9F1239);
+      label = 'مرفوض';
+    } else {
+      bg = const Color(0xFFF1F5F9);
+      fg = const Color(0xFF475569);
+      label = 'بانتظار';
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Text(label, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: fg)),
+    );
+  }
+
+  Widget _pill(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFCBD5E1))),
+      child: Text(text, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+    );
+  }
+}

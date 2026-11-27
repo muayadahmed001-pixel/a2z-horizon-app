@@ -1,0 +1,1364 @@
+// ============================================================
+// A2Z HORIZON — شاشة مصارفة العملات والإهداء والعيدية واستبدال النقاط (Screen 33)
+// مطابقة دقيقة 1:1 لـ ExchangeSheet و GiftSheet و RedeemSheet في client-ops.tsx
+// ثيم أزرق ملكي فاخر، مظروف العيدية الاحتفالي، أسعار صرف معتمدة، وقيد مزدوج متوازن
+// ============================================================
+
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+class CustomerExchangeGiftView extends StatefulWidget {
+  final int initialTab; // 0: Exchange, 1: Gift/Eidiya, 2: Redeem Points
+
+  const CustomerExchangeGiftView({super.key, this.initialTab = 0});
+
+  @override
+  State<CustomerExchangeGiftView> createState() => _CustomerExchangeGiftViewState();
+}
+
+class _CustomerExchangeGiftViewState extends State<CustomerExchangeGiftView> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        title: const Text('المصارفة والإهداء والمكافآت', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        backgroundColor: A2Z.navyDark,
+        foregroundColor: Colors.white,
+        centerTitle: true,
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: const Color(0xFFFDE047),
+          indicatorWeight: 3,
+          labelColor: const Color(0xFFFDE047),
+          unselectedLabelColor: Colors.white70,
+          labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+          tabs: const [
+            Tab(icon: Icon(Icons.currency_exchange, size: 20), text: 'تبديل عملة'),
+            Tab(icon: Icon(Icons.card_giftcard, size: 20), text: 'إهداء وعيدية'),
+            Tab(icon: Icon(Icons.stars, size: 20), text: 'استبدال النقاط'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: const [
+          _ExchangeTab(),
+          _GiftEidiyaTab(),
+          _RedeemPointsTab(),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// تبويب 1: تبديل عملة بين جيوبك (Multi-Currency Exchange Desk)
+// ============================================================
+class _ExchangeTab extends StatefulWidget {
+  const _ExchangeTab();
+
+  @override
+  State<_ExchangeTab> createState() => _ExchangeTabState();
+}
+
+class _ExchangeTabState extends State<_ExchangeTab> {
+  final TextEditingController _amountCtrl = TextEditingController();
+  Pocket? _fromPocket;
+  Pocket? _toPocket;
+  String? _targetNewCurrency; // عملة جديدة غير مفعلة بجيب حالي (تعديلات زياد صورة 2)
+  bool _fullBalance = false;
+  bool _loading = false;
+  bool _previewing = false;
+  String? _error;
+  String? _successEntry;
+  late Timer _quoteTimer;
+  int _quoteCountdown = 240; // 4 minutes
+
+  // العملات الإضافية المتاحة للتحويل وفتح جيب جديد
+  static const List<({String code, String name, String flag})> _extraCurrencies = [
+    (code: 'AED', name: 'درهم إماراتي', flag: '🇦🇪'),
+    (code: 'KWD', name: 'دينار كويتي', flag: '🇰🇼'),
+    (code: 'YER-N', name: 'ريال يمني جديد', flag: '🇾🇪'),
+    (code: 'EGP', name: 'جنيه مصري', flag: '🇪🇬'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _quoteTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      setState(() {
+        if (_quoteCountdown > 0) {
+          _quoteCountdown--;
+        } else {
+          _quoteCountdown = 300;
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _quoteTimer.cancel();
+    _amountCtrl.dispose();
+    super.dispose();
+  }
+
+  double _getRate(String fromCur, String toCur) {
+    const rates = {
+      'YER': 1.0,
+      'YER-N': 1.0,
+      'YER-S': 0.32,
+      'SAR': 141.33,
+      'USD': 530.50,
+      'AED': 144.40,
+      'KWD': 1720.0,
+      'EGP': 11.40,
+    };
+    final rf = rates[fromCur] ?? 1.0;
+    final rt = rates[toCur] ?? 1.0;
+    return rf / rt;
+  }
+
+  int _calculateReceivedAmount(int fromAmount) {
+    final destCur = _toPocket?.currency ?? _targetNewCurrency;
+    if (_fromPocket == null || destCur == null) return 0;
+    final rate = _getRate(_fromPocket!.currency!, destCur);
+    return (fromAmount * rate).round();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return FutureBuilder<List<Pocket>>(
+      future: app.repo.pockets(app.me!.id),
+      builder: (ctx, snap) {
+        if (!snap.hasData) return const Center(child: LoadingView());
+        final pockets = snap.data!.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+        if (pockets.isEmpty) {
+          return const Center(child: Text('لا توجد جيوب نقدية متوفرة'));
+        }
+
+        _fromPocket ??= pockets.first;
+        _toPocket ??= pockets.length > 1 ? pockets[1] : pockets.first;
+
+        if (_successEntry != null) {
+          return _buildSuccessCard(
+            title: 'تم تبديل العملة بنجاح 💱',
+            sub: 'تم قيد العملية في دفتر الأستاذ العام وتحديث أرصدة جيوبك فوراً بدون أي عمولة.',
+            entry: _successEntry!,
+            onReset: () => setState(() {
+              _successEntry = null;
+              _amountCtrl.clear();
+              _previewing = false;
+            }),
+          );
+        }
+
+        final destCurrency = _toPocket?.currency ?? _targetNewCurrency ?? 'USD';
+        final fromAmount = _fullBalance
+            ? _fromPocket!.balance
+            : (int.tryParse(_amountCtrl.text.replaceAll(',', '')) ?? 0) * 100;
+        final receivedAmount = _calculateReceivedAmount(fromAmount);
+        final rate = _getRate(_fromPocket!.currency!, destCurrency);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // لافتة سعر الصرف المعتمد مع مؤقت الصلاحية
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0A1F44), Color(0xFF1976D2)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: A2Z.royalBlue.withValues(alpha: 0.15),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.verified, color: Color(0xFFFDE047), size: 18),
+                            SizedBox(width: 6),
+                            Text(
+                              'سعر صرف معتمد ومثبت',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.white12,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'صالح: ${_quoteCountdown ~/ 60}:${(_quoteCountdown % 60).toString().padLeft(2, '0')}',
+                            style: const TextStyle(color: Color(0xFFFDE047), fontSize: 11, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      '1 ${_fromPocket!.currency} = ${rate.toStringAsFixed(rate > 10 ? 2 : 4)} $destCurrency',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'أسعار مصرفية رسمية من البنك المركزي عبر مقاصة أمانة منصة A2Z بدون رسوم خفية',
+                      style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // اختيار الجيوب (من جيب / إلى جيب)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('من جيب (المصدر)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                    const SizedBox(height: 8),
+                    _buildPocketSelector(
+                      pockets: pockets,
+                      selected: _fromPocket!,
+                      onSelect: (p) => setState(() {
+                        _fromPocket = p;
+                        _previewing = false;
+                      }),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Color(0xFFEFF6FF),
+                          child: Icon(Icons.swap_vert, color: A2Z.royalBlue, size: 22),
+                        ),
+                      ),
+                    ),
+                    const Text('إلى جيب أو عملة جديدة (الوجهة)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ...pockets.map((p) {
+                          final active = _targetNewCurrency == null && _toPocket?.id == p.id;
+                          return ChoiceChip(
+                            label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
+                            selected: active,
+                            onSelected: (_) => setState(() {
+                              _toPocket = p;
+                              _targetNewCurrency = null;
+                              _previewing = false;
+                            }),
+                            selectedColor: const Color(0xFFEFF6FF),
+                            labelStyle: TextStyle(
+                              fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                              color: active ? A2Z.royalBlue : A2Z.ink1,
+                            ),
+                          );
+                        }),
+                        ..._extraCurrencies.map((c) {
+                          final active = _targetNewCurrency == c.code;
+                          return ChoiceChip(
+                            label: Text('${c.flag} ${c.code} (${c.name})'),
+                            selected: active,
+                            onSelected: (_) => setState(() {
+                              _targetNewCurrency = c.code;
+                              _toPocket = null;
+                              _fullBalance = true;
+                              _amountCtrl.text = (_fromPocket!.balance / 100).toStringAsFixed(0);
+                              _previewing = false;
+                            }),
+                            selectedColor: const Color(0xFFFEF3C7),
+                            labelStyle: TextStyle(
+                              fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                              color: active ? const Color(0xFFB45309) : A2Z.ink1,
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                    if (_targetNewCurrency != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.info_outline, size: 16, color: Color(0xFFD97706)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'التبديل إلى عملة «$_targetNewCurrency» الجديدة: يشترط تبديل كامل الرصيد لإنشاء الجيب وتغذيته تلقائياً.',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // نوع التبديل (جزئي / كامل الرصيد)
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          if (_targetNewCurrency != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('التبديل إلى عملة جديدة يتطلب استبدال كامل الرصيد')),
+                            );
+                            return;
+                          }
+                          setState(() => _fullBalance = false);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: !_fullBalance ? Colors.white : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: !_fullBalance
+                                ? [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 2))]
+                                : null,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'تبديل جزئي',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: !_fullBalance ? A2Z.navyDark : A2Z.ink3,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _fullBalance = true;
+                            _amountCtrl.text = (_fromPocket!.balance / 100).toStringAsFixed(0);
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _fullBalance ? A2Z.royalBlue : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: _fullBalance
+                                ? [BoxShadow(color: A2Z.royalBlue.withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 2))]
+                                : null,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'تبديل كامل للرصيد',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: _fullBalance ? Colors.white : A2Z.ink3,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // حقل المبلغ والمبالغ السريعة
+              if (!_fullBalance) ...[
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('المبلغ المراد تحويله', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                          Text(
+                            'المتاح: ${Money.fmt(_fromPocket!.balance)} ${_fromPocket!.currency}',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.royalBlue),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _amountCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        onChanged: (_) => setState(() => _previewing = false),
+                        decoration: InputDecoration(
+                          hintText: '0.00',
+                          suffixText: _fromPocket!.currency,
+                          suffixStyle: const TextStyle(fontWeight: FontWeight.w900, color: A2Z.navyDark),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        children: [1000, 5000, 10000, 50000].map((v) {
+                          return ActionChip(
+                            label: Text(Money.fmtInt(v)),
+                            onPressed: () {
+                              _amountCtrl.text = '$v';
+                              setState(() => _previewing = false);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+
+              // لافتة المبلغ المستلم المتوقع
+              if (fromAmount > 0)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'ستستلم في الجيب الآخر:',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.navyDark),
+                      ),
+                      Text(
+                        '${Money.fmt(receivedAmount)} ${_toPocket!.currency}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.royalBlue),
+                      ),
+                    ],
+                  ),
+                ),
+
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w800)),
+              ],
+
+              // ملخص القيد المزدوج للمراجعة
+              if (_previewing) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.balance, color: A2Z.navyDark, size: 18),
+                          SizedBox(width: 8),
+                          Text('ملخص قيد المقاصة والتبديل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.navyDark)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text('• خصم من جيب ${_fromPocket!.currency}: ${Money.fmt(fromAmount)} ${_fromPocket!.currency}', style: const TextStyle(fontSize: 12, color: A2Z.ink1)),
+                      Text('• إضافة لجيب $destCurrency: ${Money.fmt(receivedAmount)} $destCurrency', style: const TextStyle(fontSize: 12, color: Color(0xFF16A34A), fontWeight: FontWeight.w800)),
+                      const Text('• تمر عبر حساب مقاصة الأمانة (2101) ورصيدها متوازن دائماً صفر', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 24),
+              // أزرار المراجعة والتأكيد
+              if (!_previewing)
+                ElevatedButton(
+                  onPressed: fromAmount > 0
+                      ? () {
+                          if (_targetNewCurrency == null && _toPocket != null && _fromPocket!.id == _toPocket!.id) {
+                            setState(() => _error = 'اختر جيبين مختلفين لإتمام التبديل');
+                            return;
+                          }
+                          if (fromAmount > _fromPocket!.balance) {
+                            setState(() => _error = 'المبلغ يتجاوز الرصيد المتاح');
+                            return;
+                          }
+                          setState(() {
+                            _error = null;
+                            _previewing = true;
+                          });
+                        }
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: A2Z.royalBlue,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: const Text('مراجعة التبديل والقيد →', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => setState(() => _previewing = false),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                        child: const Text('تعديل', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: _loading
+                            ? null
+                            : () async {
+                                setState(() => _loading = true);
+                                final r = await app.eng.exchange(
+                                  userId: app.me!.id,
+                                  fromPocketId: _fromPocket!.id,
+                                  toPocketId: _toPocket?.id,
+                                  targetCurrency: _targetNewCurrency,
+                                  amount: fromAmount,
+                                  idemKey: 'ex:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}',
+                                );
+                                if (!mounted) return;
+                                setState(() {
+                                  _loading = false;
+                                  if (r.ok) {
+                                    _successEntry = 'ENT-${DateTime.now().millisecondsSinceEpoch % 100000}';
+                                    app.bump();
+                                  } else {
+                                    _error = r.message;
+                                  }
+                                });
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A34A),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                        child: _loading
+                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Text('تأكيد التبديل الآن ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPocketSelector({
+    required List<Pocket> pockets,
+    required Pocket selected,
+    required ValueChanged<Pocket> onSelect,
+  }) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: pockets.map((p) {
+        final active = selected.id == p.id;
+        return ChoiceChip(
+          label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
+          selected: active,
+          onSelected: (_) => onSelect(p),
+          selectedColor: const Color(0xFFEFF6FF),
+          labelStyle: TextStyle(
+            fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+            color: active ? A2Z.royalBlue : A2Z.ink1,
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+// ============================================================
+// تبويب 2: إهداء مال وعيدية (Eidiya / Gift Card Transfer)
+// ============================================================
+class _GiftEidiyaTab extends StatefulWidget {
+  const _GiftEidiyaTab();
+
+  @override
+  State<_GiftEidiyaTab> createState() => _GiftEidiyaTabState();
+}
+
+class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
+  final TextEditingController _phoneCtrl = TextEditingController(text: '770000002');
+  final TextEditingController _amountCtrl = TextEditingController();
+  final TextEditingController _greetingCtrl = TextEditingController(text: 'عيدية مباركة وكل عام وأنت بخير بمناسبة العيد 🎉');
+  Pocket? _selectedPocket;
+  User? _recipientUser;
+  bool _searchingUser = false;
+  bool _loading = false;
+  String? _error;
+  String? _successEntry;
+
+  final List<String> _greetingsPresets = [
+    'عيدية مباركة وكل عام وأنت بخير 🎉',
+    'هدية خاصة من القلب 💝',
+    'تقبل الله طاعتكم وعساكم من عواده 🌙',
+    'ألف مبروك وبالتوفيق دائماً 🎈',
+  ];
+
+  @override
+  void dispose() {
+    _phoneCtrl.dispose();
+    _amountCtrl.dispose();
+    _greetingCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _lookupUser() async {
+    final phone = _phoneCtrl.text.trim();
+    if (phone.isEmpty) return;
+    setState(() {
+      _searchingUser = true;
+      _recipientUser = null;
+      _error = null;
+    });
+    final app = context.read<AppState>();
+    final u = await app.repo.findByPhone(phone);
+    if (!mounted) return;
+    setState(() {
+      _searchingUser = false;
+      if (u != null) {
+        _recipientUser = u;
+      } else {
+        _error = 'لم يتم العثور على مستخدم برقم الهاتف المدخل';
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return FutureBuilder<List<Pocket>>(
+      future: app.repo.pockets(app.me!.id),
+      builder: (ctx, snap) {
+        if (!snap.hasData) return const Center(child: LoadingView());
+        final pockets = snap.data!.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+        _selectedPocket ??= pockets.first;
+
+        if (_successEntry != null) {
+          return _buildSuccessCard(
+            title: 'وصلت هديتك وعيديتك بنجاح 🎁',
+            sub: 'تم إرسال العيدية إلى ${_recipientUser?.name ?? 'المستلم'} مع بطاقة التهنئة وإشعار فوري على جهازه.',
+            entry: _successEntry!,
+            onReset: () => setState(() {
+              _successEntry = null;
+              _amountCtrl.clear();
+            }),
+          );
+        }
+
+        final amount = (int.tryParse(_amountCtrl.text.replaceAll(',', '')) ?? 0) * 100;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // كرت مظروف العيدية الفاخر
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0D47A1), Color(0xFF1976D2), Color(0xFF0A1F44)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: A2Z.royalBlue.withValues(alpha: 0.2),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.card_giftcard, color: Color(0xFFFDE047), size: 24),
+                            SizedBox(width: 8),
+                            Text(
+                              'مظروف عيدية وإهداء A2Z',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Text('فوري وبدون عمولة', style: TextStyle(color: Color(0xFFFDE047), fontSize: 10, fontWeight: FontWeight.w900)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.celebration, color: Color(0xFFFDE047), size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _greetingCtrl.text.isNotEmpty ? _greetingCtrl.text : 'كل عام وأنتم بخير 🎉',
+                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                              maxLines: 2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // اختيار المستلم
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('رقم هاتف المستلم', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _phoneCtrl,
+                            keyboardType: TextInputType.phone,
+                            decoration: InputDecoration(
+                              hintText: '770000002',
+                              prefixIcon: const Icon(Icons.phone_android, color: A2Z.ink3, size: 20),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: _searchingUser ? null : _lookupUser,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: A2Z.navyDark,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: _searchingUser
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('تحقق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                        ),
+                      ],
+                    ),
+                    if (_recipientUser != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 18,
+                              backgroundColor: const Color(0xFF16A34A),
+                              child: Text(
+                                _recipientUser!.name.isNotEmpty ? _recipientUser!.name[0] : 'U',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(_recipientUser!.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.ink1)),
+                                      const SizedBox(width: 6),
+                                      const Icon(Icons.verified, color: Color(0xFF16A34A), size: 16),
+                                    ],
+                                  ),
+                                  Text('رقم الحساب: ${_recipientUser!.phone}', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // اختيار الجيب والمبلغ
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('من جيبك', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                        Text(
+                          'المتاح: ${Money.fmt(_selectedPocket!.balance)} ${_selectedPocket!.currency}',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.royalBlue),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: pockets.map((p) {
+                        final active = _selectedPocket?.id == p.id;
+                        return ChoiceChip(
+                          label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
+                          selected: active,
+                          onSelected: (_) => setState(() => _selectedPocket = p),
+                          selectedColor: const Color(0xFFEFF6FF),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('مبلغ الإهداء والعيدية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _amountCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        hintText: '0.00',
+                        suffixText: _selectedPocket!.currency,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      children: [1000, 2000, 5000, 10000, 20000].map((v) {
+                        return ActionChip(
+                          label: Text(Money.fmtInt(v)),
+                          onPressed: () => setState(() => _amountCtrl.text = '$v'),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // عبارة التهنئة
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('رسالة التهنئة مع العيدية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _greetingCtrl,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        hintText: 'اكتب رسالتك للمستلم...',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _greetingsPresets.map((g) {
+                        return InkWell(
+                          onTap: () => setState(() => _greetingCtrl.text = g),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(g, style: const TextStyle(fontSize: 10.5, color: A2Z.ink2)),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w800)),
+              ],
+
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: (amount > 0 && _recipientUser != null && !_loading)
+                    ? () async {
+                        setState(() => _loading = true);
+                        final r = await app.eng.sendMoney(
+                          fromUserId: app.me!.id,
+                          fromPocketId: _selectedPocket!.id,
+                          toPhone: _recipientUser!.phone,
+                          amount: amount,
+                          asGift: true,
+                          note: _greetingCtrl.text.trim(),
+                          idemKey: 'gift:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}',
+                        );
+                        if (!mounted) return;
+                        setState(() {
+                          _loading = false;
+                          if (r.ok) {
+                            _successEntry = 'ENT-${DateTime.now().millisecondsSinceEpoch % 100000}';
+                            app.bump();
+                          } else {
+                            _error = r.message;
+                          }
+                        });
+                      }
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D47A1),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 4,
+                ),
+                icon: const Icon(Icons.send_rounded, size: 20),
+                label: _loading
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('إرسال العيدية والمظروف الآن 🎁', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ============================================================
+// تبويب 3: استبدال نقاط المكافآت (Loyalty Points Redemption)
+// ============================================================
+class _RedeemPointsTab extends StatefulWidget {
+  const _RedeemPointsTab();
+
+  @override
+  State<_RedeemPointsTab> createState() => _RedeemPointsTabState();
+}
+
+class _RedeemPointsTabState extends State<_RedeemPointsTab> {
+  final TextEditingController _pointsCtrl = TextEditingController(text: '100');
+  Pocket? _targetPocket;
+  bool _loading = false;
+  String? _error;
+  String? _successEntry;
+
+  @override
+  void dispose() {
+    _pointsCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait([
+        app.repo.pockets(app.me!.id),
+        app.repo.rewardPoints(app.me!.id),
+      ]),
+      builder: (ctx, snap) {
+        if (!snap.hasData) return const Center(child: LoadingView());
+        final pockets = (snap.data![0] as List<Pocket>).where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+        final rewardPoints = snap.data![1] as int;
+        _targetPocket ??= pockets.first;
+
+        if (_successEntry != null) {
+          return _buildSuccessCard(
+            title: 'تم استبدال النقاط بنجاح ⭐',
+            sub: 'تم تحويل نقاط المكافآت إلى رصيد نقدي حقيقي في جيبك مباشرة بالقيد المزدوج.',
+            entry: _successEntry!,
+            onReset: () => setState(() {
+              _successEntry = null;
+              _pointsCtrl.text = '100';
+            }),
+          );
+        }
+
+        final pts = int.tryParse(_pointsCtrl.text.replaceAll(',', '')) ?? 0;
+        final usdValue = (pts / 100).toStringAsFixed(2);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // كرت رصيد النقاط
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF5B21B6), Color(0xFF7C3AED)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.25),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('رصيد نقاط المكافآت', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(Icons.stars, color: Color(0xFFFDE047), size: 28),
+                            const SizedBox(width: 8),
+                            Text(
+                              Money.fmtInt(rewardPoints),
+                              style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900),
+                            ),
+                            const SizedBox(width: 6),
+                            const Text('نقطة', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white12,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        children: [
+                          const Text('تساوي نقداً', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                          Text(
+                            '\$${(rewardPoints / 100).toStringAsFixed(2)}',
+                            style: const TextStyle(color: Color(0xFFFDE047), fontWeight: FontWeight.w900, fontSize: 16),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // اختيار الجيب الوجهة
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('إلى أي جيب نقدي ترغب بإيداع المبلغ؟', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: pockets.map((p) {
+                        final active = _targetPocket?.id == p.id;
+                        return ChoiceChip(
+                          label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
+                          selected: active,
+                          onSelected: (_) => setState(() => _targetPocket = p),
+                          selectedColor: const Color(0xFFEFF6FF),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // عدد النقاط المراد استبدالها
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('عدد النقاط (الحد الأدنى 100 نقطة)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _pointsCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        hintText: '100',
+                        suffixText: 'نقطة',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      children: [100, 250, 500, 1000].map((v) {
+                        return ActionChip(
+                          label: Text('$v نقطة'),
+                          onPressed: () => setState(() => _pointsCtrl.text = '$v'),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // كرت الحسبة النقدية
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F3FF),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFDDD6FE)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline, color: Color(0xFF7C3AED), size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'ستستلم ما يعادل \$$usdValue USD بالعملة المحددة (${_targetPocket!.currency}) بسعر الصرف الحالي.',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF5B21B6)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w800)),
+              ],
+
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: (pts >= 100 && pts <= rewardPoints && !_loading)
+                    ? () async {
+                        setState(() => _loading = true);
+                        final r = await app.eng.redeemPoints(
+                          userId: app.me!.id,
+                          points: pts,
+                          idemKey: 'rd:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}',
+                        );
+                        if (!mounted) return;
+                        setState(() {
+                          _loading = false;
+                          if (r.ok) {
+                            _successEntry = 'ENT-${DateTime.now().millisecondsSinceEpoch % 100000}';
+                            app.bump();
+                          } else {
+                            _error = r.message;
+                          }
+                        });
+                      }
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF7C3AED),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 4,
+                ),
+                child: _loading
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('استبدال النقاط برصيد نقدي الآن ⭐', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+Widget _buildSuccessCard({
+  required String title,
+  required String sub,
+  required String entry,
+  required VoidCallback onReset,
+}) {
+  return Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0FDF4),
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFBBF7D0), width: 3),
+          ),
+          child: const Icon(Icons.check_rounded, color: Color(0xFF16A34A), size: 54),
+        ),
+        const SizedBox(height: 16),
+        Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: A2Z.navyDark)),
+        const SizedBox(height: 8),
+        Text(sub, style: const TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text('رقم القيد: $entry', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: A2Z.navyDark)),
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton(
+          onPressed: onReset,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: A2Z.royalBlue,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          child: const Text('عملية جديدة'),
+        ),
+      ],
+    ),
+  );
+}
