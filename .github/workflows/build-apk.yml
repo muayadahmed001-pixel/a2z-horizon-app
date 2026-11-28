@@ -95,14 +95,46 @@ jobs:
             --dart-define=API_BASE_URL="$API_BASE_URL"
           ls -la build/app/outputs/flutter-apk/
 
-      - name: Upload APK artifacts (per-ABI)
+      # إصلاح "الحزمة غير صالحة": APK شامل يعمل على جميع المعماريات
+      # يمنع خطأ تثبيت ملف معمارية خاطئة على الهاتف (x86_64 على جهاز ARM مثلاً).
+      - name: Build universal release APK (all ABIs, obfuscated)
+        run: |
+          flutter build apk --release \
+            --obfuscate \
+            --split-debug-info=build/symbols \
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+          ls -la build/app/outputs/flutter-apk/
+
+      # إثبات التوقيع في سجل البناء: يطبع شهادة التوقيع للتحقق من استمرارية نفس المفتاح
+      # عبر الإصدارات (أي اختلاف هنا يعني تعارض تواقيع عند الترقية على أجهزة المستخدمين).
+      - name: Verify APK signatures (print certs to log)
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          echo "Using build-tools: $BT"
+          "$BT/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
+          "$BT/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+
+      # أسماء ملفات واضحة للمستخدم + بصمات SHA256 للتحقق من سلامة التحميل على الهاتف
+      - name: Rename outputs with clear names and generate SHA256 checksums
+        run: |
+          OUT=build/app/outputs/flutter-apk
+          cp "$OUT/app-release.apk"             "$OUT/A2Z-Horizon-universal-release.apk"
+          cp "$OUT/app-arm64-v8a-release.apk"   "$OUT/A2Z-Horizon-arm64-release.apk"
+          cp "$OUT/app-armeabi-v7a-release.apk" "$OUT/A2Z-Horizon-armv7-release.apk"
+          cp "$OUT/app-x86_64-release.apk"      "$OUT/A2Z-Horizon-x64-release.apk"
+          cd "$OUT"
+          sha256sum A2Z-Horizon-*.apk | tee CHECKSUMS.txt
+
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: A2Z-Horizon-APK
           path: |
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-            build/app/outputs/flutter-apk/app-x86_64-release.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-universal-release.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-arm64-release.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-armv7-release.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-x64-release.apk
+            build/app/outputs/flutter-apk/CHECKSUMS.txt
           if-no-files-found: error
 
       # رموز التعمية: تُحفظ بأمان لحل تتبعات الأعطال المشفرة (لا تُنشر علنياً كـrelease)
@@ -118,6 +150,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-            build/app/outputs/flutter-apk/app-x86_64-release.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-universal-release.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-arm64-release.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-armv7-release.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-x64-release.apk
+            build/app/outputs/flutter-apk/CHECKSUMS.txt
