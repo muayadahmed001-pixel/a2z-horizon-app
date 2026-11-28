@@ -6,6 +6,7 @@
 // ============================================================
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
@@ -552,6 +553,24 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ],
+
+                    // ============ 4) مؤشر الإصدار — للتحقق الفوري من نسخة التطبيق المثبتة ============
+                    const SizedBox(height: 16),
+                    FutureBuilder<PackageInfo>(
+                      future: PackageInfo.fromPlatform(),
+                      builder: (context, snap) {
+                        final v = snap.data;
+                        return Text(
+                          v == null ? '' : 'A2Z Horizon • v${v.version} (${v.buildNumber})',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.55),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),

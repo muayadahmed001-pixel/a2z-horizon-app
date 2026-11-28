@@ -1,7 +1,7 @@
 name: a2z_horizon
 description: "A2Z Horizon - منصة تجارية ومالية متكاملة (5 بوابات) تعمل محلياً بدون إنترنت بقاعدة بيانات SQLite"
 publish_to: 'none'
-version: 15.2.3+19
+version: 15.2.4+20
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -19,6 +19,7 @@ dependencies:
   intl: ^0.20.0
   cupertino_icons: ^1.0.8
   sqflite_common_ffi_web: ^1.0.2
+  package_info_plus: ^8.3.0
 
 dev_dependencies:
   flutter_test:
