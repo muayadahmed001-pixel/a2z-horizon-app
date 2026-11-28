@@ -989,7 +989,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'IN: سلّمت الإدارة نقوداً محصّلة → ترتفع جليبتك • OUT: طلبت صرف سيولة لك → تنخفض الجليبة بعد صرفها',
             style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.5),
           ),
