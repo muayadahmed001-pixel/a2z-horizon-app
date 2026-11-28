@@ -77,7 +77,7 @@ class Seed {
     final horizon = await mkUser(username: 'horizon', phone: '770000002', password: 'Horizon@2026', name: 'متجر الأفق', role: Roles.merchant, avatar: '🍽️');
     final sara = await mkUser(username: 'sara', phone: '770000003', password: 'Sara@2026', name: 'سارة العمري', role: Roles.client, kyc: 'UNVERIFIED', avatar: '👩');
     final sami = await mkUser(username: 'sami', phone: '770000004', password: 'Rider@2026', name: 'كابتن سامي', role: Roles.driver, avatar: '🛵');
-    final khalid = await mkUser(username: 'khalid', phone: '770000005', password: 'Khalid@2026', name: 'خالد الحكيمي', role: Roles.client, avatar: '👨');
+    final khalid = await mkUser(username: 'khalid', phone: '770000005', password: 'Khalid@2026', name: 'خالد التاجر (تجريبي)', role: Roles.client, avatar: '🧑‍💼');
     final amin = await mkUser(username: 'amin', phone: '770000006', password: 'Cashier@2026', name: 'كاشير أمين', role: Roles.cashier, avatar: '🧾');
     final nour = await mkUser(username: 'nour', phone: '770000007', password: 'Nour@2026', name: 'نور الهدى', role: Roles.client, kyc: 'UNVERIFIED', avatar: '🧕');
     final wafa = await mkUser(username: 'wafa', phone: '770000008', password: 'Wafa@2026', name: 'مركز الوفاء', role: Roles.merchant, avatar: '🛒');
@@ -149,6 +149,20 @@ class Seed {
     await d.insert('merchant_roles', {'storeId': stWafa, 'userId': laila, 'roleType': 'CASHIER'});
     await d.insert('merchant_roles', {'storeId': stWafa, 'userId': fahd, 'roleType': 'DRIVER'});
 
+    // الحساب التجريبي الشامل — خالد التاجر: حساب واحد بكل الأدوار
+    // (عميل + مالك متجر خاص + كاشير + كابتن) ليظهر مبدل البوابات في
+    // الدرج الجانبي ويجرب المستخدم كل اللوحات من حساب واحد
+    // ملاحظة: قيد UNIQUE(storeId, userId) يمنع دورين لنفس المستخدم في
+    // نفس المتجر — لذلك كل دور في متجر مختلف
+    final stKhalid = await d.insert('stores', {
+      'ownerId': khalid, 'name': 'متجر خالد التجريبي', 'category': 'سوبرماركت', 'emoji': '🏪',
+      'type': 'HQ', 'status': 'ACTIVE', 'isOpen': 1, 'minFreeDelivery': 800000, 'rating': 4.7,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    await d.insert('merchant_roles', {'storeId': stKhalid, 'userId': khalid, 'roleType': 'OWNER'});
+    await d.insert('merchant_roles', {'storeId': stHorizon, 'userId': khalid, 'roleType': 'CASHIER'});
+    await d.insert('merchant_roles', {'storeId': stWafa, 'userId': khalid, 'roleType': 'DRIVER'});
+
     Future<void> product(int storeId, String name, String emoji, int priceYer, int stock, [String desc = '']) async {
       await d.insert('products', {
         'storeId': storeId, 'name': name, 'desc': desc, 'emoji': emoji,
@@ -172,6 +186,12 @@ class Seed {
     await product(stWafa, 'بيض طبق 30', '🥚', 4200, 25);
     await product(stWafa, 'دقيق 10كجم', '🌾', 9800, 30);
     await product(stWafa, 'عصير برتقال 1ل', '🧃', 1100, 55);
+    // أصناف متجر خالد التجريبي (يملكه فعلياً — تحكم كامل من لوحة التاجر)
+    await product(stKhalid, 'أرز بسمتي 5كجم', '🍚', 6500, 35, 'أرز هندي حبة طويلة ممتاز');
+    await product(stKhalid, 'زيت دوار الشمس 1.5ل', '🫗', 3200, 50, 'زيت نقي خفيف للطبخ والقلي');
+    await product(stKhalid, 'معكرونة 400غ', '🍝', 350, 120, 'معكرونة إيطالية سريعة الطهي');
+    await product(stKhalid, 'سكر 2كجم', '🧂', 1800, 80, 'سكر أبيض ناعم نقي');
+    await product(stKhalid, 'عصير برتقال 1ل', '🧃', 1100, 55, 'عصير طبيعي 100%');
 
     // مزودو الفواتير
     await d.insert('bill_providers', {'name': 'اليمن نت', 'category': 'إنترنت', 'emoji': '📶'});
@@ -624,6 +644,46 @@ class Seed {
           'expiresAt': DateTime.now().add(const Duration(days: 14)).toIso8601String(),
           'createdAt': DateTime.now().toIso8601String(),
         });
+      }
+    } catch (_) {}
+
+    // 9. الحساب التجريبي الشامل — خالد التاجر (تجريبي): متجر خاص مملوك فعلياً
+    // + أدوار كاشير وكابتن على مطعم الأفق — تصل الترقية للقواعد القديمة أيضاً
+    try {
+      final kh = await d.query('users', where: "phone = '770000005'", limit: 1);
+      if (kh.isNotEmpty) {
+        final int khId = kh.first['id'] as int;
+        if ((kh.first['name'] as String? ?? '') == 'خالد الحكيمي') {
+          await d.update('users', {'name': 'خالد التاجر (تجريبي)'}, where: 'id = ?', whereArgs: [khId]);
+        }
+        final stKhRows = await d.query('stores', where: "name = 'متجر خالد التجريبي'");
+        final int stKh = stKhRows.isNotEmpty
+            ? (stKhRows.first['id'] as int)
+            : await ensureStore(name: 'متجر خالد التجريبي', category: 'سوبرماركت', emoji: '🏪', ownerId: khId, minFreeDelivery: 800000, rating: 4.7);
+        await ensureProd(stKh, 'أرز بسمتي 5كجم', '🍚', 6500, 35, 'أرز هندي حبة طويلة ممتاز', 'مواد غذائية');
+        await ensureProd(stKh, 'زيت دوار الشمس 1.5ل', '🫗', 3200, 50, 'زيت نقي خفيف للطبخ والقلي', 'مواد غذائية');
+        await ensureProd(stKh, 'معكرونة 400غ', '🍝', 350, 120, 'معكرونة إيطالية سريعة الطهي', 'مواد غذائية');
+        await ensureProd(stKh, 'سكر 2كجم', '🧂', 1800, 80, 'سكر أبيض ناعم نقي', 'مواد غذائية');
+        await ensureProd(stKh, 'عصير برتقال 1ل', '🧃', 1100, 55, 'عصير طبيعي 100%', 'مشروبات');
+        final hzRows = await d.query('stores', where: "name = 'مطعم الأفق'", limit: 1);
+        final int stHz = hzRows.isNotEmpty ? (hzRows.first['id'] as int) : stHorizon;
+        final wfRows = await d.query('stores', where: "name = 'مركز الوفاء'", limit: 1);
+        final int stWf = wfRows.isNotEmpty ? (wfRows.first['id'] as int) : stWafa;
+        // دور واحد فقط لكل مستخدم في كل متجر (قيد UNIQUE) — كل دور في متجر مختلف
+        for (final entry in [
+          {'store': stKh, 'role': 'OWNER'},
+          {'store': stHz, 'role': 'CASHIER'},
+          {'store': stWf, 'role': 'DRIVER'},
+        ]) {
+          final exists = await d.query(
+            'merchant_roles',
+            where: 'storeId = ? AND userId = ? AND roleType = ?',
+            whereArgs: [entry['store'], khId, entry['role']],
+          );
+          if (exists.isEmpty) {
+            await d.insert('merchant_roles', {'storeId': entry['store'], 'userId': khId, 'roleType': entry['role']});
+          }
+        }
       }
     } catch (_) {}
   }
