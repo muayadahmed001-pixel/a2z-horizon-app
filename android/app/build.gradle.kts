@@ -8,12 +8,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// توقيع إصدار ثابت (إصلاح M6): يُقرأ من android/app/key.properties إن وُجد —
-// CI يولّده من أسرار المستودع، فكل الإصدارات تُوقَّع بمفتاح واحد ثابت وتُثبَّت
-// التحديثات فوق بعضها. بدون الملف (تشغيل محلي) يعود لمفتاح debug للتجربة فقط.
+// توقيع إصدار ثابت (إصلاح M6): يُقرأ من key.properties إن وُجد —
+// CI يكتبه في android/key.properties (جذر Gradle) ويكتب المخزن في
+// android/app/upload-keystore.jks؛ نحاول الموقعين لتغطية التشغيل المحلي أيضاً.
+// بدون الملف يعود لمفتاح debug للتجربة فقط — ولا يُنشر إصدار بهذا التوقيع.
 val keystoreProperties = Properties().apply {
-    val f = file("key.properties")
-    if (f.exists()) FileInputStream(f).use { load(it) }
+    val f = rootProject.file("key.properties").takeIf { it.exists() }
+        ?: file("key.properties").takeIf { it.exists() }
+    if (f != null) FileInputStream(f).use { load(it) }
 }
 
 android {
