@@ -21,18 +21,31 @@ class MerchantSalesAnalyticsView extends StatefulWidget {
 class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView> {
   int? _selectedStoreId;
   String _timeRange = 'today'; // 'today', 'week', 'month', 'all'
+  Future<List<dynamic>>? _loadFuture;
 
   @override
   void initState() {
     super.initState();
     _selectedStoreId = widget.initialStoreId;
+    _reload();
+  }
+
+  // إصلاح تدقيق الويب: الـFutureBuilder كان يبني Future.wait جديدًا مع كل
+  // setState (فترة/فرع/تحديث) فتُلغى الرحلة السابقة ويبقى الدوّار ظاهرًا،
+  // وأي استثناء لا يظهر إطلاقًا لغياب معالجة hasError — الآن الـfuture
+  // مخزّن بمتغير ويعاد إنشاؤه صراحةً عند الطلب فقط، مع حالة خطأ واضحة.
+  void _reload() {
+    final app = context.read<AppState>();
+    final me = app.me!;
+    _loadFuture = Future.wait([
+      app.repo.myStores(me.id),
+      app.repo.orders(merchantId: me.id, limit: 300),
+      app.repo.allMerchantProducts(me.id),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final me = app.me!;
-
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
@@ -43,18 +56,37 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => setState(() {}),
+            onPressed: () => setState(_reload),
             tooltip: 'تحديث البيانات',
           ),
         ],
       ),
       body: FutureBuilder<List<dynamic>>(
-        future: Future.wait([
-          app.repo.myStores(me.id),
-          app.repo.orders(merchantId: me.id, limit: 300),
-          app.repo.allMerchantProducts(me.id),
-        ]),
+        future: _loadFuture,
         builder: (context, snap) {
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 48, color: Color(0xFFEF4444)),
+                    const SizedBox(height: 12),
+                    const Text('تعذر تحميل بيانات التحليلات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    const SizedBox(height: 6),
+                    Text('${snap.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => setState(_reload),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('إعادة المحاولة'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
