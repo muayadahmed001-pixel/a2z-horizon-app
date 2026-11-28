@@ -330,7 +330,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Row(
@@ -340,7 +340,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                             Text('الأصناف الأعلى نشاطاً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                           ],
                         ),
-                        Text('حسب المخزون والطلب', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                        Text('حسب المخزون والطلب', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                       ],
                     ),
                     const Divider(height: 20),
@@ -364,7 +364,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                                      Text('${p.category} • المخزون: ${p.stock}', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                                      Text('${p.category} • المخزون: ${p.stock}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                     ],
                                   ),
                                 ),

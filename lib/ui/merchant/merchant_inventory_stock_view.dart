@@ -47,7 +47,7 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('المخزون الحالي: ${p.stock} ${p.unit}', style: const TextStyle(fontSize: 12, color: A2Z.ink3)),
+            Text('المخزون الحالي: ${p.stock} ${p.unit}', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
             const SizedBox(height: 12),
             TextField(
               controller: qtyCtrl,
@@ -226,7 +226,7 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
                                   children: [
                                     Text(p.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
                                     const SizedBox(height: 2),
-                                    Text('${p.category} • سعر البيع: ${Money.fmt(p.price)} ر.ي', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                                    Text('${p.category} • سعر البيع: ${Money.fmt(p.price)} ر.ي', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                     if (p.barcode.isNotEmpty)
                                       Text('الباركود: ${p.barcode}', style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Colors.grey)),
                                   ],

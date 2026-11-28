@@ -141,7 +141,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                         const SizedBox(height: 12),
                         const Text('لا طلبات انضمام بانتظار المراجعة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                         const SizedBox(height: 4),
-                        Text('ستظهر طلبات «انضم بنشاطك» من شاشة الأنشطة هنا فور تقديمها', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                        Text('ستظهر طلبات «انضم بنشاطك» من شاشة الأنشطة هنا فور تقديمها', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                       ],
                     ),
                   ),
@@ -203,7 +203,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                       const SizedBox(height: 4),
                       Text(
                         '${_topCatName(r.topCategory)} • ${r.activityType} • ${r.city}',
-                        style: TextStyle(fontSize: 11.5, color: A2Z.ink3, fontWeight: FontWeight.w700),
+                        style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -255,8 +255,8 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: A2Z.destructive,
-                      side: BorderSide(color: A2Z.destructive),
+                      foregroundColor: A2Z.destructiveOf(context),
+                      side: BorderSide(color: A2Z.destructiveOf(context)),
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -371,7 +371,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: approve ? const Color(0xFF1976D2) : A2Z.destructive,
+                  backgroundColor: approve ? const Color(0xFF1976D2) : A2Z.destructiveOf(context),
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () async {
@@ -386,11 +386,11 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                     );
                     messenger.showSnackBar(SnackBar(
                       content: Text(res.message),
-                      backgroundColor: res.ok ? A2Z.ok : A2Z.destructive,
+                      backgroundColor: res.ok ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                     ));
                     app.bump();
                   } catch (e) {
-                    messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                    messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
                   }
                 },
                 child: Text(approve ? 'اعتماد نهائي' : 'تأكيد الرفض', style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -460,7 +460,7 @@ class _DecidedJoinsTab extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Center(
-                  child: Text('لا توجد طلبات معالجة سابقة', style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+                  child: Text('لا توجد طلبات معالجة سابقة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                 ),
               ),
             );
@@ -483,7 +483,7 @@ class _DecidedJoinsTab extends StatelessWidget {
                   title: Text(r.bizName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
                   subtitle: Text(
                     '${r.applicantName} • ${r.phone} • ${r.createdAt.split("T").first}',
-                    style: TextStyle(fontSize: 11, color: A2Z.ink3),
+                    style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                   ),
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../common/premium.dart';
 import 'admin_overview_view.dart';
 import 'admin_banking_view.dart';
 import 'admin_amanah_view.dart';
@@ -45,16 +46,16 @@ class _AdminPortalState extends State<AdminPortal> {
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: tab, children: tabs)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      // v15.4: شريط التنقل الفاخر الموحد — متسق مع كل البوابات
+      bottomNavigationBar: PremiumNavBar(
+        currentIndex: tab,
+        onTap: (i) => setState(() => tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'القيادة'),
-          NavigationDestination(icon: Icon(Icons.account_balance_outlined), selectedIcon: Icon(Icons.account_balance), label: 'المصرفية'),
-          NavigationDestination(icon: Icon(Icons.shield_outlined), selectedIcon: Icon(Icons.shield), label: 'الأمانة'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'الطلبات'),
-          NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more), label: 'المزيد'),
+          PremiumNavDestination(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'القيادة'),
+          PremiumNavDestination(icon: Icons.account_balance_outlined, activeIcon: Icons.account_balance_rounded, label: 'المصرفية'),
+          PremiumNavDestination(icon: Icons.shield_outlined, activeIcon: Icons.shield_rounded, label: 'الأمانة'),
+          PremiumNavDestination(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded, label: 'الطلبات'),
+          PremiumNavDestination(icon: Icons.more_horiz, activeIcon: Icons.more_rounded, label: 'المزيد'),
         ],
       ),
     );
@@ -233,7 +234,7 @@ class _AdminMore extends StatelessWidget {
                   ...list.map((sa) => Card(
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
-                          leading: Icon(sa.active == 1 ? Icons.block : Icons.block_flipped, color: sa.active == 1 ? A2Z.destructive : A2Z.inkSoft),
+                          leading: Icon(sa.active == 1 ? Icons.block : Icons.block_flipped, color: sa.active == 1 ? A2Z.destructiveOf(context) : A2Z.inkSoftOf(context)),
                           title: Text(sa.phone, style: const TextStyle(fontWeight: FontWeight.w800)),
                           subtitle: Text(sa.reason, style: const TextStyle(fontSize: 11.5)),
                           trailing: TextButton(
@@ -268,10 +269,10 @@ class _AdminMore extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Row(
-                        children: const [
-                          Icon(Icons.verified, color: A2Z.ok, size: 20),
+                        children: [
+                          Icon(Icons.verified, color: A2Z.okOf(context), size: 20),
                           SizedBox(width: 10),
-                          Text('لا توجد نزاعات أو شكاوى مفتوحة — المنظومة مستقرة ✅', style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+                          Text('لا توجد نزاعات أو شكاوى مفتوحة — المنظومة مستقرة ✅', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                         ],
                       ),
                     ),
@@ -289,8 +290,8 @@ class _AdminMore extends StatelessWidget {
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(color: A2Z.warnSoft, borderRadius: BorderRadius.circular(8)),
-                                child: const Icon(Icons.gavel, color: A2Z.warn, size: 20),
+                                decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(8)),
+                                child: Icon(Icons.gavel, color: A2Z.warnOf(context), size: 20),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -298,12 +299,12 @@ class _AdminMore extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text('نزاع #${disp.id} ${disp.orderId != null ? "• طلب #${disp.orderId}" : ""}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
-                                    Text('السبب: ${disp.reason}', style: const TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                                    Text('السبب: ${disp.reason}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                                   ],
                                 ),
                               ),
                               if (disp.amount > 0)
-                                Text(Money.fmt(disp.amount, withSymbol: true), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.destructive, fontFamily: 'A2Z')),
+                                Text(Money.fmt(disp.amount, withSymbol: true), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.destructiveOf(context), fontFamily: 'A2Z')),
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -311,7 +312,7 @@ class _AdminMore extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(foregroundColor: A2Z.ink3),
+                                  style: OutlinedButton.styleFrom(foregroundColor: A2Z.ink3Of(context)),
                                   onPressed: () async {
                                     final ok = await confirmMoney(
                                       context,
@@ -336,7 +337,7 @@ class _AdminMore extends StatelessWidget {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: FilledButton(
-                                  style: FilledButton.styleFrom(backgroundColor: A2Z.ok),
+                                  style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
                                   onPressed: () async {
                                     final ok = await confirmMoney(
                                       context,
@@ -475,7 +476,7 @@ class _AdminMore extends StatelessWidget {
                   return Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: A2Z.bg, borderRadius: BorderRadius.circular(10)),
-                    child: const Text('لا توجد سجلات تدقيق حتى الآن', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+                    child: Text('لا توجد سجلات تدقيق حتى الآن', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                   );
                 }
                 return Column(
@@ -485,8 +486,8 @@ class _AdminMore extends StatelessWidget {
                           dense: true,
                           leading: const Icon(Icons.fingerprint, color: A2Z.primary, size: 20),
                           title: Text(log.action, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                          subtitle: Text(log.details, style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
-                          trailing: Text(Dates.ago(log.createdAt), style: const TextStyle(fontSize: 10, color: A2Z.inkSoft)),
+                          subtitle: Text(log.details, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                          trailing: Text(Dates.ago(log.createdAt), style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context))),
                         ),
                       )).toList(),
                 );
@@ -516,7 +517,7 @@ class _AdminMore extends StatelessWidget {
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: () async => context.read<AppState>().logout(),
-              style: FilledButton.styleFrom(backgroundColor: A2Z.destructive),
+              style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
               icon: const Icon(Icons.logout),
               label: const Text('تسجيل الخروج'),
             ),
@@ -545,7 +546,7 @@ class _AdminMore extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('تسديد لـ ${p.name}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
-            const Text('يُخصم من أمانة المزودين (2104) ومن رصيد بنك الأمانة', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+            Text('يُخصم من أمانة المزودين (2104) ومن رصيد بنك الأمانة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
             const SizedBox(height: 14),
             TextField(controller: c, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ (ر.ي)')),
             const SizedBox(height: 14),

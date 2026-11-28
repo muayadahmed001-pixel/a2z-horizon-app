@@ -38,12 +38,12 @@ class NotificationsScreen extends StatelessWidget {
             children: list
                 .map((n) => Card(
                       margin: const EdgeInsets.only(bottom: 8),
-                      color: n.read == 1 ? A2Z.card : A2Z.secondaryContainer.withValues(alpha: 0.4),
+                      color: n.read == 1 ? A2Z.surfaceOf(context) : A2Z.secondaryContainer.withValues(alpha: 0.4),
                       child: ListTile(
                         leading: Text(_emoji(n.type), style: const TextStyle(fontSize: 20)),
                         title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                        subtitle: Text(n.body, style: const TextStyle(fontSize: 12, height: 1.6, color: A2Z.ink3)),
-                        trailing: Text(Dates.ago(n.createdAt), style: const TextStyle(fontSize: 10, color: A2Z.inkSoft)),
+                        subtitle: Text(n.body, style: TextStyle(fontSize: 12, height: 1.6, color: A2Z.ink3Of(context))),
+                        trailing: Text(Dates.ago(n.createdAt), style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context))),
                       ),
                     ))
                 .toList(),

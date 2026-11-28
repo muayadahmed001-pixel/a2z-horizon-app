@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../common/premium.dart';
 import '../notifications_screen.dart';
 import '../common/geo_qr_views.dart';
 import 'rider_history_earnings_view.dart';
@@ -35,16 +36,16 @@ class _RiderPortalState extends State<RiderPortal> {
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: tab, children: tabs)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      // v15.4: شريط التنقل الفاخر الموحد — متسق مع كل البوابات
+      bottomNavigationBar: PremiumNavBar(
+        currentIndex: tab,
+        onTap: (i) => setState(() => tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.view_agenda_outlined), selectedIcon: Icon(Icons.view_agenda), label: 'الطابور'),
-          NavigationDestination(icon: Icon(Icons.delivery_dining_outlined), selectedIcon: Icon(Icons.delivery_dining), label: 'مهمتي'),
-          NavigationDestination(icon: Icon(Icons.sports_score_outlined), selectedIcon: Icon(Icons.sports_score), label: 'الأرباح'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حسابي'),
+          PremiumNavDestination(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'الرئيسية'),
+          PremiumNavDestination(icon: Icons.view_agenda_outlined, activeIcon: Icons.view_agenda_rounded, label: 'الطابور'),
+          PremiumNavDestination(icon: Icons.delivery_dining_outlined, activeIcon: Icons.delivery_dining_rounded, label: 'مهمتي'),
+          PremiumNavDestination(icon: Icons.sports_score_outlined, activeIcon: Icons.sports_score_rounded, label: 'الأرباح'),
+          PremiumNavDestination(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'حسابي'),
         ],
       ),
     );
@@ -102,7 +103,7 @@ class _RiderHome extends StatelessWidget {
                   children: [
                     StatTile(icon: '🏁', label: 'تسليمات', value: Money.fmtInt(stats['delivered'] ?? 0)),
                     StatTile(icon: '📅', label: 'تسليم اليوم', value: Money.fmtInt(stats['today'] ?? 0)),
-                    StatTile(icon: '🏆', label: 'إجمالي الأتعاب', value: Money.fmt(stats['earned'] ?? 0, withSymbol: true), tone: A2Z.ok),
+                    StatTile(icon: '🏆', label: 'إجمالي الأتعاب', value: Money.fmt(stats['earned'] ?? 0, withSymbol: true), tone: A2Z.okOf(context)),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -245,11 +246,11 @@ class _TaskCard extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('العميل: ${customer?.name ?? "…"}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
-                        Text(o.address, style: const TextStyle(fontSize: 11.5, color: A2Z.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(o.address, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ]),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.phone, size: 18, color: A2Z.ok),
+                      icon: Icon(Icons.phone, size: 18, color: A2Z.okOf(context)),
                       tooltip: 'اتصال بالعميل',
                       onPressed: () => toast(context, 'جارٍ الاتصال بالعميل ${customer?.name ?? ""} (${customer?.phone ?? ""})…'),
                     ),
@@ -291,11 +292,11 @@ class _TaskCard extends StatelessWidget {
               ),
 
               const SizedBox(height: 8),
-              Text(items.map((i) => '${i.name} ×${i.qty}').join(' • '), style: const TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+              Text(items.map((i) => '${i.name} ×${i.qty}').join(' • '), style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
               if (o.note.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text('📝 ملاحظة العميل: ${o.note}', style: const TextStyle(fontSize: 11.5, color: A2Z.warn)),
+                  child: Text('📝 ملاحظة العميل: ${o.note}', style: TextStyle(fontSize: 11.5, color: A2Z.warnOf(context))),
                 ),
 
               if (mode == 'deliver') ...[
@@ -312,14 +313,14 @@ class _TaskCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.gps_fixed, color: A2Z.ok, size: 16),
+                          Icon(Icons.gps_fixed, color: A2Z.okOf(context), size: 16),
                           const SizedBox(width: 6),
                           const Text('تتبع GPS المباشر للمسار 🛰️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF1976D2))),
                           const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: A2Z.okSoft, borderRadius: BorderRadius.circular(6)),
-                            child: const Text('حركة السير: سالكة 🟢', style: TextStyle(fontSize: 10, color: A2Z.ok, fontWeight: FontWeight.w800)),
+                            decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(6)),
+                            child: Text('حركة السير: سالكة 🟢', style: TextStyle(fontSize: 10, color: A2Z.okOf(context), fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ),
@@ -328,24 +329,24 @@ class _TaskCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           Column(
-                            children: const [
-                              Text('المسافة المتبقية', style: TextStyle(fontSize: 10, color: A2Z.ink3)),
+                            children: [
+                              Text('المسافة المتبقية', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                               SizedBox(height: 2),
                               Text('2.3 كم 📍', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'A2Z')),
                             ],
                           ),
-                          Container(width: 1, height: 26, color: A2Z.line),
+                          Container(width: 1, height: 26, color: A2Z.lineOf(context)),
                           Column(
-                            children: const [
-                              Text('الوقت التقديري للوصول', style: TextStyle(fontSize: 10, color: A2Z.ink3)),
+                            children: [
+                              Text('الوقت التقديري للوصول', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                               SizedBox(height: 2),
                               Text('11 دقيقة ⏱️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primary, fontFamily: 'A2Z')),
                             ],
                           ),
-                          Container(width: 1, height: 26, color: A2Z.line),
+                          Container(width: 1, height: 26, color: A2Z.lineOf(context)),
                           Column(
-                            children: const [
-                              Text('السرعة المقدرة', style: TextStyle(fontSize: 10, color: A2Z.ink3)),
+                            children: [
+                              Text('السرعة المقدرة', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                               SizedBox(height: 2),
                               Text('35 كم/س 🛵', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'A2Z')),
                             ],
@@ -374,8 +375,8 @@ class _TaskCard extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: A2Z.destructive,
-                          side: const BorderSide(color: A2Z.destructive),
+                          foregroundColor: A2Z.destructiveOf(context),
+                          side: BorderSide(color: A2Z.destructiveOf(context)),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
                         onPressed: () => _showReportIssueDialog(context, app, o),
@@ -390,11 +391,11 @@ class _TaskCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(children: [
                 Text('أتعابك الصافية: ${Money.fmt(o.deliveryFee, withSymbol: true)}',
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.ok)),
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.okOf(context))),
                 const Spacer(),
                 Text(
                   o.paymentMethod == 'CASH' ? 'حصّل: ${Money.fmt(o.total + o.deliveryFee, withSymbol: true)}' : 'المبلغ محجوز بالأمانة',
-                  style: const TextStyle(fontSize: 11, color: A2Z.inkSoft),
+                  style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
                 ),
               ]),
 
@@ -421,7 +422,7 @@ class _TaskCard extends StatelessWidget {
                 )
               else ...[
                 // شريط مراحل التوصيل التفاعلي
-                _buildStageIndicator(currentStage),
+                _buildStageIndicator(context, currentStage),
                 const SizedBox(height: 10),
                 _buildStageActionButton(context, app, o, currentStage, customer),
               ],
@@ -432,7 +433,7 @@ class _TaskCard extends StatelessWidget {
     );
   }
 
-  Widget _buildStageIndicator(String stage) {
+  Widget _buildStageIndicator(BuildContext context, String stage) {
     int activeStep = 0;
     if (stage == 'ARRIVED_STORE') activeStep = 1;
     if (stage == 'PICKED_UP') activeStep = 2;
@@ -457,7 +458,7 @@ class _TaskCard extends StatelessWidget {
                   width: 22,
                   height: 22,
                   decoration: BoxDecoration(
-                    color: isDone ? A2Z.ok : (isCurrent ? A2Z.primary : Colors.grey.shade700),
+                    color: isDone ? A2Z.okOf(context) : (isCurrent ? A2Z.primary : Colors.grey.shade700),
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
@@ -472,7 +473,7 @@ class _TaskCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w500,
-                    color: isCurrent ? A2Z.primary : (isDone ? A2Z.ok : Colors.grey),
+                    color: isCurrent ? A2Z.primary : (isDone ? A2Z.okOf(context) : Colors.grey),
                   ),
                   textAlign: TextAlign.center,
                   maxLines: 1,
@@ -537,7 +538,7 @@ class _TaskCard extends StatelessWidget {
     } else {
       // ARRIVED_CLIENT -> التسليم برمز PIN
       return FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: A2Z.ok, foregroundColor: Colors.white),
+        style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context), foregroundColor: Colors.white),
         onPressed: () => _showPinDeliveryDialog(context, app, o, customer),
         icon: const Icon(Icons.verified_user),
         label: const Text('تأكيد التسليم برمز PIN 🔐', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -562,7 +563,7 @@ class _TaskCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 'اطلب من العميل «${customer?.name ?? "العميل"}» رمز الـ PIN المكون من 4 أرقام من تطبيقه لتأكيد استلامه الفعلي',
-                style: const TextStyle(fontSize: 12, color: A2Z.ink3, height: 1.6),
+                style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), height: 1.6),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
@@ -570,13 +571,13 @@ class _TaskCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(color: A2Z.warnSoft, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
-                    const Icon(Icons.payments, color: A2Z.warn),
+                    Icon(Icons.payments, color: A2Z.warnOf(context)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text('تأكد من استلام ${Money.fmt(o.total + o.deliveryFee, withSymbol: true)} نقداً أولاً!',
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.warn)),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.warnOf(context))),
                     ),
                   ]),
                 ),
@@ -594,7 +595,7 @@ class _TaskCard extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: A2Z.ok),
+                style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
                 onPressed: () async {
                   if (pinCtrl.text.trim().length != 4) {
                     toast(ctx, 'أدخل الرمز المكون من 4 أرقام', error: true);
@@ -646,7 +647,7 @@ class _TaskCard extends StatelessWidget {
               children: [
                 const Text('إبلاغ عن مشكلة تسليم ⚠️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
                 const SizedBox(height: 6),
-                Text('طلب رقم ${o.code}', style: const TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+                Text('طلب رقم ${o.code}', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 const SizedBox(height: 14),
                 const Text('اختر سبب المشكلة:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
                 const SizedBox(height: 8),
@@ -655,7 +656,7 @@ class _TaskCard extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(
                         selectedReason == r ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: selectedReason == r ? A2Z.destructive : A2Z.ink3,
+                        color: selectedReason == r ? A2Z.destructiveOf(context) : A2Z.ink3Of(context),
                         size: 20,
                       ),
                       title: Text(r, style: const TextStyle(fontSize: 12.5)),
@@ -668,7 +669,7 @@ class _TaskCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: A2Z.destructive),
+                  style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
                   onPressed: () async {
                     final finalReason = reasonCtrl.text.trim().isNotEmpty ? '$selectedReason — ${reasonCtrl.text.trim()}' : selectedReason;
                     final r = await app.orders.reportDeliveryIssue(riderId: app.me!.id, orderId: o.id, reason: finalReason);
@@ -753,7 +754,7 @@ class _RiderProfileState extends State<_RiderProfile> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(me.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                            Text('${me.phone} • كابتن توصيل معتمد 🛵', style: const TextStyle(fontSize: 12, color: A2Z.ink3)),
+                            Text('${me.phone} • كابتن توصيل معتمد 🛵', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                           ],
                         ),
                       ),
@@ -840,14 +841,14 @@ class _RiderProfileState extends State<_RiderProfile> {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: A2Z.card,
+                        color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: A2Z.line),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('🏁 المنجزة', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                          Text('🏁 المنجزة', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                           const SizedBox(height: 4),
                           Text('${s['delivered'] ?? 0} طلب', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, fontFamily: 'A2Z')),
                         ],
@@ -859,16 +860,16 @@ class _RiderProfileState extends State<_RiderProfile> {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: A2Z.card,
+                        color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: A2Z.line),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('💰 إجمالي الأتعاب', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                          Text('💰 إجمالي الأتعاب', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                           const SizedBox(height: 4),
-                          Text(Money.fmt(s['earned'] ?? 0, withSymbol: true), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.ok, fontFamily: 'A2Z')),
+                          Text(Money.fmt(s['earned'] ?? 0, withSymbol: true), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.okOf(context), fontFamily: 'A2Z')),
                         ],
                       ),
                     ),
@@ -913,7 +914,7 @@ class _RiderProfileState extends State<_RiderProfile> {
               await context.read<AppState>().logout();
             },
             style: FilledButton.styleFrom(
-              backgroundColor: A2Z.destructive,
+              backgroundColor: A2Z.destructiveOf(context),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),

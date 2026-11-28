@@ -266,7 +266,7 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
                           ],
                         ),
                         const SizedBox(height: 8),
-                        const Text('المقاسات المتاحة (اختر ما يناسب بضاعتك):', style: TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w600)),
+                        Text('المقاسات المتاحة (اختر ما يناسب بضاعتك):', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 6,
@@ -290,7 +290,7 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
                           }).toList(),
                         ),
                         const SizedBox(height: 10),
-                        const Text('الألوان المتاحة:', style: TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w600)),
+                        Text('الألوان المتاحة:', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 6,
@@ -314,7 +314,7 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
                           }).toList(),
                         ),
                         const SizedBox(height: 10),
-                        const Text('أيقونة السلعة المرئية:', style: TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w600)),
+                        Text('أيقونة السلعة المرئية:', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 8,
@@ -592,7 +592,7 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
                                         ),
                                       ],
                                     ),
-                                    Text('${p.category} • المخزون: ${p.stock} ${p.unit}', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                                    Text('${p.category} • المخزون: ${p.stock} ${p.unit}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                     const SizedBox(height: 6),
                                     Row(
                                       children: [

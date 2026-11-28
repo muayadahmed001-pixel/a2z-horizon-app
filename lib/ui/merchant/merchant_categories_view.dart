@@ -124,7 +124,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
               ],
             ),
-            Text('${catProducts.length} منتجات في هذا التصنيف', style: const TextStyle(fontSize: 12, color: A2Z.ink3)),
+            Text('${catProducts.length} منتجات في هذا التصنيف', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
             const Divider(height: 20),
             Expanded(
               child: catProducts.isEmpty
@@ -271,7 +271,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
                         child: Icon(MediaHelpers.getCategoryIcon(cat), color: A2Z.royalBlue, size: 22),
                       ),
                       title: Text(cat, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                      subtitle: Text('$count منتجات متوفرة', style: const TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                      subtitle: Text('$count منتجات متوفرة', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                       trailing: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

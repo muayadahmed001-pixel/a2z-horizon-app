@@ -430,7 +430,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                                       ],
                                     ),
                                     const SizedBox(height: 2),
-                                    Text('هاتف: ${s.phone} • ${s.storeName}', style: const TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                                    Text('هاتف: ${s.phone} • ${s.storeName}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                                   ],
                                 ),
                               ),

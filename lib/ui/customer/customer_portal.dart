@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../common/premium.dart';
 import '../notifications_screen.dart';
 import 'customer_activities.dart';
 import 'customer_life_pages.dart';
@@ -228,9 +229,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: me.isVerified ? A2Z.okSoft : A2Z.warnSoft,
+                      color: me.isVerified ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: (me.isVerified ? A2Z.ok : A2Z.warn).withValues(alpha: 0.4)),
+                      border: Border.all(color: (me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context)).withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -238,7 +239,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         Text(
                           me.isVerified ? '✓ موثق' : 'غير موثق',
                           style: TextStyle(
-                            color: me.isVerified ? A2Z.ok : A2Z.warn,
+                            color: me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context),
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
                           ),
@@ -262,12 +263,12 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: A2Z.line),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('🛡️ أموالك محفوظة بالكامل', style: TextStyle(color: A2Z.inkSoft, fontSize: 10, fontWeight: FontWeight.w700)),
+                        Text('🛡️ أموالك محفوظة بالكامل', style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 10, fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
@@ -525,32 +526,13 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
 
               // ============ 3) لافتة التوثيق (إذا لم يكن موثقاً) ============
               if (!me.isVerified)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: A2Z.warnSoft,
-                    borderRadius: BorderRadius.circular(A2Z.rLg),
-                    border: Border.all(color: A2Z.warn.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Text('⚠️', style: TextStyle(fontSize: 22)),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('حسابك غير موثق حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.warn)),
-                            Text('حدودك المالية 500\$ يومياً. وثّق حسابك لرفع السقف إلى 2,000\$.', style: TextStyle(fontSize: 11, color: A2Z.inkSoft)),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage())),
-                        child: const Text('توثيق ←'),
-                      ),
-                    ],
+                PremiumAlert(
+                  type: PremiumAlertType.warning,
+                  title: 'حسابك غير موثق حالياً',
+                  message: 'حدودك المالية 500\$ يومياً. وثّق حسابك لرفع السقف إلى 2,000\$. والمزايا الكاملة في انتظارك.',
+                  action: TextButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage())),
+                    child: const Text('توثيق ←', style: TextStyle(fontWeight: FontWeight.w900)),
                   ),
                 ),
 
@@ -604,7 +586,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Center(
-                      child: Text('لا توجد عمليات بعد — أول عملية ستظهر هنا فور تنفيذها.', style: TextStyle(color: A2Z.ink3, fontSize: 12)),
+                      child: Text('لا توجد عمليات بعد — أول عملية ستظهر هنا فور تنفيذها.', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 12)),
                     ),
                   ),
                 )
@@ -624,14 +606,14 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: isDeposit ? A2Z.okSoft : A2Z.badSoft,
+                            color: isDeposit ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           alignment: Alignment.center,
                           child: Text(isDeposit ? '⬇️' : '⬆️', style: const TextStyle(fontSize: 16)),
                         ),
                         title: Text(Ops.labels[e.opType] ?? e.opType, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                        subtitle: Text(e.note.isEmpty ? e.code : e.note, style: const TextStyle(fontSize: 11, color: A2Z.ink3), maxLines: 1),
+                        subtitle: Text(e.note.isEmpty ? e.code : e.note, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), maxLines: 1),
                         trailing: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.end,
@@ -639,13 +621,13 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                             Text(
                               '${isDeposit ? '+' : '−'}${Money.fmt(e.amount, withSymbol: true, cur: e.currency)}',
                               style: TextStyle(
-                                color: isDeposit ? A2Z.ok : A2Z.destructive,
+                                color: isDeposit ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13,
                                 fontFamily: 'A2Z',
                               ),
                             ),
-                            Text(Dates.ago(e.createdAt), style: const TextStyle(fontSize: 9.5, color: A2Z.muted)),
+                            Text(Dates.ago(e.createdAt), style: TextStyle(fontSize: 9.5, color: A2Z.mutedOf(context))),
                           ],
                         ),
                       );
@@ -670,8 +652,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         dense: true,
                         leading: const Text('🔔', style: TextStyle(fontSize: 18)),
                         title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                        subtitle: Text(n.body, style: const TextStyle(fontSize: 11.5, color: A2Z.ink3), maxLines: 2),
-                        trailing: Text(Dates.ago(n.createdAt), style: const TextStyle(fontSize: 10, color: A2Z.muted)),
+                        subtitle: Text(n.body, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)), maxLines: 2),
+                        trailing: Text(Dates.ago(n.createdAt), style: TextStyle(fontSize: 10, color: A2Z.mutedOf(context))),
                       ),
                     )),
               ],
@@ -887,7 +869,7 @@ class _ActionCircleGold extends StatelessWidget {
   }
 }
 
-// صندوق الخدمات النشطة
+// صندوق الخدمات النشطة (واعٍ بالثيم: يعمل في الفاتح والليلي بتباين صحيح)
 class _ServiceBox extends StatelessWidget {
   final dynamic icon;
   final String label;
@@ -903,9 +885,10 @@ class _ServiceBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
     return Material(
-      color: A2Z.card,
+      color: cs.surface,
       borderRadius: BorderRadius.circular(A2Z.rLg),
       child: InkWell(
         onTap: onTap,
@@ -913,7 +896,7 @@ class _ServiceBox extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(A2Z.rLg),
-            border: Border.all(color: A2Z.line),
+            border: Border.all(color: cs.outline.withValues(alpha: 0.6)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Column(
@@ -923,23 +906,23 @@ class _ServiceBox extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: cs.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 alignment: Alignment.center,
-                child: Icon(iconData, size: 20, color: const Color(0xFF1976D2)),
+                child: Icon(iconData, size: 20, color: cs.primary),
               ),
               const SizedBox(height: 5),
               Text(
                 label,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: cs.onSurface),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
                 sub,
-                style: const TextStyle(fontSize: 9.5, color: A2Z.ink3),
+                style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -952,7 +935,7 @@ class _ServiceBox extends StatelessWidget {
   }
 }
 
-// بطاقة شريط الثقة
+// بطاقة شريط الثقة (واعٍ بالثيم)
 class _TrustCard extends StatelessWidget {
   final dynamic icon;
   final String title;
@@ -962,13 +945,14 @@ class _TrustCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(
-        color: A2Z.card,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: A2Z.line),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.6)),
       ),
       child: Column(
         children: [
@@ -976,16 +960,16 @@ class _TrustCard extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: cs.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(8),
             ),
             alignment: Alignment.center,
-            child: Icon(iconData, size: 18, color: const Color(0xFF1976D2)),
+            child: Icon(iconData, size: 18, color: cs.primary),
           ),
           const SizedBox(height: 6),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11), textAlign: TextAlign.center, maxLines: 1),
+          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: cs.onSurface), textAlign: TextAlign.center, maxLines: 1),
           const SizedBox(height: 2),
-          Text(sub, style: const TextStyle(fontSize: 9.5, color: A2Z.ink3), textAlign: TextAlign.center, maxLines: 1),
+          Text(sub, style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant), textAlign: TextAlign.center, maxLines: 1),
         ],
       ),
     );

@@ -158,7 +158,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                             widget.isFund
                                 ? 'سلّمت الوكيل المبلغ نقدياً أو بنكياً أو عبر محفظته — يعتمد الطلب فيُقيد في جيبك فوراً'
                                 : 'حوّل بقايا رصيدك نقداً — الوكيل يصرف لك المبلغ بيد اليد ويُخصم من جيبك',
-                            style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3, height: 1.45),
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.45),
                           ),
                         ],
                       ),
@@ -179,16 +179,16 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                       children: [
                         const Icon(Icons.store_mall_directory_outlined, size: 40, color: Color(0xFF94A3B8)),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'لا يوجد وكلاء مفعّلون حالياً — تواصل مع الإدارة',
-                          style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3, fontWeight: FontWeight.w700),
+                          style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
                           textAlign: TextAlign.center,
                         ),
                       ],
                     ),
                   )
                 else ...[
-                  const Text('اختر الوكيل', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.ink)),
+                  Text('اختر الوكيل', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.inkOf(context))),
                   const SizedBox(height: 8),
                   ...list.map((a) {
                     final selected = _agent != null && '${_agent!['walletId']}' == '${a['walletId']}';
@@ -220,8 +220,8 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('${a['fullName']}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.ink)),
-                                  Text('${a['phone']}', style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3)),
+                                  Text('${a['fullName']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                                  Text('${a['phone']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
                                 ],
                               ),
                             ),
@@ -231,7 +231,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                                   .map((c) => Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFE2E8F0))),
-                                        child: Text('$c', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: A2Z.ink3)),
+                                        child: Text('$c', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
                                       ))
                                   .toList(),
                             ),
@@ -245,7 +245,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: _currency,
+                          initialValue: _currency,
                           isDense: true,
                           decoration: const InputDecoration(labelText: 'العملة', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
                           items: ['YER', 'SAR', 'USD', 'AED', 'EGP']
@@ -347,9 +347,9 @@ class _MethodChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: active ? Colors.white : A2Z.ink3),
+            Icon(icon, size: 15, color: active ? Colors.white : A2Z.ink3Of(context)),
             const SizedBox(width: 5),
-            Text(label, style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w900, color: active ? Colors.white : A2Z.ink3)),
+            Text(label, style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w900, color: active ? Colors.white : A2Z.ink3Of(context))),
           ],
         ),
       ),
@@ -393,15 +393,15 @@ class MyAgentRequestsPage extends StatelessWidget {
                       children: [
                         const Icon(Icons.store_mall_directory_outlined, size: 44, color: Color(0xFF94A3B8)),
                         const SizedBox(height: 12),
-                        const Text(
+                        Text(
                           'لا توجد طلبات بعد',
-                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.ink),
+                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'اطلب التغذية عبر وكيل بعد تسليمه المبلغ نقدياً أو بنكياً،\nأو اطلب استرداد بقايا رصيدك نقداً من أي وكيل.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.ink3, height: 1.6),
+                          style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.ink3Of(context), height: 1.6),
                         ),
                       ],
                     ),
@@ -443,7 +443,7 @@ class MyAgentRequestsPage extends StatelessWidget {
                           Expanded(
                             child: Text(
                               type ? 'تغذية عبر وكيل' : 'استرداد نقدي',
-                              style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.ink),
+                              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context)),
                             ),
                           ),
                           Text(
@@ -453,8 +453,8 @@ class MyAgentRequestsPage extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('الوكيل: ${r['agentName']} • ${r['agentPhone']}', style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.ink3)),
-                      Text('طلب ${r['requestNumber']}', style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3)),
+                      Text('الوكيل: ${r['agentName']} • ${r['agentPhone']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.ink3Of(context))),
+                      Text('طلب ${r['requestNumber']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context))),
                       const SizedBox(height: 6),
                       Row(
                         children: [

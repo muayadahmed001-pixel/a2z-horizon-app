@@ -25,7 +25,7 @@ class PocketPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('من جيب', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.ink3)),
+        Text('من جيب', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -76,7 +76,7 @@ void showDepositSheet(BuildContext context) {
                 children: [
                   const Text('تغذية الحساب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
-                  const Text('محاكاة بوابة دفع فورية — تُقيد في بنك الأمانة ثم جيبك', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+                  Text('محاكاة بوابة دفع فورية — تُقيد في بنك الأمانة ثم جيبك', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   if (pockets.isEmpty)
                     const LoadingView()
@@ -216,7 +216,7 @@ void showTransferSheet(BuildContext context, {bool gift = false}) {
                 children: [
                   Text(gift ? 'إهداء رصيد 🎁' : 'تحويل رصيد ⇄', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
-                  const Text('مباشر بين المحافظ الفردية — يخضع للحد اليومي حسب التوثيق', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+                  Text('مباشر بين المحافظ الفردية — يخضع للحد اليومي حسب التوثيق', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   if (pockets.isEmpty)
                     const LoadingView()
@@ -297,14 +297,14 @@ void showExchangeSheet(BuildContext context) {
                 children: [
                   const Text('تبديل عملة 💱', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
-                  const Text('بين جيوبك — يمر عبر مقاصة الأمانة (رصيدها يبقى صفراً)', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+                  Text('بين جيوبك — يمر عبر مقاصة الأمانة (رصيدها يبقى صفراً)', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   if (pockets.isEmpty)
                     const LoadingView()
                   else ...[
                     Row(children: [
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('من جيب', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3)),
+                        Text('من جيب', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
                         DropdownButton<Pocket>(
                           value: from,
                           isExpanded: true,
@@ -315,7 +315,7 @@ void showExchangeSheet(BuildContext context) {
                       ])),
                       const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.arrow_back, size: 18)),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('إلى جيب', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3)),
+                        Text('إلى جيب', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
                         DropdownButton<Pocket>(
                           value: to,
                           isExpanded: true,
@@ -335,7 +335,7 @@ void showExchangeSheet(BuildContext context) {
                     if (from!.currency != null && to!.currency != null && from!.currency != to!.currency)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text('السعر الإداري الحالي: 1 ${from!.currency} = ${(demoRate(from!.currency!, to!.currency!)).toStringAsFixed(2)} ${to!.currency}', style: const TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                        child: Text('السعر الإداري الحالي: 1 ${from!.currency} = ${(demoRate(from!.currency!, to!.currency!)).toStringAsFixed(2)} ${to!.currency}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                       ),
                     const SizedBox(height: 16),
                     FilledButton(
@@ -385,8 +385,8 @@ void showPosAuthSheet(BuildContext context) {
             children: [
               const Text('تفويض نقطة البيع 🔐', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
               const SizedBox(height: 4),
-              const Text('يولّد رمزاً من 6 خانات يعطيه الكاشير — صالح 5 دقائق لمرة واحدة وبسقف مبلغ. بلا رمز صالح لا يجوز الخصم من محفظتك.',
-                  style: TextStyle(fontSize: 12, color: A2Z.ink3, height: 1.7), textAlign: TextAlign.center),
+              Text('يولّد رمزاً من 6 خانات يعطيه الكاشير — صالح 5 دقائق لمرة واحدة وبسقف مبلغ. بلا رمز صالح لا يجوز الخصم من محفظتك.',
+                  style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), height: 1.7), textAlign: TextAlign.center),
               const SizedBox(height: 14),
               TextField(
                 controller: amount,
@@ -419,7 +419,7 @@ void showPosAuthSheet(BuildContext context) {
                         child: Text(code, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 8, color: A2Z.onPrimaryContainer, fontFamily: 'A2Z')),
                       ),
                       const SizedBox(height: 10),
-                      Text('سقف ${Money.fmt(amt, withSymbol: true)} — صالح 5 دقائق — لمرة واحدة', style: const TextStyle(fontSize: 12, color: A2Z.ink3)),
+                      Text('سقف ${Money.fmt(amt, withSymbol: true)} — صالح 5 دقائق — لمرة واحدة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                     ]),
                     actions: [FilledButton(onPressed: () => Navigator.pop(dctx), child: const Text('تم'))],
                   ));

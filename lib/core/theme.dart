@@ -88,11 +88,41 @@ class A2Z {
   static Color inkSoftOf(BuildContext c) => Theme.of(c).colorScheme.onSurfaceVariant;
   static Color ink3Of(BuildContext c) =>
       Theme.of(c).colorScheme.onSurfaceVariant.withValues(alpha: 0.80);
+  static Color mutedOf(BuildContext c) =>
+      Theme.of(c).colorScheme.onSurfaceVariant.withValues(alpha: 0.62);
   static Color lineOf(BuildContext c) => Theme.of(c).colorScheme.outline;
   static Color softBgOf(BuildContext c) => Theme.of(c)
       .colorScheme
       .surfaceContainerHighest
       .withValues(alpha: 0.55);
+
+  // ألوان دلالية متكيفة: تفتح في الوضع الليلي للحفاظ على التباين
+  static Color okOf(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark ? const Color(0xFF4ADE80) : ok;
+  static Color warnOf(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark ? const Color(0xFFFBBF24) : warn;
+  static Color destructiveOf(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark
+          ? const Color(0xFFF87171)
+          : destructive;
+  static Color okSoftOf(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark
+          ? const Color(0xFF4ADE80).withValues(alpha: 0.14)
+          : okSoft;
+  static Color warnSoftOf(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark
+          ? const Color(0xFFFBBF24).withValues(alpha: 0.13)
+          : warnSoft;
+  static Color badSoftOf(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark
+          ? const Color(0xFFF87171).withValues(alpha: 0.13)
+          : badSoft;
+  static Color primaryOf(BuildContext c) => Theme.of(c).colorScheme.primary;
+  // أزرق ملكي للنص فوق الأسطح الداكنة (فاتح) وفوق الفاتحة (رسمي)
+  static Color brandTextOf(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark
+          ? const Color(0xFF90CAF9)
+          : gradB;
 
   static ThemeData theme() {
     const ColorScheme cs = ColorScheme(

@@ -183,7 +183,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            Text(widget.store.city, style: const TextStyle(fontSize: 12, color: A2Z.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(widget.store.city, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                           ],
                         ),
                       ),
@@ -213,7 +213,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
             const SizedBox(height: 12),
             Text(
               'يوصل المتجر حتى ${widget.store.deliveryRadiusKm} كم من موقعه — الدائرة الزرقاء توضح نطاق التغطية',
-              style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
               textAlign: TextAlign.center,
             ),
           ],
@@ -421,14 +421,14 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                             else
                               Text(
                                 'رسوم التوصيل: ${Money.fmt(100000)} ر.ي',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink1),
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
                               ),
                           ],
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'نطاق التغطية: حتى ${widget.store.deliveryRadiusKm} كم • وقت التجهيز المتوقع 20-35 دقيقة',
-                          style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                          style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                         ),
                       ],
                     ),
@@ -531,8 +531,8 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                   onChanged: (v) => setState(() => _searchQuery = v),
                   decoration: InputDecoration(
                     hintText: 'ابحث في أصناف ${widget.store.name}...',
-                    hintStyle: const TextStyle(fontSize: 13, color: A2Z.ink3),
-                    prefixIcon: const Icon(Icons.search, color: A2Z.ink3, size: 20),
+                    hintStyle: TextStyle(fontSize: 13, color: A2Z.ink3Of(context)),
+                    prefixIcon: Icon(Icons.search, color: A2Z.ink3Of(context), size: 20),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear, size: 18),
@@ -582,7 +582,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                               Icon(
                                 MediaHelpers.getCategoryIcon(cat),
                                 size: 14,
-                                color: active ? Colors.white : A2Z.ink3,
+                                color: active ? Colors.white : A2Z.ink3Of(context),
                               ),
                               const SizedBox(width: 6),
                             ],
@@ -591,7 +591,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                                color: active ? Colors.white : A2Z.ink1,
+                                color: active ? Colors.white : A2Z.inkOf(context),
                               ),
                             ),
                             if (cat != 'الكل') ...[
@@ -607,7 +607,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w900,
-                                    color: active ? Colors.white : A2Z.ink3,
+                                    color: active ? Colors.white : A2Z.ink3Of(context),
                                   ),
                                 ),
                               ),
@@ -738,14 +738,14 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                   children: [
                                     Text(
                                       p.name,
-                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.ink1),
+                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       p.description ?? '${p.category} عالي الجودة',
-                                      style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1032,9 +1032,9 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const Text(
+                          Text(
                             'سؤالك يصل للكاشير مباشرة وتصلك الإجابة هنا',
-                            style: TextStyle(fontSize: 11, color: A2Z.ink3),
+                            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                           ),
                         ],
                       ),
@@ -1088,9 +1088,9 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
                   controller: _msgCtrl,
                   maxLines: 3,
                   maxLength: 500,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'اكتب سؤالك للمتجر... مثال: هل الطبق الفلاني متوفر اليوم؟ كم مدة التوصيل لمنطقتي؟',
-                    hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3),
+                    hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                     border: InputBorder.none,
                     counterText: '',
                   ),
@@ -1102,7 +1102,7 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
                       valueListenable: _msgCtrl,
                       builder: (_, val, __) => Text(
                         '${val.text.length}/500',
-                        style: const TextStyle(fontSize: 10, color: A2Z.ink3),
+                        style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
                       ),
                     ),
                     ElevatedButton(
@@ -1138,7 +1138,7 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
                     ? Center(
                         child: Text(
                           'لا توجد استفسارات سابقة لهذا المتجر',
-                          style: TextStyle(fontSize: 12, color: A2Z.ink3.withValues(alpha: 0.8)),
+                          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context).withValues(alpha: 0.8)),
                         ),
                       )
                     : ListView.separated(
@@ -1163,7 +1163,7 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
                                     Expanded(
                                       child: Text(
                                         inq.message,
-                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.ink1),
+                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
                                       ),
                                     ),
                                     Container(
@@ -1390,12 +1390,12 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
           const SizedBox(height: 6),
           Row(
             children: [
-              Icon(MediaHelpers.getCategoryIcon(widget.product.category), size: 14, color: A2Z.ink3),
+              Icon(MediaHelpers.getCategoryIcon(widget.product.category), size: 14, color: A2Z.ink3Of(context)),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
                   '${widget.product.category} • ${widget.store.name}',
-                  style: const TextStyle(fontSize: 12, color: A2Z.ink3),
+                  style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

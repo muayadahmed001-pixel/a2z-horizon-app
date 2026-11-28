@@ -143,9 +143,9 @@ class _MetalsPageState extends State<MetalsPage> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: A2Z.card,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: A2Z.line),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Column(
                     children: [
@@ -175,7 +175,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       style: TextStyle(
                                         fontWeight: FontWeight.w900,
                                         fontSize: 12,
-                                        color: isSel ? const Color(0xFF141005) : (k.isSilver ? A2Z.ink3 : const Color(0xFFB45309)),
+                                        color: isSel ? const Color(0xFF141005) : (k.isSilver ? A2Z.ink3Of(context) : const Color(0xFFB45309)),
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -183,7 +183,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       k.sub,
                                       style: TextStyle(
                                         fontSize: 9.5,
-                                        color: isSel ? Colors.black87 : A2Z.inkSoft,
+                                        color: isSel ? Colors.black87 : A2Z.inkSoftOf(context),
                                         fontFamily: 'A2Z',
                                       ),
                                     ),
@@ -194,7 +194,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                         fontSize: 11,
                                         fontWeight: FontWeight.w900,
                                         fontFamily: 'A2Z',
-                                        color: isSel ? Colors.black : A2Z.ink,
+                                        color: isSel ? Colors.black : A2Z.inkOf(context),
                                       ),
                                     ),
                                   ],
@@ -207,7 +207,7 @@ class _MetalsPageState extends State<MetalsPage> {
                       const SizedBox(height: 8),
                       Text(
                         'سعر الغرام بالعيارات بعملة الجيب ($activeCur) — يتحدث لحظياً مع الخزنة',
-                        style: const TextStyle(fontSize: 10.5, color: A2Z.ink3),
+                        style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -342,7 +342,7 @@ class _MetalsPageState extends State<MetalsPage> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: A2Z.line),
+                    border: Border.all(color: A2Z.lineOf(context)),
                     boxShadow: [
                       BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
                     ],
@@ -461,10 +461,10 @@ class _MetalsPageState extends State<MetalsPage> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Flexible(
+                                  Flexible(
                                     child: Text(
                                       'ما يعادله خالصاً في الخزنة (24K):',
-                                      style: TextStyle(fontSize: 11, color: A2Z.ink3),
+                                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -480,7 +480,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                   Flexible(
                                     child: Text(
                                       'سعر غرام ${currentKarat.label} الآن:',
-                                      style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -615,7 +615,7 @@ class _MetalsPageState extends State<MetalsPage> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: A2Z.line),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -626,12 +626,12 @@ class _MetalsPageState extends State<MetalsPage> {
                         sub: 'عرض مباشر لجميع حركات البيع والشراء السابقة',
                       ),
                       if (history.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 24),
                           child: Center(
                             child: Text(
                               'لا توجد عمليات بعد — ابدأ أول شراء لك من الأعلى',
-                              style: TextStyle(color: A2Z.ink3, fontSize: 12),
+                              style: TextStyle(color: A2Z.ink3Of(context), fontSize: 12),
                             ),
                           ),
                         )
@@ -669,7 +669,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       ),
                                       Text(
                                         '${e.code} • ${Dates.ago(e.createdAt)}',
-                                        style: const TextStyle(fontSize: 10.5, color: A2Z.inkSoft, fontFamily: 'A2Z'),
+                                        style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context), fontFamily: 'A2Z'),
                                       ),
                                     ],
                                   ),
@@ -719,7 +719,7 @@ class _MetalsPageState extends State<MetalsPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(acct, style: const TextStyle(fontSize: 11, color: A2Z.ink)),
+          Text(acct, style: TextStyle(fontSize: 11, color: A2Z.inkOf(context))),
           Text(
             amt,
             style: TextStyle(
@@ -1015,20 +1015,20 @@ class LedgerPage extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('قيد ${e.code}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
               const SizedBox(height: 6),
-              Text(e.note, style: const TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+              Text(e.note, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
               const SizedBox(height: 12),
               ...lines.map((l) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(children: [
-                      Icon(l.side == 'DEBIT' ? Icons.arrow_circle_up : Icons.arrow_circle_down, size: 16, color: l.side == 'DEBIT' ? A2Z.destructive : A2Z.ok),
+                      Icon(l.side == 'DEBIT' ? Icons.arrow_circle_up : Icons.arrow_circle_down, size: 16, color: l.side == 'DEBIT' ? A2Z.destructiveOf(context) : A2Z.okOf(context)),
                       const SizedBox(width: 6),
                       Expanded(child: Text('${Acct.names[l.accountCode] ?? l.accountCode} (${l.accountCode})', style: const TextStyle(fontSize: 12.5))),
                       Text('${l.side == 'DEBIT' ? 'مدين' : 'دائن'} ${Money.fmt(l.amount, withSymbol: true, cur: l.currency)}',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: l.side == 'DEBIT' ? A2Z.destructive : A2Z.ok)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: l.side == 'DEBIT' ? A2Z.destructiveOf(context) : A2Z.okOf(context))),
                     ]),
                   )),
               const Divider(height: 20),
-              const KV('توازن الحسابات', 'مدين = دائن ✓', vColor: A2Z.ok, bold: true),
+              KV('توازن الحسابات', 'مدين = دائن ✓', vColor: A2Z.okOf(context), bold: true),
             ]),
           );
         },
@@ -1261,15 +1261,15 @@ class _ConsentsPageState extends State<ConsentsPage> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: A2Z.line),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Column(
-                      children: const [
+                      children: [
                         Text('✅', style: TextStyle(fontSize: 44)),
                         SizedBox(height: 10),
                         Text('لا موافقات معلقة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                         SizedBox(height: 4),
-                        Text('ستظهر هنا طلبات الاسترداد التي تحتاج قرارك الصريح', style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+                        Text('ستظهر هنا طلبات الاسترداد التي تحتاج قرارك الصريح', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                       ],
                     ),
                   )

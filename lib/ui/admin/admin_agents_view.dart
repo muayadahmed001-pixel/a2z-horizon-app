@@ -47,7 +47,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
               children: [
                 const Text('إضافة وكيل تغذية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
                 const SizedBox(height: 4),
-                const Text('حساب بدور AGENT مع محفظة وكيل بثلاثة جيوب بجانب محفظته الشخصية', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3), textAlign: TextAlign.center),
+                Text('حساب بدور AGENT مع محفظة وكيل بثلاثة جيوب بجانب محفظته الشخصية', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 const SizedBox(height: 16),
                 TextField(
                   controller: nameCtrl,
@@ -68,7 +68,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
-                  value: country,
+                  initialValue: country,
                   decoration: const InputDecoration(labelText: 'الدولة (تحدد عملات الجيوب)', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
                   items: const [
                     DropdownMenuItem(value: 'YE', child: Text('اليمن (YER)', style: TextStyle(fontFamily: 'A2Z'))),
@@ -148,7 +148,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 const SizedBox(height: 4),
                 Text(
                   'تنفذها بعد استلامك مبلغ الوكيل نقدياً أو تحويله بنكياً — قيد مزدوج: بنك الأمانة / أمانة الوكلاء',
-                  style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3, height: 1.5),
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.5),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
@@ -156,7 +156,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: currency,
+                        initialValue: currency,
                         decoration: const InputDecoration(labelText: 'العملة', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
                         items: pockets
                             .where((p) => (p['currency'] ?? '').toString().isNotEmpty)
@@ -248,8 +248,8 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('وكلاء التغذية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.ink)),
-                    Text('محافظ الجليبة • التفعيل • التمويل', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3)),
+                    Text('وكلاء التغذية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context))),
+                    Text('محافظ الجليبة • التفعيل • التمويل', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
                   ],
                 ),
               ),
@@ -277,7 +277,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 return Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
-                  child: const Text('لا وكلاء بعد — أضف أول وكيل تغذية', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3), textAlign: TextAlign.center),
+                  child: Text('لا وكلاء بعد — أضف أول وكيل تغذية', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 );
               }
               return Column(
@@ -311,14 +311,14 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('${a['fullName']}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.ink)),
-                                  Text('${a['phone']} • ${a['countryCode']}', style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3)),
+                                  Text('${a['fullName']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                                  Text('${a['phone']} • ${a['countryCode']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
                                 ],
                               ),
                             ),
                             Switch(
                               value: active,
-                              activeColor: const Color(0xFF059669),
+                              activeThumbColor: const Color(0xFF059669),
                               onChanged: (v) async {
                                 final r = await app.adminToggleAgent('${a['id']}', v);
                                 if (context.mounted) toast(context, r.message, error: !r.ok);
@@ -341,7 +341,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                                       ),
                                       child: Column(
                                         children: [
-                                          Text('${p['currency']}', style: const TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.ink3)),
+                                          Text('${p['currency']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
                                           FittedBox(
                                             child: Text(
                                               ServerAmt.fmt('${p['cashBalance']}'),
@@ -380,8 +380,8 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           const SizedBox(height: 18),
 
           // ===== التسويات المعلقة =====
-          const Text('طلبات التسويات المعلقة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.ink)),
-          const Text('تسليم الوكيل سيولة محصّلة أو طلبه صرف سيولة', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3)),
+          Text('طلبات التسويات المعلقة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
+          Text('تسليم الوكيل سيولة محصّلة أو طلبه صرف سيولة', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
           const SizedBox(height: 8),
           FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
             future: app.adminFetchAgentRequests(),
@@ -394,7 +394,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
-                  child: const Text('لا تسويات معلقة', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3), textAlign: TextAlign.center),
+                  child: Text('لا تسويات معلقة', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 );
               }
               return Column(
@@ -419,7 +419,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                             Expanded(
                               child: Text(
                                 isIn ? 'تسليم سيولة — ${agentInfo['fullName'] ?? ''}' : 'طلب صرف سيولة — ${agentInfo['fullName'] ?? ''}',
-                                style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.ink),
+                                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
                               ),
                             ),
                             Text(
@@ -431,7 +431,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                         if ((s['note'] ?? '').toString().isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text('ملاحظة: ${s['note']}', style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3, fontStyle: FontStyle.italic)),
+                            child: Text('ملاحظة: ${s['note']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context), fontStyle: FontStyle.italic)),
                           ),
                         const SizedBox(height: 10),
                         Row(
@@ -474,8 +474,8 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           const SizedBox(height: 18),
 
           // ===== مراقبة طلبات التغذية/الاسترداد =====
-          const Text('آخر طلبات التغذية والاسترداد', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.ink)),
-          const Text('مراقبة شاملة — كل طلبات الوكلاء في المنصة', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3)),
+          Text('آخر طلبات التغذية والاسترداد', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
+          Text('مراقبة شاملة — كل طلبات الوكلاء في المنصة', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
           const SizedBox(height: 8),
           FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
             future: app.adminFetchAgentRequests(),
@@ -485,7 +485,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
-                  child: const Text('لا طلبات بعد', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3), textAlign: TextAlign.center),
+                  child: Text('لا طلبات بعد', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 );
               }
               return Column(
@@ -508,20 +508,20 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                             children: [
                               Text(
                                 '${cust['fullName'] ?? ''} ← ${agentU['fullName'] ?? ''}',
-                                style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.ink),
+                                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context)),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
                                 '${r['requestNumber']} • ${isFund ? 'تغذية' : 'استرداد'} • $status',
-                                style: const TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3),
+                                style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context)),
                               ),
                             ],
                           ),
                         ),
                         Text(
                           '${ServerAmt.fmt('${r['amount']}')} ${r['currency']}',
-                          style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.ink),
+                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context)),
                         ),
                       ],
                     ),

@@ -276,7 +276,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             Text(
                               'أرسلنا رمز التحقق إلى ${_phoneCtrl.text}',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 12, color: A2Z.ink3),
+                              style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                             ),
                             if (_offlineOtp != null) ...[
                               const SizedBox(height: 10),
@@ -324,7 +324,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 10),
                             TextButton(
                               onPressed: () => setState(() => _mode = 'login'),
-                              child: const Text('← رجوع وتغيير الرقم', style: TextStyle(color: A2Z.ink3, fontWeight: FontWeight.w700, fontSize: 12)),
+                              child: Text('← رجوع وتغيير الرقم', style: TextStyle(color: A2Z.ink3Of(context), fontWeight: FontWeight.w700, fontSize: 12)),
                             ),
                           ] else ...[
                             // شريط التبديل بين الدخول وحساب جديد
@@ -405,12 +405,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                   decoration: const BoxDecoration(
                                     border: Border(right: BorderSide(color: Color(0xFFCFD8DC))),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(Icons.call_rounded, size: 15, color: Color(0xFF0D47A1)),
                                       SizedBox(width: 4),
-                                      Text('+967', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.ink, fontSize: 13), textDirection: TextDirection.ltr),
+                                      Text('+967', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontSize: 13), textDirection: TextDirection.ltr),
                                     ],
                                   ),
                                 ),
@@ -430,7 +430,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 helperText: _mode == 'register' ? '6 أحرف على الأقل' : null,
                                 prefixIcon: const Icon(Icons.lock_outline, color: A2Z.primary),
                                 suffixIcon: IconButton(
-                                  icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: A2Z.ink3),
+                                  icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: A2Z.ink3Of(context)),
                                   onPressed: () => setState(() => _obscurePass = !_obscurePass),
                                 ),
                                 filled: true,
@@ -463,7 +463,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                                  child: Text('تملك منشأة تجارية؟', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3)),
+                                  child: Text('تملك منشأة تجارية؟', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
                                 ),
                                 const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
                               ],
@@ -626,7 +626,7 @@ class _LoginScreenState extends State<LoginScreen> {
             style: TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 13,
-              color: active ? const Color(0xFF0D47A1) : A2Z.ink3,
+              color: active ? const Color(0xFF0D47A1) : A2Z.ink3Of(context),
             ),
           ),
         ),

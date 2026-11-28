@@ -103,7 +103,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                   controller: _searchCtrl,
                   decoration: InputDecoration(
                     hintText: 'ابحث بالاسم أو الباركود أو الفئة...',
-                    hintStyle: const TextStyle(fontSize: 12.5, color: A2Z.ink3),
+                    hintStyle: TextStyle(fontSize: 12.5, color: A2Z.ink3Of(context)),
                     prefixIcon: const Icon(Icons.search, color: A2Z.primary, size: 20),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
@@ -153,7 +153,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
-                      color: _selectedCategory == '__ALL__' ? const Color(0xFF0D47A1) : A2Z.inkSoft,
+                      color: _selectedCategory == '__ALL__' ? const Color(0xFF0D47A1) : A2Z.inkSoftOf(context),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -175,7 +175,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                       labelStyle: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
-                        color: isSelected ? const Color(0xFF0D47A1) : A2Z.inkSoft,
+                        color: isSelected ? const Color(0xFF0D47A1) : A2Z.inkSoftOf(context),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -202,14 +202,14 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
             ),
             child: Column(
               children: [
-                const Icon(Icons.search_off, size: 44, color: A2Z.ink3),
+                Icon(Icons.search_off, size: 44, color: A2Z.ink3Of(context)),
                 const SizedBox(height: 8),
                 Text(
                   _searchQuery.isNotEmpty ? 'لا نتائج مطابقة لـ «$_searchQuery»' : 'لا أصناف في هذه الفئة',
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                 ),
                 const SizedBox(height: 4),
-                const Text('جرّب تغيير كلمة البحث أو اختيار تصنيف آخر', style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+                Text('جرّب تغيير كلمة البحث أو اختيار تصنيف آخر', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
               ],
             ),
           )
@@ -282,7 +282,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                               style: TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13,
-                                color: isOutOfStock ? A2Z.ink3 : const Color(0xFF0A1F44),
+                                color: isOutOfStock ? A2Z.ink3Of(context) : const Color(0xFF0A1F44),
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -311,7 +311,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 color: isOutOfStock
-                                    ? A2Z.destructive
+                                    ? A2Z.destructiveOf(context)
                                     : isLowStock
                                         ? const Color(0xFFD97706)
                                         : const Color(0xFF10B981),
@@ -472,7 +472,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                         widget.cart.isNotEmpty
                             ? '$_totalItems قطعة في ${widget.cart.length} أصناف'
                             : 'انقر على الأصناف من الكتالوج لإضافتها',
-                        style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                        style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                       ),
                     ],
                   ),
@@ -497,12 +497,12 @@ class _PosCartPanelState extends State<PosCartPanel> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
               child: Column(
-                children: const [
+                children: [
                   Icon(Icons.shopping_basket_outlined, size: 48, color: Color(0xFFCBD5E1)),
                   SizedBox(height: 8),
-                  Text('السلة فارغة حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkSoft)),
+                  Text('السلة فارغة حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkSoftOf(context))),
                   SizedBox(height: 2),
-                  Text('اختر أصنافاً من القائمة لبدء تحصيل الفاتورة', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                  Text('اختر أصنافاً من القائمة لبدء تحصيل الفاتورة', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                 ],
               ),
             )
@@ -543,7 +543,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                             ),
                             Text(
                               '${Money.fmt(line.product.price)} ر.ي × ${line.qty}',
-                              style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                             ),
                           ],
                         ),
@@ -606,7 +606,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('المجموع الفرعي:', style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+                      Text('المجموع الفرعي:', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                       Text('${Money.fmt(_subtotal)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
                     ],
                   ),

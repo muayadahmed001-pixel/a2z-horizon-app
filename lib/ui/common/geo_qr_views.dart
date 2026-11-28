@@ -308,7 +308,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTick
                       const SizedBox(height: 2),
                       Text(
                         widget.orderCode != null ? 'طلب رقم: ${widget.orderCode}' : 'الكابتن في طريقه إليك',
-                        style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                        style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                       ),
                     ],
                   ),
@@ -506,12 +506,12 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                   child: const Icon(Icons.edit_location_alt, color: Color(0xFF1976D2), size: 20),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('تحديد موقع التوصيل على الخريطة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                      Text('انقر أو اسحب الدبوس لتحديد مكانك الدقيق', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                      Text('انقر أو اسحب الدبوس لتحديد مكانك الدقيق', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                     ],
                   ),
                 ),
@@ -583,7 +583,7 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('الإحداثيات المختارة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3)),
+                    Text('الإحداثيات المختارة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
                     Text(
                       '${_lat.toStringAsFixed(5)}, ${_lng.toStringAsFixed(5)}',
                       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1976D2)),
@@ -686,10 +686,10 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'أعطِ هذا الرمز للكابتن فقط عند استلام طلبك يداً بيد لتحرير ضمان المحفظة',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: A2Z.ink3),
+            style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
           ),
           const SizedBox(height: 18),
 
@@ -763,7 +763,7 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
               const SizedBox(width: 8),
               Text(
                 'يتجدد الرمز تلقائياً خلال ${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}',
-                style: const TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
               ),
             ],
           ),

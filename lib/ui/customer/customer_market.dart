@@ -346,20 +346,20 @@ class _MarketScreenState extends State<MarketScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: A2Z.line),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.search_rounded, size: 40, color: A2Z.ink3),
+                        Icon(Icons.search_rounded, size: 40, color: A2Z.ink3Of(context)),
                         const SizedBox(height: 12),
                         Text(
                           _favOnly ? 'لا توجد عناصر في المفضلة بعد' : 'لا توجد منتجات مطابقة للبحث أو الفلتر',
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.ink),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context)),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           _favOnly ? 'انقر على رمز القلب ♥ بجانب أي منتج لحفظه هنا' : 'جرّب تعديل كلمة البحث أو اختيار فئة أخرى',
-                          style: const TextStyle(fontSize: 12, color: A2Z.ink3),
+                          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                         ),
                       ],
                     ),
@@ -509,7 +509,7 @@ class _MarketScreenState extends State<MarketScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 off.desc,
-                                style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                                style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -847,7 +847,7 @@ class _MarketScreenState extends State<MarketScreen> {
               decoration: BoxDecoration(
                 color: !_isMapView ? A2Z.royalBlue : Colors.white,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: !_isMapView ? A2Z.royalBlue : A2Z.line),
+                border: Border.all(color: !_isMapView ? A2Z.royalBlue : A2Z.lineOf(context)),
               ),
               alignment: Alignment.center,
               child: Row(
@@ -855,7 +855,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 children: [
                   Icon(Icons.grid_view_rounded, size: 15, color: !_isMapView ? Colors.white : A2Z.ink2),
                   const SizedBox(width: 6),
-                  Text('العرض الشبكي', style: TextStyle(color: !_isMapView ? Colors.white : A2Z.ink, fontWeight: FontWeight.w800, fontSize: 12)),
+                  Text('العرض الشبكي', style: TextStyle(color: !_isMapView ? Colors.white : A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 12)),
                 ],
               ),
             ),
@@ -871,7 +871,7 @@ class _MarketScreenState extends State<MarketScreen> {
               decoration: BoxDecoration(
                 color: _isMapView ? A2Z.royalBlue : Colors.white,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _isMapView ? A2Z.royalBlue : A2Z.line),
+                border: Border.all(color: _isMapView ? A2Z.royalBlue : A2Z.lineOf(context)),
               ),
               alignment: Alignment.center,
               child: Row(
@@ -879,7 +879,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 children: [
                   Icon(Icons.map_rounded, size: 15, color: _isMapView ? Colors.white : A2Z.ink2),
                   const SizedBox(width: 6),
-                  Text('عرض الخريطة 🗺️', style: TextStyle(color: _isMapView ? Colors.white : A2Z.ink, fontWeight: FontWeight.w800, fontSize: 12)),
+                  Text('عرض الخريطة 🗺️', style: TextStyle(color: _isMapView ? Colors.white : A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 12)),
                 ],
               ),
             ),
@@ -899,7 +899,7 @@ class _MarketScreenState extends State<MarketScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: A2Z.line),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -919,9 +919,9 @@ class _MarketScreenState extends State<MarketScreen> {
             child: TextField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _searchQ = v.trim()),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'ابحث في السوق عن وجبة أو منتج أو متجر…',
-                hintStyle: TextStyle(fontSize: 12.5, color: A2Z.ink3),
+                hintStyle: TextStyle(fontSize: 12.5, color: A2Z.ink3Of(context)),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 12),
@@ -931,13 +931,13 @@ class _MarketScreenState extends State<MarketScreen> {
           ),
           if (_searchQ.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.close_rounded, size: 18, color: A2Z.ink3),
+              icon: Icon(Icons.close_rounded, size: 18, color: A2Z.ink3Of(context)),
               onPressed: () {
                 _searchCtrl.clear();
                 setState(() => _searchQ = '');
               },
             ),
-          Container(width: 1, height: 24, color: A2Z.line),
+          Container(width: 1, height: 24, color: A2Z.lineOf(context)),
           TextButton.icon(
             onPressed: () => _openLocationSelectorSheet(),
             icon: const Icon(Icons.location_on_rounded, size: 16, color: A2Z.primary),
@@ -969,7 +969,7 @@ class _MarketScreenState extends State<MarketScreen> {
           _storeCat == 'الكل'
               ? '$productsCount منتجاً من $storesCount متاجر موثقة — ${_deliveryOnly ? 'توصيل مجاني مفعّل' : 'الدفع من أي جيب تريده'}'
               : '$productsCount منتجاً في قسم «$_storeCat» — ${_deliveryOnly ? 'توصيل مجاني مفعّل' : 'الدفع متاح بجميع العملات'}',
-          style: const TextStyle(fontSize: 11.5, color: A2Z.ink3, fontWeight: FontWeight.w600),
+          style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -1011,7 +1011,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 color: isSelected ? null : Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isSelected ? A2Z.gold : A2Z.line,
+                  color: isSelected ? A2Z.gold : A2Z.lineOf(context),
                   width: isSelected ? 1.5 : 1,
                 ),
                 boxShadow: [
@@ -1032,7 +1032,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                      color: isSelected ? Colors.white : A2Z.ink,
+                      color: isSelected ? Colors.white : A2Z.inkOf(context),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1042,7 +1042,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? A2Z.goldLight : A2Z.ink3,
+                      color: isSelected ? A2Z.goldLight : A2Z.ink3Of(context),
                       fontFamily: 'A2Z',
                     ),
                   ),
@@ -1081,7 +1081,7 @@ class _MarketScreenState extends State<MarketScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: A2Z.line),
+              border: Border.all(color: A2Z.lineOf(context)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.04),
@@ -1193,7 +1193,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     children: [
                       Text(
                         p.name,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.ink),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(context)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1245,7 +1245,7 @@ class _MarketScreenState extends State<MarketScreen> {
             ),
             Text(
               '${stores.length} متجراً موثقاً',
-              style: const TextStyle(fontSize: 11.5, color: A2Z.ink3, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -1263,7 +1263,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: A2Z.line),
+                  border: Border.all(color: A2Z.lineOf(context)),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.04),
@@ -1321,9 +1321,9 @@ class _MarketScreenState extends State<MarketScreen> {
                         children: [
                           Row(
                             children: [
-                              Icon(MediaHelpers.getCategoryIcon(s.category), size: 12, color: A2Z.ink3),
+                              Icon(MediaHelpers.getCategoryIcon(s.category), size: 12, color: A2Z.ink3Of(context)),
                               const SizedBox(width: 6),
-                              Text('${s.category} • ${s.city} • تقييم ${s.rating} ★', style: const TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                              Text('${s.category} • ${s.city} • تقييم ${s.rating} ★', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -1354,9 +1354,9 @@ class _MarketScreenState extends State<MarketScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
-                                    child: const Text(
+                                    child: Text(
                                       '📍 نطاق 15 كم',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.ink3),
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
                                     ),
                                   ),
                                 ],
@@ -1489,7 +1489,7 @@ class _MarketScreenState extends State<MarketScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: A2Z.line),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         children: [
@@ -1521,7 +1521,7 @@ class _MarketScreenState extends State<MarketScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 4),
-                Text(o.address, style: const TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                Text(o.address, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                 const SizedBox(height: 6),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1545,7 +1545,7 @@ class _MarketScreenState extends State<MarketScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('لم يؤكده المتجر بعد — يمكنك الإلغاء والاسترداد الفوري', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                  Text('لم يؤكده المتجر بعد — يمكنك الإلغاء والاسترداد الفوري', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                   OutlinedButton(
                     onPressed: () async {
                       final ok = await A2ZDialogs.confirm(
@@ -1612,7 +1612,7 @@ class _MarketScreenState extends State<MarketScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: A2Z.line),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1638,7 +1638,7 @@ class _MarketScreenState extends State<MarketScreen> {
             ),
             child: Text(
               iq.message,
-              style: const TextStyle(fontSize: 12.5, color: A2Z.ink, height: 1.4),
+              style: TextStyle(fontSize: 12.5, color: A2Z.inkOf(context), height: 1.4),
             ),
           ),
           if (iq.reply != null && iq.reply!.isNotEmpty) ...[
@@ -1693,7 +1693,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Color(0xFF0F2038))),
                 ],
               ),
-              Text(sub, style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+              Text(sub, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
             ],
           ),
         ),
@@ -2278,7 +2278,7 @@ class _MarketScreenState extends State<MarketScreen> {
         decoration: BoxDecoration(
           color: const Color(0xFFE2E8F0),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: A2Z.line),
+          border: Border.all(color: A2Z.lineOf(context)),
         ),
         alignment: Alignment.center,
         child: const Text('لا توجد متاجر مطابقة في هذه المنطقة', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -2444,7 +2444,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   ),
                   Text(
                     '${coupons.length} قسيمة فعالة',
-                    style: const TextStyle(fontSize: 11.5, color: A2Z.ink3, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -2455,16 +2455,16 @@ class _MarketScreenState extends State<MarketScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.line),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(Icons.confirmation_number_outlined, color: A2Z.primary, size: 28),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'لا توجد قسائم نشطة حالياً — تابع إشعارات العروض للحصول على أكواد خصم حصرية',
-                          style: TextStyle(fontSize: 12, color: A2Z.ink3),
+                          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                         ),
                       ),
                     ],
@@ -2560,7 +2560,7 @@ class _MarketScreenState extends State<MarketScreen> {
               ),
               Text(
                 '${favProducts.length} عناصر محفوظة',
-                style: const TextStyle(fontSize: 11.5, color: A2Z.ink3, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -2571,16 +2571,16 @@ class _MarketScreenState extends State<MarketScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: A2Z.line),
+                border: Border.all(color: A2Z.lineOf(context)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.favorite_border_rounded, color: Colors.grey, size: 28),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'لم تضف أي منتج إلى المفضلة بعد — انقر على أيقونة القلب بجانب المنتجات لحفظها هنا',
-                      style: TextStyle(fontSize: 12, color: A2Z.ink3),
+                      style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                     ),
                   ),
                 ],
@@ -2690,16 +2690,16 @@ class _MarketScreenState extends State<MarketScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.line),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(Icons.history_rounded, color: Colors.grey, size: 28),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'لا توجد طلبات سابقة بعد — اطلب الآن وسيظهر تاريخ تسوقك هنا لإعادة الطلب بلمسة واحدة',
-                          style: TextStyle(fontSize: 12, color: A2Z.ink3),
+                          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                         ),
                       ),
                     ],
@@ -2736,7 +2736,7 @@ class _MarketScreenState extends State<MarketScreen> {
                               children: [
                                 Text('طلب #${o.id} • ${o.status}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF0F2038))),
                                 const SizedBox(height: 2),
-                                Text('${Money.fmt(o.total, withSymbol: true)} • ${o.address}', style: const TextStyle(fontSize: 11, color: A2Z.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                Text('${Money.fmt(o.total, withSymbol: true)} • ${o.address}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                               ],
                             ),
                           ),

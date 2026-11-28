@@ -187,10 +187,10 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF1976D2)),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'تم تحويل المبلغ فوراً إلى المركز التجاري للمورّد مع إشعار بالعملية',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: A2Z.ink3),
+                        style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                       ),
                       const SizedBox(height: 20),
                       FilledButton.icon(
@@ -586,7 +586,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                   children: [
                     const Text('طلب توريد جديد ✍️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     const SizedBox(height: 4),
-                    const Text('اختر الفرع وحدد المبلغ المراد توريده لصندوق المركز', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                    Text('اختر الفرع وحدد المبلغ المراد توريده لصندوق المركز', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                     const SizedBox(height: 14),
 
                     // اختيار الفرع
@@ -675,11 +675,11 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
             const SizedBox(height: 8),
 
             if (reqs.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(
-                    child: Text('لا توجد طلبات توريد سابقة', style: TextStyle(color: A2Z.ink3, fontWeight: FontWeight.w700)),
+                    child: Text('لا توجد طلبات توريد سابقة', style: TextStyle(color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                   ),
                 ),
               )
@@ -725,7 +725,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                                   ),
                                   Text(
                                     r.createdAt.length >= 16 ? r.createdAt.substring(0, 16) : r.createdAt,
-                                    style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                                    style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                                   ),
                                 ],
                               ),
@@ -804,7 +804,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
           const SizedBox(height: 4),
           Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color)),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.ink3), textAlign: TextAlign.center),
+          Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
         ],
       ),
     );
@@ -929,7 +929,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                   children: [
                     const Text('طلب سحب أرباح لحساب بنكي 🏦', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     const SizedBox(height: 4),
-                    const Text('يتم حجز المبلغ مؤقتاً في الأمانات حتى اعتماد التحويل من البنك الخارجي', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                    Text('يتم حجز المبلغ مؤقتاً في الأمانات حتى اعتماد التحويل من البنك الخارجي', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                     const SizedBox(height: 14),
 
                     TextField(
@@ -1010,11 +1010,11 @@ class _PayoutsTabState extends State<_PayoutsTab> {
             const SizedBox(height: 8),
 
             if (payouts.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(
-                    child: Text('لا توجد طلبات سحب أرباح بعد', style: TextStyle(color: A2Z.ink3, fontWeight: FontWeight.w700)),
+                    child: Text('لا توجد طلبات سحب أرباح بعد', style: TextStyle(color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                   ),
                 ),
               )
@@ -1047,7 +1047,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                       'سحب ${Money.fmt(p.amount)} ر.ي',
                       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
                     ),
-                    subtitle: Text('${p.bankName}\n${p.accountIban}', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                    subtitle: Text('${p.bankName}\n${p.accountIban}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                     isThreeLine: true,
                     trailing: StatusChip(
                       isApproved ? 'تم الصرف ✅' : (isPending ? 'قيد التدقيق ⏳' : 'مرفوض ❌'),

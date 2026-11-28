@@ -97,13 +97,13 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: A2Z.ok.withValues(alpha: 0.10),
+                    color: A2Z.okOf(context).withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.ok.withValues(alpha: 0.35)),
+                    border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.verified_rounded, color: A2Z.ok, size: 28),
+                      Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 28),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -140,7 +140,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                           }
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: A2Z.ok,
+                          backgroundColor: A2Z.okOf(context),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

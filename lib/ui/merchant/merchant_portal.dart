@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../common/premium.dart';
 import '../notifications_screen.dart';
 import 'merchant_reports_settlements_view.dart';
 import 'merchant_shift_handover_view.dart';
@@ -80,24 +81,37 @@ class _MerchantPortalState extends State<MerchantPortal> {
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: tab, children: tabs)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      // v15.4: شريط التنقل الفاخر الموحد — مؤشر منزلق متوهج + زجاجية واعية بالثيم
+      bottomNavigationBar: PremiumNavBar(
+        currentIndex: tab,
+        onTap: (i) => setState(() => tab = i),
         destinations: [
-          const NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'الرئيسية'),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: app.unread > 0,
-              label: Text('${app.unread}'),
-              child: const Icon(Icons.receipt_long_outlined),
-            ),
-            selectedIcon: const Icon(Icons.receipt_long),
-            label: 'الطلبات',
+          const PremiumNavDestination(
+            icon: Icons.dashboard_outlined,
+            activeIcon: Icons.dashboard_rounded,
+            label: 'الرئيسية',
           ),
-          const NavigationDestination(icon: Icon(Icons.restaurant_menu), selectedIcon: Icon(Icons.menu_book), label: 'القائمة'),
-          const NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: 'المحفظة'),
-          const NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more), label: 'المزيد'),
+          PremiumNavDestination(
+            icon: Icons.receipt_long_outlined,
+            activeIcon: Icons.receipt_long_rounded,
+            label: 'الطلبات',
+            badge: app.unread,
+          ),
+          const PremiumNavDestination(
+            icon: Icons.restaurant_menu,
+            activeIcon: Icons.menu_book_rounded,
+            label: 'القائمة',
+          ),
+          const PremiumNavDestination(
+            icon: Icons.account_balance_wallet_outlined,
+            activeIcon: Icons.account_balance_wallet_rounded,
+            label: 'المحفظة',
+          ),
+          const PremiumNavDestination(
+            icon: Icons.more_horiz,
+            activeIcon: Icons.more_rounded,
+            label: 'المزيد',
+          ),
         ],
       ),
     );
@@ -475,7 +489,7 @@ void showCreateHqDialog(BuildContext context, AppState app, User me) {
                 ],
               ),
               const SizedBox(height: 4),
-              const Text('تصميم مرجعي معتمد: مطاعم • صيدليات • سوبرماركت • موردين وأعمال', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+              Text('تصميم مرجعي معتمد: مطاعم • صيدليات • سوبرماركت • موردين وأعمال', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
               const Divider(height: 20),
 
               // بطاقات نوع مقدم الخدمة
@@ -598,9 +612,9 @@ void showCreateHqDialog(BuildContext context, AppState app, User me) {
                                 color: hasStorefrontPhoto ? const Color(0xFF16A34A) : const Color(0xFF0D47A1),
                               ),
                             ),
-                            const Text(
+                            Text(
                               'اللافتة التي ستظهر للمتسوقين بالسوق • السجل التجاري والترخيص يُرفع في قسم التوثيق',
-                              style: TextStyle(fontSize: 10, color: A2Z.ink3),
+                              style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
                             ),
                           ],
                         ),
@@ -1339,7 +1353,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
           children: [
             const Text('فروع ومراكز منشأتك 🏪', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
             const SizedBox(height: 6),
-            const Text('اختر الفرع للتحكم بمنتجاته ومبيعاته ومحفظته التشغيلية', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+            Text('اختر الفرع للتحكم بمنتجاته ومبيعاته ومحفظته التشغيلية', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
             const Divider(height: 24),
             ListTile(
               leading: const Icon(Icons.hub_rounded, color: Color(0xFF0D47A1)),
@@ -1499,7 +1513,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
               ],
             ),
             const SizedBox(height: 8),
-            const Text('استفسارات العملاء الحية حول المنتجات وتوفر الأصناف', style: TextStyle(fontSize: 12, color: A2Z.ink3), textAlign: TextAlign.center),
+            Text('استفسارات العملاء الحية حول المنتجات وتوفر الأصناف', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
             const Divider(height: 24),
             Container(
               padding: const EdgeInsets.all(16),
@@ -1648,7 +1662,7 @@ class _LatestOrderTile extends StatelessWidget {
                         child: Text(meta.label, style: TextStyle(color: meta.color, fontSize: 10, fontWeight: FontWeight.w800)),
                       ),
                       const SizedBox(width: 6),
-                      Text(elapsedText, style: const TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                      Text(elapsedText, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                     ],
                   ),
                   const SizedBox(height: 3),
@@ -1773,7 +1787,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
               ],
             ),
-            const Text('معاينة ملصقات الباركود الجاهزة للطباعة واللصق على المنتجات', style: TextStyle(fontSize: 12, color: A2Z.ink3)),
+            Text('معاينة ملصقات الباركود الجاهزة للطباعة واللصق على المنتجات', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
             const Divider(height: 20),
             if (barcodeItems.isEmpty)
               const Expanded(child: EmptyState(icon: '🏷️', title: 'لا توجد منتجات بباركود', sub: 'فعّل توليد الباركود التلقائي عند إضافة منتج'))
@@ -2067,17 +2081,17 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                                                 Flexible(
                                                   child: Text(
                                                     'الوحدة: ${p.unit} ${p.unitPackQty > 1 ? "(العبوة: ${p.unitPackQty} حبة)" : ""}',
-                                                    style: const TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w600),
+                                                    style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
                                                   ),
                                                 ),
                                                 const SizedBox(width: 8),
-                                                Text('• المخزون: ${p.stock}', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                                                Text('• المخزون: ${p.stock}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                                 if (p.barcode.isNotEmpty) ...[
                                                   const SizedBox(width: 8),
                                                   Flexible(
-                                                    child: Text('• ${p.barcode}', style: const TextStyle(fontSize: 10, color: A2Z.ink3, fontFamily: 'monospace'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                                    child: Text('• ${p.barcode}', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontFamily: 'monospace'), maxLines: 1, overflow: TextOverflow.ellipsis),
                                                   ),
                                                 ],
                                               ],
@@ -2231,13 +2245,13 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
-                child: const Column(
+                child: Column(
                   children: [
-                    Icon(Icons.local_offer_outlined, size: 36, color: A2Z.ink3),
+                    Icon(Icons.local_offer_outlined, size: 36, color: A2Z.ink3Of(context)),
                     SizedBox(height: 8),
                     Text('لا توجد عروض ترويجية نشطة حالياً لهذا المتجر', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                     SizedBox(height: 4),
-                    Text('أضف عروض تخفيض أو حزم ترويجية لتظهر فوراً في ترويسة السوق وجذب عملاء أكثر', style: TextStyle(fontSize: 11, color: A2Z.ink3), textAlign: TextAlign.center),
+                    Text('أضف عروض تخفيض أو حزم ترويجية لتظهر فوراً في ترويسة السوق وجذب عملاء أكثر', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   ],
                 ),
               );
@@ -2349,13 +2363,13 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
-                child: const Column(
+                child: Column(
                   children: [
-                    Icon(Icons.confirmation_number_outlined, size: 36, color: A2Z.ink3),
+                    Icon(Icons.confirmation_number_outlined, size: 36, color: A2Z.ink3Of(context)),
                     SizedBox(height: 8),
                     Text('لا توجد كوبونات تخفيض مخصصة لهذا المتجر', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                     SizedBox(height: 4),
-                    Text('أنشئ كود خصم خاص لعملائك ليستخدموه عند الدفع في المتجر', style: TextStyle(fontSize: 11, color: A2Z.ink3), textAlign: TextAlign.center),
+                    Text('أنشئ كود خصم خاص لعملائك ليستخدموه عند الدفع في المتجر', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   ],
                 ),
               );
@@ -2399,7 +2413,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                           ),
                           if (c.minOrder > 0) ...[
                             const SizedBox(width: 8),
-                            Text('الحد الأدنى: ${Money.fmt(c.minOrder, withSymbol: true)}', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                            Text('الحد الأدنى: ${Money.fmt(c.minOrder, withSymbol: true)}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                           ],
                         ],
                       ),
@@ -3051,7 +3065,7 @@ class _InventoryRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         '${p.category.isEmpty ? "عام" : p.category} • الوحدة: ${p.unit} ${p.unitPackQty > 1 ? "(العبوة: ${p.unitPackQty} حبة)" : ""}',
-                        style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                        style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                       ),
                       if (p.supplierName.isNotEmpty || p.costPrice > 0) ...[
                         const SizedBox(height: 2),
@@ -3315,7 +3329,7 @@ class _FullOrderCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text('اختر أحد كباتن التوصيل المسجلين على فرعك لتوصيل الطلب ${order.code}', style: const TextStyle(fontSize: 12, color: A2Z.ink3)),
+            Text('اختر أحد كباتن التوصيل المسجلين على فرعك لتوصيل الطلب ${order.code}', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
             const Divider(height: 20),
             if (drivers.isEmpty)
               const Padding(
@@ -3441,7 +3455,7 @@ class _FullOrderCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text('⏱️ ${_elapsedLabel(DateTime.tryParse(order.createdAt) ?? DateTime.now())}', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                Text('⏱️ ${_elapsedLabel(DateTime.tryParse(order.createdAt) ?? DateTime.now())}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                 const Spacer(),
                 Text(
                   order.paymentMethod == 'WALLET' ? 'مدفوع (محفظة)' : 'نقداً عند التسليم',
@@ -3458,7 +3472,7 @@ class _FullOrderCard extends StatelessWidget {
                 final items = snap.data ?? [];
                 return Text(
                   items.map((i) => '${i.name} ×${i.qty}').join(' • '),
-                  style: const TextStyle(fontSize: 12, color: A2Z.ink),
+                  style: TextStyle(fontSize: 12, color: A2Z.inkOf(context)),
                 );
               },
             ),
@@ -3476,7 +3490,7 @@ class _FullOrderCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                Text('عمولة المنصة: ${Money.fmt(order.commission, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: A2Z.inkSoft)),
+                Text('عمولة المنصة: ${Money.fmt(order.commission, withSymbol: true)}', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
               ],
             ),
 
@@ -3628,7 +3642,7 @@ class _KitchenCardState extends State<_KitchenCard> {
                           fontWeight: FontWeight.w800,
                           fontSize: 14,
                           decoration: checked ? TextDecoration.lineThrough : null,
-                          color: checked ? A2Z.inkSoft : A2Z.ink,
+                          color: checked ? A2Z.inkSoftOf(context) : A2Z.inkOf(context),
                         ),
                       ),
                     );
@@ -3640,8 +3654,8 @@ class _KitchenCardState extends State<_KitchenCard> {
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: A2Z.warnSoft, borderRadius: BorderRadius.circular(8)),
-                child: Text('ملاحظة العميل: ${o.note}', style: const TextStyle(fontSize: 11.5, color: A2Z.warn, fontWeight: FontWeight.w700)),
+                decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(8)),
+                child: Text('ملاحظة العميل: ${o.note}', style: TextStyle(fontSize: 11.5, color: A2Z.warnOf(context), fontWeight: FontWeight.w700)),
               ),
             ],
             const SizedBox(height: 12),
@@ -3672,10 +3686,10 @@ class _KitchenCardState extends State<_KitchenCard> {
             else
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: A2Z.okSoft, borderRadius: BorderRadius.circular(10)),
-                child: const Text('الطلب جاهز على الكاونتر — بانتظار استلام الكابتن 🛵',
+                decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(10)),
+                child: Text('الطلب جاهز على الكاونتر — بانتظار استلام الكابتن 🛵',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: A2Z.ok, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                    style: TextStyle(color: A2Z.okOf(context), fontWeight: FontWeight.w800, fontSize: 12.5)),
               ),
           ],
         ),
@@ -3740,7 +3754,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                const Text('ادفع لموردك التاجر مباشرة من أمانات متجرك إلى أمانات مركزه بعملة واحدة (نمط One Cash)', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                Text('ادفع لموردك التاجر مباشرة من أمانات متجرك إلى أمانات مركزه بعملة واحدة (نمط One Cash)', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                 const Divider(height: 20),
                 TextField(controller: toPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'هاتف مالك مركز المورد *', hintText: '770000009')),
                 const SizedBox(height: 10),
@@ -4431,7 +4445,7 @@ class _MerchantMore extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(me.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                            Text('${me.phone} • تاجر معتمد 🏪', style: const TextStyle(fontSize: 12, color: A2Z.ink3)),
+                            Text('${me.phone} • تاجر معتمد 🏪', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                           ],
                         ),
                       ),
@@ -4594,7 +4608,7 @@ class _MerchantMore extends StatelessWidget {
                         children: [
                           Text(
                             '${s.isBranch ? 'فرع تجاري' : 'المركز الرئيسي'} • ${s.city} • معرف: #${s.id}',
-                            style: const TextStyle(fontSize: 11.5, color: A2Z.ink3),
+                            style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
                           ),
                           const SizedBox(height: 6),
                           Row(
@@ -4679,7 +4693,7 @@ class _MerchantMore extends StatelessWidget {
                                     Text(s.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
                                     Text(
                                       '${Roles.labels[s.roleType] ?? s.roleType} • ${s.phone} • ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"}',
-                                      style: const TextStyle(fontSize: 11, color: A2Z.ink3),
+                                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                                     ),
                                   ],
                                 ),
@@ -4723,7 +4737,7 @@ class _MerchantMore extends StatelessWidget {
                     child: const Icon(Icons.handshake_outlined, color: Colors.white, size: 22),
                   ),
                   title: const Text('الموردون والتوريدات وسحب الأرباح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  subtitle: const Text('سداد الموردين • توريدات الفروع للمركز • طلبات السحب البنكي', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                  subtitle: Text('سداد الموردين • توريدات الفروع للمركز • طلبات السحب البنكي', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF1976D2)),
                   onTap: () {
                     Navigator.of(context).push(
@@ -4752,7 +4766,7 @@ class _MerchantMore extends StatelessWidget {
                     child: const Icon(Icons.local_shipping_rounded, color: Colors.white, size: 22),
                   ),
                   title: const Text('التوريد من الفرع للمركز والمشتريات B2B', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  subtitle: const Text('طلب التوريد • موافقة مدير الصندوق الحصرية • قيود الأمانة 2103', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                  subtitle: Text('طلب التوريد • موافقة مدير الصندوق الحصرية • قيود الأمانة 2103', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF0D47A1)),
                   onTap: () {
                     Navigator.of(context).push(
@@ -4781,7 +4795,7 @@ class _MerchantMore extends StatelessWidget {
                     child: const Icon(Icons.analytics_rounded, color: Colors.white, size: 22),
                   ),
                   title: const Text('التقارير الرقابية والتسويات اليومية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  subtitle: const Text('المعادلات الرقابية • مبيعات الفروع الرقمية والنقدية • تسوية المركز', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                  subtitle: Text('المعادلات الرقابية • مبيعات الفروع الرقمية والنقدية • تسوية المركز', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF16A34A)),
                   onTap: () {
                     Navigator.of(context).push(
@@ -4809,7 +4823,7 @@ class _MerchantMore extends StatelessWidget {
                     child: const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 22),
                   ),
                   title: const Text('وردية اليوم وجرد النقدية (Z-Report)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  subtitle: const Text('متابعة الكاشير • جرد الدرج والعهدة • تسليم المناوب وإغلاق الوردية', style: TextStyle(fontSize: 11.5, color: A2Z.ink3)),
+                  subtitle: Text('متابعة الكاشير • جرد الدرج والعهدة • تسليم المناوب وإغلاق الوردية', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF0D47A1)),
                   onTap: () {
                     Navigator.of(context).push(
@@ -4844,7 +4858,7 @@ class _MerchantMore extends StatelessWidget {
                                   size: 22,
                                 ),
                                 title: Text('طلب تسوية ${Money.fmt(r.amount, withSymbol: true)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                                subtitle: Text('${r.bankName} • ${r.accountIban}', style: const TextStyle(fontSize: 11, color: A2Z.ink3)),
+                                subtitle: Text('${r.bankName} • ${r.accountIban}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                 trailing: StatusChip(
                                   r.status == 'APPROVED' ? 'تم الصرف ✅' : (r.status == 'REJECTED' ? 'مرفوض ❌' : 'قيد التدقيق ⏳'),
                                   tone: r.status == 'APPROVED' ? 'ok' : (r.status == 'REJECTED' ? 'bad' : 'warn'),
@@ -4905,7 +4919,7 @@ class _MerchantMore extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () async => app.logout(),
-                style: FilledButton.styleFrom(backgroundColor: A2Z.destructive, padding: const EdgeInsets.symmetric(vertical: 12)),
+                style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context), padding: const EdgeInsets.symmetric(vertical: 12)),
                 icon: const Icon(Icons.logout),
                 label: const Text('تسجيل الخروج'),
               ),
@@ -5091,7 +5105,7 @@ class _MerchantMore extends StatelessWidget {
               children: [
                 const Text('إضافة عضو فريق وتحديد الصلاحيات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
                 const SizedBox(height: 4),
-                const Text('الصلاحيات المالية مستقلة تماماً عن المسمى الوظيفي الإداري', style: TextStyle(fontSize: 11.5, color: A2Z.ink3), textAlign: TextAlign.center),
+                Text('الصلاحيات المالية مستقلة تماماً عن المسمى الوظيفي الإداري', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 const SizedBox(height: 14),
                 TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الموظف *')),
                 const SizedBox(height: 10),
@@ -5131,7 +5145,7 @@ class _MerchantMore extends StatelessWidget {
                 CheckboxListTile(
                   dense: true,
                   title: const Text('الاطلاع على المبيعات والطلبات 📊', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                  subtitle: const Text('رؤية الفواتير وشاشة الطلبات وتحضيرها', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                  subtitle: Text('رؤية الفواتير وشاشة الطلبات وتحضيرها', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                   value: canViewSales,
                   onChanged: (v) => setS(() => canViewSales = v ?? true),
                   controlAffinity: ListTileControlAffinity.leading,
@@ -5140,7 +5154,7 @@ class _MerchantMore extends StatelessWidget {
                 CheckboxListTile(
                   dense: true,
                   title: const Text('التحويل من محفظة المتجر ⇄', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                  subtitle: const Text('إجراء حوالات نقدية من محفظة المتجر للموردين', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                  subtitle: Text('إجراء حوالات نقدية من محفظة المتجر للموردين', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                   value: canWalletTransfer,
                   onChanged: (v) => setS(() => canWalletTransfer = v ?? false),
                   controlAffinity: ListTileControlAffinity.leading,
@@ -5149,7 +5163,7 @@ class _MerchantMore extends StatelessWidget {
                 CheckboxListTile(
                   dense: true,
                   title: const Text('طلب السحب البنكي للأرباح 🏦', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                  subtitle: const Text('سحب أرباح المتجر للحساب البنكي الخارجي', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                  subtitle: Text('سحب أرباح المتجر للحساب البنكي الخارجي', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                   value: canWalletWithdraw,
                   onChanged: (v) => setS(() => canWalletWithdraw = v ?? false),
                   controlAffinity: ListTileControlAffinity.leading,
@@ -5158,7 +5172,7 @@ class _MerchantMore extends StatelessWidget {
                 CheckboxListTile(
                   dense: true,
                   title: const Text('التسوية اليومية وإغلاق الوردية ⚖️', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                  subtitle: const Text('تأكيد جرد النقدية وتصفير درج الكاشير Z-Report', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                  subtitle: Text('تأكيد جرد النقدية وتصفير درج الكاشير Z-Report', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                   value: canSettlement,
                   onChanged: (v) => setS(() => canSettlement = v ?? false),
                   controlAffinity: ListTileControlAffinity.leading,

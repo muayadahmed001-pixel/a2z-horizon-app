@@ -10,6 +10,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import 'deluxe_feedback.dart';
+import 'premium.dart';
 
 export 'deluxe_feedback.dart';
 
@@ -106,6 +107,7 @@ class SectionHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final IconData iconData = icon is IconData ? (icon as IconData) : iconForEmoji(icon.toString());
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10, top: 4),
       child: Row(
@@ -115,12 +117,12 @@ class SectionHead extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: cs.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(A2Z.rMd),
-              border: Border.all(color: const Color(0xFFBFDBFE), width: 1.2),
+              border: Border.all(color: cs.primary.withValues(alpha: 0.22), width: 1.2),
             ),
             alignment: Alignment.center,
-            child: Icon(iconData, color: const Color(0xFF1976D2), size: 20),
+            child: Icon(iconData, color: cs.primary, size: 20),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -129,7 +131,7 @@ class SectionHead extends StatelessWidget {
               children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
                 if (sub != null && sub!.isNotEmpty)
-                  Text(sub!, style: const TextStyle(fontSize: 12, color: A2Z.ink3, height: 1.5), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text(sub!, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), height: 1.5), maxLines: 2, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -155,9 +157,9 @@ class StatTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: A2Z.card,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(A2Z.rLg),
-        border: Border.all(color: A2Z.line),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,15 +168,15 @@ class StatTile extends StatelessWidget {
             Icon(iconData, size: 18, color: const Color(0xFF1976D2)),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(label, style: const TextStyle(fontSize: 11.5, color: A2Z.ink3, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(label, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ]),
           const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: tone ?? A2Z.ink, fontFamily: 'A2Z')),
+            child: Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: tone ?? A2Z.inkOf(context), fontFamily: 'A2Z')),
           ),
-          if (sub != null) Text(sub!, style: const TextStyle(fontSize: 10.5, color: A2Z.inkSoft)),
+          if (sub != null) Text(sub!, style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
         ],
       ),
     );
@@ -189,33 +191,33 @@ class StatusChip extends StatelessWidget {
 
   const StatusChip(this.label, {super.key, this.tone = 'info', this.small = false});
 
-  Color get _bg {
+  Color _bg(BuildContext context) {
     switch (tone) {
       case 'ok':
-        return A2Z.okSoft;
+        return A2Z.okSoftOf(context);
       case 'warn':
-        return A2Z.warnSoft;
+        return A2Z.warnSoftOf(context);
       case 'bad':
-        return A2Z.badSoft;
+        return A2Z.badSoftOf(context);
       case 'info':
         return A2Z.secondaryContainer;
       default:
-        return A2Z.muted;
+        return A2Z.mutedOf(context);
     }
   }
 
-  Color get _fg {
+  Color _fg(BuildContext context) {
     switch (tone) {
       case 'ok':
-        return A2Z.ok;
+        return A2Z.okOf(context);
       case 'warn':
-        return A2Z.warn;
+        return A2Z.warnOf(context);
       case 'bad':
-        return A2Z.destructive;
+        return A2Z.destructiveOf(context);
       case 'info':
         return A2Z.onPrimaryContainer;
       default:
-        return A2Z.ink3;
+        return A2Z.ink3Of(context);
     }
   }
 
@@ -223,8 +225,8 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: small ? 8 : 10, vertical: small ? 3 : 4),
-      decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8)),
-      child: Text(label, style: TextStyle(color: _fg, fontSize: small ? 10.5 : 12, fontWeight: FontWeight.w700)),
+      decoration: BoxDecoration(color: _bg(context), borderRadius: BorderRadius.circular(8)),
+      child: Text(label, style: TextStyle(color: _fg(context), fontSize: small ? 10.5 : 12, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -260,7 +262,7 @@ class EmptyState extends StatelessWidget {
             Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15), textAlign: TextAlign.center),
             if (sub != null) ...[
               const SizedBox(height: 6),
-              Text(sub!, style: const TextStyle(fontSize: 12.5, color: A2Z.ink3, height: 1.6), textAlign: TextAlign.center),
+              Text(sub!, style: TextStyle(fontSize: 12.5, color: A2Z.ink3Of(context), height: 1.6), textAlign: TextAlign.center),
             ],
           ],
         ),
@@ -280,7 +282,7 @@ class LoadingView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const CircularProgressIndicator(),
-          if (label != null) ...[const SizedBox(height: 12), Text(label!, style: const TextStyle(color: A2Z.ink3, fontSize: 13))],
+          if (label != null) ...[const SizedBox(height: 12), Text(label!, style: TextStyle(color: A2Z.ink3Of(context), fontSize: 13))],
         ],
       ),
     );
@@ -303,12 +305,12 @@ class KV extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: Text(k, style: const TextStyle(fontSize: 12.5, color: A2Z.ink3))),
+          Expanded(child: Text(k, style: TextStyle(fontSize: 12.5, color: A2Z.ink3Of(context)))),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
               v,
-              style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: vColor ?? A2Z.ink, fontFamily: 'A2Z'),
+              style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: vColor ?? A2Z.inkOf(context), fontFamily: 'A2Z'),
             ),
           ),
         ],
@@ -415,7 +417,7 @@ class TxRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(sub, style: const TextStyle(fontSize: 11, color: A2Z.inkSoft), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(sub, style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
@@ -428,11 +430,11 @@ class TxRow extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
-                    color: isCredit ? A2Z.ok : A2Z.destructive,
+                    color: isCredit ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                     fontFamily: 'A2Z',
                   ),
                 ),
-                if (trailing != null) Text(trailing!, style: const TextStyle(fontSize: 10, color: A2Z.inkSoft)),
+                if (trailing != null) Text(trailing!, style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context))),
               ],
             ),
           ],
@@ -478,6 +480,12 @@ class A2ZPortals {
 
 class PortalSwitchPill extends StatelessWidget {
   const PortalSwitchPill({super.key});
+
+  /// فتح نافذة تبديل البوابات من أي مكان خارجي (للاستخدام في قوائم المزيد)
+  void openPortalSheet(BuildContext context) {
+    final app = context.read<AppState>();
+    _openPortalSheet(context, app);
+  }
 
   void _openPortalSheet(BuildContext context, AppState app) {
     showModalBottomSheet<void>(
@@ -531,7 +539,7 @@ class PortalSwitchPill extends StatelessWidget {
                           : (dark ? A2Z.nightCard2 : A2Z.royalSoft),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: isCurrent ? A2Z.primary : (dark ? A2Z.nightBorder : A2Z.line),
+                        color: isCurrent ? A2Z.primary : (dark ? A2Z.nightBorder : A2Z.lineOf(context)),
                         width: isCurrent ? 1.6 : 1,
                       ),
                     ),
@@ -546,7 +554,7 @@ class PortalSwitchPill extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 13.5,
-                          color: dark ? const Color(0xFFEAF1FB) : A2Z.ink,
+                          color: dark ? const Color(0xFFEAF1FB) : A2Z.inkOf(context),
                         ),
                       ),
                       subtitle: sub.isEmpty
@@ -555,11 +563,11 @@ class PortalSwitchPill extends StatelessWidget {
                               sub,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: dark ? const Color(0xFF8FA3C0) : A2Z.ink3,
+                                color: dark ? const Color(0xFF8FA3C0) : A2Z.ink3Of(context),
                               ),
                             ),
                       trailing: isCurrent
-                          ? const Icon(Icons.check_circle_rounded, color: A2Z.ok)
+                          ? Icon(Icons.check_circle_rounded, color: A2Z.okOf(context))
                           : const Icon(Icons.arrow_forward_ios, size: 14),
                     ),
                   );
@@ -897,12 +905,12 @@ class A2ZSideDrawer extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: isVerified ? A2Z.okSoft : A2Z.warnSoft,
+                                color: isVerified ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 isVerified ? '✓ موثق' : 'غير موثق',
-                                style: TextStyle(color: isVerified ? A2Z.ok : A2Z.warn, fontSize: 10, fontWeight: FontWeight.w700),
+                                style: TextStyle(color: isVerified ? A2Z.okOf(context) : A2Z.warnOf(context), fontSize: 10, fontWeight: FontWeight.w700),
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -1074,13 +1082,13 @@ class SubPageHeader extends StatelessWidget {
                   children: [
                     Icon(iconData, size: 20, color: const Color(0xFF1976D2)),
                     const SizedBox(width: 8),
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.ink)),
+                    Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context))),
                   ],
                 ),
                 if (sub != null && sub!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(sub!, style: const TextStyle(fontSize: 11.5, color: A2Z.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    child: Text(sub!, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
               ],
             ),
@@ -1103,65 +1111,28 @@ class A2ZBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0A1F44),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFF1E3A8A), width: 1.2),
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 4))],
-      ),
-      child: Row(
-        children: [
-          _NavItem(icon: Icons.account_balance_wallet_rounded, label: 'الرئيسية', active: currentIndex == 0, onTap: () => onTap(0)),
-          _NavItem(icon: Icons.storefront_rounded, label: 'السوق', active: currentIndex == 1, onTap: () => onTap(1)),
-          _NavItem(icon: Icons.store_rounded, label: 'النشاط التجاري', active: currentIndex == 2, onTap: () => onTap(2)),
-        ],
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  final dynamic icon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _NavItem({required this.icon, required this.label, required this.active, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedScale(
-              scale: active ? 1.15 : 1.0,
-              duration: const Duration(milliseconds: 200),
-              child: Icon(
-                iconData,
-                size: 24,
-                color: active ? const Color(0xFF64B5F6) : Colors.white60,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: active ? const Color(0xFF90CAF9) : Colors.white60,
-                fontWeight: active ? FontWeight.w900 : FontWeight.w600,
-                fontSize: 11,
-              ),
-            ),
-          ],
+    // v15.4: شريط التنقل الفاخر الموحد (Premium Floating Dock) — واعٍ بالثيم
+    // نفس التصميم في كل البوابات: مؤشر منزلق متوهج + زجاجية + اهتزاز لمسي
+    return PremiumNavBar(
+      currentIndex: currentIndex,
+      onTap: onTap,
+      destinations: const [
+        PremiumNavDestination(
+          icon: Icons.account_balance_wallet_outlined,
+          activeIcon: Icons.account_balance_wallet_rounded,
+          label: 'الرئيسية',
         ),
-      ),
+        PremiumNavDestination(
+          icon: Icons.storefront_outlined,
+          activeIcon: Icons.storefront_rounded,
+          label: 'السوق',
+        ),
+        PremiumNavDestination(
+          icon: Icons.store_outlined,
+          activeIcon: Icons.store_rounded,
+          label: 'النشاط التجاري',
+        ),
+      ],
     );
   }
 }
@@ -1334,13 +1305,13 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
                   value: _secondsLeft / 30.0,
                   strokeWidth: 2.5,
                   color: A2Z.gold,
-                  backgroundColor: A2Z.line,
+                  backgroundColor: A2Z.lineOf(context),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 'يتجدد الرمز خلال $_secondsLeft ثانية لمنع الاحتيال 🔒',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
               ),
             ],
           ),
@@ -1349,7 +1320,7 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
           const SizedBox(height: 4),
           Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           const SizedBox(height: 8),
-          const Text('امسح هذا الرمز في أي نقطة بيع A2Z للدفع الفوري والمحمي من محفظتك.', style: TextStyle(fontSize: 11, color: A2Z.ink3, height: 1.5), textAlign: TextAlign.center),
+          Text('امسح هذا الرمز في أي نقطة بيع A2Z للدفع الفوري والمحمي من محفظتك.', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.5), textAlign: TextAlign.center),
         ],
       ),
       actions: [

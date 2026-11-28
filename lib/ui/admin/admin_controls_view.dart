@@ -146,7 +146,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                 children: [
                   _statTile('قواعد نشطة', '$activeCount / ${rules.length}', '🎚️', const Color(0xFF1976D2)),
                   const SizedBox(width: 8),
-                  _statTile('تسوية المزود', 'مطابقة ($matchedCount نية)', '🔗', A2Z.ok),
+                  _statTile('تسوية المزود', 'مطابقة ($matchedCount نية)', '🔗', A2Z.okOf(context)),
                   const SizedBox(width: 8),
                   _statTile('Idempotency', '${idem["completed"]} ناجح', '🔑', Colors.deepPurple),
                 ],
@@ -196,10 +196,10 @@ class _LimitsTabState extends State<_LimitsTab> {
                           children: [
                             Text(
                               'الدورة: ${r.period == "DAILY" ? "يومي" : r.period == "MONTHLY" ? "شهري" : "لكل عملية"}',
-                              style: TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w700),
+                              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
                             ),
                             if (r.kycStatus != null) ...[
-                              Text(' • التوثيق: ${r.kycStatus == "VERIFIED" ? "موثّق" : "غير موثّق"}', style: TextStyle(fontSize: 11, color: A2Z.ink3, fontWeight: FontWeight.w700)),
+                              Text(' • التوثيق: ${r.kycStatus == "VERIFIED" ? "موثّق" : "غير موثّق"}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                             ],
                             if (r.subjectType != null) ...[
                               Text(' • الكيان: ${r.subjectType == "MERCHANT" ? "تاجر" : "عميل"}', style: const TextStyle(fontSize: 11, color: Color(0xFF7C3AED), fontWeight: FontWeight.w800)),
@@ -283,7 +283,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                 const SizedBox(height: 16),
                 Text('تعديل حد «${r.operationLabel}»', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 2),
-                Text('الدورة: ${r.period} • الحساب بالمكافئ الدولاري الموحد', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                Text('الدورة: ${r.period} • الحساب بالمكافئ الدولاري الموحد', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                 const SizedBox(height: 16),
 
                 TextField(
@@ -316,7 +316,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                   title: const Text('القاعدة مفعّلة — تفحص كل عملية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                   subtitle: const Text('عند التعطيل لن يتم اعتراض العمليات بهذا السقف', style: TextStyle(fontSize: 11, color: Colors.grey)),
                   value: active,
-                  activeThumbColor: A2Z.ok,
+                  activeThumbColor: A2Z.okOf(context),
                   onChanged: (v) => setSheetState(() => active = v),
                 ),
                 const SizedBox(height: 16),
@@ -341,10 +341,10 @@ class _LimitsTabState extends State<_LimitsTab> {
                         active: active,
                         adminId: app.me?.id ?? 1,
                       );
-                      messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                      messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                       app.bump();
                     } catch (e) {
-                      messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                      messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
                     }
                   },
                   child: const Text('حفظ الحد التشغيلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
@@ -367,7 +367,7 @@ class _LimitsTabState extends State<_LimitsTab> {
             Text(icon, style: const TextStyle(fontSize: 20)),
             const SizedBox(height: 4),
             Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: col), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(label, style: TextStyle(fontSize: 9.5, color: A2Z.ink3, fontWeight: FontWeight.w700)),
+            Text(label, style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
           ],
         ),
       ),
@@ -468,7 +468,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                       const SizedBox(height: 12),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: A2Z.destructive,
+                          backgroundColor: A2Z.destructiveOf(context),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -496,7 +496,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                           const SizedBox(height: 8),
                           const Text('القائمة نظيفة — لا أسماء محظورة حالياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                           const SizedBox(height: 2),
-                          Text('كل عمليات المنصة تخضع للفحص التلقائي قبل التنفيذ', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                          Text('كل عمليات المنصة تخضع للفحص التلقائي قبل التنفيذ', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                         ],
                       ),
                     ),
@@ -513,7 +513,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                       title: Text(s.fullName.isNotEmpty ? s.fullName : s.phone, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                       subtitle: Text('${s.country} • السبب: ${s.reason}', style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
                       trailing: TextButton(
-                        style: TextButton.styleFrom(foregroundColor: A2Z.destructive),
+                        style: TextButton.styleFrom(foregroundColor: A2Z.destructiveOf(context)),
                         onPressed: () => _confirmRemove(context, s),
                         child: const Text('إزالة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
                       ),
@@ -541,7 +541,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructive, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructiveOf(context), foregroundColor: Colors.white),
             onPressed: () async {
               Navigator.pop(ctx);
               final messenger = ScaffoldMessenger.of(context);
@@ -553,10 +553,10 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                 );
                 _nameCtrl.clear();
                 _reasonCtrl.clear();
-                messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                 app.bump();
               } catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
               }
             },
             child: const Text('إدراج نهائي'),
@@ -576,16 +576,16 @@ class _SanctionsTabState extends State<_SanctionsTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: A2Z.ok, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: A2Z.okOf(context), foregroundColor: Colors.white),
             onPressed: () async {
               Navigator.pop(ctx);
               final messenger = ScaffoldMessenger.of(context);
               try {
                 final res = await app.repo.removeSanction(s.id, app.me?.id ?? 1);
-                messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                 app.bump();
               } catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
               }
             },
             child: const Text('إزالة واستعادة الحساب'),
@@ -657,7 +657,7 @@ class _RatesTabState extends State<_RatesTab> {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text('يُحدَّث بالاتجاهين — السعر العكسي يُحسب تلقائياً بدقة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                      Text('يُحدَّث بالاتجاهين — السعر العكسي يُحسب تلقائياً بدقة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                       const SizedBox(height: 14),
                       Row(
                         children: [
@@ -709,10 +709,10 @@ class _RatesTabState extends State<_RatesTab> {
                               rate: rVal,
                               adminId: app.me?.id ?? 1,
                             );
-                            messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                            messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                             app.bump();
                           } catch (e) {
-                            messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                            messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
                           }
                         },
                         child: const Text('تحديث سعر الصرف وحساب العكسي', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -739,7 +739,7 @@ class _RatesTabState extends State<_RatesTab> {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text('سعر شراء وبيع الذهب والفضة لجميع محافظ المنصة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3)),
+                      Text('سعر شراء وبيع الذهب والفضة لجميع محافظ المنصة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                       const SizedBox(height: 14),
                       Row(
                         children: [
@@ -790,10 +790,10 @@ class _RatesTabState extends State<_RatesTab> {
                               pricePerGram: pVal,
                               adminId: app.me?.id ?? 1,
                             );
-                            messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                            messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                             app.bump();
                           } catch (e) {
-                            messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                            messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
                           }
                         },
                         child: const Text('تحديث سعر المعدن', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -928,7 +928,7 @@ class _HaltsTab extends StatelessWidget {
                         const SizedBox(height: 12),
                         const Text('لا حالات توقف — قاطع الدائرة سليم والنظام يعمل بنجاح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                         const SizedBox(height: 4),
-                        Text('لم يتم تسجيل أي تعليق أو خرق محاسبي في دفتر الأستاذ', style: TextStyle(fontSize: 11, color: A2Z.ink3)),
+                        Text('لم يتم تسجيل أي تعليق أو خرق محاسبي في دفتر الأستاذ', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                       ],
                     ),
                   ),
@@ -980,19 +980,19 @@ class _HaltsTab extends StatelessWidget {
                           const SizedBox(height: 6),
                           Text(details, style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155))),
                           const SizedBox(height: 6),
-                          Text('التاريخ: ${createdAt.split("T").first}', style: TextStyle(fontSize: 10, color: A2Z.ink3)),
+                          Text('التاريخ: ${createdAt.split("T").first}', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                           if (!isResolved) ...[
                             const SizedBox(height: 10),
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructive, foregroundColor: Colors.white),
+                              style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructiveOf(context), foregroundColor: Colors.white),
                               onPressed: () async {
                                 final messenger = ScaffoldMessenger.of(context);
                                 try {
                                   final res = await app.repo.resolveHalt(hid, 'معالجة يدوية من مركز القيادة', app.me?.id ?? 1);
-                                  messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.ok));
+                                  messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                                   app.bump();
                                 } catch (e) {
-                                  messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructive));
+                                  messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
                                 }
                               },
                               child: const Text('معالجة التوقف وإعادة التشغيل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
