@@ -53,6 +53,11 @@ class Endpoints {
   static const String driverQueue = '/orders/driver-queue';
   static const String driverHistory = '/orders/driver-history';
 
+  // ---------- بوابة التاجر (Merchant Portal) ----------
+  // إصلاح P0: التاجر المعتمد عبر الخادم يجلب متاجر شجرته من الخادم
+  static const String merchantMyStores = '/merchant/my-stores';
+  static const String merchantMyTree = '/merchant/my-tree';
+
   // ---------- طلبات الانضمام (Join Requests) ----------
   static const String submitJoin = '/join/submit';
 }

@@ -4,6 +4,7 @@
 // ============================================================
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 import '../core/constants.dart';
 import '../core/format.dart';
 import '../core/network/api_client.dart';
@@ -32,6 +33,16 @@ class AppState extends ChangeNotifier {
   List<String> availablePortals = ['client'];
   bool vpnRequired = false;
   bool vpnAcknowledged = false;
+
+  /// إصلاح P0 (توجيه التاجر): أدوار العمل القادمة من الخادم عبر /auth/me
+  /// (OWNER/CASHIER/SUPERVISOR/DRIVER) — الخادم لا يعين دور MERCHANT للمستخدم
+  /// بل يسجل أدواره في جدول MerchantRole، ولذلك لا يجوز الاعتماد على قاعدة
+  /// SQLite المحلية فقط عند بناء البوابات المتاحة
+  List<Map<String, String>> apiMerchantRoles = [];
+
+  /// توجيه تلقائي مرة واحدة بعد تسجيل الدخول أو استعادة الجلسة، ثم يصبح
+  /// التنقل بين البوابات حرًا بدون قفزات عند كل تحديث (إصلاح إحباط التاجر)
+  bool _pendingAutoRoute = false;
 
   // إصلاح زر الثيم: وضع ليلي حقيقي بحالة مركزية وحفظ دائم
   bool isNight = false;
@@ -63,6 +74,7 @@ class AppState extends ChangeNotifier {
     me = null;
     userPockets = [];
     userWallet = null;
+    apiMerchantRoles = []; // إصلاح P0: تنظيف أدوار العمل عند انتهاء الجلسة
     activePortal = 'client';
     availablePortals = ['client'];
     vpnAcknowledged = false;
@@ -103,6 +115,26 @@ class AppState extends ChangeNotifier {
       isFamilyRestricted: m['isFamilyRestricted'] == true || m['isFamilyRestricted'] == 1,
       familyHeadId: m['familyHeadId'] is int ? m['familyHeadId'] as int : null,
     );
+  }
+
+  /// إصلاح P0: تحويل أدوار العمل القادمة من الخادم إلى قائمة موحدة
+  /// استجابة /auth/me: merchantRoles: [{role, walletId, merchantName}]
+  List<Map<String, String>> _parseApiMerchantRoles(dynamic raw) {
+    final list = <Map<String, String>>[];
+    if (raw is List) {
+      for (final r in raw) {
+        if (r is Map) {
+          final role = (r['role'] ?? r['roleType'] ?? '').toString().toUpperCase();
+          if (role.isNotEmpty) {
+            list.add({
+              'role': role,
+              'merchantName': (r['merchantName'] ?? '').toString(),
+            });
+          }
+        }
+      }
+    }
+    return list;
   }
 
   /// تحويل بيانات الجيب القادمة من Next.js API إلى نموذج Pocket
@@ -210,6 +242,7 @@ class AppState extends ChangeNotifier {
         if (res['ok'] == true && res['user'] != null) {
           final uMap = res['user'] as Map<String, dynamic>;
           me = _parseUser(uMap);
+          _pendingAutoRoute = true; // إصلاح P0: التوجيه لبوابة الدور عند فتح التطبيق
           await refresh();
         }
       } catch (e) {
@@ -220,6 +253,7 @@ class AppState extends ChangeNotifier {
             final u = await repo.user(savedId);
             if (u.isActive) {
               me = u;
+              _pendingAutoRoute = true;
               await refresh();
             }
           } catch (_) {}
@@ -232,6 +266,7 @@ class AppState extends ChangeNotifier {
           final u = await repo.user(savedId);
           if (u.isActive) {
             me = u;
+            _pendingAutoRoute = true;
             await refresh();
           }
         } catch (_) {}
@@ -273,7 +308,9 @@ class AppState extends ChangeNotifier {
             final meRes = await ApiClient.instance.get(Endpoints.me);
             if (meRes['ok'] == true && meRes['user'] != null) {
               me = _parseUser(meRes['user'] as Map<String, dynamic>);
+              apiMerchantRoles = _parseApiMerchantRoles((meRes['user'] as Map<String, dynamic>)['merchantRoles']);
               await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
+              _pendingAutoRoute = true; // إصلاح P0: فتح لوحة الدور مباشرة بعد الدخول
               await refresh();
               notifyListeners();
               return OpResult(true, 'تم تسجيل الدخول بنجاح', data: {'token': token, 'user': meRes['user']});
@@ -291,7 +328,14 @@ class AppState extends ChangeNotifier {
               avatar: '👤',
               createdAt: DateTime.now().toIso8601String(),
             );
+            // إصلاح P0: الخادم أعاد الدور في استجابة الدخول — نستخدمه للتوجيه
+            apiMerchantRoles = res['role'] != null
+                ? [
+                    {'role': res['role'].toString().toUpperCase(), 'merchantName': ''},
+                  ]
+                : [];
             await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
+            _pendingAutoRoute = true;
             await refresh();
             notifyListeners();
             return OpResult(true, 'تم تسجيل الدخول بنجاح', data: {'token': token});
@@ -306,6 +350,7 @@ class AppState extends ChangeNotifier {
           me = User.fromMap(localRes.data['user'] as Map<String, Object?>);
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
+          _pendingAutoRoute = true; // إصلاح P0: التوجيه يعمل أيضاً في الوضع المحلي
           await refresh();
           notifyListeners();
           return localRes;
@@ -319,6 +364,7 @@ class AppState extends ChangeNotifier {
           me = User.fromMap(localRes.data['user'] as Map<String, Object?>);
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
+          _pendingAutoRoute = true;
           await refresh();
           notifyListeners();
           return localRes;
@@ -345,7 +391,9 @@ class AppState extends ChangeNotifier {
           final meRes = await ApiClient.instance.get(Endpoints.me);
           if (meRes['ok'] == true && meRes['user'] != null) {
             me = _parseUser(meRes['user'] as Map<String, dynamic>);
+            apiMerchantRoles = _parseApiMerchantRoles((meRes['user'] as Map<String, dynamic>)['merchantRoles']);
             await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
+            _pendingAutoRoute = true; // إصلاح P0: توجيه بعد التحقق من OTP
             await refresh();
             notifyListeners();
             return OpResult(true, 'تم التحقق بنجاح', data: {'token': token, 'user': meRes['user']});
@@ -418,6 +466,103 @@ class AppState extends ChangeNotifier {
   void acknowledgeVpn() {
     vpnAcknowledged = true;
     notifyListeners();
+  }
+
+  /// إصلاح P0: تثبيت/تحديث متجر قادم من الخادم في قاعدة الجهاز المحلية
+  /// بوابة التاجر تقرأ من SQLite — هذا الجسر الذي يجعل متاجر الخادم ظاهرة
+  Future<void> _upsertRemoteStore({
+    required int id,
+    required int ownerId,
+    required String name,
+    String category = '',
+    String emoji = '🏪',
+    String type = 'BRANCH',
+    int? parentId,
+    String status = 'ACTIVE',
+    int isOpen = 1,
+  }) async {
+    final d = await Db.instance();
+    await d.insert(
+      'stores',
+      {
+        'id': id,
+        'ownerId': ownerId,
+        'name': name,
+        'category': category,
+        'emoji': emoji,
+        'type': type,
+        'parentId': parentId,
+        'status': status,
+        'isOpen': isOpen,
+        'minFreeDelivery': 0,
+        'rating': 4.5,
+        'balance': 0,
+        'createdAt': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// إصلاح P0: تثبيت دور العمل محلياً (OWNER/CASHIER/DRIVER/SUPERVISOR)
+  /// حتى تعمل بطاقة «أنت مسجل بنشاط تجاري» والتنقل بين البوابات
+  Future<void> _upsertMerchantRole({
+    required int storeId,
+    required int userId,
+    required String roleType,
+  }) async {
+    final d = await Db.instance();
+    final exists = await d.query(
+      'merchant_roles',
+      where: 'storeId = ? AND userId = ? AND roleType = ?',
+      whereArgs: [storeId, userId, roleType],
+      limit: 1,
+    );
+    if (exists.isEmpty) {
+      await d.insert('merchant_roles', {
+        'storeId': storeId,
+        'userId': userId,
+        'roleType': roleType,
+        'canViewSales': 1,
+        'canWalletTransfer': 0,
+        'canWalletWithdraw': 0,
+        'canSettlement': 0,
+      });
+    }
+  }
+
+  /// إصلاح P0: مزامنة متاجر التاجر من الخادم (/merchant/my-stores) إلى
+  /// قاعدة الجهاز المحلية — بوابة التاجر تقرأ من SQLite المحلية، وبدون
+  /// هذه المزامنة يرى التاجر المعتمد عبر الخادم شاشة «لا يوجد متجر» رغم
+  /// أن متجره مسجل وموثق على الخادم
+  Future<void> _syncMerchantStoresFromApi() async {
+    if (me == null) return;
+    final hasMerchantAccess = apiMerchantRoles
+        .any((r) => r['role'] == 'OWNER' || r['role'] == 'SUPERVISOR');
+    if (!hasMerchantAccess) return;
+    try {
+      final res = await ApiClient.instance.get(Endpoints.merchantMyStores);
+      if (res['ok'] == true && res['stores'] is List) {
+        for (final s in (res['stores'] as List)) {
+          if (s is! Map) continue;
+          final rawId = s['id']?.toString() ?? '';
+          if (rawId.isEmpty) continue;
+          // نفس اتفاقية تحويل المعرفات المستخدمة في _parseUser/_parsePocket
+          final localId = int.tryParse(rawId) ?? rawId.hashCode.abs();
+          await _upsertRemoteStore(
+            id: localId,
+            ownerId: me!.id,
+            name: (s['name'] ?? 'متجر').toString(),
+            category: (s['activityType'] ?? '').toString(),
+            status: (s['isActive'] == true || s['isActive'] == null) ? 'ACTIVE' : 'SUSPENDED',
+            isOpen: s['isActive'] == false ? 0 : 1,
+          );
+          await _upsertMerchantRole(storeId: localId, userId: me!.id, roleType: 'OWNER');
+        }
+        debugPrint('Merchant stores synced: ${(res['stores'] as List).length}');
+      }
+    } catch (e) {
+      debugPrint('Merchant stores sync error: $e');
+    }
   }
 
   /// جلب الجيوب الحية من GET /api/wallet/pockets
@@ -540,6 +685,8 @@ class AppState extends ChangeNotifier {
         if (meRes['ok'] == true && meRes['user'] != null) {
           final uMap = meRes['user'] as Map<String, dynamic>;
           me = _parseUser(uMap);
+          // إصلاح P0: التقاط أدوار العمل من الخادم في كل تحديث
+          apiMerchantRoles = _parseApiMerchantRoles(uMap['merchantRoles']);
           if (meRes['security']?['vpnRequired'] != null) {
             vpnRequired = meRes['security']['vpnRequired'] == true;
           }
@@ -553,6 +700,8 @@ class AppState extends ChangeNotifier {
       }
 
       await fetchPockets();
+      // إصلاح P0: جلب متاجر التاجر من الخادم قبل بناء البوابات والشاشات
+      await _syncMerchantStoresFromApi();
 
       try {
         unread = await repo.unreadCount(me!.id);
@@ -561,37 +710,55 @@ class AppState extends ChangeNotifier {
         }
       } catch (_) {}
 
-      // فحص الأدوار المتاحة
+      // ===== بناء البوابات المتاحة (إصلاح P0 لتوجيه التاجر) =====
       if (me!.role == Roles.admin) {
         availablePortals = ['admin', 'client', 'merchant', 'pos', 'driver'];
-        if (activePortal.isEmpty || !availablePortals.contains(activePortal)) {
-          activePortal = 'admin';
-        }
       } else {
+        // أدوار العمل من مصدرين: الخادم (merchantRoles) + قاعدة الجهاز المحلية
+        // الخادم يسجل أدوار التاجر في جدول MerchantRole ولا يعين دور MERCHANT —
+        // لذا الاعتماد على SQLite المحلية فقط كان يمنع فتح بوابة التاجر نهائياً
         final mRoles = await repo.merchantRoles(me!.id);
+        final roleTypes = <String>{
+          for (final r in apiMerchantRoles) r['role'] ?? '',
+          for (final r in mRoles) (r['roleType'] ?? '').toString().toUpperCase(),
+        };
+
         final list = <String>['client'];
-        if (mRoles.any((r) => r['roleType'] == 'OWNER' || r['roleType'] == 'SUPERVISOR') || me!.role == Roles.merchant) {
+        if (roleTypes.contains('OWNER') ||
+            roleTypes.contains('SUPERVISOR') ||
+            me!.role == Roles.merchant) {
           list.add('merchant');
         }
-        if (mRoles.any((r) => r['roleType'] == 'CASHIER') || me!.role == Roles.cashier) {
+        if (roleTypes.contains('CASHIER') || me!.role == Roles.cashier) {
           list.add('pos');
         }
-        if (mRoles.any((r) => r['roleType'] == 'DRIVER') || me!.role == Roles.driver) {
+        if (roleTypes.contains('DRIVER') || me!.role == Roles.driver) {
           list.add('driver');
         }
         availablePortals = list;
-        if (activePortal == 'client' || !availablePortals.contains(activePortal)) {
-          if (me!.role == Roles.merchant && availablePortals.contains('merchant')) {
-            activePortal = 'merchant';
-          } else if (me!.role == Roles.cashier && availablePortals.contains('pos')) {
-            activePortal = 'pos';
-          } else if (me!.role == Roles.driver && availablePortals.contains('driver')) {
-            activePortal = 'driver';
-          } else if (!availablePortals.contains(activePortal)) {
-            activePortal = availablePortals.first;
-          }
-        }
       }
+
+      // ===== اختيار البوابة النشطة =====
+      if (_pendingAutoRoute) {
+        // التوجيه التلقائي مرة واحدة فقط بعد الدخول/استعادة الجلسة:
+        // كل مستخدم يفتح اللوحة الخاصة بدوره مباشرة (إصلاح طلب التاجر)
+        _pendingAutoRoute = false;
+        if (me!.role == Roles.admin) {
+          activePortal = 'admin';
+        } else if (availablePortals.contains('merchant')) {
+          activePortal = 'merchant';
+        } else if (availablePortals.contains('pos')) {
+          activePortal = 'pos';
+        } else if (availablePortals.contains('driver')) {
+          activePortal = 'driver';
+        } else {
+          activePortal = 'client';
+        }
+      } else if (!availablePortals.contains(activePortal)) {
+        // البوابة الحالية لم تعد متاحة (سُحب الدور مثلاً) — ننتقل لأول متاحة
+        activePortal = availablePortals.first;
+      }
+      // ملاحظة: التنقل اليدوي عبر setPortal يبقى محفوظاً — لا قفزات عند التحديث
     } catch (e, st) {
       debugPrint('AppState.refresh error: $e\n$st');
     }
