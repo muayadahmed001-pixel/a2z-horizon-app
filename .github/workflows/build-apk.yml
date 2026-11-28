@@ -86,9 +86,16 @@ jobs:
       # إصلاح تدقيق A7: تقسيم حسب المعمارية (split-per-abi) + تعمية كود Dart (obfuscate)
       # الـAPK السابق كان Fat APK بثلاث نسخ من المحرك (57.7 MB من أصل 68.3).
       # الآن: APK لكل معمارية (~25-30 MB لـarm64) + ملفات رموز لحل تتبعات الأعطال.
+      # إصلاح جذر "الحزمة غير صالحة": Flutter يضيف offset حسب المعمارية لملفات split
+      # (+1000 armv7 / +2000 arm64 / +3000 x86_64) بينما الملف الشامل يبقى بدون offset
+      # → versionCode منخفض = رفض تثبيت كترقية. نفرض build-number صريحاً متزايداً
+      # (10000 + رقم البناء في CI) لضمان ترقيم أعلى من كل الإصدارات المنشورة سابقاً ودائماً.
       - name: Build release APKs (split per ABI + obfuscated)
         run: |
+          BUILD_NUM=$((10000 + GITHUB_RUN_NUMBER))
+          echo "Using build-number: $BUILD_NUM"
           flutter build apk --release \
+            --build-number=$BUILD_NUM \
             --split-per-abi \
             --obfuscate \
             --split-debug-info=build/symbols \
@@ -99,7 +106,9 @@ jobs:
       # يمنع خطأ تثبيت ملف معمارية خاطئة على الهاتف (x86_64 على جهاز ARM مثلاً).
       - name: Build universal release APK (all ABIs, obfuscated)
         run: |
+          BUILD_NUM=$((10000 + GITHUB_RUN_NUMBER))
           flutter build apk --release \
+            --build-number=$BUILD_NUM \
             --obfuscate \
             --split-debug-info=build/symbols \
             --dart-define=API_BASE_URL="$API_BASE_URL"
