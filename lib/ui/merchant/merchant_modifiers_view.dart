@@ -8,6 +8,7 @@ import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../../core/theme.dart';
 
 class MerchantModifiersView extends StatefulWidget {
   final int? storeId;
@@ -174,23 +175,14 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0D47A1),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'خيارات الإضافات والتخصيص (Modifiers) 🧩',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-        ),
-      ),
+      appBar: A2ZAppBar(title: 'خيارات الإضافات والتخصيص (Modifiers)'),
       floatingActionButton: FutureBuilder<List<Store>>(
         future: app.repo.myStores(me.id),
         builder: (context, snap) {
           final stores = snap.data ?? [];
           return FloatingActionButton.extended(
             onPressed: () => _showAddModifierModal(context, stores),
-            backgroundColor: const Color(0xFF0D47A1),
+            backgroundColor: A2Z.primaryOf(context),
             foregroundColor: Colors.white,
             icon: const Icon(Icons.add),
             label: const Text('إضافة خيار جديد', style: TextStyle(fontWeight: FontWeight.w800)),

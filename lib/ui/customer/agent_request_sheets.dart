@@ -367,12 +367,7 @@ class MyAgentRequestsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0D47A1),
-        foregroundColor: Colors.white,
-        title: const Text('طلباتي لدى الوكلاء', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17)),
-      ),
+      appBar: A2ZAppBar(title: 'طلباتي لدى الوكلاء'),
       body: RefreshIndicator(
         onRefresh: () async => app.bump(),
         child: FutureBuilder<List<Map<String, dynamic>>>(

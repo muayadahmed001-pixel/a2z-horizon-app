@@ -36,7 +36,6 @@ class _AdminAuditHaltsViewState extends State<AdminAuditHaltsView> with SingleTi
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'التدقيق الأمني وقاطع الدائرة',

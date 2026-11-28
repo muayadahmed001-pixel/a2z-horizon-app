@@ -122,7 +122,6 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> with 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
           title: const Text('إعدادات المنظومة والسياسات', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           backgroundColor: Colors.white,

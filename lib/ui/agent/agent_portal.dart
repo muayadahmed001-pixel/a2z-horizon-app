@@ -50,24 +50,30 @@ class _AgentPortalState extends State<AgentPortal> {
     }
 
     return Scaffold(
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          AgentHomeTab(
-            pendingCount: _pendingCount,
-            onGoTab: _goTab,
-          ),
-          AgentRequestsTab(
-            filter: _requestFilter,
-            onFilter: (f) => setState(() => _requestFilter = f),
-            onPendingCount: _onPendingReported,
-          ),
-          AgentWalletTab(onGoHome: () => _goTab(0)),
-          AgentHistoryTab(onDataChanged: (has) {
-            if (has != _historyHasData) _historyHasData = has;
-          }),
-          AgentMoreTab(onGoTab: _goTab),
-        ],
+      // v15.4.1: كل شاشات الوكيل داخل المنطقة الآمنة SafeArea
+      // (كانت تعتمد padding يدوي 54px هش تحت شريط الحالة)
+      body: SafeArea(
+        top: true,
+        bottom: false,
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            AgentHomeTab(
+              pendingCount: _pendingCount,
+              onGoTab: _goTab,
+            ),
+            AgentRequestsTab(
+              filter: _requestFilter,
+              onFilter: (f) => setState(() => _requestFilter = f),
+              onPendingCount: _onPendingReported,
+            ),
+            AgentWalletTab(onGoHome: () => _goTab(0)),
+            AgentHistoryTab(onDataChanged: (has) {
+              if (has != _historyHasData) _historyHasData = has;
+            }),
+            AgentMoreTab(onGoTab: _goTab),
+          ],
+        ),
       ),
       bottomNavigationBar: PremiumNavBar(
         currentIndex: _tab,
@@ -1911,7 +1917,8 @@ class _AgentHeroHeader extends StatelessWidget {
     final app = context.watch<AppState>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 54, 20, 22),
+      // v15.4.1: padding علوي مخفّض — SafeArea على مستوى البوابة يتكفل بشريط الحالة
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
       decoration: BoxDecoration(
         gradient: isDark
             ? const LinearGradient(

@@ -8,6 +8,7 @@ import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../../core/theme.dart';
 
 class MerchantPromotionsOffersView extends StatefulWidget {
   final int? storeId;
@@ -249,16 +250,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0D47A1),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'العروض الترويجية والصفقات 🏷️',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-        ),
-      ),
+      appBar: A2ZAppBar(title: 'العروض الترويجية والصفقات'),
       floatingActionButton: FutureBuilder<List<dynamic>>(
         future: Future.wait([
           app.repo.myStores(me.id),
@@ -269,7 +261,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
           final products = (snap.data?[1] as List<Product>?) ?? [];
           return FloatingActionButton.extended(
             onPressed: () => _showAddOfferModal(context, stores, products),
-            backgroundColor: const Color(0xFF0D47A1),
+            backgroundColor: A2Z.primaryOf(context),
             foregroundColor: Colors.white,
             icon: const Icon(Icons.add),
             label: const Text('عرض جديد', style: TextStyle(fontWeight: FontWeight.w800)),

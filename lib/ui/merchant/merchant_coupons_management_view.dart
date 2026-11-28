@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../../core/theme.dart';
 
 class MerchantCouponsManagementView extends StatefulWidget {
   final int? storeId;
@@ -215,23 +216,14 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0D47A1),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'الخصومات وقسائم التخفيض 🎟️',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-        ),
-      ),
+      appBar: A2ZAppBar(title: 'الخصومات وقسائم التخفيض'),
       floatingActionButton: FutureBuilder<List<Store>>(
         future: app.repo.myStores(me.id),
         builder: (context, snap) {
           final stores = snap.data ?? [];
           return FloatingActionButton.extended(
             onPressed: () => _showAddCouponModal(context, stores),
-            backgroundColor: const Color(0xFF0D47A1),
+            backgroundColor: A2Z.primaryOf(context),
             foregroundColor: Colors.white,
             icon: const Icon(Icons.add),
             label: const Text('قسيمة جديدة', style: TextStyle(fontWeight: FontWeight.w800)),

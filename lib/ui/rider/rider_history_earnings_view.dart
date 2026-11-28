@@ -32,7 +32,6 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'أرباحي وسجل التوصيلات',

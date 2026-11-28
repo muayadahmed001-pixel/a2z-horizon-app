@@ -163,7 +163,6 @@ class _MarketScreenState extends State<MarketScreen> {
     final me = app.me;
 
     return Scaffold(
-      backgroundColor: A2Z.bg,
       body: SafeArea(
         bottom: false,
         child: Stack(

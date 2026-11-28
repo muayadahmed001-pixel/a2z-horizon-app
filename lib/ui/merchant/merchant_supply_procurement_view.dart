@@ -68,7 +68,6 @@ class _MerchantSupplyProcurementViewState
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
           elevation: 0,
           backgroundColor: const Color(0xFF0D47A1),

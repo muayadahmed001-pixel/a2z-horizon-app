@@ -349,9 +349,10 @@ void toast(BuildContext context, String msg, {bool error = false}) {
 /// شريط علوي مخصص لصفحات الأدوار (خلفية بيضاء + أفاتار + إشعارات)
 class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
+  final String? subtitle;
   final List<Widget>? actions;
 
-  const A2ZAppBar({super.key, required this.title, this.actions});
+  const A2ZAppBar({super.key, required this.title, this.subtitle, this.actions});
 
   @override
   Widget build(BuildContext context) {
@@ -367,8 +368,28 @@ class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       if (actions != null) ...actions!,
     ];
+    // v15.4.1: دعم عنوان فرعي (يُستخدم من صفحات التاجر بدل AppBar اليدوي
+    // الذي كان يخفي النص فوق الخلفية الزرقاء)
     return AppBar(
-      title: Text(title),
+      title: subtitle == null || subtitle!.isEmpty
+          ? Text(title)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
       actions: defaultActions,
     );
   }

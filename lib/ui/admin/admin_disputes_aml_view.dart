@@ -36,7 +36,6 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('النزاعات والامتثال المالي AML', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
         backgroundColor: Colors.white,

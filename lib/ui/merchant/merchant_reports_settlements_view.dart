@@ -33,7 +33,6 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'التقارير الرقابية والتسويات',

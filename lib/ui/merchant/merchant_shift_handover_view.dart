@@ -95,7 +95,6 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
           title: const Text('وردية اليوم وجرد النقدية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           backgroundColor: Colors.white,

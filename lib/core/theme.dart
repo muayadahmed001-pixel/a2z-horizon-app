@@ -264,6 +264,15 @@ class A2Z {
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
+      // v15.4.1: ثيم التابات الموحد — إصلاح نمطي لتابات كانت بيضاء على خلفية فاتحة
+      tabBarTheme: const TabBarThemeData(
+        labelColor: primary,
+        unselectedLabelColor: ink3,
+        indicatorColor: primary,
+        dividerColor: line,
+        labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        unselectedLabelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
       dividerTheme: const DividerThemeData(color: line, thickness: 1),
       listTileTheme: const ListTileThemeData(
         iconColor: inkSoft,
@@ -436,6 +445,15 @@ class A2Z {
         contentTextStyle:
             const TextStyle(color: Color(0xFFEAF1FB), fontSize: 13.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      // v15.4.1: ثيم التابات الموحد للوضع الليلي
+      tabBarTheme: const TabBarThemeData(
+        labelColor: Color(0xFF90CAF9),
+        unselectedLabelColor: Color(0xFF8FA3C0),
+        indicatorColor: Color(0xFF90CAF9),
+        dividerColor: nightBorder,
+        labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        unselectedLabelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       dividerTheme: const DividerThemeData(color: nightBorder, thickness: 1),
       listTileTheme: const ListTileThemeData(

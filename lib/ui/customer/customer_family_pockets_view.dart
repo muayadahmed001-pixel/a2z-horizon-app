@@ -178,7 +178,6 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
           title: const Text('مركز العائلة والجيوب المشتركة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           backgroundColor: Colors.white,

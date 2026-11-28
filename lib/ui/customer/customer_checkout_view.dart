@@ -309,7 +309,6 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('إتمام الطلب والدفع', style: TextStyle(fontWeight: FontWeight.w900)),
         backgroundColor: A2Z.navyDark,
@@ -1056,7 +1055,6 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
   Widget _buildSuccessScreen() {
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('إيصال الطلب', style: TextStyle(fontWeight: FontWeight.w900)),
         backgroundColor: A2Z.navyDark,

@@ -42,7 +42,6 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
     final app = context.watch<AppState>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('طلبات السوق وبرج المراقبة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
         backgroundColor: Colors.white,

@@ -76,7 +76,6 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
         .length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FC),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
         child: Container(

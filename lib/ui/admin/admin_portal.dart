@@ -78,31 +78,33 @@ class _AdminUsersAndMoreState extends State<_AdminUsersAndMore> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
+        // v15.4.1: شريط الأقسام theme-aware بدل خلفية بيضاء صلبة تنفجر في الوضع الليلي
         Container(
-          color: Colors.white,
+          color: A2Z.surfaceOf(context),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _navChip(0, 'التوثيق وKYC 🪪'),
+                _navChip(context, 0, 'التوثيق وKYC', Icons.badge_rounded),
                 const SizedBox(width: 6),
-                _navChip(1, 'الانضمام التجاري 🏪'),
+                _navChip(context, 1, 'الانضمام التجاري', Icons.storefront_rounded),
                 const SizedBox(width: 6),
-                _navChip(2, 'الضوابط والرقابة 🎚️'),
+                _navChip(context, 2, 'الضوابط والرقابة', Icons.tune_rounded),
                 const SizedBox(width: 6),
-                _navChip(3, 'النزاعات وAML ⚖️'),
+                _navChip(context, 3, 'النزاعات وAML', Icons.gavel_rounded),
                 const SizedBox(width: 6),
-                _navChip(4, 'الرقابة والعائلات 👨‍👩‍👧'),
+                _navChip(context, 4, 'الرقابة والعائلات', Icons.family_restroom_rounded),
                 const SizedBox(width: 6),
-                _navChip(5, 'أدوات الإدارة ⚙️'),
+                _navChip(context, 5, 'أدوات الإدارة', Icons.settings_rounded),
               ],
             ),
           ),
         ),
-        const Divider(height: 1, color: Color(0xFFE2E8F0)),
+        Divider(height: 1, color: cs.outline.withValues(alpha: 0.5)),
         Expanded(
           child: IndexedStack(
             index: _section,
@@ -120,18 +122,40 @@ class _AdminUsersAndMoreState extends State<_AdminUsersAndMore> {
     );
   }
 
-  Widget _navChip(int index, String label) {
+  // v15.4.1: شريحة أقسام احترافية theme-aware (بدل ChoiceChip بألوان صلبة)
+  Widget _navChip(BuildContext context, int index, String label, IconData icon) {
+    final cs = Theme.of(context).colorScheme;
     final sel = _section == index;
-    return ChoiceChip(
-      label: Text(label),
-      selected: sel,
-      selectedColor: const Color(0xFF1976D2),
-      labelStyle: TextStyle(
-        color: sel ? Colors.white : const Color(0xFF0A1F44),
-        fontWeight: FontWeight.w800,
-        fontSize: 11.5,
+    return GestureDetector(
+      onTap: () => setState(() => _section = index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: sel ? cs.primary : cs.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: sel ? cs.primary : cs.outline.withValues(alpha: 0.7)),
+          boxShadow: sel
+              ? [BoxShadow(color: cs.primary.withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 3))]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: sel ? cs.onPrimary : cs.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: sel ? cs.onPrimary : cs.onSurface,
+                fontWeight: FontWeight.w800,
+                fontSize: 11.5,
+              ),
+            ),
+          ],
+        ),
       ),
-      onSelected: (_) => setState(() => _section = index),
     );
   }
 }
@@ -153,79 +177,123 @@ class _AdminMore extends StatelessWidget {
             // وكلاء التغذية (REQ العميل 28/11)
             const AdminAgentsView(),
 
-            // العملات والأسعار
-            const SectionHead(icon: '💱', title: 'العملات والأسعار', sub: 'أسعار الصرف مقابل الريال اليمني + أسعار المعادن'),
+            // ============ v15.4.1: العملات والأسعار — بتصميم إعدادات الوكيل الاحترافي ============
+            const SizedBox(height: 18),
+            const PremiumSectionHead(
+              icon: Icons.currency_exchange_rounded,
+              title: 'العملات والأسعار',
+              sub: 'أسعار الصرف مقابل الريال اليمني + أسعار المعادن',
+            ),
             FutureBuilder<Map<String, String>>(
               future: app.eng.settings(),
               builder: (ctx, snap) {
                 final s = snap.data ?? {};
-                return Column(children: [
-                  ...Currencies.all.map((c) => _SettingRow(
-                        label: 'سعر ${Currencies.names[c]} ($c)',
-                        value: s['fx_$c'] ?? '1',
-                        onSave: (v) => _saveSetting(context, 'fx_$c', v),
-                      )),
-                  _SettingRow(
-                    label: 'سعر غرام الذهب (وحدة صغرى)',
-                    value: s[SettingsKeys.goldPrice] ?? '6200000',
-                    onSave: (v) => _saveSetting(context, SettingsKeys.goldPrice, v),
+                final cs = Theme.of(ctx).colorScheme;
+                Widget tile(String title, String key, String current, IconData icon, Color tint) {
+                  return Column(
+                    children: [
+                      PremiumListTile(
+                        icon: icon,
+                        iconTint: tint,
+                        title: title,
+                        sub: 'اضغط للتعديل — القيمة الحالية معروضة',
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: cs.primary.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
+                          ),
+                          child: Text(
+                            s[key] ?? current,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: cs.primary, fontFamily: 'A2Z'),
+                          ),
+                        ),
+                        onTap: () => _editSettingSheet(ctx, label: title, key: key, current: s[key] ?? current),
+                      ),
+                      Divider(height: 1, color: cs.outline.withValues(alpha: 0.5)),
+                    ],
+                  );
+                }
+
+                return PremiumCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      ...Currencies.all.map((c) => tile(
+                            'سعر ${Currencies.names[c]} ($c)',
+                            'fx_$c',
+                            '1',
+                            Icons.payments_rounded,
+                            cs.primary,
+                          )),
+                      tile('سعر غرام الذهب (وحدة صغرى)', SettingsKeys.goldPrice, '6200000', Icons.monetization_on_rounded, A2Z.warnOf(ctx)),
+                      tile('سعر غرام الفضة (وحدة صغرى)', SettingsKeys.silverPrice, '78000', Icons.savings_rounded, A2Z.inkSoftOf(ctx)),
+                      tile('أجرة التوصيل (وحدة صغرى)', SettingsKeys.deliveryFee, '100000', Icons.local_shipping_rounded, const Color(0xFF0284C7)),
+                      tile('عمولة المنصة (نقطة أساس)', SettingsKeys.commissionBps, '500', Icons.percent_rounded, A2Z.okOf(ctx)),
+                    ],
                   ),
-                  _SettingRow(
-                    label: 'سعر غرام الفضة (وحدة صغرى)',
-                    value: s[SettingsKeys.silverPrice] ?? '78000',
-                    onSave: (v) => _saveSetting(context, SettingsKeys.silverPrice, v),
-                  ),
-                  _SettingRow(
-                    label: 'أجرة التوصيل (وحدة صغرى)',
-                    value: s[SettingsKeys.deliveryFee] ?? '100000',
-                    onSave: (v) => _saveSetting(context, SettingsKeys.deliveryFee, v),
-                  ),
-                  _SettingRow(
-                    label: 'عمولة المنصة (نقطة أساس)',
-                    value: s[SettingsKeys.commissionBps] ?? '500',
-                    onSave: (v) => _saveSetting(context, SettingsKeys.commissionBps, v),
-                  ),
-                ]);
+                );
               },
             ),
             const SizedBox(height: 18),
-            // تسوية المزودين
-            const SectionHead(icon: '📤', title: 'تسديد المزودين', sub: 'صرف أمانة الفواتير للمزود الحقيقي'),
+            // ============ v15.4.1: تسديد المزودين — تصميم احترافي theme-aware ============
+            const PremiumSectionHead(
+              icon: Icons.send_rounded,
+              title: 'تسديد المزودين',
+              sub: 'صرف أمانة الفواتير للمزود الحقيقي',
+            ),
             FutureBuilder<List<BillProvider>>(
               future: app.repo.providers(),
               builder: (ctx, snap) {
                 final providers = snap.data ?? [];
-                return Column(children: providers.map((p) => ListTile(
-                      dense: true,
-                      leading: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFBFDBFE)),
-                        ),
-                        alignment: Alignment.center,
-                        child: Icon(
-                          p.category == 'electricity'
-                              ? Icons.bolt_rounded
-                              : (p.category == 'water'
-                                  ? Icons.water_drop_rounded
-                                  : (p.category == 'telecom'
-                                      ? Icons.phone_android_rounded
-                                      : (p.category == 'internet' ? Icons.wifi_rounded : Icons.receipt_long_rounded))),
-                          size: 18,
-                          color: const Color(0xFF1D4ED8),
-                        ),
-                      ),
-                      title: Text(p.name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                      trailing: TextButton(onPressed: () => _settle(context, p), child: const Text('تسديد')),
-                    )).toList());
+                if (providers.isEmpty) {
+                  return PremiumCard(
+                    child: PremiumListTile(
+                      icon: Icons.inbox_rounded,
+                      iconTint: A2Z.inkSoftOf(ctx),
+                      title: 'لا يوجد مزودون مسجلون',
+                      sub: 'سيظهر مزودو الفواتير (كهرباء/مياه/اتصالات) هنا',
+                    ),
+                  );
+                }
+                return PremiumCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      for (int i = 0; i < providers.length; i++) ...[
+                        Builder(builder: (ctx) {
+                          final p = providers[i];
+                          final cs = Theme.of(ctx).colorScheme;
+                          return PremiumListTile(
+                            icon: p.category == 'electricity'
+                                ? Icons.bolt_rounded
+                                : (p.category == 'water'
+                                    ? Icons.water_drop_rounded
+                                    : (p.category == 'telecom'
+                                        ? Icons.phone_android_rounded
+                                        : (p.category == 'internet' ? Icons.wifi_rounded : Icons.receipt_long_rounded))),
+                            iconTint: cs.primary,
+                            title: p.name,
+                            sub: 'أمانة الفواتير — اضغط تسديد للصرف',
+                            trailing: TextButton(onPressed: () => _settle(ctx, p), child: const Text('تسديد')),
+                          );
+                        }),
+                        if (i < providers.length - 1)
+                          Divider(height: 1, color: Theme.of(ctx).colorScheme.outline.withValues(alpha: 0.5)),
+                      ],
+                    ],
+                  ),
+                );
               },
             ),
             const SizedBox(height: 18),
-            // العقوبات
-            const SectionHead(icon: '⛔', title: 'قائمة العقوبات', sub: 'الأرقام المحجوبة لا تدخل ولا تسجل'),
+            // ============ v15.4.1: قائمة العقوبات ============
+            const PremiumSectionHead(
+              icon: Icons.block_rounded,
+              title: 'قائمة العقوبات',
+              sub: 'الأرقام المحجوبة لا تدخل ولا تسجل',
+            ),
             FutureBuilder<List<Sanction>>(
               future: app.repo.sanctions(),
               builder: (ctx, snap) {
@@ -259,7 +327,12 @@ class _AdminMore extends StatelessWidget {
             const SizedBox(height: 18),
 
             // ============ مركز تسوية النزاعات والشكاوى ============
-            const SectionHead(icon: '⚖️', title: 'مركز تسوية النزاعات والشكاوى', sub: 'فصل في نزاعات التوصيل والطلبات والتعويض الفوري من أمانة المنصة'),
+            const SizedBox(height: 18),
+            const PremiumSectionHead(
+              icon: Icons.gavel_rounded,
+              title: 'مركز تسوية النزاعات والشكاوى',
+              sub: 'فصل في نزاعات التوصيل والطلبات والتعويض الفوري من أمانة المنصة',
+            ),
             FutureBuilder<List<Dispute>>(
               future: app.repo.disputes(status: 'OPEN'),
               builder: (ctx, snap) {
@@ -371,7 +444,12 @@ class _AdminMore extends StatelessWidget {
             const SizedBox(height: 18),
 
             // ============ منظومة الامتثال ومكافحة غسل الأموال ============
-            const SectionHead(icon: '🛡️', title: 'منظومة الامتثال ومكافحة غسل الأموال (AML & CFT)', sub: 'مراقبة فورية للسيولة والتحويلات المشبوهة وقوائم الحظر'),
+            const SizedBox(height: 18),
+            const PremiumSectionHead(
+              icon: Icons.verified_user_rounded,
+              title: 'الامتثال ومكافحة غسل الأموال',
+              sub: 'مراقبة فورية للسيولة والتحويلات المشبوهة وقوائم الحظر',
+            ),
             Card(
               color: const Color(0xFF0F1E36),
               child: Padding(
@@ -431,8 +509,9 @@ class _AdminMore extends StatelessWidget {
             const SizedBox(height: 18),
 
             // ============ سجل التدقيق الأمني وقاطع الدائرة ============
-            SectionHead(
-              icon: '🛡️',
+            const SizedBox(height: 18),
+            PremiumSectionHead(
+              icon: Icons.fingerprint_rounded,
               title: 'سجل التدقيق وقاطع الدائرة',
               sub: 'قاطع الدائرة اللحظي وسجل التدقيق المشفر والحركات الحساسة',
               action: Row(
@@ -475,7 +554,7 @@ class _AdminMore extends StatelessWidget {
                 if (logs.isEmpty) {
                   return Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: A2Z.bg, borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(10)),
                     child: Text('لا توجد سجلات تدقيق حتى الآن', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                   );
                 }
@@ -493,36 +572,95 @@ class _AdminMore extends StatelessWidget {
                 );
               },
             ),
+            // ============ v15.4.1: تبديل البوابة — بتصميم إعدادات الوكيل ============
             if (app.availablePortals.length > 1) ...[
-              const SizedBox(height: 12),
-              const Text('تبديل البوابة 🔄', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-              const SizedBox(height: 6),
-              ...app.availablePortals.where((p) => p != 'admin').map((p) {
-                final titles = {
-                  'client': 'محفظتي الشخصية 👤',
-                  'merchant': 'بوابة التاجر 🏪',
-                  'pos': 'نقطة البيع الكاشير ⚡',
-                  'driver': 'بوابة الكابتن 🛵',
-                };
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text(titles[p] ?? p, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                    onTap: () => app.setPortal(p),
-                  ),
-                );
-              }),
+              const SizedBox(height: 18),
+              const PremiumSectionHead(
+                icon: Icons.swap_horiz_rounded,
+                title: 'تبديل البوابة',
+                sub: 'انتقل بين لوحات عملك المختلفة',
+              ),
+              PremiumCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    ...app.availablePortals.where((p) => p != 'admin').map((p) {
+                      final titles = {
+                        'client': ('محفظتي الشخصية', Icons.account_balance_wallet_rounded, const Color(0xFF0284C7)),
+                        'merchant': ('بوابة التاجر', Icons.storefront_rounded, const Color(0xFF2E7D32)),
+                        'pos': ('نقطة البيع الكاشير', Icons.point_of_sale_rounded, A2Z.primary),
+                        'driver': ('بوابة الكابتن', Icons.two_wheeler_rounded, const Color(0xFF6A1B9A)),
+                      }[p];
+                      return Column(
+                        children: [
+                          PremiumListTile(
+                            icon: titles?.$2 ?? Icons.dashboard_rounded,
+                            iconTint: titles?.$3 ?? A2Z.primary,
+                            title: titles?.$1 ?? p,
+                            sub: 'اضغط للانتقال الفوري',
+                            trailing: const Icon(Icons.chevron_left_rounded, size: 22),
+                            onTap: () => app.setPortal(p),
+                          ),
+                          Divider(height: 1, color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
+                        ],
+                      );
+                    }),
+                  ],
+                ),
+              ),
             ],
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: () async => context.read<AppState>().logout(),
-              style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
-              icon: const Icon(Icons.logout),
-              label: const Text('تسجيل الخروج'),
+            const SizedBox(height: 18),
+            // الخروج — نفس تصميم إعدادات الوكيل
+            PremiumCard(
+              padding: EdgeInsets.zero,
+              child: PremiumListTile(
+                icon: Icons.logout_rounded,
+                iconTint: A2Z.destructiveOf(context),
+                title: 'تسجيل الخروج',
+                sub: 'أغلق جلستك بأمان من هذا الجهاز',
+                trailing: const Icon(Icons.chevron_left_rounded, size: 22),
+                danger: true,
+                onTap: () async => context.read<AppState>().logout(),
+              ),
             ),
             const SizedBox(height: 12),
           ],
+        ),
+      ),
+    );
+  }
+
+  // v15.4.1: ورقة تعديل الإعداد — نمط احترافي بدل TextField مصغر داخل الصف
+  void _editSettingSheet(BuildContext context, {required String label, required String key, required String current}) {
+    final c = TextEditingController(text: current);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
+            const SizedBox(height: 4),
+            Text('أدخل القيمة الجديدة ثم اعتمد الحفظ', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
+            const SizedBox(height: 14),
+            TextField(
+              controller: c,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'القيمة الجديدة'),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _saveSetting(context, key, c.text);
+              },
+              icon: const Icon(Icons.save_rounded),
+              label: const Text('حفظ القيمة'),
+            ),
+          ]),
         ),
       ),
     );
@@ -605,33 +743,6 @@ class _AdminMore extends StatelessWidget {
             ),
           ]),
         ),
-      ),
-    );
-  }
-}
-
-class _SettingRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final ValueChanged<String> onSave;
-
-  const _SettingRow({required this.label, required this.value, required this.onSave});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = TextEditingController(text: value);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 6),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-        child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
-          SizedBox(
-            width: 110,
-            child: TextField(controller: c, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(fontSize: 13), decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10))),
-          ),
-          IconButton(icon: const Icon(Icons.save_outlined, size: 20), onPressed: () => onSave(c.text)),
-        ]),
       ),
     );
   }

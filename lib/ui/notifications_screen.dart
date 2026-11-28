@@ -16,8 +16,8 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('الإشعارات'),
+      appBar: A2ZAppBar(
+        title: 'الإشعارات',
         actions: [
           TextButton(
             onPressed: () async {

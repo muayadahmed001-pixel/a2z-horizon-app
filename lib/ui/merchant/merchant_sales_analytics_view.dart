@@ -47,7 +47,6 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('إحصائيات وتحليلات المبيعات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
         backgroundColor: A2Z.navyDark,

@@ -674,7 +674,6 @@ class _MerchantHome extends StatefulWidget {
 class _MerchantHomeState extends State<_MerchantHome> {
   static const Color kStorePrimaryBlue = Color(0xFF0D47A1);
   static const Color kStoreSkyBlue = Color(0xFF60A5FA);
-  static const Color kStoreBg = Color(0xFFFCF9F2);
   static const Color kStoreDarkCard = Color(0xFF151515);
   static const Color kStoreWhiteCard = Color(0xFFFFFFFF);
 
@@ -694,7 +693,6 @@ class _MerchantHomeState extends State<_MerchantHome> {
     final startOfToday = DateTime(now.year, now.month, now.day);
 
     return Scaffold(
-      backgroundColor: kStoreBg,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async => app.bump(),
@@ -730,8 +728,9 @@ class _MerchantHomeState extends State<_MerchantHome> {
                 padding: EdgeInsets.zero,
                 children: [
                   // ============ 1) شريط التنقل العلوي (AppBar) ============
+                  // v15.4.1: خلفية theme-aware بدل كريمي ثابت ينفجر في الوضع الليلي
                   Container(
-                    color: kStoreBg,
+                    color: A2Z.surfaceOf(context),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -4426,34 +4425,61 @@ class _MerchantMore extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // كارت التاجر
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: const BoxDecoration(color: Color(0xFFE3F2FD), shape: BoxShape.circle),
-                        alignment: Alignment.center,
-                        child: Text(me.avatar, style: const TextStyle(fontSize: 26)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(me.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                            Text('${me.phone} • تاجر معتمد 🏪', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
-                          ],
+              // ============ v15.4.1: كارت التاجر — بتصميم إعدادات الوكيل الاحترافي ============
+              PremiumCard(
+                radius: 20,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [A2Z.gradA, A2Z.gradC],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
                         ),
+                        borderRadius: BorderRadius.circular(17),
+                        boxShadow: [
+                          BoxShadow(color: A2Z.gradB.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4)),
+                        ],
                       ),
-                    ],
-                  ),
+                      alignment: Alignment.center,
+                      child: Text(me.avatar, style: const TextStyle(fontSize: 26)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(me.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: Theme.of(context).colorScheme.onSurface)),
+                          const SizedBox(height: 3),
+                          Text(
+                            me.phone,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              PremiumStatusBadge(
+                                label: 'تاجر معتمد',
+                                color: A2Z.okOf(context),
+                              ),
+                              const SizedBox(width: 6),
+                              PremiumStatusBadge(
+                                label: me.isVerified ? 'موثق تجارياً' : 'غير موثق',
+                                color: me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
 
               // بطاقة التوثيق التجاري والترخيص الرسمي (Part 2 - Rule 2 & Rule 3)
               Card(
@@ -4461,11 +4487,11 @@ class _MerchantMore extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
-                    color: me.isVerified ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A),
+                    color: (me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context)).withValues(alpha: 0.5),
                     width: 1.5,
                   ),
                 ),
-                color: me.isVerified ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
+                color: me.isVerified ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -4476,12 +4502,12 @@ class _MerchantMore extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: me.isVerified ? const Color(0xFF16A34A).withValues(alpha: 0.15) : Colors.amber.shade100,
+                              color: (me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context)).withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               me.isVerified ? Icons.verified_user_rounded : Icons.pending_actions_rounded,
-                              color: me.isVerified ? const Color(0xFF16A34A) : Colors.amber.shade800,
+                              color: me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context),
                               size: 24,
                             ),
                           ),
@@ -4492,19 +4518,21 @@ class _MerchantMore extends StatelessWidget {
                               children: [
                                 Row(
                                   children: [
-                                    Text(
-                                      me.isVerified ? 'موثق تجارياً معتمد' : 'حساب تجاري غير موثق',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 14.5,
-                                        color: me.isVerified ? const Color(0xFF166534) : const Color(0xFF92400E),
+                                    Expanded(
+                                      child: Text(
+                                        me.isVerified ? 'موثق تجارياً معتمد' : 'حساب تجاري غير موثق',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 14.5,
+                                          color: me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
                                     Icon(
                                       me.isVerified ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
                                       size: 16,
-                                      color: me.isVerified ? const Color(0xFF16A34A) : Colors.amber.shade700,
+                                      color: me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context),
                                     ),
                                   ],
                                 ),
@@ -4515,7 +4543,7 @@ class _MerchantMore extends StatelessWidget {
                                       : 'ارفع السجل التجاري والترخيص البلدي لفتح الفروع المتعددة وتوسيع السحب البنكي',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: me.isVerified ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                                    color: A2Z.inkSoftOf(context),
                                   ),
                                 ),
                               ],
@@ -4529,19 +4557,19 @@ class _MerchantMore extends StatelessWidget {
                         child: me.isVerified
                             ? OutlinedButton.icon(
                                 onPressed: () => showCommercialVerificationSheet(context, app, me),
-                                icon: const Icon(Icons.description_outlined, size: 16, color: Color(0xFF166534)),
-                                label: const Text('عرض وتحديث بيانات التوثيق التجاري 📄', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: Color(0xFF166534))),
+                                icon: Icon(Icons.description_outlined, size: 16, color: A2Z.okOf(context)),
+                                label: Text('عرض وتحديث بيانات التوثيق التجاري', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.okOf(context))),
                                 style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: Color(0xFF86EFAC)),
+                                  side: BorderSide(color: A2Z.okOf(context).withValues(alpha: 0.5)),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                               )
                             : FilledButton.icon(
                                 onPressed: () => showCommercialVerificationSheet(context, app, me),
                                 icon: const Icon(Icons.assignment_turned_in_rounded, size: 16),
-                                label: const Text('توثيق الحساب التجاري الآن 📄', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                                label: const Text('توثيق الحساب التجاري الآن', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFFD97706),
+                                  backgroundColor: A2Z.warnOf(context),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                               ),
@@ -4553,8 +4581,8 @@ class _MerchantMore extends StatelessWidget {
               const SizedBox(height: 16),
 
               // الشجرة التجارية والفروع (Part 2 - Rule 2, 4, 5)
-              SectionHead(
-                icon: '🏬',
+              PremiumSectionHead(
+                icon: Icons.storefront_rounded,
                 title: 'فروعي ومراكزي',
                 sub: 'إدارة شبكة الفروع التجارية والتسوق الذاتي',
                 action: TextButton.icon(
@@ -4576,7 +4604,7 @@ class _MerchantMore extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
-                      color: activeStoreId == s.id ? const Color(0xFF1976D2) : Colors.grey.shade200,
+                      color: activeStoreId == s.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                       width: activeStoreId == s.id ? 1.5 : 1,
                     ),
                   ),
@@ -4590,13 +4618,13 @@ class _MerchantMore extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE3F2FD),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFFBBDEFB)),
+                            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.30)),
                           ),
                           child: Text(
                             storeCode,
-                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontFamily: 'monospace'),
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary, fontFamily: 'monospace'),
                           ),
                         ),
                       ],
@@ -4619,16 +4647,16 @@ class _MerchantMore extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF1F5F9),
+                                    color: A2Z.softBgOf(context),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                                    border: Border.all(color: A2Z.lineOf(context)),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.qr_code_2_rounded, size: 14, color: Color(0xFF0D47A1)),
-                                      SizedBox(width: 4),
-                                      Text('كود المتجر وQR 📲', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF0D47A1))),
+                                      Icon(Icons.qr_code_2_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                                      const SizedBox(width: 4),
+                                      Text('كود المتجر وQR', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
                                     ],
                                   ),
                                 ),
@@ -4651,8 +4679,8 @@ class _MerchantMore extends StatelessWidget {
               const SizedBox(height: 16),
 
               // فريقي وصلاحيات العمليات (Part 2 - Rule 7)
-              SectionHead(
-                icon: '🧑‍🤝‍🧑',
+              PremiumSectionHead(
+                icon: Icons.groups_rounded,
                 title: 'فريقي وصلاحيات العمليات',
                 sub: 'صلاحيات مستقلة لكل موظف: المبيعات، التحويل، السحب، التسوية',
                 action: TextButton.icon(
@@ -4665,12 +4693,12 @@ class _MerchantMore extends StatelessWidget {
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text('لم يتم إضافة موظفين بعد. اضغط "إضافة موظف" لتعيين فريق العمل وتحديد صلاحياتهم المستقلة.', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                    child: Text('لم يتم إضافة موظفين بعد. اضغط "إضافة موظف" لتعيين فريق العمل وتحديد صلاحياتهم المستقلة.', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                   ),
                 ),
               ...staff.map((s) => Card(
                     margin: const EdgeInsets.only(bottom: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.grey.shade200)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(context).colorScheme.outline)),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Column(
@@ -4681,7 +4709,7 @@ class _MerchantMore extends StatelessWidget {
                               Container(
                                 width: 38,
                                 height: 38,
-                                decoration: const BoxDecoration(color: Color(0xFFE3F2FD), shape: BoxShape.circle),
+                                decoration: BoxDecoration(color: A2Z.softBgOf(context), shape: BoxShape.circle),
                                 alignment: Alignment.center,
                                 child: Text(s.avatar, style: const TextStyle(fontSize: 20)),
                               ),
@@ -4719,125 +4747,63 @@ class _MerchantMore extends StatelessWidget {
                   )),
               const SizedBox(height: 16),
 
-              // شبكة الموردين والتوريدات وسحب الأرباح
-              Card(
-                color: const Color(0xFFF0F7FF),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFBBDEFB)),
-                ),
-                child: ListTile(
-                  leading: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF1976D2), Color(0xFF0D47A1)]),
-                      borderRadius: BorderRadius.circular(12),
+              // ============ v15.4.1: التنقل السريع — مجموعة إعدادات احترافية theme-aware ============
+              PremiumCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    PremiumListTile(
+                      icon: Icons.handshake_outlined,
+                      iconTint: Theme.of(context).colorScheme.primary,
+                      title: 'الموردون والتوريدات وسحب الأرباح',
+                      sub: 'سداد الموردين • توريدات الفروع للمركز • طلبات السحب البنكي',
+                      trailing: const Icon(Icons.chevron_left_rounded, size: 22),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const MerchantSuppliersPayoutsView()),
+                      ),
                     ),
-                    child: const Icon(Icons.handshake_outlined, color: Colors.white, size: 22),
-                  ),
-                  title: const Text('الموردون والتوريدات وسحب الأرباح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  subtitle: Text('سداد الموردين • توريدات الفروع للمركز • طلبات السحب البنكي', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF1976D2)),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const MerchantSuppliersPayoutsView()),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // التوريد من الفرع للمركز والمشتريات B2B (Screen 41)
-              Card(
-                color: const Color(0xFFEFF6FF),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFBFDBFE)),
-                ),
-                child: ListTile(
-                  leading: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF0D47A1), Color(0xFF1976D2)]),
-                      borderRadius: BorderRadius.circular(12),
+                    Divider(height: 1, color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
+                    PremiumListTile(
+                      icon: Icons.local_shipping_rounded,
+                      iconTint: Theme.of(context).colorScheme.primary,
+                      title: 'التوريد من الفرع للمركز والمشتريات B2B',
+                      sub: 'طلب التوريد • موافقة مدير الصندوق الحصرية • قيود الأمانة 2103',
+                      trailing: const Icon(Icons.chevron_left_rounded, size: 22),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const MerchantSupplyProcurementView()),
+                      ),
                     ),
-                    child: const Icon(Icons.local_shipping_rounded, color: Colors.white, size: 22),
-                  ),
-                  title: const Text('التوريد من الفرع للمركز والمشتريات B2B', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  subtitle: Text('طلب التوريد • موافقة مدير الصندوق الحصرية • قيود الأمانة 2103', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF0D47A1)),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const MerchantSupplyProcurementView()),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // التقارير الرقابية والتسويات اليومية (Screen 34)
-              Card(
-                color: const Color(0xFFF0FDF4),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFBBF7D0)),
-                ),
-                child: ListTile(
-                  leading: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF16A34A), Color(0xFF0D9488)]),
-                      borderRadius: BorderRadius.circular(12),
+                    Divider(height: 1, color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
+                    PremiumListTile(
+                      icon: Icons.analytics_rounded,
+                      iconTint: A2Z.okOf(context),
+                      title: 'التقارير الرقابية والتسويات اليومية',
+                      sub: 'المعادلات الرقابية • مبيعات الفروع الرقمية والنقدية • تسوية المركز',
+                      trailing: const Icon(Icons.chevron_left_rounded, size: 22),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const MerchantReportsSettlementsView()),
+                      ),
                     ),
-                    child: const Icon(Icons.analytics_rounded, color: Colors.white, size: 22),
-                  ),
-                  title: const Text('التقارير الرقابية والتسويات اليومية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  subtitle: Text('المعادلات الرقابية • مبيعات الفروع الرقمية والنقدية • تسوية المركز', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF16A34A)),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const MerchantReportsSettlementsView()),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // بطاقة وردية اليوم وجرد النقدية وتسليم العهدة
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.blue.shade100)),
-                color: Colors.white,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  leading: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF0D47A1), Color(0xFF1976D2)]),
-                      borderRadius: BorderRadius.circular(12),
+                    Divider(height: 1, color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
+                    PremiumListTile(
+                      icon: Icons.receipt_long_rounded,
+                      iconTint: A2Z.warnOf(context),
+                      title: 'وردية اليوم وجرد النقدية (Z-Report)',
+                      sub: 'متابعة الكاشير • جرد الدرج والعهدة • تسليم المناوب وإغلاق الوردية',
+                      trailing: const Icon(Icons.chevron_left_rounded, size: 22),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const MerchantShiftHandoverView()),
+                      ),
                     ),
-                    child: const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 22),
-                  ),
-                  title: const Text('وردية اليوم وجرد النقدية (Z-Report)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  subtitle: Text('متابعة الكاشير • جرد الدرج والعهدة • تسليم المناوب وإغلاق الوردية', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF0D47A1)),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const MerchantShiftHandoverView()),
-                    );
-                  },
+                  ],
                 ),
               ),
               const SizedBox(height: 16),
 
               // طلبات سحب الأرباح والتسويات للبنك / المحفظة / الوكيل (Rule 6)
               if (primaryStore != null) ...[
-                SectionHead(
-                  icon: '🏦',
+                PremiumSectionHead(
+                  icon: Icons.account_balance_rounded,
                   title: 'سحب الأرباح والتسويات',
                   sub: 'رصيد الفرع التشغيلي: ${Money.fmt(primaryStore.balance, withSymbol: true)} • تحويل لبنك/محفظة/وكيل',
                 ),
@@ -4879,7 +4845,11 @@ class _MerchantMore extends StatelessWidget {
               ],
 
               // طلبات الاسترداد المعلقة
-              const SectionHead(icon: '↩️', title: 'طلبات الاسترداد', sub: 'لا يُعاد مبلغ إلا بموافقة العميل'),
+              const PremiumSectionHead(
+                icon: Icons.undo_rounded,
+                title: 'طلبات الاسترداد',
+                sub: 'لا يُعاد مبلغ إلا بموافقة العميل',
+              ),
               ...consents.map((rc) => Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
@@ -4896,32 +4866,55 @@ class _MerchantMore extends StatelessWidget {
 
               // تبديل البوابة
               if (app.availablePortals.length > 1) ...[
-                const SectionHead(icon: '🔄', title: 'تبديل البوابة', sub: 'الانتقال إلى إحدى بواباتك الأخرى'),
-                ...app.availablePortals.where((p) => p != 'merchant').map((p) {
-                  final titles = {
-                    'client': 'محفظتي الشخصية 👤',
-                    'pos': 'نقطة البيع الكاشير ⚡',
-                    'driver': 'بوابة الكابتن 🛵',
-                    'admin': 'لوحة الإدارة العامة 🛡️',
-                  };
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      title: Text(titles[p] ?? p, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                      trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                      onTap: () => app.setPortal(p),
-                    ),
-                  );
-                }),
+                const PremiumSectionHead(
+                  icon: Icons.swap_horiz_rounded,
+                  title: 'تبديل البوابة',
+                  sub: 'الانتقال إلى إحدى بواباتك الأخرى',
+                ),
+                PremiumCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      ...app.availablePortals.where((p) => p != 'merchant').map((p) {
+                        final titles = {
+                          'client': ('محفظتي الشخصية', Icons.account_balance_wallet_rounded, const Color(0xFF0284C7)),
+                          'pos': ('نقطة البيع الكاشير', Icons.point_of_sale_rounded, A2Z.primary),
+                          'driver': ('بوابة الكابتن', Icons.two_wheeler_rounded, const Color(0xFF6A1B9A)),
+                          'admin': ('لوحة الإدارة العامة', Icons.admin_panel_settings_rounded, const Color(0xFF2E7D32)),
+                        }[p];
+                        return Column(
+                          children: [
+                            PremiumListTile(
+                              icon: titles?.$2 ?? Icons.dashboard_rounded,
+                              iconTint: titles?.$3 ?? A2Z.primary,
+                              title: titles?.$1 ?? p,
+                              sub: 'اضغط للانتقال الفوري',
+                              trailing: const Icon(Icons.chevron_left_rounded, size: 22),
+                              onTap: () => app.setPortal(p),
+                            ),
+                            Divider(height: 1, color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5)),
+                          ],
+                        );
+                      }),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 14),
               ],
 
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: () async => app.logout(),
-                style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context), padding: const EdgeInsets.symmetric(vertical: 12)),
-                icon: const Icon(Icons.logout),
-                label: const Text('تسجيل الخروج'),
+              const SizedBox(height: 12),
+              // الخروج — نفس تصميم إعدادات الوكيل
+              PremiumCard(
+                padding: EdgeInsets.zero,
+                child: PremiumListTile(
+                  icon: Icons.logout_rounded,
+                  iconTint: A2Z.destructiveOf(context),
+                  title: 'تسجيل الخروج',
+                  sub: 'أغلق جلستك بأمان من هذا الجهاز',
+                  trailing: const Icon(Icons.chevron_left_rounded, size: 22),
+                  danger: true,
+                  onTap: () async => app.logout(),
+                ),
               ),
               const SizedBox(height: 20),
             ],

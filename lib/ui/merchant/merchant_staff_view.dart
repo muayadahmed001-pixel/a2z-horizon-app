@@ -273,7 +273,6 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
     final me = app.me!;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('إدارة الموظفين وفريق العمل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
         backgroundColor: A2Z.navyDark,

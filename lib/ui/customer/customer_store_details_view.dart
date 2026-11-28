@@ -257,7 +257,6 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       body: CustomScrollView(
         slivers: [
           // AppBar & Hero Banner

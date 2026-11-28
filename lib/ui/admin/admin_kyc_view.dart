@@ -47,13 +47,11 @@ class _AdminKycViewState extends State<AdminKycView> with SingleTickerProviderSt
             : null,
         bottom: TabBar(
           controller: _tabController,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
+          // v15.4.1: الألوان من tabBarTheme الموحد — كانت بيضاء غير مرئية على الخلفية الفاتحة
           indicatorWeight: 3,
           tabs: const [
-            Tab(text: 'طلبات التوثيق (KYC) 🪪'),
-            Tab(text: 'دليل المستخدمين 👥'),
+            Tab(text: 'طلبات التوثيق (KYC)'),
+            Tab(text: 'دليل المستخدمين'),
           ],
         ),
       ),
@@ -282,9 +280,9 @@ class _KycQueueTabState extends State<_KycQueueTab> {
       builder: (ctx) {
         return Container(
           padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(context),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -469,7 +467,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                   hintText: 'بحث بالاسم أو رقم الهاتف…',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: A2Z.surfaceOf(context),
                   isDense: true,
                 ),
                 style: const TextStyle(fontSize: 13),
@@ -585,9 +583,9 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
           maxChildSize: 0.95,
           builder: (_, scrollController) {
             return Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              decoration: BoxDecoration(
+                color: A2Z.surfaceOf(context),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: FutureBuilder<AdminUserDetail>(
                 future: app.repo.adminUserDetail(userId),
@@ -804,7 +802,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
+        decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: BorderRadius.circular(14), border: Border.all(color: A2Z.lineOf(context))),
         child: Row(
           children: [
             Text(icon, style: const TextStyle(fontSize: 22)),
@@ -829,8 +827,8 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
       child: ChoiceChip(
         label: Text(label),
         selected: sel,
-        selectedColor: const Color(0xFF1976D2),
-        labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: sel ? Colors.white : const Color(0xFF0A1F44)),
+        selectedColor: A2Z.primaryOf(context),
+        labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: sel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context)),
         onSelected: (_) => onSelected(value),
       ),
     );
@@ -867,8 +865,8 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
   Widget _pill(String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFCBD5E1))),
-      child: Text(text, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+      decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(6), border: Border.all(color: A2Z.lineOf(context))),
+      child: Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
     );
   }
 }

@@ -102,7 +102,10 @@ class AdminOverviewView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // شريط الرأس: قاطع الدائرة + آخر قيد
+          // شريط الرأس — v15.4.1 إعادة هيكلة جذرية:
+          // كانت عمود الشارة (نص "آخر قيد" الطويل) يستهلك كامل العرض
+          // فيخنق عمود العنوان فيلتف النص حرفاً-حرفاً عمودياً.
+          // الآن: العنوان Expanded + الشارة Flexible مع لفّ آمن.
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -112,88 +115,105 @@ class AdminOverviewView extends StatelessWidget {
                   children: [
                     Row(
                       children: const [
-                        Icon(Icons.shield_outlined, color: Color(0xFF90CAF9), size: 16),
-                        SizedBox(width: 6),
-                        Text(
-                          'مركز القيادة المالي — A2Z',
-                          style: TextStyle(
-                            color: Color(0xFFBBDEFB),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            'مركز القيادة المالي — A2Z',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Color(0xFFBBDEFB),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
+                        SizedBox(width: 6),
+                        Icon(Icons.shield_outlined, color: Color(0xFF90CAF9), size: 16),
                       ],
                     ),
                     const SizedBox(height: 6),
                     const Text(
                       'نبض المنصة لحظة بلحظة',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'مجمَّع مباشرة من الدفتر بقيد مزدوج حقيقي — قاعدة ذهبية صارمة 1:1 بلا توليد نقود.',
-                      style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  // شارة قاطع الدائرة
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: data.systemHalted
-                          ? Colors.red.withValues(alpha: 0.25)
-                          : const Color(0xFF10B981).withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: data.systemHalted ? Colors.redAccent : const Color(0xFF34D399),
-                        width: 1.2,
+              // الشارة مرنة العرض ولا تدفع العنوان خارج الشاشة
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: data.systemHalted
+                            ? Colors.red.withValues(alpha: 0.25)
+                            : const Color(0xFF10B981).withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: data.systemHalted ? Colors.redAccent : const Color(0xFF34D399),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: data.systemHalted ? Colors.redAccent : const Color(0xFF34D399),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              data.systemHalted
+                                  ? 'النظام متوقف'
+                                  : 'النظام يعمل — قاطع الدائرة سليم',
+                              maxLines: 2,
+                              softWrap: true,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                color: data.systemHalted ? Colors.red[100] : const Color(0xFFD1FAE5),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: data.systemHalted ? Colors.redAccent : const Color(0xFF34D399),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          data.systemHalted
-                              ? 'النظام متوقف — ${data.haltReason ?? "فحص رقابي"}'
-                              : 'النظام يعمل — قاطع الدائرة سليم',
-                          style: TextStyle(
-                            color: data.systemHalted ? Colors.red[100] : const Color(0xFFD1FAE5),
-                            fontWeight: FontWeight.w900,
-                            fontSize: 10.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (data.lastEntry != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'آخر قيد: ${data.lastEntry!.code} • ${data.lastEntry!.opType}',
-                      style: const TextStyle(color: Colors.white60, fontSize: 10.5, fontFamily: 'monospace'),
-                    ),
                   ],
-                ],
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          // وصف القاعدة الذهبية — بعرض كامل الآن (كان يتلف عمودياً)
+          const Text(
+            'مجمَّع مباشرة من الدفتر بقيد مزدوج حقيقي — قاعدة ذهبية صارمة 1:1 بلا توليد نقود.',
+            style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
+          ),
+          if (data.lastEntry != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'آخر قيد: ${data.lastEntry!.code} • ${data.lastEntry!.opType}',
+              textAlign: TextAlign.start,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white60, fontSize: 10.5, fontFamily: 'monospace'),
+            ),
+          ],
 
           const SizedBox(height: 16),
           const Divider(color: Colors.white24, height: 1),

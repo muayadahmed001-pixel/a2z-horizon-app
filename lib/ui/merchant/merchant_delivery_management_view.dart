@@ -66,24 +66,10 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0D47A1),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'إدارة التوصيل وأسطول الكباتن 🚚',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-            ),
-            Text(
-              widget.store?.name ?? 'متجر المنصة التجاري',
-              style: TextStyle(fontSize: 11, color: Colors.blue.shade100),
-            ),
-          ],
-        ),
+      // v15.4.1: A2ZAppBar الموحد — كان النص كحلياً فوق خلفية زرقاء داكنة (غير مرئي)
+      appBar: A2ZAppBar(
+        title: 'إدارة التوصيل وأسطول الكباتن',
+        subtitle: widget.store?.name ?? 'متجر المنصة التجاري',
       ),
       body: FutureBuilder<List<dynamic>>(
         future: _load,

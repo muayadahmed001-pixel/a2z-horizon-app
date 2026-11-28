@@ -34,7 +34,6 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('الرقابة التجارية والعائلية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
         backgroundColor: Colors.white,

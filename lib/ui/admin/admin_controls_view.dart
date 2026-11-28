@@ -48,15 +48,13 @@ class _AdminControlsViewState extends State<AdminControlsView> with SingleTicker
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
+          // v15.4.1: الألوان من tabBarTheme الموحد
           indicatorWeight: 3,
           tabs: const [
-            Tab(text: 'الحدود التشغيلية 🎚️'),
-            Tab(text: 'قائمة العقوبات 🚫'),
-            Tab(text: 'أسعار الصرف والمعادن 💱'),
-            Tab(text: 'قاطع الدائرة والتوقف 🛑'),
+            Tab(text: 'الحدود التشغيلية'),
+            Tab(text: 'قائمة العقوبات'),
+            Tab(text: 'أسعار الصرف والمعادن'),
+            Tab(text: 'قاطع الدائرة والتوقف'),
           ],
         ),
       ),
@@ -159,7 +157,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                   margin: const EdgeInsets.only(bottom: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: r.active ? const Color(0xFFBBDEFB) : const Color(0xFFE2E8F0)),
+                    side: BorderSide(color: r.active ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.45) : Theme.of(context).colorScheme.outline),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -269,9 +267,9 @@ class _LimitsTabState extends State<_LimitsTab> {
               top: 20,
               bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
             ),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            decoration: BoxDecoration(
+              color: A2Z.surfaceOf(context),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -361,7 +359,7 @@ class _LimitsTabState extends State<_LimitsTab> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0))),
+        decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.lineOf(context))),
         child: Column(
           children: [
             Text(icon, style: const TextStyle(fontSize: 20)),
@@ -697,7 +695,7 @@ class _RatesTabState extends State<_RatesTab> {
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1976D2), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(backgroundColor: A2Z.primaryOf(context), foregroundColor: Colors.white),
                         onPressed: () async {
                           final rVal = double.tryParse(_fxRateCtrl.text.trim()) ?? 0;
                           if (rVal <= 0) return;
@@ -778,7 +776,7 @@ class _RatesTabState extends State<_RatesTab> {
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB45309), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(backgroundColor: A2Z.warnOf(context), foregroundColor: Colors.white),
                         onPressed: () async {
                           final pVal = double.tryParse(_metalPriceCtrl.text.trim()) ?? 0;
                           if (pVal <= 0) return;

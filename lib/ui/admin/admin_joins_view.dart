@@ -46,13 +46,11 @@ class _AdminJoinsViewState extends State<AdminJoinsView> with SingleTickerProvid
             : null,
         bottom: TabBar(
           controller: _tabController,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
+          // v15.4.1: الألوان من tabBarTheme الموحد
           indicatorWeight: 3,
           tabs: const [
-            Tab(text: 'قيد المراجعة ⏳'),
-            Tab(text: 'سجل الطلبات المعالجة 📋'),
+            Tab(text: 'قيد المراجعة'),
+            Tab(text: 'سجل الطلبات المعالجة'),
           ],
         ),
       ),
@@ -160,7 +158,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
+        side: BorderSide(color: Theme.of(context).colorScheme.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -215,12 +213,12 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
             // شبكة تفاصيل الطلب
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
               child: Column(
                 children: [
-                  _infoRow('صاحب المنشأة:', r.applicantName, 'رقم الهاتف:', r.phone),
+                  _infoRow(context, 'صاحب المنشأة:', r.applicantName, 'رقم الهاتف:', r.phone),
                   const SizedBox(height: 6),
-                  _infoRow('اسم المستخدم المطلوب:', r.username, 'الشارع / العنوان:', r.street.isNotEmpty ? r.street : '—'),
+                  _infoRow(context, 'اسم المستخدم المطلوب:', r.username, 'الشارع / العنوان:', r.street.isNotEmpty ? r.street : '—'),
                   if (r.mapCoords != null && r.mapCoords!.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Row(
@@ -301,18 +299,18 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
           width: double.maxFinite,
           constraints: const BoxConstraints(maxHeight: 320),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: A2Z.softBgOf(context),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: A2Z.lineOf(context)),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Icon(Icons.description_outlined, size: 54, color: Color(0xFF1976D2)),
               const SizedBox(height: 12),
-              Text('وثيقة السجل التجاري الرسمية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: const Color(0xFF0A1F44))),
+              Text('وثيقة السجل التجاري الرسمية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
               const SizedBox(height: 4),
-              Text('رقم المنشأة: CR-YE-${r.id * 1042}', style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.grey)),
+              Text('رقم المنشأة: CR-YE-${r.id * 1042}', style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: A2Z.ink3Of(context))),
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -402,15 +400,15 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
     );
   }
 
-  Widget _infoRow(String l1, String v1, String l2, String v2) {
+  Widget _infoRow(BuildContext context, String l1, String v1, String l2, String v2) {
     return Row(
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l1, style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
-              Text(v1, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0A1F44))),
+              Text(l1, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+              Text(v1, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
             ],
           ),
         ),
@@ -418,8 +416,8 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l2, style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
-              Text(v2, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0A1F44))),
+              Text(l2, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+              Text(v2, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
             ],
           ),
         ),
