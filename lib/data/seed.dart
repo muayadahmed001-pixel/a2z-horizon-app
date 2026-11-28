@@ -149,19 +149,15 @@ class Seed {
     await d.insert('merchant_roles', {'storeId': stWafa, 'userId': laila, 'roleType': 'CASHIER'});
     await d.insert('merchant_roles', {'storeId': stWafa, 'userId': fahd, 'roleType': 'DRIVER'});
 
-    // الحساب التجريبي الشامل — خالد التاجر: حساب واحد بكل الأدوار
-    // (عميل + مالك متجر خاص + كاشير + كابتن) ليظهر مبدل البوابات في
-    // الدرج الجانبي ويجرب المستخدم كل اللوحات من حساب واحد
-    // ملاحظة: قيد UNIQUE(storeId, userId) يمنع دورين لنفس المستخدم في
-    // نفس المتجر — لذلك كل دور في متجر مختلف
+    // الحساب التجريبي — خالد التاجر: عميل + مالك متجر خاص فقط
+    // كل دور يرى لوحته هو فقط: التاجر يرى بوابة التاجر، الكاشير (amin)
+    // يرى نقطة البيع، الكابتن (sami) يرى بوابة الكابتن — لا أكثر
     final stKhalid = await d.insert('stores', {
       'ownerId': khalid, 'name': 'متجر خالد التجريبي', 'category': 'سوبرماركت', 'emoji': '🏪',
       'type': 'HQ', 'status': 'ACTIVE', 'isOpen': 1, 'minFreeDelivery': 800000, 'rating': 4.7,
       'createdAt': DateTime.now().toIso8601String(),
     });
     await d.insert('merchant_roles', {'storeId': stKhalid, 'userId': khalid, 'roleType': 'OWNER'});
-    await d.insert('merchant_roles', {'storeId': stHorizon, 'userId': khalid, 'roleType': 'CASHIER'});
-    await d.insert('merchant_roles', {'storeId': stWafa, 'userId': khalid, 'roleType': 'DRIVER'});
 
     Future<void> product(int storeId, String name, String emoji, int priceYer, int stock, [String desc = '']) async {
       await d.insert('products', {
@@ -647,8 +643,9 @@ class Seed {
       }
     } catch (_) {}
 
-    // 9. الحساب التجريبي الشامل — خالد التاجر (تجريبي): متجر خاص مملوك فعلياً
-    // + أدوار كاشير وكابتن على مطعم الأفق — تصل الترقية للقواعد القديمة أيضاً
+    // 9. الحساب التجريبي — خالد التاجر (تجريبي): عميل + مالك متجر خاص فقط.
+    // ترقية للقواعد القديمة: إنشاء متجره وإن كان ناقصاً + تنظيف أدوار
+    // الكاشير/الكابتن الزائدة المزروعة في v15.2.5 — كل دور يرى لوحته فقط
     try {
       final kh = await d.query('users', where: "phone = '770000005'", limit: 1);
       if (kh.isNotEmpty) {
@@ -665,25 +662,27 @@ class Seed {
         await ensureProd(stKh, 'معكرونة 400غ', '🍝', 350, 120, 'معكرونة إيطالية سريعة الطهي', 'مواد غذائية');
         await ensureProd(stKh, 'سكر 2كجم', '🧂', 1800, 80, 'سكر أبيض ناعم نقي', 'مواد غذائية');
         await ensureProd(stKh, 'عصير برتقال 1ل', '🧃', 1100, 55, 'عصير طبيعي 100%', 'مشروبات');
-        final hzRows = await d.query('stores', where: "name = 'مطعم الأفق'", limit: 1);
-        final int stHz = hzRows.isNotEmpty ? (hzRows.first['id'] as int) : stHorizon;
-        final wfRows = await d.query('stores', where: "name = 'مركز الوفاء'", limit: 1);
-        final int stWf = wfRows.isNotEmpty ? (wfRows.first['id'] as int) : stWafa;
-        // دور واحد فقط لكل مستخدم في كل متجر (قيد UNIQUE) — كل دور في متجر مختلف
-        for (final entry in [
-          {'store': stKh, 'role': 'OWNER'},
-          {'store': stHz, 'role': 'CASHIER'},
-          {'store': stWf, 'role': 'DRIVER'},
-        ]) {
-          final exists = await d.query(
-            'merchant_roles',
-            where: 'storeId = ? AND userId = ? AND roleType = ?',
-            whereArgs: [entry['store'], khId, entry['role']],
-          );
-          if (exists.isEmpty) {
-            await d.insert('merchant_roles', {'storeId': entry['store'], 'userId': khId, 'roleType': entry['role']});
-          }
+        // ضمان دور المالك على متجره الخاص
+        final ownerExists = await d.query(
+          'merchant_roles',
+          where: 'storeId = ? AND userId = ? AND roleType = ?',
+          whereArgs: [stKh, khId, 'OWNER'],
+        );
+        if (ownerExists.isEmpty) {
+          await d.insert('merchant_roles', {'storeId': stKh, 'userId': khId, 'roleType': 'OWNER'});
         }
+        // تنظيف الأدوار الزائدة (v15.2.5 كانت تزرع كاشير وكابتن لحساب خالد):
+        // نحذف كاشير/كابتن خالد من متاجر الآخرين — يبقى مالكاً لمتجره فقط
+        final extraRoles = await d.rawQuery('''
+          SELECT mr.id FROM merchant_roles mr
+          LEFT JOIN stores s ON s.id = mr.storeId
+          WHERE mr.userId = ? AND mr.roleType IN ('CASHIER', 'DRIVER')
+            AND (s.ownerId IS NULL OR s.ownerId != ?)
+        ''', [khId, khId]);
+        for (final row in extraRoles) {
+          await d.delete('merchant_roles', where: 'id = ?', whereArgs: [row['id']]);
+        }
+        if (extraRoles.isNotEmpty) print('Seed: removed ${extraRoles.length} extra demo roles from khalid (770000005)');
       }
     } catch (_) {}
   }

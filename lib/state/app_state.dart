@@ -403,6 +403,24 @@ class AppState extends ChangeNotifier {
       }
       return OpResult(false, res['error']?.toString() ?? 'رمز التحقق غير صحيح');
     } on ApiException catch (e) {
+      // إصلاح P1 (تدقيق الويب): الخادم غير متاح؟ تحقق محلي من الرمز المُصدَر
+      // أوفلاين ثم جلسة كاملة (نفس نمط الدخول المحلي)
+      if (e.statusCode == null) {
+        try {
+          final r = await eng.verifyOtpLocal(phone, otp);
+          if (r.ok) {
+            final uid = (r.data as Map)['userId'] as int;
+            me = await repo.user(uid);
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setInt(ApiConfig.sessionUserIdKey, uid);
+            _pendingAutoRoute = true;
+            await refresh();
+            notifyListeners();
+            return OpResult(true, 'تم التحقق بنجاح');
+          }
+          return r;
+        } catch (_) {}
+      }
       return OpResult(false, e.message);
     } catch (e) {
       return OpResult(false, 'حدث خطأ أثناء التحقق: $e');
@@ -431,6 +449,29 @@ class AppState extends ChangeNotifier {
       }
       return OpResult(false, res['error']?.toString() ?? 'فشل إنشاء الحساب');
     } on ApiException catch (e) {
+      // إصلاح P1 (تدقيق الويب): فشل الاتصال بالخادم (statusCode == null)
+      // كان يُنهي التسجيل فوراً دون تجربة المحرك المحلي — رغم أن فلسفة
+      // التطبيق أوفلاين-أولاً (الدخول والعمليات تعمل بلا خادم).
+      // الخادم غير متاح؟ أنشئ الحساب محلياً بنفس مسار eng.register.
+      if (e.statusCode == null) {
+        try {
+          final r = await eng.register(
+            name: fullName,
+            username: 'u_$phone',
+            phone: phone,
+            password: password,
+            asMerchant: false,
+            country: countryCode,
+          );
+          if (r.ok) {
+            // وضع أوفلاين: أصدر رمز التحقق محلياً وأمرره للواجهة ليظهر للمستخدم
+            // (بديل SMS — الوضع المحلي/التجريبي فقط)
+            final code = await eng.issueOtp(phone);
+            return OpResult(true, r.message, data: {'devCode': code, ...?r.data as Map?});
+          }
+          return r;
+        } catch (_) {}
+      }
       return OpResult(false, e.message);
     } catch (e) {
       try {

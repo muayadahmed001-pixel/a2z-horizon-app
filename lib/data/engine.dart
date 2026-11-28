@@ -221,6 +221,41 @@ class Engine {
     }
   }
 
+  /// إصدار رمز تحقق محلي (وضع أوفلاين — بديل SMS) — يُخزن في settings لمدة 10 دقائق
+  Future<String> issueOtp(String phone) async {
+    final d = await db;
+    final code = (100000 + (DateTime.now().microsecondsSinceEpoch % 900000)).toString();
+    final expiry = DateTime.now().add(const Duration(minutes: 10)).toIso8601String();
+    await d.insert(
+      'settings',
+      {'key': 'otp_$phone', 'value': '$code|$expiry'},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return code;
+  }
+
+  /// تحقق محلي من رمز OTP (أوفلاين) — يعيد userId عند النجاح ويحذف الرمز (استخدام واحد)
+  Future<OpResult> verifyOtpLocal(String phone, String otp) async {
+    final d = await db;
+    final row = await d.query('settings', where: 'key = ?', whereArgs: ['otp_$phone'], limit: 1);
+    if (row.isEmpty) {
+      return OpResult(false, 'لا يوجد رمز تحقق — سجّل الدخول بكلمة المرور أو أعد التسجيل');
+    }
+    final parts = (row.first['value'] as String).split('|');
+    if (parts.first.trim() != otp.trim()) {
+      return OpResult(false, 'رمز التحقق غير صحيح');
+    }
+    final expiry = DateTime.tryParse(parts.length > 1 ? parts[1] : '');
+    if (expiry == null || expiry.isBefore(DateTime.now())) {
+      await d.delete('settings', where: 'key = ?', whereArgs: ['otp_$phone']);
+      return OpResult(false, 'انتهت صلاحية الرمز — أعد تسجيل الدخول');
+    }
+    await d.delete('settings', where: 'key = ?', whereArgs: ['otp_$phone']);
+    final u = await d.query('users', where: 'phone = ?', whereArgs: [phone.trim()], limit: 1);
+    if (u.isEmpty) return OpResult(false, 'الحساب غير موجود');
+    return OpResult(true, 'تم التحقق بنجاح', data: {'userId': u.first['id'] as int});
+  }
+
   // ==================== مساعدات ====================
   Future<User> userById(DatabaseExecutor txn, int id) async {
     final rows = await txn.query('users', where: 'id = ?', whereArgs: [id]);

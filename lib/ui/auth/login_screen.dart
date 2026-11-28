@@ -33,6 +33,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _nameCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
   String _country = 'YE';
+  // إصلاح P1 (تدقيق الويب): في الوضع المحلي (بلا خادم) يُعرض رمز التحقق
+  // المُصدَر أوفلاين للمستخدم — بديل SMS في البيئة المحلية/التجريبية
+  String? _offlineOtp;
 
   @override
   void dispose() {
@@ -124,6 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _mode = 'otp';
       _otpCtrl.clear();
       _error = '';
+      _offlineOtp = (r.data as Map?)?['devCode']?.toString();
     });
   }
 
@@ -274,6 +278,22 @@ class _LoginScreenState extends State<LoginScreen> {
                               textAlign: TextAlign.center,
                               style: const TextStyle(fontSize: 12, color: A2Z.ink3),
                             ),
+                            if (_offlineOtp != null) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFFBEB),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: const Color(0xFFF59E0B)),
+                                ),
+                                child: Text(
+                                  'وضع محلي (بلا خادم): رمز التحقق هو $_offlineOtp',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 16),
                             TextField(
                               controller: _otpCtrl,
