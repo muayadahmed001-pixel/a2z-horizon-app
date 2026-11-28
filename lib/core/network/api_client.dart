@@ -15,9 +15,7 @@ class ApiClient {
   /// إصلاح تدقيق A2: ربط معالج 401 — يجب استدعاؤها قبل أي طلب شبكي
   /// (تُستدعى من مُنشئ AppState قبل bootstrap).
   static void configure({void Function()? onUnauthorized}) {
-    if (_instance == null) {
-      _instance = ApiClient(onUnauthorized: onUnauthorized);
-    }
+    _instance ??= ApiClient(onUnauthorized: onUnauthorized);
   }
 
   ApiClient({
