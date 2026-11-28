@@ -21,6 +21,7 @@ import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
 import 'customer_family_pockets_view.dart';
 import 'customer_split_bill_view.dart';
+import 'agent_request_sheets.dart';
 
 class CustomerPortal extends StatefulWidget {
   const CustomerPortal({super.key});
@@ -570,6 +571,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   _ServiceBox(icon: Icons.card_giftcard_rounded, label: 'الإحالة والمكافآت', sub: 'باقات وأرباح', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
                   _ServiceBox(icon: Icons.family_restroom_rounded, label: 'الحساب العائلي', sub: 'مخصصات ورقابة', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyPage()))),
                   _ServiceBox(icon: Icons.qr_code_scanner_rounded, label: 'امسح وادفع', sub: 'QR نقاط البيع', onTap: () => showQrPaymentDialog(context, phone: me.phone, name: me.name)),
+                  _ServiceBox(icon: Icons.store_mall_directory_rounded, label: 'شحن عبر وكيل', sub: 'تغذية واسترداد نقدي', onTap: () => showAgentFundRequestSheet(context)),
                 ],
               ),
               const SizedBox(height: 20),
@@ -708,6 +710,51 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 onTap: () {
                   Navigator.pop(ctx);
                   showWithdrawSheet(context);
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(10)),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.store_mall_directory_rounded, color: Color(0xFF059669), size: 20),
+                ),
+                title: const Text('تغذية عبر وكيل', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('سلّم الوكيل نقدياً أو بنكياً وهو يغذي حسابك', style: TextStyle(fontSize: 11.5)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  showAgentFundRequestSheet(context);
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(10)),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.local_atm_rounded, color: Color(0xFFC2410C), size: 20),
+                ),
+                title: const Text('استرداد نقدي من وكيل', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('حوّل بقايا رصيدك نقداً من أي وكيل — سيولة فورية', style: TextStyle(fontSize: 11.5)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  showAgentRefundRequestSheet(context);
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(10)),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF1976D2), size: 20),
+                ),
+                title: const Text('طلباتي لدى الوكلاء', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('متابعة طلبات التغذية والاسترداد وإلغاء المعلق منها', style: TextStyle(fontSize: 11.5)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAgentRequestsPage()));
                 },
               ),
               ListTile(

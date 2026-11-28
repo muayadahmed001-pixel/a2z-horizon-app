@@ -849,6 +849,7 @@ class A2ZSideDrawer extends StatelessWidget {
     'pos': {'title': 'نقطة البيع الكاشير', 'icon': Icons.point_of_sale_rounded, 'sub': 'المبيعات السريعة والباركود'},
     'driver': {'title': 'بوابة الكابتن', 'icon': Icons.two_wheeler_rounded, 'sub': 'توصيل الطلبات وتأكيد التسليم'},
     'admin': {'title': 'الإدارة والرقابة', 'icon': Icons.admin_panel_settings_rounded, 'sub': 'مطابقة الحسابات والامتثال'},
+    'agent': {'title': 'محفظة الوكيل', 'icon': Icons.local_atm_rounded, 'sub': 'تغذية المستخدمين • استرداد • تسويات'},
   };
 
   @override

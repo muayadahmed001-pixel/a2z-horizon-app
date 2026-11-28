@@ -790,6 +790,10 @@ class AppState extends ChangeNotifier {
         if (roleTypes.contains('DRIVER') || me!.role == Roles.driver) {
           list.add('driver');
         }
+        // بوابة وكيل التغذية — تظهر للوكيل فقط (REQ العميل: الدخول من قائمة الإعدادات)
+        if (me!.role == Roles.agent) {
+          list.add('agent');
+        }
         availablePortals = list;
       }
 
@@ -818,6 +822,323 @@ class AppState extends ChangeNotifier {
       debugPrint('AppState.refresh error: $e\n$st');
     }
     notifyListeners();
+  }
+
+  // ============================================================
+  // منظومة وكيل التغذية (REQ العميل 28/11) — API عبر الخادم
+  // ============================================================
+
+  bool get isAgent => me?.role == Roles.agent;
+
+  /// قائمة الوكلاء النشطين (للمستخدم: اختيار وكيل للتغذية/الاسترداد)
+  Future<List<Map<String, dynamic>>> fetchAgents() async {
+    final res = await ApiClient.instance.get(Endpoints.agentList);
+    return ((res['agents'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// محفظة الوكيل + جيوبها + عدّادات الطلبات المعلقة
+  Future<Map<String, dynamic>> fetchAgentWallet() async {
+    final res = await ApiClient.instance.get(Endpoints.agentMyWallet);
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// طلبات الوكيل (قائمة الاعتماد) — أو طلبات المستخدم (my=true)
+  Future<List<Map<String, dynamic>>> fetchAgentRequests({bool mine = false}) async {
+    final res = await ApiClient.instance.get(mine ? Endpoints.agentMyRequests : Endpoints.agentRequests);
+    return ((res['requests'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// تسويات الوكيل
+  Future<List<Map<String, dynamic>>> fetchAgentSettlements() async {
+    final res = await ApiClient.instance.get(Endpoints.agentSettlements);
+    return ((res['settlements'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// سجل قيود محفظة الوكيل
+  Future<List<Map<String, dynamic>>> fetchAgentHistory() async {
+    final res = await ApiClient.instance.get(Endpoints.agentHistory);
+    return ((res['entries'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// المستخدم: طلب تغذية عبر وكيل (سلّم الوكيل نقدياً/بنكياً/إلكترونياً)
+  Future<OpResult> requestAgentFund({
+    required String agentWalletId,
+    required String currency,
+    required String amount,
+    required String method,
+    String? note,
+  }) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.agentRequestFund, data: {
+        'agentWalletId': agentWalletId,
+        'currency': currency,
+        'amount': amount,
+        'method': method,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      return OpResult(true, 'أُرسل طلب التغذية إلى الوكيل — بانتظار الموافقة', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إرسال الطلب — تحقق من الاتصال');
+    }
+  }
+
+  /// المستخدم: طلب استرداد نقدي عبر وكيل
+  Future<OpResult> requestAgentRefund({
+    required String agentWalletId,
+    required String currency,
+    required String amount,
+    required String method,
+    String? note,
+  }) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.agentRequestRefund, data: {
+        'agentWalletId': agentWalletId,
+        'currency': currency,
+        'amount': amount,
+        'method': method,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      return OpResult(true, 'أُرسل طلب الاسترداد إلى الوكيل — بانتظار الموافقة', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إرسال الطلب — تحقق من الاتصال');
+    }
+  }
+
+  /// المستخدم: إلغاء طلبه المعلق
+  Future<OpResult> cancelAgentRequest(String requestId) async {
+    try {
+      await ApiClient.instance.post(Endpoints.agentCancelRequest, data: {'requestId': requestId});
+      return OpResult(true, 'أُلغي الطلب');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الإلغاء — تحقق من الاتصال');
+    }
+  }
+
+  /// الوكيل: اعتماد طلب — ينفذ القيد المالي فعلياً
+  Future<OpResult> agentApprove(String requestId, {String? note}) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.agentApprove, data: {
+        'requestId': requestId,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      final entry = (res['entryNumber'] ?? '').toString();
+      bump();
+      return OpResult(true, 'نُفذت العملية — قيد $entry', data: res);
+    } on ApiException catch (e) {
+      bump();
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الاعتماد — تحقق من الاتصال');
+    }
+  }
+
+  /// الوكيل: رفض طلب
+  Future<OpResult> agentReject(String requestId, {String? note}) async {
+    try {
+      await ApiClient.instance.post(Endpoints.agentReject, data: {
+        'requestId': requestId,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      bump();
+      return OpResult(true, 'رُفض الطلب وأُبلغ المستخدم');
+    } on ApiException catch (e) {
+      bump();
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الرفض — تحقق من الاتصال');
+    }
+  }
+
+  /// الوكيل: تغذية مباشرة برقم الهاتف
+  Future<OpResult> agentFeedUser({
+    required String phone,
+    required String currency,
+    required String amount,
+    String? note,
+  }) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.agentFeedUser, data: {
+        'phone': phone,
+        'currency': currency,
+        'amount': amount,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      final entry = (res['entryNumber'] ?? '').toString();
+      bump();
+      return OpResult(true, 'تمت التغذية — قيد $entry', data: res);
+    } on ApiException catch (e) {
+      bump();
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+    }
+  }
+
+  /// الوكيل: استرداد نقدي مباشر برقم الهاتف
+  Future<OpResult> agentRefundUser({
+    required String phone,
+    required String currency,
+    required String amount,
+    String? note,
+  }) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.agentRefundUser, data: {
+        'phone': phone,
+        'currency': currency,
+        'amount': amount,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      final entry = (res['entryNumber'] ?? '').toString();
+      bump();
+      return OpResult(true, 'تم صرف الاسترداد — قيد $entry', data: res);
+    } on ApiException catch (e) {
+      bump();
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+    }
+  }
+
+  /// الوكيل: طلب تسوية مع الإدارة (IN: تسليم سيولة / OUT: صرف سيولة)
+  Future<OpResult> agentSettleRequest({
+    required String direction,
+    required String currency,
+    required String amount,
+    String? note,
+  }) async {
+    try {
+      await ApiClient.instance.post(Endpoints.agentSettleRequest, data: {
+        'direction': direction,
+        'currency': currency,
+        'amount': amount,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      return OpResult(
+        true,
+        direction == 'IN'
+            ? 'أُرسل طلب رفع الجليبة إلى الإدارة'
+            : 'أُرسل طلب صرف السيولة إلى الإدارة',
+      );
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إرسال طلب التسوية — تحقق من الاتصال');
+    }
+  }
+
+  // ============================================================
+  // إدارة الوكلاء (للأدمن عبر الخادم)
+  // ============================================================
+
+  /// قائمة الوكلاء مع الجلبيات
+  Future<List<Map<String, dynamic>>> adminFetchAgents() async {
+    final res = await ApiClient.instance.get(Endpoints.adminAgentList);
+    return ((res['agents'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// إنشاء وكيل (حساب جديد أو ترقية قائم)
+  Future<OpResult> adminCreateAgent({
+    required String fullName,
+    required String phone,
+    required String password,
+    required String countryCode,
+    bool promoteExisting = false,
+  }) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.adminAgentCreate, data: {
+        'fullName': fullName,
+        'phone': phone,
+        'password': password,
+        'countryCode': countryCode,
+        'promoteExisting': promoteExisting,
+      });
+      return OpResult(true, 'أُنشئ حساب الوكيل ومحفظته بثلاثة جيوب', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إنشاء الوكيل — تحقق من الاتصال');
+    }
+  }
+
+  /// تفعيل/إيقاف بوابة وكيل
+  Future<OpResult> adminToggleAgent(String userId, bool active) async {
+    try {
+      await ApiClient.instance.post(Endpoints.adminAgentToggle, data: {'userId': userId, 'agentActive': active});
+      return OpResult(true, active ? 'فُعّل الوكيل' : 'أُوقف الوكيل');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التحديث — تحقق من الاتصال');
+    }
+  }
+
+  /// تمويل جليبة وكيل (تسوية حقيقية — نقدي سلّمه للإدارة)
+  Future<OpResult> adminFundAgent({
+    required String agentWalletId,
+    required String currency,
+    required String amount,
+    String? note,
+  }) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.adminAgentFund, data: {
+        'agentWalletId': agentWalletId,
+        'currency': currency,
+        'amount': amount,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      final entry = (res['entryNumber'] ?? '').toString();
+      return OpResult(true, 'رُفعت الجليبة — قيد $entry', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التمويل — تحقق من الاتصال');
+    }
+  }
+
+  /// اعتماد/رفض طلب تسوية وكيل
+  Future<OpResult> adminResolveAgentSettlement(String settlementId, bool approve, {String? note}) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.adminAgentSettleResolve, data: {
+        'settlementId': settlementId,
+        'approve': approve,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      final entry = (res['entryNumber'] ?? '').toString();
+      return OpResult(true, approve ? (entry.isEmpty ? 'رُفض الطلب' : 'نُفذت التسوية — قيد $entry') : 'رُفض الطلب');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+    }
+  }
+
+  /// طلبات الوكلاء + التسويات (مراقبة الإدارة)
+  Future<Map<String, List<Map<String, dynamic>>>> adminFetchAgentRequests() async {
+    final res = await ApiClient.instance.get(Endpoints.adminAgentRequests);
+    return {
+      'requests': ((res['requests'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
+      'settlements': ((res['settlements'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
+    };
   }
 
   void bump() {

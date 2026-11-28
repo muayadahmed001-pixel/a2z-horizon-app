@@ -8,6 +8,7 @@ class Roles {
   static const merchant = 'MERCHANT';
   static const cashier = 'CASHIER';
   static const driver = 'DRIVER';
+  static const agent = 'AGENT'; // وكيل تغذية — تغذية/استرداد/تسوية فقط (REQ العميل)
 
   static const labels = {
     admin: 'مدير النظام',
@@ -15,6 +16,7 @@ class Roles {
     merchant: 'تاجر',
     cashier: 'كاشير',
     driver: 'كابتن توصيل',
+    agent: 'وكيل تغذية',
   };
 }
 

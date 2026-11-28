@@ -80,3 +80,15 @@ class Dates {
 }
 
 String formatMoney(num amount, [String cur = 'YER']) => Money.fmt(amount is int ? amount : amount.toInt(), withSymbol: true, cur: cur);
+
+/// تنسيق مباشر لمبالغ الخادم النصية (decimal strings مثل 500000.00000000)
+class ServerAmt {
+  static final NumberFormat _i = NumberFormat('#,##0', 'en');
+  static final NumberFormat _d = NumberFormat('#,##0.##', 'en');
+
+  static String fmt(String v) {
+    final d = double.tryParse(v.replaceAll(',', '')) ?? 0;
+    if (d == 0) return '0';
+    return (d == d.truncateToDouble() ? _i : _d).format(d);
+  }
+}

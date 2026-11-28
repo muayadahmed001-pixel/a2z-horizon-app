@@ -60,4 +60,28 @@ class Endpoints {
 
   // ---------- طلبات الانضمام (Join Requests) ----------
   static const String submitJoin = '/join/submit';
+
+  // ---------- وكيل التغذية (Agent Wallet — REQ العميل 28/11) ----------
+  static const String agentList = '/agent/agents';
+  static const String agentMyWallet = '/agent/my-wallet';
+  static const String agentRequests = '/agent/requests';
+  static const String agentMyRequests = '/agent/my-requests';
+  static const String agentSettlements = '/agent/settlements';
+  static const String agentHistory = '/agent/history';
+  static const String agentRequestFund = '/agent/request-fund';
+  static const String agentRequestRefund = '/agent/request-refund';
+  static const String agentCancelRequest = '/agent/cancel-request';
+  static const String agentApprove = '/agent/approve';
+  static const String agentReject = '/agent/reject';
+  static const String agentFeedUser = '/agent/feed-user';
+  static const String agentRefundUser = '/agent/refund-user';
+  static const String agentSettleRequest = '/agent/settle-request';
+
+  // ---------- إدارة الوكلاء (Admin — Agents) ----------
+  static const String adminAgentList = '/admin/agent-list';
+  static const String adminAgentRequests = '/admin/agent-requests';
+  static const String adminAgentCreate = '/admin/agent-create';
+  static const String adminAgentToggle = '/admin/agent-toggle';
+  static const String adminAgentFund = '/admin/agent-fund';
+  static const String adminAgentSettleResolve = '/admin/agent-settle-resolve';
 }

@@ -85,6 +85,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              // ===== بطاقة دخول مزودي الخدمات (REQ العميل 28/11) — فريق التوصيل واللوجستيات =====
+              _ServiceProvidersCard(
+                onTap: () => _openServiceProvidersSheet(context),
+              ),
               const SizedBox(height: 14),
 
               // الوصول المباشر للنشاط التجاري إن كانت له أدوار
@@ -763,6 +768,92 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
       context: context,
       isScrollControlled: true,
       builder: (ctx) => const TeamLoginModal(),
+    );
+  }
+
+  void _openServiceProvidersSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => const ServiceProvidersLoginModal(),
+    );
+  }
+}
+
+/// بطاقة دخول مزودي الخدمات — فريق التوصيل واللوجستيات الخاص بالمنصة (REQ العميل)
+class _ServiceProvidersCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _ServiceProvidersCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE4E7EC)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFA7F3D0)),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(Icons.local_shipping_rounded, color: Color(0xFF059669), size: 24),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'دخول مزودي الخدمات',
+                    style: TextStyle(
+                      fontFamily: 'A2Z',
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14.5,
+                      color: Color(0xFF0A1F44),
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'فريق التوصيل واللوجستيات الخاص بالمنصة • بوابة الكابتن',
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD1FAE5),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'لوجستيات',
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF94A3B8)),
+          ],
+        ),
+      ),
     );
   }
 }

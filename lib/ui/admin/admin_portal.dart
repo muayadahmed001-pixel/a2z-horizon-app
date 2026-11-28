@@ -22,6 +22,7 @@ import 'admin_system_settings_view.dart';
 import 'admin_disputes_aml_view.dart';
 import 'admin_supervisory_dash_view.dart';
 import 'admin_fx_clearing_view.dart';
+import 'admin_agents_view.dart';
 
 class AdminPortal extends StatefulWidget {
   const AdminPortal({super.key});
@@ -148,6 +149,9 @@ class _AdminMore extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // وكلاء التغذية (REQ العميل 28/11)
+            const AdminAgentsView(),
+
             // العملات والأسعار
             const SectionHead(icon: '💱', title: 'العملات والأسعار', sub: 'أسعار الصرف مقابل الريال اليمني + أسعار المعادن'),
             FutureBuilder<Map<String, String>>(

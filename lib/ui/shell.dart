@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../state/app_state.dart';
 import 'admin/admin_portal.dart';
+import 'agent/agent_portal.dart';
 import 'customer/customer_portal.dart';
 import 'merchant/merchant_portal.dart';
 import 'pos/pos_portal.dart';
@@ -53,6 +54,8 @@ class Shell extends StatelessWidget {
         return const PosPortal();
       case 'driver':
         return const RiderPortal();
+      case 'agent':
+        return const AgentPortal(); // بوابة وكيل التغذية (REQ العميل)
       case 'client':
       default:
         return const CustomerPortal();
