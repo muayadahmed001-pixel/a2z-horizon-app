@@ -19,6 +19,9 @@ class MerchantDeliveryManagementView extends StatefulWidget {
 }
 
 class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagementView> {
+  // إصلاح تدقيق الويب: future مخزن + حالة خطأ مرئية
+  Future<List<dynamic>>? _load;
+
   int? _selectedStoreId;
   int _selectedTab = 0; // 0: الطلبات النشطة, 1: التوصيلات المكتملة
   final TextEditingController _minFreeCtrl = TextEditingController();
@@ -37,6 +40,14 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
     _selectedStoreId = widget.store?.id;
     final minFree = widget.store?.minFreeDelivery ?? 100000;
     _minFreeCtrl.text = (minFree ~/ 100).toString();
+    _reload();
+  }
+  void _reload() {
+    final app = context.read<AppState>();
+    _load = Future.wait([
+      app.repo.myStores(app.me!.id),
+      app.repo.orders(merchantId: app.me!.id, limit: 100),
+    ]);
   }
 
   @override
@@ -75,11 +86,11 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
         ),
       ),
       body: FutureBuilder<List<dynamic>>(
-        future: Future.wait([
-          app.repo.myStores(me.id),
-          app.repo.orders(merchantId: me.id, limit: 100),
-        ]),
+        future: _load,
         builder: (context, snap) {
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل بيانات التوصيل', error: '${snap.error}', onRetry: () => setState(_reload));
+          }
           if (!snap.hasData) {
             return const LoadingView(label: 'جارٍ تحميل بيانات التوصيل والأسطول…');
           }

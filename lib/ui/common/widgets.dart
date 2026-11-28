@@ -1355,3 +1355,39 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
   }
 }
 
+
+// بطاقة خطأ موحدة بزر إعادة المحاولة (متطلب تدقيق الحالات: Error State مرئي)
+// تُستخدم مع FutureBuilder بعد تصفير الـfuture المخزن لتجنب دوّار التحميل الأبدي
+class ErrorRetryCard extends StatelessWidget {
+  final String label;
+  final Object? error;
+  final VoidCallback onRetry;
+  const ErrorRetryCard({super.key, this.label = 'تعذر تحميل البيانات', this.error, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline_rounded, size: 48, color: Color(0xFFEF4444)),
+            const SizedBox(height: 12),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            if (error != null) ...[
+              const SizedBox(height: 6),
+              Text('$error', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            ],
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

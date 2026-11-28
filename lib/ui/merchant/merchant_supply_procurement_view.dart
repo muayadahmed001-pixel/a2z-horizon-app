@@ -4,6 +4,7 @@
 // القاعدة الحاكمة: المركز يطلب — ومدير صندوق الفرع هو الوحيد الذي يوافق — بدونه لا يتحرك مبلغ واحد
 // ============================================================
 
+import '../common/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +27,8 @@ class _MerchantSupplyProcurementViewState
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   int _refreshKey = 0;
+  // إصلاح تدقيق الويب: future مخزن — يُعاد بناؤه صراحة عند التحديث فقط
+  Future<List<dynamic>>? _load;
   String _filter = 'ALL'; // ALL, PENDING, EXECUTED, REJECTED
   int? _busyRequestId;
 
@@ -33,6 +36,7 @@ class _MerchantSupplyProcurementViewState
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _reload();
   }
 
   @override
@@ -42,6 +46,11 @@ class _MerchantSupplyProcurementViewState
   }
 
   void _reload() {
+    final app = context.read<AppState>();
+    _load = Future.wait([
+      app.repo.supplyRequests(),
+      app.repo.myStoresOf(app.me!.id),
+    ]);
     setState(() => _refreshKey++);
   }
 
@@ -109,11 +118,11 @@ class _MerchantSupplyProcurementViewState
         body: KeyedSubtree(
           key: ValueKey(_refreshKey),
           child: FutureBuilder<List<dynamic>>(
-            future: Future.wait([
-              app.repo.supplyRequests(),
-              app.repo.myStoresOf(me.id),
-            ]),
+            future: _load,
             builder: (context, snap) {
+              if (snap.hasError) {
+                return ErrorRetryCard(label: 'تعذر تحميل طلبات التوريد', error: '${snap.error}', onRetry: _reload);
+              }
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }

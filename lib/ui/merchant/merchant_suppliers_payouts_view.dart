@@ -100,6 +100,23 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
   String _recipientName = '';
   bool _busy = false;
   String? _successEntryCode;
+  // إصلاح تدقيق الويب: future مخزن + حالة خطأ مرئية (بدل بنائه في build)
+  Future<List<dynamic>>? _load;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    final app = context.read<AppState>();
+    final me = app.me!;
+    _load = Future.wait([
+      app.repo.myStores(me.id),
+      app.repo.pockets(me.id),
+    ]);
+  }
 
   @override
   void dispose() {
@@ -115,11 +132,11 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
     final me = app.me!;
 
     return FutureBuilder<List<dynamic>>(
-      future: Future.wait([
-        app.repo.myStores(me.id),
-        app.repo.pockets(me.id),
-      ]),
+      future: _load,
       builder: (context, snap) {
+        if (snap.hasError) {
+          return ErrorRetryCard(error: '${snap.error}', onRetry: () => setState(_reload));
+        }
         if (!snap.hasData) return const LoadingView();
         final stores = (snap.data![0] as List<Store>?) ?? [];
         final pockets = (snap.data![1] as List<Pocket>?) ?? [];
@@ -475,6 +492,25 @@ class _BranchSupplyTab extends StatefulWidget {
 }
 
 class _BranchSupplyTabState extends State<_BranchSupplyTab> {
+  // إصلاح تدقيق الويب: future مخزن + حالة خطأ مرئية
+  Future<List<dynamic>>? _load;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    final app = context.read<AppState>();
+    final me = app.me!;
+    _load = Future.wait([
+      app.repo.myStores(me.id),
+      app.repo.supplyRequests(),
+      app.repo.pockets(me.id),
+    ]);
+  }
+
   final TextEditingController _amountCtrl = TextEditingController();
   final TextEditingController _noteCtrl = TextEditingController();
   int? _selectedBranchId;
@@ -494,12 +530,11 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
     final me = app.me!;
 
     return FutureBuilder<List<dynamic>>(
-      future: Future.wait([
-        app.repo.myStores(me.id),
-        app.repo.supplyRequests(),
-        app.repo.pockets(me.id),
-      ]),
+      future: _load,
       builder: (context, snap) {
+        if (snap.hasError) {
+          return ErrorRetryCard(error: '${snap.error}', onRetry: () => setState(_reload));
+        }
         if (!snap.hasData) return const LoadingView();
         final stores = snap.data![0] as List<Store>;
         final reqs = snap.data![1] as List<SupplyRequest>;
@@ -787,6 +822,25 @@ class _PayoutsTab extends StatefulWidget {
 }
 
 class _PayoutsTabState extends State<_PayoutsTab> {
+  // إصلاح تدقيق الويب: future مخزن + حالة خطأ مرئية
+  Future<List<dynamic>>? _load;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    final app = context.read<AppState>();
+    final me = app.me!;
+    _load = Future.wait([
+      app.repo.myStores(me.id),
+      app.repo.storePayoutRequests(merchantUserId: me.id),
+      app.repo.pockets(me.id),
+    ]);
+  }
+
   final TextEditingController _bankCtrl = TextEditingController(text: 'بنك الكريمي للتمويل الأصغر الإسلامي');
   final TextEditingController _ibanCtrl = TextEditingController(text: 'YE05KURM0000000012345678');
   final TextEditingController _amountCtrl = TextEditingController();
@@ -806,12 +860,11 @@ class _PayoutsTabState extends State<_PayoutsTab> {
     final me = app.me!;
 
     return FutureBuilder<List<dynamic>>(
-      future: Future.wait([
-        app.repo.myStores(me.id),
-        app.repo.storePayoutRequests(merchantUserId: me.id),
-        app.repo.pockets(me.id),
-      ]),
+      future: _load,
       builder: (context, snap) {
+        if (snap.hasError) {
+          return ErrorRetryCard(error: '${snap.error}', onRetry: () => setState(_reload));
+        }
         if (!snap.hasData) return const LoadingView();
         final stores = snap.data![0] as List<Store>;
         final payouts = snap.data![1] as List<StorePayoutRequest>;

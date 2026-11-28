@@ -19,11 +19,22 @@ class MerchantPromotionsOffersView extends StatefulWidget {
 
 class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersView> {
   int? _activeStoreId;
+  // إصلاح تدقيق الويب: future مخزن + حالة خطأ مرئية
+  Future<List<dynamic>>? _load;
 
   @override
   void initState() {
     super.initState();
     _activeStoreId = widget.storeId;
+    _reload();
+  }
+
+  void _reload() {
+    final app = context.read<AppState>();
+    _load = Future.wait([
+      app.repo.myStores(app.me!.id),
+      app.repo.allActiveOffers(),
+    ]);
   }
 
   void _showAddOfferModal(BuildContext context, List<Store> stores, List<Product> products) {
@@ -266,11 +277,11 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
         },
       ),
       body: FutureBuilder<List<dynamic>>(
-        future: Future.wait([
-          app.repo.myStores(me.id),
-          app.repo.allActiveOffers(),
-        ]),
+        future: _load,
         builder: (context, snap) {
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر جلب العروض الترويجية', error: '${snap.error}', onRetry: () => setState(_reload));
+          }
           if (!snap.hasData) {
             return const LoadingView(label: 'جارٍ جلب العروض الترويجية…');
           }
