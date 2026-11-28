@@ -38,6 +38,28 @@ class JoinFlowModal extends StatelessWidget {
 }
 
 // ============================================================
+// قاعدة منطقية موحدة للدخول الموجه حسب الدور (إصلاح منطقي 100%):
+// - ورقة «دخول الفريق» توجّه موظفي المنشآت (تاجر / نقطة بيع) فقط.
+// - ورقة «دخول مزودي الخدمات» تقبل حسابات التوصيل واللوجستيات فقط.
+// أي حساب بلا صلاحية مطابقة يُرفض برسالة واضحة — بلا توجيه خاطئ صامت.
+// ============================================================
+class _RoleGate {
+  _RoleGate._();
+
+  /// نتيجة فحص البوابات بعد نجاح تسجيل الدخول
+  static bool routeTo(BuildContext context, AppState app,
+      {required List<String> accepted, required String portal,
+      required String rejectMsg}) {
+    if (accepted.any(app.availablePortals.contains)) {
+      if (app.availablePortals.contains(portal)) app.setPortal(portal);
+      return true;
+    }
+    toast(context, rejectMsg, error: true);
+    return false;
+  }
+}
+
+// ============================================================
 // ورقة دخول الفريق (كاشير / كابتن / مشرف)
 // ============================================================
 class TeamLoginModal extends StatefulWidget {
@@ -51,13 +73,22 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
   final phoneCtrl = TextEditingController();
   final passCtrl = TextEditingController();
   bool busy = false;
+  bool showPass = false;
+
+  @override
+  void dispose() {
+    phoneCtrl.dispose();
+    passCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(
         top: 20,
@@ -75,25 +106,25 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: A2Z.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                  border: Border.all(color: A2Z.primary.withValues(alpha: 0.30)),
                 ),
                 alignment: Alignment.center,
-                child: const Icon(Icons.badge_rounded, color: Color(0xFF2563EB), size: 22),
+                child: Icon(Icons.badge_rounded, color: cs.primary, size: 22),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'دخول أعضاء الفريق',
-                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0A1F44)),
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
                     ),
                     Text(
-                      'كاشير نقاط البيع POS • كابتن التوصيل • مشرفي المتاجر',
-                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3),
+                      'كاشير • كابتن • مشرف متاجر',
+                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
                     ),
                   ],
                 ),
@@ -108,28 +139,31 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: 'رقم هاتف الموظف أو اسم المستخدم',
-              prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFF1976D2)),
+              prefixIcon: Icon(Icons.badge_outlined, color: cs.primary),
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: passCtrl,
-            obscureText: true,
+            obscureText: !showPass,
             decoration: InputDecoration(
               labelText: 'كلمة المرور',
-              prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF1976D2)),
+              prefixIcon: Icon(Icons.lock_outline, color: cs.primary),
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              suffixIcon: IconButton(
+                icon: Icon(showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                onPressed: () => setState(() => showPass = !showPass),
+              ),
             ),
           ),
           const SizedBox(height: 18),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF0D47A1),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
@@ -142,8 +176,18 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                     if (!mounted) return;
                     setState(() => busy = false);
                     if (r.ok) {
-                      Navigator.pop(context);
-                      toast(context, 'مرحباً بعودتك! ${app.me?.name}');
+                      // بوابة الفريق: موظفو المنشآت فقط (تاجر / نقطة بيع)
+                      final routed = _RoleGate.routeTo(
+                        context,
+                        app,
+                        accepted: const ['merchant', 'pos'],
+                        portal: 'merchant',
+                        rejectMsg: 'هذا الحساب لا يملك بوابة عمل (تاجر/نقطة بيع) — إن كنت كابتن توصيل استخدم «دخول مزودي الخدمات»',
+                      );
+                      if (routed) {
+                        if (context.mounted) Navigator.pop(context);
+                        toast(context, 'مرحباً بعودتك! ${app.me?.name}');
+                      }
                     } else {
                       toast(context, r.message, error: true);
                     }
@@ -161,7 +205,7 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
 // ============================================================
 // ورقة دخول مزودي الخدمات — فريق التوصيل واللوجستيات الخاص بالمنصة
 // (REQ العميل 28/11: مربع مستقل بجوار بطاقات الشاشة الثالثة)
-// تسجل الدخول وتوجه مباشرة إلى بوابة الكابتن إن توفرت
+// منطق محكم: تُقبل حسابات التوصيل فقط وتوجّه مباشرة إلى بوابة الكابتن
 // ============================================================
 class ServiceProvidersLoginModal extends StatefulWidget {
   const ServiceProvidersLoginModal({super.key});
@@ -174,6 +218,7 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
   final phoneCtrl = TextEditingController();
   final passCtrl = TextEditingController();
   bool busy = false;
+  bool showPass = false;
 
   @override
   void dispose() {
@@ -184,10 +229,11 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(
         top: 20,
@@ -205,25 +251,25 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
+                  color: A2Z.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                  border: Border.all(color: A2Z.primary.withValues(alpha: 0.30)),
                 ),
                 alignment: Alignment.center,
-                child: const Icon(Icons.local_shipping_rounded, color: Color(0xFF059669), size: 22),
+                child: Icon(Icons.local_shipping_rounded, color: cs.primary, size: 22),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'دخول مزودي الخدمات',
-                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0A1F44)),
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
                     ),
                     Text(
-                      'فريق التوصيل واللوجستيات الخاص بالمنصة — كباتن التوصيل وفرق الشحن',
-                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3),
+                      'كباتن التوصيل وفرق الشحن',
+                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
                     ),
                   ],
                 ),
@@ -238,28 +284,31 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: 'رقم هاتف مزود الخدمة',
-              prefixIcon: const Icon(Icons.local_shipping_outlined, color: Color(0xFF059669)),
+              prefixIcon: Icon(Icons.local_shipping_outlined, color: cs.primary),
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: passCtrl,
-            obscureText: true,
+            obscureText: !showPass,
             decoration: InputDecoration(
               labelText: 'كلمة المرور',
-              prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF059669)),
+              prefixIcon: Icon(Icons.lock_outline, color: cs.primary),
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              suffixIcon: IconButton(
+                icon: Icon(showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                onPressed: () => setState(() => showPass = !showPass),
+              ),
             ),
           ),
           const SizedBox(height: 18),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF059669),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
@@ -272,12 +321,18 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
                     if (!mounted) return;
                     setState(() => busy = false);
                     if (r.ok) {
-                      Navigator.pop(context);
-                      // التوجيه المباشر لبوابة الكابتن إن توفرت — وإلا تبقى لوحة دوره
-                      if (app.availablePortals.contains('driver')) {
-                        app.setPortal('driver');
+                      // بوابة مزودي الخدمات: حسابات التوصيل واللوجستيات فقط
+                      final routed = _RoleGate.routeTo(
+                        context,
+                        app,
+                        accepted: const ['driver'],
+                        portal: 'driver',
+                        rejectMsg: 'هذا الحساب ليس مزود خدمة — إن كنت موظف متجر استخدم «دخول الفريق»',
+                      );
+                      if (routed) {
+                        if (context.mounted) Navigator.pop(context);
+                        toast(context, 'أهلاً بك في بوابة مزودي الخدمات');
                       }
-                      toast(context, 'أهلاً بك في بوابة مزودي الخدمات');
                     } else {
                       toast(context, r.message, error: true);
                     }

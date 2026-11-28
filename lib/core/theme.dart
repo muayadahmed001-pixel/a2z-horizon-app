@@ -80,6 +80,20 @@ class A2Z {
   static const double rLg = 16;
   static const double rXl = 24;
 
+  // ---------- مساعدات وعية بالوضع الليلي ----------
+  // استخدمها في كل الواجهات بدل الألوان الثابتة (أبيض/كحلي) حتى يعمل
+  // الوضع الليلي بتباين صحيح في كل الشاشات.
+  static Color surfaceOf(BuildContext c) => Theme.of(c).colorScheme.surface;
+  static Color inkOf(BuildContext c) => Theme.of(c).colorScheme.onSurface;
+  static Color inkSoftOf(BuildContext c) => Theme.of(c).colorScheme.onSurfaceVariant;
+  static Color ink3Of(BuildContext c) =>
+      Theme.of(c).colorScheme.onSurfaceVariant.withValues(alpha: 0.80);
+  static Color lineOf(BuildContext c) => Theme.of(c).colorScheme.outline;
+  static Color softBgOf(BuildContext c) => Theme.of(c)
+      .colorScheme
+      .surfaceContainerHighest
+      .withValues(alpha: 0.55);
+
   static ThemeData theme() {
     const ColorScheme cs = ColorScheme(
       brightness: Brightness.light,
@@ -268,9 +282,9 @@ class A2Z {
       errorContainer: Color(0xFF4A1A18),
       onErrorContainer: Color(0xFFFDECEA),
       surface: nightCard,
-      onSurface: Color(0xFFEAF1FB),
+      onSurface: Color(0xFFF2F7FF),
       surfaceContainerHighest: nightCard2,
-      onSurfaceVariant: Color(0xFFB9C7DC),
+      onSurfaceVariant: Color(0xFFC9D7EC),
       outline: nightBorder,
       outlineVariant: nightBorder,
       shadow: Color(0x40000000),
@@ -323,14 +337,14 @@ class A2Z {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFF64B5F6), width: 2),
         ),
-        labelStyle: const TextStyle(color: Color(0xFF8FA3C0), fontSize: 13.5),
-        hintStyle: const TextStyle(color: Color(0xFF6E82A0), fontSize: 13.5),
+        labelStyle: const TextStyle(color: Color(0xFF9FB3D1), fontSize: 13.5),
+        hintStyle: const TextStyle(color: Color(0xFF7C92B4), fontSize: 13.5),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: nightCard2,
         side: const BorderSide(color: nightBorder),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        labelStyle: const TextStyle(fontSize: 12.5, color: Color(0xFFB9C7DC)),
+        labelStyle: const TextStyle(fontSize: 12.5, color: Color(0xFFD5E2F5)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: const Color(0xFF0D2744),
@@ -374,7 +388,7 @@ class A2Z {
           minimumSize: const Size(0, 50),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           side: const BorderSide(color: nightBorder),
-          foregroundColor: const Color(0xFFB9C7DC),
+          foregroundColor: const Color(0xFFD5E2F5),
           textStyle:
               const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
         ),
@@ -395,8 +409,10 @@ class A2Z {
       ),
       dividerTheme: const DividerThemeData(color: nightBorder, thickness: 1),
       listTileTheme: const ListTileThemeData(
-        iconColor: Color(0xFFB9C7DC),
+        iconColor: Color(0xFFC9D7EC),
         contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        titleTextStyle: TextStyle(color: Color(0xFFF2F7FF), fontSize: 14, fontWeight: FontWeight.w700),
+        subtitleTextStyle: TextStyle(color: Color(0xFFAFC2DE), fontSize: 12),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: nightCard,

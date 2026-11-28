@@ -38,9 +38,9 @@ class _AgentPortalState extends State<AgentPortal> with SingleTickerProviderStat
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F7F5),
+      backgroundColor: A2Z.royalSoft,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF065F46),
+        backgroundColor: A2Z.gradC,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Column(
@@ -106,7 +106,7 @@ class _RequestsTab extends StatelessWidget {
         future: app.fetchAgentRequests(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFF059669)));
+            return const Center(child: CircularProgressIndicator(color: A2Z.primary));
           }
           if (snap.hasError) {
             return ListView(
@@ -133,19 +133,19 @@ class _RequestsTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
+                  color: A2Z.royalSoft,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                  border: Border.all(color: A2Z.primaryContainer),
                 ),
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.verified_user_rounded, color: Color(0xFF059669), size: 20),
+                    Icon(Icons.verified_user_rounded, color: A2Z.primary, size: 20),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'الاعتماد ينفذ قيداً مزدوجاً حقيقياً فوراً: التغذية خصم من جليبتك وإضافة لجيب المستخدم، والاسترداد العكس مع صرفك النقدي. لا يمكن التغذية لحسابك الشخصي مطلقاً.',
-                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF065F46), height: 1.6, fontWeight: FontWeight.w600),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.gradC, height: 1.6, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -170,7 +170,7 @@ class _WalletCard extends StatelessWidget {
       future: app.fetchAgentWallet(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const LinearProgressIndicator(minHeight: 3, color: Color(0xFF059669));
+          return const LinearProgressIndicator(minHeight: 3, color: A2Z.primary);
         }
         if (snap.hasError || !snap.hasData) {
           return const _ErrorCard(message: 'تعذر جلب محفظة الوكيل — تحقق من الاتصال');
@@ -185,11 +185,11 @@ class _WalletCard extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
-              colors: [Color(0xFF065F46), Color(0xFF047857), Color(0xFF059669)],
+              colors: [A2Z.gradC, A2Z.gradB, A2Z.primary],
             ),
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
-              BoxShadow(color: const Color(0xFF059669).withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 6)),
+              BoxShadow(color: A2Z.primary.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 6)),
             ],
           ),
           child: Column(
@@ -216,7 +216,7 @@ class _WalletCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: active ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2),
+                      color: active ? A2Z.primaryContainer : const Color(0xFFFEE2E2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -224,7 +224,7 @@ class _WalletCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
-                        color: active ? const Color(0xFF065F46) : const Color(0xFF991B1B),
+                        color: active ? A2Z.gradC : const Color(0xFF991B1B),
                       ),
                     ),
                   ),
@@ -354,7 +354,7 @@ class _RequestCardState extends State<_RequestCard> {
       case 'PENDING':
         return const Color(0xFFB45309);
       case 'APPROVED':
-        return const Color(0xFF047857);
+        return A2Z.gradB;
       case 'REJECTED':
         return const Color(0xFFB91C1C);
       case 'CANCELLED':
@@ -424,9 +424,9 @@ class _RequestCardState extends State<_RequestCard> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3))],
       ),
       child: Column(
@@ -438,12 +438,12 @@ class _RequestCardState extends State<_RequestCard> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isFund ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                  color: isFund ? A2Z.primaryContainer : const Color(0xFFFEF3C7),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   isFund ? Icons.south_west_rounded : Icons.north_east_rounded,
-                  color: isFund ? const Color(0xFF059669) : const Color(0xFFB45309),
+                  color: isFund ? A2Z.primary : const Color(0xFFB45309),
                   size: 20,
                 ),
               ),
@@ -458,7 +458,7 @@ class _RequestCardState extends State<_RequestCard> {
                     ),
                     Text(
                       '${r['requestNumber'] ?? ''} • ${customer['phone'] ?? ''}',
-                      style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3),
+                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
                     ),
                   ],
                 ),
@@ -472,7 +472,7 @@ class _RequestCardState extends State<_RequestCard> {
                       fontFamily: 'A2Z',
                       fontWeight: FontWeight.w900,
                       fontSize: 15,
-                      color: isFund ? const Color(0xFF059669) : const Color(0xFFB45309),
+                      color: isFund ? A2Z.primary : const Color(0xFFB45309),
                     ),
                   ),
                   Container(
@@ -493,11 +493,11 @@ class _RequestCardState extends State<_RequestCard> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(_methodIcon('${r['method']}'), size: 14, color: A2Z.ink3),
+              Icon(_methodIcon('${r['method']}'), size: 14, color: A2Z.ink3Of(context)),
               const SizedBox(width: 4),
               Text(
                 'طريقة التسليم: ${_methodLabel('${r['method']}')}',
-                style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3, fontWeight: FontWeight.w700),
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
               ),
               const Spacer(),
               if ((r['customerNote'] ?? '').toString().isNotEmpty)
@@ -506,7 +506,7 @@ class _RequestCardState extends State<_RequestCard> {
                     '${r['customerNote']}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3, fontStyle: FontStyle.italic),
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context), fontStyle: FontStyle.italic),
                   ),
                 ),
             ],
@@ -515,7 +515,7 @@ class _RequestCardState extends State<_RequestCard> {
             const SizedBox(height: 6),
             Text(
               'قيد: ${r['entryNumber']}',
-              style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: Color(0xFF047857), fontWeight: FontWeight.w900),
+              style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.gradB, fontWeight: FontWeight.w900),
             ),
           ],
           if (status == 'PENDING') ...[
@@ -540,7 +540,7 @@ class _RequestCardState extends State<_RequestCard> {
                   child: FilledButton.icon(
                     onPressed: _busy ? null : () => _decide(true),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF059669),
+                      backgroundColor: A2Z.primary,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -644,18 +644,18 @@ class _ModeToggle extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF047857) : Colors.white,
+          color: active ? A2Z.gradB : A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: active ? const Color(0xFF047857) : const Color(0xFFE2E8F0)),
+          border: Border.all(color: active ? A2Z.gradB : A2Z.lineOf(context)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 17, color: active ? Colors.white : A2Z.ink3),
+            Icon(icon, size: 17, color: active ? Colors.white : A2Z.ink3Of(context)),
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: active ? Colors.white : A2Z.ink3),
+              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: active ? Colors.white : A2Z.ink3Of(context)),
             ),
           ],
         ),
@@ -720,9 +720,9 @@ class _DirectOpCardState extends State<_DirectOpCard> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -733,12 +733,12 @@ class _DirectOpCardState extends State<_DirectOpCard> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: isFund ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                  color: isFund ? A2Z.primaryContainer : const Color(0xFFFEF3C7),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   isFund ? Icons.south_west_rounded : Icons.north_east_rounded,
-                  color: isFund ? const Color(0xFF059669) : const Color(0xFFB45309),
+                  color: isFund ? A2Z.primary : const Color(0xFFB45309),
                   size: 19,
                 ),
               ),
@@ -756,7 +756,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
             isFund
                 ? 'تأكد أن العميل سلمك المبلغ نقدياً أو بنكياً أو عبر محفظته الإلكترونية قبل التنفيذ'
                 : 'سلم العميل المبلغ نقداً بيد اليد ثم نفّذ — يخصم من جيبه ويرتفع لجليبتك',
-            style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3, height: 1.5),
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context), height: 1.5),
           ),
           const SizedBox(height: 14),
           TextField(
@@ -765,9 +765,9 @@ class _DirectOpCardState extends State<_DirectOpCard> {
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: 'رقم هاتف العميل',
-              prefixIcon: const Icon(Icons.phone_rounded, color: Color(0xFF059669), size: 20),
+              prefixIcon: const Icon(Icons.phone_rounded, color: A2Z.primary, size: 20),
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
             ),
           ),
@@ -776,9 +776,9 @@ class _DirectOpCardState extends State<_DirectOpCard> {
             value: _currency,
             decoration: InputDecoration(
               labelText: 'العملة',
-              prefixIcon: const Icon(Icons.currency_exchange_rounded, color: Color(0xFF059669), size: 20),
+              prefixIcon: const Icon(Icons.currency_exchange_rounded, color: A2Z.primary, size: 20),
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
             ),
             items: ['YER', 'SAR', 'USD', 'AED', 'EGP']
@@ -793,9 +793,9 @@ class _DirectOpCardState extends State<_DirectOpCard> {
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: 'المبلغ',
-              prefixIcon: const Icon(Icons.payments_rounded, color: Color(0xFF059669), size: 20),
+              prefixIcon: const Icon(Icons.payments_rounded, color: A2Z.primary, size: 20),
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
             ),
           ),
@@ -806,7 +806,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
             decoration: InputDecoration(
               labelText: 'ملاحظة (اختياري)',
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
             ),
           ),
@@ -816,7 +816,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
             child: FilledButton.icon(
               onPressed: _busy ? null : _submit,
               style: FilledButton.styleFrom(
-                backgroundColor: isFund ? const Color(0xFF059669) : const Color(0xFFB45309),
+                backgroundColor: isFund ? A2Z.primary : const Color(0xFFB45309),
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
               ),
@@ -860,7 +860,7 @@ class _SettlementsTab extends StatelessWidget {
             future: app.fetchAgentSettlements(),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
-                return const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(color: Color(0xFF059669))));
+                return const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(color: A2Z.primary)));
               }
               final list = snap.data ?? [];
               if (list.isEmpty) return const _EmptyCard(message: 'لا تسويات بعد — سجّل أول تسوية مع الإدارة');
@@ -872,13 +872,13 @@ class _SettlementsTab extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Row(
                       children: [
-                        Icon(dir ? Icons.upload_rounded : Icons.download_rounded, color: dir ? const Color(0xFF059669) : const Color(0xFFB45309), size: 20),
+                        Icon(dir ? Icons.upload_rounded : Icons.download_rounded, color: dir ? A2Z.primary : const Color(0xFFB45309), size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -890,7 +890,7 @@ class _SettlementsTab extends StatelessWidget {
                               ),
                               Text(
                                 '${s['createdAt'] ?? ''.toString().split('T').first} ${s['entryNumber'] != null ? '• قيد ${s['entryNumber']}' : ''}',
-                                style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3),
+                                style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context)),
                               ),
                             ],
                           ),
@@ -909,7 +909,7 @@ class _SettlementsTab extends StatelessWidget {
                                 fontWeight: FontWeight.w900,
                                 color: status == 'PENDING'
                                     ? const Color(0xFFB45309)
-                                    : (status == 'APPROVED' ? const Color(0xFF047857) : const Color(0xFFB91C1C)),
+                                    : (status == 'APPROVED' ? A2Z.gradB : const Color(0xFFB91C1C)),
                               ),
                             ),
                           ],
@@ -969,16 +969,16 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.sync_alt_rounded, color: Color(0xFF059669), size: 20),
+              Icon(Icons.sync_alt_rounded, color: A2Z.primary, size: 20),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -991,7 +991,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
           const SizedBox(height: 4),
           const Text(
             'IN: سلّمت الإدارة نقوداً محصّلة → ترتفع جليبتك • OUT: طلبت صرف سيولة لك → تنخفض الجليبة بعد صرفها',
-            style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3, height: 1.5),
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.5),
           ),
           const SizedBox(height: 12),
           Row(
@@ -1022,7 +1022,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
                   decoration: InputDecoration(
                     labelText: 'العملة',
                     filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
+                    fillColor: A2Z.softBgOf(context),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
                   ),
                   items: ['YER', 'SAR', 'USD', 'AED', 'EGP']
@@ -1041,7 +1041,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
                   decoration: InputDecoration(
                     labelText: 'المبلغ',
                     filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
+                    fillColor: A2Z.softBgOf(context),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
                   ),
                 ),
@@ -1055,7 +1055,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
             decoration: InputDecoration(
               labelText: 'ملاحظة للإدارة (اختياري)',
               filled: true,
-              fillColor: const Color(0xFFF8FAFC),
+              fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
             ),
           ),
@@ -1065,7 +1065,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
             child: FilledButton.icon(
               onPressed: _busy ? null : _submit,
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF047857),
+                backgroundColor: A2Z.gradB,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
               ),
@@ -1094,9 +1094,9 @@ class _SettleDirChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF047857) : const Color(0xFFF8FAFC),
+          color: active ? A2Z.gradB : A2Z.softBgOf(context),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? const Color(0xFF047857) : const Color(0xFFE2E8F0)),
+          border: Border.all(color: active ? A2Z.gradB : A2Z.lineOf(context)),
         ),
         child: Text(
           label,
@@ -1105,7 +1105,7 @@ class _SettleDirChip extends StatelessWidget {
             fontFamily: 'A2Z',
             fontSize: 11.5,
             fontWeight: FontWeight.w900,
-            color: active ? Colors.white : A2Z.ink3,
+            color: active ? Colors.white : A2Z.ink3Of(context),
           ),
         ),
       ),
@@ -1126,7 +1126,7 @@ class _HistoryTab extends StatelessWidget {
         future: app.fetchAgentHistory(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFF059669)));
+            return const Center(child: CircularProgressIndicator(color: A2Z.primary));
           }
           final list = snap.data ?? [];
           if (list.isEmpty) {
@@ -1147,14 +1147,14 @@ class _HistoryTab extends StatelessWidget {
                       : isSettleOut
                           ? Icons.download_rounded
                           : Icons.north_east_rounded;
-              final color = isFund || isSettleIn ? const Color(0xFF059669) : const Color(0xFFB45309);
+              final color = isFund || isSettleIn ? A2Z.primary : const Color(0xFFB45309);
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Row(
                   children: [
@@ -1169,7 +1169,7 @@ class _HistoryTab extends StatelessWidget {
                             '${e['entryNumber'] ?? ''} • ${e['description'] ?? ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3),
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context)),
                           ),
                         ],
                       ),
@@ -1214,9 +1214,9 @@ class _FilterChips extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
                   decoration: BoxDecoration(
-                    color: active == it.$1 ? const Color(0xFF059669) : Colors.white,
+                    color: active == it.$1 ? A2Z.primary : A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: active == it.$1 ? const Color(0xFF059669) : const Color(0xFFE2E8F0)),
+                    border: Border.all(color: active == it.$1 ? A2Z.primary : A2Z.lineOf(context)),
                   ),
                   child: Text(
                     it.$2,
@@ -1224,7 +1224,7 @@ class _FilterChips extends StatelessWidget {
                       fontFamily: 'A2Z',
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
-                      color: active == it.$1 ? Colors.white : A2Z.ink3,
+                      color: active == it.$1 ? Colors.white : A2Z.ink3Of(context),
                     ),
                   ),
                 ),
@@ -1244,9 +1244,9 @@ class _EmptyCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 12),
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         children: [
@@ -1255,7 +1255,7 @@ class _EmptyCard extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.ink3, height: 1.6, fontWeight: FontWeight.w700),
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.ink3Of(context), height: 1.6, fontWeight: FontWeight.w700),
           ),
         ],
       ),

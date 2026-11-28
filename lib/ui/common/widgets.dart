@@ -471,6 +471,7 @@ class A2ZPortals {
     'merchant': {'title': 'لوحة التاجر', 'short': 'التاجر', 'icon': Icons.storefront_rounded, 'sub': 'الطلبات، المنتجات، الموردين'},
     'pos': {'title': 'نقطة البيع', 'short': 'نقطة البيع', 'icon': Icons.point_of_sale_rounded, 'sub': 'المبيعات السريعة والباركود'},
     'driver': {'title': 'بوابة الكابتن', 'short': 'الكابتن', 'icon': Icons.two_wheeler_rounded, 'sub': 'توصيل الطلبات وتأكيد التسليم'},
+    'agent': {'title': 'بوابة الوكيل', 'short': 'الوكيل', 'icon': Icons.local_atm_rounded, 'sub': 'التغذية والاسترداد والتسويات'},
     'admin': {'title': 'لوحة الإدارة', 'short': 'الإدارة', 'icon': Icons.admin_panel_settings_rounded, 'sub': 'المطابقة والرقابة والامتثال'},
   };
 }
@@ -499,11 +500,11 @@ class PortalSwitchPill extends StatelessWidget {
                       width: 34,
                       height: 34,
                       decoration: const BoxDecoration(
-                        gradient: A2Z.goldGradient,
+                        gradient: A2Z.brandGradient,
                         borderRadius: BorderRadius.all(Radius.circular(10)),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(Icons.swap_horiz_rounded, size: 19, color: A2Z.navyDark),
+                      child: const Icon(Icons.swap_horiz_rounded, size: 19, color: Colors.white),
                     ),
                     const SizedBox(width: 10),
                     const Expanded(
@@ -590,12 +591,14 @@ class PortalSwitchPill extends StatelessWidget {
         height: 38,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          gradient: A2Z.goldGradient,
+          // توحيد الهوية: زر تبديل البوابات بألوان العلامة الرسمية (أزرق ملكي)
+          // بدل الذهبي المشتت — يتطابق مع باقي التطبيق في الوضعين الفاتح والليلي.
+          gradient: A2Z.brandGradient,
           borderRadius: BorderRadius.circular(A2Z.rMd),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
           boxShadow: [
             BoxShadow(
-              color: A2Z.gold.withValues(alpha: 0.35),
+              color: A2Z.primary.withValues(alpha: 0.35),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -605,7 +608,7 @@ class PortalSwitchPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.swap_horiz_rounded, size: 17, color: A2Z.navyDark),
+            const Icon(Icons.swap_horiz_rounded, size: 17, color: Colors.white),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -613,7 +616,7 @@ class PortalSwitchPill extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: A2Z.navyDark,
+                  color: Colors.white,
                   fontWeight: FontWeight.w900,
                   fontSize: 11,
                 ),

@@ -62,7 +62,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                     child: _ActionCard(
                       icon: Icons.storefront_rounded,
                       title: 'انضم بنشاطك',
-                      sub: 'سجّل متجرك أو منشأتك وافتح نشاطك فوراً',
+                      sub: 'سجّل متجرك وافتح نشاطك فوراً',
                       badge: 'خطوتان',
                       iconColor: const Color(0xFFD97706),
                       bgColor: const Color(0xFFFFFBEB),
@@ -75,7 +75,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                     child: _ActionCard(
                       icon: Icons.badge_rounded,
                       title: 'دخول الفريق',
-                      sub: 'مالك • كاشير • كابتن • محاسب',
+                      sub: 'كاشير • كابتن • مشرف',
                       badge: 'طاقم العمل',
                       iconColor: const Color(0xFF2563EB),
                       bgColor: const Color(0xFFEFF6FF),
@@ -97,15 +97,15 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDF4),
+                    color: A2Z.ok.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                    border: Border.all(color: A2Z.ok.withValues(alpha: 0.35)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 28),
+                      const Icon(Icons.verified_rounded, color: A2Z.ok, size: 28),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -115,15 +115,15 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                                 fontFamily: 'A2Z',
                                 fontSize: 13,
                                 fontWeight: FontWeight.w900,
-                                color: Color(0xFF15803D),
+                                color: A2Z.inkOf(context),
                               ),
                             ),
                             Text(
-                              'المحفظة • المبيعات • التقارير • الفروع • الفريق',
+                              'المحفظة • المبيعات • التقارير',
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontSize: 11,
-                                color: Color(0xFF166534),
+                                color: A2Z.inkSoftOf(context),
                               ),
                             ),
                           ],
@@ -140,7 +140,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                           }
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: A2Z.ok,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -189,7 +189,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               _buildSectionHeader(
                 icon: Icons.receipt_long_rounded,
                 title: 'العمليات وسجل الحركات',
-                sub: 'دفتر أستاذ فوري ومطابق للقاعدة الذهبية',
+                sub: 'سجل كل حركاتك المالية',
               ),
               _buildFilterChips(),
               const SizedBox(height: 10),
@@ -198,26 +198,26 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
 
               const SizedBox(height: 16),
 
-              // شريط الرقابة والنزاهة المؤسسية
+              // شريط الثقة المؤسسي — نص مختصر واضح للعميل
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.shield_outlined, color: Color(0xFF2563EB), size: 22),
-                    SizedBox(width: 10),
+                    Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'توثيق المنشآت في A2Z يتم بالسجل التجاري ومراجعة الإدارة — كل عملية تجارية موثقة بنظام قيد مزدوج حقيقي، ولا إقراض ولا فوائد في أي مرحلة.',
+                        'جميع العمليات موثقة بنظام قيد مزدوج — بدون فوائد أو إقراض.',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontSize: 11,
-                          color: Color(0xFF64748B),
+                          fontSize: 11.5,
+                          color: A2Z.inkSoftOf(context),
                           height: 1.55,
                           fontWeight: FontWeight.w600,
                         ),
@@ -247,11 +247,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(12),
             ),
             alignment: Alignment.center,
-            child: Icon(icon, color: const Color(0xFF2563EB), size: 20),
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -260,19 +260,19 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'A2Z',
                     fontWeight: FontWeight.w900,
                     fontSize: 14.5,
-                    color: Color(0xFF0A1F44),
+                    color: A2Z.inkOf(context),
                   ),
                 ),
                 Text(
                   sub,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 11,
-                    color: Color(0xFF64748B),
+                    color: A2Z.ink3Of(context),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -311,9 +311,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -323,11 +323,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               Expanded(
                 child: Text(
                   req.bizName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'A2Z',
                     fontWeight: FontWeight.w900,
                     fontSize: 14,
-                    color: Color(0xFF0A1F44),
+                    color: A2Z.inkOf(context),
                   ),
                 ),
               ),
@@ -360,10 +360,10 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
           const SizedBox(height: 6),
           Text(
             '${req.activityType} • ${req.city} • هاتف: ${req.phone}',
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 11.5,
-              color: Color(0xFF64748B),
+              color: A2Z.ink3Of(context),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -372,16 +372,16 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: A2Z.lineOf(context)),
               ),
               child: Text(
                 'ملاحظة الإدارة: ${req.reviewNote}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'A2Z',
                   fontSize: 11,
-                  color: Color(0xFF334155),
+                  color: A2Z.inkSoftOf(context),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -397,7 +397,13 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               ),
               onPressed: () {
                 final app = context.read<AppState>();
-                app.setPortal('merchant');
+                if (app.availablePortals.contains('merchant')) {
+                  app.setPortal('merchant');
+                } else if (app.availablePortals.contains('pos')) {
+                  app.setPortal('pos');
+                } else {
+                  toast(context, 'تُفتح بوابة النشاط بعد تفعيله من الإدارة — حدّث الصفحة لاحقاً', error: true);
+                }
               },
               icon: const Icon(Icons.storefront_rounded, size: 16),
               label: const Text('دخول لوحة التاجر الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
@@ -419,10 +425,10 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
           const SizedBox(height: 6),
           Text(
             Dates.ago(req.createdAt),
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 10,
-              color: Color(0xFF94A3B8),
+              color: A2Z.ink3Of(context),
             ),
             textAlign: TextAlign.left,
           ),
@@ -435,9 +441,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         children: [
@@ -445,29 +451,29 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(18),
             ),
             alignment: Alignment.center,
-            child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF2563EB), size: 30),
+            child: Icon(Icons.shopping_bag_outlined, color: Theme.of(context).colorScheme.primary, size: 30),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'لا توجد طلبات تسوق حالياً',
             style: TextStyle(
               fontFamily: 'A2Z',
               fontWeight: FontWeight.w900,
               fontSize: 14.5,
-              color: Color(0xFF0A1F44),
+              color: A2Z.inkOf(context),
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'تصفح المتاجر في تبويب السوق واشترِ بضمان محفظتك أو نقداً، وستظهر دورة التوصيل الحية هنا.',
+          Text(
+            'تصفح السوق واشترِ — ستظهر طلباتك هنا.',
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 11.5,
-              color: Color(0xFF64748B),
+              color: A2Z.ink3Of(context),
               height: 1.5,
             ),
             textAlign: TextAlign.center,
@@ -491,12 +497,12 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE4E7EC)),
+            border: Border.all(color: A2Z.lineOf(context)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
+                color: Colors.black.withValues(alpha: 0.06),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),
@@ -523,11 +529,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                             Expanded(
                               child: Text(
                                 '${o.code} • $storeName',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontWeight: FontWeight.w900,
                                   fontSize: 13.5,
-                                  color: Color(0xFF0A1F44),
+                                  color: A2Z.inkOf(context),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -543,10 +549,10 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                         const SizedBox(height: 4),
                         Text(
                           items.isEmpty ? 'تفاصيل الطلب' : items.map((i) => '${i.name} ×${i.qty}').join(' • '),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 11.5,
-                            color: Color(0xFF64748B),
+                            color: A2Z.ink3Of(context),
                             fontWeight: FontWeight.w500,
                           ),
                           maxLines: 1,
@@ -557,28 +563,28 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                           children: [
                             Text(
                               Money.fmt(o.total + o.deliveryFee, withSymbol: true),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13.5,
-                                color: Color(0xFF0A1F44),
+                                color: A2Z.inkOf(context),
                               ),
                               textDirection: TextDirection.ltr,
                             ),
                             const Spacer(),
-                            const Row(
+                            Row(
                               children: [
                                 Text(
                                   'تتبع المسار',
                                   style: TextStyle(
                                     fontFamily: 'A2Z',
                                     fontSize: 11,
-                                    color: Color(0xFF2563EB),
+                                    color: Theme.of(context).colorScheme.primary,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                SizedBox(width: 2),
-                                Icon(Icons.arrow_back_ios_new, size: 10, color: Color(0xFF2563EB)),
+                                const SizedBox(width: 2),
+                                Icon(Icons.arrow_back_ios_new, size: 10, color: Theme.of(context).colorScheme.primary),
                               ],
                             ),
                           ],
@@ -615,7 +621,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               avatar: Icon(
                 f.$3,
                 size: 14,
-                color: isSelected ? Colors.white : const Color(0xFF64748B),
+                color: isSelected ? Colors.white : A2Z.ink3Of(context),
               ),
               label: Text(
                 f.$2,
@@ -623,15 +629,15 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   fontFamily: 'A2Z',
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: isSelected ? Colors.white : const Color(0xFF475569),
+                  color: isSelected ? Colors.white : A2Z.inkSoftOf(context),
                 ),
               ),
               selected: isSelected,
               selectedColor: A2Z.primary,
-              backgroundColor: Colors.white,
+              backgroundColor: A2Z.surfaceOf(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: isSelected ? A2Z.primary : const Color(0xFFE2E8F0)),
+                side: BorderSide(color: isSelected ? A2Z.primary : A2Z.lineOf(context)),
               ),
               onSelected: (_) => setState(() => _activeFilter = f.$1),
             ),
@@ -685,9 +691,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: ListTile(
         onTap: () {
@@ -695,8 +701,8 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             context,
             entryCode: e.code,
             title: e.note.isNotEmpty ? e.note : 'حركة مالية موثقة',
-            amountMinor: 25000,
-            currency: 'YER',
+            amountMinor: e.amount,
+            currency: e.currency,
             opType: e.code,
             note: e.note,
             dateIso: e.createdAt,
@@ -715,19 +721,19 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
         ),
         title: Text(
           e.note.isNotEmpty ? e.note : e.code,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'A2Z',
             fontSize: 12.5,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF0A1F44),
+            color: A2Z.inkOf(context),
           ),
         ),
         subtitle: Text(
           '${e.code} • ${Dates.ago(e.createdAt)}',
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'A2Z',
             fontSize: 10.5,
-            color: Color(0xFF94A3B8),
+            color: A2Z.ink3Of(context),
           ),
         ),
         trailing: Row(
@@ -736,21 +742,21 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Text(
+              child: Text(
                 'عرض الإيصال',
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.arrow_back_ios_new, size: 11, color: Color(0xFFCBD5E1)),
+            Icon(Icons.arrow_back_ios_new, size: 11, color: A2Z.ink3Of(context)),
           ],
         ),
       ),
@@ -809,15 +815,15 @@ class _ServiceProvidersCard extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFA7F3D0)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.30)),
               ),
               alignment: Alignment.center,
-              child: const Icon(Icons.local_shipping_rounded, color: Color(0xFF059669), size: 24),
+              child: Icon(Icons.local_shipping_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -827,13 +833,13 @@ class _ServiceProvidersCard extends StatelessWidget {
                       fontFamily: 'A2Z',
                       fontWeight: FontWeight.w900,
                       fontSize: 14.5,
-                      color: Color(0xFF0A1F44),
+                      color: A2Z.inkOf(context),
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
-                    'فريق التوصيل واللوجستيات الخاص بالمنصة • بوابة الكابتن',
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3, height: 1.4),
+                    'فرق التوصيل والشحن — بوابة الكابتن',
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context), height: 1.4),
                   ),
                 ],
               ),
@@ -841,16 +847,16 @@ class _ServiceProvidersCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFFD1FAE5),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Text(
+              child: Text(
                 'لوجستيات',
-                style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary),
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF94A3B8)),
+            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: A2Z.ink3Of(context)),
           ],
         ),
       ),
@@ -887,12 +893,12 @@ class _ActionCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE4E7EC)),
+          border: Border.all(color: A2Z.lineOf(context)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
+              color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -918,14 +924,14 @@ class _ActionCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: bgColor,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     badge,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'A2Z',
-                      color: Color(0xFFB45309),
+                      color: iconColor,
                       fontSize: 9.5,
                       fontWeight: FontWeight.w900,
                     ),
@@ -936,20 +942,20 @@ class _ActionCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'A2Z',
                 fontWeight: FontWeight.w900,
                 fontSize: 14,
-                color: Color(0xFF0A1F44),
+                color: A2Z.inkOf(context),
               ),
             ),
             const SizedBox(height: 3),
             Text(
               sub,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 10.5,
-                color: Color(0xFF64748B),
+                color: A2Z.ink3Of(context),
                 height: 1.4,
                 fontWeight: FontWeight.w500,
               ),
