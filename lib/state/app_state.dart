@@ -262,14 +262,28 @@ class AppState extends ChangeNotifier {
     } else {
       final savedId = prefs.getInt(ApiConfig.sessionUserIdKey);
       if (savedId != null) {
-        try {
+        // إصلاح تدقيق الويب: على الإقلاع البارد قد تتسابق استعادة الجلسة مع
+        // تهيئة قاعدة البيانات (OPFS/sqlite wasm) فيفشل repo.user بصمت هنا
+        // (catch فارغ) ويظهر تسجيل الدخول رغم وجود جلسة صالحة — لذا نعيد
+        // المحاولة مرة واحدة بعد مهلة قصيرة قبل الاستسلام.
+        Future<void> tryRestore() async {
           final u = await repo.user(savedId);
           if (u.isActive) {
             me = u;
             _pendingAutoRoute = true;
             await refresh();
           }
-        } catch (_) {}
+        }
+        try {
+          await tryRestore();
+        } catch (_) {
+          try {
+            await Future.delayed(const Duration(milliseconds: 1800));
+            await tryRestore();
+          } catch (e) {
+            debugPrint('Session restore failed after retry: $e');
+          }
+        }
       }
     }
     seeding = false;
