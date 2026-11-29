@@ -86,24 +86,51 @@ jobs:
       # إصلاح تدقيق A7: تقسيم حسب المعمارية (split-per-abi) + تعمية كود Dart (obfuscate)
       # الـAPK السابق كان Fat APK بثلاث نسخ من المحرك (57.7 MB من أصل 68.3).
       # الآن: APK لكل معمارية (~25-30 MB لـarm64) + ملفات رموز لحل تتبعات الأعطال.
-      # إصلاح جذر "الحزمة غير صالحة": Flutter يضيف offset حسب المعمارية لملفات split
-      # (+1000 armv7 / +2000 arm64 / +3000 x86_64) بينما الملف الشامل يبقى بدون offset
-      # → versionCode منخفض = رفض تثبيت كترقية. نفرض build-number صريحاً متزايداً
-      # (10000 + رقم البناء في CI) لضمان ترقيم أعلى من كل الإصدارات المنشورة سابقاً ودائماً.
-      - name: Build release APKs (split per ABI + obfuscated)
+      - name: Build release APKs (split per ABI + obfuscated, versionCode-aligned)
         run: |
           BUILD_NUM=$((10000 + GITHUB_RUN_NUMBER))
-          echo "Using build-number: $BUILD_NUM"
+          echo "Using base build-number: $BUILD_NUM"
+          # Flutter يضيف إزاحة versionCode لحزم split: +1000 armv7 / +2000 arm64 /
+          # +4000 x86_64 (قياس فعلي من v16.1.1: 11056/12056/14056 مقابل 10056 للشاملة).
+          # هذا يخلق فخ «تراجع»: من يثبّت arm64 ثم يجرب الشاملة يُرفض لأن ترقيمها أقل.
+          # الحل: نعوّض الإزاحة في build-number لكل معمارية لتخرج الحزم الأربع
+          # جميعها بنفس versionCode النهائي تماماً — لا تراجع ممكن بين أي نوعين.
           flutter build apk --release \
-            --build-number=$BUILD_NUM \
+            --target-platform android-arm \
             --split-per-abi \
+            --build-number=$((BUILD_NUM - 1000)) \
+            --obfuscate \
+            --split-debug-info=build/symbols \
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+          flutter build apk --release \
+            --target-platform android-arm64 \
+            --split-per-abi \
+            --build-number=$((BUILD_NUM - 2000)) \
+            --obfuscate \
+            --split-debug-info=build/symbols \
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+          flutter build apk --release \
+            --target-platform android-x64 \
+            --split-per-abi \
+            --build-number=$((BUILD_NUM - 4000)) \
             --obfuscate \
             --split-debug-info=build/symbols \
             --dart-define=API_BASE_URL="$API_BASE_URL"
           ls -la build/app/outputs/flutter-apk/
+          # تحقق صارم: الحزم الأربع كلها يجب أن تحمل نفس versionCode تماماً.
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          FAIL=0
+          for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
+            CODE=$("$BT/aapt2" dump badging "build/app/outputs/flutter-apk/$APK" 2>/dev/null | head -1 | sed "s/.*versionCode='\([0-9]*\)'.*/\1/")
+            echo "$APK -> versionCode=$CODE"
+            [ "$CODE" = "$BUILD_NUM" ] || { echo "::error::$APK versionCode $CODE != expected $BUILD_NUM (ABI offset not compensated)"; FAIL=1; }
+          done
+          exit $FAIL
 
-      # إصلاح "الحزمة غير صالحة": APK شامل يعمل على جميع المعماريات
+      # إصلاح جذر "الحزمة غير صالحة": APK شامل يعمل على جميع المعماريات
       # يمنع خطأ تثبيت ملف معمارية خاطئة على الهاتف (x86_64 على جهاز ARM مثلاً).
+      # بنفس BUILD_NUM الأساسي — ومع معاوضة الإزاحات في خطوة الحزم المنقسمة
+      # تخرج الحزم الأربع كلها بنفس versionCode دون أي فخ تراجع.
       - name: Build universal release APK (all ABIs, obfuscated)
         run: |
           BUILD_NUM=$((10000 + GITHUB_RUN_NUMBER))
@@ -159,13 +186,19 @@ jobs:
           OUT=build/app/outputs/flutter-apk
           echo "Using build-tools: $BT"
           FAIL=0
+          # ملاحظة مهمة: apksigner verify يتخطى فحص v1 ويطبع false عندما minSdk>=24
+          # لأن أندرويد 7+ لا يتحقق عبر v1 أصلاً — هذا لا يعني غياب توقيع v1!
+          # (أثبتنا بنياً في v16.1.1: التوقيع كامل وصحيح والفحص قال false).
+          # لذلك: نؤكد وجود v1 بنيوياً (ملفات JAR) ونؤكد v2/v3 بالقيمة وليس بالسطر.
           for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
             echo "=== $APK ==="
             SIGS="$($BT/apksigner verify --verbose "$OUT/$APK")" || FAIL=1
             echo "$SIGS" | sed 's/^/  /'
-            echo "$SIGS" | grep -qi "v1 scheme" || { echo "::error::$APK: missing v1 scheme"; FAIL=1; }
-            echo "$SIGS" | grep -qi "v2 scheme" || { echo "::error::$APK: missing v2 scheme"; FAIL=1; }
-            echo "$SIGS" | grep -qi "v3 scheme" || { echo "::error::$APK: missing v3 scheme"; FAIL=1; }
+            unzip -l "$OUT/$APK" | grep -q "META-INF/MANIFEST.MF"        || { echo "::error::$APK: v1 MANIFEST.MF missing"; FAIL=1; }
+            unzip -l "$OUT/$APK" | grep -qE "META-INF/[^/]+\.SF"         || { echo "::error::$APK: v1 .SF missing"; FAIL=1; }
+            unzip -l "$OUT/$APK" | grep -qE "META-INF/[^/]+\.(RSA|DSA|EC)" || { echo "::error::$APK: v1 signature block missing"; FAIL=1; }
+            echo "$SIGS" | grep -q "v2 scheme (APK Signature Scheme v2): true" || { echo "::error::$APK: v2 not verified true"; FAIL=1; }
+            echo "$SIGS" | grep -q "v3 scheme (APK Signature Scheme v3): true" || { echo "::error::$APK: v3 not verified true"; FAIL=1; }
             "$BT/apksigner" verify --print-certs "$OUT/$APK" | head -2 | sed 's/^/  /'
           done
           {
