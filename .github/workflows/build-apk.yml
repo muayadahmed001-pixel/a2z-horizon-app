@@ -117,10 +117,12 @@ jobs:
             --split-debug-info=build/symbols \
             --dart-define=API_BASE_URL="$API_BASE_URL"
           ls -la build/app/outputs/flutter-apk/
-          # تحقق صارم: الحزم الأربع كلها يجب أن تحمل نفس versionCode تماماً.
+          # تحقق صارم: الحزم المنقسمة الثلاث تحمل نفس versionCode الأساسي تماماً
+          # (الشاملة تُبنى في الخطوة التالية بـ BUILD_NUM مباشرة وتفحص لاحقاً في
+          # خطوة التحقق مع الجميع).
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           FAIL=0
-          for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
+          for APK in app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
             CODE=$("$BT/aapt2" dump badging "build/app/outputs/flutter-apk/$APK" 2>/dev/null | head -1 | sed "s/.*versionCode='\([0-9]*\)'.*/\1/")
             echo "$APK -> versionCode=$CODE"
             [ "$CODE" = "$BUILD_NUM" ] || { echo "::error::$APK versionCode $CODE != expected $BUILD_NUM (ABI offset not compensated)"; FAIL=1; }
@@ -177,19 +179,26 @@ jobs:
           done
 
       # إثبات التوقيع في سجل البناء: يطبع مخططات التواقيع (v1/v2/v3) + شهادة التوقيع
-      # ويفشل البناء إذا غاب أي مخطط من الثلاثة في أي حزمة (ضمان صارم للتوافق الأقصى)
       # للتحقق من استمرارية نفس المفتاح عبر الإصدارات، ومن أن كل حزمة تحمل التواقيع الثلاثة
       # (أي اختلاف هنا يعني تعارض تواقيع عند الترقية على أجهزة المستخدمين).
-      - name: Verify APK signatures (verbose schemes + certs)
+      - name: Verify APK signatures + versionCode uniformity (all packages)
         run: |
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           OUT=build/app/outputs/flutter-apk
           echo "Using build-tools: $BT"
           FAIL=0
-          # ملاحظة مهمة: apksigner verify يتخطى فحص v1 ويطبع false عندما minSdk>=24
-          # لأن أندرويد 7+ لا يتحقق عبر v1 أصلاً — هذا لا يعني غياب توقيع v1!
-          # (أثبتنا بنياً في v16.1.1: التوقيع كامل وصحيح والفحص قال false).
-          # لذلك: نؤكد وجود v1 بنيوياً (ملفات JAR) ونؤكد v2/v3 بالقيمة وليس بالسطر.
+          # (أ) تأكيد المساواة الكاملة في versionCode بين الحزم الأربع
+          # (شاملة + منقسمة) — لا فخ تراجع ممكن بين أي نوعين.
+          BUILD_NUM=$((10000 + GITHUB_RUN_NUMBER))
+          for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
+            CODE=$("$BT/aapt2" dump badging "$OUT/$APK" 2>/dev/null | head -1 | sed "s/.*versionCode='\([0-9]*\)'.*/\1/")
+            echo "$APK -> versionCode=$CODE"
+            [ "$CODE" = "$BUILD_NUM" ] || { echo "::error::$APK versionCode $CODE != $BUILD_NUM"; FAIL=1; }
+          done
+          # (ب) فحص توقيع صادق لكل حزمة: apksigner verify يتخطى فحص v1 ويطبع false
+          # عندما minSdk>=24 (أندرويد 7+ لا يتحقق عبر v1 أصلاً — لا يعني غياب
+          # التوقيع؛ أثبتنا بنياً في v16.1.1 أنه كامل وصحيح). نؤكد وجود v1 بنيوياً
+          # (ملفات JAR) ونؤكد v2/v3 بالقيمة وليس بالسطر.
           for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
             echo "=== $APK ==="
             SIGS="$($BT/apksigner verify --verbose "$OUT/$APK")" || FAIL=1
