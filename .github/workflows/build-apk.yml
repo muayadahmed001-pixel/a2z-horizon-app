@@ -191,7 +191,7 @@ jobs:
             echo "=== $APK ==="
             SIGS="$("$BT/apksigner" verify --verbose --min-sdk-version 21 "$OUT/$APK")" || FAIL=1
             echo "$SIGS" | sed 's/^/^  /'
-            echo "$SIGS" | grep -q "v1 scheme (APK Signature Scheme v1): true" || { echo "::error::$APK: v1 not verified true"; FAIL=1; }
+            echo "$SIGS" | grep -q "v1 scheme (JAR signing): true" || { echo "::error::$APK: v1 not verified true"; FAIL=1; }
             echo "$SIGS" | grep -q "v2 scheme (APK Signature Scheme v2): true" || { echo "::error::$APK: v2 not verified true"; FAIL=1; }
             echo "$SIGS" | grep -q "v3 scheme (APK Signature Scheme v3): true" || { echo "::error::$APK: v3 not verified true"; FAIL=1; }
             CERT=$("$BT/apksigner" verify --min-sdk-version 21 --print-certs "$OUT/$APK" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
