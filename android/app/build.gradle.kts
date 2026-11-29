@@ -51,6 +51,12 @@ android {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
             }
+            // إصلاح "الحزمة غير صالحة" (v16.0.1): فرض أشهر التواقيع الثلاثة صراحةً —
+            // v1 (JAR) لأندرويد القديم، وv2/v3 (APK Signature Scheme) للأندرويد الحديث.
+            // بعض الأجهزة والأنظمة المعدلة ترفض حزمة موقّعة بـv2/v3 فقط.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 

@@ -114,14 +114,30 @@ jobs:
             --dart-define=API_BASE_URL="$API_BASE_URL"
           ls -la build/app/outputs/flutter-apk/
 
-      # إثبات التوقيع في سجل البناء: يطبع شهادة التوقيع للتحقق من استمرارية نفس المفتاح
-      # عبر الإصدارات (أي اختلاف هنا يعني تعارض تواقيع عند الترقية على أجهزة المستخدمين).
-      - name: Verify APK signatures (print certs to log)
+      # إثبات التوقيع في سجل البناء: يطبع مخططات التواقيع (v1/v2/v3) + شهادة التوقيع
+      # للتحقق من استمرارية نفس المفتاح عبر الإصدارات، ومن أن كل حزمة تحمل التواقيع الثلاثة
+      # (أي اختلاف هنا يعني تعارض تواقيع عند الترقية على أجهزة المستخدمين).
+      - name: Verify APK signatures (verbose schemes + certs)
         run: |
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          OUT=build/app/outputs/flutter-apk
           echo "Using build-tools: $BT"
-          "$BT/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
-          "$BT/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          FAIL=0
+          for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
+            echo "=== $APK ==="
+            "$BT/apksigner" verify --verbose "$OUT/$APK" | sed 's/^/  /' || FAIL=1
+            "$BT/apksigner" verify --print-certs "$OUT/$APK" | head -2 | sed 's/^/  /'
+          done
+          {
+            echo "## APK Signing Schemes"
+            echo '```'
+            for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
+              "$BT/apksigner" verify --verbose "$OUT/$APK" | grep -E "Verifies|v1 Scheme|v2 Scheme|v3 Scheme" | tr '\n' ' ' | sed "s|^|$APK: |"
+              echo ""
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $FAIL
 
       # أسماء ملفات واضحة للمستخدم + بصمات SHA256 للتحقق من سلامة التحميل على الهاتف
       - name: Rename outputs with clear names and generate SHA256 checksums
