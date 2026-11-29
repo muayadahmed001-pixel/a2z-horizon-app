@@ -84,4 +84,15 @@ class Endpoints {
   static const String adminAgentToggle = '/admin/agent-toggle';
   static const String adminAgentFund = '/admin/agent-fund';
   static const String adminAgentSettleResolve = '/admin/agent-settle-resolve';
+
+  // ---------- حوكمة الجليبة v16 — تحكم الإدارة الكامل ----------
+  static const String adminAgentFundDeduct = '/admin/agent-fund-deduct';
+  static const String adminAgentControls = '/admin/agent-controls';
+  static const String adminAgentHistory = '/admin/agent-history';
+
+  // ---------- إعدادات وحدود النظام عبر الخادم (Admin — v16: نهاية الإعدادات الشبحية) ----------
+  static const String adminSettings = '/admin/settings';
+  static const String adminSettingsSet = '/admin/settings-set';
+  static const String adminLimits = '/admin/limits';
+  static const String adminLimitUpdate = '/admin/limit-update';
 }

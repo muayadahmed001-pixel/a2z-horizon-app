@@ -1,0 +1,62 @@
+name: Build Flutter Web
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "API_BASE_URL يدمج في نسخة الويب (مثال: https://a2z.durra-abhar.com/api)"
+        required: false
+        default: "https://a2z.durra-abhar.com/api"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: ${{ github.event.inputs.api_base_url || 'https://a2z.durra-abhar.com/api' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # نفس إصدار بناء الـ APK — توافق الأدوات بين الويب والأندرويد
+          flutter-version: 3.35.4
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # بناء نسخة الويب — القاعدة الحاسمة: البناء عبر GitHub Actions فقط (لا بناء محلي)
+      # API_BASE_URL يُدمج وقت البناء عبر dart-define ليصل التطبيق لخادم الإنتاج
+      # تجربة ftx (فلاتر ويب canvas) هي الأقرب للأداء المحمول — الافتراضي في 3.35 هو canvaskit
+      - name: Build Flutter Web (release)
+        run: |
+          flutter build web --release \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --base-href /
+          ls -la build/web | head -20
+
+      # ملاحظة CORS: المتصفح سينادي الخادم مباشرة — إن لم يسمح الخادم بالأصول المتقاطعة
+      # يُستخدم الاختبار عبر وكيل same-origin في بيئة التطوير (إعادة توجيه /api)
+      - name: Upload web build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: a2z-web-build
+          path: build/web
+          retention-days: 14
+
+      - name: Build summary
+        run: |
+          echo "## Flutter Web Build" >> $GITHUB_STEP_SUMMARY
+          echo "- API_BASE_URL: \`$API_BASE_URL\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Artifact: \`a2z-web-build\` (يتوفر 14 يوماً)" >> $GITHUB_STEP_SUMMARY
+          echo "- مصفوفة الاختبار: TEST_SCENARIOS.md في جذر المستودع" >> $GITHUB_STEP_SUMMARY

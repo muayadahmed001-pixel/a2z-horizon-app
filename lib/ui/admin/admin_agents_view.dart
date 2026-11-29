@@ -1,7 +1,8 @@
 // ============================================================
-// A2Z HORIZON — إدارة وكلاء التغذية (REQ العميل 28/11)
-// الإدارة تنشئ الوكلاء وتوقفهم وتفعّلهم وتموّل الجليبة وتعتمد التسويات
-// ويُراقب طلبات التغذية والاسترداد في كل المنصة
+// A2Z HORIZON — إدارة وكلاء التغذية — حوكمة v16
+// الإدارة هي المصدر الوحيد للجليبة: تمويل + خصم إداري (مرآة التمويل)
+// + ضوابط لكل وكيل (سقوف وصلاحيات مفروضة في محرك الخادم)
+// + سجل كامل بأرقام القيود + أمانة الوكلاء 2106 + إشعارات فورية للوكيل
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -42,71 +43,55 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
           child: Container(
             padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('إضافة وكيل تغذية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
-                const SizedBox(height: 4),
-                Text('حساب بدور AGENT مع محفظة وكيل بثلاثة جيوب بجانب محفظته الشخصية', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'الاسم الكامل', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(labelText: 'رقم الهاتف (دخول الوكيل)', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: passCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'كلمة المرور (8 أحرف على الأقل)', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('إنشاء وكيل تغذية جديد', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
+              const SizedBox(height: 4),
+              Text('حساب جديد أو ترقية مستخدم قائم — تُنشأ محفظة وكيل بثلاثة جيوب', style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
+              const SizedBox(height: 14),
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'الاسم الكامل', filled: true, border: OutlineInputBorder())),
+              const SizedBox(height: 10),
+              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'الهاتف (بصيغة دولية بدون +)', filled: true, border: OutlineInputBorder())),
+              const SizedBox(height: 10),
+              TextField(controller: passCtrl, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'كلمة المرور', filled: true, border: OutlineInputBorder())),
+              const SizedBox(height: 10),
+              Row(children: [
                 DropdownButtonFormField<String>(
                   initialValue: country,
-                  decoration: const InputDecoration(labelText: 'الدولة (تحدد عملات الجيوب)', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'الدولة', filled: true, border: OutlineInputBorder()),
                   items: const [
-                    DropdownMenuItem(value: 'YE', child: Text('اليمن (YER)', style: TextStyle(fontFamily: 'A2Z'))),
-                    DropdownMenuItem(value: 'SA', child: Text('السعودية (SAR)', style: TextStyle(fontFamily: 'A2Z'))),
-                    DropdownMenuItem(value: 'AE', child: Text('الإمارات (AED)', style: TextStyle(fontFamily: 'A2Z'))),
-                    DropdownMenuItem(value: 'EG', child: Text('مصر (EGP)', style: TextStyle(fontFamily: 'A2Z'))),
-                    DropdownMenuItem(value: 'US', child: Text('أمريكا (USD)', style: TextStyle(fontFamily: 'A2Z'))),
+                    DropdownMenuItem(value: 'YE', child: Text('اليمن YE')),
+                    DropdownMenuItem(value: 'SA', child: Text('السعودية SA')),
                   ],
                   onChanged: (v) => setS(() => country = v ?? 'YE'),
                 ),
-                CheckboxListTile(
-                  value: promote,
-                  onChanged: (v) => setS(() => promote = v ?? false),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('ترقية حساب قائم بهذا الرقم', style: TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w800)),
-                  subtitle: const Text('يحوّل مستخدماً موجوداً إلى دور وكيل ويضيف محفظة الوكيل', style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5)),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().length < 4 || passCtrl.text.length < 8) {
-                      toast(ctx, 'أكمل البيانات — كلمة المرور 8 أحرف على الأقل', error: true);
-                      return;
-                    }
-                    Navigator.pop(ctx, true);
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF047857),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: promote,
+                    activeThumbColor: const Color(0xFF047857),
+                    title: Text('ترقية حساب قائم', style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                    onChanged: (v) => setS(() => promote = v),
                   ),
-                  icon: const Icon(Icons.person_add_alt_rounded, size: 19),
-                  label: const Text('إنشاء الوكيل ومحفظته', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
                 ),
-              ],
-            ),
+              ]),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () {
+                  if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty || passCtrl.text.isEmpty) {
+                    toast(ctx, 'أكمل الاسم والهاتف وكلمة المرور', error: true);
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF047857),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                ),
+                child: const Text('إنشاء الوكيل', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+              ),
+            ]),
           ),
         ),
       ),
@@ -116,7 +101,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
     final app = context.read<AppState>();
     final r = await app.adminCreateAgent(
       fullName: nameCtrl.text.trim(),
-      phone: phoneCtrl.text.trim().replaceAll(RegExp(r'\D'), ''),
+      phone: phoneCtrl.text.trim(),
       password: passCtrl.text,
       countryCode: country,
       promoteExisting: promote,
@@ -126,77 +111,84 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
     if (r.ok) _reload();
   }
 
+  // ==================== تمويل جليبة (رفع) ====================
   Future<void> _fundAgent(Map<String, dynamic> agent) async {
     final amountCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
     String currency = 'YER';
     final pockets = ((agent['pockets'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     if (pockets.isNotEmpty) currency = '${pockets.first['currency'] ?? 'YER'}';
 
     final go = await showModalBottomSheet<bool>(
       context: context,
-      // v15.4.2: عقد الورقة الموحد — النموذج يُمرر ويتفاعل مع الكيبورد ولا يُقص
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => A2ZSheetBody(
+          title: 'تمويل جليبة الوكيل',
+          subtitle: 'نفّذ بعد استلامك مبلغ الوكيل نقدياً أو تحويله بنكياً — قيد مزدوج: بنك الأمانة / أمانة الوكلاء 2106',
+          titleIcon: Icons.add_card_rounded,
           child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('تمويل جليبة الوكيل', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
-                const SizedBox(height: 4),
-                Text(
-                  'تنفذها بعد استلامك مبلغ الوكيل نقدياً أو تحويله بنكياً — قيد مزدوج: بنك الأمانة / أمانة الوكلاء',
-                  style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.5),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: currency,
-                        decoration: const InputDecoration(labelText: 'العملة', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
-                        items: pockets
-                            .where((p) => (p['currency'] ?? '').toString().isNotEmpty)
-                            .map((p) => DropdownMenuItem(value: '${p['currency']}', child: Text('${p['currency']}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900))))
-                            .toList(),
-                        onChanged: (v) => setS(() => currency = v ?? currency),
-                      ),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: currency,
+                      decoration: const InputDecoration(labelText: 'العملة', filled: true, border: OutlineInputBorder()),
+                      items: pockets
+                          .where((p) => (p['currency'] ?? '').toString().isNotEmpty)
+                          .map((p) => DropdownMenuItem(value: '${p['currency']}', child: Text('${p['currency']}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900))))
+                          .toList(),
+                      onChanged: (v) => setS(() => currency = v ?? currency),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: amountCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(labelText: 'المبلغ', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: () {
-                    final amt = double.tryParse(amountCtrl.text.trim().replaceAll(',', ''));
-                    if (amt == null || amt <= 0) {
-                      toast(ctx, 'أدخل مبلغاً صحيحاً', error: true);
-                      return;
-                    }
-                    Navigator.pop(ctx, true);
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF047857),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                   ),
-                  child: const Text('تنفيذ التمويل', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: amountCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      textDirection: TextDirection.ltr,
+                      decoration: const InputDecoration(labelText: 'المبلغ', filled: true, border: OutlineInputBorder()),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteCtrl,
+                decoration: const InputDecoration(labelText: 'ملاحظة (اختياري) — مرجع الإيصال أو طريقة الاستلام', filled: true, border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'الوكيل سيستلم إشعاراً فورياً برقم القيد — والسقف الإداري للجليبة يُفرض من محرك الخادم',
+                style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.4),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () {
+                  final amt = double.tryParse(amountCtrl.text.trim().replaceAll(',', ''));
+                  if (amt == null || amt <= 0) {
+                    toast(ctx, 'أدخل مبلغاً صحيحاً', error: true);
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF047857),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                 ),
-              ],
-            ),
+                child: const Text('تنفيذ التمويل', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+              ),
+            ],
           ),
+        ),
       ),
     );
 
@@ -206,10 +198,276 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
       agentWalletId: '${agent['walletId']}',
       currency: currency,
       amount: amountCtrl.text.trim().replaceAll(',', ''),
+      note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
     );
     if (!mounted) return;
     toast(context, r.message, error: !r.ok);
     if (r.ok) _reload();
+  }
+
+  // ==================== خصم إداري من الجليبة (مرآة التمويل — v16) ====================
+  Future<void> _deductAgent(Map<String, dynamic> agent) async {
+    final amountCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    String currency = 'YER';
+    final pockets = ((agent['pockets'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    if (pockets.isNotEmpty) currency = '${pockets.first['currency'] ?? 'YER'}';
+
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => A2ZSheetBody(
+          title: 'خصم إداري من الجليبة',
+          subtitle: 'العملة المرآة للتمويل — تصحيح أخطاء التمويل أو سحب الجليبة بنفس المحرك المحاسبي بالعكس',
+          titleIcon: Icons.remove_circle_outline_rounded,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: A2Z.destructiveOf(ctx).withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: A2Z.destructiveOf(ctx).withValues(alpha: 0.25)),
+                ),
+                child: Text(
+                  'السبب إلزامي — يُقيد في سجل التدقيق ويُشعَر الوكيل فوراً. لا يمكن الخصم تحت الصفر.',
+                  style: TextStyle(fontSize: 10.5, color: A2Z.destructiveOf(ctx), height: 1.4, fontWeight: FontWeight.w700),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: currency,
+                      decoration: const InputDecoration(labelText: 'العملة', filled: true, border: OutlineInputBorder()),
+                      items: pockets
+                          .where((p) => (p['currency'] ?? '').toString().isNotEmpty)
+                          .map((p) => DropdownMenuItem(value: '${p['currency']}', child: Text('${p['currency']}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900))))
+                          .toList(),
+                      onChanged: (v) => setS(() => currency = v ?? currency),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: amountCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      textDirection: TextDirection.ltr,
+                      decoration: const InputDecoration(labelText: 'المبلغ المخصوم', filled: true, border: OutlineInputBorder()),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'سبب الخصم (إلزامي)', filled: true, border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () {
+                  final amt = double.tryParse(amountCtrl.text.trim().replaceAll(',', ''));
+                  if (amt == null || amt <= 0) {
+                    toast(ctx, 'أدخل مبلغاً صحيحاً', error: true);
+                    return;
+                  }
+                  if (reasonCtrl.text.trim().isEmpty) {
+                    toast(ctx, 'سبب الخصم إلزامي — وثّق السبب', error: true);
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: A2Z.destructiveOf(ctx),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                ),
+                icon: const Icon(Icons.remove_circle_outline_rounded, size: 18),
+                label: const Text('تنفيذ الخصم الإداري', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (go != true || !mounted) return;
+    final okGo = await confirmMoney(
+      context,
+      title: 'تأكيد الخصم الإداري',
+      amountLine: 'سيُخصم ${ServerAmt.fmt(amountCtrl.text.trim().replaceAll(',', ''))} $currency من جليبة ${agent['fullName']} — السبب: ${reasonCtrl.text.trim()}',
+      confirmLabel: 'خصم وتنفيذ',
+      danger: true,
+    );
+    if (!okGo || !mounted) return;
+    final app = context.read<AppState>();
+    final r = await app.adminFundDeductAgent(
+      agentWalletId: '${agent['walletId']}',
+      currency: currency,
+      amount: amountCtrl.text.trim().replaceAll(',', ''),
+      note: reasonCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    toast(context, r.message, error: !r.ok);
+    if (r.ok) _reload();
+  }
+
+  // ==================== ضوابط الوكيل (سقوف وصلاحيات — v16) ====================
+  Future<void> _controlsAgent(Map<String, dynamic> agent) async {
+    final app = context.read<AppState>();
+    final saved = await app.adminFetchAgentControls('${agent['id']}');
+
+    final floatCapCtrl = TextEditingController(text: saved?['floatCap'] == null ? '' : '${saved!['floatCap']}');
+    final maxFeedCtrl = TextEditingController(text: saved?['maxFeedPerTx'] == null ? '' : '${saved!['maxFeedPerTx']}');
+    final dailyCtrl = TextEditingController(text: saved?['dailyFeedCap'] == null ? '' : '${saved!['dailyFeedCap']}');
+    bool canFeed = saved?['canFeed'] != false;
+    bool canRefund = saved?['canRefund'] != false;
+    bool canSettle = saved?['canRequestSettle'] != false;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: A2ZSheetBody(
+            title: 'ضوابط جليبة — ${agent['fullName']}',
+            subtitle: 'الفروض تُنفذ في محرك الخادم نفسه — الفارغ يعني بلا حد',
+            titleIcon: Icons.tune_rounded,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (saved != null && (saved['updatedAt'] ?? '').toString().isNotEmpty) ...[
+                  Builder(
+                    builder: (bctx) {
+                      final upd = '${saved['updatedAt']}';
+                      final short = upd.length >= 16 ? upd.substring(0, 16).replaceAll('T', ' ') : upd;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text('آخر تحديث للضوابط: $short', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(bctx))),
+                      );
+                    },
+                  ),
+                ],
+                _ctrlField(floatCapCtrl, 'سقف الجليبة الأقصى لكل عملة'),
+                const SizedBox(height: 10),
+                _ctrlField(maxFeedCtrl, 'الحد الأقصى لعملية تغذية واحدة'),
+                const SizedBox(height: 10),
+                _ctrlField(dailyCtrl, 'السقف اليومي للتغذية لكل عملة'),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: canFeed,
+                      activeThumbColor: const Color(0xFF047857),
+                      title: Text('تغذية العملاء عبر الوكيل', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx))),
+                      subtitle: Text(canFeed ? 'مسموحة' : 'موقوفة — التطبيق سيرفض التغذية من الخادم', style: TextStyle(fontSize: 10, color: canFeed ? A2Z.okOf(ctx) : A2Z.destructiveOf(ctx))),
+                      onChanged: (v) => setS(() => canFeed = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: canRefund,
+                      activeThumbColor: const Color(0xFF047857),
+                      title: Text('الاسترداد النقدي عبر الوكيل', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx))),
+                      subtitle: Text(canRefund ? 'مسموح' : 'موقوف — التطبيق سيرفض الاسترداد من الخادم', style: TextStyle(fontSize: 10, color: canRefund ? A2Z.okOf(ctx) : A2Z.destructiveOf(ctx))),
+                      onChanged: (v) => setS(() => canRefund = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: canSettle,
+                      activeThumbColor: const Color(0xFF047857),
+                      title: Text('طلبات التسوية مع الإدارة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx))),
+                      subtitle: Text(canSettle ? 'مسموحة' : 'موقوفة — الوكيل لا يستطيع طلب تسويات', style: TextStyle(fontSize: 10, color: canSettle ? A2Z.okOf(ctx) : A2Z.destructiveOf(ctx))),
+                      onChanged: (v) => setS(() => canSettle = v),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () async {
+                    // تحقق: الحقول الرقمية إما فارغة (بلا حد) أو أرقام موجبة
+                    String? parseOpt(TextEditingController c) {
+                      final raw = c.text.trim().replaceAll(',', '');
+                      if (raw.isEmpty) return null;
+                      final v = double.tryParse(raw);
+                      return (v == null || v <= 0) ? null : raw;
+                    }
+
+                    final fc = parseOpt(floatCapCtrl);
+                    final mf = parseOpt(maxFeedCtrl);
+                    final dc = parseOpt(dailyCtrl);
+                    final badCap = floatCapCtrl.text.trim().isNotEmpty && fc == null;
+                    final badFeed = maxFeedCtrl.text.trim().isNotEmpty && mf == null;
+                    final badDaily = dailyCtrl.text.trim().isNotEmpty && dc == null;
+                    if (badCap || badFeed || badDaily) {
+                      toast(ctx, 'السقوف يجب أن تكون أرقاماً موجبة أو فارغة (بلا حد)', error: true);
+                      return;
+                    }
+                    Navigator.pop(ctx);
+                    final r = await app.adminSaveAgentControls(
+                      userId: '${agent['id']}',
+                      floatCap: fc,
+                      maxFeedPerTx: mf,
+                      dailyFeedCap: dc,
+                      canFeed: canFeed,
+                      canRefund: canRefund,
+                      canRequestSettle: canSettle,
+                    );
+                    if (!mounted) return;
+                    toast(context, r.message, error: !r.ok);
+                    if (r.ok) _reload();
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF047857),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  ),
+                  icon: const Icon(Icons.shield_rounded, size: 18),
+                  label: const Text('حفظ الضوابط وتفعيلها', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ctrlField(TextEditingController c, String label) {
+    return TextField(
+      controller: c,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textDirection: TextDirection.ltr,
+      decoration: InputDecoration(labelText: '$label — فارغ = بلا حد', filled: true, border: const OutlineInputBorder()),
+    );
+  }
+
+  // ==================== سجل الوكيل الكامل (v16) ====================
+  void _openAgentHistory(Map<String, dynamic> agent) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => AgentHistoryPage(walletId: '${agent['walletId']}', agentName: '${agent['fullName']}'),
+    ));
   }
 
   Future<void> _resolveSettlement(Map<String, dynamic> s, bool approve) async {
@@ -239,7 +497,60 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
       onRefresh: () async => _reload(),
       child: ListView(
         padding: const EdgeInsets.all(14),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
         children: [
+          // ===== أمانة الوكلاء 2106 — رأس الحوكمة =====
+          FutureBuilder<Map<String, dynamic>>(
+            future: app.adminFetchAgentsFull(),
+            builder: (ctx, snap) {
+              final escrow = ((snap.data?['escrow'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+              if (escrow.isEmpty) return const SizedBox.shrink();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.account_balance_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('أمانة الوكلاء (2106)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                          Text('إجمالي الجلبيات المحتجزة كأمانة — تغطيتها في بنك الأمانة مضمونة بالقيود المزدوجة', style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, color: A2Z.ink3Of(context), height: 1.3)),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final e in escrow)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 1),
+                            child: Text(
+                              '${ServerAmt.fmt('${e['balance']}')} ${e['currency']}',
+                              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: Theme.of(context).colorScheme.primary),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+
           // ===== الوكلاء =====
           Row(
             children: [
@@ -248,7 +559,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('وكلاء التغذية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context))),
-                    Text('محافظ الجليبة • التفعيل • التمويل', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
+                    Text('التمويل • الخصم الإداري • الضوابط • السجل الكامل', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
                   ],
                 ),
               ),
@@ -265,114 +576,26 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
             ],
           ),
           const SizedBox(height: 10),
-          FutureBuilder<List<Map<String, dynamic>>>(
-            future: app.adminFetchAgents(),
+          FutureBuilder<Map<String, dynamic>>(
+            future: app.adminFetchAgentsFull(),
             builder: (ctx, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
               }
-              final agents = snap.data ?? [];
+              final agents = ((snap.data?['agents'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
               if (agents.isEmpty) {
                 return Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.4)),
+                  ),
                   child: Text('لا وكلاء بعد — أضف أول وكيل تغذية', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 );
               }
               return Column(
-                children: agents.map((a) {
-                  final active = a['agentActive'] == true;
-                  final pockets = ((a['pockets'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFECFDF5),
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                              child: const Icon(Icons.local_atm_rounded, color: Color(0xFF059669), size: 20),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('${a['fullName']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
-                                  Text('${a['phone']} • ${a['countryCode']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
-                                ],
-                              ),
-                            ),
-                            Switch(
-                              value: active,
-                              activeThumbColor: const Color(0xFF059669),
-                              onChanged: (v) async {
-                                final r = await app.adminToggleAgent('${a['id']}', v);
-                                if (context.mounted) toast(context, r.message, error: !r.ok);
-                                if (r.ok) _reload();
-                              },
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: pockets
-                              .map((p) => Expanded(
-                                    child: Container(
-                                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF8FAFC),
-                                        borderRadius: BorderRadius.circular(11),
-                                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Text('${p['currency']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
-                                          FittedBox(
-                                            child: Text(
-                                              ServerAmt.fmt('${p['cashBalance']}'),
-                                              style: const TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ))
-                              .toList(),
-                        ),
-                        const SizedBox(height: 10),
-                        if ((a['walletId'] ?? '').toString().isNotEmpty)
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              onPressed: () => _fundAgent(a),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF047857),
-                                side: const BorderSide(color: Color(0xFFA7F3D0)),
-                                padding: const EdgeInsets.symmetric(vertical: 9),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              icon: const Icon(Icons.add_card_rounded, size: 17),
-                              label: const Text('تمويل الجليبة (تسوية نقدية حقيقية)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5)),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                }).toList(),
+                children: agents.map((a) => _agentCard(a)).toList(),
               );
             },
           ),
@@ -392,7 +615,11 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
               if (settlements.isEmpty) {
                 return Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.4)),
+                  ),
                   child: Text('لا تسويات معلقة', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 );
               }
@@ -404,7 +631,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: isIn ? const Color(0xFFA7F3D0) : const Color(0xFFFED7AA)),
                     ),
@@ -483,7 +710,11 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
               if (requests.isEmpty) {
                 return Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.4)),
+                  ),
                   child: Text('لا طلبات بعد', style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                 );
               }
@@ -496,7 +727,11 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.4)),
+                    ),
                     child: Row(
                       children: [
                         Icon(isFund ? Icons.south_west_rounded : Icons.north_east_rounded, color: isFund ? const Color(0xFF059669) : const Color(0xFFB45309), size: 18),
@@ -528,6 +763,406 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 }).toList(),
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==================== بطاقة الوكيل ====================
+  Widget _agentCard(Map<String, dynamic> a) {
+    final active = a['agentActive'] == true;
+    final pockets = ((a['pockets'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final controls = a['controls'] == null ? null : Map<String, dynamic>.from(a['controls'] as Map);
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(11)),
+                child: const Icon(Icons.local_atm_rounded, color: Color(0xFF059669), size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${a['fullName']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                    Text('${a['phone']} • ${a['countryCode']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
+                  ],
+                ),
+              ),
+              Switch(
+                value: active,
+                activeThumbColor: const Color(0xFF059669),
+                onChanged: (v) async {
+                  final app = context.read<AppState>();
+                  final r = await app.adminToggleAgent('${a['id']}', v);
+                  if (context.mounted) toast(context, r.message, error: !r.ok);
+                  if (r.ok) _reload();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: pockets
+                .map((p) => Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: cs.outline.withValues(alpha: 0.4)),
+                        ),
+                        child: Column(
+                          children: [
+                            Text('${p['currency']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+                            FittedBox(
+                              child: Text(
+                                ServerAmt.fmt('${p['cashBalance']}'),
+                                style: const TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ))
+                .toList(),
+          ),
+          if (controls != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(controls['canFeed'] == false || controls['canRefund'] == false || controls['canRequestSettle'] == false ? Icons.gpp_bad_rounded : Icons.gpp_good_rounded,
+                    size: 14, color: controls['canFeed'] == false || controls['canRefund'] == false || controls['canRequestSettle'] == false ? A2Z.destructiveOf(context) : A2Z.okOf(context)),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'ضوابط: سقف ${controls['floatCap'] ?? 'بلا'} • حد/تغذية ${controls['maxFeedPerTx'] ?? 'بلا'} • يومي ${controls['dailyFeedCap'] ?? 'بلا'}'
+                    '${controls['canFeed'] == false ? ' • تغذية موقوفة' : ''}'
+                    '${controls['canRefund'] == false ? ' • استرداد موقوف' : ''}'
+                    '${controls['canRequestSettle'] == false ? ' • تسوية موقوفة' : ''}',
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, color: A2Z.inkSoftOf(context)),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _actionBtn(
+                  label: 'تمويل',
+                  icon: Icons.add_card_rounded,
+                  color: const Color(0xFF047857),
+                  onTap: (a['walletId'] ?? '').toString().isNotEmpty ? () => _fundAgent(a) : null,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _actionBtn(
+                  label: 'خصم',
+                  icon: Icons.remove_circle_outline_rounded,
+                  color: A2Z.destructiveOf(context),
+                  onTap: (a['walletId'] ?? '').toString().isNotEmpty ? () => _deductAgent(a) : null,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _actionBtn(
+                  label: 'ضوابط',
+                  icon: Icons.tune_rounded,
+                  color: cs.primary,
+                  onTap: () => _controlsAgent(a),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _actionBtn(
+                  label: 'السجل',
+                  icon: Icons.history_rounded,
+                  color: const Color(0xFF6A1B9A),
+                  onTap: (a['walletId'] ?? '').toString().isNotEmpty ? () => _openAgentHistory(a) : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _actionBtn({required String label, required IconData icon, required Color color, VoidCallback? onTap}) {
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color.withValues(alpha: 0.45)),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+      ),
+      icon: Icon(icon, size: 15),
+      label: Text(label, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 11)),
+    );
+  }
+}
+
+// ============================================================
+// صفحة سجل الوكيل الكامل — قيود وتسويات بأرقام القيود (v16)
+// ============================================================
+class AgentHistoryPage extends StatefulWidget {
+  final String walletId;
+  final String agentName;
+
+  const AgentHistoryPage({super.key, required this.walletId, required this.agentName});
+
+  @override
+  State<AgentHistoryPage> createState() => _AgentHistoryPageState();
+}
+
+class _AgentHistoryPageState extends State<AgentHistoryPage> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic> _data = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await context.read<AppState>().adminFetchAgentHistory(widget.walletId);
+      if (!mounted) return;
+      setState(() {
+        _data = data;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'تعذر جلب السجل — تحقق من الاتصال';
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final entries = ((_data['entries'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final settlements = ((_data['settlements'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final pockets = (((_data['wallet'] as Map?)?['pockets'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+    return Scaffold(
+      appBar: A2ZAppBar(title: 'سجل ${widget.agentName}', subtitle: 'كل القيود والتسويات بأرقام القيود المحاسبية'),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.cloud_off_rounded, size: 40, color: A2Z.destructiveOf(context)),
+                      const SizedBox(height: 10),
+                      Text(_error!, style: TextStyle(fontSize: 12.5, color: A2Z.inkSoftOf(context))),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('إعادة المحاولة')),
+                    ],
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(14),
+                    children: [
+                      if (pockets.isNotEmpty) ...[
+                        Text('جلبيات الوكيل الحالية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: pockets
+                              .where((p) => (p['currency'] ?? '').toString().isNotEmpty)
+                              .map((p) => Expanded(
+                                    child: Container(
+                                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                                      decoration: BoxDecoration(
+                                        color: cs.primary.withValues(alpha: 0.08),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text('${p['currency']}', style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+                                          FittedBox(
+                                            child: Text(
+                                              ServerAmt.fmt('${p['cashBalance']}'),
+                                              style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w900, color: cs.primary),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ))
+                              .toList(),
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+                      Text('قيود الجليبة (الأحدث أولاً)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                      const SizedBox(height: 8),
+                      if (entries.isEmpty)
+                        _emptyCard('لا قيود على هذه الجليبة بعد')
+                      else
+                        ...entries.map((e) => _entryTile(e)),
+                      const SizedBox(height: 18),
+                      Text('سجل التسويات مع الإدارة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                      const SizedBox(height: 8),
+                      if (settlements.isEmpty)
+                        _emptyCard('لا تسويات مسجلة بعد')
+                      else
+                        ...settlements.map((s) => _settlementTile(s)),
+                      const SizedBox(height: 20),
+                    ],
+                  ),
+                ),
+    );
+  }
+
+  Widget _emptyCard(String msg) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.4)),
+      ),
+      child: Text(msg, style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
+    );
+  }
+
+  Widget _entryTile(Map<String, dynamic> e) {
+    final cs = Theme.of(context).colorScheme;
+    final effect = (e['effect'] ?? 0) as int;
+    final isUp = effect > 0;
+    final color = isUp ? const Color(0xFF059669) : const Color(0xFFB45309);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(isUp ? Icons.south_west_rounded : Icons.north_east_rounded, color: color, size: 18),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${e['operationLabel'] ?? e['operationType']}',
+                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.inkOf(context)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  'قيد ${e['entryNumber'] ?? '-'} • ${Dates.ago('${e['createdAt']}')}',
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context)),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '${isUp ? '+' : '-'}${ServerAmt.fmt('${e['amount']}')} ${e['currency']}',
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _settlementTile(Map<String, dynamic> s) {
+    final cs = Theme.of(context).colorScheme;
+    final isIn = s['direction'] == 'IN';
+    final status = '${s['status']}';
+    final (statusLabel, statusColor) = switch (status) {
+      'PENDING' => ('معلقة', const Color(0xFFB45309)),
+      'APPROVED' => ('معتمدة', const Color(0xFF059669)),
+      'REJECTED' => ('مرفوضة', const Color(0xFFB91C1C)),
+      _ => (status, A2Z.inkSoftOf(context)),
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(isIn ? Icons.upload_rounded : Icons.download_rounded, color: isIn ? const Color(0xFF059669) : const Color(0xFFB45309), size: 18),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isIn ? 'تسليم سيولة للإدارة' : 'طلب صرف سيولة من الإدارة',
+                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.inkOf(context)),
+                ),
+                Text(
+                  '${Dates.ago('${s['createdAt']}')}'
+                  '${(s['entryNumber'] ?? '').toString().isNotEmpty ? ' • قيد ${s['entryNumber']}' : ''}'
+                  '${(s['decidedNote'] ?? '').toString().isNotEmpty ? ' • ${s['decidedNote']}' : ''}',
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context)),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('${ServerAmt.fmt('${s['amount']}')} ${s['currency']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context))),
+              Container(
+                margin: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                child: Text(statusLabel, style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, fontWeight: FontWeight.w900, color: statusColor)),
+              ),
+            ],
           ),
         ],
       ),

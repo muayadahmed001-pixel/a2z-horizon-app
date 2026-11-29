@@ -1141,6 +1141,138 @@ class AppState extends ChangeNotifier {
     };
   }
 
+  // ============================================================
+  // حوكمة الجليبة v16 — تحكم الإدارة الكامل في شحن الوكلاء
+  // ============================================================
+
+  /// قائمة الوكلاء الكاملة: جلبيات + أمانة الوكلاء + ضوابط كل وكيل
+  Future<Map<String, dynamic>> adminFetchAgentsFull() async {
+    final res = await ApiClient.instance.get(Endpoints.adminAgentList);
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// خصم إداري من جليبة وكيل — السبب إلزامي (عملة مرآة للتمويل)
+  Future<OpResult> adminFundDeductAgent({
+    required String agentWalletId,
+    required String currency,
+    required String amount,
+    required String note,
+  }) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.adminAgentFundDeduct, data: {
+        'agentWalletId': agentWalletId,
+        'currency': currency,
+        'amount': amount,
+        'note': note,
+      });
+      final entry = (res['entryNumber'] ?? '').toString();
+      return OpResult(true, 'خُصمت الجليبة — قيد $entry', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الخصم — تحقق من الاتصال');
+    }
+  }
+
+  /// قراءة ضوابط وكيل (سقوف وصلاحيات) — null إن لم تُسجل بعد
+  Future<Map<String, dynamic>?> adminFetchAgentControls(String userId) async {
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminAgentControls, queryParameters: {'userId': userId});
+      final c = res['controls'];
+      return c == null ? null : Map<String, dynamic>.from(c as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// حفظ ضوابط وكيل — الفرض الفعلي في محرك الخادم
+  Future<OpResult> adminSaveAgentControls({
+    required String userId,
+    String? floatCap,
+    String? maxFeedPerTx,
+    String? dailyFeedCap,
+    required bool canFeed,
+    required bool canRefund,
+    required bool canRequestSettle,
+  }) async {
+    try {
+      await ApiClient.instance.post(Endpoints.adminAgentControls, data: {
+        'userId': userId,
+        'floatCap': floatCap ?? '',
+        'maxFeedPerTx': maxFeedPerTx ?? '',
+        'dailyFeedCap': dailyFeedCap ?? '',
+        'canFeed': canFeed,
+        'canRefund': canRefund,
+        'canRequestSettle': canRequestSettle,
+      });
+      return OpResult(true, 'حُفظت الضوابط — الفرض فعّال فوراً في محرك الخادم');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الحفظ — تحقق من الاتصال');
+    }
+  }
+
+  /// سجل الوكيل الكامل: قيود + تسويات + أرصدة الجيوب
+  Future<Map<String, dynamic>> adminFetchAgentHistory(String walletId) async {
+    final res = await ApiClient.instance.get(Endpoints.adminAgentHistory, queryParameters: {'walletId': walletId});
+    return Map<String, dynamic>.from(res);
+  }
+
+  // ============================================================
+  // إعدادات وحدود النظام عبر الخادم (v16 — نهاية الإعدادات الشبحية)
+  // ============================================================
+
+  /// قراءة إعدادات النظام من الخادم (قاعدة الحقيقة الوحيدة)
+  Future<List<Map<String, dynamic>>> adminFetchServerSettings() async {
+    final res = await ApiClient.instance.get(Endpoints.adminSettings);
+    return ((res['settings'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// حفظ إعداد على الخادم — يُسجل في التدقيق ويُطبق فوراً على كل الأجهزة
+  Future<OpResult> adminSetServerSetting(String key, String value) async {
+    try {
+      await ApiClient.instance.post(Endpoints.adminSettingsSet, data: {'key': key, 'value': value});
+      return OpResult(true, 'حُفظ الإعداد على الخادم وسُجل في التدقيق');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الحفظ — تحقق من الاتصال');
+    }
+  }
+
+  /// قواعد الحدود التشغيلية من الخادم
+  Future<List<Map<String, dynamic>>> adminFetchServerLimits() async {
+    final res = await ApiClient.instance.get(Endpoints.adminLimits);
+    return ((res['rules'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// تحديث قاعدة حد تشغيلي على الخادم
+  Future<OpResult> adminUpdateServerLimit({
+    required String id,
+    required String maxAmountUsd,
+    String? minAmountUsd,
+    required bool active,
+  }) async {
+    try {
+      await ApiClient.instance.post(Endpoints.adminLimitUpdate, data: {
+        'id': id,
+        'maxAmountUsd': maxAmountUsd,
+        if (minAmountUsd != null && minAmountUsd.isNotEmpty) 'minAmountUsd': minAmountUsd,
+        'active': active,
+      });
+      return OpResult(true, 'حُدّثت قاعدة الحد على الخادم وسُجلت في التدقيق');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التحديث — تحقق من الاتصال');
+    }
+  }
+
   void bump() {
     refresh();
     notifyListeners();
