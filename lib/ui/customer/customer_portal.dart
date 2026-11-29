@@ -13,6 +13,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../common/premium.dart';
+import '../common/sheets.dart';
 import '../notifications_screen.dart';
 import 'customer_activities.dart';
 import 'customer_life_pages.dart';
@@ -665,18 +666,23 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
   }
 
   void _showMoreActionsSheet(BuildContext context) {
+    // v15.4.2: عقد الورقة الموحد — كان القائمة الطويلة (~9 عناصر) تُقص عند نصف الشاشة
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('إجراءات وعمليات إضافية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              ListTile(
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => A2ZSheetBody(
+        showDragHandle: true,
+        title: 'إجراءات وعمليات إضافية',
+        scrollPaddingHorizontal: 4,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListTile(
                 leading: const Text('⇄', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                 title: const Text('تحويل أموال لعميل آخر', style: TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: const Text('تحويل فوري برقم الهاتف', style: TextStyle(fontSize: 11.5)),
@@ -817,7 +823,6 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
             ],
           ),
         ),
-      ),
     );
   }
 }

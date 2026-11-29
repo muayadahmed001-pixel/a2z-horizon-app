@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../common/sheets.dart';
 import '../common/premium.dart';
 import '../notifications_screen.dart';
 import 'merchant_reports_settlements_view.dart';
@@ -1494,11 +1495,14 @@ class _MerchantHomeState extends State<_MerchantHome> {
   }
 
   void _showChatDialog(BuildContext context, Store? store) {
+    // v15.4.2: عقد الورقة الموحد
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(22),
+      builder: (ctx) => A2ZSheetBody(
+        scrollPaddingHorizontal: 22,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1577,11 +1581,14 @@ class _MerchantHomeState extends State<_MerchantHome> {
   }
 
   void _showStoreOptionsModal(BuildContext context, AppState app, Store? store, List<Store> stores) {
+    // v15.4.2: عقد الورقة الموحد
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(22),
+      builder: (ctx) => A2ZSheetBody(
+        scrollPaddingHorizontal: 22,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3312,10 +3319,14 @@ class _FullOrderCard extends StatelessWidget {
   }
 
   void _showAssignDriverSheet(BuildContext context, AppState app) {
+    // v15.4.2: عقد الورقة الموحد — قائمة الكباتن تُمرر ولا تُقص
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(20),
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => A2ZSheetBody(
+        scrollPaddingHorizontal: 20,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

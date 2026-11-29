@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../common/sheets.dart';
 
 class AdminOrdersView extends StatefulWidget {
   const AdminOrdersView({super.key});
@@ -44,11 +45,11 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('طلبات السوق وبرج المراقبة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-        backgroundColor: Colors.white,
+        // v15.4.2: وراثة الثيم المركزي — كانت بيضاء صلبة فتختفي نصوص الوضع الليلي
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Color(0xFF1976D2)),
+            icon: const Icon(Icons.refresh),
             tooltip: 'تحديث',
             onPressed: () => setState(() {}),
           ),
@@ -713,14 +714,18 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
   }
 
   void _showReassignDriverModal(BuildContext context, AppState app, int orderId) {
+    // v15.4.2: عقد الورقة الموحد — قائمة الكباتن تُمرر ولا تُقص
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => FutureBuilder<List<User>>(
         future: app.repo.riders(),
         builder: (ctx, snap) {
           final riders = snap.data ?? [];
-          return Container(
-            padding: const EdgeInsets.all(20),
+          return A2ZSheetBody(
+            scrollPaddingHorizontal: 20,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

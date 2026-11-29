@@ -11,6 +11,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../common/premium.dart';
+import '../common/sheets.dart';
 import 'admin_overview_view.dart';
 import 'admin_banking_view.dart';
 import 'admin_amanah_view.dart';
@@ -676,12 +677,17 @@ class _AdminMore extends StatelessWidget {
 
   void _settle(BuildContext context, BillProvider p) {
     final c = TextEditingController();
+    // v15.4.2: عقد الورقة الموحد — الكيبورد لا تدفن الحقل وآخر المحتوى لا يُقص
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          padding: const EdgeInsets.all(20),
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => A2ZSheetBody(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('تسديد لـ ${p.name}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
             Text('يُخصم من أمانة المزودين (2104) ومن رصيد بنك الأمانة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
@@ -713,12 +719,17 @@ class _AdminMore extends StatelessWidget {
   void _addSanction(BuildContext context) {
     final phone = TextEditingController();
     final reason = TextEditingController();
+    // v15.4.2: عقد الورقة الموحد
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          padding: const EdgeInsets.all(20),
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => A2ZSheetBody(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('حجب رقم', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
             const SizedBox(height: 14),

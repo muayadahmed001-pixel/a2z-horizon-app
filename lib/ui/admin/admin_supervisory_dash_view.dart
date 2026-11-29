@@ -36,15 +36,11 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
     return Scaffold(
       appBar: AppBar(
         title: const Text('الرقابة التجارية والعائلية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-        backgroundColor: Colors.white,
+        // v15.4.2: وراثة الثيم المركزي (AppBar + TabBar) بدل الألوان الصلبة
         elevation: 0,
         bottom: TabBar(
           controller: _tabController,
-          labelColor: const Color(0xFF1976D2),
-          unselectedLabelColor: const Color(0xFF64748B),
-          indicatorColor: const Color(0xFF1976D2),
           indicatorWeight: 3,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
           tabs: const [
             Tab(text: 'محافظ التجار والكاشير 🏪'),
             Tab(text: 'العائلات عبر الدول 👨‍👩‍👧'),

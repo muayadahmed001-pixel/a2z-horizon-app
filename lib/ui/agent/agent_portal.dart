@@ -15,6 +15,7 @@ import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/premium.dart';
 import '../common/widgets.dart';
+import '../common/sheets.dart';
 import '../notifications_screen.dart';
 
 class AgentPortal extends StatefulWidget {
@@ -1832,12 +1833,17 @@ class AgentMoreTab extends StatelessWidget {
 
   void _showSupportSheet(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // v15.4.2: عقد الورقة الموحد — تمرير + منطقة آمنة دائماً
     showModalBottomSheet(
       context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
+      isScrollControlled: true,
+      backgroundColor: cs.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => A2ZSheetBody(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../common/sheets.dart';
 import 'customer_account_view.dart';
 
 // ==================== الذهب والفضة (مطابقة 1:1 لـ client-metals.tsx) ====================
@@ -1004,14 +1005,18 @@ class LedgerPage extends StatelessWidget {
 
   void _showEntry(BuildContext context, JournalEntry e) {
     final app = context.read<AppState>();
+    // v15.4.2: عقد الورقة الموحد — سطور القيد تُمرر ولا تُقص
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => FutureBuilder<List<JournalLine>>(
         future: app.repo.lines(e.id),
         builder: (ctx, snap) {
           final lines = snap.data ?? [];
-          return Container(
-            padding: const EdgeInsets.all(20),
+          return A2ZSheetBody(
+            scrollPaddingHorizontal: 20,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('قيد ${e.code}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
               const SizedBox(height: 6),

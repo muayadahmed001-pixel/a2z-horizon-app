@@ -11,6 +11,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../common/sheets.dart';
 import '../common/premium.dart';
 import '../merchant/merchant_shift_handover_view.dart';
 import '../notifications_screen.dart';
@@ -942,8 +943,12 @@ class _PosSellState extends State<_PosSell> {
 
   void _showHeldOrders(BuildContext context) {
     final app = context.read<AppState>();
+    // v15.4.2: عقد الورقة الموحد — قائمة الطلبات المعلقة تُمرر ولا تُقص
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => FutureBuilder<List<PosHeldOrder>>(
         future: app.orders.posHeldOrders(app.me!.id),
         builder: (ctx, snap) {
@@ -954,8 +959,8 @@ class _PosSellState extends State<_PosSell> {
               child: EmptyState(icon: '⏸️', title: 'لا توجد طلبات معلقة حالياً'),
             );
           }
-          return Padding(
-            padding: const EdgeInsets.all(16),
+          return A2ZSheetBody(
+            scrollPaddingHorizontal: 16,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

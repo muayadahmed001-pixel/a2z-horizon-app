@@ -124,8 +124,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> with 
       child: Scaffold(
         appBar: AppBar(
           title: const Text('إعدادات المنظومة والسياسات', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF0A1F44),
+          // v15.4.2: وراثة الثيم المركزي (AppBar + TabBar) بدل الألوان الصلبة
           elevation: 0.5,
           leading: widget.onBack != null
               ? IconButton(
@@ -135,9 +134,6 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> with 
               : null,
           bottom: TabBar(
             controller: _tabController,
-            labelColor: const Color(0xFF0D47A1),
-            unselectedLabelColor: Colors.grey.shade600,
-            indicatorColor: const Color(0xFF0D47A1),
             indicatorWeight: 3,
             tabs: const [
               Tab(icon: Icon(Icons.tune_rounded, size: 20), text: 'السياسات والرسوم'),

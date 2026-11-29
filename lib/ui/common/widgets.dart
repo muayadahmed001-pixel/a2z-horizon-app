@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import 'deluxe_feedback.dart';
 import 'premium.dart';
+import 'sheets.dart';
 
 export 'deluxe_feedback.dart';
 
@@ -509,16 +510,20 @@ class PortalSwitchPill extends StatelessWidget {
   }
 
   void _openPortalSheet(BuildContext context, AppState app) {
+    // v15.4.2: عقد الورقة الموحد — isScrollControlled + A2ZSheetBody
+    // (سقف 92% + تمرير داخلي + منطقة آمنة) — كان المحتوى يُقص عند تجاوز نصف الشاشة
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: app.isNight ? A2Z.nightCard : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetCtx) {
-        return SafeArea(
+        return A2ZSheetBody(
+          scrollPaddingHorizontal: 16,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(0, 8, 0, 0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

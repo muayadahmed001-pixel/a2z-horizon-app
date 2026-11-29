@@ -180,8 +180,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('مركز العائلة والجيوب المشتركة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF0A1F44),
+          // v15.4.2: وراثة الثيم المركزي — كانت بيضاء صلبة تنفجر في الوضع الليلي
           elevation: 0.5,
           leading: widget.onBack != null
               ? IconButton(
@@ -192,10 +191,10 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
           actions: [
             TextButton.icon(
               onPressed: () => setState(() => _showCreateGroup = !_showCreateGroup),
-              icon: Icon(_showCreateGroup ? Icons.close : Icons.add, size: 18, color: const Color(0xFF0D47A1)),
+              icon: Icon(_showCreateGroup ? Icons.close : Icons.add, size: 18),
               label: Text(
                 _showCreateGroup ? 'إلغاء' : 'مجموعة ➕',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0D47A1)),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             IconButton(

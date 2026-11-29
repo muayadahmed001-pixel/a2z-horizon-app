@@ -97,8 +97,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('وردية اليوم وجرد النقدية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF0A1F44),
+          // v15.4.2: وراثة الثيم المركزي — كانت بيضاء صلبة تنفجر في الوضع الليلي
           elevation: 0.5,
           leading: widget.onBack != null
               ? IconButton(

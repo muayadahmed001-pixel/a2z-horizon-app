@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../common/sheets.dart';
 
 class AdminAgentsView extends StatefulWidget {
   const AdminAgentsView({super.key});
@@ -133,14 +134,13 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
 
     final go = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: Colors.white,
+      // v15.4.2: عقد الورقة الموحد — النموذج يُمرر ويتفاعل مع الكيبورد ولا يُقص
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            child: Column(
+        builder: (ctx, setS) => A2ZSheetBody(
+          child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -197,7 +197,6 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
               ],
             ),
           ),
-        ),
       ),
     );
 
