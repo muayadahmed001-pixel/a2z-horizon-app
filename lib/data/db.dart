@@ -499,6 +499,26 @@ class Db {
         resolvedAt TEXT
       )''');
     await db.execute('CREATE INDEX idx_join_status ON join_requests(status)');
+    // الغرف — تسجيل مزودي الخدمة الذاتي (شبكات واي فاي + شركات توصيل) — REQ العميل 29/11
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS provider_registrations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL, -- WIFI_NETWORK / DELIVERY_COMPANY
+        submittedByUserId INTEGER,
+        companyName TEXT NOT NULL,
+        contactName TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        city TEXT NOT NULL,
+        area TEXT,
+        details TEXT,
+        licenseImageRef TEXT,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        reviewNote TEXT,
+        serverId TEXT,
+        createdAt TEXT NOT NULL,
+        resolvedAt TEXT
+      )''');
+    await db.execute("CREATE INDEX IF NOT EXISTS idx_provreg_status ON provider_registrations(status, kind)");
     await db.execute('''
       CREATE TABLE IF NOT EXISTS pos_shifts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -983,6 +1003,12 @@ class Db {
         }
       }
     } catch (_) {}
+
+    // مزامنة الإشعارات من الخادم (v16.1): عمود serverId للتمييز والمنع من التكرار
+    try {
+      await db.execute("ALTER TABLE notifications ADD COLUMN serverId TEXT");
+    } catch (_) {}
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_notif_server ON notifications(serverId)');
 
     // أعمدة التوثيق KYC للمستخدمين
     try {

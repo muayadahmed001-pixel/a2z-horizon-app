@@ -21,8 +21,8 @@ class NotificationsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () async {
-              await app.repo.markAllRead(app.me!.id);
-              app.bump();
+              // v16.1: الخادم ثم المحلي — بلا إعادة جلب كاملة
+              await app.markAllNotificationsRead();
             },
             child: const Text('تعليم الكل مقروءاً'),
           ),

@@ -990,6 +990,83 @@ class JoinRequest {
       );
 }
 
+/// الغرف — تسجيل مزود خدمة ذاتي (REQ العميل 29/11)
+/// شبكة واي فاي محلية أو غرفة شركة توصيل — الاعتماد للإدارة حصراً
+class ProviderReg {
+  static const kindWifi = 'WIFI_NETWORK';
+  static const kindDelivery = 'DELIVERY_COMPANY';
+
+  final String id;
+  final String kind;
+  final int? submittedByUserId;
+  final String companyName;
+  final String contactName;
+  final String phone;
+  final String city;
+  final String? area;
+  final String? details;
+  final String? licenseImageRef;
+  final String status; // PENDING / APPROVED / REJECTED
+  final String? reviewNote;
+  final String createdAt;
+  final String? resolvedAt;
+
+  ProviderReg({
+    required this.id,
+    required this.kind,
+    this.submittedByUserId,
+    required this.companyName,
+    required this.contactName,
+    required this.phone,
+    required this.city,
+    this.area,
+    this.details,
+    this.licenseImageRef,
+    required this.status,
+    this.reviewNote,
+    required this.createdAt,
+    this.resolvedAt,
+  });
+
+  bool get isWifi => kind == kindWifi;
+  String get kindLabel => isWifi ? 'شبكة واي فاي' : 'شركة توصيل';
+
+  factory ProviderReg.fromMap(Map<String, Object?> m) => ProviderReg(
+        // الخادم يعيد id نصياً (uuid) والمحلي رقمياً — نوحّدها كنص
+        id: m['id']?.toString() ?? '',
+        kind: (m['kind'] ?? kindWifi) as String,
+        submittedByUserId: m['submittedByUserId'] is int ? m['submittedByUserId'] as int : int.tryParse('${m['submittedByUserId']}'),
+        companyName: (m['companyName'] ?? '') as String,
+        contactName: (m['contactName'] ?? '') as String,
+        phone: (m['phone'] ?? '') as String,
+        city: (m['city'] ?? '') as String,
+        area: m['area'] as String?,
+        details: m['details'] as String?,
+        licenseImageRef: m['licenseImageRef'] as String?,
+        status: (m['status'] ?? 'PENDING') as String,
+        reviewNote: m['reviewNote'] as String?,
+        createdAt: (m['createdAt'] ?? '') as String,
+        resolvedAt: m['resolvedAt'] as String?,
+      );
+
+  factory ProviderReg.fromApi(Map<String, dynamic> j) => ProviderReg(
+        id: (j['id'] ?? '') as String,
+        kind: (j['kind'] ?? kindWifi) as String,
+        submittedByUserId: null,
+        companyName: (j['companyName'] ?? '') as String,
+        contactName: (j['contactName'] ?? '') as String,
+        phone: (j['phone'] ?? '') as String,
+        city: (j['city'] ?? '') as String,
+        area: j['area'] as String?,
+        details: j['details'] as String?,
+        licenseImageRef: null,
+        status: (j['status'] ?? 'PENDING') as String,
+        reviewNote: j['reviewNote'] as String?,
+        createdAt: (j['createdAt'] ?? '') as String,
+        resolvedAt: j['resolvedAt'] as String?,
+      );
+}
+
 /// نتيجة عملية مالية موحّدة
 class OpResult {
   final bool ok;

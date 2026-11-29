@@ -60,6 +60,16 @@ class Endpoints {
 
   // ---------- طلبات الانضمام (Join Requests) ----------
   static const String submitJoin = '/join/submit';
+  static const String myJoin = '/join/my';
+
+  // ---------- الإشعارات من الخادم (v16.1 — إصلاح: إشعارات الخادم لم تكن تصل للتطبيق) ----------
+  static const String notifyMy = '/notify/my';
+  static const String notifyReadAll = '/notify/read-all';
+
+  // ---------- الغرف: تسجيل مزودي الخدمة الذاتي (REQ العميل 29/11) ----------
+  // أصحاب شبكات الواي فاي + شركات التوصيل — التقديم من نفس البوابة
+  static const String registryMy = '/registry/my';
+  static const String registrySubmit = '/registry/submit';
 
   // ---------- وكيل التغذية (Agent Wallet — REQ العميل 28/11) ----------
   static const String agentList = '/agent/agents';

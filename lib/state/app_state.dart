@@ -731,6 +731,76 @@ class AppState extends ChangeNotifier {
     return [];
   }
 
+  /// طلبات الانضمام التجاري — الخادم أولاً ثم السقوط المحلي (إصلاح فجوة: قائمة طلباتي لم تكن تقرأ من الخادم)
+  Future<List<JoinRequest>> fetchMyJoinRequests() async {
+    try {
+      final res = await ApiClient.instance.get(Endpoints.myJoin);
+      if (res['ok'] == true && res['requests'] is List) {
+        final list = <JoinRequest>[];
+        for (final j in (res['requests'] as List)) {
+          final m = j as Map<String, dynamic>;
+          list.add(JoinRequest(
+            id: int.tryParse('${m['id']}') ?? 0,
+            applicantName: '${m['applicantName'] ?? ''}',
+            phone: '${m['phone'] ?? ''}',
+            username: '${m['username'] ?? ''}',
+            passwordHash: '',
+            bizName: '${m['bizName'] ?? ''}',
+            topCategory: '${m['topCategory'] ?? ''}',
+            activityType: '${m['activityType'] ?? ''}',
+            city: '${m['city'] ?? ''}',
+            street: '${m['street'] ?? ''}',
+            mapCoords: m['mapCoords'] as String?,
+            licenseImageRef: m['licenseImageRef'] as String?,
+            status: '${m['status'] ?? 'PENDING'}',
+            reviewNote: m['reviewNote'] as String?,
+            createdUserId: null,
+            createdStoreId: null,
+            createdAt: '${m['createdAt'] ?? ''}',
+            resolvedAt: m['resolvedAt'] as String?,
+          ));
+        }
+        return list;
+      }
+    } catch (e) {
+      debugPrint('fetchMyJoinRequests API error: $e');
+    }
+    if (me != null) {
+      return repo.myJoinRequests(me!.id, phone: me!.phone);
+    }
+    return [];
+  }
+
+  /// تسجيلاتي من الغرف (شبكات واي فاي / غرف توصيل) — الخادم أولاً ثم السقوط المحلي
+  Future<List<ProviderReg>> fetchMyProviderRegs() async {
+    try {
+      final res = await ApiClient.instance.get(Endpoints.registryMy);
+      if (res['ok'] == true && res['registrations'] is List) {
+        final list = (res['registrations'] as List)
+            .map((j) => ProviderReg.fromApi(j as Map<String, dynamic>))
+            .toList();
+        if (list.isNotEmpty) return list;
+      }
+    } catch (e) {
+      debugPrint('fetchMyProviderRegs API error: $e');
+    }
+    if (me != null) {
+      return repo.myProviderRegs(userId: me!.id, phone: me!.phone);
+    }
+    return [];
+  }
+
+  /// تعليم كل الإشعارات مقروءة — الخادم ثم المحلي (v16.1)
+  Future<void> markAllNotificationsRead() async {
+    if (me == null) return;
+    try {
+      await ApiClient.instance.post(Endpoints.notifyReadAll);
+    } catch (_) {}
+    await repo.markAllRead(me!.id);
+    unread = 0;
+    notifyListeners();
+  }
+
   /// تحديث الحالة العامة
   Future<void> refresh() async {
     if (me == null) return;
@@ -757,6 +827,19 @@ class AppState extends ChangeNotifier {
       await fetchPockets();
       // إصلاح P0: جلب متاجر التاجر من الخادم قبل بناء البوابات والشاشات
       await _syncMerchantStoresFromApi();
+
+      // v16.1 إصلاح جوهري: سحب إشعارات الخادم إلى التخزين المحلي قبل حساب غير المقروء —
+      // إشعارات الخادم (اعتماد الانضمام/التسجيل، تمويل الوكيل، KYC…) لم تكن تصل للتطبيق إطلاقاً
+      try {
+        final nRes = await ApiClient.instance.get(Endpoints.notifyMy);
+        if (nRes['ok'] == true && nRes['notifications'] is List) {
+          final rows = <Map<String, Object?>>[];
+          for (final x in (nRes['notifications'] as List)) {
+            if (x is Map<String, dynamic>) rows.add(Map<String, Object?>.from(x));
+          }
+          if (rows.isNotEmpty) await repo.upsertServerNotifications(me!.id, rows);
+        }
+      } catch (_) {}
 
       try {
         unread = await repo.unreadCount(me!.id);

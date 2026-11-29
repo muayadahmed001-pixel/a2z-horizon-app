@@ -815,6 +815,29 @@ class Repo {
     return rows.map(NotificationRow.fromMap).toList();
   }
 
+  /// مزامنة إشعارات الخادم إلى التخزين المحلي (v16.1) — upsert عبر serverId بلا تكرار
+  Future<int> upsertServerNotifications(int userId, List<Map<String, Object?>> rows) async {
+    final d = await db;
+    var added = 0;
+    for (final r in rows) {
+      final sid = r['id']?.toString();
+      if (sid == null || sid.isEmpty) continue;
+      final exists = await d.query('notifications', where: 'serverId = ?', whereArgs: [sid], limit: 1);
+      if (exists.isNotEmpty) continue;
+      await d.insert('notifications', {
+        'userId': userId,
+        'title': r['title'] ?? '',
+        'body': r['body'] ?? '',
+        'type': 'server',
+        'read': (r['isRead'] == true) ? 1 : 0,
+        'serverId': sid,
+        'createdAt': (r['createdAt'] ?? DateTime.now().toIso8601String()) as String,
+      });
+      added++;
+    }
+    return added;
+  }
+
   Future<int> unreadCount(int userId) async {
     final d = await db;
     final rows = await d.rawQuery('SELECT COUNT(*) AS n FROM notifications WHERE userId = ? AND read = 0', [userId]);
@@ -1391,6 +1414,141 @@ class Repo {
     }
 
     return OpResultX(true, 'تم تقديم طلب الانضمام بنجاح — ستتم مراجعته والتواصل معك');
+  }
+
+  // ---------- الغرف: تسجيل مزودي الخدمة الذاتي (شبكات واي فاي + شركات توصيل) ----------
+  Future<List<ProviderReg>> myProviderRegs({int? userId, String? phone}) async {
+    final d = await db;
+    String p = phone ?? '';
+    if (p.isEmpty && userId != null && userId > 0) {
+      final rows = await d.query('users', where: 'id = ?', whereArgs: [userId]);
+      if (rows.isNotEmpty) p = (rows.first['phone'] ?? '') as String;
+    }
+    final cleanPhone = p.replaceAll(RegExp(r'\D'), '');
+    final rows = cleanPhone.isNotEmpty
+        ? await d.query('provider_registrations', where: 'submittedByUserId = ? OR phone = ?', whereArgs: [userId ?? -1, cleanPhone], orderBy: 'id DESC')
+        : await d.query('provider_registrations', where: 'submittedByUserId = ?', whereArgs: [userId ?? -1], orderBy: 'id DESC');
+    return rows.map(ProviderReg.fromMap).toList();
+  }
+
+  Future<List<ProviderReg>> allProviderRegs({String? kind, String? status}) async {
+    final d = await db;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (kind != null) {
+      where.add('kind = ?');
+      args.add(kind);
+    }
+    if (status != null) {
+      where.add('status = ?');
+      args.add(status);
+    }
+    final rows = where.isEmpty
+        ? await d.query('provider_registrations', orderBy: 'id DESC')
+        : await d.query('provider_registrations', where: where.join(' AND '), whereArgs: args, orderBy: 'id DESC');
+    return rows.map(ProviderReg.fromMap).toList();
+  }
+
+  Future<OpResultX> submitProviderReg({
+    int? userId,
+    required String kind,
+    required String companyName,
+    required String contactName,
+    required String phone,
+    required String city,
+    String? area,
+    String? details,
+    String? licenseImageRef,
+  }) async {
+    final d = await db;
+    final cleanPhone = phone.replaceAll(RegExp(r'\D'), '');
+    if (companyName.trim().isEmpty || contactName.trim().isEmpty || city.trim().isEmpty) {
+      return OpResultX(false, 'أكمل بيانات التسجيل المطلوبة');
+    }
+    if (cleanPhone.length < 4) return OpResultX(false, 'رقم الهاتف غير صالح');
+
+    final dupe = await d.query('provider_registrations',
+        where: 'phone = ? AND kind = ? AND status = ?', whereArgs: [cleanPhone, kind, 'PENDING']);
+    if (dupe.isNotEmpty) return OpResultX(false, 'يوجد طلب تسجيل قيد المراجعة بهذا الرقم لنفس النوع');
+
+    await d.insert('provider_registrations', {
+      'kind': kind,
+      'submittedByUserId': userId,
+      'companyName': companyName.trim(),
+      'contactName': contactName.trim(),
+      'phone': cleanPhone,
+      'city': city.trim(),
+      'area': area?.trim(),
+      'details': details?.trim(),
+      'licenseImageRef': licenseImageRef,
+      'status': 'PENDING',
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+
+    // إشعار الإدارة
+    final admins = await d.query('users', where: "role = 'ADMIN'");
+    final kindLabel = kind == ProviderReg.kindWifi ? 'شبكة واي فاي' : 'غرفة توصيل';
+    for (final a in admins) {
+      await d.insert('notifications', {
+        'userId': a['id'],
+        'title': 'طلب تسجيل $kindLabel جديد',
+        'body': '$companyName — $city تقدم بطلب انضمام كـ$kindLabel. راجعه من طلبات الانضمام.',
+        'type': 'system',
+        'read': 0,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    }
+    return OpResultX(true, 'تم إرسال طلب التسجيل — ستتم مراجعة البيانات والتواصل معك');
+  }
+
+  Future<OpResultX> resolveProviderReg({
+    required String regId,
+    required bool approve,
+    required int adminId,
+    String? note,
+  }) async {
+    final d = await db;
+    final idInt = int.tryParse(regId);
+    if (idInt == null) return OpResultX(false, 'الطلب غير موجود');
+    final rows = await d.query('provider_registrations', where: 'id = ?', whereArgs: [idInt]);
+    if (rows.isEmpty) return OpResultX(false, 'الطلب غير موجود');
+    final reg = ProviderReg.fromMap(rows.first);
+    if (reg.status != 'PENDING') return OpResultX(false, 'تم البت في هذا الطلب مسبقاً');
+
+    final now = DateTime.now().toIso8601String();
+    if (!approve) {
+      await d.update(
+        'provider_registrations',
+        {'status': 'REJECTED', 'reviewNote': note ?? 'تم رفض الطلب لعدم اكتمال الشروط', 'resolvedAt': now},
+        where: 'id = ?',
+        whereArgs: [idInt],
+      );
+      if (reg.submittedByUserId != null) {
+        await d.insert('notifications', {
+          'userId': reg.submittedByUserId,
+          'title': 'بخصوص طلب التسجيل',
+          'body': 'نعتذر، لم يكتمل اعتماد تسجيل ${reg.companyName}: ${note ?? 'غير مكتمل'}',
+          'type': 'system',
+          'read': 0,
+          'createdAt': now,
+        });
+      }
+      return OpResultX(true, 'تم رفض الطلب');
+    }
+
+    await d.update('provider_registrations',
+        {'status': 'APPROVED', 'resolvedAt': now, 'reviewNote': null}, where: 'id = ?', whereArgs: [idInt]);
+    if (reg.submittedByUserId != null) {
+      await d.insert('notifications', {
+        'userId': reg.submittedByUserId,
+        'title': 'تم اعتماد تسجيلك',
+        'body': 'أهلاً بك! ${reg.companyName} أصبحت شريكاً معتمداً في A2Z — سنتواصل معك لتفعيل الخدمة.',
+        'type': 'system',
+        'read': 0,
+        'createdAt': now,
+      });
+    }
+    return OpResultX(true, 'تم اعتماد التسجيل بنجاح');
   }
 
   Future<OpResultX> resolveJoinRequest({

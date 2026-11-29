@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
+import '../common/provider_reg_sheet.dart';
 import '../common/widgets.dart';
 import 'customer_activities.dart';
 import 'customer_order_tracking_view.dart';
@@ -43,14 +44,16 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
       onRefresh: () async => app.bump(),
       child: FutureBuilder<List<dynamic>>(
         future: Future.wait([
-          app.repo.myJoinRequests(me.id, phone: me.phone),
+          app.fetchMyJoinRequests(),
           app.repo.orders(customerId: me.id, limit: 10),
           app.repo.entries(limit: 40),
+          app.fetchMyProviderRegs(),
         ]),
         builder: (context, snap) {
           final joinReqs = snap.hasData ? (snap.data![0] as List<JoinRequest>) : <JoinRequest>[];
           final orders = snap.hasData ? (snap.data![1] as List<Order>) : <Order>[];
           final entries = snap.hasData ? (snap.data![2] as List<JournalEntry>) : <JournalEntry>[];
+          final myRegs = snap.hasData && snap.data!.length > 3 ? (snap.data![3] as List<ProviderReg>) : <ProviderReg>[];
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -85,10 +88,43 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              // ===== بطاقة دخول مزودي الخدمات (REQ العميل 28/11) — فريق التوصيل واللوجستيات =====
-              _ServiceProvidersCard(
-                onTap: () => _openServiceProvidersSheet(context),
+              const SizedBox(height: 14),
+
+              // ===== الغرف — تسجيل مزودي الخدمة الذاتي (REQ العميل 29/11) =====
+              // أصحاب شبكات الواي فاي يسجلون شبكاتهم بأنفسهم + شركات التوصيل تنضم كغرفة
+              _buildSectionHeader(
+                icon: Icons.hub_outlined,
+                title: 'الغرف — سجّل مزود خدمتك بنفسك',
+                sub: 'شبكات واي فاي • شركات توصيل — الاعتماد من الإدارة',
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ActionCard(
+                      icon: Icons.wifi_rounded,
+                      title: 'سجّل شبكة واي فاي',
+                      sub: 'أضف شبكتك وباقاتها للعملاء',
+                      badge: 'أصحاب الشبكات',
+                      iconColor: const Color(0xFF0891B2),
+                      bgColor: const Color(0xFFECFEFF),
+                      borderColor: const Color(0xFFA5F3FC),
+                      onTap: () => ProviderRegSheet.show(context, kind: ProviderReg.kindWifi, onDone: () => app.bump()),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _ActionCard(
+                      icon: Icons.local_shipping_rounded,
+                      title: 'سجّل غرفة توصيل',
+                      sub: 'انضم كشركة توصيل للمنصة',
+                      badge: 'شركات التوصيل',
+                      iconColor: const Color(0xFF7C3AED),
+                      bgColor: const Color(0xFFF5F3FF),
+                      borderColor: const Color(0xFFDDD6FE),
+                      onTap: () => ProviderRegSheet.show(context, kind: ProviderReg.kindDelivery, onDone: () => app.bump()),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
 
@@ -164,6 +200,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 const SizedBox(height: 16),
               ],
 
+              // ===== تسجيلاتي من الغرف (شبكات واي فاي / غرف توصيل) =====
+              if (myRegs.isNotEmpty) ...[
+                _buildSectionHeader(
+                  icon: Icons.hub_outlined,
+                  title: 'تسجيلاتي كمزود خدمة',
+                  sub: '${myRegs.length} تسجيل — متابعة الاعتماد من الإدارة',
+                ),
+                ...myRegs.map((r) => _buildProviderRegCard(r)),
+                const SizedBox(height: 16),
+              ],
+
               // ===== طلباتي والتوصيل الحي =====
               _buildSectionHeader(
                 icon: Icons.local_shipping_outlined,
@@ -229,6 +276,74 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             ],
           );
         },
+      ),
+    );
+  }
+
+
+  /// كرت تسجيل مزود خدمة (شبكة واي فاي / غرفة توصيل) — الحالة + ملاحظة الإدارة
+  Widget _buildProviderRegCard(ProviderReg r) {
+    final okColor = A2Z.okOf(context);
+    final warnColor = A2Z.warnOf(context);
+    final errColor = A2Z.destructiveOf(context);
+    final (color, label, icon) = switch (r.status) {
+      'APPROVED' => (okColor, 'معتمد', Icons.check_circle_rounded),
+      'REJECTED' => (errColor, 'مرفوض', Icons.cancel_rounded),
+      _ => (warnColor, 'قيد المراجعة', Icons.hourglass_top_rounded),
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: (r.isWifi ? const Color(0xFF0891B2) : const Color(0xFF7C3AED)).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(r.isWifi ? Icons.wifi_rounded : Icons.local_shipping_rounded,
+                color: r.isWifi ? const Color(0xFF0891B2) : const Color(0xFF7C3AED), size: 22),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(r.companyName, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                const SizedBox(height: 2),
+                Text(
+                  '${r.kindLabel} — ${r.city}${r.area != null && r.area!.isNotEmpty ? ' / ${r.area}' : ''}',
+                  style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
+                ),
+                if (r.reviewNote != null && r.reviewNote!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text('ملاحظة الإدارة: ${r.reviewNote}', style: TextStyle(fontSize: 10.5, height: 1.4, color: A2Z.ink3Of(context))),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 13, color: color),
+                const SizedBox(width: 4),
+                Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -769,97 +884,14 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
     });
   }
 
+  // REQ العميل 29/11: الدخول للفريق يفتح بوابة الاختيار أولاً —
+  // مربعان: فريق تابع للنشاط التجاري / فريق تابع للمنصة
   void _openTeamSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => const TeamLoginModal(),
-    );
-  }
-
-  void _openServiceProvidersSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => const ServiceProvidersLoginModal(),
-    );
-  }
-}
-
-/// بطاقة دخول مزودي الخدمات — فريق التوصيل واللوجستيات الخاص بالمنصة (REQ العميل)
-class _ServiceProvidersCard extends StatelessWidget {
-  final VoidCallback onTap;
-  const _ServiceProvidersCard({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE4E7EC)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.30)),
-              ),
-              alignment: Alignment.center,
-              child: Icon(Icons.local_shipping_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'دخول مزودي الخدمات',
-                    style: TextStyle(
-                      fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
-                      fontSize: 14.5,
-                      color: A2Z.inkOf(context),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'فرق التوصيل والشحن — بوابة الكابتن',
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context), height: 1.4),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'لوجستيات',
-                style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: A2Z.ink3Of(context)),
-          ],
-        ),
-      ),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => const TeamGateSheet(),
     );
   }
 }

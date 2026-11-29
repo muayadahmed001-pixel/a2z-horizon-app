@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -27,7 +28,7 @@ class _AdminJoinsViewState extends State<AdminJoinsView> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -50,7 +51,8 @@ class _AdminJoinsViewState extends State<AdminJoinsView> with SingleTickerProvid
           indicatorWeight: 3,
           tabs: const [
             Tab(text: 'قيد المراجعة'),
-            Tab(text: 'سجل الطلبات المعالجة'),
+            Tab(text: 'السجل المعالج'),
+            Tab(text: 'الغرف (شبكات وشركات)'),
           ],
         ),
       ),
@@ -59,6 +61,7 @@ class _AdminJoinsViewState extends State<AdminJoinsView> with SingleTickerProvid
         children: const [
           _PendingJoinsTab(),
           _DecidedJoinsTab(),
+          _ProviderRegsTab(),
         ],
       ),
     );
@@ -499,6 +502,315 @@ class _DecidedJoinsTab extends StatelessWidget {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+
+// ============================================================
+// التبويب 3: الغرف — تسجيلات مزودي الخدمة الذاتية (REQ العميل 29/11)
+// شبكات الواي فاي + شركات التوصيل: قائمة قيد المراجعة + الاعتماد/الرفض
+// الخادم أولاً (admin/registry-list) ثم السقوط المحلي
+// ============================================================
+class _ProviderRegsTab extends StatefulWidget {
+  const _ProviderRegsTab();
+
+  @override
+  State<_ProviderRegsTab> createState() => _ProviderRegsTabState();
+}
+
+class _ProviderRegsTabState extends State<_ProviderRegsTab> {
+  bool _busy = false;
+  List<ProviderReg> _regs = [];
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    // الخادم أولاً — إن توفر
+    try {
+      final res = await apiAdminGet('registry-list');
+      if (res['ok'] == true && res['registrations'] is List) {
+        if (!mounted) return;
+        setState(() {
+          _regs = (res['registrations'] as List)
+              .map((j) => ProviderReg.fromApi(j as Map<String, dynamic>))
+              .toList();
+          _loaded = true;
+        });
+        return;
+      }
+    } catch (_) {}
+    // السقوط المحلي
+    final local = await app.repo.allProviderRegs();
+    if (!mounted) return;
+    setState(() {
+      _regs = local;
+      _loaded = true;
+    });
+  }
+
+  Future<Map<String, dynamic>> apiAdminGet(String action) async {
+    final app = context.read<AppState>();
+    final res = await ApiClient.instance.get('/admin/$action');
+    return res;
+  }
+
+  Future<void> _resolve(ProviderReg r, bool approve) async {
+    final app = context.read<AppState>();
+    String? note;
+    if (!approve) {
+      note = await _askRejectNote();
+      if (note == null) return;
+    } else {
+      final confirmed = await _confirm(title: 'اعتماد ${r.kindLabel}', body: 'اعتماد «${r.companyName}» (${r.city})؟ سيرسل إشعاراً فورياً لصاحبه.');
+      if (confirmed != true) return;
+    }
+    setState(() => _busy = true);
+    String msg;
+    try {
+      final res = await ApiClient.instance.post('/admin/${approve ? 'registry-approve' : 'registry-reject'}',
+          data: {'registrationId': r.id, if (note != null && note.isNotEmpty) 'note': note});
+      if (res['ok'] == true) {
+        msg = approve ? 'تم اعتماد التسجيل — وصل إشعار صاحبه' : 'تم رفض الطلب';
+        await app.repo.resolveProviderReg(regId: r.id, approve: approve, adminId: app.me?.id ?? 0, note: note);
+      } else {
+        msg = '${res['message'] ?? 'تعذر تنفيذ الإجراء'}';
+      }
+    } catch (_) {
+      final local = await app.repo.resolveProviderReg(regId: r.id, approve: approve, adminId: app.me?.id ?? 0, note: note);
+      msg = local.message;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: approve ? const Color(0xFF16A34A) : const Color(0xFFB45309)));
+    await _load();
+    app.bump();
+  }
+
+  Future<bool?> _confirm({required String title, required String body}) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+        content: Text(body, style: const TextStyle(fontSize: 13, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
+        ],
+      ),
+    );
+  }
+
+  Future<String?> _askRejectNote() {
+    final ctrl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('سبب الرفض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 3,
+          maxLength: 300,
+          decoration: const InputDecoration(hintText: 'اكتب سبب الرفض — يصل لصاحب الطلب', counterText: ''),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim().isEmpty ? 'بيانات غير مكتملة' : ctrl.text.trim()),
+            child: const Text('رفض الطلب'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const LoadingView(label: 'جارٍ جلب تسجيلات الغرف…');
+    final pending = _regs.where((r) => r.status == 'PENDING').toList();
+    final decided = _regs.where((r) => r.status != 'PENDING').toList();
+
+    if (_regs.isEmpty) {
+      return EmptyState(
+        icon: '🚚',
+        title: 'لا توجد تسجيلات غرف بعد',
+        sub: 'طلبات شبكات الواي فاي وشركات التوصيل تظهر هنا فور تقديمها من شاشة الأنشطة',
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // لافتة
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [const Color(0xFF7C3AED).withValues(alpha: 0.10), const Color(0xFF0891B2).withValues(alpha: 0.08)]),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.30)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.hub_rounded, color: Color(0xFF7C3AED), size: 26),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'الغرف المقدمة ذاتياً: ${_regs.length} — قيد المراجعة: ${pending.length}\nاعتماد الشبكة/الغرفة يرسل إشعاراً فورياً لصاحبها',
+                    style: const TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (pending.isNotEmpty) ...[
+            SectionHead(icon: '⏳', title: 'قيد المراجعة', sub: '${pending.length} طلب بانتظار قرارك'),
+            ...pending.map((r) => _regCard(r, decided: false)),
+          ],
+          if (decided.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SectionHead(icon: '✅', title: 'المعالجة', sub: '${decided.length} تسجيل مُعتمد أو مرفوض'),
+            ...decided.map((r) => _regCard(r, decided: true)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _regCard(ProviderReg r, {required bool decided}) {
+    final okColor = A2Z.okOf(context);
+    final errColor = A2Z.destructiveOf(context);
+    final warnColor = A2Z.warnOf(context);
+    final (color, label, icon) = switch (r.status) {
+      'APPROVED' => (okColor, 'معتمد', Icons.check_circle_rounded),
+      'REJECTED' => (errColor, 'مرفوض', Icons.cancel_rounded),
+      _ => (warnColor, 'قيد المراجعة', Icons.hourglass_top_rounded),
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: (r.isWifi ? const Color(0xFF0891B2) : const Color(0xFF7C3AED)).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(r.isWifi ? Icons.wifi_rounded : Icons.local_shipping_rounded,
+                    color: r.isWifi ? const Color(0xFF0891B2) : const Color(0xFF7C3AED), size: 24),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.companyName, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                    Text('${r.kindLabel} — ${r.contactName}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 13, color: color),
+                    const SizedBox(width: 4),
+                    Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _chip(Icons.phone_rounded, r.phone),
+              _chip(Icons.location_city_rounded, '${r.city}${r.area != null && r.area!.isNotEmpty ? ' — ${r.area}' : ''}'),
+              _chip(Icons.schedule_rounded, r.createdAt.length > 16 ? r.createdAt.substring(0, 16).replaceFirst('T', ' ') : r.createdAt),
+            ],
+          ),
+          if (r.details != null && r.details!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(r.details!, style: TextStyle(fontSize: 11.5, height: 1.5, color: A2Z.inkSoftOf(context))),
+          ],
+          if (r.reviewNote != null && r.reviewNote!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('ملاحظة: ${r.reviewNote}', style: TextStyle(fontSize: 11, height: 1.4, color: A2Z.ink3Of(context))),
+          ],
+          if (!decided) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: A2Z.okOf(context),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                    onPressed: _busy ? null : () => _resolve(r, true),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('اعتماد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: A2Z.destructiveOf(context),
+                      side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                    onPressed: _busy ? null : () => _resolve(r, false),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    label: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: A2Z.softBgOf(context),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: A2Z.ink3Of(context)),
+          const SizedBox(width: 4),
+          Text(text, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
+        ],
       ),
     );
   }

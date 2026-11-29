@@ -60,10 +60,164 @@ class _RoleGate {
 }
 
 // ============================================================
+// بوابة الدخول للفريق — أولاً تختار نوع الفريق (REQ العميل 29/11):
+// مربعان: «فريق تابع للنشاط التجاري» (تاجر/نقطة بيع) أو «فريق تابع للمنصة» (توصيل المنصة)
+// ثم تفتح ورقة الدخول المطابقة — بلا توجيه خاطئ صامت
+// ============================================================
+class TeamGateSheet extends StatelessWidget {
+  const TeamGateSheet({super.key});
+
+  static Future<void> show(BuildContext context) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => const TeamGateSheet(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.30)),
+                ),
+                alignment: Alignment.center,
+                child: Icon(Icons.groups_rounded, color: cs.primary, size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('الدخول للفريق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context))),
+                    Text('اختر نوع الفريق المناسب لك', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
+                  ],
+                ),
+              ),
+              IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+            ],
+          ),
+          const Divider(height: 24),
+          // ===== المربع الأول: فريق تابع للنشاط التجاري =====
+          _TeamGateBox(
+            icon: Icons.storefront_rounded,
+            title: 'دخول فريق تابع للنشاط التجاري',
+            sub: 'موظفو المحلات والمطاعم ونقاط البيع — كاشير • مشرف • مالك متجر',
+            onTap: () {
+              Navigator.pop(context);
+              TeamLoginModal.show(context);
+            },
+          ),
+          const SizedBox(height: 12),
+          // ===== المربع الثاني: فريق تابع للمنصة =====
+          _TeamGateBox(
+            icon: Icons.local_shipping_rounded,
+            title: 'دخول فريق تابع للمنصة',
+            sub: 'كباتن التوصيل وفرق الشحن واللوجستيات المعتمدة من A2Z',
+            onTap: () {
+              Navigator.pop(context);
+              ServiceProvidersLoginModal.show(context);
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'إن كنت شركة توصيل كاملة وتريد الانضمام كغرفة — سجّل من بطاقة «سجّل غرفة توصيل» في هذه الشاشة',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, height: 1.5, color: A2Z.ink3Of(context)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TeamGateBox extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+
+  const _TeamGateBox({required this.icon, required this.title, required this.sub, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.primary.withValues(alpha: 0.05),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: cs.primary.withValues(alpha: 0.30)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, color: cs.primary, size: 26),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                    const SizedBox(height: 3),
+                    Text(sub, style: TextStyle(fontSize: 11, height: 1.4, color: A2Z.inkSoftOf(context))),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: cs.primary, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
 // ورقة دخول الفريق (كاشير / كابتن / مشرف)
 // ============================================================
 class TeamLoginModal extends StatefulWidget {
   const TeamLoginModal({super.key});
+
+  static Future<void> show(BuildContext context) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => const TeamLoginModal(),
+    );
+  }
 
   @override
   State<TeamLoginModal> createState() => _TeamLoginModalState();
@@ -209,6 +363,15 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
 // ============================================================
 class ServiceProvidersLoginModal extends StatefulWidget {
   const ServiceProvidersLoginModal({super.key});
+
+  static Future<void> show(BuildContext context) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => const ServiceProvidersLoginModal(),
+    );
+  }
 
   @override
   State<ServiceProvidersLoginModal> createState() => _ServiceProvidersLoginModalState();
