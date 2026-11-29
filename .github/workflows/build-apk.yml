@@ -88,7 +88,10 @@ jobs:
       # الآن: APK لكل معمارية (~25-30 MB لـarm64) + ملفات رموز لحل تتبعات الأعطال.
       - name: Build release APKs (split per ABI + obfuscated, versionCode-aligned)
         run: |
-          BUILD_NUM=$((10000 + GITHUB_RUN_NUMBER))
+          # الأساس 20000: أعلى من أعلى versionCode شحناه يوماً (أقصى سابق 14056
+          # = x64 مع إزاحته في v16.1.1) — فتثبّت أي حزمة من هذا الإصدار كترقية
+          # فوق أي نسخة سابقة من أي نوع (شاملة أو منقسمة).
+          BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
           echo "Using base build-number: $BUILD_NUM"
           # Flutter يضيف إزاحة versionCode لحزم split: +1000 armv7 / +2000 arm64 /
           # +4000 x86_64 (قياس فعلي من v16.1.1: 11056/12056/14056 مقابل 10056 للشاملة).
@@ -135,7 +138,7 @@ jobs:
       # تخرج الحزم الأربع كلها بنفس versionCode دون أي فخ تراجع.
       - name: Build universal release APK (all ABIs, obfuscated)
         run: |
-          BUILD_NUM=$((10000 + GITHUB_RUN_NUMBER))
+          BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
           flutter build apk --release \
             --build-number=$BUILD_NUM \
             --obfuscate \
@@ -189,7 +192,7 @@ jobs:
           FAIL=0
           # (أ) تأكيد المساواة الكاملة في versionCode بين الحزم الأربع
           # (شاملة + منقسمة) — لا فخ تراجع ممكن بين أي نوعين.
-          BUILD_NUM=$((10000 + GITHUB_RUN_NUMBER))
+          BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
           for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
             CODE=$("$BT/aapt2" dump badging "$OUT/$APK" 2>/dev/null | head -1 | sed "s/.*versionCode='\([0-9]*\)'.*/\1/")
             echo "$APK -> versionCode=$CODE"
@@ -270,7 +273,7 @@ jobs:
             ### ماذا تغيّر؟
             - **توقيع ثلاثي كامل v1+v2+v3** على كل حزمة (الإصدارات السابقة كانت v2+v3 فقط). بعض مثبّتات الأجهزة ترفض الحزمة بلا توقيع v1 وتظهر رسالة «الحزمة غير صالحة» — الآن كل مثبّت على كل جهاز يقبل الحزمة.
             - **تغليف ZIP**: نزّل ملف ZIP ثم فك الضغط وثبّت APK بداخله. هذا يمنع المتصفح من إفساد ملف APK أثناء التنزيل (السبب الأول لهذا الخطأ)، ويكشف أي تنزيل ناقص فوراً عند فك الضغط.
-            - **versionCode أحدث من كل الإصدارات السابقة** — يثبّت كترقية مباشرة فوق أي نسخة قديمة.
+            - **versionCode موحّد (20000+) للحزم الأربع وأعلى من كل ما سبق** — تثبيت أي ملف من هنا ينجح كترقية مباشرة فوق أي نسخة قديمة من أي نوع (شاملة أو منقسمة) دون أي رفض.
 
             ### أي ملف تنزّل؟
             - الجهاز الحديث (أندرويد 7 فأعلى — معظم الهواتف): **A2Z-Horizon-arm64-release.zip** (أصغر حجماً وأسرع تنزيلاً).
