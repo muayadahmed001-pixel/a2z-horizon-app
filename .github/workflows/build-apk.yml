@@ -11,6 +11,11 @@ on:
         required: false
         default: "https://a2z.durra-abhar.com/api"
 
+# بناء واحد في كل مرة: منع سباق الإصدارات على versionCode/الـ release
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -40,6 +45,13 @@ jobs:
       - name: Flutter version
         run: flutter --version
 
+      # جودة الكود قبل البناء: التحليل الثابت والاختبارات يجب أن تنجح
+      - name: Analyze + test
+        run: |
+          flutter pub get
+          flutter analyze --no-pub
+          flutter test --no-pub
+
       # مجلد android في هذا المستودع يفتقد ملفات الـ Gradle wrapper (gradlew + jar)
       # تستعاد هنا من ذاكرة Flutter SDK بدون تعديل أي ملفات موجودة.
       - name: Restore missing Android Gradle wrapper files
@@ -59,45 +71,43 @@ jobs:
           test -f android/gradle/wrapper/gradle-wrapper.jar
           test -f android/gradlew
 
-      # توقيع الإصدار من الأسرار إن توفرت (للنشر على المتاجر) — وإلا يوقع بمفتاح debug للتجربة
-      - name: Configure release signing (optional, from secrets)
+      # توقيع الإصدار من الأسرار — إلزامي: لا يُسمح أبداً بنشر حزمة release موقّعة
+      # بمفتاح debug (هكذا نشأ تعارض التواقيع على أجهزة المستخدمين: حزمة بمفتاح
+      # مختلف عن المثبّت يرفضها أندرويد برسالة «لم يتم التثبيت / الحزمة غير صالحة»).
+      - name: Configure release signing (required)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
-            {
-              echo "storeFile=upload-keystore.jks"
-              echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
-              echo "keyAlias=$ANDROID_KEY_ALIAS"
-              echo "keyPassword=$ANDROID_KEY_PASSWORD"
-            } > android/key.properties
-            echo "Release signing configured from secrets"
-          else
-            echo "No keystore secret found - release APK will be signed with the debug key (testing only)"
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::release signing secrets missing (ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD). Refusing to build a debug-signed release."
+            exit 1
           fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+          # نطبع بصمة الشهادة في السجل: يجب أن تكون d60e4a9f… في كل بناء — أي اختلاف
+          # يعني مفتاحاً مختلفاً ورفض الترقية على أجهزة المستخدمين
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          echo "Release signing configured from secrets; build-tools: $BT"
 
       - name: Install dependencies
         run: flutter pub get
 
-      # إصلاح تدقيق A7: تقسيم حسب المعمارية (split-per-abi) + تعمية كود Dart (obfuscate)
-      # الـAPK السابق كان Fat APK بثلاث نسخ من المحرك (57.7 MB من أصل 68.3).
-      # الآن: APK لكل معمارية (~25-30 MB لـarm64) + ملفات رموز لحل تتبعات الأعطال.
+      # تقسيم حسب المعمارية (split-per-abi) + تعمية كود Dart + توحيد versionCode:
+      # Flutter يضيف إزاحة versionCode لحزم split (+1000 armv7 / +2000 arm64 / +4000 x86_64)
+      # فنعوّضها في build-number لكل معمارية حتى تخرج الحزم الأربع (شاملة + 3 منقسمة)
+      # بنفس versionCode تماماً — لا فخ «تراجع» عند التنقل بين نوعي الحزم.
       - name: Build release APKs (split per ABI + obfuscated, versionCode-aligned)
         run: |
-          # الأساس 20000: أعلى من أعلى versionCode شحناه يوماً (أقصى سابق 14056
-          # = x64 مع إزاحته في v16.1.1) — فتثبّت أي حزمة من هذا الإصدار كترقية
-          # فوق أي نسخة سابقة من أي نوع (شاملة أو منقسمة).
           BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
           echo "Using base build-number: $BUILD_NUM"
-          # Flutter يضيف إزاحة versionCode لحزم split: +1000 armv7 / +2000 arm64 /
-          # +4000 x86_64 (قياس فعلي من v16.1.1: 11056/12056/14056 مقابل 10056 للشاملة).
-          # هذا يخلق فخ «تراجع»: من يثبّت arm64 ثم يجرب الشاملة يُرفض لأن ترقيمها أقل.
-          # الحل: نعوّض الإزاحة في build-number لكل معمارية لتخرج الحزم الأربع
-          # جميعها بنفس versionCode النهائي تماماً — لا تراجع ممكن بين أي نوعين.
           flutter build apk --release \
             --target-platform android-arm \
             --split-per-abi \
@@ -120,9 +130,6 @@ jobs:
             --split-debug-info=build/symbols \
             --dart-define=API_BASE_URL="$API_BASE_URL"
           ls -la build/app/outputs/flutter-apk/
-          # تحقق صارم: الحزم المنقسمة الثلاث تحمل نفس versionCode الأساسي تماماً
-          # (الشاملة تُبنى في الخطوة التالية بـ BUILD_NUM مباشرة وتفحص لاحقاً في
-          # خطوة التحقق مع الجميع).
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           FAIL=0
           for APK in app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
@@ -132,10 +139,7 @@ jobs:
           done
           exit $FAIL
 
-      # إصلاح جذر "الحزمة غير صالحة": APK شامل يعمل على جميع المعماريات
-      # يمنع خطأ تثبيت ملف معمارية خاطئة على الهاتف (x86_64 على جهاز ARM مثلاً).
-      # بنفس BUILD_NUM الأساسي — ومع معاوضة الإزاحات في خطوة الحزم المنقسمة
-      # تخرج الحزم الأربع كلها بنفس versionCode دون أي فخ تراجع.
+      # APK شامل يعمل على جميع المعماريات — يمنع خطأ تثبيت ملف معمارية خاطئة
       - name: Build universal release APK (all ABIs, obfuscated)
         run: |
           BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
@@ -146,85 +150,56 @@ jobs:
             --dart-define=API_BASE_URL="$API_BASE_URL"
           ls -la build/app/outputs/flutter-apk/
 
-      # الحل النهائي لـ«الحزمة غير صالحة»: AGP يتجاهل enableV1Signing عندما minSdk>=24
-      # فتخرج الحزمة بـ v2+v3 فقط، وبعض مثبّتات الأجهزة (MIUI وبعض مثبّتات مديري
-      # الملفات) ترفض حزمة بلا توقيع v1. apksigner يضيف v1 فعلياً حتى مع minSdk>=24
-      # (سلوك موثّق: --v1-signing-enabled true) → نعيد توقيع كل حزمة بالمخططات الثلاثة
-      # v1+v2+v3 بنفس مفتاح الإصدار الرسمي. أندرويد 7+ يستخدم v2/v3 ويتجاهل v1 —
-      # لا ضرر إطلاقاً، والفائدة قبول الحزمة على كل مثبّت بلا استثناء.
-      - name: Force-sign all APKs with v1+v2+v3 (maximum installer compatibility)
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -e
-          KS=android/app/upload-keystore.jks
-          if [ ! -f "$KS" ]; then
-            echo "::warning::No release keystore found - skipping v1+v2+v3 force-sign (debug-signed test build)"
-            exit 0
-          fi
-          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          OUT=build/app/outputs/flutter-apk
-          echo "Using build-tools: $BT"
-          for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
-            "$BT/apksigner" sign \
-              --ks "$KS" \
-              --ks-key-alias "$ANDROID_KEY_ALIAS" \
-              --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" \
-              --key-pass "pass:$ANDROID_KEY_PASSWORD" \
-              --v1-signing-enabled true \
-              --v2-signing-enabled true \
-              --v3-signing-enabled true \
-              --out "$OUT/re-signed-$APK" "$OUT/$APK"
-            mv "$OUT/re-signed-$APK" "$OUT/$APK"
-            echo "Force-signed $APK with v1+v2+v3 (official release key)"
-          done
-
-      # إثبات التوقيع في سجل البناء: يطبع مخططات التواقيع (v1/v2/v3) + شهادة التوقيع
-      # للتحقق من استمرارية نفس المفتاح عبر الإصدارات، ومن أن كل حزمة تحمل التواقيع الثلاثة
-      # (أي اختلاف هنا يعني تعارض تواقيع عند الترقية على أجهزة المستخدمين).
-      - name: Verify APK signatures + versionCode uniformity (all packages)
+      # توقيع الحزم يتم داخل Gradle نفسه (v1+v2+v3 عبر signingConfigs.release في
+      # android/app/build.gradle.kts). لا إعادة توقيع خارجية بعد البناء: إعادة
+      # التوقيع بـ apksigner كانت الفرق الوحيد بين إصدار كان يثبت وإصدارين رُفضا
+      # على أجهزة المستخدمين، وهي غير مطلوبة تقنياً لأن AGP ينتج نفس التواقيع.
+      - name: Verify APK signatures, alignment + versionCode uniformity (all packages)
         run: |
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           OUT=build/app/outputs/flutter-apk
           echo "Using build-tools: $BT"
-          FAIL=0
-          # (أ) تأكيد المساواة الكاملة في versionCode بين الحزم الأربع
-          # (شاملة + منقسمة) — لا فخ تراجع ممكن بين أي نوعين.
           BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
+          FAIL=0
+          # (أ) versionCode موحّد للحزم الأربع
           for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
             CODE=$("$BT/aapt2" dump badging "$OUT/$APK" 2>/dev/null | head -1 | sed "s/.*versionCode='\([0-9]*\)'.*/\1/")
             echo "$APK -> versionCode=$CODE"
             [ "$CODE" = "$BUILD_NUM" ] || { echo "::error::$APK versionCode $CODE != $BUILD_NUM"; FAIL=1; }
           done
-          # (ب) فحص توقيع صادق لكل حزمة: apksigner verify يتخطى فحص v1 ويطبع false
-          # عندما minSdk>=24 (أندرويد 7+ لا يتحقق عبر v1 أصلاً — لا يعني غياب
-          # التوقيع؛ أثبتنا بنياً في v16.1.1 أنه كامل وصحيح). نؤكد وجود v1 بنيوياً
-          # (ملفات JAR) ونؤكد v2/v3 بالقيمة وليس بالسطر.
+          # (ب) التوقيع: نتحقق بالقيمة للمخططات الثلاثة. نمرر --min-sdk-version 21
+          # لي فحص apksigner v1 فعلياً (ب minSdk 24 يتخطى v1 ويطبع false حتى لو موجودة).
+          # كذلك نتحقق أن بصمة الشهادة واحدة في كل الحزم = مفتاح الإصدار الرسمي.
+          EXPECT_CERT="${{ secrets.ANDROID_RELEASE_CERT_SHA256 }}"
           for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
             echo "=== $APK ==="
-            SIGS="$($BT/apksigner verify --verbose "$OUT/$APK")" || FAIL=1
-            echo "$SIGS" | sed 's/^/  /'
-            unzip -l "$OUT/$APK" | grep -q "META-INF/MANIFEST.MF"        || { echo "::error::$APK: v1 MANIFEST.MF missing"; FAIL=1; }
-            unzip -l "$OUT/$APK" | grep -qE "META-INF/[^/]+\.SF"         || { echo "::error::$APK: v1 .SF missing"; FAIL=1; }
-            unzip -l "$OUT/$APK" | grep -qE "META-INF/[^/]+\.(RSA|DSA|EC)" || { echo "::error::$APK: v1 signature block missing"; FAIL=1; }
+            SIGS="$("$BT/apksigner" verify --verbose --min-sdk-version 21 "$OUT/$APK")" || FAIL=1
+            echo "$SIGS" | sed 's/^/^  /'
+            echo "$SIGS" | grep -q "v1 scheme (APK Signature Scheme v1): true" || { echo "::error::$APK: v1 not verified true"; FAIL=1; }
             echo "$SIGS" | grep -q "v2 scheme (APK Signature Scheme v2): true" || { echo "::error::$APK: v2 not verified true"; FAIL=1; }
             echo "$SIGS" | grep -q "v3 scheme (APK Signature Scheme v3): true" || { echo "::error::$APK: v3 not verified true"; FAIL=1; }
-            "$BT/apksigner" verify --print-certs "$OUT/$APK" | head -2 | sed 's/^/  /'
+            CERT=$("$BT/apksigner" verify --min-sdk-version 21 --print-certs "$OUT/$APK" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
+            echo "  cert SHA-256: $CERT"
+            if [ -n "$EXPECT_CERT" ] && [ "$CERT" != "$EXPECT_CERT" ]; then
+              echo "::error::$APK signed with unexpected certificate $CERT (expected $EXPECT_CERT) — users with the official build installed would get 'App not installed'"
+              FAIL=1
+            fi
+            # (ج) المحاذاة: resources.arsc غير مضغوطة ومحاذاة 4 بايت + .so محاذاة للصفحة
+            "$BT/zipalign" -c -p 4 "$OUT/$APK" >/dev/null 2>&1 || { echo "::error::$APK zipalign check failed"; FAIL=1; }
           done
           {
             echo "## APK Signing Schemes"
             echo '```'
             for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
-              "$BT/apksigner" verify --verbose "$OUT/$APK" | grep -E "Verifies|v1 Scheme|v2 Scheme|v3 Scheme" | tr '\n' ' ' | sed "s|^|$APK: |"
+              "$BT/apksigner" verify --verbose --min-sdk-version 21 "$OUT/$APK" | grep -E "Verifies|v1 scheme|v2 scheme|v3 scheme" | tr '\n' ' ' | sed "s|^|$APK: |"
               echo ""
             done
+            "$BT/apksigner" verify --min-sdk-version 21 --print-certs "$OUT/app-release.apk" | grep -iE "certificate DN|SHA-256 digest" | sed 's/^/Release certificate: /'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $FAIL
 
-      # أسماء ملفات واضحة للمستخدم + بصمات SHA256 للتحقق من سلامة التحميل على الهاتف
+      # أسماء ملفات واضحة للمستخدم + ZIP آمن للتنزيل من المتصفح + بصمات SHA256
       - name: Rename outputs, package browser-safe ZIPs, generate SHA256 checksums
         run: |
           OUT=build/app/outputs/flutter-apk
@@ -233,9 +208,6 @@ jobs:
           cp "$OUT/app-armeabi-v7a-release.apk" "$OUT/A2Z-Horizon-armv7-release.apk"
           cp "$OUT/app-x86_64-release.apk"      "$OUT/A2Z-Horizon-x64-release.apk"
           cd "$OUT"
-          # تغليف ZIP: يمنع المتصفح/مدير التنزيل من إفساد امتداد APK أو قطعه أثناء
-          # التنزيل، وCRC داخل ZIP يكشف أي تنزيل ناقص فوراً عند فك الضغط بدل
-          # رسالة «الحزمة غير صالحة» الغامضة عند التثبيت.
           for APK in A2Z-Horizon-universal-release.apk A2Z-Horizon-arm64-release.apk A2Z-Horizon-armv7-release.apk A2Z-Horizon-x64-release.apk; do
             zip -9 -q "${APK%.apk}.zip" "$APK"
           done
@@ -268,25 +240,29 @@ jobs:
         with:
           fail_on_unmatched_files: true
           body: |
-            ## ملفات معدّة لأقصى توافق تثبيت ممكن — الحل النهائي لـ«الحزمة غير صالحة»
+            ## ملاحظات التثبيت — اقرأها إن ظهرت «لم يتم تثبيت التطبيق»
 
-            ### ماذا تغيّر؟
-            - **توقيع ثلاثي كامل v1+v2+v3** على كل حزمة (الإصدارات السابقة كانت v2+v3 فقط). بعض مثبّتات الأجهزة ترفض الحزمة بلا توقيع v1 وتظهر رسالة «الحزمة غير صالحة» — الآن كل مثبّت على كل جهاز يقبل الحزمة.
-            - **تغليف ZIP**: نزّل ملف ZIP ثم فك الضغط وثبّت APK بداخله. هذا يمنع المتصفح من إفساد ملف APK أثناء التنزيل (السبب الأول لهذا الخطأ)، ويكشف أي تنزيل ناقص فوراً عند فك الضغط.
-            - **versionCode موحّد (20000+) للحزم الأربع وأعلى من كل ما سبق** — تثبيت أي ملف من هنا ينجح كترقية مباشرة فوق أي نسخة قديمة من أي نوع (شاملة أو منقسمة) دون أي رفض.
+            كل حزم هذا الإصدار موقّعة بالمفتاح الرسمي (v1+v2+v3) وتُثبَّت كترقية مباشرة فوق
+            **أي إصدار رسمي سابق** (v15.2.2 فما فوق) دون حذف التطبيق. versionCode موحّد للحزم الأربع
+            وأعلى من كل ما سبق.
+
+            ### إن رفض الهاتف التثبيت («الحزمة غير صالحة» / «App not installed»)
+            السبب الأكثر شيوعاً هو **تعارض توقيع**: على الهاتف نسخة من التطبيق موقّعة بمفتاح آخر
+            (نسخة تجريبية بُنيت على حاسوب بمفتاح debug، أو إصدار قديم قبل v15.2.2). أندرويد يرفض
+            الترقية بمفتاح مختلف وتظهر رسالة «لم يتم التثبيت» وليست مشكلة في الملف.
+            - تأكد من الملف: قارن SHA-256 للملف مع `CHECKSUMS.txt`، ونزّل الـ ZIP وفك الضغط.
+            - إن كان الملف سليماً ورُفض التثبيت: انسخ بياناتك المهمة ثم **أزل التطبيق القديم وثبّت هذا**.
+            - للمطوّرين: `adb install -r app.apk` يطبع سبب الرفض الحقيقي
+              (`INSTALL_FAILED_UPDATE_INCOMPATIBLE` = تعارض توقيع، `INSTALL_FAILED_VERSION_DOWNGRADE` = رقم أقدم).
 
             ### أي ملف تنزّل؟
-            - الجهاز الحديث (أندرويد 7 فأعلى — معظم الهواتف): **A2Z-Horizon-arm64-release.zip** (أصغر حجماً وأسرع تنزيلاً).
-            - لكل المعماريات دون استثناء: **A2Z-Horizon-universal-release.zip**.
+            - الجهاز الحديث (أندرويد 7 فأعلى — معظم الهواتف): **A2Z-Horizon-arm64-release.zip**
+            - لكل المعماريات دون استثناء: **A2Z-Horizon-universal-release.zip**
 
-            ### خطوات التثبيت المضمونة
-            1. احذف أي APK قديم نزّلته سابقاً من مجلد التنزيلات.
-            2. نزّل ملف **ZIP** من هذه الصفحة عبر متصفح Chrome مباشرة.
-            3. فك الضغط بأي مدير ملفات ثم ثبّت الـ APK.
-            4. إن ظهر تحذير «مصادر غير معروفة»: الإعدادات > الأمان > اسمح للمتصفح/مدير الملفات بالتثبيت.
-
-            ### للتحقق من سلامة الملف بعد التنزيل
-            قارن SHA-256 في `CHECKSUMS.txt` مع بصمة الملف (تظهر في مدير الملفات تحت «خصائص» أو عبر تطبيق Checksum).
+            ### خطوات التثبيت
+            1. نزّل ملف ZIP من هذه الصفحة ثم فك الضغط بأي مدير ملفات.
+            2. ثبّت الـ APK بداخله (اسمح بـ«مصادر غير معروفة» إن طُلب).
+            3. تحقق من سلامة الملف: قارن SHA-256 مع `CHECKSUMS.txt`.
           files: |
             build/app/outputs/flutter-apk/A2Z-Horizon-universal-release.apk
             build/app/outputs/flutter-apk/A2Z-Horizon-arm64-release.apk

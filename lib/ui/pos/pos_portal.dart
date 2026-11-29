@@ -2,10 +2,16 @@
 // A2Z HORIZON — بوابة الكاشير (نقطة البيع): بيع رقمي بتفويض العميل +
 // بيع نقدي + إيداع المبيعات في بنك الأمانة
 // ============================================================
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -31,7 +37,8 @@ class _PosPortalState extends State<PosPortal> {
   Widget build(BuildContext context) {
     final tabs = [const _PosSell(), const _PosSales(), const _PosInquiries(), const _PosDeposit(), const _PosMore()];
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: tab, children: tabs)),
+      // bottom: false — شريط التنقل السفلي يحمي الحافة بنفسه (تجنّب حشوة مزدوجة)
+      body: SafeArea(bottom: false, child: IndexedStack(index: tab, children: tabs)),
       // v15.4: شريط التنقل الفاخر الموحد — متسق مع كل البوابات
       bottomNavigationBar: PremiumNavBar(
         currentIndex: tab,
@@ -67,11 +74,28 @@ class _PosSellState extends State<_PosSell> {
   final splitWallet = TextEditingController();
   final couponCtrl = TextEditingController();
   final barcodeCtrl = TextEditingController();
-  final tableNumCtrl = TextEditingController(text: '4');
+  final tableNumCtrl = TextEditingController(); // بلا افتراضي — يُطلب من الكاشير عند الحاجة
   String orderType = 'DINE_IN'; // DINE_IN, TAKEAWAY
   int couponDiscount = 0;
   int cartTotal = 0;
   final List<PosCartLine> _posCart = [];
+  bool _charging = false; // قفل الازدواج: يُعطّل زر التنفيذ طوال إتمام العملية
+  String? _idemKey; // مفتاح التماثل: يُولَّد مرة واحدة لكل فاتورة ويُعاد استخدامه عند إعادة المحاولة
+  String? _idemFingerprint;
+  final GlobalKey _payKey = GlobalKey(); // قسم التحصيل — هدف التمرير من زر «تحصيل الطلب»
+
+  @override
+  void dispose() {
+    phone.dispose();
+    authCode.dispose();
+    amount.dispose();
+    splitCash.dispose();
+    splitWallet.dispose();
+    couponCtrl.dispose();
+    barcodeCtrl.dispose();
+    tableNumCtrl.dispose();
+    super.dispose();
+  }
 
   void _addToCart(Product p) {
     setState(() {
@@ -128,6 +152,69 @@ class _PosSellState extends State<_PosSell> {
     amount.text = total > 0 ? Money.fmt(total) : '';
   }
 
+  String _chargeFingerprint() =>
+      '$mode|${amount.text}|${phone.text}|${authCode.text}|${splitCash.text}|${splitWallet.text}|${couponCtrl.text}|$orderType|${tableNumCtrl.text}';
+
+  /// مفتاح تماثل ثابت لنفس محتوى الفاتورة — إعادة المحاولة بعد خطأ لا تُخصم مرتين.
+  /// أي تغيير في المحتوى (مبلغ/هاتف/رمز/نوع الدفع) يولّد مفتاحاً جديداً.
+  String _idemKeyFor() {
+    final fp = _chargeFingerprint();
+    if (_idemKey == null || _idemFingerprint != fp) {
+      _idemKey = 'pos:charge:${ApiClient.generateIdempotencyKey()}';
+      _idemFingerprint = fp;
+    }
+    return _idemKey!;
+  }
+
+  /// تسلسل سلّة الطلب الحية إلى JSON عند التعليق (كانت تُحفظ كقائمة فارغة)
+  String _encodeCartItems() => jsonEncode([
+        for (final line in _posCart)
+          {'productId': line.product.id, 'name': line.product.name, 'price': line.product.price, 'qty': line.qty},
+      ]);
+
+  /// إعادة بناء السلّة من الطلب المعلّق — الأصناف غير المتوفرة تُتجاهل ويُستأنف بالمبلغ والهاتف
+  Future<void> _restoreHeldOrder(PosHeldOrder h) async {
+    final app = context.read<AppState>();
+    final products = await app.repo.storeStaffProducts(app.me!.id);
+    final byId = {for (final p in products) p.id: p};
+    final lines = <PosCartLine>[];
+    try {
+      final decoded = jsonDecode(h.itemsJson);
+      if (decoded is List) {
+        for (final e in decoded) {
+          if (e is! Map) continue;
+          final pid = e['productId'];
+          final qty = e['qty'];
+          final p = pid is int ? byId[pid] : null;
+          if (p != null) lines.add(PosCartLine(product: p, qty: qty is int && qty > 0 ? qty : 1));
+        }
+      }
+    } catch (_) {
+      // بيانات قديمة أو غير صالحة → استئناف بالمبلغ والهاتف فقط
+    }
+    if (!mounted) return;
+    setState(() {
+      _posCart
+        ..clear()
+        ..addAll(lines);
+      if (lines.isNotEmpty) {
+        _syncAmount();
+      } else {
+        amount.text = Money.fmt(h.total);
+      }
+      final ph = h.customerPhone;
+      if (ph != null && ph.isNotEmpty) phone.text = ph;
+    });
+  }
+
+  /// تمرير حقيقي إلى قسم التحصيل في لوحة المبيعات
+  void _scrollToPayment() {
+    final target = _payKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(target, alignment: 0.05, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+    }
+  }
+
   void _openBarcodeDialog(List<Product> products) {
     showDialog(
       context: context,
@@ -166,7 +253,8 @@ class _PosSellState extends State<_PosSell> {
           app.repo.orders(),
         ]),
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView();
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل بيانات نقطة البيع', onRetry: () => app.bump());
           final stores = snap.data![0] as List<Store>;
           final products = snap.data![1] as List<Product>;
           final currentShift = snap.data![2] as PosShift?;
@@ -194,7 +282,7 @@ class _PosSellState extends State<_PosSell> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(
-                            color: _topMode == 'DIRECT_POS' ? A2Z.primary : Colors.white,
+                            color: _topMode == 'DIRECT_POS' ? A2Z.primary : A2Z.surfaceOf(context),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: _topMode == 'DIRECT_POS' ? A2Z.primary : A2Z.lineOf(context), width: 1.5),
                             boxShadow: _topMode == 'DIRECT_POS'
@@ -225,7 +313,7 @@ class _PosSellState extends State<_PosSell> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(
-                            color: _topMode == 'SYSTEM_ORDERS' ? A2Z.primary : Colors.white,
+                            color: _topMode == 'SYSTEM_ORDERS' ? A2Z.primary : A2Z.surfaceOf(context),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: _topMode == 'SYSTEM_ORDERS' ? A2Z.primary : A2Z.lineOf(context), width: 1.5),
                             boxShadow: _topMode == 'SYSTEM_ORDERS'
@@ -313,6 +401,7 @@ class _PosSellState extends State<_PosSell> {
 
               // ============ 2) لوحة المبيعات الرئيسية ============
               Card(
+                key: _payKey,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -500,84 +589,107 @@ class _PosSellState extends State<_PosSell> {
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 13),
                             ),
-                            onPressed: () async {
-                              final amt = Money.parse(amount.text);
-                              if (amt <= 0) {
-                                toast(context, 'أدخل مبلغاً صحيحاً', error: true);
-                                return;
-                              }
-                              final fee = mode == 'DIGITAL' ? (amt * feeBps ~/ 10000) : 0;
-                              final ok = await confirmMoney(
-                                context,
-                                title: mode == 'SPLIT' ? 'إتمام الدفع المجزأ' : (mode == 'DIGITAL' ? 'تنفيذ البيع الرقمي' : 'تسجيل بيع نقدي'),
-                                amountLine: mode == 'SPLIT'
-                                    ? 'إجمالي الفاتورة: ${Money.fmt(amt, withSymbol: true)}'
-                                    : (mode == 'DIGITAL' ? 'حسم ${Money.fmt(amt, withSymbol: true)} من العميل' : 'تسجيل ${Money.fmt(amt, withSymbol: true)} نقداً بالدرج'),
-                                confirmLabel: 'تنفيذ وطباعة 🖨️',
-                              );
-                              if (!ok || !context.mounted) return;
+                            onPressed: _charging
+                                ? null
+                                : () async {
+                                    final amt = Money.parse(amount.text);
+                                    if (amt <= 0) {
+                                      toast(context, 'أدخل مبلغاً صحيحاً', error: true);
+                                      return;
+                                    }
+                                    if (mode == 'SPLIT' && orderType == 'DINE_IN' && tableNumCtrl.text.trim().isEmpty) {
+                                      toast(context, 'أدخل رقم الطاولة أو اختر نوع طلب «سفري»', error: true);
+                                      return;
+                                    }
+                                    final fee = mode == 'DIGITAL' ? (amt * feeBps ~/ 10000) : 0;
+                                    final ok = await confirmMoney(
+                                      context,
+                                      title: mode == 'SPLIT' ? 'إتمام الدفع المجزأ' : (mode == 'DIGITAL' ? 'تنفيذ البيع الرقمي' : 'تسجيل بيع نقدي'),
+                                      amountLine: mode == 'SPLIT'
+                                          ? 'إجمالي الفاتورة: ${Money.fmt(amt, withSymbol: true)}'
+                                          : (mode == 'DIGITAL' ? 'حسم ${Money.fmt(amt, withSymbol: true)} من العميل' : 'تسجيل ${Money.fmt(amt, withSymbol: true)} نقداً بالدرج'),
+                                      confirmLabel: 'تنفيذ وطباعة 🖨️',
+                                    );
+                                    if (!ok || !context.mounted) return;
 
-                              OpResult r;
-                              if (mode == 'SPLIT') {
-                                final cashVal = Money.parse(splitCash.text);
-                                final walletVal = Money.parse(splitWallet.text);
-                                final tbl = int.tryParse(tableNumCtrl.text);
-                                r = await app.orders.posSplitPayment(
-                                  cashierId: me.id,
-                                  storeId: store.id,
-                                  cashAmount: cashVal,
-                                  walletAmount: walletVal,
-                                  authCode: authCode.text,
-                                  customerPhone: phone.text,
-                                  items: products.isNotEmpty ? [{'productId': products.first.id, 'qty': 1}] : [],
-                                  couponCode: couponCtrl.text.isEmpty ? null : couponCtrl.text,
-                                  discountAmount: couponDiscount,
-                                  orderType: orderType,
-                                  tableNumber: tbl,
-                                );
-                              } else if (mode == 'DIGITAL') {
-                                r = await app.orders.posDigitalSale(
-                                  cashierId: me.id,
-                                  storeId: store.id,
-                                  customerPhone: phone.text,
-                                  amount: amt,
-                                  authCode: authCode.text,
-                                  idemKey: 'pos:${me.id}:${DateTime.now().millisecondsSinceEpoch}',
-                                );
-                              } else {
-                                r = await app.orders.posCashSale(cashierId: me.id, storeId: store.id, amount: amt);
-                              }
+                                    // قفل الازدواج: الزر يُعطَّل حتى تنتهي العملية (finally)
+                                    setState(() => _charging = true);
+                                    try {
+                                      OpResult r;
+                                      if (mode == 'SPLIT') {
+                                        final cashVal = Money.parse(splitCash.text);
+                                        final walletVal = Money.parse(splitWallet.text);
+                                        final tbl = int.tryParse(tableNumCtrl.text.trim());
+                                        r = await app.orders.posSplitPayment(
+                                          cashierId: me.id,
+                                          storeId: store.id,
+                                          cashAmount: cashVal,
+                                          walletAmount: walletVal,
+                                          authCode: authCode.text,
+                                          customerPhone: phone.text,
+                                          // الأصناف الحقيقية من السلة (كان أول صنف ×1 دائماً) → خصم المخزون الصحيح
+                                          items: [for (final line in _posCart) {'productId': line.product.id, 'qty': line.qty}],
+                                          couponCode: couponCtrl.text.isEmpty ? null : couponCtrl.text,
+                                          discountAmount: couponDiscount,
+                                          orderType: orderType,
+                                          tableNumber: tbl,
+                                        );
+                                      } else if (mode == 'DIGITAL') {
+                                        r = await app.orders.posDigitalSale(
+                                          cashierId: me.id,
+                                          storeId: store.id,
+                                          customerPhone: phone.text,
+                                          amount: amt,
+                                          authCode: authCode.text,
+                                          // مفتاح تماثل ثابت لنفس الفاتورة — إعادة المحاولة لا تُخصم مرتين
+                                          idemKey: _idemKeyFor(),
+                                        );
+                                      } else {
+                                        r = await app.orders.posCashSale(cashierId: me.id, storeId: store.id, amount: amt);
+                                      }
 
-                              if (!context.mounted) return;
-                              toast(context, r.message, error: !r.ok);
-                              if (r.ok) {
-                                final saleCode = (r.data['saleCode'] ?? r.data['code'] ?? 'POS-${DateTime.now().millisecondsSinceEpoch % 10000}') as String;
-                                _showThermalReceipt(
-                                  context: context,
-                                  store: store,
-                                  code: saleCode,
-                                  amt: amt,
-                                  fee: fee,
-                                  saleMode: mode,
-                                  custPhone: phone.text,
-                                  cashPart: mode == 'SPLIT' ? Money.parse(splitCash.text) : (mode == 'CASH' ? amt : 0),
-                                  walletPart: mode == 'SPLIT' ? Money.parse(splitWallet.text) : (mode == 'DIGITAL' ? amt : 0),
-                                  discount: couponDiscount,
-                                  orderType: orderType,
-                                  tableNumber: int.tryParse(tableNumCtrl.text),
-                                );
-                                phone.clear();
-                                authCode.clear();
-                                amount.clear();
-                                splitCash.clear();
-                                splitWallet.clear();
-                                couponCtrl.clear();
-                                couponDiscount = 0;
-                                app.bump();
-                              }
-                            },
-                            icon: const Icon(Icons.bolt),
-                            label: const Text('تنفيذ وطباعة 🖨️', style: TextStyle(fontWeight: FontWeight.w900)),
+                                      if (!context.mounted) return;
+                                      toast(context, r.message, error: !r.ok);
+                                      if (r.ok) {
+                                        _idemKey = null;
+                                        _idemFingerprint = null;
+                                        final saleCode = (r.data['saleCode'] ?? r.data['code'] ?? 'POS-${DateTime.now().millisecondsSinceEpoch % 10000}') as String;
+                                        _showThermalReceipt(
+                                          context: context,
+                                          store: store,
+                                          code: saleCode,
+                                          amt: amt,
+                                          fee: fee,
+                                          saleMode: mode,
+                                          custPhone: phone.text,
+                                          cashPart: mode == 'SPLIT' ? Money.parse(splitCash.text) : (mode == 'CASH' ? amt : 0),
+                                          walletPart: mode == 'SPLIT' ? Money.parse(splitWallet.text) : (mode == 'DIGITAL' ? amt : 0),
+                                          discount: couponDiscount,
+                                          orderType: orderType,
+                                          tableNumber: int.tryParse(tableNumCtrl.text.trim()),
+                                        );
+                                        setState(() {
+                                          _posCart.clear();
+                                          phone.clear();
+                                          authCode.clear();
+                                          amount.clear();
+                                          splitCash.clear();
+                                          splitWallet.clear();
+                                          couponCtrl.clear();
+                                          couponDiscount = 0;
+                                        });
+                                        app.bump();
+                                      }
+                                    } catch (_) {
+                                      // لا نعرض الخطأ الخام — رسالة عربية واضحة؛ إعادة المحاولة تستخدم نفس مفتاح التماثل
+                                      if (!context.mounted) return;
+                                      toast(context, 'تعذر إتمام العملية — حاول مرة أخرى', error: true);
+                                    } finally {
+                                      if (mounted) setState(() => _charging = false);
+                                    }
+                                  },
+                            icon: _charging ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.bolt),
+                            label: Text(_charging ? 'جارٍ التنفيذ…' : 'تنفيذ وطباعة 🖨️', style: const TextStyle(fontWeight: FontWeight.w900)),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -613,8 +725,9 @@ class _PosSellState extends State<_PosSell> {
                   onRemove: _removeCart,
                   onClear: _clearCart,
                   onCheckout: () {
-                    // التمرير مباشرة لزر التحصيل والتأكيد
-                    toast(context, 'تم تجهيز السلة بإجمالي ${amount.text} ر.ي — اختر طريقة الدفع بالأعلى ثم اضغط تنفيذ');
+                    // تمرير حقيقي إلى قسم التحصيل في لوحة المبيعات بدل الاكتفاء بتنبيه
+                    _scrollToPayment();
+                    toast(context, 'اختر طريقة الدفع في لوحة المبيعات ثم اضغط «تنفيذ»');
                   },
                 ),
                 const SizedBox(height: 14),
@@ -677,90 +790,103 @@ class _PosSellState extends State<_PosSell> {
     ];
   }
 
+  /// إدخال رمز تفويض المحفظة يدوياً — المسح بالكاميرا غير مفعّل في هذا الإصدار،
+  /// لذا نعرض إدخالاً صادقاً بدل إطار كاميرا وهمي وأزرار عملاء تجريبية (الديمو في وضع التطوير فقط).
   void _openCameraQrScanner(BuildContext context, AppState app) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Container(
-        height: 480,
-        padding: const EdgeInsets.all(20),
+      backgroundColor: A2Z.surfaceOf(context),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('ماسح QR محفظة العميل 📷', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            const Text('رمز تفويض محفظة العميل 🔐', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
             const SizedBox(height: 4),
-            Text('وجّه الكاميرا نحو باركود المحفظة أو رمز التفويض للعميل', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
-            const SizedBox(height: 20),
-            // إطار الكاميرا التخيلي مع خط المسح
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: A2Z.primary, width: 2),
-                ),
-                alignment: Alignment.center,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    const Icon(Icons.qr_code_2, size: 140, color: Colors.white24),
-                    Container(
-                      width: 180,
-                      height: 180,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFF90CAF9), width: 2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    const Positioned(
-                      bottom: 16,
-                      child: Text('جارٍ البحث عن الرمز…', style: TextStyle(color: Color(0xFF90CAF9), fontSize: 12, fontWeight: FontWeight.w700)),
-                    ),
-                  ],
-                ),
-              ),
+            Text(
+              'أدخل رمز التفويض المكوّن من 6 أرقام الذي يظهر في محفظة العميل',
+              style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            const Text('محاكاة مسح كود عميل تجريبي:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      final codes = await app.repo.activeAuthCodes(3); // سارة
-                      Navigator.pop(ctx);
-                      phone.text = '770000003';
-                      if (codes.isNotEmpty) {
-                        authCode.text = codes.first['code'] as String;
-                      } else {
-                        final r = await app.eng.createPosAuthCode(userId: 3, amount: 200000);
-                        authCode.text = (r.data['code'] ?? '888999') as String;
-                      }
-                      toast(context, 'تم مسح محفظة العميل: سارة العمري ✅');
-                    },
-                    child: const Text('مسح كود سارة'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      final codes = await app.repo.activeAuthCodes(1); // زياد
-                      Navigator.pop(ctx);
-                      phone.text = '770000001';
-                      if (codes.isNotEmpty) {
-                        authCode.text = codes.first['code'] as String;
-                      } else {
-                        final r = await app.eng.createPosAuthCode(userId: 1, amount: 500000);
-                        authCode.text = (r.data['code'] ?? '777666') as String;
-                      }
-                      toast(context, 'تم مسح محفظة العميل: زياد الشميري ✅');
-                    },
-                    child: const Text('مسح كود زياد'),
-                  ),
-                ),
-              ],
+            TextField(
+              controller: authCode,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 8),
+              decoration: const InputDecoration(labelText: 'رمز التفويض (6 خانات)', prefixIcon: Icon(Icons.pin), counterText: ''),
             ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'رقم هاتف العميل', prefixIcon: Icon(Icons.phone_outlined)),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () {
+                if (authCode.text.trim().length != 6) {
+                  toast(ctx, 'أدخل رمز التفويض المكوّن من 6 أرقام', error: true);
+                  return;
+                }
+                Navigator.pop(ctx);
+              },
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('استخدام الرمز'),
+            ),
+            if (kDebugMode) ...[
+              const SizedBox(height: 16),
+              const Text('محاكاة مسح كود عميل تجريبي (وضع التطوير فقط):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final codes = await app.repo.activeAuthCodes(3); // سارة
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        phone.text = '770000003';
+                        if (codes.isNotEmpty) {
+                          authCode.text = codes.first['code'] as String;
+                        } else {
+                          final r = await app.eng.createPosAuthCode(userId: 3, amount: 200000);
+                          authCode.text = (r.data['code'] ?? '888999') as String;
+                        }
+                        if (!context.mounted) return;
+                        toast(context, 'تم مسح محفظة العميل: سارة العمري ✅');
+                      },
+                      child: const Text('مسح كود سارة'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final codes = await app.repo.activeAuthCodes(1); // زياد
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        phone.text = '770000001';
+                        if (codes.isNotEmpty) {
+                          authCode.text = codes.first['code'] as String;
+                        } else {
+                          final r = await app.eng.createPosAuthCode(userId: 1, amount: 500000);
+                          authCode.text = (r.data['code'] ?? '777666') as String;
+                        }
+                        if (!context.mounted) return;
+                        toast(context, 'تم مسح محفظة العميل: زياد الشميري ✅');
+                      },
+                      child: const Text('مسح كود زياد'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -781,10 +907,25 @@ class _PosSellState extends State<_PosSell> {
     String orderType = 'DINE_IN',
     int? tableNumber,
   }) {
+    final orderTypeLabel = orderType == 'DINE_IN' ? (tableNumber != null ? 'محلي (طاولة #$tableNumber) 🍽️' : 'محلي 🍽️') : 'سفري 🛍️';
+    final payLabel = saleMode == 'SPLIT' ? 'دفع مجزأ (كاش + محفظة)' : (saleMode == 'DIGITAL' ? 'محفظة رقمية A2Z' : 'نقداً');
+    // نص الفاتورة كاملاً — يُنسخ للحافظة (طباعة) ويُشارك عبر واتساب
+    final receiptText = StringBuffer()
+      ..writeln('${store.name} — فاتورة مبيعات إلكترونية معتمدة')
+      ..writeln('رقم الإيصال: $code')
+      ..writeln('التاريخ: ${Dates.fmtFull(DateTime.now().toIso8601String())}')
+      ..writeln('نوع الطلب: $orderTypeLabel')
+      ..writeln('طريقة الدفع: $payLabel')
+      ..writeln('المبلغ الإجمالي: ${Money.fmt(amt, withSymbol: true)}')
+      ..writeln('عمولة المنصة: ${Money.fmt(fee, withSymbol: true)}')
+      ..writeln('A2Z VERIFIED RECEIPT — ضمان الأمانة البنكية 100%');
+    final receipt = receiptText.toString();
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         contentPadding: const EdgeInsets.all(16),
+        // ورق الفاتورة الحرارية أبيض دائماً (محاكاة ورق 80mm) — ليس خلفية بطاقة
         content: Container(
           width: 320,
           padding: const EdgeInsets.all(16),
@@ -803,8 +944,8 @@ class _PosSellState extends State<_PosSell> {
               const Divider(color: Colors.black45, thickness: 1, height: 20),
               KV('رقم الإيصال', code, bold: true),
               KV('التاريخ', Dates.fmtDate(DateTime.now().toIso8601String())),
-              KV('نوع الطلب', orderType == 'DINE_IN' ? 'محلي (طاولة #${tableNumber ?? 1}) 🍽️' : 'سفري 🛍️'),
-              KV('طريقة الدفع', saleMode == 'SPLIT' ? 'دفع مجزأ (كاش + محفظة)' : (saleMode == 'DIGITAL' ? 'محفظة رقمية A2Z' : 'نقداً')),
+              KV('نوع الطلب', orderTypeLabel),
+              KV('طريقة الدفع', payLabel),
               if (custPhone.isNotEmpty) KV('العميل', custPhone),
               const Divider(color: Colors.black45, thickness: 1, height: 16),
               if (saleMode == 'SPLIT') ...[
@@ -838,9 +979,14 @@ class _PosSellState extends State<_PosSell> {
                   Expanded(
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
-                      onPressed: () {
+                      // صادق: لا طابعة موصولة — ننسخ نص الفاتورة كاملاً للحافظة
+                      onPressed: () async {
                         Navigator.pop(ctx);
-                        toast(context, 'تم إرسال أمر الطباعة إلى الطابعة الحرارية 80mm 🖨️');
+                        try {
+                          await Clipboard.setData(ClipboardData(text: receipt));
+                        } catch (_) {}
+                        if (!context.mounted) return;
+                        toast(context, 'نُسخ نص الفاتورة — الطباعة المباشرة تتوفر مع طابعة لاحقاً');
                       },
                       icon: const Icon(Icons.print, size: 16),
                       label: const Text('طباعة'),
@@ -849,9 +995,21 @@ class _PosSellState extends State<_PosSell> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
+                      // فتح واتساب فعلياً بنص الفاتورة (wa.me) — مع رسالة عربية عند التعثر
+                      onPressed: () async {
                         Navigator.pop(ctx);
-                        toast(context, 'تمت مشاركة الفاتورة عبر واتساب 📲');
+                        try {
+                          final launched = await launchUrl(
+                            Uri.parse('https://wa.me/?text=${Uri.encodeComponent(receipt)}'),
+                            mode: LaunchMode.externalApplication,
+                          );
+                          if (!launched && context.mounted) {
+                            toast(context, 'تعذر فتح واتساب — تأكد من تثبيته على الجهاز', error: true);
+                          }
+                        } catch (_) {
+                          if (!context.mounted) return;
+                          toast(context, 'تعذر فتح واتساب — تأكد من تثبيته على الجهاز', error: true);
+                        }
                       },
                       icon: const Icon(Icons.share, size: 16),
                       label: const Text('واتساب'),
@@ -923,20 +1081,31 @@ class _PosSellState extends State<_PosSell> {
       ),
     );
     if (ok != true || !context.mounted) return;
+    // المتحكم متروك لـ GC — لا يُتلف أثناء انيميشن إغلاق الحوار (الـ TextField ما زال حياً)
+    final label = labelCtrl.text.trim();
+    // نحفظ محتوى السلّة الحقيقية (كانت تُحفظ كقائمة فارغة) لاستعادتها عند الاستئناف
     final r = await app.orders.posParkOrder(
       cashierId: app.me!.id,
       storeId: storeId,
       customerPhone: phone.text,
-      label: labelCtrl.text.trim(),
+      label: label,
       total: amt,
-      itemsJson: '[]',
+      itemsJson: _encodeCartItems(),
     );
     if (!context.mounted) return;
     toast(context, r.message, error: !r.ok);
     if (r.ok) {
-      phone.clear();
-      authCode.clear();
-      amount.clear();
+      // تفريغ السلّة والحقول بالكامل حتى لا تُباع مرة أخرى
+      _clearCart();
+      setState(() {
+        phone.clear();
+        authCode.clear();
+        amount.clear();
+        splitCash.clear();
+        splitWallet.clear();
+        couponCtrl.clear();
+        couponDiscount = 0;
+      });
       app.bump();
     }
   }
@@ -949,71 +1118,88 @@ class _PosSellState extends State<_PosSell> {
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => FutureBuilder<List<PosHeldOrder>>(
-        future: app.orders.posHeldOrders(app.me!.id),
-        builder: (ctx, snap) {
-          final list = snap.data ?? [];
-          if (list.isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.all(24),
-              child: EmptyState(icon: '⏸️', title: 'لا توجد طلبات معلقة حالياً'),
-            );
-          }
-          return A2ZSheetBody(
-            scrollPaddingHorizontal: 16,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('الطلبات المعلقة (المحفوظة مؤقتاً)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                ...list.map((h) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: const Icon(Icons.pause_circle, color: A2Z.primary),
-                        title: Text(h.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                        subtitle: Text('المبلغ: ${Money.fmt(h.total, withSymbol: true)}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: Icon(Icons.play_arrow, color: A2Z.okOf(context)),
-                              tooltip: 'استئناف الطلب',
-                              onPressed: () async {
-                                amount.text = Money.fmt(h.total);
-                                if (h.customerPhone != null) phone.text = h.customerPhone!;
-                                await app.orders.posDeleteHeldOrder(h.id);
-                                if (!ctx.mounted) return;
-                                Navigator.pop(ctx);
-                                toast(context, 'تم استئناف طلب «${h.label}»');
-                                app.bump();
-                              },
-                            ),
-                            IconButton(
-                              icon: Icon(Icons.delete_outline, color: A2Z.destructiveOf(context)),
-                              tooltip: 'حذف',
-                              onPressed: () async {
-                                await app.orders.posDeleteHeldOrder(h.id);
-                                if (!ctx.mounted) return;
-                                Navigator.pop(ctx);
-                                toast(context, 'تم حذف الطلب المعلق');
-                                app.bump();
-                              },
-                            ),
-                          ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => FutureBuilder<List<PosHeldOrder>>(
+          future: app.orders.posHeldOrders(app.me!.id),
+          builder: (ctx, snap) {
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              return const Padding(padding: EdgeInsets.all(24), child: LoadingView());
+            }
+            if (snap.hasError) {
+              return ErrorRetryCard(label: 'تعذر تحميل الطلبات المعلقة', onRetry: () => setSheetState(() {}));
+            }
+            final list = snap.data ?? [];
+            if (list.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: EmptyState(icon: '⏸️', title: 'لا توجد طلبات معلقة حالياً'),
+              );
+            }
+            return A2ZSheetBody(
+              scrollPaddingHorizontal: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('الطلبات المعلقة (المحفوظة مؤقتاً)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  ...list.map((h) => Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: const Icon(Icons.pause_circle, color: A2Z.primary),
+                          title: Text(h.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                          subtitle: Text('المبلغ: ${Money.fmt(h.total, withSymbol: true)}'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(Icons.play_arrow, color: A2Z.okOf(context)),
+                                tooltip: 'استئناف الطلب',
+                                onPressed: () async {
+                                  await app.orders.posDeleteHeldOrder(h.id);
+                                  if (!ctx.mounted) return;
+                                  Navigator.pop(ctx);
+                                  // إعادة بناء السلّة من itemsJson (الأصناف + المبلغ + الهاتف)
+                                  await _restoreHeldOrder(h);
+                                  if (!context.mounted) return;
+                                  toast(context, 'تم استئناف طلب «${h.label}»');
+                                  app.bump();
+                                },
+                              ),
+                              IconButton(
+                                icon: Icon(Icons.delete_outline, color: A2Z.destructiveOf(context)),
+                                tooltip: 'حذف',
+                                onPressed: () async {
+                                  final confirmed = await A2ZDialogs.confirm(
+                                    ctx,
+                                    title: 'حذف الطلب المعلق',
+                                    message: 'سيُحذف طلب «${h.label}» (${Money.fmt(h.total, withSymbol: true)}) نهائياً ولا يمكن استرجاعه.',
+                                    confirmLabel: 'حذف نهائي',
+                                    danger: true,
+                                  );
+                                  if (!confirmed || !ctx.mounted) return;
+                                  await app.orders.posDeleteHeldOrder(h.id);
+                                  if (!ctx.mounted) return;
+                                  Navigator.pop(ctx);
+                                  toast(context, 'تم حذف الطلب المعلق');
+                                  app.bump();
+                                },
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    )),
-              ],
-            ),
-          );
-        },
+                      )),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 
   void _showOpenShiftDialog(BuildContext context, AppState app, int storeId) {
-    final floatCtrl = TextEditingController(text: '50000');
+    final floatCtrl = TextEditingController(); // بلا افتراضي — يُدخل الرصيد الفعلي (0 مسموح)
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1023,7 +1209,7 @@ class _PosSellState extends State<_PosSell> {
           children: [
             const Text('أدخل رصيد بداية الدرج (العهدة النقدية الافتتاحية)'),
             const SizedBox(height: 10),
-            TextField(controller: floatCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الرصيد الابتدائي (ر.ي)')),
+            TextField(controller: floatCtrl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الرصيد الابتدائي (ر.ي)')),
           ],
         ),
         actions: [
@@ -1031,6 +1217,10 @@ class _PosSellState extends State<_PosSell> {
           FilledButton(
             onPressed: () async {
               final amt = Money.parse(floatCtrl.text);
+              if (floatCtrl.text.trim().isEmpty || amt < 0) {
+                toast(ctx, 'أدخل رصيد بداية الدرج (أدخل 0 إذا لم يوجد نقد)', error: true);
+                return;
+              }
               final r = await app.orders.posOpenShift(cashierId: app.me!.id, storeId: storeId, openingFloat: amt);
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
@@ -1204,9 +1394,15 @@ class _SystemOrderCard extends StatelessWidget {
             FutureBuilder<List<OrderItem>>(
               future: app.repo.orderItems(order.id),
               builder: (ctx, itemSnap) {
+                if (itemSnap.connectionState == ConnectionState.waiting && !itemSnap.hasData) {
+                  return const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: LoadingView(label: 'جارٍ تحميل الأصناف…'));
+                }
+                if (itemSnap.hasError) {
+                  return ErrorRetryCard(label: 'تعذر تحميل أصناف الطلب', onRetry: () => app.bump());
+                }
                 final items = itemSnap.data ?? [];
                 if (items.isEmpty) {
-                  return Text('جارٍ تحميل الأصناف…', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)));
+                  return Text('لا أصناف مسجلة لهذا الطلب', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)));
                 }
                 final allMatched = items.isNotEmpty && items.every((it) => matchedIds.contains(it.id));
                 return Column(
@@ -1305,35 +1501,66 @@ class _SystemOrderCard extends StatelessWidget {
 }
 
 // ==================== المبيعات ====================
+bool _isSameDayKey(String iso, String dayKey) {
+  final d = DateTime.tryParse(iso);
+  return d != null && Dates.dayKey(d) == dayKey;
+}
+
+/// مجموع إيداعات بنك الأمانة الفعلية للكاشير (refType = CASH_DEPOSIT) — تُخصم من نقد الدرج
+int _sumCashDeposits(List<JournalEntry> entries) =>
+    entries.where((e) => e.refType == 'CASH_DEPOSIT').fold<int>(0, (a, e) => a + e.amount);
+
 class _PosSales extends StatelessWidget {
   const _PosSales();
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final cashierId = app.me!.id;
     return Scaffold(
       appBar: A2ZAppBar(title: 'مبيعاتي'),
       body: RefreshIndicator(
         onRefresh: () async => app.bump(),
-        child: FutureBuilder<List<CashierSale>>(
-          future: app.repo.sales(cashierId: app.me!.id),
+        child: FutureBuilder<List<dynamic>>(
+          // المبيعات + قيود الإيداع النقدية للكاشير (لحساب النقد المتبقي في الدرج فعلياً)
+          future: Future.wait([
+            app.repo.sales(cashierId: cashierId),
+            app.repo.entries(actorId: cashierId, opType: Ops.cashDeposit, limit: 500),
+          ]),
           builder: (context, snap) {
-            final sales = snap.data ?? [];
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل المبيعات', onRetry: () => app.bump());
+            final sales = snap.data![0] as List<CashierSale>;
+            final deposits = _sumCashDeposits(snap.data![1] as List<JournalEntry>);
             if (sales.isEmpty) return const EmptyState(icon: '🧾', title: 'لا مبيعات بعد');
-            final digital = sales.where((s) => s.saleType == 'DIGITAL').fold<int>(0, (a, s) => a + s.amount);
-            final cash = sales.where((s) => s.saleType == 'CASH').fold<int>(0, (a, s) => a + s.amount);
+            // «رقمي اليوم»: مبيعات اليوم فقط (كانت تجمع كل الأزمنة)
+            final todayKey = Dates.todayKey();
+            final digital = sales
+                .where((s) => s.saleType == 'DIGITAL' && _isSameDayKey(s.createdAt, todayKey))
+                .fold<int>(0, (a, s) => a + s.amount);
+            // «نقد بالدرج»: المبيعات النقدية − ما أُودع فعلياً في بنك الأمانة (كانت تجمع كل الأزمنة)
+            final cashCollected = sales.where((s) => s.saleType == 'CASH').fold<int>(0, (a, s) => a + s.amount);
+            final cashInDrawer = cashCollected - deposits;
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 Row(children: [
-                  Expanded(child: StatTile(icon: '💳', label: 'رقمي اليوم', value: Money.fmt(digital, withSymbol: true))),
+                  Expanded(child: StatTile(icon: '💳', label: 'رقمي اليوم', value: Money.fmt(digital, withSymbol: true), sub: 'بيع رقمي مسجّل اليوم')),
                   const SizedBox(width: 10),
-                  Expanded(child: StatTile(icon: '💵', label: 'نقدي بالدرج', value: Money.fmt(cash, withSymbol: true), tone: A2Z.warnOf(context))),
+                  Expanded(
+                    child: StatTile(
+                      icon: '💵',
+                      label: 'نقد بالدرج',
+                      value: Money.fmt(cashInDrawer, withSymbol: true),
+                      sub: 'محصّل ${Money.fmt(cashCollected)} • مُودع ${Money.fmt(deposits)}',
+                      tone: A2Z.warnOf(context),
+                    ),
+                  ),
                 ]),
                 const SizedBox(height: 14),
                 ...sales.map((s) => TxRow(
                       icon: s.saleType == 'DIGITAL' ? '💳' : '💵',
-                      title: '${s.code} • ${s.saleType == "DIGITAL" ? "بيع رقمي" : "بيع نقدي"}',
+                      title: '${s.code} • ${s.saleType == "DIGITAL" ? "بيع رقمي" : (s.saleType == "SPLIT" ? "دفع مجزأ" : "بيع نقدي")}',
                       sub: s.fee > 0 ? 'عمولة ${Money.fmt(s.fee, withSymbol: true)}' : 'نقد في الدرج',
                       amount: s.amount,
                       trailing: Dates.ago(s.createdAt),
@@ -1348,22 +1575,45 @@ class _PosSales extends StatelessWidget {
 }
 
 // ==================== الإيداع البنكي ====================
-class _PosDeposit extends StatelessWidget {
+/// StatefulWidget (كانت StatelessWidget تُنشئ المتحكم داخل build فيُمسح المبلغ عند أي إعادة بناء)
+class _PosDeposit extends StatefulWidget {
   const _PosDeposit();
+
+  @override
+  State<_PosDeposit> createState() => _PosDepositState();
+}
+
+class _PosDepositState extends State<_PosDeposit> {
+  final _amountCtrl = TextEditingController();
+  bool _depositing = false;
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final amount = TextEditingController();
+    final cashierId = app.me!.id;
     return Scaffold(
       appBar: A2ZAppBar(title: 'إيداع المبيعات النقدية'),
       body: FutureBuilder<List<dynamic>>(
-        future: Future.wait([app.repo.myStoresOf(app.me!.id), app.repo.sales(cashierId: app.me!.id)]),
+        future: Future.wait([
+          app.repo.myStoresOf(cashierId),
+          app.repo.sales(cashierId: cashierId),
+          app.repo.entries(actorId: cashierId, opType: Ops.cashDeposit, limit: 500),
+        ]),
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView();
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل بيانات الإيداع', onRetry: () => app.bump());
           final stores = snap.data![0] as List<Store>;
           final sales = snap.data![1] as List<CashierSale>;
-          final undeposited = sales.where((s) => s.saleType == 'CASH').fold<int>(0, (a, s) => a + s.amount);
+          final deposited = _sumCashDeposits(snap.data![2] as List<JournalEntry>);
+          // نقد الدرج = المبيعات النقدية − ما أُودع فعلياً (كان يجمع كل المبيعات النقدية بلا خصم)
+          final cashCollected = sales.where((s) => s.saleType == 'CASH').fold<int>(0, (a, s) => a + s.amount);
+          final undeposited = cashCollected - deposited;
           if (stores.isEmpty) return const EmptyState(icon: '🏪', title: 'لا متجر مرتبط بك');
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -1372,34 +1622,49 @@ class _PosDeposit extends StatelessWidget {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(20)),
                 child: Column(children: [
-                  const Text('نقد بالدرج (مبيعات نقدية مسجلة)', style: TextStyle(color: Colors.white, fontSize: 12.5)),
+                  const Text('نقد بالدرج (مبيعات نقدية بعد خصم الإيداعات)', style: TextStyle(color: Colors.white, fontSize: 12.5)),
                   const SizedBox(height: 6),
                   Text(Money.fmt(undeposited, withSymbol: true), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 28, fontFamily: 'A2Z')),
                   const SizedBox(height: 6),
+                  Text('محصّل ${Money.fmt(cashCollected, withSymbol: true)} • مُودع ${Money.fmt(deposited, withSymbol: true)}', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5)),
+                  const SizedBox(height: 4),
                   Text('الإيداع يحوّل النقد إلى محفظة التاجر عبر بنك الأمانة (قيد مزدوج)', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11)),
                 ]),
               ),
               const SizedBox(height: 16),
-              TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'مبلغ الإيداع (ر.ي)', prefixIcon: Icon(Icons.savings))),
+              TextField(controller: _amountCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'مبلغ الإيداع (ر.ي)', prefixIcon: Icon(Icons.savings))),
               const SizedBox(height: 14),
               FilledButton.icon(
-                onPressed: () async {
-                  final amt = Money.parse(amount.text);
-                  if (amt <= 0) {
-                    toast(context, 'أدخل مبلغاً صحيحاً', error: true);
-                    return;
-                  }
-                  final ok = await confirmMoney(context, title: 'إيداع في بنك الأمانة',
-                      amountLine: Money.fmt(amt, withSymbol: true),
-                      sub: 'قيد: مدين بنوك الأمانة / دائن أمانة العملاء (محفظة التاجر)', confirmLabel: 'إيداع');
-                  if (!ok || !context.mounted) return;
-                  final r = await app.orders.cashDeposit(cashierId: app.me!.id, storeId: stores.first.id, amount: amt);
-                  if (!context.mounted) return;
-                  toast(context, r.message, error: !r.ok);
-                  if (r.ok) app.bump();
-                },
+                onPressed: _depositing
+                    ? null
+                    : () async {
+                        final amt = Money.parse(_amountCtrl.text);
+                        if (amt <= 0) {
+                          toast(context, 'أدخل مبلغاً صحيحاً', error: true);
+                          return;
+                        }
+                        final ok = await confirmMoney(context, title: 'إيداع في بنك الأمانة',
+                            amountLine: Money.fmt(amt, withSymbol: true),
+                            sub: 'قيد: مدين بنوك الأمانة / دائن أمانة العملاء (محفظة التاجر)', confirmLabel: 'إيداع');
+                        if (!ok || !context.mounted) return;
+                        setState(() => _depositing = true);
+                        try {
+                          final r = await app.orders.cashDeposit(cashierId: cashierId, storeId: stores.first.id, amount: amt);
+                          if (!context.mounted) return;
+                          toast(context, r.message, error: !r.ok);
+                          if (r.ok) {
+                            _amountCtrl.clear();
+                            app.bump();
+                          }
+                        } catch (_) {
+                          if (!context.mounted) return;
+                          toast(context, 'تعذر إتمام الإيداع — حاول مرة أخرى', error: true);
+                        } finally {
+                          if (mounted) setState(() => _depositing = false);
+                        }
+                      },
                 icon: const Icon(Icons.account_balance),
-                label: const Text('إيداع الآن'),
+                label: Text(_depositing ? 'جارٍ الإيداع…' : 'إيداع الآن'),
               ),
             ],
           );
@@ -1459,7 +1724,18 @@ class _PosMore extends StatelessWidget {
           ],
           const Divider(),
           FilledButton.icon(
-            onPressed: () async => context.read<AppState>().logout(),
+            // تسجيل الخروج ب تأكيد خطر (كان يتم فوراً)
+            onPressed: () async {
+              final ok = await A2ZDialogs.confirm(
+                context,
+                title: 'تسجيل الخروج من الكاشير',
+                message: 'ستعود إلى شاشة تسجيل الدخول ويلزمك إدخال رقم هاتفك ورمز الدخول مرة أخرى. الطلبات المعلقة تبقى محفوظة.',
+                confirmLabel: 'تسجيل الخروج',
+                danger: true,
+              );
+              if (!ok || !context.mounted) return;
+              await context.read<AppState>().logout();
+            },
             style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
             icon: const Icon(Icons.logout),
             label: const Text('تسجيل الخروج'),
@@ -1491,7 +1767,8 @@ class _PosInquiriesState extends State<_PosInquiries> {
           app.repo.myStoresOf(app.me!.id),
         ]),
         builder: (ctx, snap) {
-          if (!snap.hasData) return const LoadingView();
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل بيانات المتجر', onRetry: () => app.bump());
           final stores = snap.data![0] as List<Store>;
           if (stores.isEmpty) return const EmptyState(icon: '🏪', title: 'لا متجر مرتبط بك');
           final store = stores.first;
@@ -1499,6 +1776,8 @@ class _PosInquiriesState extends State<_PosInquiries> {
           return FutureBuilder<List<StoreInquiry>>(
             future: app.repo.storeInquiries(storeId: store.id, status: filterStatus),
             builder: (ctx2, snapInq) {
+              if (snapInq.connectionState == ConnectionState.waiting && !snapInq.hasData) return const LoadingView();
+              if (snapInq.hasError) return ErrorRetryCard(label: 'تعذر تحميل الاستفسارات', onRetry: () => app.bump());
               final inqs = snapInq.data ?? [];
               return RefreshIndicator(
                 onRefresh: () async => app.bump(),
@@ -1633,9 +1912,20 @@ class _PosInquiriesState extends State<_PosInquiries> {
                                   children: [
                                     if (q.status != 'CLOSED')
                                       OutlinedButton(
+                                        // إغلاق الاستفسار ب تأكيد + تغذية راجعة (كان يُغلق بصمت)
                                         onPressed: () async {
-                                          await app.orders.closeStoreInquiry(inquiryId: q.id);
-                                          app.bump();
+                                          final confirmed = await A2ZDialogs.confirm(
+                                            ctx2,
+                                            title: 'إغلاق الاستفسار',
+                                            message: 'سيُغلق استفسار ${q.userName ?? "العميل"} ولن يتمكن من متابعة السؤال.',
+                                            confirmLabel: 'إغلاق الاستفسار',
+                                            danger: true,
+                                          );
+                                          if (!confirmed || !ctx2.mounted) return;
+                                          final res = await app.orders.closeStoreInquiry(inquiryId: q.id);
+                                          if (!ctx2.mounted) return;
+                                          toast(ctx2, res.message, error: !res.ok);
+                                          if (res.ok) app.bump();
                                         },
                                         style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
                                         child: const Text('إغلاق', style: TextStyle(fontSize: 11)),

@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../data/seed.dart';
 import '../../state/app_state.dart';
 import '../common/join_flow_sheet.dart';
+import '../common/widgets.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -26,6 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   bool _obscurePass = true;
   String _error = '';
+  String _info = ''; // رسالة إرشادية محايدة (مثل "أدخل رمز التحقق") — ليست خطأ
 
   // Login & Register fields
   final _phoneCtrl = TextEditingController();
@@ -60,13 +62,18 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _doLogin() async {
     final phone = _phoneCtrl.text.trim().replaceAll(RegExp(r'\D'), '');
     final pass = _passCtrl.text;
-    if (phone.isEmpty || pass.isEmpty) {
-      setState(() => _error = 'يرجى إدخال رقم الهاتف وكلمة المرور');
+    if (phone.length < 4) {
+      setState(() => _error = 'يرجى إدخال رقم هاتف صالح (4 أرقام على الأقل)');
+      return;
+    }
+    if (pass.isEmpty) {
+      setState(() => _error = 'يرجى إدخال كلمة المرور');
       return;
     }
     setState(() {
       _busy = true;
       _error = '';
+      _info = '';
     });
     final app = context.read<AppState>();
     final r = await app.login(phone, pass);
@@ -78,8 +85,11 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _mode = 'otp';
         _otpCtrl.clear();
-        _error = 'يرجى إدخال رمز التحقق المرسل إلى رقم هاتفك';
+        // رسالة إرشادية محايدة — ليست خطأ
+        _info = 'يرجى إدخال رمز التحقق المرسل إلى رقم هاتفك';
       });
+    } else if (!app.serverOnline) {
+      toast(context, 'تم الدخول بالوضع المحلي (دون اتصال بالخادم)');
     }
   }
 
@@ -104,6 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _busy = true;
       _error = '';
+      _info = '';
     });
 
     final app = context.read<AppState>();
@@ -127,6 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _mode = 'otp';
       _otpCtrl.clear();
       _error = '';
+      _info = 'أرسلنا رمز تحقق إلى رقمك — أدخله أدناه لإكمال إنشاء الحساب';
       _offlineOtp = (r.data as Map?)?['devCode']?.toString();
     });
   }
@@ -152,6 +164,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!r.ok) {
       setState(() => _error = r.message);
+    } else if (!app.serverOnline) {
+      toast(context, 'تم الدخول بالوضع المحلي (دون اتصال بالخادم)');
     }
   }
 
@@ -160,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('تم إرسال طلب انضمام منشأتك بنجاح ✓ يمكنك الآن تسجيل الدخول برقمك لمتابعة حالة الطلب من شاشة الأنشطة.'),
+            content: Text('تم استلام طلب انضمام منشأتك ✓ (يُحفظ على الجهاز عند انقطاع الاتصال ويُرسل عند عودته) — يمكنك تسجيل الدخول لمتابعة حالة الطلب.'),
             backgroundColor: Color(0xFF16A34A),
             duration: Duration(seconds: 4),
           ),
@@ -298,6 +312,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextField(
                               controller: _otpCtrl,
                               keyboardType: TextInputType.number,
+                              autofillHints: const [AutofillHints.oneTimeCode],
+                              autofocus: true,
                               textAlign: TextAlign.center,
                               maxLength: 6,
                               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 8, fontFamily: 'A2Z'),
@@ -322,9 +338,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                   : const Text('تحقق وادخل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                             ),
                             const SizedBox(height: 10),
-                            TextButton(
-                              onPressed: () => setState(() => _mode = 'login'),
-                              child: Text('← رجوع وتغيير الرقم', style: TextStyle(color: A2Z.ink3Of(context), fontWeight: FontWeight.w700, fontSize: 12)),
+                            TextButton.icon(
+                              onPressed: () => setState(() {
+                                _mode = 'login';
+                                _info = '';
+                                _error = '';
+                              }),
+                              // arrow_back يُعكس تلقائياً في RTL (يشير يميناً) — بلا أسهم نصية
+                              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                              label: Text('رجوع وتغيير الرقم', style: TextStyle(color: A2Z.ink3Of(context), fontWeight: FontWeight.w700, fontSize: 12)),
                             ),
                           ] else ...[
                             // شريط التبديل بين الدخول وحساب جديد
@@ -342,6 +364,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     onTap: () => setState(() {
                                       _mode = 'login';
                                       _error = '';
+                                      _info = '';
                                     }),
                                   ),
                                   _modeSegment(
@@ -350,6 +373,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     onTap: () => setState(() {
                                       _mode = 'register';
                                       _error = '';
+                                      _info = '';
                                     }),
                                   ),
                                 ],
@@ -430,6 +454,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 helperText: _mode == 'register' ? '6 أحرف على الأقل' : null,
                                 prefixIcon: const Icon(Icons.lock_outline, color: A2Z.primary),
                                 suffixIcon: IconButton(
+                                  tooltip: _obscurePass ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
                                   icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: A2Z.ink3Of(context)),
                                   onPressed: () => setState(() => _obscurePass = !_obscurePass),
                                 ),
@@ -440,10 +465,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 18),
 
-                            // زر الدخول / التسجيل
+                            // زر الدخول / التسجيل (نفس لون زر التحقق — A2Z.primary)
                             FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF0D47A1),
+                                backgroundColor: A2Z.primary,
                                 padding: const EdgeInsets.symmetric(vertical: 14),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                               ),
@@ -495,6 +520,31 @@ class _LoginScreenState extends State<LoginScreen> {
                                   const Text(
                                     'سجّل منشأتك التجارية',
                                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontSize: 13),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                          // رسالة إرشادية محايدة (تحذير/معلومة) — منفصلة عن شريط الخطأ الأحمر
+                          if (_info.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: A2Z.warnSoftOf(context),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.info_outline_rounded, size: 18, color: A2Z.warnOf(context)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _info,
+                                      style: TextStyle(color: A2Z.warnOf(context), fontSize: 12, fontWeight: FontWeight.w700),
+                                    ),
                                   ),
                                 ],
                               ),

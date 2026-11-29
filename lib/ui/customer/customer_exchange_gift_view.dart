@@ -154,7 +154,8 @@ class _ExchangeTabState extends State<_ExchangeTab> {
     return FutureBuilder<List<Pocket>>(
       future: app.repo.pockets(app.me!.id),
       builder: (ctx, snap) {
-        if (!snap.hasData) return const Center(child: LoadingView());
+        if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const Center(child: LoadingView());
         final pockets = snap.data!.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
         if (pockets.isEmpty) {
           return const Center(child: Text('لا توجد جيوب نقدية متوفرة'));
@@ -260,9 +261,9 @@ class _ExchangeTabState extends State<_ExchangeTab> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,9 +440,9 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -670,7 +671,7 @@ class _GiftEidiyaTab extends StatefulWidget {
 }
 
 class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
-  final TextEditingController _phoneCtrl = TextEditingController(text: '770000002');
+  final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _amountCtrl = TextEditingController();
   final TextEditingController _greetingCtrl = TextEditingController(text: 'عيدية مباركة وكل عام وأنت بخير بمناسبة العيد 🎉');
   Pocket? _selectedPocket;
@@ -723,8 +724,12 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
     return FutureBuilder<List<Pocket>>(
       future: app.repo.pockets(app.me!.id),
       builder: (ctx, snap) {
-        if (!snap.hasData) return const Center(child: LoadingView());
+        if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const Center(child: LoadingView());
         final pockets = snap.data!.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+        if (pockets.isEmpty) {
+          return const Center(child: Text('لا توجد جيوب نقدية متوفرة'));
+        }
         _selectedPocket ??= pockets.first;
 
         if (_successEntry != null) {
@@ -820,9 +825,9 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -836,7 +841,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                             controller: _phoneCtrl,
                             keyboardType: TextInputType.phone,
                             decoration: InputDecoration(
-                              hintText: '770000002',
+                              hintText: 'مثال: 771234567',
                               prefixIcon: Icon(Icons.phone_android, color: A2Z.ink3Of(context), size: 20),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -906,9 +911,9 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -968,9 +973,9 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1093,9 +1098,13 @@ class _RedeemPointsTabState extends State<_RedeemPointsTab> {
         app.repo.rewardPoints(app.me!.id),
       ]),
       builder: (ctx, snap) {
-        if (!snap.hasData) return const Center(child: LoadingView());
+        if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const Center(child: LoadingView());
         final pockets = (snap.data![0] as List<Pocket>).where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
         final rewardPoints = snap.data![1] as int;
+        if (pockets.isEmpty) {
+          return const Center(child: Text('لا توجد جيوب نقدية متوفرة'));
+        }
         _targetPocket ??= pockets.first;
 
         if (_successEntry != null) {
@@ -1184,9 +1193,9 @@ class _RedeemPointsTabState extends State<_RedeemPointsTab> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1214,9 +1223,9 @@ class _RedeemPointsTabState extends State<_RedeemPointsTab> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

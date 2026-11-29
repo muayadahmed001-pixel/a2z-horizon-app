@@ -4,8 +4,10 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
@@ -25,7 +27,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
   int? _selectedStoreId;
   int _selectedTab = 0; // 0: الطلبات النشطة, 1: التوصيلات المكتملة
   final TextEditingController _minFreeCtrl = TextEditingController();
-  double _deliveryRadiusKm = 12.0;
+  final double _deliveryRadiusKm = 12.0;
   String _fleetMode = 'A2Z_FLEET'; // 'A2Z_FLEET' or 'SELF_FLEET'
   bool _isSavingSettings = false;
   String _pricingPolicy = 'BOTH'; // 'FREE_ONLY', 'PAID_ONLY', 'BOTH'
@@ -187,9 +189,9 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.03),
@@ -376,7 +378,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'داخل نطاق  كم يغطيه أسطول المتجر، وخارج هذا النطاق أو للطلبات المجمعة يتولاه كباتن منصة A2Z تلقائياً.',
+                              'داخل نطاق ${_deliveryRadiusKm.toStringAsFixed(0)} كم يغطيه أسطول المتجر، وخارج هذا النطاق أو للطلبات المجمعة يتولاه كباتن منصة A2Z تلقائياً.',
                               style: const TextStyle(fontSize: 11, color: Color(0xFF1E40AF), fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -385,7 +387,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     ),
                     const SizedBox(height: 14),
 
-                    // نطاق التوصيل بالكيلومتر
+                    // نطاق التوصيل بالكيلومتر (عرض فقط — لا يوجد حقل مخزّن للنطاق بعد)
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -393,25 +395,30 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDBEAFE),
+                            color: A2Z.softBgOf(context),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            '${_deliveryRadiusKm.toStringAsFixed(0)} كم من المتجر',
-                            style: const TextStyle(color: Color(0xFF1E40AF), fontWeight: FontWeight.w800, fontSize: 11.5),
+                            'مرجعي: ${_deliveryRadiusKm.toStringAsFixed(0)} كم من المتجر',
+                            style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 11.5),
                           ),
                         ),
                       ],
                     ),
+                    // النطاق غير مدعوم في updateStoreDelivery (يحفظ minFreeDelivery فقط) — معطّل بصراحة
                     Slider(
                       value: _deliveryRadiusKm,
                       min: 3.0,
                       max: 30.0,
                       divisions: 27,
                       activeColor: const Color(0xFF0D47A1),
-                      inactiveColor: const Color(0xFFE2E8F0),
+                      inactiveColor: A2Z.lineOf(context),
                       label: '${_deliveryRadiusKm.toInt()} كم',
-                      onChanged: (val) => setState(() => _deliveryRadiusKm = val),
+                      onChanged: null,
+                    ),
+                    Text(
+                      'تحديد نطاق التغطية من الخريطة سيُحفظ عند ربط الخريطة — الحد الأدنى للتوصيل المجاني أدناه يُحفظ فعلياً',
+                      style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context)),
                     ),
                     const SizedBox(height: 10),
 
@@ -447,7 +454,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                                   );
                                   if (!context.mounted) return;
                                   setState(() => _isSavingSettings = false);
-                                  toast(context, 'تم حفظ سياسة التوصيل للمتجر بنجاح ✓');
+                                  // يُحفظ فعلياً الحد الأدنى للتوصيل المجاني فقط (لا يوجد حقل للنطاق/الأسطول بعد)
+                                  toast(context, 'تم حفظ الحد الأدنى للتوصيل المجاني للمتجر ✓');
                                   app.bump();
                                 },
                           icon: _isSavingSettings
@@ -598,10 +606,10 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isInDelivery ? const Color(0xFF60A5FA) : const Color(0xFFE2E8F0),
+          color: isInDelivery ? const Color(0xFF60A5FA) : A2Z.lineOf(context),
           width: isInDelivery ? 1.5 : 1.0,
         ),
         boxShadow: [
@@ -726,41 +734,79 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
             ],
           ),
 
-          if (ord.riderId != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                children: [
-                  const CircleAvatar(
-                    radius: 14,
-                    backgroundColor: Color(0xFF0D47A1),
-                    child: Icon(Icons.person, size: 16, color: Colors.white),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('كابتن التوصيل المعين', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                        Text('كابتن سامي الفهد (770000004)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => toast(context, 'الاتصال بالكابتن: 770000004 📞'),
-                    icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFF059669), size: 20),
-                    tooltip: 'اتصال بالكابتن',
-                  ),
-                ],
-              ),
+          // الكابتن المعين — يُستخرج من riderId بدل نص ثابت
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: A2Z.lineOf(context)),
             ),
-          ],
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 14,
+                  backgroundColor: Color(0xFF0D47A1),
+                  child: Icon(Icons.person, size: 16, color: Colors.white),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ord.riderId == null
+                      ? const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('كابتن التوصيل المعين', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                            Text('لم يُعيَّن كابتن بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                          ],
+                        )
+                      : FutureBuilder<User?>(
+                          future: app.repo.userById(ord.riderId!),
+                          builder: (context, snap) {
+                            final rider = snap.data;
+                            final name = rider?.name;
+                            final phone = rider?.phone ?? '';
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('كابتن التوصيل المعين', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                                Text(
+                                  snap.connectionState == ConnectionState.waiting && !snap.hasData
+                                      ? 'جارٍ جلب بيانات الكابتن…'
+                                      : (name == null || name.isEmpty ? 'لم يُعيَّن كابتن بعد' : '$name ($phone)'),
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                ),
+                if (ord.riderId != null)
+                  FutureBuilder<User?>(
+                    future: app.repo.userById(ord.riderId!),
+                    builder: (context, snap) {
+                      final phone = snap.data?.phone ?? '';
+                      return IconButton(
+                        onPressed: phone.isEmpty
+                            ? null
+                            : () async {
+                                // فتح تطبيق الاتصال برقم الكابتن الحقيقي
+                                try {
+                                  final ok = await launchUrl(Uri(scheme: 'tel', path: phone));
+                                  if (!ok && context.mounted) toast(context, 'تعذر فتح تطبيق الاتصال على هذا الجهاز', error: true);
+                                } catch (_) {
+                                  if (!context.mounted) return;
+                                  toast(context, 'تعذر فتح تطبيق الاتصال — اتصل بالكابتن على $phone', error: true);
+                                }
+                              },
+                        icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFF059669), size: 20),
+                        tooltip: phone.isEmpty ? 'اتصال بالكابتن' : 'اتصال بالكابتن $phone',
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -771,9 +817,9 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
       margin: const EdgeInsets.symmetric(vertical: 24),
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         children: [

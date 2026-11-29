@@ -447,7 +447,9 @@ class Order {
         deliveryFee: (m['deliveryFee'] ?? 0) as int,
         commission: (m['commission'] ?? 0) as int,
         currency: (m['currency'] ?? 'YER') as String,
-        paymentMethod: (m['paymentMethod'] ?? 'WALLET') as String,
+        // توحيد طريقة الدفع: الخادم يرسل DIGITAL والمحرك المحلي WALLET — كلاهما
+        // «مدفوع من المحفظة». بدون هذا التوحيد ظهرت الطلبات المدفوعة كـ«نقداً».
+        paymentMethod: _normalizePay(m['paymentMethod']),
         status: m['status'] as String,
         stage: (m['stage'] ?? m['status'] ?? 'PENDING') as String,
         deliveryPin: (m['deliveryPin'] ?? '1234') as String,
@@ -465,6 +467,18 @@ class Order {
   String get orderCode => code;
   int get totalAmount => total;
   String get deliveryAddress => address;
+
+  /// مدفوع مسبقاً من المحفظة (أمانة المنصة) — عكس الدفع نقداً عند الاستلام
+  bool get isPrepaid => paymentMethod != 'CASH';
+
+  /// المبلغ الإجمالي شامل أجور التوصيل
+  int get grandTotal => total + deliveryFee;
+
+  static String _normalizePay(dynamic raw) {
+    final v = (raw ?? 'WALLET').toString().toUpperCase();
+    if (v == 'CASH' || v == 'COD') return 'CASH';
+    return 'WALLET';
+  }
 }
 
 class PosShift {
@@ -708,8 +722,10 @@ class NotificationRow {
   final String type;
   final int read;
   final String createdAt;
+  /// معرّف الإشعار على الخادم (null للإشعارات المحلية) — لمزامنة حالة القراءة
+  final String? serverId;
 
-  NotificationRow({required this.id, required this.userId, required this.title, required this.body, required this.type, required this.read, required this.createdAt});
+  NotificationRow({required this.id, required this.userId, required this.title, required this.body, required this.type, required this.read, required this.createdAt, this.serverId});
 
   factory NotificationRow.fromMap(Map<String, Object?> m) => NotificationRow(
         id: m['id'] as int,
@@ -719,6 +735,7 @@ class NotificationRow {
         type: (m['type'] ?? 'system') as String,
         read: (m['read'] ?? 0) as int,
         createdAt: (m['createdAt'] ?? '') as String,
+        serverId: m['serverId']?.toString(),
       );
 }
 

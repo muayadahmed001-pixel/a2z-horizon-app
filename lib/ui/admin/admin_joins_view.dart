@@ -87,11 +87,17 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
 
     return RefreshIndicator(
       onRefresh: () async => app.bump(),
-      child: FutureBuilder<List<JoinRequest>>(
-        future: app.repo.allJoinRequests(status: 'PENDING'),
+      // v15.4.3: الخادم أولاً ثم الجهاز — طلبات /join/submit من أجهزة أخرى كانت لا تظهر أبداً
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: app.adminFetchJoinRequests(status: 'PENDING'),
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب طلبات الانضمام…');
-          final pending = snap.data ?? [];
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ جلب طلبات الانضمام…');
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل طلبات الانضمام', onRetry: () => app.bump());
+          }
+          final pending = (snap.data ?? []).map(_JoinRow.fromMap).toList();
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -156,7 +162,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
     );
   }
 
-  Widget _buildJoinCard(BuildContext context, JoinRequest r, AppState app) {
+  Widget _buildJoinCard(BuildContext context, _JoinRow r, AppState app) {
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(
@@ -194,6 +200,11 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                               style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
                             ),
                           ),
+                          if (r.local) ...[
+                            const SizedBox(width: 6),
+                            const StatusChip('على الجهاز', tone: 'mute', small: true),
+                          ],
+                          const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(6)),
@@ -287,38 +298,50 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
     );
   }
 
-  void _showLicensePreview(BuildContext context, JoinRequest r) {
+  void _showLicensePreview(BuildContext context, _JoinRow r) {
+    // نعرض مرجع المستند الحقيقي المرفق في الطلب — بلا أرقام سجل أو شارات مختلقة
+    final String docRef = r.licenseImageRef?.trim() ?? '';
+    final bool hasDoc = docRef.isNotEmpty;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.verified, color: A2Z.primary, size: 20),
+            const Icon(Icons.attach_file_rounded, color: A2Z.primary, size: 20),
             const SizedBox(width: 8),
-            Text('سجل: ${r.bizName}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            Expanded(
+              child: Text('مستندات الطلب: ${r.bizName}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
         content: Container(
           width: double.maxFinite,
-          constraints: const BoxConstraints(maxHeight: 320),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: A2Z.softBgOf(context),
+            color: A2Z.softBgOf(ctx),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: A2Z.lineOf(context)),
+            border: Border.all(color: A2Z.lineOf(ctx)),
           ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.description_outlined, size: 54, color: Color(0xFF1976D2)),
+              Icon(hasDoc ? Icons.link_rounded : Icons.description_outlined, size: 48, color: hasDoc ? A2Z.primary : A2Z.ink3Of(ctx)),
               const SizedBox(height: 12),
-              Text('وثيقة السجل التجاري الرسمية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
-              const SizedBox(height: 4),
-              Text('رقم المنشأة: CR-YE-${r.id * 1042}', style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: A2Z.ink3Of(context))),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(6)),
-                child: const Text('✓ مستند معتمد ومرفوع في الطلب', style: TextStyle(color: Color(0xFF065F46), fontSize: 11, fontWeight: FontWeight.w800)),
+              Text(
+                hasDoc ? 'مرجع المستند: $docRef' : 'لم يُرفق مستند',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: hasDoc ? 'monospace' : null,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                  color: hasDoc ? A2Z.inkOf(ctx) : A2Z.inkSoftOf(ctx),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'صورة السجل التجاري والترخيص يُرفعها مقدم الطلب وتُراجع مع الطلب — لا تُصدر المنصة شهادة أو اعتماداً هنا.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11, height: 1.5, color: A2Z.ink3Of(ctx)),
               ),
             ],
           ),
@@ -330,7 +353,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
     );
   }
 
-  void _showDecisionDialog(BuildContext context, JoinRequest r, bool approve) {
+  void _showDecisionDialog(BuildContext context, _JoinRow r, bool approve) {
     final app = context.read<AppState>();
     _rejectReason = '';
 
@@ -379,10 +402,10 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                   Navigator.pop(ctx);
                   final messenger = ScaffoldMessenger.of(context);
                   try {
-                    final res = await app.repo.resolveJoinRequest(
+                    // الخادم أولاً (يدعم الطلبات القادمة من أجهزة أخرى) ثم السقوط المحلي
+                    final res = await app.adminResolveJoin(
                       requestId: r.id,
                       approve: approve,
-                      adminId: app.me?.id ?? 1,
                       note: !approve && _rejectReason.isNotEmpty ? _rejectReason : null,
                     );
                     messenger.showSnackBar(SnackBar(
@@ -390,8 +413,11 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                       backgroundColor: res.ok ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                     ));
                     app.bump();
-                  } catch (e) {
-                    messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
+                  } catch (_) {
+                    messenger.showSnackBar(SnackBar(
+                      content: const Text('تعذر تنفيذ القرار — تحقق من الاتصال وحاول مجدداً'),
+                      backgroundColor: A2Z.destructiveOf(context),
+                    ));
                   }
                 },
                 child: Text(approve ? 'اعتماد نهائي' : 'تأكيد الرفض', style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -448,11 +474,16 @@ class _DecidedJoinsTab extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: () async => app.bump(),
-      child: FutureBuilder<List<JoinRequest>>(
-        future: app.repo.allJoinRequests(),
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: app.adminFetchJoinRequests(),
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب السجل…');
-          final all = snap.data ?? [];
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ جلب السجل…');
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل سجل الطلبات', onRetry: () => app.bump());
+          }
+          final all = (snap.data ?? []).map(_JoinRow.fromMap).toList();
           final decided = all.where((r) => r.status != 'PENDING').toList();
 
           if (decided.isEmpty) {
@@ -509,9 +540,77 @@ class _DecidedJoinsTab extends StatelessWidget {
 
 
 // ============================================================
+// نموذج عرض موحّد لطلب الانضمام — الـ id نص (uuid من الخادم أو رقم محلي)
+// ============================================================
+class _JoinRow {
+  final String id;
+  final String bizName;
+  final String topCategory;
+  final String activityType;
+  final String city;
+  final String street;
+  final String? mapCoords;
+  final String applicantName;
+  final String phone;
+  final String username;
+  final String? licenseImageRef;
+  final String status;
+  final String? reviewNote;
+  final String createdAt;
+  final String? resolvedAt;
+  final bool local;
+
+  const _JoinRow({
+    required this.id,
+    required this.bizName,
+    required this.topCategory,
+    required this.activityType,
+    required this.city,
+    required this.street,
+    this.mapCoords,
+    required this.applicantName,
+    required this.phone,
+    required this.username,
+    this.licenseImageRef,
+    required this.status,
+    this.reviewNote,
+    required this.createdAt,
+    this.resolvedAt,
+    this.local = false,
+  });
+
+  factory _JoinRow.fromMap(Map<String, dynamic> m) {
+    String s(String key) => m[key]?.toString() ?? '';
+    String? n(String key) {
+      final v = m[key]?.toString();
+      return (v == null || v.isEmpty) ? null : v;
+    }
+
+    return _JoinRow(
+      id: s('id'),
+      bizName: s('bizName'),
+      topCategory: s('topCategory'),
+      activityType: s('activityType'),
+      city: s('city'),
+      street: s('street'),
+      mapCoords: n('mapCoords'),
+      applicantName: s('applicantName'),
+      phone: s('phone'),
+      username: s('username'),
+      licenseImageRef: n('licenseImageRef'),
+      status: m['status']?.toString() ?? 'PENDING',
+      reviewNote: n('reviewNote'),
+      createdAt: s('createdAt'),
+      resolvedAt: n('resolvedAt'),
+      local: m['local'] == true,
+    );
+  }
+}
+
+// ============================================================
 // التبويب 3: الغرف — تسجيلات مزودي الخدمة الذاتية (REQ العميل 29/11)
 // شبكات الواي فاي + شركات التوصيل: قائمة قيد المراجعة + الاعتماد/الرفض
-// الخادم أولاً (admin/registry-list) ثم السقوط المحلي
+// الخادم أولاً (admin/registry-list عبر POST) ثم السقوط المحلي
 // ============================================================
 class _ProviderRegsTab extends StatefulWidget {
   const _ProviderRegsTab();
@@ -533,15 +632,13 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
 
   Future<void> _load() async {
     final app = context.read<AppState>();
-    // الخادم أولاً — إن توفر
+    // الخادم أولاً — عبر POST (المسار لا يقبل GET فكان يفشل دائماً بـ 404)
     try {
-      final res = await apiAdminGet('registry-list');
-      if (res['ok'] == true && res['registrations'] is List) {
+      final remote = await app.adminFetchRegistry();
+      if (remote.isNotEmpty) {
         if (!mounted) return;
         setState(() {
-          _regs = (res['registrations'] as List)
-              .map((j) => ProviderReg.fromApi(j as Map<String, dynamic>))
-              .toList();
+          _regs = remote.map((j) => ProviderReg.fromApi(j)).toList();
           _loaded = true;
         });
         return;
@@ -556,12 +653,6 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
     });
   }
 
-  Future<Map<String, dynamic>> apiAdminGet(String action) async {
-    final app = context.read<AppState>();
-    final res = await ApiClient.instance.get('/admin/$action');
-    return res;
-  }
-
   Future<void> _resolve(ProviderReg r, bool approve) async {
     final app = context.read<AppState>();
     String? note;
@@ -574,22 +665,26 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
     }
     setState(() => _busy = true);
     String msg;
+    bool ok = false;
     try {
       final res = await ApiClient.instance.post('/admin/${approve ? 'registry-approve' : 'registry-reject'}',
           data: {'registrationId': r.id, if (note != null && note.isNotEmpty) 'note': note});
       if (res['ok'] == true) {
+        ok = true;
         msg = approve ? 'تم اعتماد التسجيل — وصل إشعار صاحبه' : 'تم رفض الطلب';
         await app.repo.resolveProviderReg(regId: r.id, approve: approve, adminId: app.me?.id ?? 0, note: note);
       } else {
-        msg = '${res['message'] ?? 'تعذر تنفيذ الإجراء'}';
+        // الخادم يرجع سبب الرفض في الحقل error (وليس message)
+        msg = '${res['error'] ?? res['message'] ?? 'تعذر تنفيذ الإجراء'}';
       }
     } catch (_) {
       final local = await app.repo.resolveProviderReg(regId: r.id, approve: approve, adminId: app.me?.id ?? 0, note: note);
+      ok = local.ok;
       msg = local.message;
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: approve ? const Color(0xFF16A34A) : const Color(0xFFB45309)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: ok ? A2Z.okOf(context) : A2Z.destructiveOf(context)));
     await _load();
     app.bump();
   }

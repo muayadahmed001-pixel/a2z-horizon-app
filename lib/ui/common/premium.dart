@@ -161,69 +161,74 @@ class _PremiumNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final activeColor = selected ? Colors.white : cs.onSurfaceVariant;
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: width,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedScale(
-                  scale: selected ? 1.12 : 1.0,
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutBack,
-                  child: Icon(
-                    selected ? item.activeIcon : item.icon,
-                    size: selected ? 24 : 22,
-                    color: activeColor,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: width,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AnimatedScale(
+                    scale: selected ? 1.12 : 1.0,
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutBack,
+                    child: Icon(
+                      selected ? item.activeIcon : item.icon,
+                      size: selected ? 24 : 22,
+                      color: activeColor,
+                    ),
                   ),
-                ),
-                if (item.badge > 0)
-                  Positioned(
-                    top: -5,
-                    right: -9,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                      constraints: const BoxConstraints(minWidth: 17),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(color: Colors.white, width: 1.4),
-                      ),
-                      child: Text(
-                        item.badge > 99 ? '99+' : '${item.badge}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          height: 1.2,
+                  if (item.badge > 0)
+                    Positioned(
+                      top: -5,
+                      right: -9,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        constraints: const BoxConstraints(minWidth: 17),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: Colors.white, width: 1.4),
+                        ),
+                        child: Text(
+                          item.badge > 99 ? '99+' : '${item.badge}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            height: 1.2,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 240),
-              style: TextStyle(
-                fontSize: selected ? 10.5 : 10,
-                fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                color: selected ? Colors.white : cs.onSurfaceVariant,
-                height: 1.1,
+                ],
               ),
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 240),
+                style: TextStyle(
+                  // ≥11 للقراءة (كان 10/10.5)
+                  fontSize: selected ? 11.5 : 11,
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                  color: selected ? Colors.white : cs.onSurfaceVariant,
+                  height: 1.1,
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -456,59 +461,65 @@ class PremiumFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          color: active ? cs.primary : cs.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: active ? cs.primary : cs.outline.withValues(alpha: 0.7),
-          ),
-          boxShadow: active
-              ? [BoxShadow(color: cs.primary.withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 3))]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14, color: active ? Colors.white : cs.onSurfaceVariant),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                color: active ? Colors.white : cs.onSurfaceVariant,
-              ),
+    return Semantics(
+      button: true,
+      selected: active,
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          // هدف لمس ≥ 44dp
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: BoxDecoration(
+            color: active ? cs.primary : cs.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: active ? cs.primary : cs.outline.withValues(alpha: 0.7),
             ),
-            if (count != null && count! > 0) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: active ? Colors.white.withValues(alpha: 0.25) : cs.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+            boxShadow: active
+                ? [BoxShadow(color: cs.primary.withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 3))]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, color: active ? Colors.white : cs.onSurfaceVariant),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: active ? Colors.white : cs.onSurfaceVariant,
                 ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
-                    color: active ? Colors.white : cs.primary,
+              ),
+              if (count != null && count! > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: active ? Colors.white.withValues(alpha: 0.25) : cs.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: active ? Colors.white : cs.primary,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -634,7 +645,7 @@ class PremiumStatTile extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -823,7 +834,7 @@ class PremiumStatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: color),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: color),
       ),
     );
   }
@@ -853,46 +864,52 @@ class PremiumGradientButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color ?? A2Z.primary;
     final c2 = colorEnd ?? A2Z.gradB;
-    return Opacity(
-      opacity: onPressed == null ? 0.55 : 1,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [c, c2],
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-          ),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 5)),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onPressed,
+    final bool enabled = onPressed != null && !busy;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Opacity(
+        opacity: onPressed == null ? 0.55 : 1,
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [c, c2],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
             borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  busy
-                      ? const SizedBox(
-                          width: 18, height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                        )
-                      : Icon(icon, size: 19, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
+            boxShadow: [
+              BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 5)),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              // أثناء التنفيذ يُعطّل النقر لمنع الإرسال المزدوج
+              onTap: busy ? null : onPressed,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    busy
+                        ? const SizedBox(
+                            width: 18, height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                          )
+                        : Icon(icon, size: 19, color: Colors.white),
+                    const SizedBox(width: 8),
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -940,9 +957,16 @@ class PremiumActionCircle extends StatelessWidget {
             child: Icon(icon, color: Colors.white, size: 24),
           ),
           const SizedBox(height: 7),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+          // التسمية: سطر واحد مع اقتطاع آمن وحجم ≥11 للقراءة
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 92),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),

@@ -53,6 +53,23 @@ void _resultToast(BuildContext context, dynamic r) {
   if (r.ok) context.read<AppState>().bump();
 }
 
+/// حالة انتظار/خطأ موحدة لقوائم الجيوب داخل الأوراق — الإعادة تعيد بناء الورقة والاستعلام
+Widget? _pocketSheetState(AsyncSnapshot<List<Pocket>> snap, VoidCallback onRetry) {
+  if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+    return const SizedBox(height: 220, child: LoadingView());
+  }
+  if (snap.hasError) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [ErrorRetryCard(label: 'تعذر تحميل الجيوب', onRetry: onRetry)],
+      ),
+    );
+  }
+  return null;
+}
+
 // ==================== تغذية الحساب ====================
 void showDepositSheet(BuildContext context) {
   final amount = TextEditingController();
@@ -66,6 +83,8 @@ void showDepositSheet(BuildContext context) {
         child: FutureBuilder<List<Pocket>>(
           future: _loadPockets(ctx),
           builder: (ctx, snap) {
+            final state = _pocketSheetState(snap, () => setS(() {}));
+            if (state != null) return state;
             final pockets = snap.data ?? [];
             if (selected == null && pockets.isNotEmpty) selected = pockets.first;
             return Container(
@@ -76,10 +95,13 @@ void showDepositSheet(BuildContext context) {
                 children: [
                   const Text('تغذية الحساب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
-                  Text('محاكاة بوابة دفع فورية — تُقيد في بنك الأمانة ثم جيبك', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
+                  Text('تُضاف التغذية فوراً إلى محفظتك على هذا الجهاز', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   if (pockets.isEmpty)
-                    const LoadingView()
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text('لا توجد جيوب متاحة بعد', textAlign: TextAlign.center),
+                    )
                   else ...[
                     PocketPicker(pockets: pockets, selected: selected, onSelect: (p) => setS(() => selected = p)),
                     const SizedBox(height: 14),
@@ -105,9 +127,10 @@ void showDepositSheet(BuildContext context) {
                           toast(ctx, 'أدخل مبلغاً صحيحاً', error: true);
                           return;
                         }
-                        final ok = await confirmMoney(ctx, title: 'مراجعة الإيداع',
+                        // تأكيد بالمبلغ قبل التنفيذ — الإضافة تتم على محفظة هذا الجهاز
+                        final ok = await confirmMoney(ctx, title: 'مراجعة التغذية',
                             amountLine: '${Money.fmt(amt, withSymbol: true, cur: selected!.currency!)} إلى ${selected!.label}',
-                            sub: 'سيصدر قيد مزدوج: مدين بنوك الأمانة / دائن أمانة العملاء', confirmLabel: 'تأكيد الإيداع');
+                            sub: 'يُضاف المبلغ إلى جيبك على هذا الجهاز فور التأكيد — راجع المبلغ والجيب قبل المتابعة', confirmLabel: 'تأكيد التغذية');
                         if (!ok || !ctx.mounted) return;
                         final r = await app.eng.deposit(userId: app.me!.id, pocketId: selected!.id, amount: amt, idemKey: 'dep:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}');
                         if (!ctx.mounted) return;
@@ -151,7 +174,10 @@ void showWithdrawSheet(BuildContext context) {
                   const Text('سحب نقدي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   if (pockets.isEmpty)
-                    const LoadingView()
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text('لا توجد جيوب نقدية متاحة بعد', textAlign: TextAlign.center),
+                    )
                   else ...[
                     PocketPicker(pockets: pockets, selected: selected, onSelect: (p) => setS(() => selected = p)),
                     const SizedBox(height: 14),
@@ -206,6 +232,8 @@ void showTransferSheet(BuildContext context, {bool gift = false}) {
         child: FutureBuilder<List<Pocket>>(
           future: _loadPockets(ctx),
           builder: (ctx, snap) {
+            final state = _pocketSheetState(snap, () => setS(() {}));
+            if (state != null) return state;
             final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
             if (selected == null && pockets.isNotEmpty) selected = pockets.first;
             return Container(
@@ -219,7 +247,10 @@ void showTransferSheet(BuildContext context, {bool gift = false}) {
                   Text('مباشر بين المحافظ الفردية — يخضع للحد اليومي حسب التوثيق', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   if (pockets.isEmpty)
-                    const LoadingView()
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text('لا توجد جيوب نقدية متاحة بعد', textAlign: TextAlign.center),
+                    )
                   else ...[
                     TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم هاتف المستلم', prefixIcon: Icon(Icons.person_search))),
                     const SizedBox(height: 12),
@@ -286,6 +317,8 @@ void showExchangeSheet(BuildContext context) {
         child: FutureBuilder<List<Pocket>>(
           future: _loadPockets(ctx),
           builder: (ctx, snap) {
+            final state = _pocketSheetState(snap, () => setS(() {}));
+            if (state != null) return state;
             final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
             if (from == null && pockets.isNotEmpty) from = pockets.first;
             if ((to == null || to!.id == from?.id) && pockets.length > 1) to = pockets.last;
@@ -300,7 +333,10 @@ void showExchangeSheet(BuildContext context) {
                   Text('بين جيوبك — يمر عبر مقاصة الأمانة (رصيدها يبقى صفراً)', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   if (pockets.isEmpty)
-                    const LoadingView()
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text('لا توجد جيوب نقدية متاحة بعد', textAlign: TextAlign.center),
+                    )
                   else ...[
                     Row(children: [
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -335,7 +371,7 @@ void showExchangeSheet(BuildContext context) {
                     if (from!.currency != null && to!.currency != null && from!.currency != to!.currency)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text('السعر الإداري الحالي: 1 ${from!.currency} = ${(demoRate(from!.currency!, to!.currency!)).toStringAsFixed(2)} ${to!.currency}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                        child: Text('الأسعار المعتمدة: 1 ${from!.currency} = ${(approvedRate(from!.currency!, to!.currency!)).toStringAsFixed(2)} ${to!.currency}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                       ),
                     const SizedBox(height: 16),
                     FilledButton(
@@ -430,6 +466,13 @@ void showPosAuthSheet(BuildContext context) {
               FutureBuilder<List<Map<String, Object?>>>(
                 future: _activeCodes(context),
                 builder: (ctx, snap) {
+                  if (snap.hasError) {
+                    return TextButton.icon(
+                      onPressed: () => setS(() {}),
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: const Text('تعذر تحميل الرموز النشطة — إعادة المحاولة', style: TextStyle(fontSize: 11)),
+                    );
+                  }
                   final codes = snap.data ?? [];
                   if (codes.isEmpty) return const SizedBox.shrink();
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -451,7 +494,7 @@ Future<List<Map<String, Object?>>> _activeCodes(BuildContext context) async {
   return app.repo.activeAuthCodes(app.me!.id);
 }
 
-double demoRate(String fromCur, String toCur) {
+double approvedRate(String fromCur, String toCur) {
   const rates = {'YER': 1.0, 'SAR': 141.33, 'USD': 530.5, 'AED': 144.4, 'EGP': 11.4};
   return (rates[fromCur] ?? 1) / (rates[toCur] ?? 1);
 }

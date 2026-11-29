@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
@@ -325,7 +326,8 @@ class _HomeWalletSummary extends StatelessWidget {
     return FutureBuilder<Map<String, dynamic>>(
       future: app.fetchAgentWallet(),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
+        // الهيكل يظهر فقط عند غياب البيانات — لا وميض عند كل تحديث
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -390,7 +392,7 @@ class _HomeWalletSummary extends StatelessWidget {
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
-                      'جيوب جليبة الوكيل — أمانة 2106',
+                      'جيوبك — رصيدك المتاح',
                       style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, height: 1.3),
                     ),
                   ),
@@ -547,8 +549,18 @@ class _HomeRecentHistory extends StatelessWidget {
           child: FutureBuilder<List<Map<String, dynamic>>>(
             future: app.fetchAgentHistory(),
             builder: (context, snap) {
-              if (snap.connectionState == ConnectionState.waiting) {
+              if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
                 return const Padding(padding: EdgeInsets.all(12), child: SkeletonList(count: 3));
+              }
+              if (snap.hasError) {
+                return const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: PremiumAlert(
+                    type: PremiumAlertType.danger,
+                    title: 'تعذر جلب آخر الحركات',
+                    message: 'تحقق من اتصالك ثم اسحب الرئيسية للأسفل للتحديث.',
+                  ),
+                );
               }
               final list = snap.data ?? [];
               if (list.isEmpty) {
@@ -821,16 +833,26 @@ class _RequestCardState extends State<_RequestCard> {
                 ),
               ),
               const SizedBox(width: 6),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${ServerAmt.fmt('${r['amount']}')} ${r['currency']}',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: accent),
-                  ),
-                  const SizedBox(height: 3),
-                  PremiumStatusBadge(label: _statusLabel(status), color: sColor),
-                ],
+              // المبلغ في نهاية الصف: FittedBox داخل سقف عرض نسبي حتى لا يفيض على الشاشات
+              // الضيقة — دون Flexible حتى لا يُقتطع نصف عرض عمود العنوان (Expanded شقيق)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.36),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      alignment: AlignmentDirectional.centerEnd,
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${ServerAmt.fmt('${r['amount']}')} ${r['currency']}',
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: accent),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    PremiumStatusBadge(label: _statusLabel(status), color: sColor),
+                  ],
+                ),
               ),
             ],
           ),
@@ -998,7 +1020,8 @@ class _PocketsDetail extends StatelessWidget {
     return FutureBuilder<Map<String, dynamic>>(
       future: app.fetchAgentWallet(),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
+        // الهيكل يظهر فقط عند غياب البيانات — لا وميض عند كل تحديث
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const Padding(padding: EdgeInsets.only(top: 4), child: SkeletonBox(height: 120, radius: 20));
         }
         if (snap.hasError || !snap.hasData) {
@@ -1420,8 +1443,15 @@ class _SettlementsList extends StatelessWidget {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: app.fetchAgentSettlements(),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const SkeletonList(count: 3);
+        }
+        if (snap.hasError) {
+          return PremiumAlert(
+            type: PremiumAlertType.danger,
+            title: 'تعذر جلب سجل التسويات',
+            message: 'تحقق من اتصالك ثم اسحب للأسفل للتحديث.',
+          );
         }
         final list = snap.data ?? [];
         if (list.isEmpty) {
@@ -1537,6 +1567,18 @@ class AgentHistoryTab extends StatelessWidget {
                 SkeletonListTile(),
               ],
             );
+          } else if (snap.hasError) {
+            body = ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              children: const [
+                PremiumSectionHead(icon: Icons.history_rounded, title: 'سجل القيود', sub: 'كل حركات جليبتك بقيد مزدوج موثق'),
+                PremiumAlert(
+                  type: PremiumAlertType.danger,
+                  title: 'تعذر جلب سجل القيود',
+                  message: 'تحقق من الاتصال بالخادم ثم اسحب للأسفل للتحديث.',
+                ),
+              ],
+            );
           } else {
             final list = snap.data ?? [];
             body = ListView(
@@ -1627,9 +1669,18 @@ class _HistoryTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            '${ServerAmt.fmt('${e['amountTo']}')} ${e['currencyTo'] ?? ''}',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: color),
+          // المبلغ في نهاية الصف: FittedBox داخل سقف عرض نسبي حتى لا يفيض على الشاشات
+          // الضيقة — دون Flexible حتى لا يُقتطع نصف عرض عمود العنوان (Expanded شقيق)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.34),
+            child: FittedBox(
+              alignment: AlignmentDirectional.centerEnd,
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${ServerAmt.fmt('${e['amountTo']}')} ${e['currencyTo'] ?? ''}',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: color),
+              ),
+            ),
           ),
         ],
       ),
@@ -1821,10 +1872,20 @@ class AgentMoreTab extends StatelessWidget {
         ),
 
         const SizedBox(height: 18),
+        // الإصدار الفعلي من package_info_plus بدل رقم مكتوب يدوياً
         Center(
-          child: Text(
-            'A2Z Horizon • بوابة وكيل التغذية — إصدار 15.4',
-            style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant.withValues(alpha: 0.8)),
+          child: FutureBuilder<PackageInfo>(
+            future: PackageInfo.fromPlatform(),
+            builder: (context, snap) {
+              final v = snap.data;
+              return Text(
+                v == null
+                    ? 'A2Z Horizon • بوابة وكيل التغذية'
+                    : 'A2Z Horizon • بوابة وكيل التغذية — إصدار ${v.version} (${v.buildNumber})',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant.withValues(alpha: 0.8)),
+              );
+            },
           ),
         ),
       ],
@@ -1875,10 +1936,11 @@ class AgentMoreTab extends StatelessWidget {
               PremiumListTile(
                 icon: Icons.chat_bubble_rounded,
                 title: 'محادثة الإدارة',
-                sub: 'مراسلة إدارة المنصة مباشرة',
+                sub: 'إشعارات وردود الإدارة — تابع حالة طلباتك',
                 onTap: () {
                   Navigator.pop(ctx);
-                  toast(context, 'تواصل مع إدارة المنصة عبر بوابة الإدارة أو الدعم المباشر');
+                  // شاشة الإشعارات/الدعم الفعلية بدل إغلاق الورقة برسالة
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
                 },
               ),
             ],
@@ -2001,7 +2063,7 @@ class _AgentHeroHeader extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'أمانة الوكلاء 2106 — كل حركة مسجلة بقيد مزدوج فوري',
+                    'رصيدك المتاح محفوظ بأمان — كل حركة تُسجَّل فوراً',
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10.5, fontWeight: FontWeight.w800),
                   ),
                 ),

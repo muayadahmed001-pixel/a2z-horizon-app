@@ -6,8 +6,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/widgets.dart';
 
 class AdminAuditHaltsView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -339,44 +342,95 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
   }
 
   void _runHeartbeatCheck() async {
+    // فحص حقيقي من الدفتر: القاعدة الذهبية (مدين = دائن لكل عملة) + ميزان المراجعة
+    // — بدل نتيجة «مطابق 100%» الثابتة التي لم تُحسب من أي بيانات
     setState(() => _runningHeartbeat = true);
-    await Future.delayed(const Duration(milliseconds: 700));
+    final app = context.read<AppState>();
+    Map<String, Object?> golden;
+    List<Map<String, Object?>> tb;
+    try {
+      golden = await app.repo.goldenRule();
+      tb = await app.repo.trialBalance();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _runningHeartbeat = false);
+      toast(context, 'تعذر إجراء الفحص الآن — حاول مجدداً', error: true);
+      return;
+    }
     if (!mounted) return;
     setState(() => _runningHeartbeat = false);
+
+    final bool balanced = golden['balanced'] == true;
+    final currencies = ((golden['currencies'] as List?) ?? []).cast<Map<String, Object?>>();
+    final int totalLines = currencies.fold<int>(0, (sum, r) => sum + ((r['lines'] as int? ?? 0)));
+    final Color okColor = A2Z.okOf(context);
+    final Color badColor = A2Z.destructiveOf(context);
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
-          children: const [
-            Icon(Icons.verified, color: Color(0xFF16A34A), size: 24),
-            SizedBox(width: 8),
-            Text('فحص نبض الميزان المزدوج', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+          children: [
+            Icon(balanced ? Icons.verified : Icons.warning_amber_rounded, color: balanced ? okColor : badColor, size: 24),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text('فحص نبض الميزان المزدوج', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+            ),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text(
-              'نتائج الفحص الشامل للقاعدة الذهبية (1101 = 2101 + 2105):',
+          children: [
+            const Text(
+              'نتائج القاعدة الذهبية (المدين = الدائن لكل عملة) محسوبة الآن من الدفتر:',
               style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5),
             ),
-            SizedBox(height: 10),
-            Text('• ريال يمني (YER): الفرق = 0.00 ر.ي (مطابق 100%)', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF15803D))),
-            Text('• ريال سعودي (SAR): الفرق = 0.00 ر.س (مطابق 100%)', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF15803D))),
-            Text('• دولار أمريكي (USD): الفرق = 0.00 \$ (مطابق 100%)', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF15803D))),
-            Text('• خزائن المعادن (AU/AG): مطابقة بنسبة 100%', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF15803D))),
+            const SizedBox(height: 10),
+            if (currencies.isEmpty)
+              Text('لا توجد قيود مسجلة بعد — لا يوجد ما يُطابق', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.ink3Of(ctx)))
+            else
+              for (final r in currencies) _goldenRow(r, okColor, badColor),
+            const SizedBox(height: 8),
+            Text(
+              'عدد الحسابات في ميزان المراجعة: ${tb.length} • إجمالي القيود المفحوصة: $totalLines',
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(ctx)),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'ملاحظة: تغطية البنوك (1101 = 2101 + 2105) وخزائن المعادن تُفحص في بطاقة «الامتثال» بتبويب أدوات الإدارة.',
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, height: 1.4, color: A2Z.ink3Of(ctx)),
+            ),
           ],
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
-            child: const Text('ممتاز — إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+            child: const Text('إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
           ),
         ],
+      ),
+    );
+  }
+
+  /// سطر عملة واحد من القاعدة الذهبية: مدين/دائن/الفرق بالأرقام الحقيقية
+  Widget _goldenRow(Map<String, Object?> r, Color okColor, Color badColor) {
+    const Map<String, String> syms = {'YER': 'ر.ي', 'SAR': 'ر.س', 'USD': '\$', 'AED': 'د.إ', 'EGP': 'ج.م'};
+    final String cur = '${r['currency']}';
+    final int debits = (r['debits'] as int? ?? 0);
+    final int credits = (r['credits'] as int? ?? 0);
+    final int diff = (debits - credits).abs();
+    final bool ok = diff == 0;
+    final String sym = syms[cur] ?? cur;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        ok
+            ? '• $cur: مدين ${Money.fmt(debits)} = دائن ${Money.fmt(credits)} $sym (مطابق ✓)'
+            : '• $cur: مدين ${Money.fmt(debits)} — دائن ${Money.fmt(credits)} — الفرق ${Money.fmt(diff)} $sym (غير مطابق ✗)',
+        style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: ok ? okColor : badColor),
       ),
     );
   }

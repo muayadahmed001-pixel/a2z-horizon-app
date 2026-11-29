@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -56,6 +57,39 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     );
   }
 
+  /// أرقام واتساب: نزع كل ما ليس رقماً وإضافة مفتاح اليمن (967) للرقم المحلي التسعة أرقام
+  String _waDigits(String phone) {
+    var digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('00')) digits = digits.substring(2);
+    if (digits.length == 9 && digits.startsWith('7')) digits = '967$digits';
+    return digits;
+  }
+
+  /// اتصال / واتساب الكابتن الحقيقي المعيَّن للطلب — يُفتح التطبيق الخارجي المناسب، دون أرقام وهمية
+  Future<void> _contactRider(Order o, {required bool whatsapp}) async {
+    User? rider;
+    if (o.riderId != null) {
+      try {
+        rider = await context.read<AppState>().repo.user(o.riderId!);
+      } catch (_) {
+        rider = null;
+      }
+    }
+    if (!mounted) return;
+    final phone = rider?.phone.trim() ?? '';
+    if (phone.isEmpty) {
+      toast(context, 'لم يُعيَّن كابتن بعد', error: true);
+      return;
+    }
+    final uri = whatsapp ? Uri.parse('https://wa.me/${_waDigits(phone)}') : Uri(scheme: 'tel', path: phone);
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) toast(context, 'لا يوجد تطبيق لإتمام الاتصال', error: true);
+    } catch (_) {
+      if (mounted) toast(context, 'لا يوجد تطبيق لإتمام الاتصال', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -64,9 +98,9 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
         child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(bottom: BorderSide(color: Color(0xFFE4E7EC))),
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(context),
+            border: Border(bottom: BorderSide(color: A2Z.lineOf(context))),
           ),
           child: SafeArea(
             child: Padding(
@@ -80,23 +114,23 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE4E7EC)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF0A1F44)),
+                      child: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'تتبع الطلب والتسليم',
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0A1F44),
+                        color: A2Z.inkOf(context),
                       ),
                     ),
                   ),
@@ -122,7 +156,13 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
           app.repo.orderItems(widget.orderId),
         ]),
         builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          // إصلاح: الفشل كان يُبقي المؤشر دوّاماً بلا مخرج
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل الطلب', onRetry: () => context.read<AppState>().bump());
+          }
           final rawOrder = snap.data![0];
           if (rawOrder == null || rawOrder is! Order) {
             return const Center(child: Text('الطلب غير موجود أو تم حذفه'));
@@ -151,7 +191,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                       orderCode: 'ORD-${o.id}',
                       storeName: storeName,
                       customerAddress: o.address,
-                      onCallDriver: () => _copy('770000004', 'هاتف الكابتن'),
+                      onCallDriver: () => _contactRider(o, whatsapp: false),
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -194,9 +234,9 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -215,20 +255,20 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               children: [
                 Text(
                   storeName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 15.5,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF0A1F44),
+                    color: A2Z.inkOf(context),
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   'طلب رقم: ${o.code}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 12,
-                    color: Color(0xFF64748B),
+                    color: A2Z.inkSoftOf(context),
                     fontWeight: FontWeight.w700,
                   ),
                   textDirection: TextDirection.ltr,
@@ -386,20 +426,20 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'مراحل التوصيل الحية',
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 14,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF0A1F44),
+              color: A2Z.inkOf(context),
             ),
           ),
           const SizedBox(height: 16),
@@ -470,7 +510,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                         fontWeight: isCurrent ? FontWeight.w900 : (isDone ? FontWeight.w700 : FontWeight.w500),
                         color: isCurrent
                             ? const Color(0xFF2563EB)
-                            : (isDone ? const Color(0xFF0A1F44) : const Color(0xFF94A3B8)),
+                            : (isDone ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
                       ),
                     ),
                   ),
@@ -487,9 +527,9 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Row(
         children: [
@@ -505,7 +545,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             child: const Icon(Icons.two_wheeler_rounded, color: Color(0xFF2563EB), size: 26),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -515,16 +555,16 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                     fontFamily: 'A2Z',
                     fontSize: 13.5,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF0A1F44),
+                    color: A2Z.inkOf(context),
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'فريق أسطول A2Z المعتمد',
+                  o.riderId != null ? 'كابتن معيَّن لهذا الطلب' : 'فريق أسطول A2Z المعتمد — لم يُعيَّن كابتن بعد',
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 11,
-                    color: Color(0xFF64748B),
+                    color: A2Z.inkSoftOf(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -534,12 +574,14 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
           Row(
             children: [
               IconButton(
+                tooltip: 'اتصال بالكابتن',
                 icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFF2563EB), size: 22),
-                onPressed: () => _copy('770000004', 'هاتف الكابتن'),
+                onPressed: () => _contactRider(o, whatsapp: false),
               ),
               IconButton(
+                tooltip: 'واتساب الكابتن',
                 icon: const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF10B981), size: 22),
-                onPressed: () => _copy('770000004', 'واتساب الكابتن'),
+                onPressed: () => _contactRider(o, whatsapp: true),
               ),
             ],
           ),
@@ -552,20 +594,20 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'محتويات وتفاصيل الطلب',
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 14,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF0A1F44),
+              color: A2Z.inkOf(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -578,21 +620,21 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                     Expanded(
                       child: Text(
                         '${item.name} × ${item.qty}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF0A1F44),
+                          color: A2Z.inkOf(context),
                         ),
                       ),
                     ),
                     Text(
-                      Money.fmt(item.price * item.qty, withSymbol: true),
-                      style: const TextStyle(
+                      Money.fmt(item.price * item.qty, withSymbol: true, cur: o.currency),
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 12.5,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0A1F44),
+                        color: A2Z.inkOf(context),
                       ),
                       textDirection: TextDirection.ltr,
                     ),
@@ -600,16 +642,16 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                 ),
               )),
           const Divider(height: 20, color: Color(0xFFE2E8F0)),
-          _buildRow('أجرة التوصيل', Money.fmt(o.deliveryFee, withSymbol: true)),
+          _buildRow('أجرة التوصيل', Money.fmt(o.deliveryFee, withSymbol: true, cur: o.currency)),
           const SizedBox(height: 6),
           _buildRow(
             'الإجمالي النهائي',
-            Money.fmt(o.total + o.deliveryFee, withSymbol: true),
+            Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency),
             bold: true,
             color: A2Z.primary,
           ),
           const Divider(height: 20, color: Color(0xFFE2E8F0)),
-          _buildRow('طريقة الدفع', o.paymentMethod == 'WALLET' ? 'محفظة (ضمان مالي)' : 'نقداً عند التسليم'),
+          _buildRow('طريقة الدفع', o.isPrepaid ? 'محفظة (ضمان مالي)' : 'نقداً عند التسليم'),
           const SizedBox(height: 6),
           _buildRow('عنوان التوصيل', o.address),
           if (o.note.isNotEmpty) ...[
@@ -627,22 +669,27 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'A2Z',
             fontSize: 11.5,
-            color: Color(0xFF64748B),
+            color: A2Z.inkSoftOf(context),
             fontWeight: FontWeight.w600,
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            fontFamily: 'A2Z',
-            fontSize: bold ? 14 : 12,
-            fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
-            color: color ?? const Color(0xFF0A1F44),
+        Flexible(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'A2Z',
+              fontSize: bold ? 14 : 12,
+              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+              color: color ?? A2Z.inkOf(context),
+            ),
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.start,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
-          textDirection: TextDirection.ltr,
         ),
       ],
     );
@@ -654,19 +701,19 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         children: [
-          const Text(
+          Text(
             'تقييمك لتجربة التوصيل',
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 13.5,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF0A1F44),
+              color: A2Z.inkOf(context),
             ),
           ),
           const SizedBox(height: 10),
@@ -675,6 +722,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             children: List.generate(
               5,
               (i) => IconButton(
+                tooltip: 'تقييم ${i + 1} نجوم',
                 onPressed: () {
                   setState(() => _selectedRating = i + 1);
                   context.read<AppState>().repo.rateOrder(o.id, i + 1);

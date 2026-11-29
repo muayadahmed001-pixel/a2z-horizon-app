@@ -51,12 +51,26 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
   final _noteCtrl = TextEditingController();
   bool _busy = false;
   String? _error;
+  // نسخة قابلة لإعادة المحاولة من future الوكلاء (يسمح بزر «إعادة المحاولة»)
+  late Future<List<Map<String, dynamic>>> _agentsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _agentsFuture = widget.future;
+  }
 
   @override
   void dispose() {
     _amountCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
+  }
+
+  void _retryAgents() {
+    setState(() {
+      _agentsFuture = context.read<AppState>().fetchAgents();
+    });
   }
 
   Future<void> _submit() async {
@@ -115,8 +129,23 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 22,
       ),
       child: FutureBuilder<List<Map<String, dynamic>>>(
-        future: widget.future,
+        future: _agentsFuture,
         builder: (ctx, snap) {
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: LoadingView(label: 'جارٍ جلب الوكلاء…'),
+            );
+          }
+          if (snap.hasError) {
+            return SizedBox(
+              height: 300,
+              child: ErrorRetryCard(
+                label: 'تعذر جلب قائمة الوكلاء — تحقق من الاتصال',
+                onRetry: _retryAgents,
+              ),
+            );
+          }
           final list = snap.data ?? [];
           if (_agent == null && list.isNotEmpty) {
             _agent = list.first;

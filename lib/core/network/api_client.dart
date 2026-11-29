@@ -11,6 +11,51 @@ class ApiClient {
   static ApiClient? _instance;
   static ApiClient get instance => _instance ??= ApiClient();
 
+  // ===== قاطع الدائرة (Circuit Breaker) =====
+  // المشكلة: عند انقطاع الخادم كان كل زر ينتظر مهلة الاتصال كاملة (15 ثانية)
+  // ثم يسقط للمحرك المحلي بصمت — يبدو التطبيق «مجمّداً» والأزرار «ميتة».
+  // الحل: بعد فشل اتصال حقيقي (لا استجابة) نتوقف عن محاولة الخادم لمدة قصيرة
+  // ونسقط فوراً للمحرك المحلي، ثم نعيد المحاولة تلقائياً بعد انتهاء النافذة.
+  static const Duration _offlineWindow = Duration(seconds: 45);
+  static DateTime _offlineUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// true عندما نعتقد أن الخادم غير متاح (خلال نافذة ما بعد فشل اتصال)
+  static bool get isServerSuspectedOffline => DateTime.now().isBefore(_offlineUntil);
+
+  /// خادم متاح؟ (للعرض في الواجهة — راقب هذا المتغير)
+  static final ValueNotifier<bool> serverOnline = ValueNotifier<bool>(true);
+
+  static void markServerOffline() {
+    _offlineUntil = DateTime.now().add(_offlineWindow);
+    if (serverOnline.value) serverOnline.value = false;
+  }
+
+  static void markServerOnline() {
+    _offlineUntil = DateTime.fromMillisecondsSinceEpoch(0);
+    if (!serverOnline.value) serverOnline.value = true;
+  }
+
+  /// فحص سريع قبل أي طلب: إن كنا في نافذة «الخادم معطل» نفشل فوراً برسالة
+  /// الشبكة نفسها (statusCode == null) حتى تلتقطها مسارات السقوط المحلية.
+  void _assertServerReachable() {
+    if (isServerSuspectedOffline) {
+      throw const ApiException('تعذر الاتصال بالخادم — يعمل التطبيق الآن بالوضع المحلي');
+    }
+  }
+
+  void _recordNetworkOutcome(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+        markServerOffline();
+        break;
+      default:
+        break;
+    }
+  }
+
   /// تهيئة العميل الوحيد بخيارات مخصصة قبل أول استخدام.
   /// إصلاح تدقيق A2: ربط معالج 401 — يجب استدعاؤها قبل أي طلب شبكي
   /// (تُستدعى من مُنشئ AppState قبل bootstrap).
@@ -43,8 +88,10 @@ class ApiClient {
     if (kDebugMode) {
       _dio.interceptors.add(
         LogInterceptor(
-          requestHeader: true,
-          requestBody: true,
+          // لا نطبع ترويسات الطلب (تحوي Bearer token) ولا جسم الطلب (يحوي
+          // كلمات المرور) — تسريب أوراق اعتماد في سجلات التصحيح.
+          requestHeader: false,
+          requestBody: false,
           responseHeader: false,
           responseBody: true,
           error: true,
@@ -71,6 +118,7 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
+    _assertServerReachable();
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         _normalizePath(path),
@@ -79,6 +127,7 @@ class ApiClient {
       );
       return _unwrapResponse(res);
     } on DioException catch (e) {
+      _recordNetworkOutcome(e);
       throw ApiException.fromDio(e);
     }
   }
@@ -91,6 +140,7 @@ class ApiClient {
     Options? options,
     String? idempotencyKey,
   }) async {
+    _assertServerReachable();
     try {
       var opt = options ?? Options();
       if (idempotencyKey != null && idempotencyKey.isNotEmpty) {
@@ -110,6 +160,7 @@ class ApiClient {
       );
       return _unwrapResponse(res);
     } on DioException catch (e) {
+      _recordNetworkOutcome(e);
       throw ApiException.fromDio(e);
     }
   }
@@ -122,6 +173,7 @@ class ApiClient {
     Options? options,
     String? idempotencyKey,
   }) async {
+    _assertServerReachable();
     try {
       var opt = options ?? Options();
       if (idempotencyKey != null && idempotencyKey.isNotEmpty) {
@@ -141,6 +193,7 @@ class ApiClient {
       );
       return _unwrapResponse(res);
     } on DioException catch (e) {
+      _recordNetworkOutcome(e);
       throw ApiException.fromDio(e);
     }
   }
@@ -152,6 +205,7 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
+    _assertServerReachable();
     try {
       final res = await _dio.delete<Map<String, dynamic>>(
         _normalizePath(path),
@@ -161,12 +215,15 @@ class ApiClient {
       );
       return _unwrapResponse(res);
     } on DioException catch (e) {
+      _recordNetworkOutcome(e);
       throw ApiException.fromDio(e);
     }
   }
 
   /// فك تغليف الاستجابة والتحقق من صحتها ({ "ok": true })
   Map<String, dynamic> _unwrapResponse(Response<Map<String, dynamic>> response) {
+    // أي استجابة فعلية من الخادم تعني أنه متاح — أعد تفعيل المسار السحابي
+    if (isServerSuspectedOffline) markServerOnline();
     final body = response.data;
     if (body == null) {
       throw ApiException('استجابة فارغة من الخادم', statusCode: response.statusCode);

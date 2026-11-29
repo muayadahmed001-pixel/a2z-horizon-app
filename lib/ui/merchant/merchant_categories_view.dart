@@ -20,10 +20,30 @@ class MerchantCategoriesView extends StatefulWidget {
 }
 
 class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
+  // التصنيفات مشتقة من منتجات المتجر — مستقبل مخزن يُعاد تشغيله بعد أي إضافة
+  late Future<List<dynamic>> _future = _load();
+
+  Future<List<dynamic>> _load() {
+    final app = context.read<AppState>();
+    return Future.wait([
+      app.repo.myStores(app.me!.id),
+      app.repo.allMerchantProducts(app.me!.id),
+    ]);
+  }
+
   void _showAddCategoryModal(BuildContext context, List<Store> stores) {
     final app = context.read<AppState>();
     final nameCtrl = TextEditingController();
+    // التصنيف لا وجود له بدون منتج — لذا يُطلب أول صنف حقيقي يملأه التاجر بنفسه
+    final firstItemCtrl = TextEditingController();
+    final priceCtrl = TextEditingController();
+    final stockCtrl = TextEditingController(text: '0');
     int? selectedStoreId = widget.initialStoreId ?? (stores.isNotEmpty ? stores.first.id : null);
+
+    if (stores.isEmpty) {
+      toast(context, 'لا يوجد متجر مسجل باسمك بعد — وافق الإدارة على نشاطك أولاً', error: true);
+      return;
+    }
 
     showDialog(
       context: context,
@@ -33,34 +53,85 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
           children: [
             Icon(Icons.category_rounded, color: A2Z.royalBlue),
             SizedBox(width: 8),
-            Text('إضافة تصنيف جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (stores.length > 1) ...[
-              const Text('اختر الفرع / المتجر:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<int>(
-                initialValue: selectedStoreId,
-                items: stores.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
-                onChanged: (id) => selectedStoreId = id,
-              ),
-              const SizedBox(height: 12),
-            ],
-            TextField(
-              controller: nameCtrl,
-              decoration: InputDecoration(
-                labelText: 'اسم التصنيف / القسم',
-                hintText: 'مثال: مشروبات ساخنة، حلويات، لحوم…',
-                filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+            Expanded(
+              child: Text('إضافة تصنيف جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
             ),
           ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'التصنيف يظهر في القائمة بإضافة أول صنف حقيقي فيه — لن يُنشر أي صنف وهمي. أكمل بيانات أول منتج في هذا التصنيف:',
+                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
+              ),
+              const SizedBox(height: 12),
+              if (stores.length > 1) ...[
+                const Text('اختر الفرع / المتجر:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<int>(
+                  initialValue: selectedStoreId,
+                  isExpanded: true,
+                  items: stores.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))).toList(),
+                  onChanged: (id) => selectedStoreId = id,
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                  labelText: 'اسم التصنيف / القسم *',
+                  hintText: 'مثال: مشروبات ساخنة، حلويات، لحوم…',
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: firstItemCtrl,
+                decoration: InputDecoration(
+                  labelText: 'اسم أول صنف في التصنيف *',
+                  hintText: 'مثال: شاي أخضر بالنعناع',
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: priceCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: 'السعر (ر.ي) *',
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: stockCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'المخزون',
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
@@ -71,21 +142,27 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
                 toast(context, 'يرجى كتابة اسم التصنيف', error: true);
                 return;
               }
-              // يمكن إنشاء منتج تمهيدي أو إدراج التصنيف
-              final db = await app.repo.db;
-              await db.insert('products', {
-                'storeId': selectedStoreId ?? stores.first.id,
-                'name': 'صنف تجريبي في $cat',
-                'category': cat,
-                'price': 100000,
-                'stock': 10,
-                'unit': 'حبة',
-                'active': 1,
-              });
+              final itemName = firstItemCtrl.text.trim();
+              final price = Money.parse(priceCtrl.text);
+              if (itemName.length < 2 || price <= 0) {
+                toast(context, 'أدخل اسم الصنف الأول وسعره الصحيح', error: true);
+                return;
+              }
+              // إنشاء منتج حقيقي يملأه التاجر (لا يُنشر أي صنف تجريبي وهمي)
+              final r = await app.repo.upsertProduct(
+                ownerId: app.me!.id,
+                storeId: selectedStoreId ?? stores.first.id,
+                name: itemName,
+                category: cat,
+                price: price,
+                stock: int.tryParse(stockCtrl.text.trim()) ?? 0,
+                emoji: '📦',
+                desc: '',
+              );
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
-              toast(context, 'تمت إضافة التصنيف «$cat» بنجاح ✓');
-              setState(() {});
+              toast(context, r.ok ? 'أُضيف التصنيف «$cat» مع أول صنف فيه ✓' : r.message, error: !r.ok);
+              if (r.ok) setState(() => _future = _load());
             },
             style: ElevatedButton.styleFrom(backgroundColor: A2Z.royalBlue, foregroundColor: Colors.white),
             child: const Text('إضافة التصنيف'),
@@ -121,7 +198,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
                     Text('منتجات قسم «$category»', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                   ],
                 ),
-                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                IconButton(icon: const Icon(Icons.close), tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx)),
               ],
             ),
             Text('${catProducts.length} منتجات في هذا التصنيف', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
@@ -154,8 +231,8 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final me = app.me!;
+    // إعادة البناء عند تحديث الحالة العامة (bump)
+    context.watch<AppState>();
 
     return Scaffold(
       appBar: AppBar(
@@ -164,13 +241,28 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
         foregroundColor: Colors.white,
         centerTitle: true,
       ),
-      body: FutureBuilder<List<dynamic>>(
-        future: Future.wait([
-          app.repo.myStores(me.id),
-          app.repo.allMerchantProducts(me.id),
-        ]),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          final next = _load();
+          setState(() => _future = next);
+          try {
+            await next;
+          } catch (_) {
+            // الخطأ يعرضه FutureBuilder عبر ErrorRetryCard
+          }
+        },
+        child: FutureBuilder<List<dynamic>>(
+        future: _future,
         builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ تحميل التصنيفات…');
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل التصنيفات', onRetry: () => setState(() => _future = _load()));
+          }
+          if (snap.data == null) {
+            return const LoadingView(label: 'جارٍ تحميل التصنيفات…');
+          }
           final stores = snap.data![0] as List<Store>;
           final allProducts = snap.data![1] as List<Product>;
 
@@ -285,6 +377,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
             ],
           );
         },
+        ),
       ),
     );
   }

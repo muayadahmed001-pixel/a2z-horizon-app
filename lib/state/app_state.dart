@@ -34,6 +34,9 @@ class AppState extends ChangeNotifier {
   bool vpnRequired = false;
   bool vpnAcknowledged = false;
 
+  /// هل الخادم متاح؟ (يُحدَّث من نتائج الاتصال؛ تعرضه الواجهة كشريط «وضع محلي»)
+  bool serverOnline = true;
+
   /// إصلاح P0 (توجيه التاجر): أدوار العمل القادمة من الخادم عبر /auth/me
   /// (OWNER/CASHIER/SUPERVISOR/DRIVER) — الخادم لا يعين دور MERCHANT للمستخدم
   /// بل يسجل أدواره في جدول MerchantRole، ولذلك لا يجوز الاعتماد على قاعدة
@@ -211,7 +214,10 @@ class AppState extends ChangeNotifier {
       deliveryFee: feeMinor < 0 ? 0 : feeMinor,
       commission: (m['commission'] ?? 0) as int,
       currency: (m['currency'] ?? 'YER').toString(),
-      paymentMethod: (m['paymentMethod'] ?? 'WALLET').toString(),
+      // الخادم يسمي الدفع الرقمي DIGITAL والمحرك المحلي WALLET — نوحّد الاسم هنا
+      // مرة واحدة حتى تقرأ كل الشاشات (الإيصال، الكابتن، التاجر، التحليلات)
+      // «مدفوع من المحفظة» بدل «نقداً عند الاستلام».
+      paymentMethod: _normalizePaymentMethod(m['paymentMethod']),
       status: (m['status'] ?? 'PENDING').toString(),
       stage: (m['stage'] ?? m['status'] ?? 'PENDING').toString(),
       deliveryPin: (m['deliveryPin'] ?? '1234').toString(),
@@ -225,6 +231,22 @@ class AppState extends ChangeNotifier {
       createdAt: (m['createdAt'] ?? '').toString(),
       updatedAt: (m['updatedAt'] ?? m['createdAt'] ?? '').toString(),
     );
+  }
+
+  /// توحيد أسماء طريقة الدفع: DIGITAL (الخادم) ≡ WALLET (المحرك المحلي)
+  static String _normalizePaymentMethod(dynamic raw) {
+    final v = (raw ?? 'WALLET').toString().toUpperCase();
+    if (v == 'DIGITAL' || v == 'WALLET' || v == 'CARD' || v == 'EWALLET') return 'WALLET';
+    if (v == 'CASH' || v == 'COD') return 'CASH';
+    return 'WALLET';
+  }
+
+  /// في إصدارات الإنتاج لا يُسمح بالدخول المحلي (أوفلاين) بحساب إدارة —
+  /// كلمة مرور حساب الإدارة التجريبي معروفة في الكود المصدري، والدخول
+  /// المحلي إليه يفتح بوابة الإدارة على أي جهاز دون خادم يتحقق منها.
+  static bool _localLoginAllowed(User u) {
+    if (kDebugMode) return true;
+    return u.role != Roles.admin;
   }
 
   /// استعادة الجلسة بالـ Token أو بالمعرف المحلي
@@ -358,16 +380,23 @@ class AppState extends ChangeNotifier {
       }
       return OpResult(false, res['error']?.toString() ?? 'فشل تسجيل الدخول');
     } on ApiException catch (e) {
-      if (e.message.contains('تعذر الاتصال') || e.message.contains('مهلة')) {
+      // السقوط للمحرك المحلي فقط عند انقطاع الاتصال (statusCode == null) —
+      // أما رفض الخادم (كلمة خاطئة 401، حظر 429) فيُعرض سببه كما هو.
+      if (e.statusCode == null) {
         final localRes = await eng.login(phone, password);
         if (localRes.ok) {
-          me = User.fromMap(localRes.data['user'] as Map<String, Object?>);
+          final u = User.fromMap(localRes.data['user'] as Map<String, Object?>);
+          if (!_localLoginAllowed(u)) {
+            return OpResult(false, 'دخول الإدارة يتطلب الاتصال بالخادم');
+          }
+          me = u;
+          serverOnline = false;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
           _pendingAutoRoute = true; // إصلاح P0: التوجيه يعمل أيضاً في الوضع المحلي
           await refresh();
           notifyListeners();
-          return localRes;
+          return OpResult(true, '${localRes.message} (الوضع المحلي — دون اتصال بالخادم)', data: localRes.data);
         }
       }
       return OpResult(false, e.message);
@@ -375,16 +404,21 @@ class AppState extends ChangeNotifier {
       try {
         final localRes = await eng.login(phone, password);
         if (localRes.ok) {
-          me = User.fromMap(localRes.data['user'] as Map<String, Object?>);
+          final u = User.fromMap(localRes.data['user'] as Map<String, Object?>);
+          if (!_localLoginAllowed(u)) {
+            return OpResult(false, 'دخول الإدارة يتطلب الاتصال بالخادم');
+          }
+          me = u;
+          serverOnline = false;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
           _pendingAutoRoute = true;
           await refresh();
           notifyListeners();
-          return localRes;
+          return OpResult(true, '${localRes.message} (الوضع المحلي — دون اتصال بالخادم)', data: localRes.data);
         }
       } catch (_) {}
-      return OpResult(false, 'حدث خطأ في الاتصال بالخادم: $e');
+      return OpResult(false, 'تعذر تسجيل الدخول — تأكد من اتصالك بالإنترنت وأعد المحاولة');
     }
   }
 
@@ -823,6 +857,9 @@ class AppState extends ChangeNotifier {
           vpnRequired = vpnVal == '1' || vpnVal == 'true';
         } catch (_) {}
       }
+      // 401 بلا توكن لا يعني أن الخادم معطلاً — القرار لقاطع الدائرة وحده:
+      // serverOnline = لم يحدث فشل اتصال حقيقي (مهلة/رفض اتصال).
+      serverOnline = !ApiClient.isServerSuspectedOffline;
 
       await fetchPockets();
       // إصلاح P0: جلب متاجر التاجر من الخادم قبل بناء البوابات والشاشات
@@ -1354,6 +1391,189 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       return OpResult(false, 'تعذر التحديث — تحقق من الاتصال');
     }
+  }
+
+  // ============================================================
+  // كلمة المرور + التوثيق + مراجعة الانضمام/الغرف + الإشعارات
+  // القاعدة: الخادم أولاً؛ السقوط المحلي فقط عند انقطاع الاتصال (statusCode == null)
+  // — رفض الخادم (400/401/403/404/409/429) يُعرض سببه ولا يُكلَّل بنجاح محلي زائف.
+  // ============================================================
+
+  /// هل الخطأ «انقطاع اتصال» فقط؟ (شرط السقوط المحلي المشترك)
+  static bool _isNetworkFailure(ApiException e) => e.statusCode == null;
+
+  /// للمراجعة على عناصر قد تكون محلية فقط (معرّف رقمي من SQLite لا يعرفه الخادم):
+  /// انقطاع اتصال أو 404 من الخادم — كلاهما يعني «عالج محلياً». أما 400/403/409
+  /// فقرار صريح من الخادم يُعرض كما هو.
+  static bool _mayFallbackLocal(ApiException e, String id) =>
+      e.statusCode == null || (e.statusCode == 404 && int.tryParse(id) != null);
+
+  Future<OpResult> changePassword({required String currentPassword, required String newPassword}) async {
+    if (newPassword.length < 8) return OpResult(false, 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل');
+    var serverDone = false;
+    try {
+      await ApiClient.instance.post(Endpoints.changePassword, data: {'currentPassword': currentPassword, 'newPassword': newPassword});
+      serverDone = true;
+    } on ApiException catch (e) {
+      if (!_isNetworkFailure(e)) return OpResult(false, e.message);
+    } catch (_) {}
+    // المحرك المحلي أيضاً حتى يعمل الدخول الأوفلاين بالكلمة الجديدة
+    if (me != null) {
+      try {
+        final r = await eng.changePassword(userId: me!.id, currentPassword: currentPassword, newPassword: newPassword);
+        if (!r.ok && !serverDone) return r;
+      } catch (_) {}
+    }
+    return OpResult(true, serverDone ? 'تم تغيير كلمة المرور بنجاح' : 'تم تغيير كلمة المرور على هذا الجهاز (سيُطبَّق على الحساب السحابي عند الاتصال)');
+  }
+
+  Future<OpResult> submitKyc(String documentRef) async {
+    if (documentRef.trim().isEmpty) return OpResult(false, 'أدخل رقم المستند أولاً');
+    var serverDone = false;
+    try {
+      await ApiClient.instance.post(Endpoints.kycSubmit, data: {'documentRef': documentRef.trim()});
+      serverDone = true;
+    } on ApiException catch (e) {
+      if (!_isNetworkFailure(e)) return OpResult(false, e.message);
+    } catch (_) {}
+    if (me != null) {
+      try {
+        final r = await repo.submitKyc(userId: me!.id, documentRef: documentRef.trim());
+        if (!r.ok && !serverDone) return OpResult(r.ok, r.message);
+      } catch (_) {}
+    }
+    if (serverDone) await refresh();
+    notifyListeners();
+    return OpResult(true, serverDone ? 'أُرسل طلب التوثيق إلى الإدارة' : 'حُفظ طلب التوثيق محلياً — سيُرسل عند الاتصال بالخادم');
+  }
+
+  /// قائمة طلبات التوثيق (الإدارة) — الخادم أولاً ثم الجهاز
+  Future<List<Map<String, dynamic>>> adminFetchKycQueue() async {
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminKycQueue);
+      final users = ((res['users'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (users.isNotEmpty) return users;
+    } catch (_) {}
+    final local = await repo.kycQueue();
+    return local
+        .map((u) => <String, dynamic>{
+              'id': u.id.toString(),
+              'fullName': u.name,
+              'phone': u.phone,
+              'country': u.country,
+              'documentRef': u.kycDocumentRef ?? '',
+              'submittedAt': u.kycSubmittedAt ?? '',
+              'local': true,
+            })
+        .toList();
+  }
+
+  Future<OpResult> adminReviewKyc({required String userId, required bool approve, String? reason}) async {
+    try {
+      await ApiClient.instance.post(Endpoints.adminKycReview, data: {
+        'userId': userId,
+        'approve': approve,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      });
+      final localId = int.tryParse(userId);
+      if (localId != null) {
+        try {
+          await repo.reviewKyc(userId: localId, approve: approve, reason: reason, adminId: me?.id ?? 0);
+        } catch (_) {}
+      }
+      return OpResult(true, approve ? 'تم توثيق الحساب' : 'تم رفض التوثيق');
+    } on ApiException catch (e) {
+      if (!_mayFallbackLocal(e, userId)) return OpResult(false, e.message);
+    } catch (_) {}
+    final localId = int.tryParse(userId);
+    if (localId != null) {
+      final r = await repo.reviewKyc(userId: localId, approve: approve, reason: reason, adminId: me?.id ?? 0);
+      return OpResult(r.ok, r.message);
+    }
+    return OpResult(false, 'تعذر الاتصال بالخادم');
+  }
+
+  /// طلبات الانضمام (الإدارة) — الخادم أولاً ثم الجهاز. الطلبات القادمة من
+  /// /join/submit على أجهزة أخرى لم تكن تظهر للإدارة أبداً قبل هذا الجسر.
+  Future<List<Map<String, dynamic>>> adminFetchJoinRequests({String? status}) async {
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminJoinList, queryParameters: status != null ? {'status': status} : null);
+      final reqs = ((res['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (reqs.isNotEmpty) return reqs;
+    } catch (_) {}
+    final local = await repo.allJoinRequests(status: status);
+    return local
+        .map((r) => <String, dynamic>{
+              'id': r.id.toString(),
+              'bizName': r.bizName,
+              'topCategory': r.topCategory,
+              'activityType': r.activityType,
+              'city': r.city,
+              'street': r.street,
+              'mapCoords': r.mapCoords,
+              'applicantName': r.applicantName,
+              'phone': r.phone,
+              'username': r.username,
+              'licenseImageRef': r.licenseImageRef,
+              'status': r.status,
+              'reviewNote': r.reviewNote,
+              'createdAt': r.createdAt,
+              'resolvedAt': r.resolvedAt,
+              'local': true,
+            })
+        .toList();
+  }
+
+  Future<OpResult> adminResolveJoin({required String requestId, required bool approve, String? note}) async {
+    try {
+      await ApiClient.instance.post(
+        approve ? Endpoints.adminJoinApprove : Endpoints.adminJoinReject,
+        data: {'requestId': requestId, if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
+      );
+      final localId = int.tryParse(requestId);
+      if (localId != null) {
+        try {
+          await repo.resolveJoinRequest(requestId: localId, approve: approve, adminId: me?.id ?? 0, note: note);
+        } catch (_) {}
+      }
+      return OpResult(true, approve ? 'تم اعتماد الطلب وإنشاء المتجر' : 'تم رفض الطلب');
+    } on ApiException catch (e) {
+      if (!_mayFallbackLocal(e, requestId)) return OpResult(false, e.message);
+    } catch (_) {}
+    final localId = int.tryParse(requestId);
+    if (localId != null) {
+      final r = await repo.resolveJoinRequest(requestId: localId, approve: approve, adminId: me?.id ?? 0, note: note);
+      return OpResult(r.ok, r.message);
+    }
+    return OpResult(false, 'تعذر الاتصال بالخادم');
+  }
+
+  /// الغرف (الإدارة) — الخادم يقبل POST فقط في registry-list
+  Future<List<Map<String, dynamic>>> adminFetchRegistry({String? kind, String? status}) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.adminRegistryList, data: {
+        if (kind != null && kind.isNotEmpty) 'kind': kind,
+        if (status != null && status.isNotEmpty) 'status': status,
+      });
+      return ((res['registrations'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// تعليم إشعار واحد مقروءاً — محلياً + الخادم إن كان من الخادم
+  Future<void> markNotificationRead(NotificationRow n) async {
+    if (n.read == 1 || me == null) return;
+    try {
+      final serverId = await repo.markRead(me!.id, n.id);
+      if (serverId != null && serverId.isNotEmpty) {
+        try {
+          await ApiClient.instance.post(Endpoints.notifyRead, data: {'id': serverId});
+        } catch (_) {}
+      }
+      unread = await repo.unreadCount(me!.id);
+      notifyListeners();
+    } catch (_) {}
   }
 
   void bump() {

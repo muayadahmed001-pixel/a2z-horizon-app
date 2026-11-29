@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -154,6 +155,7 @@ class StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final IconData iconData = icon is IconData ? (icon as IconData) : SectionHead.iconForEmoji(icon.toString());
     return Container(
       padding: const EdgeInsets.all(14),
@@ -166,7 +168,7 @@ class StatTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(iconData, size: 18, color: const Color(0xFF1976D2)),
+            Icon(iconData, size: 18, color: cs.primary),
             const SizedBox(width: 6),
             Expanded(
               child: Text(label, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -201,7 +203,7 @@ class StatusChip extends StatelessWidget {
       case 'bad':
         return A2Z.badSoftOf(context);
       case 'info':
-        return A2Z.secondaryContainer;
+        return Theme.of(context).colorScheme.primaryContainer;
       default:
         return A2Z.mutedOf(context);
     }
@@ -216,7 +218,7 @@ class StatusChip extends StatelessWidget {
       case 'bad':
         return A2Z.destructiveOf(context);
       case 'info':
-        return A2Z.onPrimaryContainer;
+        return Theme.of(context).colorScheme.onPrimaryContainer;
       default:
         return A2Z.ink3Of(context);
     }
@@ -242,6 +244,7 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
+    final cs = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -252,12 +255,12 @@ class EmptyState extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: cs.primaryContainer,
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFBFDBFE), width: 1.5),
+                border: Border.all(color: cs.primary.withValues(alpha: 0.28), width: 1.5),
               ),
               alignment: Alignment.center,
-              child: Icon(iconData, size: 34, color: const Color(0xFF1976D2)),
+              child: Icon(iconData, size: 34, color: cs.primary),
             ),
             const SizedBox(height: 14),
             Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15), textAlign: TextAlign.center),
@@ -426,12 +429,12 @@ class TxRow extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: isCredit ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
+                color: isCredit ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: (isCredit ? const Color(0xFF81C784) : const Color(0xFFE57373)).withValues(alpha: 0.4)),
+                border: Border.all(color: (isCredit ? A2Z.okOf(context) : A2Z.destructiveOf(context)).withValues(alpha: 0.4)),
               ),
               alignment: Alignment.center,
-              child: Icon(iconData, size: 20, color: isCredit ? const Color(0xFF2E7D32) : const Color(0xFFC62828)),
+              child: Icon(iconData, size: 20, color: isCredit ? A2Z.okOf(context) : A2Z.destructiveOf(context)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -594,7 +597,8 @@ class PortalSwitchPill extends StatelessWidget {
                             ),
                       trailing: isCurrent
                           ? Icon(Icons.check_circle_rounded, color: A2Z.okOf(context))
-                          : const Icon(Icons.arrow_forward_ios, size: 14),
+                          // RTL: السهم لليسار يدل على التقدم للأمام في الواجهة العربية
+                          : const Icon(Icons.chevron_left_rounded, size: 18),
                     ),
                   );
                 }),
@@ -619,44 +623,48 @@ class PortalSwitchPill extends StatelessWidget {
     final String nextTitle =
         (meta['short'] as String?) ?? (meta['title'] as String? ?? next);
 
-    return GestureDetector(
-      onTap: () => _openPortalSheet(context, app),
-      child: Container(
-        height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          // توحيد الهوية: زر تبديل البوابات بألوان العلامة الرسمية (أزرق ملكي)
-          // بدل الذهبي المشتت — يتطابق مع باقي التطبيق في الوضعين الفاتح والليلي.
-          gradient: A2Z.brandGradient,
-          borderRadius: BorderRadius.circular(A2Z.rMd),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: A2Z.primary.withValues(alpha: 0.35),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.swap_horiz_rounded, size: 17, color: Colors.white),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                nextTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 11,
+    return Semantics(
+      button: true,
+      label: 'تبديل البوابة',
+      child: GestureDetector(
+        onTap: () => _openPortalSheet(context, app),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            // توحيد الهوية: زر تبديل البوابات بألوان العلامة الرسمية (أزرق ملكي)
+            // بدل الذهبي المشتت — يتطابق مع باقي التطبيق في الوضعين الفاتح والليلي.
+            gradient: A2Z.brandGradient,
+            borderRadius: BorderRadius.circular(A2Z.rMd),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: A2Z.primary.withValues(alpha: 0.35),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.swap_horiz_rounded, size: 17, color: Colors.white),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  nextTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 11,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -719,68 +727,59 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // يمين في RTL: إشعارات + قائمة ☰
+              // يمين في RTL: إشعارات + قائمة ☰ (أهداف لمس ≥ 44dp مع tooltip)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  GestureDetector(
-                    onTap: onNotifications,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(A2Z.rMd),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          width: 1,
-                        ),
-                      ),
+                  IconButton(
+                    tooltip: 'الإشعارات',
+                    onPressed: onNotifications,
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size(44, 44),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: Colors.white.withValues(alpha: 0.15),
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 1),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2Z.rMd)),
+                    ),
+                    icon: Stack(
                       alignment: Alignment.center,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 22),
-                          if (unreadCount > 0)
-                            Positioned(
-                              top: 4,
-                              right: 4,
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEF4444),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 1.5),
-                                ),
-                                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                                child: Text(
-                                  '$unreadCount',
-                                  style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
-                                  textAlign: TextAlign.center,
-                                ),
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 22),
+                        if (unreadCount > 0)
+                          Positioned(
+                            top: -8,
+                            right: -8,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEF4444),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 1.5),
+                              ),
+                              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                              child: Text(
+                                '$unreadCount',
+                                style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
+                                textAlign: TextAlign.center,
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: onMenu,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(A2Z.rMd),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          width: 1,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.menu_rounded, color: Colors.white, size: 22),
+                  IconButton(
+                    tooltip: 'القائمة',
+                    onPressed: onMenu,
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size(44, 44),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: Colors.white.withValues(alpha: 0.15),
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 1),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2Z.rMd)),
                     ),
+                    icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 22),
                   ),
                 ],
               ),
@@ -817,25 +816,20 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                 children: [
                   const PortalSwitchPill(),
                   const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: onThemeToggle,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(A2Z.rMd),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          width: 1,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-                        color: isNight ? const Color(0xFFFFD54F) : Colors.white,
-                        size: 19,
-                      ),
+                  IconButton(
+                    tooltip: isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
+                    onPressed: onThemeToggle,
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size(44, 44),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: Colors.white.withValues(alpha: 0.15),
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 1),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2Z.rMd)),
+                    ),
+                    icon: Icon(
+                      isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round,
+                      color: isNight ? const Color(0xFFFFD54F) : Colors.white,
+                      size: 20,
                     ),
                   ),
                 ],
@@ -1081,22 +1075,25 @@ class SubPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final IconData iconData = icon is IconData ? icon : SectionHead.iconForEmoji(icon.toString());
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: onBack,
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(A2Z.rMd),
-                border: Border.all(color: const Color(0xFFBFDBFE)),
+          // زر رجوع حقيقي (IconButton) بهدف لمس 44dp + tooltip — بدل GestureDetector شفاف
+          Semantics(
+            button: true,
+            label: 'رجوع',
+            child: IconButton.filledTonal(
+              tooltip: 'رجوع',
+              onPressed: onBack,
+              style: IconButton.styleFrom(
+                fixedSize: const Size(44, 44),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              alignment: Alignment.center,
-              child: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF1976D2)),
+              // arrow_back يُعكس تلقائياً في RTL ليشير إلى اليمين (اتجاه الرجوع)
+              icon: const Icon(Icons.arrow_back_rounded, size: 20),
             ),
           ),
           const SizedBox(width: 12),
@@ -1106,9 +1103,16 @@ class SubPageHeader extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(iconData, size: 20, color: const Color(0xFF1976D2)),
+                    Icon(iconData, size: 20, color: cs.primary),
                     const SizedBox(width: 8),
-                    Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context))),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
                 if (sub != null && sub!.isNotEmpty)
@@ -1164,7 +1168,8 @@ class A2ZBottomNav extends StatelessWidget {
 }
 
 // ============================================================
-// مولّد وراسم كود QR محلي بدون حزم خارجية (Procedural QR Visual)
+// كود QR حقيقي قابل للمسح (qr_flutter) — نفس الواجهة العامة QrVisual(text, size)
+// كان الراسم السابق شبكة زخرفية غير قابلة للمسح (hash عشوائي)
 // ============================================================
 class QrVisual extends StatelessWidget {
   final String text;
@@ -1179,63 +1184,28 @@ class QrVisual extends StatelessWidget {
       height: size,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
+        // خلفية بيضاء ثابتة عمداً: تباين القراءة للماسح الضوئي
         color: Colors.white,
         borderRadius: BorderRadius.circular(A2Z.rSm),
         border: Border.all(color: A2Z.gold, width: 1.5),
       ),
-      child: CustomPaint(painter: _QrPainter(text: text)),
+      child: QrImageView(
+        data: text,
+        padding: EdgeInsets.zero,
+        backgroundColor: Colors.white,
+        errorCorrectionLevel: QrErrorCorrectLevel.M,
+        eyeStyle: const QrEyeStyle(
+          eyeShape: QrEyeShape.square,
+          color: Color(0xFF0A1F44),
+        ),
+        dataModuleStyle: const QrDataModuleStyle(
+          dataModuleShape: QrDataModuleShape.square,
+          color: Color(0xFF0A1F44),
+        ),
+        semanticsLabel: 'رمز الدفع QR',
+      ),
     );
   }
-}
-
-class _QrPainter extends CustomPainter {
-  final String text;
-  _QrPainter({required this.text});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.black..style = PaintingStyle.fill;
-    final grid = 17;
-    final cellSize = size.width / grid;
-
-    // رسم محددات الزوايا الثلاث الرسمية (Corner Finders)
-    void drawFinder(int startX, int startY) {
-      for (var r = 0; r < 5; r++) {
-        for (var c = 0; c < 5; c++) {
-          final isBorder = r == 0 || r == 4 || c == 0 || c == 4;
-          final isCenter = r == 2 && c == 2;
-          if (isBorder || isCenter) {
-            canvas.drawRect(Rect.fromLTWH((startX + c) * cellSize, (startY + r) * cellSize, cellSize, cellSize), paint);
-          }
-        }
-      }
-    }
-
-    drawFinder(0, 0);
-    drawFinder(grid - 5, 0);
-    drawFinder(0, grid - 5);
-
-    // ملء بقية الشبكة بناءً على تجزئة النص hash
-    var hash = 0x811c9dc5;
-    for (var i = 0; i < text.length; i++) {
-      hash ^= text.codeUnitAt(i);
-      hash = (hash * 0x01000193) & 0xFFFFFFFF;
-    }
-
-    for (var r = 0; r < grid; r++) {
-      for (var c = 0; c < grid; c++) {
-        // تجنب الزوايا
-        if ((r < 5 && c < 5) || (r < 5 && c >= grid - 5) || (r >= grid - 5 && c < 5)) continue;
-        hash = (hash ^ (r * 31 + c * 17)) & 0x7FFFFFFF;
-        if (hash % 3 == 0) {
-          canvas.drawRect(Rect.fromLTWH(c * cellSize, r * cellSize, cellSize, cellSize), paint);
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// عرض نافذة كود الدفع السريع QR للعميل (ديناميكي دوّار مع عداد لمنع الاحتيال)
@@ -1367,18 +1337,19 @@ class ErrorRetryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline_rounded, size: 48, color: Color(0xFFEF4444)),
+            Icon(Icons.error_outline_rounded, size: 48, color: cs.error),
             const SizedBox(height: 12),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cs.onSurface)),
             if (error != null) ...[
               const SizedBox(height: 6),
-              Text('$error', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              Text('$error', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
             ],
             const SizedBox(height: 16),
             FilledButton.icon(

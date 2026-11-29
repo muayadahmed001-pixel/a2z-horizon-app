@@ -9,6 +9,10 @@ import '../../core/theme.dart';
 
 enum ToastType { success, error, warning, info }
 
+/// هل يحتوي النص أحرفاً عربية؟ — يُستخدم لتحديد اتجاه عرض سطر المبلغ:
+/// الأرقام/اللاتينية تُعرض LTR، والجمل العربية تبقى باتجاهها الطبيعي (RTL).
+bool _hasArabic(String s) => RegExp(r'[\u0600-\u06FF]').hasMatch(s);
+
 class A2ZToast {
   A2ZToast._();
 
@@ -383,7 +387,8 @@ class A2ZDialogs {
                                 fontSize: 15,
                               ),
                               textAlign: TextAlign.center,
-                              textDirection: TextDirection.ltr,
+                              // فرض LTR على جملة عربية كان يعكس ترتيب كلماتها
+                              textDirection: _hasArabic(amountLine) ? null : TextDirection.ltr,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -493,89 +498,106 @@ class A2ZDialogs {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0F2038),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(color: A2Z.gold.withValues(alpha: 0.45), width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.6),
-                blurRadius: 36,
-                offset: const Offset(0, -10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 10, bottom: 6),
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              // Header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                child: Row(
-                  children: [
-                    if (leadingIcon != null) ...[
-                      leadingIcon,
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: A2Z.goldLight,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          if (subTitle != null) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              subTitle,
-                              style: const TextStyle(
-                                color: Color(0xFF94A3B8),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white70),
-                      onPressed: () => Navigator.pop(ctx),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.08),
-                        shape: const CircleBorder(),
-                      ),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        final bool isLight = Theme.of(ctx).brightness == Brightness.light;
+        final Color surface = isLight ? cs.surface : const Color(0xFF0F2038);
+        final Color titleColor = isLight ? cs.onSurface : A2Z.goldLight;
+        final Color subColor = isLight ? cs.onSurfaceVariant : const Color(0xFF94A3B8);
+        final Color accent = isLight ? cs.primary : A2Z.gold;
+        final Color dividerColor = isLight ? cs.outline.withValues(alpha: 0.45) : const Color(0x306090D0);
+        // الكيبورد: نرفع الورقة فوق viewInsets مرة واحدة + منطقة آمنة سفلية
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+            child: SafeArea(
+              top: false,
+              child: Container(
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      blurRadius: 36,
+                      offset: const Offset(0, -10),
                     ),
                   ],
                 ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Drag handle
+                    Center(
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 10, bottom: 6),
+                        width: 44,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: subColor.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    // Header
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      child: Row(
+                        children: [
+                          if (leadingIcon != null) ...[
+                            leadingIcon,
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: TextStyle(
+                                    color: titleColor,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                if (subTitle != null) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    subTitle,
+                                    style: TextStyle(
+                                      color: subColor,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'إغلاق',
+                            icon: Icon(Icons.close_rounded, size: 18, color: subColor),
+                            onPressed: () => Navigator.pop(ctx),
+                            style: IconButton.styleFrom(
+                              backgroundColor: subColor.withValues(alpha: 0.08),
+                              shape: const CircleBorder(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(color: dividerColor, height: 1),
+                    Flexible(child: child),
+                  ],
+                ),
               ),
-              const Divider(color: Color(0x306090D0), height: 1),
-              Flexible(child: child),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

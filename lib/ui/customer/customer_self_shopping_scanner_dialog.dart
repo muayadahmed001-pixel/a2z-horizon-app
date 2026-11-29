@@ -1,7 +1,7 @@
 // ============================================================
-// A2Z HORIZON — ماسح الباركود الذكي للتسوق الذاتي للعميل
-// مطابقة بصرية ووظيفية 1:1 لنافذة ماسح الباركود الضوئي (POS / Self-Shopping)
-// يتيح للعميل مسح المنتجات بكاميرا الهاتف أو إدخال SKU والتخطي الفوري لطابور الكاشير
+// A2Z HORIZON — إدخال باركود التسوق الذاتي للعميل
+// نافذة إدخال يدوي للباركود/SKU مع قائمة أصناف المتجر (POS / Self-Shopping)
+// ماسح الكاميرا غير مضمّن بعد — الإدخال اليدوي والاختيار من القائمة يعملان فورياً
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -29,22 +29,13 @@ class CustomerSelfShoppingScannerDialog extends StatefulWidget {
   State<CustomerSelfShoppingScannerDialog> createState() => _CustomerSelfShoppingScannerDialogState();
 }
 
-class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShoppingScannerDialog>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _laserAnim;
+class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShoppingScannerDialog> {
   final TextEditingController _manualBarcodeCtrl = TextEditingController();
   Product? _lastScannedProduct;
   bool _isAdding = false;
 
   @override
-  void initState() {
-    super.initState();
-    _laserAnim = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
-  }
-
-  @override
   void dispose() {
-    _laserAnim.dispose();
     _manualBarcodeCtrl.dispose();
     super.dispose();
   }
@@ -57,7 +48,6 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
     }
 
     try {
-      SystemSound.play(SystemSoundType.click);
       HapticFeedback.mediumImpact();
     } catch (_) {}
 
@@ -74,11 +64,11 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
       });
       app.bump();
       widget.onCartUpdated?.call();
-      A2ZToast.success(context, 'تم مسح وإضافة «${p.name}» إلى سلة التسوق الذاتي ✓');
-    } catch (e) {
+      A2ZToast.success(context, 'تمت إضافة «${p.name}» إلى سلة التسوق الذاتي ✓');
+    } catch (_) {
       if (!mounted) return;
       setState(() => _isAdding = false);
-      A2ZToast.error(context, e.toString());
+      A2ZToast.error(context, 'تعذر إضافة الصنف إلى السلة — حاول مرة أخرى');
     }
   }
 
@@ -143,7 +133,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                         Row(
                           children: [
                             const Text(
-                              'ماسح الباركود الضوئي',
+                              'إدخال باركود التسوق الذاتي',
                               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
                             ),
                             const SizedBox(width: 6),
@@ -160,14 +150,15 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                         ),
                         Text(
                           widget.store != null
-                              ? 'متجر: ${widget.store!.name} — وجّه الكاميرا نحو الصنف'
-                              : 'وجّه الكاميرا أو أدخل الباركود لإضافة السلعة فوراً',
+                              ? 'متجر: ${widget.store!.name} — أدخل الباركود يدوياً أو اختر من القائمة'
+                              : 'أدخل الباركود يدوياً أو اختر من القائمة لإضافة السلعة فوراً',
                           style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
+                    tooltip: 'إغلاق',
                     icon: const Icon(Icons.close, color: Colors.white70),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -175,82 +166,62 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
               ),
               const SizedBox(height: 16),
 
-              // إطار المسح الضوئي بالكاميرا مع شعاع الليزر المتحرك
+              // لوحة توضيح صادقة: ماسح الكاميرا غير مضمّن بعد — الإدخال اليدوي والقائمة يعملان
               Container(
-                height: 180,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 decoration: BoxDecoration(
                   color: const Color(0xFF030712),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFF1E293B)),
                 ),
-                child: Stack(
+                child: Row(
                   children: [
-                    // إطار التصويب البصري
-                    Center(
-                      child: Container(
-                        width: 150,
-                        height: 110,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFF59E0B), width: 2),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0x26F59E0B),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFF59E0B), width: 1.2),
                       ),
+                      child: const Icon(Icons.qr_code_rounded, color: Color(0xFFF59E0B), size: 24),
                     ),
-
-                    // شعاع الليزر الأحمر المتذبذب
-                    AnimatedBuilder(
-                      animation: _laserAnim,
-                      builder: (context, _) {
-                        return Positioned(
-                          top: 35 + (_laserAnim.value * 110),
-                          left: 35,
-                          right: 35,
-                          child: Container(
-                            height: 3,
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Colors.transparent, Color(0xFFFF5252), Colors.transparent],
-                              ),
-                              boxShadow: [
-                                BoxShadow(color: Color(0xFFFF5252), blurRadius: 8, spreadRadius: 1),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                    // مؤشر النص السفلي
-                    Positioned(
-                      bottom: 12,
-                      left: 0,
-                      right: 0,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (_isAdding) ...[
-                            const SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF90CAF9)),
-                            ),
-                            const SizedBox(width: 8),
-                            const Text('جارٍ إضافة الصنف للسلة...',
-                                style: TextStyle(color: Color(0xFF90CAF9), fontSize: 11, fontWeight: FontWeight.bold)),
-                          ] else ...[
-                            const Icon(Icons.flash_on_rounded, size: 14, color: Color(0xFFF59E0B)),
-                            const SizedBox(width: 4),
-                            const Text(
-                              'جارٍ القراءة التلقائية للباركود (Beep)...',
-                              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w700),
-                            ),
-                          ],
+                          const Text(
+                            'أدخل الباركود يدوياً أو اختر من القائمة',
+                            style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 3),
+                          const Text(
+                            'ماسح الكاميرا سيتوفر في إصدار قادم',
+                            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                          ),
                         ],
                       ),
                     ),
+                    if (_isAdding) ...[
+                      const SizedBox(width: 10),
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF90CAF9)),
+                      ),
+                    ],
                   ],
                 ),
               ),
+              if (_isAdding) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'جارٍ إضافة الصنف للسلة...',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFF90CAF9), fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ],
               const SizedBox(height: 16),
 
               // حقل إدخال يدوي للباركود أو الـ SKU
@@ -271,20 +242,21 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                     border: InputBorder.none,
                     prefixIcon: const Icon(Icons.qr_code, color: Color(0xFF60A5FA), size: 18),
                     suffixIcon: IconButton(
+                      tooltip: 'إضافة الصنف',
                       icon: const Icon(Icons.arrow_back, color: Color(0xFF60A5FA), size: 18),
-                      onPressed: _processManualInput,
+                      onPressed: _isAdding ? null : _processManualInput,
                     ),
                   ),
                 ),
               ),
               const SizedBox(height: 14),
 
-              // محاكاة سريعة لأصناف المتجر للمعاينة الفورية
+              // قائمة أصناف المتجر للاختيار السريع
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    'أصناف المتجر للمحاكاة الفورية:',
+                    'أصناف المتجر المتاحة:',
                     style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w800),
                   ),
                   Text(

@@ -4,10 +4,10 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/theme.dart';
 import '../state/app_state.dart';
 import 'admin/admin_portal.dart';
 import 'agent/agent_portal.dart';
+import 'common/widgets.dart';
 import 'customer/customer_portal.dart';
 import 'merchant/merchant_portal.dart';
 import 'pos/pos_portal.dart';
@@ -21,17 +21,19 @@ class Shell extends StatelessWidget {
     final app = context.watch<AppState>();
 
     if (app.seeding) {
-      return const Scaffold(
-        backgroundColor: A2Z.nightBg,
+      // ألوان الثيم (فاتح/ليلي) بدل كحلي/ذهبي ثابتين ينفجران في الوضع الفاتح
+      final cs = Theme.of(context).colorScheme;
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: A2Z.gold),
-              SizedBox(height: 16),
+              CircularProgressIndicator(color: cs.primary),
+              const SizedBox(height: 16),
               Text(
                 'جارٍ تهيئة الخزائن والبيانات المحلية…',
-                style: TextStyle(color: A2Z.goldLight, fontWeight: FontWeight.w700),
+                style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -45,21 +47,71 @@ class Shell extends StatelessWidget {
     }
 
     // التوجيه إلى البوابة النشطة المختارة
-    switch (app.activePortal) {
-      case 'admin':
-        return const AdminPortal();
-      case 'merchant':
-        return const MerchantPortal();
-      case 'pos':
-        return const PosPortal();
-      case 'driver':
-        return const RiderPortal();
-      case 'agent':
-        return const AgentPortal(); // بوابة وكيل التغذية (REQ العميل)
-      case 'client':
-      default:
-        return const CustomerPortal();
+    final Widget portal = switch (app.activePortal) {
+      'admin' => const AdminPortal(),
+      'merchant' => const MerchantPortal(),
+      'pos' => const PosPortal(),
+      'driver' => const RiderPortal(),
+      'agent' => const AgentPortal(), // بوابة وكيل التغذية (REQ العميل)
+      _ => const CustomerPortal(),
+    };
+
+    // شريط رفيع أعلى المحتوى عند العمل على بيانات الجهاز (بلا خادم)
+    if (!app.serverOnline) {
+      return Column(
+        children: [
+          _OfflineBanner(onRetry: () => context.read<AppState>().bump()),
+          // الشريط استهلك حشوة شريط الحالة بالفعل — لا تُطبَّق مرة أخرى داخل البوابة
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: portal,
+            ),
+          ),
+        ],
+      );
     }
+    return portal;
+  }
+}
+
+/// شريط "وضع عدم الاتصال" — يوضح أن البيانات معروضة من الجهاز مع زر إعادة محاولة
+class _OfflineBanner extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _OfflineBanner({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.secondaryContainer,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+          child: Row(
+            children: [
+              Icon(Icons.cloud_off_rounded, size: 18, color: cs.onSecondaryContainer),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'وضع عدم الاتصال — تعمل الآن على بيانات الجهاز',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSecondaryContainer),
+                ),
+              ),
+              IconButton(
+                tooltip: 'إعادة المحاولة',
+                icon: Icon(Icons.refresh_rounded, size: 20, color: cs.onSecondaryContainer),
+                onPressed: onRetry,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -143,7 +195,16 @@ class _VpnRequiredScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => app.logout(),
+                        onPressed: () async {
+                          final ok = await A2ZDialogs.confirm(
+                            context,
+                            title: 'تسجيل الخروج؟',
+                            message: 'ستُغلق جلستك على هذا الجهاز ويمكنك الدخول مجدداً في أي وقت.',
+                            confirmLabel: 'خروج آمن',
+                            danger: true,
+                          );
+                          if (ok && context.mounted) app.logout();
+                        },
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white70,
                           side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),

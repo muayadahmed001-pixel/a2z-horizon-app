@@ -504,6 +504,12 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           FutureBuilder<Map<String, dynamic>>(
             future: app.adminFetchAgentsFull(),
             builder: (ctx, snap) {
+              if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                return const LoadingView();
+              }
+              if (snap.hasError) {
+                return ErrorRetryCard(label: 'تعذر تحميل بيانات الوكلاء', onRetry: () => context.read<AppState>().bump());
+              }
               final escrow = ((snap.data?['escrow'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
               if (escrow.isEmpty) return const SizedBox.shrink();
               return Container(
@@ -579,8 +585,11 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           FutureBuilder<Map<String, dynamic>>(
             future: app.adminFetchAgentsFull(),
             builder: (ctx, snap) {
-              if (snap.connectionState == ConnectionState.waiting) {
-                return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
+              if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                return const LoadingView();
+              }
+              if (snap.hasError) {
+                return ErrorRetryCard(label: 'تعذر تحميل بيانات الوكلاء', onRetry: () => context.read<AppState>().bump());
               }
               final agents = ((snap.data?['agents'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
               if (agents.isEmpty) {
@@ -608,8 +617,11 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
             future: app.adminFetchAgentRequests(),
             builder: (ctx, snap) {
-              if (snap.connectionState == ConnectionState.waiting) {
-                return const Center(child: Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator()));
+              if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                return const LoadingView();
+              }
+              if (snap.hasError) {
+                return ErrorRetryCard(label: 'تعذر تحميل بيانات الوكلاء', onRetry: () => context.read<AppState>().bump());
               }
               final settlements = (snap.data?['settlements'] ?? []).where((s) => s['status'] == 'PENDING').toList();
               if (settlements.isEmpty) {
@@ -706,6 +718,12 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
             future: app.adminFetchAgentRequests(),
             builder: (ctx, snap) {
+              if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                return const LoadingView();
+              }
+              if (snap.hasError) {
+                return ErrorRetryCard(label: 'تعذر تحميل بيانات الوكلاء', onRetry: () => context.read<AppState>().bump());
+              }
               final requests = (snap.data?['requests'] ?? []).take(30).toList();
               if (requests.isEmpty) {
                 return Container(

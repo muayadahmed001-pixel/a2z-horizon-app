@@ -78,6 +78,7 @@ class _MetalsPageState extends State<MetalsPage> {
         title: const Text('الذهب والفضة (خزنة المدخرات)'),
         actions: [
           IconButton(
+            tooltip: 'تحديث',
             icon: const Icon(Icons.refresh),
             onPressed: () => app.bump(),
           ),
@@ -92,7 +93,10 @@ class _MetalsPageState extends State<MetalsPage> {
           app.eng.settings(),
         ]),
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView(label: 'جارٍ فتح الخزنة والأسعار…');
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل الخزنة والأسعار', onRetry: () => app.bump());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ فتح الخزنة والأسعار…');
+          }
 
           final pockets = snap.data![0] as List<Pocket>;
           final holdings = snap.data![1] as List<MetalHolding>;
@@ -341,7 +345,7 @@ class _MetalsPageState extends State<MetalsPage> {
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(color: A2Z.lineOf(context)),
                     boxShadow: [
@@ -614,7 +618,7 @@ class _MetalsPageState extends State<MetalsPage> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: A2Z.lineOf(context)),
                   ),
@@ -956,6 +960,8 @@ class LedgerPage extends StatelessWidget {
       body: FutureBuilder<List<JournalEntry>>(
         future: app.repo.entries(actorId: app.me!.id, limit: 150),
         builder: (context, snap) {
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل سجل القيود', onRetry: () => app.bump());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
           final entries = snap.data ?? [];
           if (entries.isEmpty) return const EmptyState(icon: '📒', title: 'لا قيود بعد', sub: 'كل عملية مالية تصدر قيداً موثقاً برقم JE');
           return ListView(
@@ -1059,7 +1065,8 @@ class RewardsPage extends StatelessWidget {
           app.repo.activeReferralPack(app.me!.id),
         ]),
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView();
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل بيانات المكافآت', onRetry: () => app.bump());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
           final points = snap.data![0] as int;
           final logs = snap.data![1] as List<Map<String, Object?>>;
           final activePack = snap.data![2] as ReferralPack?;
@@ -1081,9 +1088,9 @@ class RewardsPage extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                   boxShadow: [
                     BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3)),
                   ],
@@ -1239,7 +1246,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
       appBar: AppBar(
         title: const Text('موافقاتي المعلقة 🔔'),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: () => app.bump()),
+          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: () => app.bump()),
         ],
       ),
       body: RefreshIndicator(
@@ -1247,7 +1254,8 @@ class _ConsentsPageState extends State<ConsentsPage> {
         child: FutureBuilder<List<RefundConsent>>(
           future: app.repo.consentsForUser(me.id),
           builder: (context, snap) {
-            if (!snap.hasData) return const LoadingView();
+            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل الموافقات', onRetry: () => app.bump());
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             final list = snap.data ?? [];
             final pending = list.where((c) => c.status == 'PENDING').toList();
 
@@ -1264,7 +1272,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                   Container(
                     padding: const EdgeInsets.all(28),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: A2Z.lineOf(context)),
                     ),

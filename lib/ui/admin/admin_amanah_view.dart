@@ -7,6 +7,7 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
@@ -652,14 +653,24 @@ class AdminAmanahView extends StatelessWidget {
                             Padding(padding: EdgeInsets.all(8), child: Text('الحالة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
                           ],
                         ),
-                        ...data.currencies.map((c) => TableRow(
-                              children: [
-                                Padding(padding: const EdgeInsets.all(8), child: Text(c.currency, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11))),
-                                Padding(padding: const EdgeInsets.all(8), child: Text(Money.fmt(c.owedToPeople), style: const TextStyle(fontSize: 11, fontFamily: 'monospace'))),
-                                Padding(padding: const EdgeInsets.all(8), child: Text(Money.fmt(c.coveringPeople), style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF059669)))),
-                                const Padding(padding: EdgeInsets.all(8), child: Text('مطابقة ✓', style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.w800, fontSize: 11))),
-                              ],
-                            )),
+                        ...data.currencies.map((c) {
+                          final bool matched = c.owedToPeople == c.coveringPeople;
+                          return TableRow(
+                            children: [
+                              Padding(padding: const EdgeInsets.all(8), child: Text(c.currency, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11))),
+                              Padding(padding: const EdgeInsets.all(8), child: Text(Money.fmt(c.owedToPeople), style: const TextStyle(fontSize: 11, fontFamily: 'monospace'))),
+                              Padding(padding: const EdgeInsets.all(8), child: Text(Money.fmt(c.coveringPeople), style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF059669)))),
+                              // الحالة تُحسب من الأرقام الفعلية — لا تُكتب «مطابقة» ثابتة
+                              Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Text(
+                                  matched ? 'مطابقة ✓' : 'غير مطابقة ✗',
+                                  style: TextStyle(color: matched ? const Color(0xFF059669) : const Color(0xFFB91C1C), fontWeight: FontWeight.w800, fontSize: 11),
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -670,12 +681,38 @@ class AdminAmanahView extends StatelessWidget {
               const SizedBox(height: 16),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1976D2), padding: const EdgeInsets.symmetric(vertical: 14)),
-                onPressed: () {
+                // لا توجد طباعة/تصدير فعلي في هذه النسخة — ننسخ نص الشهادة كاملاً إلى الحافظة بصدق
+                onPressed: () async {
+                  final buf = StringBuffer()
+                    ..writeln('منصة A2Z للمحافظ الرقمية')
+                    ..writeln('شهادة تغطية الرصيد والأمانة')
+                    ..writeln('تُصدر آلياً من دفاتر النظام المحاسبية الخالدة')
+                    ..writeln('نشهد بأنه في هذا التاريخ، كل رصيد رقمي مُصدر في المنصة مغطى بالكامل بفلوس حقيقية موجودة في حسابات الأمانة لدى البنوك والمحافظ المعتمدة، وأن ذهب الناس وفضتهم موجودة غراماً بغرام في خزائن المنصة.')
+                    ..writeln('--------------------------------')
+                    ..writeln('العملة | رصيد الناس | التغطية الحقيقية | الحالة');
+                  for (final c in data.currencies) {
+                    buf.writeln('${c.currency} | ${Money.fmt(c.owedToPeople)} | ${Money.fmt(c.coveringPeople)} | ${c.owedToPeople == c.coveringPeople ? "مطابقة" : "غير مطابقة"}');
+                  }
+                  buf
+                    ..writeln('--------------------------------')
+                    ..writeln('الختم الرقمي: ${data.verificationSeal}')
+                    ..writeln('تاريخ النسخ: ${Dates.fmtFull(Dates.nowIso())}');
+                  bool copied = false;
+                  try {
+                    await Clipboard.setData(ClipboardData(text: buf.toString()));
+                    copied = true;
+                  } catch (_) {}
+                  if (!ctx.mounted) return;
                   Navigator.pop(ctx);
-                  toast(context, 'تم تجهيز الشهادة للطباعة والتصدير ✓');
+                  if (!context.mounted) return;
+                  if (copied) {
+                    toast(context, 'نُسخ نص الشهادة');
+                  } else {
+                    toast(context, 'تعذر النسخ إلى الحافظة — حاول مجدداً', error: true);
+                  }
                 },
-                icon: const Icon(Icons.print),
-                label: const Text('طباعة وتصدير الشهادة الرسمية', style: TextStyle(fontWeight: FontWeight.w900)),
+                icon: const Icon(Icons.copy_all_rounded),
+                label: const Text('نسخ نص الشهادة إلى الحافظة', style: TextStyle(fontWeight: FontWeight.w900)),
               ),
             ],
           ),

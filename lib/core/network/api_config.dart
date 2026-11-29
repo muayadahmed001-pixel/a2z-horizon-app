@@ -10,13 +10,16 @@ class ApiConfig {
     }
 
     if (kIsWeb) {
+      // وضع التطوير المحلي على الويب — إصدارات الويب الرسمية تُبنى مع --dart-define
       return 'http://localhost:3000/api';
     }
 
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
-        // محاكي أندرويد يستخدم 10.0.2.2 للوصول إلى localhost على جهاز المضيف
-        return 'http://10.0.2.2:3000/api';
+        // محاكاة أندرويد يستخدم 10.0.2.2 للوصول إلى localhost على جهاز المضيف.
+        // أما بناء الإصدار (release) بدون --dart-define فيشير إلى خادم الإنتاج
+        // بدل عنوان المحاكي الذي لا معنى له على هاتف حقيقي.
+        return kReleaseMode ? 'https://a2z.durra-abhar.com/api' : 'http://10.0.2.2:3000/api';
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
@@ -26,8 +29,9 @@ class ApiConfig {
     }
   }
 
-  // المهل الزمنية للشبكة
-  static const Duration connectTimeout = Duration(seconds: 15);
+  // المهل الزمنية للشبكة — مهلة اتصال قصيرة عمداً: عندما يكون الخادم معطلاً
+  // كان كل زر ينتظر 15 ثانية كاملة قبل السقوط للمحرك المحلي، فيبدو «ميتاً».
+  static const Duration connectTimeout = Duration(seconds: 8);
   static const Duration receiveTimeout = Duration(seconds: 15);
   static const Duration sendTimeout = Duration(seconds: 15);
 

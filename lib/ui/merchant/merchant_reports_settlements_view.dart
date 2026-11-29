@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/widgets.dart';
 
 class MerchantReportsSettlementsView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -41,6 +42,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
         leading: widget.onBack != null
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
+                tooltip: 'رجوع',
                 onPressed: widget.onBack,
               )
             : null,
@@ -60,8 +62,11 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
       body: FutureBuilder<List<BranchReport>>(
         future: app.repo.merchantReports(me.id),
         builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ تحميل التقارير الرقابية…');
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل التقارير الرقابية', onRetry: () => setState(() {}));
           }
 
           final allRows = snap.data ?? [];
@@ -595,14 +600,26 @@ class _MerchantSettlementModal extends StatefulWidget {
 class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
   String _mode = 'SETTLE'; // 'SETTLE' (تسوية البيع) or 'DEPOSIT' (تغذية الحساب)
   final _amountCtrl = TextEditingController();
-  final _bankAccountCtrl = TextEditingController(text: 'بنك الكريمي — حساب رقم 12044810');
+  final _bankAccountCtrl = TextEditingController();
+  final _ibanCtrl = TextEditingController();
   bool _busy = false;
   String _error = '';
+  // المتجر الذي تُسوَّى أرباحه (null = المركز الرئيسي)
+  int? _selectedStoreId;
+  late Future<List<Store>> _storesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = context.read<AppState>();
+    _storesFuture = app.repo.myStores(app.me?.id ?? 0);
+  }
 
   @override
   void dispose() {
     _amountCtrl.dispose();
     _bankAccountCtrl.dispose();
+    _ibanCtrl.dispose();
     super.dispose();
   }
 
@@ -668,6 +685,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
+                  tooltip: 'إغلاق',
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -777,12 +795,84 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
             TextField(
               controller: _bankAccountCtrl,
               decoration: InputDecoration(
-                labelText: _mode == 'SETTLE' ? 'الحساب البنكي للتسوية' : 'طريقة الإيداع البنكي',
+                labelText: _mode == 'SETTLE' ? 'اسم البنك المستلم للتسوية *' : 'طريقة الإيداع (تحويل بنكي / وكيل / حاضرة)',
+                hintText: _mode == 'SETTLE' ? 'مثال: بنك الكريمي' : null,
                 prefixIcon: const Icon(Icons.account_balance_outlined, color: Color(0xFF1976D2)),
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
+            ),
+            // رقم الحساب / الآيبان — خاص بالسحب فقط (يُتحقق منه قبل إرسال الطلب)
+            if (_mode == 'SETTLE') ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _ibanCtrl,
+                keyboardType: TextInputType.text,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(
+                  labelText: 'رقم الحساب / الآيبان *',
+                  hintText: '10 أحرف على الأقل',
+                  prefixIcon: const Icon(Icons.credit_card_rounded, color: Color(0xFF1976D2)),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+
+            // اختيار المتجر/الفرع الذي تُسوَّى أرباحه
+            FutureBuilder<List<Store>>(
+              future: _storesFuture,
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: LoadingView(),
+                  );
+                }
+                if (snap.hasError) {
+                  return const Text('تعذر تحميل متاجرك — أعد المحاولة', style: TextStyle(fontSize: 11.5, color: Color(0xFFC62828)));
+                }
+                final stores = snap.data ?? [];
+                if (stores.isEmpty) {
+                  return Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: const Text(
+                      'لا يوجد متجر مسجل باسمك بعد — وافق الإدارة على نشاطك أولاً',
+                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                    ),
+                  );
+                }
+                if (stores.length == 1) {
+                  return Text(
+                    'المتجر: ${stores.first.name} • الرصيد التشغيلي: ${Money.fmt(stores.first.balance, withSymbol: true)}',
+                    style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF334155)),
+                  );
+                }
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final s in stores)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: ChoiceChip(
+                            label: Text('${s.name} • ${Money.fmt(s.balance, withSymbol: true)}', style: const TextStyle(fontSize: 11)),
+                            selected: (_selectedStoreId ?? stores.first.id) == s.id,
+                            onSelected: (_) => setState(() => _selectedStoreId = s.id),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 16),
 
@@ -801,8 +891,8 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                   Expanded(
                     child: Text(
                       _mode == 'SETTLE'
-                          ? 'قيد التسوية: مدين 2101 (محفظة التاجر) / دائن 1101 (بنك المنصة) — صفر عمولة'
-                          : 'قيد التغذية: مدين 1101 (بنك المنصة) / دائن 2101 (محفظة التاجر)',
+                          ? 'يُسجَّل طلب السحب فعلياً برقم متابعة ويُخطر المالية لاعتماد الصرف — لا يُقيد إلا عند الاعتماد'
+                          : 'قيد التغذية الفوري: مدين 1101 (بنوك الأمانة) / دائن أمانة العملاء — يظهر في دفتر اليومية',
                       style: const TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 10.5,
@@ -838,35 +928,111 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
   }
 
   Future<void> _submitSettlement() async {
-    final amt = int.tryParse(_amountCtrl.text.trim()) ?? 0;
+    // المبلغ يُدخل بالريال (مثال: 50000) ويُحوَّل إلى وحدات صغرى (0.01)
+    final amt = Money.parse(_amountCtrl.text);
     if (amt <= 0) {
       setState(() => _error = 'يرجى إدخال مبلغ صحيح');
       return;
     }
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
 
     setState(() {
       _busy = true;
       _error = '';
     });
 
-    final app = context.read<AppState>();
-    await Future.delayed(const Duration(milliseconds: 600));
+    try {
+      final stores = await _storesFuture;
+      Store? store;
+      for (final s in stores) {
+        if (s.id == _selectedStoreId) {
+          store = s;
+          break;
+        }
+      }
+      if (store == null && stores.isNotEmpty) {
+        store = stores.firstWhere((s) => s.type == 'HQ', orElse: () => stores.first);
+      }
+      if (store == null) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = 'لا يوجد متجر مسجل باسمك بعد — وافق الإدارة على نشاطك أولاً';
+        });
+        return;
+      }
 
-    if (!mounted) return;
-    setState(() => _busy = false);
-    Navigator.pop(context);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _mode == 'SETTLE'
-              ? 'تمت جدولة تسوية البيع بنجاح — سيتم التحويل لحسابك البنكي ✓'
-              : 'تمت تغذية حساب المركز بنجاح ✓',
-          style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800),
-        ),
-        backgroundColor: const Color(0xFF16A34A),
-      ),
-    );
-    app.bump();
+      if (_mode == 'SETTLE') {
+        // تسوية البيع = طلب سحب فعلي يُسجَّل في store_payout_requests ويُخطر المالية
+        final bank = _bankAccountCtrl.text.trim();
+        final iban = _ibanCtrl.text.trim();
+        if (bank.isEmpty || iban.length < 10) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error = 'أدخل اسم البنك ورقم الحساب/الآيبان (10 أحرف على الأقل)';
+          });
+          return;
+        }
+        final res = await app.orders.requestStorePayout(
+          merchantId: me.id,
+          storeId: store.id,
+          amountMinor: amt,
+          bankName: bank,
+          iban: iban,
+          payoutMethod: 'BANK',
+        );
+        if (!mounted) return;
+        toast(context, res.message, error: !res.ok);
+        Navigator.pop(context);
+      } else {
+        // تغذية الحساب = إيداع فعلي في الجيب الرئيسي للتاجر مع قيد مزدوج
+        final pockets = await app.repo.pockets(me.id);
+        Pocket? main;
+        for (final p in pockets) {
+          if (p.number == 1 && p.currency != null) {
+            main = p;
+            break;
+          }
+        }
+        if (main == null && pockets.isNotEmpty) {
+          for (final p in pockets) {
+            if (p.currency != null) {
+              main = p;
+              break;
+            }
+          }
+          main ??= pockets.first;
+        }
+        if (main == null || main.currency == null) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error = 'لا يوجد جيب نقدي رئيسي لتغذيته — تواصل مع الإدارة';
+          });
+          return;
+        }
+        final method = _bankAccountCtrl.text.trim();
+        final res = await app.eng.deposit(
+          userId: me.id,
+          pocketId: main.id,
+          amount: amt,
+          idemKey: 'mdep:${me.id}:${DateTime.now().millisecondsSinceEpoch}',
+          method: method.isEmpty ? 'تغذية حساب المركز' : 'تغذية حساب المركز — $method',
+        );
+        if (!mounted) return;
+        toast(context, res.message, error: !res.ok);
+        Navigator.pop(context);
+      }
+      app.bump();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'تعذر تنفيذ العملية — تحقق من البيانات وأعد المحاولة';
+      });
+    }
   }
 }

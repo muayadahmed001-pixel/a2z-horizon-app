@@ -341,8 +341,8 @@ class _LimitsTabState extends State<_LimitsTab> {
                       );
                       messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                       app.bump();
-                    } catch (e) {
-                      messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
+                    } catch (_) {
+                      messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
                     }
                   },
                   child: const Text('حفظ الحد التشغيلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
@@ -553,8 +553,8 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                 _reasonCtrl.clear();
                 messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                 app.bump();
-              } catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
+              } catch (_) {
+                messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
               }
             },
             child: const Text('إدراج نهائي'),
@@ -582,8 +582,8 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                 final res = await app.repo.removeSanction(s.id, app.me?.id ?? 1);
                 messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                 app.bump();
-              } catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
+              } catch (_) {
+                messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
               }
             },
             child: const Text('إزالة واستعادة الحساب'),
@@ -709,8 +709,8 @@ class _RatesTabState extends State<_RatesTab> {
                             );
                             messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                             app.bump();
-                          } catch (e) {
-                            messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
+                          } catch (_) {
+                            messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
                           }
                         },
                         child: const Text('تحديث سعر الصرف وحساب العكسي', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -790,8 +790,8 @@ class _RatesTabState extends State<_RatesTab> {
                             );
                             messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                             app.bump();
-                          } catch (e) {
-                            messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
+                          } catch (_) {
+                            messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
                           }
                         },
                         child: const Text('تحديث سعر المعدن', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -989,8 +989,8 @@ class _HaltsTab extends StatelessWidget {
                                   final res = await app.repo.resolveHalt(hid, 'معالجة يدوية من مركز القيادة', app.me?.id ?? 1);
                                   messenger.showSnackBar(SnackBar(content: Text(res.message), backgroundColor: A2Z.okOf(context)));
                                   app.bump();
-                                } catch (e) {
-                                  messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
+                                } catch (_) {
+                                  messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
                                 }
                               },
                               child: const Text('معالجة التوقف وإعادة التشغيل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),

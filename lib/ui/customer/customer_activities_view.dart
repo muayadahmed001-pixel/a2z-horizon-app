@@ -58,6 +58,12 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             children: [
+              // حالة الخطأ مرئية مع إعادة محاولة (بدل قوائم فارغة صامتة)
+              if (snap.hasError)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump()),
+                ),
               // ===== بطاقتان رئيسيتان (مطابقة Next.js 1:1 بأيقونات فلاتر أصلية) =====
               Row(
                 children: [
@@ -510,14 +516,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              onPressed: () {
+              onPressed: () async {
+                // نحدّث الصلاحيات من الخادم أولاً — قائمة البوابات قد تكون قديمة بعد الاعتماد مباشرة
                 final app = context.read<AppState>();
+                await app.refresh();
+                if (!context.mounted) return;
                 if (app.availablePortals.contains('merchant')) {
                   app.setPortal('merchant');
                 } else if (app.availablePortals.contains('pos')) {
                   app.setPortal('pos');
                 } else {
-                  toast(context, 'تُفتح بوابة النشاط بعد تفعيله من الإدارة — حدّث الصفحة لاحقاً', error: true);
+                  toast(context, 'سيُفعَّل نشاطك التجاري خلال دقائق — اسحب للتحديث لاحقاً', error: true);
                 }
               },
               icon: const Icon(Icons.storefront_rounded, size: 16),

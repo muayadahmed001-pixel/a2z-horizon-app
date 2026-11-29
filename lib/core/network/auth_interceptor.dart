@@ -40,11 +40,22 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     if (err.response?.statusCode == 401) {
-      // إزالة التوكن غير الصالح من التخزين وإشعار التطبيق
-      SharedPreferences.getInstance().then((prefs) {
-        prefs.remove(ApiConfig.tokenKey);
-      });
-      onUnauthorized?.call();
+      // 401 على مسارات الدخول/التسجيل/تغيير كلمة المرور لا يعني «انتهت الجلسة» —
+      // بل بيانات خاطئة (كلمة مرور حالية غير صحيحة مثلاً). لا يجوز أن يُخرج
+      // ذلك المستخدم من جلسة صالحة؛ نحصر الإخراج في المسارات المحمية فقط.
+      final path = err.requestOptions.path.toLowerCase();
+      final isAuthPath = path.contains('/auth/login') ||
+          path.contains('/auth/verify-otp') ||
+          path.contains('/auth/register') ||
+          path.contains('/auth/change-password') ||
+          path.contains('/auth/logout');
+      if (!isAuthPath) {
+        // إزالة التوكن غير الصالح من التخزين وإشعار التطبيق
+        SharedPreferences.getInstance().then((prefs) {
+          prefs.remove(ApiConfig.tokenKey);
+        });
+        onUnauthorized?.call();
+      }
     }
     return handler.next(err);
   }

@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
+import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../auth/login_screen.dart';
 import 'customer_account_widgets.dart';
@@ -53,20 +54,25 @@ class _CustomerSecurityViewState extends State<CustomerSecurityView> {
       return;
     }
 
+    if (current.isEmpty) {
+      setState(() => _error = 'أدخل كلمة المرور الحالية');
+      return;
+    }
+
     final app = context.read<AppState>();
-    final me = app.me;
-    if (me == null) return;
 
     setState(() {
       _loading = true;
       _error = '';
     });
 
-    final res = await app.eng.changePassword(
-      userId: me.id,
-      currentPassword: current,
-      newPassword: next,
-    );
+    // الخادم أولاً (يفرض 8 أحرف) ثم المحرك المحلي عند انقطاع الاتصال فقط
+    OpResult res;
+    try {
+      res = await app.changePassword(currentPassword: current, newPassword: next);
+    } catch (_) {
+      res = OpResult(false, 'تعذر تغيير كلمة المرور الآن — حاول مرة أخرى');
+    }
 
     if (!mounted) return;
 
@@ -100,9 +106,9 @@ class _CustomerSecurityViewState extends State<CustomerSecurityView> {
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE4E7EC)),
+            border: Border.all(color: A2Z.lineOf(context)),
           ),
           child: Column(
             children: [
@@ -143,9 +149,9 @@ class _CustomerSecurityViewState extends State<CustomerSecurityView> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE4E7EC)),
+            border: Border.all(color: A2Z.lineOf(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,7 +170,7 @@ class _CustomerSecurityViewState extends State<CustomerSecurityView> {
                     child: const Text('🔑', style: TextStyle(fontSize: 18)),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -174,11 +180,11 @@ class _CustomerSecurityViewState extends State<CustomerSecurityView> {
                             fontFamily: 'A2Z',
                             fontSize: 14.5,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFF0A1F44),
+                            color: A2Z.inkOf(context),
                           ),
                         ),
-                        SizedBox(height: 2),
-                        Text(
+                        const SizedBox(height: 2),
+                        const Text(
                           '8 أحرف على الأقل — ولا تُعِد استخدام كلمة قديمة',
                           style: TextStyle(
                             fontFamily: 'A2Z',
@@ -313,25 +319,26 @@ class _CustomerSecurityViewState extends State<CustomerSecurityView> {
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: A2Z.softBgOf(context),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: A2Z.lineOf(context)),
           ),
           child: TextField(
             controller: controller,
             obscureText: obscure,
             textDirection: TextDirection.ltr,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF0A1F44),
+              color: A2Z.inkOf(context),
             ),
             decoration: InputDecoration(
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               border: InputBorder.none,
               suffixIcon: IconButton(
+                tooltip: obscure ? 'إظهار الكلمة' : 'إخفاء الكلمة',
                 icon: Icon(
                   obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                   size: 19,
@@ -357,9 +364,9 @@ Future<void> showA2ZLogoutSheet(BuildContext context) async {
     builder: (ctx) {
       return Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: A2Z.surfaceOf(ctx),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SafeArea(
           child: Column(
@@ -376,13 +383,13 @@ Future<void> showA2ZLogoutSheet(BuildContext context) async {
                 child: const Text('🚪', style: TextStyle(fontSize: 28)),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'تسجيل الخروج؟',
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontSize: 17,
                   fontWeight: FontWeight.w900,
-                  color: Color(0xFF0A1F44),
+                  color: A2Z.inkOf(ctx),
                 ),
               ),
               const SizedBox(height: 6),

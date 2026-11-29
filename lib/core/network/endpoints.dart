@@ -105,4 +105,15 @@ class Endpoints {
   static const String adminSettingsSet = '/admin/settings-set';
   static const String adminLimits = '/admin/limits';
   static const String adminLimitUpdate = '/admin/limit-update';
+
+  // ---------- مراجعة الإدارة: طلبات الانضمام + الغرف + التوثيق + الإشعارات ----------
+  static const String adminJoinList = '/admin/join-list';
+  static const String adminJoinApprove = '/admin/join-approve';
+  static const String adminJoinReject = '/admin/join-reject';
+  static const String adminRegistryList = '/admin/registry-list'; // POST فقط على الخادم
+  static const String adminRegistryApprove = '/admin/registry-approve';
+  static const String adminRegistryReject = '/admin/registry-reject';
+  static const String adminKycQueue = '/admin/kyc-queue';
+  static const String adminKycReview = '/admin/kyc-review';
+  static const String notifyRead = '/notify/read';
 }

@@ -849,6 +849,16 @@ class Repo {
     await d.update('notifications', {'read': 1}, where: 'userId = ?', whereArgs: [userId]);
   }
 
+  /// تعليم إشعار واحد مقروءاً (عند فتحه) — يعيد serverId إن كان من الخادم
+  /// حتى تُزامن حالة القراءة عبر /notify/read
+  Future<String?> markRead(int userId, int id) async {
+    final d = await db;
+    final rows = await d.query('notifications', columns: ['serverId'], where: 'id = ? AND userId = ?', whereArgs: [id, userId], limit: 1);
+    if (rows.isEmpty) return null;
+    await d.update('notifications', {'read': 1}, where: 'id = ?', whereArgs: [id]);
+    return rows.first['serverId']?.toString();
+  }
+
   Future<void> sendNotification({
     required int userId,
     required String title,

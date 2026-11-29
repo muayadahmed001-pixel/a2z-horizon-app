@@ -6,9 +6,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/widgets.dart';
+import '../common/sheets.dart';
 
 class RiderHistoryEarningsView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -21,6 +25,7 @@ class RiderHistoryEarningsView extends StatefulWidget {
 
 class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
   String _timeFilter = 'ALL'; // ALL, TODAY, WEEK
+  bool _handingOver = false; // قفل الازدواج أثناء تسجيل توريد النقد
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +45,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
         leading: widget.onBack != null
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
+                tooltip: 'رجوع',
                 onPressed: widget.onBack,
               )
             : null,
@@ -58,8 +64,11 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           app.repo.pockets(me.id),
         ]),
         builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView();
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل سجل التوصيلات والأرباح', onRetry: () => setState(() {}));
           }
 
           final delivered = (snap.data?[0] as List<Order>?) ?? [];
@@ -84,7 +93,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           final totalFees = delivered.fold<int>(0, (sum, o) => sum + o.deliveryFee);
 
           // Calculate cash collected in hand from CASH orders
-          final cashDelivered = delivered.where((o) => o.paymentMethod == 'CASH');
+          final cashDelivered = delivered.where((o) => !o.isPrepaid).toList();
           final totalCashCollected = cashDelivered.fold<int>(0, (sum, o) => sum + o.totalAmount);
           final settledCash = settlements.fold<int>(0, (sum, s) => sum + s.cashAmount);
           final cashInHand = totalCashCollected > settledCash ? (totalCashCollected - settledCash) : 0;
@@ -104,44 +113,53 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
               children: [
-                // رأس القسم
+                // رأس القسم — النص داخل Expanded مع قصّ (كان يفيض Row على الشاشات الضيقة)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFF86EFAC)),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFF86EFAC)),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.payments_rounded, color: Color(0xFF15803D), size: 24),
                           ),
-                          alignment: Alignment.center,
-                          child: const Icon(Icons.payments_rounded, color: Color(0xFF15803D), size: 24),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'أرباحي والتوصيلات',
-                              style: TextStyle(
-                                fontFamily: 'A2Z',
-                                fontWeight: FontWeight.w900,
-                                fontSize: 16,
-                                color: Color(0xFF0A1F44),
-                              ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'أرباحي والتوصيلات',
+                                  style: TextStyle(
+                                    fontFamily: 'A2Z',
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 16,
+                                    color: A2Z.inkOf(context),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  'مجاميع محسوبة من سجل توصيلاتك الفعلي — وتُصرف فوراً إلى جيبك',
+                                  style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
-                            Text(
-                              'مجاميع محسوبة من سجل توصيلاتك الفعلي — وتُصرف فوراً إلى جيبك',
-                              style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
-                            ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
@@ -277,7 +295,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: cashInHand > 0 ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
@@ -321,7 +339,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                                     fontFamily: 'A2Z',
                                     fontWeight: FontWeight.w900,
                                     fontSize: 13.5,
-                                    color: Color(0xFF0A1F44),
+                                    color: Color(0xFF0F2038),
                                   ),
                                 ),
                                 Text(
@@ -368,7 +386,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
-                          onPressed: () => _openHandoverDialog(context, app, cashInHand),
+                          onPressed: () => _openHandoverDialog(context, app, amount: cashInHand, cashDelivered: cashDelivered),
                           icon: const Icon(Icons.handshake_outlined, size: 18),
                           label: const Text(
                             'تسجيل توريد النقد للمتجر 🤝',
@@ -400,13 +418,13 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'سجل التوصيلات المكتملة',
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontWeight: FontWeight.w900,
                         fontSize: 15,
-                        color: Color(0xFF0A1F44),
+                        color: A2Z.inkOf(context),
                       ),
                     ),
                     Text(
@@ -441,9 +459,9 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -460,11 +478,11 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'A2Z',
                   fontWeight: FontWeight.w800,
                   fontSize: 11.5,
-                  color: Color(0xFF64748B),
+                  color: A2Z.ink3Of(context),
                 ),
               ),
               Container(
@@ -516,21 +534,21 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
         ),
       ),
       selectedColor: const Color(0xFF0D47A1),
-      backgroundColor: Colors.white,
-      side: BorderSide(color: sel ? const Color(0xFF0D47A1) : const Color(0xFFE2E8F0)),
+      backgroundColor: A2Z.surfaceOf(context),
+      side: BorderSide(color: sel ? const Color(0xFF0D47A1) : A2Z.lineOf(context)),
       onSelected: (_) => setState(() => _timeFilter = key),
     );
   }
 
   Widget _buildTripCard(BuildContext context, Order o) {
-    final isCash = o.paymentMethod == 'CASH';
+    final isCash = !o.isPrepaid;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: InkWell(
         onTap: () => _showTripLedgerSheet(context, o),
@@ -561,16 +579,16 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         children: [
                           Text(
                             o.orderCode.isNotEmpty ? o.orderCode : '#ORD-${o.id}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'A2Z',
                               fontWeight: FontWeight.w900,
                               fontSize: 13.5,
-                              color: Color(0xFF0A1F44),
+                              color: A2Z.inkOf(context),
                             ),
                           ),
                           Text(
-                            o.createdAt.length >= 16 ? o.createdAt.substring(0, 16) : o.createdAt,
-                            style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: Color(0xFF64748B)),
+                            Dates.fmtFull(o.createdAt),
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context)),
                           ),
                         ],
                       ),
@@ -640,23 +658,23 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
-        children: const [
-          Icon(Icons.two_wheeler_outlined, size: 48, color: Color(0xFF94A3B8)),
-          SizedBox(height: 10),
+        children: [
+          Icon(Icons.two_wheeler_outlined, size: 48, color: A2Z.ink3Of(context)),
+          const SizedBox(height: 10),
           Text(
             'لا توجد توصيلات في هذه الفترة',
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF0A1F44)),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
             'ستظهر مهامك المكتملة بأتعابها وقيدها المالي هنا فور تسليمها.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
           ),
         ],
       ),
@@ -664,215 +682,188 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
   }
 
   // ============================================================
-  // ورقة معاينة قيد الأجرة الدفتري (Next.js opDeliveryFee Preview)
+  // ورقة تفاصيل المهمة — القيود الفعلية من journal_entries المرتبطة بالطلب
+  // (بدل مقبض سحب مزدوج وسطور محاسبية مفبركة بخلفية بيضاء ثابتة)
   // ============================================================
   void _showTripLedgerSheet(BuildContext context, Order o) {
+    final app = context.read<AppState>();
+    final riderId = app.me!.id;
+    final orderLabel = o.orderCode.isNotEmpty ? o.orderCode : '#ORD-${o.id}';
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 48,
-                height: 5,
-                decoration: BoxDecoration(color: const Color(0xFFCFD8DC), borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: const Color(0xFFE3F2FD), borderRadius: BorderRadius.circular(12)),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.receipt_long, color: Color(0xFF0D47A1), size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: A2Z.surfaceOf(context),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => A2ZSheetBody(
+          title: 'تفاصيل المهمة $orderLabel',
+          subtitle: 'أجرة التوصيل ${formatMoney(o.deliveryFee, o.currency)} — القيود من سجل الدفتر الفعلي',
+          titleIcon: Icons.receipt_long,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KV('التاريخ', Dates.fmtFull(o.createdAt)),
+              KV('العنوان', o.deliveryAddress.isNotEmpty ? o.deliveryAddress : 'صنعاء — تسليم مباشر'),
+              KV('طريقة الدفع', o.isPrepaid ? 'دفع رقمي 💳' : 'نقدي عند التسليم 💵'),
+              KV('إجمالي المبلغ', formatMoney(o.grandTotal, o.currency), bold: true),
+              KV('أجرة التوصيل (أتعابك)', formatMoney(o.deliveryFee, o.currency), bold: true),
+              const SizedBox(height: 14),
+              Text('القيود المرتبطة بهذا الطلب:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.inkOf(context))),
+              const SizedBox(height: 8),
+              FutureBuilder<List<JournalEntry>>(
+                future: app.repo.entries(actorId: riderId, limit: 300),
+                builder: (ctx, snap) {
+                  if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                    return const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LoadingView());
+                  }
+                  if (snap.hasError) {
+                    return ErrorRetryCard(label: 'تعذر تحميل قيود الطلب', onRetry: () => setSheetState(() {}));
+                  }
+                  final rows = (snap.data ?? <JournalEntry>[]).where((e) => e.refType == 'ORDER' && e.refId == o.id).toList();
+                  if (rows.isEmpty) {
+                    return Text('لا توجد قيود محلية مسجّلة لهذه المهمة بعد', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.ink3Of(context)));
+                  }
+                  return Column(
                     children: [
-                      Text(
-                        'تفاصيل المهمة ${o.orderCode.isNotEmpty ? o.orderCode : "#ORD-${o.id}"}',
-                        style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44)),
-                      ),
-                      Text(
-                        'قيد أجرة التوصيل الدفتري — مسجل ومطابق للقاعدة الذهبية',
-                        style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: Color(0xFF64748B)),
-                      ),
+                      for (final e in rows) _buildLedgerRow(context, e),
                     ],
-                  ),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: A2Z.primary,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Accounting ledger flow preview
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('حسناً — إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5)),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'مسار قيد الأجرة المحاسبي (أصول الأمانة = الأمانات):',
-                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 11.5, color: Color(0xFF0D47A1)),
-                  ),
-                  const SizedBox(height: 10),
-                  _buildLedgerLine(
-                    side: 'مدين',
-                    account: '2101 — جيب المشتري',
-                    desc: 'خصم أجرة التوصيل من محفظة المشتري',
-                    amount: o.deliveryFee,
-                    currency: o.currency,
-                    color: const Color(0xFFDC2626),
-                  ),
-                  const SizedBox(height: 8),
-                  _buildLedgerLine(
-                    side: 'دائن',
-                    account: '2105 — أمانة اللوجستيات',
-                    desc: 'حجز الأجرة مؤقتاً لحساب أمانة التوصيل',
-                    amount: o.deliveryFee,
-                    currency: o.currency,
-                    color: const Color(0xFF2563EB),
-                  ),
-                  const SizedBox(height: 8),
-                  _buildLedgerLine(
-                    side: 'دائن',
-                    account: '2101 — جيب الكابتن',
-                    desc: 'صرف الأجرة فوراً لحساب الكابتن عند التسليم',
-                    amount: o.deliveryFee,
-                    currency: o.currency,
-                    color: const Color(0xFF16A34A),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D47A1),
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('حسناً — إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5)),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildLedgerLine({
-    required String side,
-    required String account,
-    required String desc,
-    required int amount,
-    required String currency,
-    required Color color,
-  }) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-          child: Text(side, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 10, color: color)),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(account, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11, color: Color(0xFF0A1F44))),
-              Text(desc, style: const TextStyle(fontFamily: 'A2Z', fontSize: 9.5, color: Color(0xFF64748B))),
-            ],
+  /// صف قيد حقيقي من سجل القيود (نوع العملية + الملاحظة + التاريخ + المبلغ)
+  Widget _buildLedgerRow(BuildContext context, JournalEntry e) {
+    final cs = Theme.of(context).colorScheme;
+    final isPayout = e.opType == Ops.driverPayout;
+    final color = isPayout ? A2Z.okOf(context) : cs.primary;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+            child: Text(Ops.labels[e.opType] ?? e.opType, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 10, color: color)),
           ),
-        ),
-        Text(
-          formatMoney(amount, currency),
-          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: color),
-          textDirection: TextDirection.ltr,
-        ),
-      ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.note, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11.5, color: A2Z.inkOf(context))),
+                Text(Dates.fmtFull(e.createdAt), style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context))),
+              ],
+            ),
+          ),
+          Text(
+            formatMoney(e.amount, e.currency),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: color),
+            textDirection: TextDirection.ltr,
+          ),
+        ],
+      ),
     );
   }
 
-  void _openHandoverDialog(BuildContext context, AppState app, int amount) {
+  // ============================================================
+  // توريد النقد المحصّل للكاشير / المتجر — يُسجّل تسوية حقيقية (driver_settlements + قيد)
+  // ============================================================
+  void _openHandoverDialog(BuildContext context, AppState app, {required int amount, required List<Order> cashDelivered}) {
+    // متجر أول طلب نقدي غير مسوّى — العهدة تُورَّد لمتجر واحد في كل عملية
+    final storeId = cashDelivered.isNotEmpty ? cashDelivered.first.storeId : null;
+    final orderCount = cashDelivered.length;
+    final storeName = cashDelivered.isNotEmpty ? 'طلب #${cashDelivered.first.id}' : '';
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+      backgroundColor: A2Z.surfaceOf(context),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => A2ZSheetBody(
+        title: 'توريد النقد المحصّل للكاشير / المتجر',
+        subtitle: 'تسليم المبالغ النقدية المحصلة من عملاء الدفع عند الاستلام — يُسجّل تسوية ويُخصم من عهدتك',
+        titleIcon: Icons.handshake_outlined,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'توريد النقد المحصّل للكاشير / المتجر',
-              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0A1F44)),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'تسليم المبالغ النقدية المحصلة من عملاء الدفع عند الاستلام',
-              style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: Color(0xFF64748B)),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
+                color: A2Z.warnSoftOf(context),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFDE68A)),
+                border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('المبلغ المسلّم يداً بيد:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFFB45309))),
-                  Text(formatMoney(amount, 'YER'), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFFB45309)), textDirection: TextDirection.ltr),
+                  const Text('المبلغ المسلّم يداً بيد:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
+                  Text(formatMoney(amount, 'YER'), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16), textDirection: TextDirection.ltr),
                 ],
               ),
             ),
+            const SizedBox(height: 8),
+            if (storeId == null)
+              Text('لا يوجد طلب نقدي مرتبط بهذه العهدة', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.destructiveOf(context)))
+            else
+              Text(
+                'يشمل $orderCount طلباً نقدياً مسلّما ($storeName) — سيُخصم المبلغ من «المبلغ المعلق بيدك» ويُبلّغ المتجر.',
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(context)),
+              ),
             const SizedBox(height: 18),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D47A1),
+                backgroundColor: A2Z.primary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('تم توثيق توريد النقد للمتجر بنجاح ✓'),
-                    backgroundColor: Color(0xFF16A34A),
-                  ),
-                );
-              },
-              child: const Text('تأكيد التسليم والتوريد', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+              onPressed: _handingOver || storeId == null
+                  ? null
+                  : () async {
+                      setState(() => _handingOver = true);
+                      try {
+                        final r = await app.orders.driverSettleCash(
+                          driverId: app.me!.id,
+                          storeId: storeId,
+                          amount: amount,
+                          orderCount: orderCount,
+                          note: 'توريد نقد الدفع عند الاستلام من شاشة الأرباح',
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (!context.mounted) return;
+                        toast(context, r.message, error: !r.ok);
+                        if (r.ok) setState(() {}); // تحديث العهدة والتسويات فوراً
+                      } catch (_) {
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (!context.mounted) return;
+                        toast(context, 'تعذر تسجيل التوريد — حاول مرة أخرى', error: true);
+                      } finally {
+                        if (mounted) setState(() => _handingOver = false);
+                      }
+                    },
+              child: Text(_handingOver ? 'جارٍ تسجيل التوريد…' : 'تأكيد التسليم والتوريد', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
             ),
           ],
         ),

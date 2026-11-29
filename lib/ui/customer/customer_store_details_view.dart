@@ -5,6 +5,7 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -150,9 +151,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         height: MediaQuery.of(ctx).size.height * 0.75,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: A2Z.surfaceOf(ctx),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -191,6 +192,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'إغلاق',
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(ctx),
                 ),
@@ -265,6 +267,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
             pinned: true,
             backgroundColor: A2Z.navyDark,
             leading: IconButton(
+              tooltip: 'رجوع',
               icon: Container(
                 padding: const EdgeInsets.all(6),
                 decoration: const BoxDecoration(
@@ -289,6 +292,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                 onPressed: _openSelfShoppingScanner,
               ),
               IconButton(
+                tooltip: 'نسخ بطاقة المتجر للمشاركة',
                 icon: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: const BoxDecoration(
@@ -297,7 +301,15 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                   ),
                   child: const Icon(Icons.share_outlined, color: Colors.white, size: 20),
                 ),
-                onPressed: () => toast(context, 'تم نسخ رابط المتجر للمشاركة ✓'),
+                // نسخ حقيقي لبطاقة المتجر إلى الحافظة — بلا ادعاء مشاركة عبر تطبيق معيّن
+                onPressed: () async {
+                  final s = widget.store;
+                  await Clipboard.setData(
+                    ClipboardData(text: '🏪 $s.name\n${s.category} • ${s.city} • تقييم ${s.rating.toStringAsFixed(1)} ★\nA2Z Horizon — متجر رقم ${s.id}'),
+                  );
+                  if (!context.mounted) return;
+                  toast(context, 'تم النسخ — شاركه حيث تريد');
+                },
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
@@ -391,9 +403,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
               margin: const EdgeInsets.all(16),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: A2Z.surfaceOf(context),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: A2Z.lineOf(context)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.02),
@@ -521,19 +533,22 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: TextField(
                   controller: _searchCtrl,
                   onChanged: (v) => setState(() => _searchQuery = v),
+                  // لون النص الصريح يضمن ظهور ما يكتبه المستخدم في الوضع الليلي أيضاً
+                  style: TextStyle(color: A2Z.inkOf(context), fontSize: 13),
                   decoration: InputDecoration(
                     hintText: 'ابحث في أصناف ${widget.store.name}...',
                     hintStyle: TextStyle(fontSize: 13, color: A2Z.ink3Of(context)),
                     prefixIcon: Icon(Icons.search, color: A2Z.ink3Of(context), size: 20),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
+                            tooltip: 'مسح البحث',
                             icon: const Icon(Icons.clear, size: 18),
                             onPressed: () {
                               _searchCtrl.clear();
@@ -568,9 +583,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          color: active ? A2Z.royalBlue : Colors.white,
+                          color: active ? A2Z.royalBlue : A2Z.surfaceOf(context),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: active ? A2Z.royalBlue : const Color(0xFFE2E8F0)),
+                          border: Border.all(color: active ? A2Z.royalBlue : A2Z.lineOf(context)),
                           boxShadow: active
                               ? [BoxShadow(color: A2Z.royalBlue.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3))]
                               : null,
@@ -666,10 +681,10 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: A2Z.surfaceOf(ctx),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: qty > 0 ? const Color(0xFF93C5FD) : const Color(0xFFE2E8F0),
+                          color: qty > 0 ? const Color(0xFF93C5FD) : A2Z.lineOf(ctx),
                           width: qty > 0 ? 1.5 : 1.0,
                         ),
                         boxShadow: [
@@ -812,6 +827,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 IconButton(
+                                                  tooltip: 'تقليل الكمية',
                                                   icon: const Icon(Icons.remove, size: 16, color: A2Z.royalBlue),
                                                   onPressed: () => _updateQty(p.id, qty - 1),
                                                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -819,9 +835,10 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                 ),
                                                 Text(
                                                   '$qty',
-                                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.navyDark),
+                                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(ctx)),
                                                 ),
                                                 IconButton(
+                                                  tooltip: 'زيادة الكمية',
                                                   icon: const Icon(Icons.add, size: 16, color: A2Z.royalBlue),
                                                   onPressed: qty < p.stock ? () => _addToCart(p.id) : null,
                                                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -853,7 +870,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: A2Z.surfaceOf(context),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.1),
@@ -992,9 +1009,9 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
   Widget build(BuildContext context) {
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(
         top: 20,
@@ -1042,6 +1059,7 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
                 ),
               ),
               IconButton(
+                tooltip: 'إغلاق',
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -1076,9 +1094,9 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: A2Z.softBgOf(context),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: A2Z.lineOf(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1087,6 +1105,7 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
                   controller: _msgCtrl,
                   maxLines: 3,
                   maxLength: 500,
+                  style: TextStyle(color: A2Z.inkOf(context), fontSize: 13),
                   decoration: InputDecoration(
                     hintText: 'اكتب سؤالك للمتجر... مثال: هل الطبق الفلاني متوفر اليوم؟ كم مدة التوصيل لمنطقتي؟',
                     hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
@@ -1272,9 +1291,9 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     final tierLabel = widget.product.tierLabelForQty(_qty);
     final total = effectivePrice * _qty;
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -1339,7 +1358,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               Expanded(
                 child: Text(
                   widget.product.name,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.navyDark),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
                 ),
               ),
               Text(
@@ -1425,11 +1444,13 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 child: Row(
                   children: [
                     IconButton(
+                      tooltip: 'تقليل الكمية',
                       icon: const Icon(Icons.remove),
                       onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
                     ),
-                    Text('$_qty', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                    Text('$_qty', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
                     IconButton(
+                      tooltip: 'زيادة الكمية',
                       icon: const Icon(Icons.add),
                       onPressed: _qty < widget.product.stock ? () => setState(() => _qty++) : null,
                     ),

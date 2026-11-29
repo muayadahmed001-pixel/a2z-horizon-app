@@ -29,7 +29,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   String _payMethod = 'DIGITAL'; // DIGITAL, CASH, OTHER
   String _fulfillmentType = 'DELIVERY'; // DELIVERY, PICKUP, DINE_IN
   final TextEditingController _payerNameCtrl = TextEditingController();
-  final TextEditingController _addressCtrl = TextEditingController(text: 'صنعاء — شارع حدة — جوار مركز الكمبيوتر');
+  final TextEditingController _addressCtrl = TextEditingController();
   final TextEditingController _couponCtrl = TextEditingController();
 
   Pocket? _selectedPocket;
@@ -39,9 +39,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   bool _submitting = false;
   String? _error;
 
-  // الخريطة والموقع
-  double? _deliveryLat = 15.3480;
-  double? _deliveryLng = 44.1910;
+  // الخريطة والموقع — لا إحداثيات مفترضة: تُملأ فقط عندما يحدد المستخدم موقعه
+  double? _deliveryLat;
+  double? _deliveryLng;
 
   // نتيجة نجاح الطلب
   Order? _completedOrder;
@@ -123,8 +123,33 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
   int get _totalYer => _subtotalYer + _deliveryFeeYer;
 
+  /// رسالة خطأ مفهومة للمستخدم بدل نص الاستثناء التقني
+  String _friendly(Object e) {
+    final raw = e.toString().replaceFirst(RegExp(r'^\w*Exception:\s*'), '').trim();
+    if (raw.isEmpty) return 'تعذر إتمام العملية — حاول مرة أخرى';
+    final hasArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(raw);
+    return hasArabic ? raw : 'تعذر إتمام العملية — تحقق من اتصالك وحاول مرة أخرى';
+  }
+
+  /// تحقق من اكتمال البيانات قبل المراجعة/الإرسال — رسائل واضحة بدل فشل صامت
+  String? _validate() {
+    if (_items.isEmpty) return 'سلتك فارغة — أضف أصنافاً أولاً';
+    if (_fulfillmentType == 'DELIVERY' && _addressCtrl.text.trim().length < 6) {
+      return 'أدخل عنوان التوصيل بالتفصيل (المدينة — الحي — الشارع)';
+    }
+    if (_payMethod == 'DIGITAL' && _selectedPocket == null) {
+      return 'لا يوجد جيب نشط للدفع — اشحن محفظتك أو اختر الدفع نقداً';
+    }
+    return null;
+  }
+
   Future<void> _runReview() async {
     final app = context.read<AppState>();
+    final problem = _validate();
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
     setState(() {
       _reviewing = true;
       _error = null;
@@ -140,25 +165,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
 
     try {
-      try {
-        final apiRes = await app.checkoutOrder(
-          confirm: false,
-          paymentMethod: _payMethod == 'CASH' ? 'CASH' : 'DIGITAL',
-          pocketId: _selectedPocket?.id.toString(),
-          address: _addressCtrl.text.trim(),
-        );
-        if (apiRes.ok && apiRes.data.isNotEmpty) {
-          if (!mounted) return;
-          setState(() {
-            _previewData = apiRes.data;
-            _reviewing = false;
-          });
-          return;
-        }
-      } catch (e) {
-        debugPrint('Checkout preview API error, falling back to local: $e');
-      }
-
+      // ملاحظة معمارية: الطلب يُنفَّذ على محرك الجهاز (أوفلاين-أولاً). مسار
+      // «الخادم أولاً» السابق كان يعتمد سلة الخادم التي لا تُزامَن مع سلة
+      // الجهاز (معرّفات الأصناف مختلفة) فكان يفشل دائماً برسالة «السلة فارغة»
+      // ويسقط صامتاً — حُذف لأنه كان يضيف مهلة انتظار بلا وظيفة.
       final res = await app.orders.previewCheckout(
         userId: me.id,
         pocketId: _payMethod == 'DIGITAL' ? _selectedPocket?.id : null,
@@ -182,7 +192,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = _friendly(e);
         _reviewing = false;
       });
     }
@@ -190,6 +200,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
   Future<void> _submitOrder() async {
     final app = context.read<AppState>();
+    final problem = _validate();
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -205,35 +220,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
 
     try {
-      try {
-        final apiRes = await app.checkoutOrder(
-          confirm: true,
-          paymentMethod: _payMethod == 'CASH' ? 'CASH' : 'DIGITAL',
-          pocketId: _selectedPocket?.id.toString(),
-          address: _addressCtrl.text.trim(),
-          deliveryLat: _deliveryLat,
-          deliveryLng: _deliveryLng,
-          payerName: _payerNameCtrl.text.trim().isEmpty ? null : _payerNameCtrl.text.trim(),
-        );
-        if (apiRes.ok && apiRes.data['order'] != null) {
-          final oMap = apiRes.data['order'] as Map<String, dynamic>;
-          final parsedOrder = Order.fromMap({
-            ...oMap,
-            'address': _addressCtrl.text.trim(),
-            'paymentMethod': _payMethod == 'CASH' ? 'CASH' : 'DIGITAL',
-          });
-          if (!mounted) return;
-          setState(() {
-            _completedOrder = parsedOrder;
-            _submitting = false;
-          });
-          app.bump();
-          return;
-        }
-      } catch (e) {
-        debugPrint('Checkout API error, falling back to local: $e');
-      }
-
+      // الطلب يُنفَّذ على محرك الجهاز (انظر الملاحظة في _runReview)
       final res = await app.orders.checkout(
         userId: me.id,
         pocketId: _payMethod == 'DIGITAL' ? _selectedPocket?.id : null,
@@ -272,7 +259,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = _friendly(e);
         _submitting = false;
       });
     }

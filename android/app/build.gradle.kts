@@ -33,11 +33,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.a2zhorizon.superapp"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // minSdk 24 (أندرويد 7.0) — قرار مثبّت لا يتغير مع إصدارات Flutter
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -51,9 +49,11 @@ android {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
             }
-            // تواقيع الإصدار (v16.0.1): v2+v3 صريحة — تكفي كاملةً لأن minSdk=24
-            // (أندرويد 7+ يتحقق من v2/v3 فقط). ملاحظة مجربة: enableV1Signing يتجاهله
-            // AGP عندما minSdk>=24، وv1 أصلاً غير مطلوب لأجهزة أندرويد 7+.
+            // التواقيع الثلاثة صراحةً من داخل Gradle: v1 (JAR) للتوافق مع المثبّتات
+            // ومديري الملفات التي تقرأ شهادة META-INF، وv2+v3 لأندرويد 7+.
+            // AGP يوقّع الحزمة مرة واحدة في خطوة البناء نفسها — لا إعادة توقيع
+            // خارجية بعد البناء (كانت تُنتج حزماً رُفضت على بعض الأجهزة).
+            enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
         }

@@ -29,11 +29,14 @@ class A2ZBottomSheet {
     bool showDragHandle = true,
   }) {
     final ColorScheme cs = Theme.of(context).colorScheme;
+    // المقبض يرسمه الـ Material sheet نفسه حسب showDragHandle (والثيم يفعّله افتراضياً)،
+    // وجسم A2ZSheetBody لا يرسم مقبضاً ثانياً — كان المقبض يظهر مرتين.
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
+      showDragHandle: showDragHandle,
       backgroundColor: backgroundColor ?? cs.surface,
       barrierColor: barrierColor ?? Colors.black.withValues(alpha: 0.55),
       shape: const RoundedRectangleBorder(
@@ -42,7 +45,8 @@ class A2ZBottomSheet {
       builder: (sheetCtx) {
         return A2ZSheetBody(
           maxHeightFactor: maxHeightFactor,
-          showDragHandle: showDragHandle,
+          // مقبض المادة أعلاه يكفي — لا مقبض مزدوج
+          showDragHandle: false,
           title: title,
           subtitle: subtitle,
           titleIcon: titleIcon,
@@ -67,7 +71,9 @@ class A2ZSheetBody extends StatelessWidget {
     this.footer,
     this.backgroundColor,
     this.maxHeightFactor = 0.92,
-    this.showDragHandle = true,
+    // افتراضياً لا يرسم الجسم مقبضاً: BottomSheetThemeData.showDragHandle = true
+    // في الثيم يرسم مقبض الـ Material بالفعل — المقبض الداخلي كان يظهر ثانياً بجانبه.
+    this.showDragHandle = false,
     this.scrollPaddingHorizontal = 16,
   });
 
@@ -156,12 +162,13 @@ class A2ZSheetBody extends StatelessWidget {
           ),
         Flexible(
           child: SingleChildScrollView(
-            // الكيبورد: نرفع آخر المحتوى فوقه دائماً — لا دفن أبداً
+            // الكيبورد: الـ Padding الخارجي يرفع الورقة كلها فوق viewInsets بالفعل
+            // — إضافة viewInsets هنا كانت تدفع المحتوى مسافة مضاعفة.
             padding: EdgeInsets.fromLTRB(
               scrollPaddingHorizontal,
               0,
               scrollPaddingHorizontal,
-              mq.viewInsets.bottom + mq.padding.bottom + 12,
+              mq.padding.bottom + 12,
             ),
             child: child,
           ),
@@ -175,6 +182,7 @@ class A2ZSheetBody extends StatelessWidget {
       ],
     );
 
+    // حشوة الكيبورد مرة واحدة فقط (هنا) — ترفع الورقة كاملة فوق viewInsets
     return Padding(
       padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
       child: ConstrainedBox(

@@ -8,8 +8,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/api_exception.dart';
 import '../../core/network/endpoints.dart';
+import '../../core/theme.dart';
 import '../../state/app_state.dart';
+import 'geo_qr_views.dart';
 
 class JoinFlowSheet extends StatefulWidget {
   final VoidCallback? onDone;
@@ -50,7 +53,8 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
   bool _locating = false;
   bool _busy = false;
   String _error = '';
-  String? _licenseImageRef; // Simulated base64 / image ref
+  String? _licenseImageRef; // مرجع الصورة المطلوبة — الرفع الفعلي يتم لاحقاً من الإدارة
+  bool _savedLocally = false; // true عندما يُحفظ الطلب على الجهاز لانقطاع الاتصال
 
   // Top Categories
   static const _topCats = [
@@ -173,31 +177,47 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
     });
   }
 
-  void _pickSimulatedLicense() {
+  void _registerLicenseRef() {
     setState(() {
-      // Create simulated license reference
-      _licenseImageRef = 'doc_license_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      // نسجّل مرجع الصورة فقط — لا يوجد رفع فعلي في هذه الشاشة
+      _licenseImageRef = 'pending_upload_license_${DateTime.now().millisecondsSinceEpoch}.jpg';
       _error = '';
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('تم إرفاق صورة واجهة المنشأة بنجاح ✓'),
-        backgroundColor: Color(0xFF16A34A),
+        content: Text('سيُطلب رفع الصورة لاحقاً من الإدارة'),
+        backgroundColor: Color(0xFFB45309),
         duration: Duration(seconds: 2),
       ),
     );
   }
 
-  void _pickLocation() async {
+  void _pickLocation() {
+    // تحديد الموقع الحقيقي عبر منتقي الخريطة — كان الزر يكتب إحداثيات ثابتة بعد مهلة وهمية
+    double? lat;
+    double? lng;
+    final parts = _mapCoordsCtrl.text.trim().split(RegExp(r'[,\s]+'));
+    if (parts.length >= 2) {
+      lat = double.tryParse(parts[0]);
+      lng = double.tryParse(parts[1]);
+    }
     setState(() => _locating = true);
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _locating = false;
-      _mapCoordsCtrl.text = '15.369445, 44.191006';
-      if (_streetCtrl.text.isEmpty) {
-        _streetCtrl.text = 'شارع حدة — جولة الرويشان';
-      }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => A2ZMapPickerSheet(
+        initialLat: lat ?? kYemenDefaultLat,
+        initialLng: lng ?? kYemenDefaultLng,
+        onConfirm: (loc) {
+          if (!mounted) return;
+          setState(() {
+            _mapCoordsCtrl.text = '${loc.lat.toStringAsFixed(6)}, ${loc.lng.toStringAsFixed(6)}';
+          });
+        },
+      ),
+    ).whenComplete(() {
+      if (mounted) setState(() => _locating = false);
     });
   }
 
@@ -232,8 +252,8 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
       setState(() => _error = 'أدخل اسم صاحب المنشأة أو المفوض');
       return;
     }
-    if (pass.length < 6) {
-      setState(() => _error = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل (يفضل 8)');
+    if (pass.length < 8) {
+      setState(() => _error = 'كلمة المرور يجب أن تكون 8 أحرف على الأقل (متطلب الخادم)');
       return;
     }
 
@@ -241,6 +261,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
     final app = context.read<AppState>();
 
     try {
+      // 1) الخادم أولاً — والسقوط للمحلي فقط عند انقطاع الاتصال (بلا statusCode)
       try {
         final apiRes = await ApiClient.instance.post(
           Endpoints.submitJoin,
@@ -262,16 +283,27 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
         if (apiRes['ok'] == true) {
           setState(() {
             _busy = false;
+            _savedLocally = false;
             _step = _JoinStep.sent;
           });
           widget.onDone?.call();
           app.bump();
           return;
         }
-      } catch (e) {
-        debugPrint('Join submit API error, falling back to local: $e');
+      } on ApiException catch (e) {
+        if (e.statusCode != null) {
+          // رفض صريح من الخادم (بيانات مكررة، تحقق…) — نعرض سببه ولا نحفظ محلياً
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error = e.message;
+          });
+          return;
+        }
+        debugPrint('Join submit offline — falling back to local: ${e.message}');
       }
 
+      // 2) السقوط المحلي — انقطاع اتصال فقط
       final res = await app.repo.submitJoinRequest(
         userId: app.me?.id,
         applicantName: applicant,
@@ -291,17 +323,20 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
       setState(() => _busy = false);
 
       if (res.ok) {
-        setState(() => _step = _JoinStep.sent);
+        setState(() {
+          _savedLocally = true;
+          _step = _JoinStep.sent;
+        });
         widget.onDone?.call();
         app.bump();
       } else {
         setState(() => _error = res.message);
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'حدث خطأ أثناء الإرسال: $e';
+        _error = 'تعذر إرسال الطلب — تحقق من اتصالك وحاول مجدداً';
       });
     }
   }
@@ -320,6 +355,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
       _usernameCtrl.clear();
       _passwordCtrl.clear();
       _licenseImageRef = null;
+      _savedLocally = false;
       _error = '';
     });
   }
@@ -327,15 +363,16 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final cs = Theme.of(context).colorScheme;
 
     return SafeArea(
       child: Container(
         constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.94,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -343,8 +380,8 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
           // Header Bar with Step Title & Back/Close
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: cs.outline, width: 1)),
             ),
             child: Row(
               children: [
@@ -483,7 +520,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
       case _JoinStep.form:
         return 'بيانات المنشأة التجارية';
       case _JoinStep.sent:
-        return 'تم إرسال الطلب بنجاح';
+        return _savedLocally ? 'تم حفظ الطلب على الجهاز' : 'تم إرسال الطلب بنجاح';
     }
   }
 
@@ -509,6 +546,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
           final label = tc['label'] as String;
           final icon = tc['icon'] as IconData;
           final sub = tc['sub'] as String;
+          final cs = Theme.of(context).colorScheme;
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -518,9 +556,9 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE2E8F0), width: 1.4),
+                  border: Border.all(color: cs.outline, width: 1.4),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.03),
@@ -535,12 +573,12 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                       width: 52,
                       height: 52,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE3F2FD),
+                        color: cs.primaryContainer,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFBBDEFB)),
+                        border: Border.all(color: cs.primary.withValues(alpha: 0.30)),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(icon, color: const Color(0xFF0D47A1), size: 28),
+                      child: Icon(icon, color: cs.onPrimaryContainer, size: 28),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -584,6 +622,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
   // الخطوة 2: شبكة فئات المتاجر والأنشطة الدقيقة
   // ============================================================
   Widget _buildStepActivitiesGrid() {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -592,15 +631,15 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFE3F2FD),
+                color: cs.primaryContainer,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFBBDEFB)),
+                border: Border.all(color: cs.primary.withValues(alpha: 0.30)),
               ),
               child: Text(
                 _topCatLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'A2Z',
-                  color: Color(0xFF0D47A1),
+                  color: cs.onPrimaryContainer,
                   fontWeight: FontWeight.w800,
                   fontSize: 11,
                 ),
@@ -644,10 +683,10 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isSel ? const Color(0xFFE3F2FD) : Colors.white,
+                  color: isSel ? cs.primaryContainer : A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: isSel ? const Color(0xFF1976D2) : const Color(0xFFE2E8F0),
+                    color: isSel ? cs.primary : cs.outline,
                     width: isSel ? 2 : 1,
                   ),
                 ),
@@ -692,6 +731,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
   // الخطوة 3: بيانات المنشأة التجارية والاعتماد
   // ============================================================
   Widget _buildStepCommercialForm() {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -701,15 +741,15 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
           runSpacing: 6,
           children: [
             Chip(
-              avatar: const Icon(Icons.label_outline, size: 14, color: Color(0xFF0D47A1)),
-              label: Text(_topCatLabel, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11)),
-              backgroundColor: const Color(0xFFE3F2FD),
-              side: const BorderSide(color: Color(0xFFBBDEFB)),
+              avatar: Icon(Icons.label_outline, size: 14, color: cs.onPrimaryContainer),
+              label: Text(_topCatLabel, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11)),
+              backgroundColor: cs.primaryContainer,
+              side: BorderSide(color: cs.primary.withValues(alpha: 0.30)),
             ),
             Chip(
               avatar: const Icon(Icons.check_circle, size: 14, color: Colors.white),
               label: Text(_selectedActivity, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 11, color: Colors.white)),
-              backgroundColor: const Color(0xFF1976D2),
+              backgroundColor: cs.primary,
               side: BorderSide.none,
             ),
           ],
@@ -730,18 +770,18 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
         ),
         const SizedBox(height: 12),
 
-        // 2. Storefront Photo Upload Box (Rule 3)
+        // 2. Storefront Photo (لا يوجد رفع فعلي هنا — يُسجَّل الطلب وترفع الإدارة الصورة لاحقاً)
         _buildFieldLabel('صورة واجهة النشاط التجاري (اللافتة)', 'اللافتة التي ستظهر للمتسوقين في السوق — السجل التجاري والترخيص يُرفع في إعدادات المنشأة'),
         InkWell(
-          onTap: _pickSimulatedLicense,
+          onTap: _registerLicenseRef,
           borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: A2Z.softBgOf(context),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: _licenseImageRef != null ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
+                color: _licenseImageRef != null ? A2Z.okOf(context) : cs.outline,
                 style: BorderStyle.solid,
                 width: 1.4,
               ),
@@ -750,8 +790,8 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  _licenseImageRef != null ? Icons.verified : Icons.add_photo_alternate_outlined,
-                  color: _licenseImageRef != null ? const Color(0xFF16A34A) : const Color(0xFF1976D2),
+                  _licenseImageRef != null ? Icons.schedule_rounded : Icons.add_photo_alternate_outlined,
+                  color: _licenseImageRef != null ? A2Z.warnOf(context) : cs.primary,
                   size: 26,
                 ),
                 const SizedBox(width: 10),
@@ -760,20 +800,20 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _licenseImageRef != null ? '✓ تم إرفاق صورة واجهة المنشأة' : 'اختر صورة واجهة المتجر / اللافتة الخارجية',
+                        _licenseImageRef != null ? 'تم تسجيل طلب إرفاق الصورة — الرفع لاحقاً' : 'اختر صورة واجهة المتجر / اللافتة الخارجية',
                         style: TextStyle(
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w800,
                           fontSize: 12.5,
-                          color: _licenseImageRef != null ? const Color(0xFF16A34A) : const Color(0xFF0D47A1),
+                          color: _licenseImageRef != null ? A2Z.warnOf(context) : A2Z.inkOf(context),
                         ),
                       ),
                       Text(
-                        _licenseImageRef != null ? 'اضغط للتغيير أو الاستبدال' : 'صورة واضحة للافتة المحل أو واجهة النشاط التجاري (JPG / PNG)',
-                        style: const TextStyle(
+                        _licenseImageRef != null ? 'سيُطلب رفع الصورة لاحقاً من الإدارة' : 'صورة واضحة للافتة المحل أو واجهة النشاط التجاري (JPG / PNG)',
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontSize: 10.5,
-                          color: Color(0xFF64748B),
+                          color: A2Z.ink3Of(context),
                         ),
                       ),
                     ],
@@ -781,7 +821,8 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                 ),
                 if (_licenseImageRef != null)
                   IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Color(0xFFDC2626)),
+                    tooltip: 'إزالة',
+                    icon: Icon(Icons.delete_outline, color: A2Z.destructiveOf(context)),
                     onPressed: () => setState(() => _licenseImageRef = null),
                   ),
               ],
@@ -834,19 +875,20 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
         ),
         const SizedBox(height: 12),
 
-        // 4. Map Coordinates
-        _buildFieldLabel('إحداثيات الموقع على الخريطة', 'لتوجيه الكابتن بدقة إلى الفرع'),
+        // 4. Map Coordinates — تُحدَّد من منتقي الخريطة (لا إحداثيات مفترضة)
+        _buildFieldLabel('إحداثيات الموقع على الخريطة', 'لتوجيه الكابتن بدقة إلى الفرع — اضغط زر الموقع لتحديده من الخريطة'),
         Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _mapCoordsCtrl,
                 textDirection: TextDirection.ltr,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                 decoration: InputDecoration(
-                  hintText: '15.369445, 44.191006',
-                  prefixIcon: const Icon(Icons.pin_drop_outlined, color: Color(0xFF1976D2)),
+                  hintText: 'خط العرض, الطول الجغرافي',
+                  prefixIcon: Icon(Icons.pin_drop_outlined, color: cs.primary),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: A2Z.softBgOf(context),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
               ),
@@ -855,14 +897,15 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
             IconButton.filledTonal(
               onPressed: _locating ? null : _pickLocation,
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFFE3F2FD),
+                backgroundColor: cs.primaryContainer,
+                foregroundColor: cs.onPrimaryContainer,
                 padding: const EdgeInsets.all(14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               icon: _locating
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.my_location, color: Color(0xFF0D47A1)),
-              tooltip: 'تحديد موقعي الآن',
+                  : const Icon(Icons.my_location),
+              tooltip: 'تحديد الموقع من الخريطة',
             ),
           ],
         ),
@@ -1002,6 +1045,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
   // ============================================================
   Widget _buildStepSuccessConfirmation() {
     final biz = _bizNameCtrl.text.trim();
+    final cs = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 24),
@@ -1013,32 +1057,39 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
             height: 80,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFFE8F5E9),
-              border: Border.all(color: const Color(0xFF4CAF50), width: 2),
+              color: _savedLocally ? A2Z.warnSoftOf(context) : A2Z.okSoftOf(context),
+              border: Border.all(color: _savedLocally ? A2Z.warnOf(context) : A2Z.okOf(context), width: 2),
             ),
             alignment: Alignment.center,
-            child: const Icon(Icons.task_alt_rounded, color: Color(0xFF2E7D32), size: 44),
+            child: Icon(
+              _savedLocally ? Icons.phonelink_lock_rounded : Icons.task_alt_rounded,
+              color: _savedLocally ? A2Z.warnOf(context) : A2Z.okOf(context),
+              size: 44,
+            ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'وصل طلبك إلى الإدارة بنجاح',
+          Text(
+            _savedLocally ? 'حُفظ طلبك على الجهاز (محلياً — سيُرسل عند الاتصال)' : 'وصل طلبك إلى الإدارة بنجاح',
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 18,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF0A1F44),
+              color: cs.onSurface,
             ),
           ),
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'طلب انضمام «$biz» قيد المراجعة والاعتماد الآن.\nيمكنك متابعة حالة الطلب في أي وقت من شاشة الأنشطة، وسيتم تفعيل حسابك كتاجر فور الموافقة.',
+              _savedLocally
+                  ? 'طلب انضمام «$biz» محفوظ على هذا الجهاز لأن الخادم غير متاح الآن — سيُرسل إلى الإدارة عند عودة الاتصال.\nيمكنك متابعة حالة الطلب في أي وقت من شاشة الأنشطة.'
+                  : 'طلب انضمام «$biz» قيد المراجعة والاعتماد الآن.\nيمكنك متابعة حالة الطلب في أي وقت من شاشة الأنشطة، وسيتم تفعيل حسابك كتاجر فور الموافقة.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 12.5,
-                color: Color(0xFF475569),
+                color: A2Z.inkSoftOf(context),
                 height: 1.55,
               ),
             ),

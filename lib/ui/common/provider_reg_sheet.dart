@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/api_exception.dart';
 import '../../core/network/endpoints.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -45,6 +46,7 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
 
   bool _busy = false;
   bool _sent = false;
+  bool _savedLocally = false; // true عندما يُحفظ التسجيل على الجهاز لانقطاع الاتصال
   String _error = '';
 
   @override
@@ -107,13 +109,24 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
           setState(() {
             _busy = false;
             _sent = true;
+            _savedLocally = false;
           });
           widget.onDone?.call();
           app.bump();
           return;
         }
-      } catch (e) {
-        // الخادم غير متاح — نسجل محلياً
+      } on ApiException catch (e) {
+        // رفض صريح من الخادم (statusCode موجود) — نعرض سببه ولا نحفظ محلياً؛
+        // السقوط المحلي فقط عند انقطاع الاتصال
+        if (e.statusCode != null) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _error = e.message;
+          });
+          return;
+        }
+        debugPrint('Registry submit offline — falling back to local: ${e.message}');
       }
 
       // 2) السقوط المحلي
@@ -130,17 +143,20 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
       if (!mounted) return;
       setState(() => _busy = false);
       if (r.ok) {
-        setState(() => _sent = true);
+        setState(() {
+          _sent = true;
+          _savedLocally = true;
+        });
         widget.onDone?.call();
         app.bump();
       } else {
         setState(() => _error = r.message);
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'حدث خطأ أثناء الإرسال: $e';
+        _error = 'تعذر إرسال طلب التسجيل — تحقق من اتصالك وحاول مجدداً';
       });
     }
   }
@@ -197,7 +213,11 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
                       ],
                     ),
                   ),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+                  IconButton(
+                    tooltip: 'إغلاق',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
                 ],
               ),
             ),
@@ -224,24 +244,30 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: A2Z.okOf(context).withValues(alpha: 0.12),
+              color: (_savedLocally ? A2Z.warnOf(context) : A2Z.okOf(context)).withValues(alpha: 0.12),
               shape: BoxShape.circle,
-              border: Border.all(color: A2Z.okOf(context), width: 2),
+              border: Border.all(color: _savedLocally ? A2Z.warnOf(context) : A2Z.okOf(context), width: 2),
             ),
-            child: Icon(Icons.mark_email_read_rounded, size: 34, color: A2Z.okOf(context)),
+            child: Icon(
+              _savedLocally ? Icons.phonelink_lock_rounded : Icons.mark_email_read_rounded,
+              size: 34,
+              color: _savedLocally ? A2Z.warnOf(context) : A2Z.okOf(context),
+            ),
           ),
         ),
         const SizedBox(height: 14),
         Text(
-          'تم إرسال طلب التسجيل بنجاح',
+          _savedLocally ? 'حُفظ طلب التسجيل على الجهاز (محلياً — سيُرسل عند الاتصال)' : 'تم إرسال طلب التسجيل بنجاح',
           textAlign: TextAlign.center,
           style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(context)),
         ),
         const SizedBox(height: 6),
         Text(
-          _isWifi
-              ? 'ستتم مراجعة بيانات شبكتك واعتمادها من الإدارة — ستصلك إشعارات بالنتيجة من شاشة الإشعارات.'
-              : 'ستتم مراجعة بيانات الغرفة واعتمادها من الإدارة — ستصلك إشعارات بالنتيجة من شاشة الإشعارات.',
+          _savedLocally
+              ? 'الخادم غير متاح الآن — طلبك محفوظ على هذا الجهاز وسيصل للإدارة عند عودة الاتصال.'
+              : _isWifi
+                  ? 'ستتم مراجعة بيانات شبكتك واعتمادها من الإدارة — ستصلك إشعارات بالنتيجة من شاشة الإشعارات.'
+                  : 'ستتم مراجعة بيانات الغرفة واعتمادها من الإدارة — ستصلك إشعارات بالنتيجة من شاشة الإشعارات.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12.5, height: 1.5, color: A2Z.inkSoftOf(context)),
         ),

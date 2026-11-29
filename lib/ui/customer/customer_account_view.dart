@@ -3,11 +3,14 @@
 // client-account.tsx: AccountTab + ProfileSheet + KycSheet
 // ============================================================
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/geo_qr_views.dart';
+import '../common/widgets.dart';
 import 'customer_account_widgets.dart';
 import 'customer_life_pages.dart';
 import 'customer_market.dart';
@@ -27,6 +30,18 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
   List<Pocket> _pockets = [];
   int _rewardPoints = 0;
   bool _loading = true;
+
+  /// إصدار التطبيق الحقيقي من PackageInfo (يُعرض '—' عند تعذر القراءة)
+  static final Future<String> _versionFuture = _loadAppVersion();
+
+  static Future<String> _loadAppVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return info.version;
+    } catch (_) {
+      return '—';
+    }
+  }
 
   @override
   void initState() {
@@ -52,6 +67,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
     } catch (_) {
       if (mounted) {
         setState(() => _loading = false);
+        toast(context, 'تعذر تحميل بيانات الحساب', error: true);
       }
     }
   }
@@ -79,9 +95,9 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
         child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(bottom: BorderSide(color: Color(0xFFE4E7EC))),
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(context),
+            border: Border(bottom: BorderSide(color: A2Z.lineOf(context))),
           ),
           child: SafeArea(
             child: Padding(
@@ -95,23 +111,23 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE4E7EC)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF0A1F44)),
+                      child: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'حسابي والتوثيق',
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0A1F44),
+                        color: A2Z.inkOf(context),
                       ),
                     ),
                   ),
@@ -306,9 +322,9 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                   // زر الخروج
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE4E7EC)),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: A2ZSettingRow(
                       icon: '🚪',
@@ -320,16 +336,20 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                   ),
 
                   const SizedBox(height: 18),
-                  const Center(
-                    child: Text(
-                      'A2Z • v2.5.0',
-                      style: TextStyle(
-                        fontFamily: 'A2Z',
-                        fontSize: 11,
-                        color: Color(0xFFCBD5E1),
-                        fontWeight: FontWeight.w700,
+                  // الإصدار الحقيقي من PackageInfo بدل نص ثابت
+                  Center(
+                    child: FutureBuilder<String>(
+                      future: _versionFuture,
+                      builder: (context, snap) => Text(
+                        'A2Z • v${snap.data ?? '…'}',
+                        style: TextStyle(
+                          fontFamily: 'A2Z',
+                          fontSize: 11,
+                          color: A2Z.inkSoftOf(context),
+                          fontWeight: FontWeight.w700,
+                        ),
+                        textDirection: TextDirection.ltr,
                       ),
-                      textDirection: TextDirection.ltr,
                     ),
                   ),
                   const SizedBox(height: 30),
@@ -342,9 +362,9 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
   Widget _buildProfileHeroCard(User me, bool kycOk, int pocketCount, int uniqueCurrencies) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF0D47A1).withValues(alpha: 0.08),
@@ -496,13 +516,13 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
               onTap: () => _openKyc(me),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFFFFFBEB), Colors.white],
+                    colors: [A2Z.warnSoftOf(context), A2Z.surfaceOf(context)],
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                   ),
-                  border: Border(top: BorderSide(color: Color(0xFFFDE68A))),
+                  border: Border(top: BorderSide(color: A2Z.lineOf(context))),
                 ),
                 child: Row(
                   children: [
@@ -527,11 +547,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         children: [
                           Text(
                             me.isRejected ? 'أعد تقديم التوثيق' : 'وثّق حسابك الآن',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF78350F),
+                              color: A2Z.inkOf(context),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -609,9 +629,9 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
   Widget _buildSectionCard({required String title, required List<Widget> children}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,9 +707,9 @@ class CustomerProfileScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: A2Z.surfaceOf(context),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE4E7EC)),
+              border: Border.all(color: A2Z.lineOf(context)),
             ),
             child: Column(
               children: [
@@ -724,7 +744,7 @@ class CustomerProfileScreen extends StatelessWidget {
 // ============================================================
 class CustomerKycScreen extends StatefulWidget {
   final User me;
-  final VoidCallback onKycSubmitted;
+  final Future<void> Function() onKycSubmitted;
 
   const CustomerKycScreen({
     super.key,
@@ -741,10 +761,35 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
   final TextEditingController _cityCtrl = TextEditingController(text: 'صنعاء');
   final TextEditingController _streetCtrl = TextEditingController();
   final TextEditingController _detailsCtrl = TextEditingController();
-  bool _gpsCaptured = false;
+
+  /// الإحداثيات التي يختارها المستخدم فعلاً من الخريطة (لا إحداثيات مفترضة)
+  double? _gpsLat;
+  double? _gpsLng;
+
+  bool get _gpsCaptured => _gpsLat != null && _gpsLng != null;
+
   bool _loading = false;
   String _error = '';
   bool _done = false;
+
+  void _openMapPicker() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => A2ZMapPickerSheet(
+        initialLat: _gpsLat ?? kYemenDefaultLat,
+        initialLng: _gpsLng ?? kYemenDefaultLng,
+        onConfirm: (loc) {
+          if (!mounted) return;
+          setState(() {
+            _gpsLat = loc.lat;
+            _gpsLng = loc.lng;
+          });
+        },
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -768,10 +813,13 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
       _error = '';
     });
 
-    final res = await app.repo.submitKyc(
-      userId: widget.me.id,
-      documentRef: doc,
-    );
+    // الخادم أولاً (AppState.submitKyc) ثم حفظ محلي عند انقطاع الاتصال
+    OpResult res;
+    try {
+      res = await app.submitKyc(doc);
+    } catch (_) {
+      res = OpResult(false, 'تعذر إرسال طلب التوثيق الآن — حاول مرة أخرى');
+    }
 
     if (!mounted) return;
 
@@ -780,22 +828,30 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         _loading = false;
         _error = res.message;
       });
+      toast(context, res.message, error: true);
       return;
     }
 
+    toast(context, res.message);
+
     // حفظ العنوان والموقع الجغرافي ضمن توثيق المستخدم (Part 5 Rule 4)
     if (_streetCtrl.text.trim().isNotEmpty || _detailsCtrl.text.trim().isNotEmpty || _gpsCaptured) {
+      final detailsText = _detailsCtrl.text.trim().isEmpty ? 'الموقع الجغرافي الموثق' : _detailsCtrl.text.trim();
+      final coordsText = _gpsCaptured
+          ? ' — الإحداثيات المختارة من الخريطة: ${_gpsLat!.toStringAsFixed(5)}, ${_gpsLng!.toStringAsFixed(5)}'
+          : '';
       await app.orders.saveDeliveryAddress(
         userId: widget.me.id,
         label: 'العنوان الموثق 🛡️',
         city: _cityCtrl.text.trim().isEmpty ? 'صنعاء' : _cityCtrl.text.trim(),
         street: _streetCtrl.text.trim().isEmpty ? 'الشارع العام' : _streetCtrl.text.trim(),
-        details: _detailsCtrl.text.trim().isEmpty ? 'الموقع الجغرافي الموثق' : _detailsCtrl.text.trim(),
+        details: '$detailsText$coordsText',
         emoji: '📍',
       );
     }
 
-    widget.onKycSubmitted();
+    await widget.onKycSubmitted();
+    if (!mounted) return;
     setState(() {
       _loading = false;
       _done = true;
@@ -820,15 +876,15 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE4E7EC)),
+            border: Border.all(color: A2Z.lineOf(context)),
           ),
           child: Column(
             children: [
               const A2ZSuccessReceipt(
-                title: 'استلمنا مستنداتك',
-                subtitle: 'طلب التوثيق قيد المعالجة من قبل فريق الامتثال.',
+                title: 'استلمنا طلبك',
+                subtitle: 'رقم المستند الذي أرسلته قيد المعالجة من قبل فريق الامتثال.',
               ),
               const SizedBox(height: 12),
               const A2ZBanner(
@@ -867,9 +923,9 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE4E7EC)),
+            border: Border.all(color: A2Z.lineOf(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -888,22 +944,22 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                     child: const Text('📄', style: TextStyle(fontSize: 18)),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'ارفع مستندك',
+                          'رقم المستند / مرجع الصورة',
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 14.5,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFF0A1F44),
+                            color: A2Z.inkOf(context),
                           ),
                         ),
-                        SizedBox(height: 2),
-                        Text(
-                          'بطاقة هوية أو جواز سفر ساري المفعول',
+                        const SizedBox(height: 2),
+                        const Text(
+                          'بطاقة هوية أو جواز سفر ساري المفعول — يُدخل رقمه هنا وتُراجعه الإدارة',
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 11,
@@ -931,18 +987,18 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
               const SizedBox(height: 6),
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: TextField(
                   controller: _docCtrl,
                   textDirection: TextDirection.ltr,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0A1F44),
+                    color: A2Z.inkOf(context),
                   ),
                   decoration: const InputDecoration(
                     hintText: '01234567',
@@ -968,13 +1024,13 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
               const SizedBox(height: 6),
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: TextField(
                   controller: _cityCtrl,
-                  style: const TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0A1F44)),
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
                   decoration: const InputDecoration(
                     hintText: 'مثال: صنعاء، عدن، تعز',
                     contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -996,13 +1052,13 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
               const SizedBox(height: 6),
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: TextField(
                   controller: _streetCtrl,
-                  style: const TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0A1F44)),
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
                   decoration: const InputDecoration(
                     hintText: 'مثال: شارع الستين — بجوار المركز التجاري',
                     contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1012,37 +1068,34 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
               ),
               const SizedBox(height: 10),
 
-              // زر تحديد الموقع الجغرافي GPS
+              // زر تحديد الموقع من الخريطة — يُحفظ ما يختاره المستخدم فعلاً (لا إحداثيات مفترضة)
               InkWell(
-                onTap: () {
-                  setState(() => _gpsCaptured = true);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('✓ تم التقاط إحداثيات الموقع بنجاح (15.3694° N, 44.1910° E)')),
-                  );
-                },
+                onTap: _openMapPicker,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: _gpsCaptured ? const Color(0xFFF0FDF4) : const Color(0xFFF1F5F9),
+                    color: _gpsCaptured ? A2Z.okSoftOf(context) : A2Z.softBgOf(context),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _gpsCaptured ? const Color(0xFF22C55E) : const Color(0xFFCBD5E1)),
+                    border: Border.all(color: _gpsCaptured ? A2Z.okOf(context) : A2Z.lineOf(context)),
                   ),
                   child: Row(
                     children: [
                       Icon(
                         _gpsCaptured ? Icons.check_circle_rounded : Icons.my_location_rounded,
-                        color: _gpsCaptured ? const Color(0xFF16A34A) : const Color(0xFF0D47A1),
+                        color: _gpsCaptured ? A2Z.okOf(context) : A2Z.brandTextOf(context),
                         size: 18,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _gpsCaptured ? 'تم تحديد الموقع الجغرافي بدقة (15.3694, 44.1910) ✓' : 'تحديد موقعي الجغرافي الحالي (GPS) 📍',
+                          _gpsCaptured
+                              ? 'الموقع المختار من الخريطة: ${_gpsLat!.toStringAsFixed(5)}, ${_gpsLng!.toStringAsFixed(5)} ✓'
+                              : 'تحديد الموقع من الخريطة 📍',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            color: _gpsCaptured ? const Color(0xFF16A34A) : const Color(0xFF0D47A1),
+                            color: _gpsCaptured ? A2Z.okOf(context) : A2Z.brandTextOf(context),
                           ),
                         ),
                       ),

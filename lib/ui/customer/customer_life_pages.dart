@@ -41,6 +41,13 @@ const Map<String, String> _currencyFlags = {
 
 String _flag(String? cur) => _currencyFlags[cur] ?? '💰';
 
+/// رسالة خطأ ودية للمستخدم: يعرض نص الاستثناء فقط إذا كان رسالة نظام عربية، وإلا رسالة عامة
+String _friendlyError(Object e, {String fallback = 'تعذر إتمام العملية — حاول مرة أخرى'}) {
+  final msg = e.toString().replaceFirst('Exception: ', '').trim();
+  final isSystemMessage = RegExp(r'[\u0600-\u06FF]').hasMatch(msg) && msg.length <= 160;
+  return isSystemMessage ? msg : fallback;
+}
+
 // ==================== 10. مركز العائلة والحسابات الفرعية ====================
 class FamilyPage extends StatefulWidget {
   const FamilyPage({super.key});
@@ -73,6 +80,7 @@ class _FamilyPageState extends State<FamilyPage> {
         title: const Text('مركز العائلة 👨‍👩‍👧'),
         actions: [
           IconButton(
+            tooltip: 'تحديث',
             icon: const Icon(Icons.refresh),
             onPressed: () => app.bump(),
           ),
@@ -112,7 +120,7 @@ class _FamilyPageState extends State<FamilyPage> {
                 margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: const Color(0xFF1976D2).withValues(alpha: 0.3)),
                   boxShadow: [
@@ -156,7 +164,7 @@ class _FamilyPageState extends State<FamilyPage> {
                               } catch (e) {
                                 if (!context.mounted) return;
                                 setState(() => _busy = false);
-                                toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
+                                toast(context, _friendlyError(e), error: true);
                               }
                             },
                       child: _busy
@@ -172,7 +180,13 @@ class _FamilyPageState extends State<FamilyPage> {
             FutureBuilder<FamilyGroup?>(
               future: app.repo.myFamilyGroup(me.id),
               builder: (context, snapGroup) {
-                if (snapGroup.connectionState == ConnectionState.waiting) {
+                if (snapGroup.hasError) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: ErrorRetryCard(label: 'تعذر تحميل المجموعة العائلية', onRetry: () => app.bump()),
+                  );
+                }
+                if (snapGroup.connectionState == ConnectionState.waiting && !snapGroup.hasData) {
                   return const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: LoadingView());
                 }
                 final group = snapGroup.data;
@@ -180,7 +194,7 @@ class _FamilyPageState extends State<FamilyPage> {
                   return Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: A2Z.lineOf(context)),
                     ),
@@ -208,7 +222,7 @@ class _FamilyPageState extends State<FamilyPage> {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: A2Z.lineOf(context)),
                     boxShadow: [
@@ -245,7 +259,7 @@ class _FamilyPageState extends State<FamilyPage> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(group.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44))),
+                                  Text(group.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
                                   const SizedBox(height: 2),
                                   Row(
                                     children: [
@@ -279,9 +293,9 @@ class _FamilyPageState extends State<FamilyPage> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: A2Z.softBgOf(context),
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: A2Z.lineOf(context)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -318,7 +332,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                             } catch (e) {
                                               if (!context.mounted) return;
                                               setState(() => _busy = false);
-                                              toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
+                                              toast(context, _friendlyError(e), error: true);
                                             }
                                           },
                                     child: const Text('إضافة'),
@@ -336,6 +350,15 @@ class _FamilyPageState extends State<FamilyPage> {
                       FutureBuilder<List<FamilyMemberView>>(
                         future: app.repo.familyMembersWithLimits(group.id),
                         builder: (context, snapMem) {
+                          if (snapMem.hasError) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: ErrorRetryCard(label: 'تعذر تحميل أعضاء المجموعة', onRetry: () => app.bump()),
+                            );
+                          }
+                          if (snapMem.connectionState == ConnectionState.waiting && !snapMem.hasData) {
+                            return const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LoadingView());
+                          }
                           final members = snapMem.data ?? [];
                           if (members.isEmpty) {
                             return Padding(
@@ -356,9 +379,9 @@ class _FamilyPageState extends State<FamilyPage> {
                                 margin: const EdgeInsets.only(bottom: 12),
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF8FAFC),
+                                  color: A2Z.softBgOf(context),
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  border: Border.all(color: A2Z.lineOf(context)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -390,7 +413,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Text(m.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44))),
+                                              Text(m.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
                                               const SizedBox(height: 2),
                                               Text(
                                                 '${m.country} • ${m.phone}',
@@ -497,8 +520,8 @@ class _FamilyPageState extends State<FamilyPage> {
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: Container(
           padding: const EdgeInsets.all(22),
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(ctx),
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -575,13 +598,19 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         padding: const EdgeInsets.all(22),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: A2Z.surfaceOf(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: FutureBuilder<List<Pocket>>(
           future: app.repo.pockets(me.id),
           builder: (context, snap) {
+            if (snap.hasError) {
+              return SizedBox(height: 240, child: ErrorRetryCard(label: 'تعذر تحميل الجيوب', onRetry: () => app.bump()));
+            }
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              return const SizedBox(height: 220, child: LoadingView());
+            }
             final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
             if (_pocketId == null && pockets.isNotEmpty) {
               _pocketId = pockets.first.id;
@@ -620,6 +649,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'إغلاق',
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -696,9 +726,9 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: A2Z.softBgOf(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       child: Column(
                         children: _previewLines!.map((l) {
@@ -858,7 +888,7 @@ class _BillsPageState extends State<BillsPage> {
       appBar: AppBar(
         title: const Text('سداد الفواتير 🧾'),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: () => app.bump()),
+          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: () => app.bump()),
         ],
       ),
       body: FutureBuilder<List<dynamic>>(
@@ -868,7 +898,10 @@ class _BillsPageState extends State<BillsPage> {
           app.repo.myBills(me.id),
         ]),
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب مزودي الخدمات والفواتير…');
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل مزودي الخدمة والفواتير', onRetry: () => app.bump());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ جلب مزودي الخدمات والفواتير…');
+          }
 
           final providers = snap.data![0] as List<BillProvider>;
           final favorites = snap.data![1] as List<BillFavorite>;
@@ -905,6 +938,7 @@ class _BillsPageState extends State<BillsPage> {
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: query.isNotEmpty
                         ? IconButton(
+                            tooltip: 'مسح البحث',
                             icon: const Icon(Icons.close, size: 18),
                             onPressed: () {
                               _searchCtrl.clear();
@@ -1032,7 +1066,7 @@ class _BillsPageState extends State<BillsPage> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: A2Z.surfaceOf(context),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: A2Z.lineOf(context)),
                         ),
@@ -1054,6 +1088,7 @@ class _BillsPageState extends State<BillsPage> {
                           title: Text(f.label ?? f.providerName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                           subtitle: Text('${f.providerName} • ${f.accountNumber}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontFamily: 'A2Z'), textDirection: TextDirection.ltr),
                           trailing: IconButton(
+                            tooltip: 'إزالة من المفضلة',
                             icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFFEF4444)),
                             onPressed: () => _confirmRemoveFav(context, f, app),
                           ),
@@ -1092,7 +1127,7 @@ class _BillsPageState extends State<BillsPage> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: A2Z.surfaceOf(context),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: A2Z.lineOf(context), width: 1.2),
                           ),
@@ -1113,7 +1148,7 @@ class _BillsPageState extends State<BillsPage> {
                                 child: Text(_svcIcon(p.category), style: const TextStyle(fontSize: 22)),
                               ),
                               const SizedBox(height: 8),
-                              Text(p.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0A1F44)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(p.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                               Text(p.category, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                               if (p.myUsage > 0) ...[
                                 const SizedBox(height: 2),
@@ -1144,9 +1179,9 @@ class _BillsPageState extends State<BillsPage> {
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                              color: A2Z.softBgOf(context),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: A2Z.lineOf(context)),
                         ),
                         child: Row(
                           children: [
@@ -1289,13 +1324,19 @@ class _PayBillScreenState extends State<PayBillScreen> {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         padding: const EdgeInsets.all(22),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: A2Z.surfaceOf(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: FutureBuilder<List<Pocket>>(
           future: app.repo.pockets(me.id),
           builder: (context, snap) {
+            if (snap.hasError) {
+              return SizedBox(height: 240, child: ErrorRetryCard(label: 'تعذر تحميل الجيوب', onRetry: () => app.bump()));
+            }
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              return const SizedBox(height: 220, child: LoadingView());
+            }
             final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
             if (_selectedPocketId == null && pockets.isNotEmpty) {
               // افتراض جيب بنفس العملة إن وجد
@@ -1346,6 +1387,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'إغلاق',
                         icon: const Icon(Icons.close, color: Colors.white),
                         onPressed: () => Navigator.pop(context),
                       ),
@@ -1415,7 +1457,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                                     } catch (e) {
                                       if (!context.mounted) return;
                                       setState(() => _busy = false);
-                                      toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
+                                      toast(context, _friendlyError(e), error: true);
                                     }
                                   },
                             icon: const Icon(Icons.star, size: 16),
@@ -1459,9 +1501,9 @@ class _PayBillScreenState extends State<PayBillScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: A2Z.softBgOf(context),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Column(
                       children: [
@@ -1499,9 +1541,9 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: A2Z.softBgOf(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1782,6 +1824,12 @@ class _SplitBillPageState extends State<SplitBillPage> {
             FutureBuilder<List<SplitBillParticipant>>(
               future: app.repo.pendingSplitSharesForPhone(me.phone),
               builder: (ctx, snap) {
+                if (snap.hasError) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: ErrorRetryCard(label: 'تعذر تحميل الحصص المعلقة', onRetry: () => app.bump()),
+                  );
+                }
                 final pendingShares = snap.data ?? [];
                 if (pendingShares.isEmpty) return const SizedBox.shrink();
                 return Column(
@@ -1843,6 +1891,12 @@ class _SplitBillPageState extends State<SplitBillPage> {
             FutureBuilder<List<SplitBill>>(
               future: app.repo.splitBills(userId: me.id),
               builder: (ctx, snap) {
+                if (snap.hasError) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: ErrorRetryCard(label: 'تعذر تحميل الفواتير المقسمة', onRetry: () => app.bump()),
+                  );
+                }
                 final bills = snap.data ?? [];
                 if (bills.isEmpty) {
                   return const EmptyState(icon: '👥', title: 'لا توجد فواتير مقسمة', sub: 'انقر على "تقسيم جديد" لتقسيم أي فاتورة مع الأصدقاء');
@@ -2036,6 +2090,8 @@ class _EscrowPageState extends State<EscrowPage> {
         child: FutureBuilder<List<EscrowLink>>(
           future: app.repo.escrowLinks(creatorId: me.id),
           builder: (ctx, snap) {
+            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل عمليات الضمان', onRetry: () => app.bump());
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             final links = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -2083,6 +2139,8 @@ class _EscrowPageState extends State<EscrowPage> {
     final titleCtrl = TextEditingController(text: 'شراء هاتف مستعمل 📱');
     final amountCtrl = TextEditingController();
     final descCtrl = TextEditingController(text: 'معاينة الجهاز واستلامه شخصياً قبل تحرير المبلغ');
+    // هاتف الطرف الآخر (البائع) — يُحفظ مع الرابط ليكون هو المستفيد عند التحرير
+    final partyPhoneCtrl = TextEditingController();
 
     showModalBottomSheet(
       context: context,
@@ -2106,6 +2164,15 @@ class _EscrowPageState extends State<EscrowPage> {
               ),
               const SizedBox(height: 10),
               TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'شروط تحرير المبلغ')),
+              const SizedBox(height: 10),
+              TextField(
+                controller: partyPhoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'هاتف الطرف الآخر (اختياري لكنه مطلوب قبل التحرير)',
+                  prefixIcon: Icon(Icons.person_search),
+                ),
+              ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () async {
@@ -2114,11 +2181,28 @@ class _EscrowPageState extends State<EscrowPage> {
                     toast(ctx, 'يرجى إدخال مبلغ صحيح', error: true);
                     return;
                   }
+                  // تحديد الطرف الآخر بالهاتف إن أُدخل — يجب أن يكون مستخدماً مسجلاً
+                  User? party;
+                  final partyPhone = partyPhoneCtrl.text.trim();
+                  if (partyPhone.isNotEmpty) {
+                    try {
+                      party = await app.repo.userByPhone(partyPhone);
+                    } catch (_) {
+                      party = null;
+                    }
+                    if (!ctx.mounted) return;
+                    if (party == null) {
+                      toast(ctx, 'لم يتم العثور على مستخدم مسجل بهذا الرقم — تحقق من رقم هاتف الطرف الآخر', error: true);
+                      return;
+                    }
+                  }
                   final ok = await confirmMoney(
                     context,
                     title: 'حجز مبلغ الضمان المالي',
                     amountLine: 'حجز ${Money.fmt(amt, withSymbol: true)} في أمانة المنصة',
-                    sub: 'لا يُصرف المبلغ للبائع إلا بعد تأكيدك للاستلام الفعلي',
+                    sub: party == null
+                        ? 'لم تُحدد الطرف الآخر — لن يمكنك تحرير المبلغ إلا بعد تحديده عند الإنشاء'
+                        : 'المستفيد عند التحرير: ${party.name} (${party.phone})',
                     confirmLabel: 'حجز وإنشاء الضمان',
                   );
                   if (!ok || !ctx.mounted) return;
@@ -2130,6 +2214,16 @@ class _EscrowPageState extends State<EscrowPage> {
                     desc: descCtrl.text,
                   );
                   if (!ctx.mounted) return;
+                  if (r.ok && party != null) {
+                    // ربط الطرف الآخر بالرابط (buyerUserId) ليُستخدم كمستفيد عند التحرير
+                    final escrowId = r.data['id'];
+                    if (escrowId is int) {
+                      try {
+                        final d = await app.orders.db;
+                        await d.update('escrow_links', {'buyerUserId': party.id}, where: 'id = ?', whereArgs: [escrowId]);
+                      } catch (_) {}
+                    }
+                  }
                   Navigator.pop(ctx);
                   toast(context, r.message, error: !r.ok);
                   if (r.ok) app.bump();
@@ -2147,6 +2241,17 @@ class _EscrowPageState extends State<EscrowPage> {
 class _EscrowCard extends StatelessWidget {
   final EscrowLink esc;
   const _EscrowCard({required this.esc});
+
+  static bool _hasParty(EscrowLink e) => e.buyerUserId != null && e.buyerUserId != 0;
+
+  /// اسم الطرف الآخر المرتبط بالرابط (أو null عند تعذر القراءة)
+  static Future<User?> _loadParty(AppState app, int id) async {
+    try {
+      return await app.repo.user(id);
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2192,6 +2297,22 @@ class _EscrowCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text('الشروط: ${esc.desc}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
             ],
+            // الطرف الآخر (المستفيد) — يُحدد برقم هاتفه عند إنشاء الرابط
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: _hasParty(esc)
+                  ? FutureBuilder<User?>(
+                      future: _loadParty(app, esc.buyerUserId!),
+                      builder: (context, s) => Text(
+                        'الطرف الآخر: ${s.data?.name ?? (s.connectionState == ConnectionState.done ? 'مستخدم #${esc.buyerUserId}' : '…')}',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context)),
+                      ),
+                    )
+                  : Text(
+                      esc.status == 'ACTIVE' ? 'الطرف الآخر: لم يُحدد — يلزم تحديده عند إنشاء الرابط قبل التحرير' : 'الطرف الآخر: لم يُحدد',
+                      style: TextStyle(fontSize: 11.5, color: A2Z.warnOf(context)),
+                    ),
+            ),
             if (isActive) ...[
               const SizedBox(height: 12),
               Row(
@@ -2200,6 +2321,11 @@ class _EscrowCard extends StatelessWidget {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
                       onPressed: () async {
+                        // لا تحرير إلى مستخدم مفترض — المستفيد هو الطرف الآخر المحدد بالرابط فقط
+                        if (!_hasParty(esc)) {
+                          toast(context, 'حدد الطرف الآخر (رقم هاتفه) عند إنشاء الرابط قبل التحرير', error: true);
+                          return;
+                        }
                         final ok = await confirmMoney(
                           context,
                           title: 'تحرير مبلغ الضمان',
@@ -2207,8 +2333,8 @@ class _EscrowCard extends StatelessWidget {
                           confirmLabel: 'تحرير المبلغ فوراً',
                         );
                         if (!ok || !context.mounted) return;
-                        // المستفيد هو الطرف الآخر
-                        final r = await app.orders.releaseEscrowLink(escrowId: esc.id, actorId: app.me!.id, beneficiaryUserId: 2);
+                        // المستفيد هو الطرف الآخر المحفوظ في الرابط (buyerUserId)
+                        final r = await app.orders.releaseEscrowLink(escrowId: esc.id, actorId: app.me!.id, beneficiaryUserId: esc.buyerUserId!);
                         if (!context.mounted) return;
                         toast(context, r.message, error: !r.ok);
                         if (r.ok) app.bump();
@@ -2277,6 +2403,8 @@ class _RecurringPageState extends State<RecurringPage> {
         child: FutureBuilder<List<RecurringPayment>>(
           future: app.repo.recurringPayments(userId: me.id),
           builder: (ctx, snap) {
+            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل الحوالات الدورية', onRetry: () => app.bump());
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             final list = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -2444,6 +2572,8 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
         child: FutureBuilder<List<SavedAddress>>(
           future: app.repo.savedAddresses(me.id),
           builder: (ctx, snap) {
+            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل العناوين', onRetry: () => app.bump());
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             final list = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -2489,6 +2619,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                           ),
                           subtitle: Text('${addr.city} — ${addr.street} ${addr.details.isNotEmpty ? "(${addr.details})" : ""}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                           trailing: IconButton(
+                            tooltip: 'حذف العنوان',
                             icon: Icon(Icons.delete_outline, color: A2Z.destructiveOf(context), size: 20),
                             onPressed: () async {
                               final r = await app.orders.deleteSavedAddress(userId: me.id, addressId: addr.id);

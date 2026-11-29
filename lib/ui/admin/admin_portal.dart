@@ -3,6 +3,7 @@
 // مطابقة كاملة 1:1 مع معمارية Next.js (admin-portal.tsx)
 // ============================================================
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
@@ -188,9 +189,26 @@ class _AdminMore extends StatelessWidget {
             FutureBuilder<Map<String, String>>(
               future: app.eng.settings(),
               builder: (ctx, snap) {
-                final s = snap.data ?? {};
                 final cs = Theme.of(ctx).colorScheme;
-                Widget tile(String title, String key, String current, IconData icon, Color tint) {
+                // عند فشل التحميل لا نعرض القيم الافتراضية كأنها حقيقية
+                if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: LoadingView(label: 'جارٍ تحميل الإعدادات…'),
+                  );
+                }
+                if (snap.hasError) {
+                  return ErrorRetryCard(label: 'تعذر تحميل إعدادات الأسعار', onRetry: () => app.bump());
+                }
+                final s = snap.data ?? {};
+                // القيم المخزنة بوحدات صغرى (0.01) تُعرض بصيغة مالية مع الوحدة
+                String display(String raw, {bool money = false}) {
+                  if (!money) return raw;
+                  final v = int.tryParse(raw.trim());
+                  return v == null ? raw : Money.fmt(v, withSymbol: true);
+                }
+
+                Widget tile(String title, String key, String current, IconData icon, Color tint, {bool money = false}) {
                   return Column(
                     children: [
                       PremiumListTile(
@@ -206,11 +224,17 @@ class _AdminMore extends StatelessWidget {
                             border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
                           ),
                           child: Text(
-                            s[key] ?? current,
+                            display(s[key] ?? current, money: money),
                             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: cs.primary, fontFamily: 'A2Z'),
                           ),
                         ),
-                        onTap: () => _editSettingSheet(ctx, label: title, key: key, current: s[key] ?? current),
+                        onTap: () => _editSettingSheet(
+                          ctx,
+                          label: title,
+                          key: key,
+                          current: s[key] ?? current,
+                          money: money,
+                        ),
                       ),
                       Divider(height: 1, color: cs.outline.withValues(alpha: 0.5)),
                     ],
@@ -221,16 +245,17 @@ class _AdminMore extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
-                      ...Currencies.all.map((c) => tile(
+                      // سعر الريال اليمني مقابل نفسه = 1 دائماً — صف بلا معنى يُتخطى
+                      ...Currencies.all.where((c) => c != 'YER').map((c) => tile(
                             'سعر ${Currencies.names[c]} ($c)',
                             'fx_$c',
                             '1',
                             Icons.payments_rounded,
                             cs.primary,
                           )),
-                      tile('سعر غرام الذهب (وحدة صغرى)', SettingsKeys.goldPrice, '6200000', Icons.monetization_on_rounded, A2Z.warnOf(ctx)),
-                      tile('سعر غرام الفضة (وحدة صغرى)', SettingsKeys.silverPrice, '78000', Icons.savings_rounded, A2Z.inkSoftOf(ctx)),
-                      tile('أجرة التوصيل (وحدة صغرى)', SettingsKeys.deliveryFee, '100000', Icons.local_shipping_rounded, const Color(0xFF0284C7)),
+                      tile('سعر غرام الذهب', SettingsKeys.goldPrice, '6200000', Icons.monetization_on_rounded, A2Z.warnOf(ctx), money: true),
+                      tile('سعر غرام الفضة', SettingsKeys.silverPrice, '78000', Icons.savings_rounded, A2Z.inkSoftOf(ctx), money: true),
+                      tile('أجرة التوصيل', SettingsKeys.deliveryFee, '100000', Icons.local_shipping_rounded, const Color(0xFF0284C7), money: true),
                       tile('عمولة المنصة (نقطة أساس)', SettingsKeys.commissionBps, '500', Icons.percent_rounded, A2Z.okOf(ctx)),
                     ],
                   ),
@@ -451,6 +476,8 @@ class _AdminMore extends StatelessWidget {
               title: 'الامتثال ومكافحة غسل الأموال',
               sub: 'مراقبة فورية للسيولة والتحويلات المشبوهة وقوائم الحظر',
             ),
+            // الفحوص الرقابية الحية من الدفتر (تصفير المقاصة، تغطية الأمانات، ميزان المراجعة…)
+            // بدل أرقام «100% طبيعي / 0 مشبوه» الثابتة التي لم تُحسب من أي بيانات
             Card(
               color: const Color(0xFF0F1E36),
               child: Padding(
@@ -458,50 +485,61 @@ class _AdminMore extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: const [
+                    const Row(
+                      children: [
                         Icon(Icons.security, color: Color(0xFF64B5F6), size: 22),
                         SizedBox(width: 8),
-                        Text('مؤشرات الأمان المالي اللحظية', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
-                        Spacer(),
-                        StatusChip('نشط 24/7', tone: 'ok', small: true),
+                        Expanded(
+                          child: Text(
+                            'مؤشرات الأمان المالي — محسوبة الآن من الدفتر',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(8)),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: const [
-                          Text('امتثال سقف التحويل اليومي', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                          Text('100% طبيعي (لا توجد تجاوزات)', style: TextStyle(color: Color(0xFF81C784), fontWeight: FontWeight.w800, fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(8)),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: const [
-                          Text('معدل العمليات عالية السرعة (Velocity)', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                          Text('0 مشبوه (تحت المراقبة)', style: TextStyle(color: Color(0xFF81C784), fontWeight: FontWeight.w800, fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(8)),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: const [
-                          Text('فحص قوائم العقوبات والمطابقة (AML)', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                          Text('متوافق لحظياً ✅', style: TextStyle(color: Color(0xFF81C784), fontWeight: FontWeight.w800, fontSize: 12)),
-                        ],
-                      ),
+                    FutureBuilder<List<AdminCheck>>(
+                      future: app.repo.liveSupervisoryChecks(),
+                      builder: (ctx, snap) {
+                        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 14),
+                            child: Text(
+                              'جارٍ فحص القيود المالية…',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.white70, fontSize: 12),
+                            ),
+                          );
+                        }
+                        final checks = snap.data ?? const <AdminCheck>[];
+                        if (checks.isEmpty) {
+                          return const Text(
+                            'المؤشرات تُحدَّث مع كل تحديث للدفتر — لا توجد بيانات لفحصها الآن',
+                            style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5),
+                          );
+                        }
+                        final failed = checks.where((c) => !c.passed).length;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              failed == 0 ? 'كل الفحوص سليمة (${checks.length})' : '$failed من ${checks.length} فحوصاً تحتاج مراجعة',
+                              style: TextStyle(
+                                color: failed == 0 ? const Color(0xFF81C784) : const Color(0xFFFBBF24),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            for (int i = 0; i < checks.length; i++) ...[
+                              _amlRow(ctx, checks[i]),
+                              if (i < checks.length - 1) const SizedBox(height: 6),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -621,7 +659,17 @@ class _AdminMore extends StatelessWidget {
                 sub: 'أغلق جلستك بأمان من هذا الجهاز',
                 trailing: const Icon(Icons.chevron_left_rounded, size: 22),
                 danger: true,
-                onTap: () async => context.read<AppState>().logout(),
+                // خروج الإدارة بلا تأكيد كان ينهي الجلسة بضغطة خطأ
+                onTap: () async {
+                  final ok = await A2ZDialogs.confirm(
+                    context,
+                    title: 'تسجيل الخروج؟',
+                    message: 'ستُغلق جلستك الإدارية على هذا الجهاز ويمكنك الدخول مجدداً في أي وقت.',
+                    confirmLabel: 'خروج آمن',
+                    danger: true,
+                  );
+                  if (ok && context.mounted) context.read<AppState>().logout();
+                },
               ),
             ),
             const SizedBox(height: 12),
@@ -631,9 +679,51 @@ class _AdminMore extends StatelessWidget {
     );
   }
 
+  /// صف فحص رقابي واحد داخل بطاقة AML الداكنة — الاسم + النتيجة + التفاصيل الحقيقية
+  Widget _amlRow(BuildContext context, AdminCheck c) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: (c.passed ? const Color(0xFF81C784) : const Color(0xFFFBBF24)).withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(c.passed ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
+                  size: 15, color: c.passed ? const Color(0xFF81C784) : const Color(0xFFFBBF24)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(c.name, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+              Text(
+                c.passed ? 'سليم ✓' : 'مراجعة ⚠',
+                style: TextStyle(
+                  color: c.passed ? const Color(0xFF81C784) : const Color(0xFFFBBF24),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ),
+          if (c.details.trim().isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(c.details, style: const TextStyle(color: Colors.white54, fontSize: 10.5, height: 1.4)),
+          ],
+        ],
+      ),
+    );
+  }
+
   // v15.4.1: ورقة تعديل الإعداد — نمط احترافي بدل TextField مصغر داخل الصف
-  void _editSettingSheet(BuildContext context, {required String label, required String key, required String current}) {
-    final c = TextEditingController(text: current);
+  void _editSettingSheet(BuildContext context, {required String label, required String key, required String current, bool money = false}) {
+    // للإعدادات المالية يُعرض ويُدخل المبلغ بالريال ويُحوَّل للوحدات الصغرى عند الحفظ
+    final int? currentMinor = money ? int.tryParse(current.trim()) : null;
+    final String currentShown = money ? (currentMinor != null ? Money.fmt(currentMinor) : current) : current;
+    final c = TextEditingController(text: currentShown);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -644,22 +734,31 @@ class _AdminMore extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(label, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
             const SizedBox(height: 4),
-            Text('أدخل القيمة الجديدة ثم اعتمد الحفظ', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
+            Text(
+              money
+                  ? 'أدخل المبلغ بالريال (مثال: 62500) — يُحفظ بالوحدات الصغرى تلقائياً. القيمة الحالية: $currentShown ر.ي'
+                  : 'أدخل القيمة الجديدة ثم أكّد الحفظ — القيمة الحالية: $currentShown',
+              style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 14),
             TextField(
               controller: c,
               autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'القيمة الجديدة'),
+              // أرقام عشرية فقط (حتى 4 منازل) — لا حروف ولا رموز
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,4}'))],
+              decoration: InputDecoration(labelText: money ? 'القيمة الجديدة (ر.ي)' : 'القيمة الجديدة'),
             ),
             const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: () {
                 Navigator.pop(ctx);
-                _saveSetting(context, key, c.text);
+                // سياق الصفحة (وليس سياق الورقة التي أُغلقت للتو)
+                _confirmSetting(context, key: key, label: label, value: c.text.trim(), money: money);
               },
               icon: const Icon(Icons.save_rounded),
-              label: const Text('حفظ القيمة'),
+              label: const Text('متابعة الحفظ'),
             ),
           ]),
         ),
@@ -667,9 +766,35 @@ class _AdminMore extends StatelessWidget {
     );
   }
 
-  void _saveSetting(BuildContext context, String key, String value) async {
+  /// تأكيد صريح قبل حفظ إعداد مالي/سعري — يعرض القيمة كما ستُخزن
+  Future<void> _confirmSetting(BuildContext context, {required String key, required String label, required String value, required bool money}) async {
     final app = context.read<AppState>();
-    final r = await app.orders.adminSetSetting(adminId: app.me!.id, key: key, value: value);
+    if (value.isEmpty) {
+      toast(context, 'أدخل قيمة أولاً', error: true);
+      return;
+    }
+    String toStore = value;
+    String shown = value;
+    if (money) {
+      final minor = Money.parse(value);
+      if (minor <= 0) {
+        toast(context, 'مبلغ غير صالح', error: true);
+        return;
+      }
+      toStore = minor.toString();
+      shown = '${Money.fmt(minor, withSymbol: true)} ($toStore وحدة صغرى)';
+    } else if (num.tryParse(value) == null) {
+      toast(context, 'أدخل قيمة رقمية صالحة', error: true);
+      return;
+    }
+    final ok = await A2ZDialogs.confirm(
+      context,
+      title: 'حفظ «$label»؟',
+      message: 'ستُحفظ القيمة: $shown — يؤثر فوراً على كل العمليات اللاحقة.',
+      confirmLabel: 'حفظ',
+    );
+    if (!ok || !context.mounted) return;
+    final r = await app.orders.adminSetSetting(adminId: app.me!.id, key: key, value: toStore);
     if (!context.mounted) return;
     toast(context, r.message, error: !r.ok);
     if (r.ok) app.bump();
@@ -692,7 +817,12 @@ class _AdminMore extends StatelessWidget {
             Text('تسديد لـ ${p.name}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
             Text('يُخصم من أمانة المزودين (2104) ومن رصيد بنك الأمانة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
             const SizedBox(height: 14),
-            TextField(controller: c, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ (ر.ي)')),
+            TextField(
+              controller: c,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+              decoration: const InputDecoration(labelText: 'المبلغ (ر.ي)'),
+            ),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: () async {
@@ -702,6 +832,14 @@ class _AdminMore extends StatelessWidget {
                   toast(ctx, 'مبلغ غير صالح', error: true);
                   return;
                 }
+                // صرف مالي فعلي — تأكيد بالمبلغ قبل التنفيذ
+                final ok = await confirmMoney(
+                  ctx,
+                  title: 'تسديد لـ ${p.name}',
+                  amountLine: 'سيُصرف ${Money.fmt(amt, withSymbol: true)} من أمانة المزودين إلى «${p.name}»؟',
+                  confirmLabel: 'تأكيد التسديد',
+                );
+                if (!ok || !ctx.mounted) return;
                 final r = await app.orders.adminProviderSettle(adminId: app.me!.id, providerId: p.id, amount: amt);
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);

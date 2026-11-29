@@ -77,7 +77,8 @@ class _KycQueueTab extends StatefulWidget {
 }
 
 class _KycQueueTabState extends State<_KycQueueTab> {
-  final Map<int, String> _reasons = {};
+  // مفاتيح نصية: id قد يكون uuid من الخادم أو رقماً محلياً
+  final Map<String, String> _reasons = {};
 
   @override
   Widget build(BuildContext context) {
@@ -85,11 +86,17 @@ class _KycQueueTabState extends State<_KycQueueTab> {
 
     return RefreshIndicator(
       onRefresh: () async => app.bump(),
-      child: FutureBuilder<List<User>>(
-        future: app.repo.kycQueue(),
+      // v15.4.3: الخادم أولاً ثم الجهاز — عبر AppState (adminFetchKycQueue)
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: app.adminFetchKycQueue(),
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب طلبات التوثيق…');
-          final users = snap.data ?? [];
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ جلب طلبات التوثيق…');
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل طلبات التوثيق', onRetry: () => app.bump());
+          }
+          final users = (snap.data ?? []).map(_KycRow.fromMap).toList();
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -181,7 +188,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                 ),
                                 alignment: Alignment.center,
                                 child: Text(
-                                  u.name.isNotEmpty ? u.name.substring(0, 1) : '👤',
+                                  u.fullName.isNotEmpty ? u.fullName.substring(0, 1) : '👤',
                                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
                                 ),
                               ),
@@ -190,7 +197,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(u.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                                    Text(u.fullName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                                     const SizedBox(height: 2),
                                     Text(u.phone, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: A2Z.ink3Of(context))),
                                     const SizedBox(height: 6),
@@ -199,9 +206,10 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                       runSpacing: 4,
                                       children: [
                                         _badge('📍 ${u.country}', const Color(0xFFF1F5F9), const Color(0xFF475569)),
-                                        _badge('🪪 ${u.kycDocumentRef ?? "مستند الهوية"}', const Color(0xFFE3F2FD), const Color(0xFF0D47A1)),
-                                        if (u.kycSubmittedAt != null)
-                                          _badge('🕒 ${u.kycSubmittedAt!.split("T").first}', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
+                                        _badge('🪪 ${u.documentRef.isNotEmpty ? u.documentRef : "مستند الهوية"}', const Color(0xFFE3F2FD), const Color(0xFF0D47A1)),
+                                        if (u.submittedAt.isNotEmpty)
+                                          _badge('🕒 ${u.submittedAt.split("T").first}', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
+                                        if (u.local) _badge('على الجهاز', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
                                       ],
                                     ),
                                   ],
@@ -269,7 +277,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
     );
   }
 
-  void _showReviewConfirmation(BuildContext context, User u, bool approve) {
+  void _showReviewConfirmation(BuildContext context, _KycRow u, bool approve) {
     final app = context.read<AppState>();
     final reason = _reasons[u.id];
 
@@ -305,7 +313,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          approve ? 'اعتماد توثيق «${u.name}»؟' : 'رفض توثيق «${u.name}»؟',
+                          approve ? 'اعتماد توثيق «${u.fullName}»؟' : 'رفض توثيق «${u.fullName}»؟',
                           style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
                         ),
                         Text(
@@ -355,19 +363,22 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                         Navigator.pop(ctx);
                         final messenger = ScaffoldMessenger.of(context);
                         try {
-                          final res = await app.repo.reviewKyc(
+                          // الخادم أولاً ثم الجهاز (AppState يوحّد المسارين ويعرض رسالة النتيجة)
+                          final res = await app.adminReviewKyc(
                             userId: u.id,
                             approve: approve,
                             reason: reason,
-                            adminId: app.me?.id ?? 1,
                           );
                           messenger.showSnackBar(SnackBar(
                             content: Text(res.message),
                             backgroundColor: res.ok ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                           ));
                           app.bump();
-                        } catch (e) {
-                          messenger.showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: A2Z.destructiveOf(context)));
+                        } catch (_) {
+                          messenger.showSnackBar(SnackBar(
+                            content: const Text('تعذر تنفيذ قرار التوثيق — تحقق من الاتصال وحاول مجدداً'),
+                            backgroundColor: A2Z.destructiveOf(context),
+                          ));
                         }
                       },
                       child: Text(approve ? 'اعتماد نهائي' : 'تأكيد الرفض', style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -389,6 +400,37 @@ class _KycQueueTabState extends State<_KycQueueTab> {
       child: Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
     );
   }
+}
+
+/// نموذج عرض موحّد لطابور التوثيق — الـ id نص (uuid من الخادم أو رقم محلي)
+class _KycRow {
+  final String id;
+  final String fullName;
+  final String phone;
+  final String country;
+  final String documentRef;
+  final String submittedAt;
+  final bool local;
+
+  const _KycRow({
+    required this.id,
+    required this.fullName,
+    required this.phone,
+    required this.country,
+    required this.documentRef,
+    required this.submittedAt,
+    this.local = false,
+  });
+
+  factory _KycRow.fromMap(Map<String, dynamic> m) => _KycRow(
+        id: m['id']?.toString() ?? '',
+        fullName: m['fullName']?.toString() ?? '',
+        phone: m['phone']?.toString() ?? '',
+        country: m['country']?.toString() ?? '',
+        documentRef: m['documentRef']?.toString() ?? '',
+        submittedAt: m['submittedAt']?.toString() ?? '',
+        local: m['local'] == true,
+      );
 }
 
 // ============================================================

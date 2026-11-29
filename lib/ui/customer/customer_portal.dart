@@ -95,24 +95,32 @@ class _CustomerPortalState extends State<CustomerPortal> {
           await context.read<AppState>().logout();
         },
       ),
-      body: Stack(
+      body: Column(
         children: [
-          IndexedStack(
-            index: _currentTab,
-            children: screens,
-          ),
+          // لافتة وضع عدم الاتصال — رقيقة وغير متطفلة تحت الرأس مباشرة، مع زر إعادة محاولة
+          if (!app.serverOnline) _OfflineBanner(onRetry: app.bump),
+          Expanded(
+            child: Stack(
+              children: [
+                IndexedStack(
+                  index: _currentTab,
+                  children: screens,
+                ),
 
-          // شريط التنقل السفلي الفاخر (3 أزرار فقط لا غير كما في Next.js)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: A2ZBottomNav(
-                currentIndex: _currentTab,
-                onTap: (idx) => setState(() => _currentTab = idx),
-              ),
+                // شريط التنقل السفلي الفاخر (3 أزرار فقط لا غير كما في Next.js)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    top: false,
+                    child: A2ZBottomNav(
+                      currentIndex: _currentTab,
+                      onTap: (idx) => setState(() => _currentTab = idx),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -188,7 +196,13 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
         app.eng.settings(),
       ]),
       builder: (context, snap) {
-        if (!snap.hasData) return const LoadingView(label: 'جارٍ فتح أمانتك…');
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          return const LoadingView(label: 'جارٍ فتح أمانتك…');
+        }
+        // إصلاح: الفشل لم يكن يُعالج — كان يبقى «جارٍ التحميل» إلى الأبد
+        if (snap.hasError) {
+          return ErrorRetryCard(label: 'تعذر تحميل لوحة الحساب', onRetry: () => context.read<AppState>().bump());
+        }
 
         final pockets = snap.data![0] as List<Pocket>;
         final metals = snap.data![1] as List<MetalHolding>;
@@ -196,20 +210,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
         final notifs = snap.data![4] as List<NotificationRow>;
         final settings = snap.data![5] as Map<String, String>;
 
-        // الجيوب النقدية الثلاثية (YER-N, SAR, USD) — مطابقة 1:1 لـ Next.js
-        final existingPockets = pockets.where((p) => p.currency != null).toList();
-        final cashPockets = <Pocket>[...existingPockets];
-        for (final reqCur in ['YER', 'SAR', 'USD']) {
-          if (!cashPockets.any((p) => p.currency == reqCur)) {
-            cashPockets.add(Pocket(
-              id: 99000 + (reqCur == 'YER' ? 1 : (reqCur == 'SAR' ? 2 : 3)),
-              userId: me.id,
-              number: reqCur == 'YER' ? 1 : (reqCur == 'SAR' ? 2 : 3),
-              currency: reqCur,
-              balance: reqCur == 'USD' ? 125000 : (reqCur == 'SAR' ? 500000 : 25000000),
-            ));
-          }
-        }
+        // الجيوب النقدية الحقيقية فقط (YER-N, SAR, USD…) — لا تُختلق جيوب ولا أرصدة وهمية عند غيابها
+        final cashPockets = pockets.where((p) => p.currency != null).toList();
         cashPockets.sort((a, b) {
           const order = {'YER': 1, 'SAR': 2, 'USD': 3};
           return (order[a.currency] ?? 99).compareTo(order[b.currency] ?? 99);
@@ -218,6 +220,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
         final activePocket = cashPockets.isNotEmpty
             ? cashPockets[_activePocketIdx.clamp(0, cashPockets.length - 1)]
             : null;
+        final bool noPockets = cashPockets.isEmpty;
 
         return RefreshIndicator(
           onRefresh: () async => app.bump(),
@@ -262,7 +265,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: A2Z.lineOf(context)),
                     ),
@@ -377,22 +380,40 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              'رصيدك الحالي (${activePocket?.currency == 'YER' ? 'YER-N' : (activePocket?.currency ?? '—')})',
+                              noPockets
+                                  ? 'رصيدك الحالي'
+                                  : 'رصيدك الحالي (${activePocket?.currency == 'YER' ? 'YER-N' : (activePocket?.currency ?? '—')})',
                               style: const TextStyle(color: Color(0xFF90CAF9), fontSize: 11.5, fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              _hideBalance
-                                  ? '••••••••'
-                                  : Money.fmt(activePocket?.balance ?? 0, withSymbol: true, cur: activePocket?.currency ?? 'YER'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 26,
-                                fontFamily: 'A2Z',
+                            // بلا جيوب: بطاقة معطّلة صادقة بدل أي رقم أو رصيد مختلق
+                            if (noPockets)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                                ),
+                                child: const Text(
+                                  'لا توجد جيوب نشطة — اشحن محفظتك من أقرب وكيل',
+                                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, height: 1.35),
+                                  textAlign: TextAlign.center,
+                                ),
+                              )
+                            else
+                              Text(
+                                _hideBalance
+                                    ? '••••••••'
+                                    : Money.fmt(activePocket?.balance ?? 0, withSymbol: true, cur: activePocket?.currency ?? 'YER'),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 26,
+                                  fontFamily: 'A2Z',
+                                ),
                               ),
-                            ),
-                            if (!_hideBalance)
+                            if (!_hideBalance && !noPockets)
                               Builder(
                                 builder: (_) {
                                   final cur = activePocket?.currency ?? 'YER';
@@ -434,7 +455,23 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
-                          ...cashPockets.asMap().entries.map((entry) {
+                          if (noPockets)
+                            Container(
+                              margin: const EdgeInsets.only(left: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                              ),
+                              child: const Text(
+                                '💵 لا توجد جيوب نقدية نشطة',
+                                style: TextStyle(color: Colors.white60, fontSize: 11.5, fontWeight: FontWeight.w800),
+                              ),
+                            )
+                          else
+                            ...cashPockets.asMap().entries.map((entry) {
                             final idx = entry.key;
                             final p = entry.value;
                             final sel = idx == _activePocketIdx;
@@ -515,7 +552,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                               MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 1)),
                             ),
                           ),
-                          _ActionCircleGold(icon: '↻', label: 'استرداد', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConsentsPage()))),
+                          // «استرداد» يفتح ورقة طلب الاسترداد النقدي عبر وكيل (وليس صفحة الموافقات)
+                          _ActionCircleGold(icon: '↻', label: 'استرداد', onTap: () => showAgentRefundRequestSheet(context)),
                           _ActionCircleGold(icon: '⋯', label: 'المزيد', onTap: () => _showMoreActionsSheet(context)),
                         ],
                       ),
@@ -545,7 +583,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 1.12,
+                // نسبة أقرب للمربع تتسع لعنوان من سطرين (12) وسطر فرعي (10.5) دون قصّ حتى على شاشات 360px
+                childAspectRatio: 0.92,
                 children: [
                   _ServiceBox(icon: Icons.account_balance_wallet_rounded, label: 'شحن الرصيد', sub: 'إيداع نقدي وباقات', onTap: () => showDepositSheet(context)),
                   _ServiceBox(icon: Icons.wifi_rounded, label: 'شبكات الواي فاي', sub: 'كروت وشبكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'إنترنت')))),
@@ -903,34 +942,40 @@ class _ServiceBox extends StatelessWidget {
             borderRadius: BorderRadius.circular(A2Z.rLg),
             border: Border.all(color: cs.outline.withValues(alpha: 0.6)),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
                   color: cs.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 alignment: Alignment.center,
-                child: Icon(iconData, size: 20, color: cs.primary),
+                child: Icon(iconData, size: 19, color: cs.primary),
               ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: cs.onSurface),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              const SizedBox(height: 4),
+              // Flexible + سطران: التسميات الطويلة («الإحالة والمكافآت»، «شحن عبر وكيل») تُعرض كاملة قدر الإمكان
+              // وتُقص بنقاط عند ضيق المساحة بدل تجاوز حدود الخلية
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: cs.onSurface, height: 1.25),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              Text(
-                sub,
-                style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              Flexible(
+                child: Text(
+                  sub,
+                  style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant, height: 1.25),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -972,9 +1017,45 @@ class _TrustCard extends StatelessWidget {
             child: Icon(iconData, size: 18, color: cs.primary),
           ),
           const SizedBox(height: 6),
-          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: cs.onSurface), textAlign: TextAlign.center, maxLines: 1),
+          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: cs.onSurface), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 2),
-          Text(sub, style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant), textAlign: TextAlign.center, maxLines: 1),
+          Text(sub, style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    );
+  }
+}
+
+// لافتة وضع عدم الاتصال (واعية بالثيم عبر secondaryContainer)
+class _OfflineBanner extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _OfflineBanner({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      color: cs.secondaryContainer,
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 18, color: cs.onSecondaryContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'وضع عدم الاتصال — البيانات محلية وستُزامَن عند الاتصال',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSecondaryContainer, height: 1.3),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          IconButton(
+            icon: Icon(Icons.refresh_rounded, size: 20, color: cs.onSecondaryContainer),
+            tooltip: 'إعادة المحاولة',
+            onPressed: onRetry,
+          ),
         ],
       ),
     );

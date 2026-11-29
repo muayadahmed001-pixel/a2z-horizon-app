@@ -48,9 +48,9 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
         builder: (ctx, setMState) {
           return Container(
             height: MediaQuery.of(ctx).size.height * 0.85,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            decoration: BoxDecoration(
+              color: A2Z.surfaceOf(ctx),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             ),
             padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
             child: SingleChildScrollView(
@@ -67,7 +67,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                           Text('إضافة موظف وتحديد صلاحياته', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                         ],
                       ),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                      IconButton(icon: const Icon(Icons.close), tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx)),
                     ],
                   ),
                   const Divider(height: 20),
@@ -247,7 +247,15 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                         setState(() {});
                       } catch (e) {
                         if (!ctx.mounted) return;
-                        toast(context, 'فشل إنشاء الحساب: $e', error: true);
+                        // رسالة ودية بدل النص الخام للاستثناء
+                        final raw = e.toString();
+                        toast(
+                          context,
+                          raw.contains('مسجل')
+                              ? 'رقم الهاتف مسجل مسبقاً لحساب آخر — استخدم رقماً مختلفاً'
+                              : 'تعذر إنشاء حساب الموظف — تحقق من البيانات وأنك مالك هذا الفرع',
+                          error: true,
+                        );
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -265,6 +273,40 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
         },
       ),
     );
+  }
+
+  // إزالة دور موظف (سحب صلاحية الدخول إلى بوابة العمل) — بتأكيد وخطر واضح
+  Future<void> _confirmRemoveRole(BuildContext context, StaffMemberInfo s) async {
+    final app = context.read<AppState>();
+    final ok = await A2ZDialogs.confirm(
+      context,
+      title: 'إزالة دور الموظف',
+      message: 'سيُسحب دور «${_roleLabel(s.roleType)}» من ${s.name} في ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"}. لن يتمكن بعدها من الدخول إلى بوابة العمل بهذا الدور.',
+      confirmLabel: 'إزالة الدور',
+      cancelLabel: 'تراجع',
+      danger: true,
+      icon: Icons.person_remove_rounded,
+    );
+    if (!ok || !context.mounted) return;
+    try {
+      // معرّف سجل الدور نفسه (وليس معرّف المستخدم) هو ما يُحذف من merchant_roles
+      final row = await app.repo.staffPermissions(userId: s.userId, storeId: s.storeId);
+      final entryId = row?['id'] as int?;
+      if (entryId == null) {
+        if (!context.mounted) return;
+        toast(context, 'لم يُعثر على تسجيل الدور — ربما أُزيل مسبقاً', error: true);
+        setState(() {});
+        return;
+      }
+      await app.repo.removeStaffRole(entryId);
+      if (!context.mounted) return;
+      toast(context, 'أُزيل دور الموظف من ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"} ✓');
+      app.bump();
+      setState(() {});
+    } catch (_) {
+      if (!context.mounted) return;
+      toast(context, 'تعذر إزالة الدور — أعد المحاولة', error: true);
+    }
   }
 
   @override
@@ -285,7 +327,12 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
           app.repo.storeStaffWithPermissions(me.id),
         ]),
         builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ تحميل فريق العمل…');
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل بيانات الموظفين', onRetry: () => setState(() {}));
+          }
           final stores = snap.data![0] as List<Store>;
           final staff = snap.data![1] as List<StaffMemberInfo>;
 
@@ -366,9 +413,9 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                 Container(
                   padding: const EdgeInsets.all(32),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Column(
                     children: [
@@ -376,7 +423,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       const SizedBox(height: 12),
                       const Text('لا يوجد موظفون مسجلون حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                       const SizedBox(height: 6),
-                      const Text('اضغط على "إضافة +" لإنشاء حسابات الكاشير والمشرفين', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text('اضغط على "إضافة +" لإنشاء حسابات الكاشير والمشرفين', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 )
@@ -385,9 +432,9 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                         boxShadow: [
                           BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
                         ],
@@ -398,7 +445,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                           Row(
                             children: [
                               CircleAvatar(
-                                backgroundColor: const Color(0xFFEFF6FF),
+                                backgroundColor: A2Z.softBgOf(context),
                                 child: Text(_roleIcon(s.roleType), style: const TextStyle(fontSize: 18)),
                               ),
                               const SizedBox(width: 12),
@@ -408,21 +455,20 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                                   children: [
                                     Row(
                                       children: [
-                                        Text(s.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                                        Flexible(
+                                          child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                        ),
                                         const SizedBox(width: 8),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFEFF6FF),
-                                            borderRadius: BorderRadius.circular(6),
-                                            border: Border.all(color: const Color(0xFF93C5FD).withValues(alpha: 0.5)),
-                                          ),
-                                          child: Text(
-                                            _roleLabel(s.roleType),
-                                            style: const TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF1E40AF),
+                                        Flexible(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: A2Z.softBgOf(context),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              _roleLabel(s.roleType),
+                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.brandTextOf(context)),
                                             ),
                                           ),
                                         ),
@@ -432,6 +478,20 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                                     Text('هاتف: ${s.phone} • ${s.storeName}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                                   ],
                                 ),
+                              ),
+                              // قائمة إجراءات الموظف: إزالة الدور بتأكيد
+                              PopupMenuButton<String>(
+                                tooltip: 'خيارات الموظف',
+                                icon: Icon(Icons.more_vert_rounded, size: 20, color: A2Z.inkSoftOf(context)),
+                                onSelected: (v) {
+                                  if (v == 'remove') _confirmRemoveRole(context, s);
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text('إزالة الدور', style: TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w700)),
+                                  ),
+                                ],
                               ),
                             ],
                           ),

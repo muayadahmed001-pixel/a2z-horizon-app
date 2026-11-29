@@ -46,14 +46,27 @@ class FinancialReceiptModal extends StatelessWidget {
     );
   }
 
+  /// نسخ نص الإيصال كاملاً إلى الحافظة وإخبار المستخدم بصدق (نسخ فقط — لا ادعاء مشاركة واتساب)
+  void _copyReceipt(BuildContext context, String text) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('تم النسخ — شاركه حيث تريد', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
+        backgroundColor: const Color(0xFF0A1F44),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final amountFormatted = Money.fmt(amountMinor, withSymbol: true, cur: currency);
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       child: SafeArea(
@@ -104,11 +117,11 @@ class FinancialReceiptModal extends StatelessWidget {
             // العنوان
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 16.5,
                 fontWeight: FontWeight.w900,
-                color: Color(0xFF0A1F44),
+                color: A2Z.inkOf(context),
               ),
               textAlign: TextAlign.center,
             ),
@@ -132,13 +145,13 @@ class FinancialReceiptModal extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: A2Z.lineOf(context)),
               ),
               child: Column(
                 children: [
-                  _buildDetailRow(
+                  _buildDetailRow(context, 
                     label: 'رقم القيد المرجعي',
                     value: entryCode,
                     trailing: InkWell(
@@ -151,21 +164,21 @@ class FinancialReceiptModal extends StatelessWidget {
                     ),
                   ),
                   const Divider(height: 16, color: Color(0xFFE2E8F0)),
-                  _buildDetailRow(label: 'نوع العملية', value: opType),
+                  _buildDetailRow(context, label: 'نوع العملية', value: opType),
                   if (fromAccount != null) ...[
                     const Divider(height: 16, color: Color(0xFFE2E8F0)),
-                    _buildDetailRow(label: 'من حساب', value: fromAccount!),
+                    _buildDetailRow(context, label: 'من حساب', value: fromAccount!),
                   ],
                   if (toAccount != null) ...[
                     const Divider(height: 16, color: Color(0xFFE2E8F0)),
-                    _buildDetailRow(label: 'إلى حساب', value: toAccount!),
+                    _buildDetailRow(context, label: 'إلى حساب', value: toAccount!),
                   ],
                   if (note != null && note!.isNotEmpty) ...[
                     const Divider(height: 16, color: Color(0xFFE2E8F0)),
-                    _buildDetailRow(label: 'البيان / الملاحظة', value: note!),
+                    _buildDetailRow(context, label: 'البيان / الملاحظة', value: note!),
                   ],
                   const Divider(height: 16, color: Color(0xFFE2E8F0)),
-                  _buildDetailRow(label: 'تاريخ وتوقيت العملية', value: Dates.fmtFull(dateIso)),
+                  _buildDetailRow(context, label: 'تاريخ وتوقيت العملية', value: Dates.fmtFull(dateIso)),
                 ],
               ),
             ),
@@ -214,17 +227,17 @@ class FinancialReceiptModal extends StatelessWidget {
             ),
             const SizedBox(height: 18),
 
-            // زران: تم ونسخ الإيصال
+            // زران: تم ونسخ الإيصال (نسخ حقيقي للحافظة — التسمية صادقة بلا ادعاء مشاركة)
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () {
                       final summary = 'إيصال A2Z\nرقم القيد: $entryCode\nالعملية: $opType\nالمبلغ: $amountFormatted\nالتاريخ: ${Dates.fmtFull(dateIso)}';
-                      _copy(context, summary, 'ملخص الإيصال');
+                      _copyReceipt(context, summary);
                     },
-                    icon: const Icon(Icons.share_outlined, size: 17),
-                    label: const Text('مشاركة الإيصال', style: TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w700)),
+                    icon: const Icon(Icons.copy_outlined, size: 17),
+                    label: const Text('نسخ الإيصال', style: TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w700)),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       side: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -253,36 +266,43 @@ class FinancialReceiptModal extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow({required String label, required String value, Widget? trailing}) {
+  Widget _buildDetailRow(BuildContext context, {required String label, required String value, Widget? trailing}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'A2Z',
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF64748B),
+            color: A2Z.inkSoftOf(context),
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value,
-              style: const TextStyle(
-                fontFamily: 'A2Z',
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0A1F44),
+        Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: 'A2Z',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: A2Z.inkOf(context),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.start,
+                ),
               ),
-            ),
-            if (trailing != null) ...[
-              const SizedBox(width: 6),
-              trailing,
+              if (trailing != null) ...[
+                const SizedBox(width: 6),
+                trailing,
+              ],
             ],
-          ],
+          ),
         ),
       ],
     );

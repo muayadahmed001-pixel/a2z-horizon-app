@@ -6,7 +6,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
@@ -28,6 +30,13 @@ class AdminOverviewView extends StatelessWidget {
     return FutureBuilder<AdminOverviewData>(
       future: app.repo.adminOverview(),
       builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          return const LoadingView(label: 'جارٍ جلب نبض مركز القيادة…');
+        }
+        // فشل التحميل: بطاقة خطأ واضحة بزر إعادة محاولة بدل دوّار أبدي
+        if (snap.hasError) {
+          return ErrorRetryCard(label: 'تعذر تحميل مركز القيادة', onRetry: () => app.bump());
+        }
         if (!snap.hasData) {
           return const LoadingView(label: 'جارٍ جلب نبض مركز القيادة…');
         }
@@ -207,7 +216,7 @@ class AdminOverviewView extends StatelessWidget {
           if (data.lastEntry != null) ...[
             const SizedBox(height: 6),
             Text(
-              'آخر قيد: ${data.lastEntry!.code} • ${data.lastEntry!.opType}',
+              'آخر قيد: ${data.lastEntry!.code} • ${Ops.labels[data.lastEntry!.opType] ?? data.lastEntry!.opType}',
               textAlign: TextAlign.start,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -269,6 +278,7 @@ class AdminOverviewView extends StatelessWidget {
       childAspectRatio: 1.45,
       children: [
         _buildKpiCard(
+          context,
           icon: Icons.people_alt_outlined,
           label: 'المستخدمون',
           value: '${data.usersTotal}',
@@ -277,14 +287,18 @@ class AdminOverviewView extends StatelessWidget {
           onTap: () => onNavigateTab(4), // Users tab
         ),
         _buildKpiCard(
+          context,
           icon: Icons.storefront_outlined,
           label: 'المتاجر',
           value: '${data.storesTotal}',
           sub: 'الفعّالة: ${data.storesActive} • سوق بتغطية كاملة',
           color: const Color(0xFF7C3AED),
-          onTap: () => onNavigateTab(3), // Orders / Merchant
+          // المتاجر تُنشأ من طلبات الانضمام التجاري المعتمدة — قسم «الانضمام التجاري»
+          // داخل تبويب «المزيد» (لا يوجد تبويب متاجر مستقل)
+          onTap: () => onNavigateTab(4),
         ),
         _buildKpiCard(
+          context,
           icon: Icons.receipt_long_outlined,
           label: 'طلبات اليوم',
           value: '${data.ordersToday}',
@@ -293,6 +307,7 @@ class AdminOverviewView extends StatelessWidget {
           onTap: () => onNavigateTab(3), // Orders
         ),
         _buildKpiCard(
+          context,
           icon: Icons.layers_outlined,
           label: 'قيود اليوم',
           value: '${data.entriesToday}',
@@ -306,7 +321,8 @@ class AdminOverviewView extends StatelessWidget {
     );
   }
 
-  Widget _buildKpiCard({
+  Widget _buildKpiCard(
+    BuildContext context, {
     required IconData icon,
     required String label,
     required String value,
@@ -320,9 +336,9 @@ class AdminOverviewView extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
+          border: Border.all(color: A2Z.lineOf(context)),
           boxShadow: [
             BoxShadow(
               color: color.withValues(alpha: 0.05),
@@ -338,7 +354,9 @@ class AdminOverviewView extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                Expanded(
+                  child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -354,13 +372,13 @@ class AdminOverviewView extends StatelessWidget {
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
-                color: const Color(0xFF0A1F44),
+                color: A2Z.inkOf(context),
                 fontFamily: 'monospace',
               ),
             ),
             Text(
               sub,
-              style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -378,9 +396,9 @@ class AdminOverviewView extends StatelessWidget {
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: const [
           BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
         ],
@@ -390,18 +408,25 @@ class AdminOverviewView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
-                  Text('🧪', style: TextStyle(fontSize: 18)),
-                  SizedBox(width: 8),
-                  Text(
-                    'الفحوص الرقابية الثمانية — قراءة حية',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44)),
-                  ),
-                ],
+              // العنوان Expanded بلفّ آمن — كان الصف يتجاوز العرض على الشاشات الضيقة
+              const Expanded(
+                child: Row(
+                  children: [
+                    Text('🧪', style: TextStyle(fontSize: 18)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'الفحوص الرقابية الثمانية — قراءة حية',
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               StatusChip(
                 allPassed ? 'الثمانية سليمة ✓' : '${data.checks.length - checksPassed} فحصاً فاشلاً',
                 tone: allPassed ? 'ok' : 'bad',
@@ -410,9 +435,9 @@ class AdminOverviewView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'محسوبة الآن من الدفتر مباشرة بلا تسجيل — الفحص الرسمي المسجَّل يُشغَّل من قسم الأمانة',
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
+            style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 11),
           ),
           const SizedBox(height: 14),
 
@@ -442,10 +467,10 @@ class AdminOverviewView extends StatelessWidget {
               return Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: c.passed ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                  color: c.passed ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: c.passed ? const Color(0xFFA7F3D0) : const Color(0xFFFECACA),
+                    color: (c.passed ? A2Z.okOf(context) : A2Z.destructiveOf(context)).withValues(alpha: 0.30),
                   ),
                 ),
                 child: Column(
@@ -463,10 +488,10 @@ class AdminOverviewView extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   c.name,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 11,
-                                    color: Color(0xFF0A1F44),
+                                    color: A2Z.inkOf(context),
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -479,7 +504,7 @@ class AdminOverviewView extends StatelessWidget {
                           c.passed ? '✓' : '✖',
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
-                            color: c.passed ? const Color(0xFF059669) : Colors.red,
+                            color: c.passed ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                             fontSize: 13,
                           ),
                         ),
@@ -488,7 +513,7 @@ class AdminOverviewView extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       c.details,
-                      style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 9.5, color: A2Z.inkSoftOf(context)),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -515,9 +540,9 @@ class AdminOverviewView extends StatelessWidget {
   Widget _buildRecentEntriesCard(BuildContext context, AdminOverviewData data) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: const [
           BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
         ],
@@ -527,30 +552,37 @@ class AdminOverviewView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
-              Row(
-                children: [
-                  Text('📒', style: TextStyle(fontSize: 18)),
-                  SizedBox(width: 8),
-                  Text(
-                    'آخر القيود المحاسبية المزدوجة',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44)),
-                  ),
-                ],
+              // عنوان Expanded بلفّ آمن + شارة العدد ثابتة
+              Expanded(
+                child: Row(
+                  children: [
+                    Text('📒', style: TextStyle(fontSize: 18)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'آخر القيود المحاسبية المزدوجة',
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              SizedBox(width: 8),
               Text(
                 'أحدث 8 قيود',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
               ),
             ],
           ),
           const SizedBox(height: 10),
           if (data.recentEntries.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
-                child: Text('لا توجد قيود مسجلة بعد — ستظهر القيود المزدوجة فور تنفيذ أول عملية', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                child: Text('لا توجد قيود مسجلة بعد — ستظهر القيود المزدوجة فور تنفيذ أول عملية', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 12)),
               ),
             )
           else
@@ -559,22 +591,22 @@ class AdminOverviewView extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDBEAFE),
+                        color: Theme.of(context).colorScheme.primaryContainer,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         e.code,
-                        style: const TextStyle(
-                          color: Color(0xFF1D4ED8),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onPrimaryContainer,
                           fontWeight: FontWeight.w900,
                           fontSize: 11,
                           fontFamily: 'monospace',
@@ -586,13 +618,16 @@ class AdminOverviewView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // اسم العملية بالعربية بدل الكود الخام (DEPOSIT → إيداع)
                           Text(
-                            e.opType,
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF0A1F44)),
+                            Ops.labels[e.opType] ?? e.opType,
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: A2Z.inkOf(context)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           Text(
                             e.note.isEmpty ? 'قيد نظام آلي' : e.note,
-                            style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                            style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context)),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -604,11 +639,11 @@ class AdminOverviewView extends StatelessWidget {
                       children: [
                         Text(
                           Money.fmt(e.amount, cur: e.currency, withSymbol: true),
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0A1F44)),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context)),
                         ),
                         Text(
                           Dates.ago(e.createdAt),
-                          style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                          style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
                         ),
                       ],
                     ),
@@ -631,9 +666,9 @@ class AdminOverviewView extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: const [
           BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
         ],
@@ -642,13 +677,18 @@ class AdminOverviewView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: const [
+          const Row(
+            children: [
               Text('🧭', style: TextStyle(fontSize: 18)),
               SizedBox(width: 8),
-              Text(
-                'روابط سريعة لأقسام الرقابة والتشغيل',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44)),
+              // عنوان Expanded بلفّ آمن بدل صف غير مرن
+              Expanded(
+                child: Text(
+                  'روابط سريعة لأقسام الرقابة والتشغيل',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -671,19 +711,19 @@ class AdminOverviewView extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: A2Z.softBgOf(context),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1976D2).withValues(alpha: 0.12),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(it['icon'] as IconData, color: const Color(0xFF1976D2), size: 18),
+                        child: Icon(it['icon'] as IconData, color: Theme.of(context).colorScheme.primary, size: 18),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -693,13 +733,13 @@ class AdminOverviewView extends StatelessWidget {
                           children: [
                             Text(
                               it['title'] as String,
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: Color(0xFF0A1F44)),
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.inkOf(context)),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
                               it['sub'] as String,
-                              style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
+                              style: TextStyle(fontSize: 9.5, color: A2Z.inkSoftOf(context)),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),

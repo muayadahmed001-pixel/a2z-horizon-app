@@ -4,6 +4,7 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -22,6 +23,38 @@ class RiderPortal extends StatefulWidget {
   State<RiderPortal> createState() => _RiderPortalState();
 }
 
+/// فتح طلب اتصال هاتفي حقيقي عبر تطبيق الهاتف — برسالة عربية عند غياب الرقم أو تعذر الفتح
+Future<void> launchPhoneCall(BuildContext context, String? phone) async {
+  final digits = (phone ?? '').replaceAll(RegExp(r'\D'), '');
+  if (digits.isEmpty) {
+    toast(context, 'رقم الهاتف غير متاح', error: true);
+    return;
+  }
+  try {
+    final launched = await launchUrl(Uri(scheme: 'tel', path: digits), mode: LaunchMode.externalApplication);
+    if (!launched && context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+  } catch (_) {
+    if (context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+  }
+}
+
+/// فتح محادثة واتساب حقيقية مع الرقم (9 أرقام تبدأ بـ 7 → تُسبق بـ 967)
+Future<void> launchWhatsApp(BuildContext context, String? phone, {String? message}) async {
+  var digits = (phone ?? '').replaceAll(RegExp(r'\D'), '');
+  if (digits.isEmpty) {
+    toast(context, 'رقم الهاتف غير متاح', error: true);
+    return;
+  }
+  if (digits.length == 9 && digits.startsWith('7')) digits = '967$digits';
+  try {
+    final uri = Uri.parse('https://wa.me/$digits${message == null ? '' : '?text=${Uri.encodeComponent(message)}'}');
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+  } catch (_) {
+    if (context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+  }
+}
+
 class _RiderPortalState extends State<RiderPortal> {
   int tab = 0;
 
@@ -35,7 +68,8 @@ class _RiderPortalState extends State<RiderPortal> {
       const _RiderProfile(),
     ];
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: tab, children: tabs)),
+      // bottom: false — شريط التنقل السفلي يحمي الحافة بنفسه (تجنّب حشوة مزدوجة)
+      body: SafeArea(bottom: false, child: IndexedStack(index: tab, children: tabs)),
       // v15.4: شريط التنقل الفاخر الموحد — متسق مع كل البوابات
       bottomNavigationBar: PremiumNavBar(
         currentIndex: tab,
@@ -62,17 +96,22 @@ class _RiderHome extends StatelessWidget {
     final me = app.me!;
     return Scaffold(
       appBar: A2ZAppBar(title: 'لوحة الكابتن', actions: [
-        IconButton(icon: Badge(isLabelVisible: app.unread > 0, label: Text('${app.unread}'), child: const Icon(Icons.notifications_none)), onPressed: () async {
-          await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-          app.bump();
-        }),
+        IconButton(
+          icon: Badge(isLabelVisible: app.unread > 0, label: Text('${app.unread}'), child: const Icon(Icons.notifications_none)),
+          tooltip: 'الإشعارات',
+          onPressed: () async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+            app.bump();
+          },
+        ),
       ]),
       body: RefreshIndicator(
         onRefresh: () async => app.bump(),
         child: FutureBuilder<List<dynamic>>(
           future: Future.wait([app.repo.riderStats(me.id), app.repo.pockets(me.id)]),
           builder: (context, snap) {
-            if (!snap.hasData) return const LoadingView();
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل لوحة الكابتن', onRetry: () => app.bump());
             final stats = snap.data![0] as Map<String, int>;
             final pockets = snap.data![1] as List<Pocket>;
             return ListView(
@@ -136,6 +175,8 @@ class _RiderQueue extends StatelessWidget {
         child: FutureBuilder<List<Order>>(
           future: app.repo.queueForDrivers(),
           builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل طابور المهام', onRetry: () => app.bump());
             final queue = snap.data ?? [];
             if (queue.isEmpty) return const EmptyState(icon: '📋', title: 'لا مهام في الطابور', sub: 'الطلبات المؤكدة تظهر هنا — أسرع كابتن يقبل يحصل على المهمة');
             return ListView(
@@ -166,6 +207,8 @@ class _RiderActive extends StatelessWidget {
         child: FutureBuilder<List<Order>>(
           future: app.repo.orders(riderId: app.me!.id, statuses: [OrderStatus.inDelivery]),
           builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل المهمة النشطة', onRetry: () => app.bump());
             final active = snap.data ?? [];
             if (active.isEmpty) return const EmptyState(icon: '🛵', title: 'لا مهمة نشطة', sub: 'اقبل مهمة من الطابور لتظهر هنا وتتابعها حتى التسليم');
             return ListView(
@@ -213,8 +256,8 @@ class _TaskCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 StatusChip(
-                  o.paymentMethod == 'WALLET' ? 'محفظة (مدفوع)' : 'نقداً عند الاستلام',
-                  tone: o.paymentMethod == 'WALLET' ? 'ok' : 'warn',
+                  o.isPrepaid ? 'محفظة (مدفوع)' : 'نقداً عند الاستلام',
+                  tone: o.isPrepaid ? 'ok' : 'warn',
                   small: true,
                 ),
               ]),
@@ -236,7 +279,12 @@ class _TaskCard extends StatelessWidget {
                     IconButton(
                       icon: const Icon(Icons.phone_in_talk, size: 18, color: A2Z.primary),
                       tooltip: 'اتصال بالمتجر',
-                      onPressed: () => toast(context, 'جارٍ الاتصال بمتجر ${store?.name ?? ""}…'),
+                      // هاتف المتجر = هاتف مالكه (نموذج Store بلا حقل هاتف)
+                      onPressed: () async {
+                        final owner = store == null ? null : await app.repo.userById(store.ownerId);
+                        if (!context.mounted) return;
+                        await launchPhoneCall(context, owner?.phone);
+                      },
                     ),
                   ]),
                   const Divider(height: 12),
@@ -252,7 +300,7 @@ class _TaskCard extends StatelessWidget {
                     IconButton(
                       icon: Icon(Icons.phone, size: 18, color: A2Z.okOf(context)),
                       tooltip: 'اتصال بالعميل',
-                      onPressed: () => toast(context, 'جارٍ الاتصال بالعميل ${customer?.name ?? ""} (${customer?.phone ?? ""})…'),
+                      onPressed: () => launchPhoneCall(context, customer?.phone),
                     ),
                     IconButton(
                       icon: const Icon(Icons.map, size: 18, color: A2Z.primary),
@@ -271,7 +319,7 @@ class _TaskCard extends StatelessWidget {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text('خريطة مسار التوصيل — طلب #${o.id}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                                    IconButton(icon: const Icon(Icons.close), tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx)),
                                   ],
                                 ),
                                 const SizedBox(height: 10),
@@ -301,58 +349,52 @@ class _TaskCard extends StatelessWidget {
 
               if (mode == 'deliver') ...[
                 const SizedBox(height: 10),
+                // بيانات التوصيل الحقيقية فقط (المتجر + العنوان + الأتعاب) — بلا قياسات GPS وهمية
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0D47A1).withValues(alpha: 0.12),
+                    color: A2Z.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF1976D2).withValues(alpha: 0.3)),
+                    border: Border.all(color: A2Z.primary.withValues(alpha: 0.3)),
                   ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      const Row(
                         children: [
-                          Icon(Icons.gps_fixed, color: A2Z.okOf(context), size: 16),
-                          const SizedBox(width: 6),
-                          const Text('تتبع GPS المباشر للمسار 🛰️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF1976D2))),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(6)),
-                            child: Text('حركة السير: سالكة 🟢', style: TextStyle(fontSize: 10, color: A2Z.okOf(context), fontWeight: FontWeight.w800)),
-                          ),
+                          Icon(Icons.route_outlined, color: A2Z.primary, size: 16),
+                          SizedBox(width: 6),
+                          Expanded(child: Text('بيانات التوصيل 📍', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primary))),
                         ],
                       ),
                       const SizedBox(height: 8),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          Column(
-                            children: [
-                              Text('المسافة المتبقية', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
-                              SizedBox(height: 2),
-                              Text('2.3 كم 📍', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'A2Z')),
-                            ],
-                          ),
-                          Container(width: 1, height: 26, color: A2Z.lineOf(context)),
-                          Column(
-                            children: [
-                              Text('الوقت التقديري للوصول', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
-                              SizedBox(height: 2),
-                              Text('11 دقيقة ⏱️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primary, fontFamily: 'A2Z')),
-                            ],
-                          ),
-                          Container(width: 1, height: 26, color: A2Z.lineOf(context)),
-                          Column(
-                            children: [
-                              Text('السرعة المقدرة', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
-                              SizedBox(height: 2),
-                              Text('35 كم/س 🛵', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'A2Z')),
-                            ],
+                          const Text('🏪', style: TextStyle(fontSize: 14)),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('من: ${store?.name ?? "…"}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Text('📍', style: TextStyle(fontSize: 14)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text('إلى: ${o.address}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context)), maxLines: 2, overflow: TextOverflow.ellipsis),
                           ),
                         ],
                       ),
+                      const Divider(height: 16),
+                      Row(
+                        children: [
+                          const Text('أتعاب المهمة', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          const Spacer(),
+                          Text(Money.fmt(o.deliveryFee, withSymbol: true), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.okOf(context), fontFamily: 'A2Z')),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text('المسار المباشر يتوفر عند تفعيل تحديد الموقع', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                     ],
                   ),
                 ),
@@ -366,7 +408,7 @@ class _TaskCard extends StatelessWidget {
                           side: const BorderSide(color: Color(0xFF25D366)),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
-                        onPressed: () => toast(context, 'جارٍ فتح محادثة واتساب مع العميل (${customer?.phone ?? ""})… 💬'),
+                        onPressed: () => launchWhatsApp(context, customer?.phone, message: 'مرحباً ${customer?.name ?? ""}، معك كابتن توصيل A2Z بخصوص الطلب ${o.code} 🛵'),
                         icon: const Icon(Icons.chat_bubble_outline, size: 16),
                         label: const Text('واتساب العميل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                       ),
@@ -394,7 +436,7 @@ class _TaskCard extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.okOf(context))),
                 const Spacer(),
                 Text(
-                  o.paymentMethod == 'CASH' ? 'حصّل: ${Money.fmt(o.total + o.deliveryFee, withSymbol: true)}' : 'المبلغ محجوز بالأمانة',
+                  !o.isPrepaid ? 'حصّل: ${Money.fmt(o.grandTotal, withSymbol: true)}' : 'المبلغ محجوز بالأمانة',
                   style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
                 ),
               ]),
@@ -442,10 +484,12 @@ class _TaskCard extends StatelessWidget {
     if (stage == 'DELIVERED') activeStep = 5;
 
     final steps = ['متجه للمتجر', 'بالمتجر', 'استلمت', 'في الطريق', 'وصلت للعميل'];
+    // ألوان سمة (كانت خلفة بيضاء 4% غير مرئية في الوضع الفاتح ونقاط رمادية ثابتة)
+    final cs = Theme.of(context).colorScheme;
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: List.generate(steps.length, (i) {
@@ -458,7 +502,7 @@ class _TaskCard extends StatelessWidget {
                   width: 22,
                   height: 22,
                   decoration: BoxDecoration(
-                    color: isDone ? A2Z.okOf(context) : (isCurrent ? A2Z.primary : Colors.grey.shade700),
+                    color: isDone ? A2Z.okOf(context) : (isCurrent ? cs.primary : cs.onSurfaceVariant),
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
@@ -468,15 +512,19 @@ class _TaskCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  steps[i],
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w500,
-                    color: isCurrent ? A2Z.primary : (isDone ? A2Z.okOf(context) : Colors.grey),
+                // FittedBox يمنع تجاوز النص في الشاشات الضيقة
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    steps[i],
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w500,
+                      color: isCurrent ? cs.primary : (isDone ? A2Z.okOf(context) : cs.onSurfaceVariant),
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
                   ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
                 ),
               ],
             ),
@@ -567,7 +615,7 @@ class _TaskCard extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
-              if (o.paymentMethod == 'CASH')
+              if (!o.isPrepaid)
                 Container(
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 14),
@@ -576,7 +624,7 @@ class _TaskCard extends StatelessWidget {
                     Icon(Icons.payments, color: A2Z.warnOf(context)),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text('تأكد من استلام ${Money.fmt(o.total + o.deliveryFee, withSymbol: true)} نقداً أولاً!',
+                      child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true)} نقداً أولاً!',
                           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.warnOf(context))),
                     ),
                   ]),
@@ -702,6 +750,96 @@ class _RiderProfile extends StatefulWidget {
 class _RiderProfileState extends State<_RiderProfile> {
   bool _isOnline = true;
   String _vehicleType = 'دراجة نارية (Motorcycle)';
+  String _plate = '';
+  String _range = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLocalSettings();
+  }
+
+  /// استرجاع الإعدادات المحفوظة (الاتصال / المركبة / اللوحة / النطاق) — كانت حالة محلية تُفقد عند الإغلاق
+  Future<void> _loadLocalSettings() async {
+    final app = context.read<AppState>();
+    final id = app.me?.id;
+    if (id == null) return;
+    final repo = app.repo;
+    final results = await Future.wait([
+      repo.setting('rider_online_$id'),
+      repo.setting('rider_vehicle_$id'),
+      repo.setting('rider_plate_$id'),
+      repo.setting('rider_range_$id'),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      final online = results[0];
+      final vehicle = results[1];
+      final plate = results[2];
+      final range = results[3];
+      if (online != null) _isOnline = online == '1';
+      if (vehicle != null && vehicle.isNotEmpty) _vehicleType = vehicle;
+      if (plate != null) _plate = plate;
+      if (range != null) _range = range;
+    });
+  }
+
+  Future<void> _saveLocalSetting(String key, String value) async {
+    final app = context.read<AppState>();
+    final id = app.me?.id;
+    if (id == null) return;
+    try {
+      await app.repo.saveSetting('rider_${key}_$id', value);
+    } catch (_) {
+      // حفظ محلي بأفضل جهد — لا نعطّل الواجهة
+    }
+  }
+
+  void _setOnline(bool v) {
+    setState(() => _isOnline = v);
+    _saveLocalSetting('online', v ? '1' : '0');
+  }
+
+  void _setVehicle(String v) {
+    setState(() => _vehicleType = v);
+    _saveLocalSetting('vehicle', v);
+  }
+
+  /// تحرير رقم اللوحة ونطاق التوصيل (كانا نصين ثابتين «7421 - صنعاء» / «أمانة العاصمة — 15 كم»)
+  void _editVehicleDetails() {
+    final plateCtrl = TextEditingController(text: _plate);
+    final rangeCtrl = TextEditingController(text: _range);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('بيانات المركبة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: plateCtrl, autofocus: true, decoration: const InputDecoration(labelText: 'رقم اللوحة (مثال: 7421 - صنعاء)', prefixIcon: Icon(Icons.pin_outlined))),
+            const SizedBox(height: 10),
+            TextField(controller: rangeCtrl, decoration: const InputDecoration(labelText: 'نطاق التوصيل (مثال: أمانة العاصمة — 15 كم)', prefixIcon: Icon(Icons.map_outlined))),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                _plate = plateCtrl.text.trim();
+                _range = rangeCtrl.text.trim();
+              });
+              _saveLocalSetting('plate', _plate);
+              _saveLocalSetting('range', _range);
+              toast(context, 'تم حفظ بيانات المركبة');
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -718,6 +856,7 @@ class _RiderProfileState extends State<_RiderProfile> {
               label: Text('${app.unread}'),
               child: const Icon(Icons.notifications_none),
             ),
+            tooltip: 'الإشعارات',
             onPressed: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
               app.bump();
@@ -768,7 +907,7 @@ class _RiderProfileState extends State<_RiderProfile> {
                       const Text('حالة الاستعداد لاستقبال طلبات التوصيل:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                       Switch(
                         value: _isOnline,
-                        onChanged: (v) => setState(() => _isOnline = v),
+                        onChanged: _setOnline,
                       ),
                     ],
                   ),
@@ -779,7 +918,7 @@ class _RiderProfileState extends State<_RiderProfile> {
           const SizedBox(height: 14),
 
           // بيانات المركبة والتسليم (Fleet Vehicle Selection)
-          const SectionHead(icon: '🛵', title: 'بيانات أسطول التوصيل', sub: 'اختر مركبتك الحالية لنظام التوجيه'),
+          const SectionHead(icon: '🛵', title: 'بيانات أسطول التوصيل', sub: 'اختر مركبتك الحالية لنظام التوجيه — تُحفظ محلياً'),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -796,32 +935,43 @@ class _RiderProfileState extends State<_RiderProfile> {
                         avatar: const Text('🛵'),
                         label: const Text('دراجة نارية'),
                         selected: _vehicleType.contains('دراجة نارية'),
-                        onSelected: (s) => setState(() => _vehicleType = 'دراجة نارية (Motorcycle)'),
+                        onSelected: (s) => _setVehicle('دراجة نارية (Motorcycle)'),
                       ),
                       ChoiceChip(
                         avatar: const Text('🚗'),
                         label: const Text('سيارة (عائلي/كبير)'),
                         selected: _vehicleType.contains('سيارة'),
-                        onSelected: (s) => setState(() => _vehicleType = 'سيارة (Car)'),
+                        onSelected: (s) => _setVehicle('سيارة (Car)'),
                       ),
                       ChoiceChip(
                         avatar: const Text('🚲'),
                         label: const Text('دراجة هوائية'),
                         selected: _vehicleType.contains('دراجة هوائية'),
-                        onSelected: (s) => setState(() => _vehicleType = 'دراجة هوائية (Bicycle)'),
+                        onSelected: (s) => _setVehicle('دراجة هوائية (Bicycle)'),
                       ),
                       ChoiceChip(
                         avatar: const Text('⚡'),
                         label: const Text('سكوتر كهربائي'),
                         selected: _vehicleType.contains('سكوتر'),
-                        onSelected: (s) => setState(() => _vehicleType = 'سكوتر كهربائي (E-Scooter)'),
+                        onSelected: (s) => _setVehicle('سكوتر كهربائي (E-Scooter)'),
                       ),
                     ],
                   ),
                   const Divider(height: 20),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('اللوحة ونطاق التوصيل:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5))),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: A2Z.primary),
+                        onPressed: _editVehicleDetails,
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text('تعديل'),
+                      ),
+                    ],
+                  ),
                   KV('المركبة الحالية', _vehicleType),
-                  const KV('رقم اللوحة', '7421 - صنعاء'),
-                  const KV('نطاق التوصيل', 'أمانة العاصمة — محيط 15 كم'),
+                  KV('رقم اللوحة', _plate.isEmpty ? 'غير محدد — اضغط تعديل' : _plate),
+                  KV('نطاق التوصيل', _range.isEmpty ? 'غير محدد — اضغط تعديل' : _range),
                   const KV('نظام التحقق', 'رمز سري PIN رباعي عند التسليم'),
                   const KV('أتعاب التوصيل', 'تُصرف فورياً إلى المحفظة عند كل تسليم'),
                 ],

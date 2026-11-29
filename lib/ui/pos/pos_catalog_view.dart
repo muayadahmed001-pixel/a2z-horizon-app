@@ -3,6 +3,7 @@
 // مطابقة تامة 100% مع Next.js: pos-catalog.tsx & pos-portal.tsx
 // ============================================================
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -92,15 +93,17 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  // خلفية سمة (كانت بيضاء ثابتة → الحقل غير مرئي في الوضع الداكن)
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFD1E4FF)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                   boxShadow: const [
                     BoxShadow(color: Color(0x080A1F44), blurRadius: 8, offset: Offset(0, 2)),
                   ],
                 ),
                 child: TextField(
                   controller: _searchCtrl,
+                  style: TextStyle(color: A2Z.inkOf(context), fontSize: 13),
                   decoration: InputDecoration(
                     hintText: 'ابحث بالاسم أو الباركود أو الفئة...',
                     hintStyle: TextStyle(fontSize: 12.5, color: A2Z.ink3Of(context)),
@@ -108,6 +111,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.close, size: 16),
+                            tooltip: 'مسح البحث',
                             onPressed: () => _searchCtrl.clear(),
                           )
                         : null,
@@ -196,9 +200,9 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
           Container(
             padding: const EdgeInsets.all(28),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: A2Z.surfaceOf(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: A2Z.lineOf(context)),
             ),
             child: Column(
               children: [
@@ -225,6 +229,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
             ),
             itemCount: filtered.length,
             itemBuilder: (context, index) {
+              final cs = Theme.of(context).colorScheme;
               final p = filtered[index];
               final inCart = widget.cartQty[p.id] ?? 0;
               final isOutOfStock = p.stock <= 0;
@@ -235,10 +240,10 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                 onTap: isOutOfStock ? null : () => widget.onAddToCart(p),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: inCart > 0 ? const Color(0xFFF0F7FF) : Colors.white,
+                    color: inCart > 0 ? cs.primary.withValues(alpha: 0.08) : A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: inCart > 0 ? const Color(0xFF1976D2) : const Color(0xFFE2E8F0),
+                      color: inCart > 0 ? cs.primary : A2Z.lineOf(context),
                       width: inCart > 0 ? 1.8 : 1,
                     ),
                     boxShadow: [
@@ -282,7 +287,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                               style: TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13,
-                                color: isOutOfStock ? A2Z.ink3Of(context) : const Color(0xFF0A1F44),
+                                color: isOutOfStock ? A2Z.ink3Of(context) : A2Z.inkOf(context),
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -431,11 +436,12 @@ class _PosCartPanelState extends State<PosCartPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFD1E4FF)),
+        border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
         boxShadow: const [
           BoxShadow(color: Color(0x0D0A1F44), blurRadius: 14, offset: Offset(0, 4)),
         ],
@@ -443,13 +449,13 @@ class _PosCartPanelState extends State<PosCartPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // رأس السلة
+          // رأس السلة (خلفية سمة بدل لون فاتح ثابت)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF7FAFD),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              border: Border(bottom: BorderSide(color: A2Z.lineOf(context))),
             ),
             child: Row(
               children: [
@@ -555,6 +561,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                         children: [
                           IconButton(
                             icon: const Icon(Icons.remove_circle_outline, size: 20, color: Color(0xFF64748B)),
+                            tooltip: 'إنقاص الكمية',
                             visualDensity: VisualDensity.compact,
                             onPressed: () => widget.onDecrement(line.product.id),
                           ),
@@ -564,6 +571,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.add_circle, size: 20, color: Color(0xFF1976D2)),
+                            tooltip: 'زيادة الكمية',
                             visualDensity: VisualDensity.compact,
                             onPressed: line.qty >= line.product.stock ? null : () => widget.onIncrement(line.product.id),
                           ),
@@ -583,6 +591,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                       // زر الإزالة
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFF94A3B8)),
+                        tooltip: 'إزالة الصنف من السلة',
                         visualDensity: VisualDensity.compact,
                         onPressed: () => widget.onRemove(line.product.id),
                       ),
@@ -592,14 +601,14 @@ class _PosCartPanelState extends State<PosCartPanel> {
               },
             ),
 
-          // ملخص الحساب والإجمالي
+          // ملخص الحساب والإجمالي (خلفية سمة)
           if (widget.cart.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF7FAFD),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
-                border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+                border: Border(top: BorderSide(color: A2Z.lineOf(context))),
               ),
               child: Column(
                 children: [
@@ -688,6 +697,20 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
     Navigator.of(context).pop();
   }
 
+  /// مطابقة النص المُدخل (باركود / SKU / اسم / رقم) مع أصناف المتجر
+  void _scan() {
+    final text = _manualBarcodeCtrl.text.trim();
+    if (text.isEmpty) return;
+    final match = widget.availableProducts
+        .where((p) => (p.barcode.isNotEmpty && p.barcode.contains(text)) || p.name.contains(text) || '${p.id}' == text)
+        .firstOrNull;
+    if (match != null) {
+      _triggerScan(match);
+    } else {
+      toast(context, 'لم يتم العثور على صنف يطابق هذا الباركود', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -727,11 +750,11 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'ماسح الباركود الضوئي',
+                        'ماسح الباركود',
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
                       ),
                       Text(
-                        'وجّه الكاميرا أو مسدس الباركود نحو الصنف',
+                        'مسدس الباركود يكتب في الحقل أدناه — أو أدخل الرمز يدوياً (الكاميرا غير مفعّلة بعد)',
                         style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                       ),
                     ],
@@ -739,6 +762,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                 ),
                 IconButton(
                   icon: const Icon(Icons.close, color: Colors.white70),
+                  tooltip: 'إغلاق',
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -795,7 +819,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                     left: 0,
                     right: 0,
                     child: Text(
-                      'جارٍ القراءة التلقائية للباركود (Beep)...',
+                      'امسح بمسدس الباركود أو أدخل الرمز يدوياً بالأسفل',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w700),
                     ),
@@ -814,6 +838,8 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: TextField(
                 controller: _manualBarcodeCtrl,
+                autofocus: true,
+                onSubmitted: (_) => _scan(),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'أدخل الباركود أو SKU يدوياً...',
@@ -821,48 +847,39 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                   border: InputBorder.none,
                   suffixIcon: IconButton(
                     icon: const Icon(Icons.arrow_forward, color: Color(0xFF60A5FA), size: 18),
-                    onPressed: () {
-                      final text = _manualBarcodeCtrl.text.trim();
-                      if (text.isEmpty) return;
-                      final match = widget.availableProducts.where((p) =>
-                          (p.barcode.isNotEmpty && p.barcode.contains(text)) ||
-                          p.name.contains(text) ||
-                          '${p.id}' == text).firstOrNull;
-                      if (match != null) {
-                        _triggerScan(match);
-                      } else {
-                        toast(context, 'لم يتم العثور على صنف يطابق هذا الباركود', error: true);
-                      }
-                    },
+                    tooltip: 'بحث عن الصنف',
+                    onPressed: _scan,
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 12),
 
-            // محاكاة سريعة لأصناف المتجر
-            const Text(
-              'أصناف المتجر للمحاكاة الفورية:',
-              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: widget.availableProducts.take(6).map((p) {
-                return ActionChip(
-                  avatar: const Icon(Icons.qr_code, size: 14, color: Color(0xFF60A5FA)),
-                  label: Text('${p.name} (${Money.fmt(p.price)} ر.ي)'),
-                  backgroundColor: const Color(0xFF1E293B),
-                  labelStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: Color(0xFF334155)),
-                  ),
-                  onPressed: () => _triggerScan(p),
-                );
-              }).toList(),
-            ),
+            // محاكاة سريعة لأصناف المتجر — وضع التطوير فقط
+            if (kDebugMode) ...[
+              const Text(
+                'أصناف المتجر للمحاكاة الفورية (وضع التطوير فقط):',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: widget.availableProducts.take(6).map((p) {
+                  return ActionChip(
+                    avatar: const Icon(Icons.qr_code, size: 14, color: Color(0xFF60A5FA)),
+                    label: Text('${p.name} (${Money.fmt(p.price)} ر.ي)'),
+                    backgroundColor: const Color(0xFF1E293B),
+                    labelStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: const BorderSide(color: Color(0xFF334155)),
+                    ),
+                    onPressed: () => _triggerScan(p),
+                  );
+                }).toList(),
+              ),
+            ],
           ],
         ),
       ),

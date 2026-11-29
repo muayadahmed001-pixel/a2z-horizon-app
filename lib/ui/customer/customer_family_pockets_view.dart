@@ -7,8 +7,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+/// رسالة خطأ ودية: يعرض نص الاستثناء فقط إذا كان رسالة نظام عربية، وإلا رسالة عامة
+String _friendlyError(Object e, {String fallback = 'تعذر إتمام العملية — حاول مرة أخرى'}) {
+  final msg = e.toString().replaceFirst('Exception: ', '').trim();
+  final isSystemMessage = RegExp(r'[\u0600-\u06FF]').hasMatch(msg) && msg.length <= 160;
+  return isSystemMessage ? msg : fallback;
+}
 
 class CustomerFamilyPocketsView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -21,6 +30,7 @@ class CustomerFamilyPocketsView extends StatefulWidget {
 
 class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
   bool _isLoading = true;
+  bool _loadError = false;
   bool _showCreateGroup = false;
   final TextEditingController _groupNameCtrl = TextEditingController();
   int? _activeAddMemberGroupId;
@@ -50,7 +60,10 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
   }
 
   Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _loadError = false;
+    });
     final app = context.read<AppState>();
     final me = app.me;
     if (me == null) return;
@@ -73,7 +86,14 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+      // خطأ مرئي للمستخدم بدل قائمة فارغة صامتة
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _loadError = true;
+        });
+        toast(context, 'تعذر تحميل البيانات', error: true);
+      }
     }
   }
 
@@ -100,7 +120,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر الإنشاء: ${e.toString()}'), backgroundColor: Colors.red.shade800),
+          SnackBar(content: Text(_friendlyError(e, fallback: 'تعذر إنشاء المجموعة — حاول مرة أخرى')), backgroundColor: Colors.red.shade800),
         );
       }
     }
@@ -129,7 +149,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر إضافة العضو: ${e.toString()}'), backgroundColor: Colors.red.shade800),
+          SnackBar(content: Text(_friendlyError(e, fallback: 'تعذر إضافة العضو — تحقق من الرقم وحاول مرة أخرى')), backgroundColor: Colors.red.shade800),
         );
       }
     }
@@ -184,6 +204,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
           elevation: 0.5,
           leading: widget.onBack != null
               ? IconButton(
+                  tooltip: 'رجوع',
                   icon: const Icon(Icons.arrow_back_ios_new, size: 20),
                   onPressed: widget.onBack,
                 )
@@ -223,7 +244,12 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                     const SizedBox(height: 16),
 
                     // قائمة المجموعات العائلية
-                    if (_groups.isEmpty)
+                    if (_loadError)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: _loadData),
+                      )
+                    else if (_groups.isEmpty)
                       _buildEmptyState()
                     else
                       ..._groups.map((g) => _buildGroupCard(g)),
@@ -287,9 +313,9 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.blue.shade200),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(color: Colors.blue.shade900.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
         ],
@@ -297,11 +323,11 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.stars_rounded, color: Color(0xFF0D47A1), size: 20),
-              SizedBox(width: 8),
-              Text('إنشاء مجموعة عائلية جديدة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0A1F44))),
+              const Icon(Icons.stars_rounded, color: Color(0xFF0D47A1), size: 20),
+              const SizedBox(width: 8),
+              Text('إنشاء مجموعة عائلية جديدة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: A2Z.inkOf(context))),
             ],
           ),
           const SizedBox(height: 12),
@@ -342,9 +368,9 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 3)),
         ],
@@ -369,7 +395,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(g.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44))),
+                    Text(g.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -570,9 +596,9 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: A2Z.softBgOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -603,7 +629,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0A1F44))),
+                    Text(m.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: A2Z.inkOf(context))),
                     const SizedBox(height: 2),
                     Text(
                       '${m.country} • ${m.phone}',
@@ -751,16 +777,16 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                       child: const Icon(Icons.check_circle_rounded, color: Color(0xFF0F9D58), size: 40),
                     ),
                     const SizedBox(height: 14),
-                    const Text('وصلت التغذية العائلية بنجاح 🎉', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: Color(0xFF0A1F44))),
+                    Text('وصلت التغذية العائلية بنجاح 🎉', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: A2Z.inkOf(ctx))),
                     const SizedBox(height: 6),
                     Text('رقم القيد الرسمي: $receiptCode', style: const TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'A2Z')),
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: A2Z.softBgOf(ctx),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade200),
+                        border: Border.all(color: A2Z.lineOf(ctx)),
                       ),
                       child: Column(
                         children: [
@@ -813,7 +839,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                         Expanded(
                           child: Text('تغذية محفظة ${member.name}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         ),
-                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                        IconButton(tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
                       ],
                     ),
                     const Divider(),
@@ -987,7 +1013,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('استرداد رصيد من ${member.name}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                  IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
                 ],
               ),
               const SizedBox(height: 8),
@@ -1056,7 +1082,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0A1F44))),
+        Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: A2Z.inkOf(context))),
       ],
     );
   }
@@ -1065,9 +1091,9 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         children: [
