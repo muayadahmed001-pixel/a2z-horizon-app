@@ -161,6 +161,8 @@ class AdminOverviewView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Container(
+                      // شارة الحالة مضغوطة كي لا تخنق عنوان «نبض المنصة» على الشاشات الضيقة
+                      constraints: const BoxConstraints(maxWidth: 118),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                         color: data.systemHalted
@@ -186,9 +188,7 @@ class AdminOverviewView extends StatelessWidget {
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              data.systemHalted
-                                  ? 'النظام متوقف'
-                                  : 'النظام يعمل — قاطع الدائرة سليم',
+                              data.systemHalted ? 'النظام متوقف' : 'النظام يعمل ✓',
                               maxLines: 2,
                               softWrap: true,
                               textAlign: TextAlign.end,
@@ -210,7 +210,7 @@ class AdminOverviewView extends StatelessWidget {
           const SizedBox(height: 8),
           // وصف القاعدة الذهبية — بعرض كامل الآن (كان يتلف عمودياً)
           const Text(
-            'مجمَّع مباشرة من الدفتر بقيد مزدوج حقيقي — قاعدة ذهبية صارمة 1:1 بلا توليد نقود.',
+            'مؤشرات مجمّعة من الدفتر المحاسبي بقيد مزدوج — القاعدة الذهبية: كل ريال في المحفظة مقابل ريال حقيقي 1:1.',
             style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
           ),
           if (data.lastEntry != null) ...[
@@ -291,7 +291,7 @@ class AdminOverviewView extends StatelessWidget {
           icon: Icons.storefront_outlined,
           label: 'المتاجر',
           value: '${data.storesTotal}',
-          sub: 'الفعّالة: ${data.storesActive} • سوق بتغطية كاملة',
+          sub: 'الفعّالة: ${data.storesActive} من أصل ${data.storesTotal}',
           color: const Color(0xFF7C3AED),
           // المتاجر تُنشأ من طلبات الانضمام التجاري المعتمدة — قسم «الانضمام التجاري»
           // داخل تبويب «المزيد» (لا يوجد تبويب متاجر مستقل)

@@ -195,7 +195,7 @@ class _TeamGateBox extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_left_rounded, color: cs.primary, size: 22),
+              Icon(Icons.chevron_right_rounded, color: cs.primary, size: 22),
             ],
           ),
         ),

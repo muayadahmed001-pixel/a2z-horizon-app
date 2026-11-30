@@ -2,7 +2,7 @@
 // A2Z HORIZON — إدارة وكلاء التغذية — حوكمة v16
 // الإدارة هي المصدر الوحيد للجليبة: تمويل + خصم إداري (مرآة التمويل)
 // + ضوابط لكل وكيل (سقوف وصلاحيات مفروضة في محرك الخادم)
-// + سجل كامل بأرقام القيود + أمانة الوكلاء 2106 + إشعارات فورية للوكيل
+// + سجل كامل بأرقام القيود + أمانة الوكلاء + إشعارات فورية للوكيل
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +11,48 @@ import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
+
+/// حالة طلب الوكيل بالعربية — الرمز الخام (PENDING/APPROVED…) لا يظهر للمدير
+const Map<String, String> _requestStatusLabels = {
+  'PENDING': 'معلق',
+  'APPROVED': 'منفذ',
+  'REJECTED': 'مرفوض',
+  'CANCELLED': 'ألغاه المستخدم',
+};
+
+/// تسمية عربية لعمليات قيود جليبة الوكيل عندما لا يرسل الخادم operationLabel
+const Map<String, String> _agentOpLabels = {
+  'AGENT_FUND_USER': 'تغذية عميل',
+  'AGENT_REFUND_USER': 'استرداد نقدي لعميل',
+  'AGENT_SETTLE_IN': 'تسليم سيولة للإدارة',
+  'AGENT_SETTLE_OUT': 'صرف سيولة من الإدارة',
+  'AGENT_TOPUP': 'تمويل جليبة من الإدارة',
+  'AGENT_DEDUCT': 'خصم إداري من الإدارة',
+  'AGENT_ADMIN_FUND': 'تمويل جليبة من الإدارة',
+  'AGENT_ADMIN_DEDUCT': 'خصم إداري من الإدارة',
+};
+
+String _opLabel(Map<String, dynamic> e) {
+  final t = (e['operationType'] ?? '').toString();
+  final l = (e['operationLabel'] ?? '').toString();
+  if (l.isNotEmpty) return l;
+  return _agentOpLabels[t] ?? 'عملية على الجليبة';
+}
+
+/// قراءة رقم آمنة من حقول الخادم (int/double/String)
+int _asInt(dynamic v, [int fallback = 0]) {
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  return int.tryParse('${v ?? ''}') ?? double.tryParse('${v ?? ''}')?.toInt() ?? fallback;
+}
+
+/// رسالة ودّية: أكواد الخادم الخامة (AGENT_* / INSUFFICIENT_*) لا تظهر للمدير
+String _friendly(String? raw, String fallback) {
+  final m = (raw ?? '').trim();
+  if (m.isEmpty) return fallback;
+  if (m.contains('_') && RegExp(r'^[A-Z0-9_:\- ]+$').hasMatch(m)) return fallback;
+  return m;
+}
 
 class AdminAgentsView extends StatefulWidget {
   const AdminAgentsView({super.key});
@@ -36,7 +78,8 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      // theme-aware: كانت خلفية بيضاء صلبة تُختفي نصوصها في الوضع الليلي
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => Padding(
@@ -44,7 +87,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           child: Container(
             padding: const EdgeInsets.all(20),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('إنشاء وكيل تغذية جديد', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
+              Text('إنشاء وكيل تغذية جديد', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(ctx)), textAlign: TextAlign.center),
               const SizedBox(height: 4),
               Text('حساب جديد أو ترقية مستخدم قائم — تُنشأ محفظة وكيل بثلاثة جيوب', style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
               const SizedBox(height: 14),
@@ -107,7 +150,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
       promoteExisting: promote,
     );
     if (!mounted) return;
-    toast(context, r.message, error: !r.ok);
+    toast(context, _friendly(r.message, r.ok ? 'أُنشئ حساب الوكيل ومحفظته' : 'تعذر إنشاء الوكيل'), error: !r.ok);
     if (r.ok) _reload();
   }
 
@@ -127,7 +170,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => A2ZSheetBody(
           title: 'تمويل جليبة الوكيل',
-          subtitle: 'نفّذ بعد استلامك مبلغ الوكيل نقدياً أو تحويله بنكياً — قيد مزدوج: بنك الأمانة / أمانة الوكلاء 2106',
+          subtitle: 'نفّذ بعد استلامك مبلغ الوكيل نقدياً أو تحويله بنكياً — قيد مزدوج: بنك الأمانة / أمانة الوكلاء',
           titleIcon: Icons.add_card_rounded,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -193,15 +236,24 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
     );
 
     if (go != true || !mounted) return;
+    // تمويل جليبة = حركة مالية فعلية من بنك الأمانة — تأكيد صريح بالمبلغ قبل التنفيذ
+    final amt = amountCtrl.text.trim().replaceAll(',', '');
+    final okGo = await confirmMoney(
+      context,
+      title: 'تأكيد تمويل جليبة ${agent['fullName']}',
+      amountLine: 'سيُضاف ${ServerAmt.fmt(amt)} $currency إلى جليبة ${agent['fullName']} ويُخصم من بنك الأمانة — تأكد من استلام المبلغ فعلياً',
+      confirmLabel: 'تمويل وتنفيذ',
+    );
+    if (!okGo || !mounted) return;
     final app = context.read<AppState>();
     final r = await app.adminFundAgent(
       agentWalletId: '${agent['walletId']}',
       currency: currency,
-      amount: amountCtrl.text.trim().replaceAll(',', ''),
+      amount: amt,
       note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
     );
     if (!mounted) return;
-    toast(context, r.message, error: !r.ok);
+    toast(context, _friendly(r.message, r.ok ? 'تم تمويل الجليبة' : 'تعذر تنفيذ التمويل'), error: !r.ok);
     if (r.ok) _reload();
   }
 
@@ -317,14 +369,16 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
       note: reasonCtrl.text.trim(),
     );
     if (!mounted) return;
-    toast(context, r.message, error: !r.ok);
+    toast(context, _friendly(r.message, r.ok ? 'نُفذ الخصم الإداري' : 'تعذر تنفيذ الخصم'), error: !r.ok);
     if (r.ok) _reload();
   }
 
   // ==================== ضوابط الوكيل (سقوف وصلاحيات — v16) ====================
   Future<void> _controlsAgent(Map<String, dynamic> agent) async {
     final app = context.read<AppState>();
+    // الدالة تُرجع null عند فشل الجلب (لا استثناء) — نفتح الورقة بقيم فارغة (بلا حد)
     final saved = await app.adminFetchAgentControls('${agent['id']}');
+    if (!mounted) return;
 
     final floatCapCtrl = TextEditingController(text: saved?['floatCap'] == null ? '' : '${saved!['floatCap']}');
     final maxFeedCtrl = TextEditingController(text: saved?['maxFeedPerTx'] == null ? '' : '${saved!['maxFeedPerTx']}');
@@ -435,7 +489,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                       canRequestSettle: canSettle,
                     );
                     if (!mounted) return;
-                    toast(context, r.message, error: !r.ok);
+                    toast(context, _friendly(r.message, r.ok ? 'حُفظت ضوابط الوكيل وفُرضت على الخادم' : 'تعذر حفظ الضوابط'), error: !r.ok);
                     if (r.ok) _reload();
                   },
                   style: FilledButton.styleFrom(
@@ -486,26 +540,26 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
     if (!okGo || !mounted) return;
     final r = await app.adminResolveAgentSettlement('${s['id']}', approve);
     if (!mounted) return;
-    toast(context, r.message, error: !r.ok);
+    toast(context, _friendly(r.message, r.ok ? (approve ? 'اعتُمدت التسوية ونُفذت' : 'رُفض طلب التسوية') : 'تعذر معالجة التسوية'), error: !r.ok);
     if (r.ok) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return RefreshIndicator(
       onRefresh: () async => _reload(),
       child: ListView(
-        padding: const EdgeInsets.all(14),
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
+        // صفحة مستقلة الآن (تُفتح من الإعدادات) — تمرير طبيعي بدل shrinkWrap داخل قائمة أخرى
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
         children: [
-          // ===== أمانة الوكلاء 2106 — رأس الحوكمة =====
+          // ===== أمانة الوكلاء — رأس الحوكمة =====
           FutureBuilder<Map<String, dynamic>>(
             future: app.adminFetchAgentsFull(),
             builder: (ctx, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-                return const LoadingView();
+                return const LoadingView(label: 'جارٍ جلب أمانة الوكلاء…');
               }
               if (snap.hasError) {
                 return ErrorRetryCard(label: 'تعذر تحميل بيانات الوكلاء', onRetry: () => context.read<AppState>().bump());
@@ -533,7 +587,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('أمانة الوكلاء (2106)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                          Text('أمانة الوكلاء', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                           Text('إجمالي الجلبيات المحتجزة كأمانة — تغطيتها في بنك الأمانة مضمونة بالقيود المزدوجة', style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, color: A2Z.ink3Of(context), height: 1.3)),
                         ],
                       ),
@@ -586,7 +640,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
             future: app.adminFetchAgentsFull(),
             builder: (ctx, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-                return const LoadingView();
+                return const LoadingView(label: 'جارٍ تحميل بيانات الوكلاء…');
               }
               if (snap.hasError) {
                 return ErrorRetryCard(label: 'تعذر تحميل بيانات الوكلاء', onRetry: () => context.read<AppState>().bump());
@@ -618,7 +672,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
             future: app.adminFetchAgentRequests(),
             builder: (ctx, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-                return const LoadingView();
+                return const LoadingView(label: 'جارٍ تحميل بيانات الوكلاء…');
               }
               if (snap.hasError) {
                 return ErrorRetryCard(label: 'تعذر تحميل بيانات الوكلاء', onRetry: () => context.read<AppState>().bump());
@@ -645,14 +699,14 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: isIn ? const Color(0xFFA7F3D0) : const Color(0xFFFED7AA)),
+                      border: Border.all(color: (isIn ? A2Z.okOf(context) : A2Z.warnOf(context)).withValues(alpha: 0.45)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(isIn ? Icons.upload_rounded : Icons.download_rounded, color: isIn ? const Color(0xFF059669) : const Color(0xFFB45309), size: 19),
+                            Icon(isIn ? Icons.upload_rounded : Icons.download_rounded, color: isIn ? A2Z.okOf(context) : A2Z.warnOf(context), size: 19),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -662,7 +716,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                             ),
                             Text(
                               '${ServerAmt.fmt('${s['amount']}')} ${s['currency']}',
-                              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: isIn ? const Color(0xFF059669) : const Color(0xFFB45309)),
+                              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: isIn ? A2Z.okOf(context) : A2Z.warnOf(context)),
                             ),
                           ],
                         ),
@@ -678,8 +732,10 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                               child: OutlinedButton.icon(
                                 onPressed: () => _resolveSettlement(s, false),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFFB91C1C),
-                                  side: const BorderSide(color: Color(0xFFFCA5A5)),
+                                  foregroundColor: isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
+                                  side: BorderSide(color: (isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C)).withValues(alpha: 0.5)),
+                                  // هدف لمس ≥ 44dp
+                                  minimumSize: const Size(44, 44),
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                                 ),
@@ -693,6 +749,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                                 onPressed: () => _resolveSettlement(s, true),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: const Color(0xFF047857),
+                                  minimumSize: const Size(44, 44),
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                                 ),
@@ -719,7 +776,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
             future: app.adminFetchAgentRequests(),
             builder: (ctx, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-                return const LoadingView();
+                return const LoadingView(label: 'جارٍ تحميل بيانات الوكلاء…');
               }
               if (snap.hasError) {
                 return ErrorRetryCard(label: 'تعذر تحميل بيانات الوكلاء', onRetry: () => context.read<AppState>().bump());
@@ -765,7 +822,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
-                                '${r['requestNumber']} • ${isFund ? 'تغذية' : 'استرداد'} • $status',
+                                '${r['requestNumber']} • ${isFund ? 'تغذية' : 'استرداد'} • ${_requestStatusLabels[status] ?? status}',
                                 style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context)),
                               ),
                             ],
@@ -809,8 +866,8 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
               Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(11)),
-                child: const Icon(Icons.local_atm_rounded, color: Color(0xFF059669), size: 20),
+                decoration: BoxDecoration(color: A2Z.okOf(context).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
+                child: Icon(Icons.local_atm_rounded, color: A2Z.okOf(context), size: 20),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -824,11 +881,23 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
               ),
               Switch(
                 value: active,
-                activeThumbColor: const Color(0xFF059669),
+                activeThumbColor: A2Z.okOf(context),
                 onChanged: (v) async {
+                  // إيقاف وكيل = إجراء حوكمة يؤثر على قدرته على الخدمة — تأكيد صريح قبل التنفيذ
+                  if (!v) {
+                    final ok = await A2ZDialogs.confirm(
+                      context,
+                      title: 'إيقاف وكيل ${a['fullName']}؟',
+                      message: 'لن يستطيع الوكيل تنفيذ تغذية أو استرداد أو تسوية حتى تعيد تفعيله. جليبته وأمواله تبقى محفوظة.',
+                      confirmLabel: 'إيقاف الوكيل',
+                      danger: true,
+                      icon: Icons.pause_circle_rounded,
+                    );
+                    if (!ok || !context.mounted) return;
+                  }
                   final app = context.read<AppState>();
                   final r = await app.adminToggleAgent('${a['id']}', v);
-                  if (context.mounted) toast(context, r.message, error: !r.ok);
+                  if (context.mounted) toast(context, _friendly(r.message, r.ok ? (v ? 'فُعّل الوكيل' : 'أُوقف الوكيل') : 'تعذر تحديث حالة الوكيل'), error: !r.ok);
                   if (r.ok) _reload();
                 },
               ),
@@ -852,7 +921,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                             FittedBox(
                               child: Text(
                                 ServerAmt.fmt('${p['cashBalance']}'),
-                                style: const TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                                style: TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.okOf(context)),
                               ),
                             ),
                           ],
@@ -934,6 +1003,8 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
         foregroundColor: color,
         side: BorderSide(color: color.withValues(alpha: 0.45)),
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        // هدف لمس ≥ 44dp (كان ~34dp)
+        minimumSize: const Size(44, 44),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       ),
       icon: Icon(icon, size: 15),
@@ -997,7 +1068,7 @@ class _AgentHistoryPageState extends State<AgentHistoryPage> {
     return Scaffold(
       appBar: A2ZAppBar(title: 'سجل ${widget.agentName}', subtitle: 'كل القيود والتسويات بأرقام القيود المحاسبية'),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingView(label: 'جارٍ جلب سجل الوكيل…')
           : _error != null
               ? Center(
                   child: Column(
@@ -1083,9 +1154,11 @@ class _AgentHistoryPageState extends State<AgentHistoryPage> {
 
   Widget _entryTile(Map<String, dynamic> e) {
     final cs = Theme.of(context).colorScheme;
-    final effect = (e['effect'] ?? 0) as int;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // قراءة آمنة: الخادم قد يرسل effect كـ int أو String — cast الصلب كان يُسقط الصفحة
+    final effect = _asInt(e['effect']);
     final isUp = effect > 0;
-    final color = isUp ? const Color(0xFF059669) : const Color(0xFFB45309);
+    final color = isUp ? A2Z.okOf(context) : (isDark ? const Color(0xFFFBBF24) : A2Z.warnOf(context));
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -1108,7 +1181,7 @@ class _AgentHistoryPageState extends State<AgentHistoryPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${e['operationLabel'] ?? e['operationType']}',
+                  _opLabel(e),
                   style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.inkOf(context)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1131,13 +1204,14 @@ class _AgentHistoryPageState extends State<AgentHistoryPage> {
 
   Widget _settlementTile(Map<String, dynamic> s) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isIn = s['direction'] == 'IN';
     final status = '${s['status']}';
     final (statusLabel, statusColor) = switch (status) {
-      'PENDING' => ('معلقة', const Color(0xFFB45309)),
-      'APPROVED' => ('معتمدة', const Color(0xFF059669)),
-      'REJECTED' => ('مرفوضة', const Color(0xFFB91C1C)),
-      _ => (status, A2Z.inkSoftOf(context)),
+      'PENDING' => ('معلقة', isDark ? const Color(0xFFFBBF24) : A2Z.warnOf(context)),
+      'APPROVED' => ('معتمدة', A2Z.okOf(context)),
+      'REJECTED' => ('مرفوضة', isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context)),
+      _ => ('غير معروفة', cs.onSurfaceVariant),
     };
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1149,7 +1223,7 @@ class _AgentHistoryPageState extends State<AgentHistoryPage> {
       ),
       child: Row(
         children: [
-          Icon(isIn ? Icons.upload_rounded : Icons.download_rounded, color: isIn ? const Color(0xFF059669) : const Color(0xFFB45309), size: 18),
+          Icon(isIn ? Icons.upload_rounded : Icons.download_rounded, color: isIn ? A2Z.okOf(context) : (isDark ? const Color(0xFFFBBF24) : A2Z.warnOf(context)), size: 18),
           const SizedBox(width: 9),
           Expanded(
             child: Column(

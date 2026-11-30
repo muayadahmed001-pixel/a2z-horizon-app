@@ -6,6 +6,7 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
@@ -22,10 +23,59 @@ const List<String> kEditableSettingKeys = [
   'aml_threshold_usd',
 ];
 
+/// تسميات عربية لحقول قواعد الحدود — الرموز الخامة (DAILY / VERIFIED / PER_TX…) لا تظهر للمدير
+const Map<String, String> _kRulePeriodLabels = {
+  'PER_TX': 'لكل عملية',
+  'DAILY': 'يومياً',
+  'WEEKLY': 'أسبوعياً',
+  'MONTHLY': 'شهرياً',
+  'YEARLY': 'سنوياً',
+  'ALL_TIME': 'منذ الإنشاء',
+};
+const Map<String, String> _kRuleKycLabels = {
+  'ANY': 'أي حالة',
+  'NONE': 'غير موثق',
+  'UNVERIFIED': 'غير موثق',
+  'PENDING': 'بانتظار التوثيق',
+  'SUBMITTED': 'توثيق قيد المراجعة',
+  'VERIFIED': 'موثق',
+  'REJECTED': 'توثيق مرفوض',
+};
+const Map<String, String> _kRuleOpLabels = {
+  'WITHDRAW': 'سحب نقدي',
+  'TRANSFER': 'تحويل',
+  'DEPOSIT': 'إيداع',
+  'CURRENCY_EXCHANGE': 'تبديل عملة',
+  'METAL_BUY': 'شراء معدن',
+  'METAL_SELL': 'بيع معدن',
+  'FAMILY_FUND': 'تغذية عائلية',
+  'PURCHASE': 'تسوق',
+  'BILL_PAYMENT': 'دفع فاتورة',
+};
+
+String _periodLabel(dynamic p) {
+  final s = p == null ? '' : '$p';
+  if (s.isEmpty || s == 'null') return '—';
+  return _kRulePeriodLabels[s] ?? s;
+}
+
+String _kycLabel(dynamic k) {
+  final s = k == null ? '' : '$k';
+  if (s.isEmpty || s == 'null') return 'أي حالة';
+  return _kRuleKycLabels[s] ?? s;
+}
+String _ruleOpLabel(Map<String, dynamic> rule) {
+  final l = (rule['operationLabel'] ?? '').toString();
+  if (l.isNotEmpty) return l;
+  return _kRuleOpLabels['${rule['operationType']}'] ?? 'عملية';
+}
+
 class AdminSystemSettingsView extends StatefulWidget {
   final VoidCallback? onBack;
+  /// عرض «الحدود التشغيلية» قبل السياسات — عند القدوم من عنصر «الحدود» في الإعدادات
+  final bool limitsFirst;
 
-  const AdminSystemSettingsView({super.key, this.onBack});
+  const AdminSystemSettingsView({super.key, this.onBack, this.limitsFirst = false});
 
   @override
   State<AdminSystemSettingsView> createState() => _AdminSystemSettingsViewState();
@@ -114,6 +164,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                 autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 textDirection: TextDirection.ltr,
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,4}'))],
                 decoration: InputDecoration(
                   labelText: 'القيمة الجديدة ($suffix)',
                   filled: true,
@@ -150,7 +201,19 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
   }
 
   // ==================== تبديل VPN ====================
+  // سياسة عامة تُلزم كل المستخدمين — تأكيد صريح قبل التبديل (كانت تتبدل بضغطة واحدة)
   Future<void> _toggleVpn(bool val) async {
+    final ok = await A2ZDialogs.confirm(
+      context,
+      title: val ? 'تفعيل اشتراط VPN؟' : 'إلغاء اشتراط VPN؟',
+      message: val
+          ? 'سيُلزم كل مستخدمي التطبيق بالاتصال عبر VPN قبل المتابعة — يسري على كل الأجهزة فوراً.'
+          : 'سيُسمح بالدخول المباشر بلا VPN لكل المستخدمين — يسري على كل الأجهزة فوراً.',
+      confirmLabel: val ? 'تفعيل الاشتراط' : 'إلغاء الاشتراط',
+      danger: !val,
+      icon: Icons.vpn_lock_rounded,
+    );
+    if (!ok || !mounted) return;
     await _saveSetting(
       'vpn_required',
       val ? '1' : '0',
@@ -173,7 +236,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
           child: A2ZSheetBody(
             title: 'تعديل سقف تشغيلي',
-            subtitle: '${rule['operationLabel'] ?? rule['operationType']} • ${rule['period'] ?? ''}',
+            subtitle: '${_ruleOpLabel(rule)} • ${_periodLabel(rule['period'])}',
             titleIcon: Icons.linear_scale_rounded,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -186,7 +249,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    'النطاق: ${rule['subjectType'] == 'MERCHANT' ? 'محافظ التجار' : (rule['subjectType'] == 'USER' ? 'محافظ العملاء' : 'عام')} • التوثيق: ${rule['kycStatus'] ?? 'أي حالة'} • الفترة: ${rule['period'] ?? ''} — السقف بالمكافئ الدولاري',
+                    'النطاق: ${rule['subjectType'] == 'MERCHANT' ? 'محافظ التجار' : (rule['subjectType'] == 'USER' ? 'محافظ العملاء' : 'عام')} • التوثيق: ${_kycLabel(rule['kycStatus'])} • الفترة: ${_periodLabel(rule['period'])} — السقف بالمكافئ الدولاري',
                     style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.onSurface, height: 1.4),
                     textAlign: TextAlign.center,
                   ),
@@ -260,7 +323,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
     return Scaffold(
       appBar: A2ZAppBar(title: 'إعدادات المنظومة والسياسات', subtitle: 'القراءة والحفظ من الخادم — تُطبق على كل الأجهزة فوراً'),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingView(label: 'جارٍ جلب إعدادات الخادم…')
           : _error != null
               ? _buildError(cs)
               : RefreshIndicator(
@@ -270,9 +333,15 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                     children: [
                       _buildServerBanner(cs),
                       const SizedBox(height: 16),
-                      _buildPoliciesSection(cs),
-                      const SizedBox(height: 20),
-                      _buildLimitsSection(cs),
+                      if (widget.limitsFirst) ...[
+                        _buildLimitsSection(cs),
+                        const SizedBox(height: 20),
+                        _buildPoliciesSection(cs),
+                      ] else ...[
+                        _buildPoliciesSection(cs),
+                        const SizedBox(height: 20),
+                        _buildLimitsSection(cs),
+                      ],
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -515,8 +584,8 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
     return PremiumListTile(
       icon: Icons.speed_rounded,
       iconTint: active ? cs.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-      title: '${rule['operationLabel'] ?? rule['operationType']} — $subject',
-      sub: 'الفترة: ${rule['period'] ?? '-'} • التوثيق: ${rule['kycStatus'] ?? 'أي حالة'} • ${active ? 'مفعّلة' : 'معطلة'}',
+      title: '${_ruleOpLabel(rule)} — $subject',
+      sub: 'الفترة: ${_periodLabel(rule['period'])} • التوثيق: ${_kycLabel(rule['kycStatus'])} • ${active ? 'مفعّلة' : 'معطلة'}',
       trailing: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,

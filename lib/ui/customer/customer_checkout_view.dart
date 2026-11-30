@@ -297,7 +297,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إتمام الطلب والدفع', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text('إتمام الطلب والدفع', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
         backgroundColor: A2Z.navyDark,
         foregroundColor: Colors.white,
         centerTitle: true,
@@ -793,11 +793,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.balance, color: A2Z.navyDark, size: 18),
-                              SizedBox(width: 8),
-                              Text('ملخص العملية المحاسبية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.navyDark)),
+                              const Icon(Icons.receipt_long_rounded, color: A2Z.primary, size: 18),
+                              const SizedBox(width: 8),
+                              Text('تفاصيل الفاتورة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -819,24 +819,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('أجرة التوصيل للكابتن:', style: TextStyle(fontSize: 12, color: A2Z.ink2)),
+                              const Text('أجرة التوصيل:', style: TextStyle(fontSize: 12, color: A2Z.ink2)),
                               Text('${Money.fmt(_previewData!['deliveryFee'] ?? _deliveryFeeYer)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                             ],
                           ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Flexible(
-                                child: Text(
-                                  'رسوم المنصة المتدرجة (على التاجر حصراً):',
-                                  style: TextStyle(fontSize: 12, color: A2Z.ink2),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              Text('${Money.fmt(_previewData!['commission'] ?? 0)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0D47A1))),
-                            ],
-                          ),
+                          // عمولة المنصة يتحملها التاجر — لا تُعرض للمشتري (كانت تسبب التباساً)
                           if (_previewData!['pocketCurrency'] != null && _previewData!['pocketCurrency'] != 'YER') ...[
                             const Divider(height: 16),
                             Container(
@@ -1043,7 +1030,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   Widget _buildSuccessScreen() {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إيصال الطلب', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text('إيصال الطلب', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
         backgroundColor: A2Z.navyDark,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
@@ -1117,7 +1104,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     children: [
                       Text('طريقة الدفع:', style: TextStyle(fontSize: 13, color: A2Z.ink3Of(context))),
                       Text(
-                        _completedOrder!.paymentMethod == 'WALLET' ? 'رقمي من المحفظة (أمانة)' : 'نقدي عند الاستلام',
+                        _completedOrder!.isPrepaid ? 'مدفوع من المحفظة' : 'نقدي عند الاستلام',
                         style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context)),
                       ),
                     ],

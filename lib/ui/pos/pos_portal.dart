@@ -19,8 +19,8 @@ import '../common/media_helpers.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
 import '../common/premium.dart';
+import '../common/settings.dart';
 import '../merchant/merchant_shift_handover_view.dart';
-import '../notifications_screen.dart';
 import 'pos_catalog_view.dart';
 
 class PosPortal extends StatefulWidget {
@@ -35,7 +35,7 @@ class _PosPortalState extends State<PosPortal> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = [const _PosSell(), const _PosSales(), const _PosInquiries(), const _PosDeposit(), const _PosMore()];
+    final tabs = [const _PosSell(), const _PosSales(), const _PosInquiries(), const _PosDeposit(), _PosMore(onGoTab: (t) => setState(() => tab = t))];
     return Scaffold(
       // bottom: false — شريط التنقل السفلي يحمي الحافة بنفسه (تجنّب حشوة مزدوجة)
       body: SafeArea(bottom: false, child: IndexedStack(index: tab, children: tabs)),
@@ -47,7 +47,7 @@ class _PosPortalState extends State<PosPortal> {
           PremiumNavDestination(icon: Icons.point_of_sale_outlined, activeIcon: Icons.point_of_sale_rounded, label: 'نقطة البيع'),
           PremiumNavDestination(icon: Icons.receipt_outlined, activeIcon: Icons.receipt_rounded, label: 'المبيعات'),
           PremiumNavDestination(icon: Icons.chat_bubble_outline_rounded, activeIcon: Icons.chat_bubble_rounded, label: 'الاستفسارات'),
-          PremiumNavDestination(icon: Icons.savings_outlined, activeIcon: Icons.savings_rounded, label: 'الإيداع البنكي'),
+          PremiumNavDestination(icon: Icons.savings_outlined, activeIcon: Icons.savings_rounded, label: 'الإيداع'),
           PremiumNavDestination(icon: Icons.more_horiz, activeIcon: Icons.more_rounded, label: 'المزيد'),
         ],
       ),
@@ -222,7 +222,7 @@ class _PosSellState extends State<_PosSell> {
         availableProducts: products,
         onProductScanned: (p) {
           _addToCart(p);
-          toast(context, '🔊 Beep! تم مسح: ${p.name}');
+          toast(context, 'أُضيف «${p.name}» إلى السلة');
         },
       ),
     );
@@ -234,7 +234,7 @@ class _PosSellState extends State<_PosSell> {
     final me = app.me!;
     return Scaffold(
       appBar: A2ZAppBar(
-        title: 'نقطة البيع (POS)',
+        title: 'نقطة البيع',
         actions: [
           IconButton(
             icon: const Icon(Icons.pause_circle_outline),
@@ -251,6 +251,7 @@ class _PosSellState extends State<_PosSell> {
           app.orders.posHeldOrders(me.id),
           app.repo.sales(cashierId: me.id),
           app.repo.orders(),
+          app.repo.entries(actorId: me.id, opType: Ops.cashDeposit, limit: 500),
         ]),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
@@ -261,6 +262,9 @@ class _PosSellState extends State<_PosSell> {
           final heldOrders = snap.data![3] as List<PosHeldOrder>;
           final sales = snap.data![4] as List<CashierSale>;
           final allOrders = (snap.data!.length > 5 ? snap.data![5] : <Order>[]) as List<Order>;
+          final cashEntries = snap.data![6] as List<JournalEntry>;
+          // النقد المتوقع في الدرج = رصيد البداية + المحصَّل نقداً (نقدي + الجزء النقدي من المجزأ) − ما أُودع في بنك الأمانة
+          final expectedDrawer = currentShift == null ? 0 : _expectedDrawerCash(currentShift, sales, cashEntries);
 
           if (stores.isEmpty) return const EmptyState(icon: '🏪', title: 'لا متجر مرتبط بك', sub: 'اطلب من مالك المتجر إضافتك ككاشير');
           final store = stores.first;
@@ -356,44 +360,61 @@ class _PosSellState extends State<_PosSell> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: currentShift != null ? A2Z.okOf(context) : A2Z.warnOf(context)),
                 ),
-                child: Row(
+                child: Column(
                   children: [
-                    Icon(currentShift != null ? Icons.lock_open : Icons.lock_clock, color: currentShift != null ? A2Z.okOf(context) : A2Z.warnOf(context), size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(
-                          currentShift != null ? 'وردية الكاشير نشطة 🟢' : 'لا توجد وردية مفتوحة 🟡',
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: currentShift != null ? A2Z.okOf(context) : A2Z.warnOf(context)),
+                    Row(
+                      children: [
+                        Icon(currentShift != null ? Icons.lock_open : Icons.lock_clock, color: currentShift != null ? A2Z.okOf(context) : A2Z.warnOf(context), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(
+                              currentShift != null ? 'وردية الكاشير نشطة 🟢' : 'لا توجد وردية مفتوحة 🟡',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: currentShift != null ? A2Z.okOf(context) : A2Z.warnOf(context)),
+                            ),
+                            if (currentShift != null)
+                              Text('رصيد بداية الدرج: ${Money.fmt(currentShift.openingFloat, withSymbol: true)}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                          ]),
                         ),
-                        if (currentShift != null)
-                          Text('رصيد بداية الدرج: ${Money.fmt(currentShift.openingFloat, withSymbol: true)}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
-                      ]),
+                        IconButton(
+                          icon: const Icon(Icons.fullscreen, color: A2Z.primary, size: 20),
+                          tooltip: 'كشف الوردية الموسع والتسليم',
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const MerchantShiftHandoverView()),
+                          ),
+                        ),
+                      ],
                     ),
-                    if (currentShift != null) ...[
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: A2Z.primary, padding: const EdgeInsets.symmetric(horizontal: 4)),
-                        onPressed: () => _showInterimXReportDialog(context, currentShift, sales),
-                        child: const Text('تقرير X'),
+                    // صف الإجراءات بأهداف لمس ≥ 44dp (كانت أزرار نصية بارتفاع 32dp مزدحمة بجوار العنوان)
+                    if (currentShift != null)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextButton(
+                              style: TextButton.styleFrom(foregroundColor: A2Z.primary, minimumSize: const Size(44, 44)),
+                              onPressed: () => _PosSellState.showXReportDialog(context, currentShift, sales, entries: cashEntries),
+                              child: const Text('تقرير X'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextButton(
+                              style: TextButton.styleFrom(foregroundColor: A2Z.destructiveOf(context), minimumSize: const Size(44, 44)),
+                              onPressed: () => _PosSellState.closeShiftDialog(context, app, currentShift, expectedCash: expectedDrawer),
+                              child: const Text('إغلاق الوردية'),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          style: TextButton.styleFrom(foregroundColor: A2Z.okOf(context), minimumSize: const Size(44, 44)),
+                          onPressed: () => _PosSellState.openShiftDialog(context, app, store.id),
+                          child: const Text('فتح وردية'),
+                        ),
                       ),
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: A2Z.destructiveOf(context), padding: const EdgeInsets.symmetric(horizontal: 4)),
-                        onPressed: () => _showCloseShiftDialog(context, app, currentShift),
-                        child: const Text('إغلاق (Z)'),
-                      ),
-                    ] else
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: A2Z.okOf(context), padding: const EdgeInsets.symmetric(horizontal: 8)),
-                        onPressed: () => _showOpenShiftDialog(context, app, store.id),
-                        child: const Text('فتح وردية'),
-                      ),
-                    IconButton(
-                      icon: const Icon(Icons.fullscreen, color: A2Z.primary, size: 20),
-                      tooltip: 'كشف الوردية الموسع والتسليم',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const MerchantShiftHandoverView()),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -451,7 +472,7 @@ class _PosSellState extends State<_PosSell> {
                         ),
                         onPressed: () => _openCameraQrScanner(context, app),
                         icon: const Icon(Icons.qr_code_scanner),
-                        label: const Text('مسح كود العميل بالكاميرا 📷 (فوري)', style: TextStyle(fontWeight: FontWeight.w800)),
+                        label: const Text('إدخال رمز تفويض العميل 🔐', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                       const SizedBox(height: 10),
                       TextField(
@@ -474,7 +495,8 @@ class _PosSellState extends State<_PosSell> {
                             child: TextField(
                               controller: splitCash,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: const InputDecoration(labelText: 'نقداً بالدرج (ر.ي)', prefixIcon: Icon(Icons.payments)),
+                              // تسمية قصيرة — كانت تُقتطع بالنقاط في حقل نصف العرض
+                              decoration: const InputDecoration(labelText: 'النقد (ر.ي)', prefixIcon: Icon(Icons.payments)),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -482,7 +504,7 @@ class _PosSellState extends State<_PosSell> {
                             child: TextField(
                               controller: splitWallet,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: const InputDecoration(labelText: 'من المحفظة (ر.ي)', prefixIcon: Icon(Icons.wallet)),
+                              decoration: const InputDecoration(labelText: 'المحفظة (ر.ي)', prefixIcon: Icon(Icons.wallet)),
                             ),
                           ),
                         ],
@@ -551,7 +573,7 @@ class _PosSellState extends State<_PosSell> {
                           if (orderType == 'DINE_IN') ...[
                             const SizedBox(width: 8),
                             SizedBox(
-                              width: 100,
+                              width: 120,
                               child: TextField(
                                 controller: tableNumCtrl,
                                 keyboardType: TextInputType.number,
@@ -563,8 +585,8 @@ class _PosSellState extends State<_PosSell> {
                       ),
                     ] else ...[
                       Padding(
-                        padding: EdgeInsets.symmetric(vertical: 10),
-                        child: Text('💵 بيع نقدي: يُسجل في الدرج فقط — ويُطابق تلقائياً بتقرير الوردية Z', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text('💵 بيع نقدي: يُسجل في درج النقد ويظهر في تقرير إغلاق الوردية', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                       ),
                     ],
 
@@ -601,6 +623,38 @@ class _PosSellState extends State<_PosSell> {
                                       toast(context, 'أدخل رقم الطاولة أو اختر نوع طلب «سفري»', error: true);
                                       return;
                                     }
+                                    // تحقق قبل شاشة التأكيد: أجزاء الدفع المجزأ يجب أن تساوي الفاتورة، والخصم من المحفظة يتطلب رمز تفويض
+                                    if (mode == 'SPLIT') {
+                                      final cashVal = Money.parse(splitCash.text);
+                                      final walletVal = Money.parse(splitWallet.text);
+                                      if (cashVal <= 0 || walletVal <= 0) {
+                                        // الدفع المجزأ = جزء نقدي + جزء من المحفظة؛ الدفع النقدي وحده له وضع «نقدي»
+                                        toast(context, cashVal <= 0 ? 'أدخل الجزء النقدي للدفع المجزأ' : 'أدخل المبلغ المخصوم من المحفظة — للدفع النقدي فقط اختر «نقدي»', error: true);
+                                        return;
+                                      }
+                                      if (walletVal > 0 && phone.text.trim().isEmpty) {
+                                        toast(context, 'أدخل رقم هاتف العميل للدفع من المحفظة', error: true);
+                                        return;
+                                      }
+                                      if (walletVal > 0 && authCode.text.trim().length != 6) {
+                                        toast(context, 'أدخل رمز تفويض العميل المكوّن من 6 أرقام للدفع من المحفظة', error: true);
+                                        return;
+                                      }
+                                      if (cashVal + walletVal + couponDiscount != amt) {
+                                        toast(context, 'مجموع النقد (${Money.fmt(cashVal)}) والمحفظة (${Money.fmt(walletVal)}) لا يساوي إجمالي الفاتورة (${Money.fmt(amt)})', error: true);
+                                        return;
+                                      }
+                                    }
+                                    if (mode == 'DIGITAL') {
+                                      if (phone.text.trim().isEmpty) {
+                                        toast(context, 'أدخل رقم هاتف العميل', error: true);
+                                        return;
+                                      }
+                                      if (authCode.text.trim().length != 6) {
+                                        toast(context, 'أدخل رمز تفويض العميل المكوّن من 6 أرقام', error: true);
+                                        return;
+                                      }
+                                    }
                                     final fee = mode == 'DIGITAL' ? (amt * feeBps ~/ 10000) : 0;
                                     final ok = await confirmMoney(
                                       context,
@@ -608,7 +662,7 @@ class _PosSellState extends State<_PosSell> {
                                       amountLine: mode == 'SPLIT'
                                           ? 'إجمالي الفاتورة: ${Money.fmt(amt, withSymbol: true)}'
                                           : (mode == 'DIGITAL' ? 'حسم ${Money.fmt(amt, withSymbol: true)} من العميل' : 'تسجيل ${Money.fmt(amt, withSymbol: true)} نقداً بالدرج'),
-                                      confirmLabel: 'تنفيذ وطباعة 🖨️',
+                                      confirmLabel: 'تنفيذ البيع',
                                     );
                                     if (!ok || !context.mounted) return;
 
@@ -661,12 +715,12 @@ class _PosSellState extends State<_PosSell> {
                                           amt: amt,
                                           fee: fee,
                                           saleMode: mode,
-                                          custPhone: phone.text,
+                                          custPhone: mode == 'CASH' ? '' : phone.text,
                                           cashPart: mode == 'SPLIT' ? Money.parse(splitCash.text) : (mode == 'CASH' ? amt : 0),
                                           walletPart: mode == 'SPLIT' ? Money.parse(splitWallet.text) : (mode == 'DIGITAL' ? amt : 0),
                                           discount: couponDiscount,
-                                          orderType: orderType,
-                                          tableNumber: int.tryParse(tableNumCtrl.text.trim()),
+                                          orderType: mode == 'CASH' ? 'DINE_IN' : orderType,
+                                          tableNumber: mode == 'CASH' ? null : int.tryParse(tableNumCtrl.text.trim()),
                                         );
                                         setState(() {
                                           _posCart.clear();
@@ -677,6 +731,8 @@ class _PosSellState extends State<_PosSell> {
                                           splitWallet.clear();
                                           couponCtrl.clear();
                                           couponDiscount = 0;
+                                          tableNumCtrl.clear();
+                                          orderType = 'DINE_IN';
                                         });
                                         app.bump();
                                       }
@@ -689,7 +745,7 @@ class _PosSellState extends State<_PosSell> {
                                     }
                                   },
                             icon: _charging ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.bolt),
-                            label: Text(_charging ? 'جارٍ التنفيذ…' : 'تنفيذ وطباعة 🖨️', style: const TextStyle(fontWeight: FontWeight.w900)),
+                            label: Text(_charging ? 'جارٍ التنفيذ…' : 'تنفيذ البيع ⚡', style: const TextStyle(fontWeight: FontWeight.w900)),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -705,7 +761,7 @@ class _PosSellState extends State<_PosSell> {
                               _parkCurrentOrder(context, app, store.id, amt);
                             },
                             icon: const Icon(Icons.pause, size: 18),
-                            label: const Text('تعليق ⏸️'),
+                            label: const Text('تعليق الطلب'),
                           ),
                         ),
                       ],
@@ -796,6 +852,7 @@ class _PosSellState extends State<_PosSell> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      barrierLabel: 'إغلاق',
       backgroundColor: A2Z.surfaceOf(context),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
@@ -908,23 +965,27 @@ class _PosSellState extends State<_PosSell> {
     int? tableNumber,
   }) {
     final orderTypeLabel = orderType == 'DINE_IN' ? (tableNumber != null ? 'محلي (طاولة #$tableNumber) 🍽️' : 'محلي 🍽️') : 'سفري 🛍️';
-    final payLabel = saleMode == 'SPLIT' ? 'دفع مجزأ (كاش + محفظة)' : (saleMode == 'DIGITAL' ? 'محفظة رقمية A2Z' : 'نقداً');
+    final payLabel = saleMode == 'SPLIT' ? 'مجزأ (نقد + محفظة)' : (saleMode == 'DIGITAL' ? 'محفظة رقمية A2Z' : 'نقداً');
     // نص الفاتورة كاملاً — يُنسخ للحافظة (طباعة) ويُشارك عبر واتساب
     final receiptText = StringBuffer()
-      ..writeln('${store.name} — فاتورة مبيعات إلكترونية معتمدة')
+      ..writeln('${store.name} — فاتورة مبيعات معتمدة')
       ..writeln('رقم الإيصال: $code')
       ..writeln('التاريخ: ${Dates.fmtFull(DateTime.now().toIso8601String())}')
       ..writeln('نوع الطلب: $orderTypeLabel')
       ..writeln('طريقة الدفع: $payLabel')
       ..writeln('المبلغ الإجمالي: ${Money.fmt(amt, withSymbol: true)}')
       ..writeln('عمولة المنصة: ${Money.fmt(fee, withSymbol: true)}')
-      ..writeln('A2Z VERIFIED RECEIPT — ضمان الأمانة البنكية 100%');
+      ..writeln('إيصال موثّق من منصة A2Z');
     final receipt = receiptText.toString();
 
     showDialog(
       context: context,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => AlertDialog(
         contentPadding: const EdgeInsets.all(16),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+        ],
         // ورق الفاتورة الحرارية أبيض دائماً (محاكاة ورق 80mm) — ليس خلفية بطاقة
         content: Container(
           width: 320,
@@ -940,9 +1001,20 @@ class _PosSellState extends State<_PosSell> {
               StoreMediaAvatar(category: store.category, name: store.name, size: 48, borderRadius: 12),
               const SizedBox(height: 8),
               Text(store.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Colors.black)),
-              const Text('فاتورة مبيعات إلكترونية معتمدة 80mm', style: TextStyle(fontSize: 11, color: Colors.black54)),
+              const Text('فاتورة مبيعات معتمدة', style: TextStyle(fontSize: 11, color: Colors.black54)),
               const Divider(color: Colors.black45, thickness: 1, height: 20),
-              KV('رقم الإيصال', code, bold: true),
+              // رقم الإيصال على سطر واحد (كان يلتف على سطرين داخل السطر الثنائي)
+              Row(
+                children: [
+                  const Expanded(child: Text('رقم الإيصال', style: TextStyle(fontSize: 12, color: Colors.black54))),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.black)),
+                    ),
+                  ),
+                ],
+              ),
               KV('التاريخ', Dates.fmtDate(DateTime.now().toIso8601String())),
               KV('نوع الطلب', orderTypeLabel),
               KV('طريقة الدفع', payLabel),
@@ -967,8 +1039,8 @@ class _PosSellState extends State<_PosSell> {
                     const Icon(Icons.qr_code, size: 36, color: Colors.black87),
                     const SizedBox(width: 8),
                     Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-                      Text('A2Z VERIFIED RECEIPT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black)),
-                      Text('ضمان الأمانة البنكية 100%', style: TextStyle(fontSize: 9.5, color: Colors.black54)),
+                      Text('إيصال موثّق — A2Z', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black)),
+                      Text('يُتحقق منه برقم الإيصال', style: TextStyle(fontSize: 9.5, color: Colors.black54)),
                     ]),
                   ],
                 ),
@@ -986,10 +1058,10 @@ class _PosSellState extends State<_PosSell> {
                           await Clipboard.setData(ClipboardData(text: receipt));
                         } catch (_) {}
                         if (!context.mounted) return;
-                        toast(context, 'نُسخ نص الفاتورة — الطباعة المباشرة تتوفر مع طابعة لاحقاً');
+                        toast(context, 'نُسخ نص الفاتورة للحافظة — ألصقه للطباعة أو المشاركة');
                       },
-                      icon: const Icon(Icons.print, size: 16),
-                      label: const Text('طباعة'),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('نسخ الفاتورة'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1024,28 +1096,38 @@ class _PosSellState extends State<_PosSell> {
     );
   }
 
-  void _showInterimXReportDialog(BuildContext context, PosShift shift, List<CashierSale> sales) {
-    final shiftSales = sales.where((s) => s.storeId == shift.storeId).toList();
-    final cashSales = shiftSales.where((s) => s.saleType == 'CASH' || s.saleType == 'SPLIT').fold<int>(0, (a, s) => a + s.amount);
-    final digitalSales = shiftSales.where((s) => s.saleType == 'DIGITAL' || s.saleType == 'SPLIT').fold<int>(0, (a, s) => a + s.amount);
+  /// تقرير X المؤقت — ثابت ليُفتح من شريط الوردية ومن صفحة الإعدادات؛
+  /// يحسب مبيعات الوردية الحالية فقط منذ فتحها، والجزء النقدي من المجزأ من قيود التحصيل (SALE)، والإيداعات تُخصم من نقد الدرج
+  static void showXReportDialog(BuildContext context, PosShift shift, List<CashierSale> sales, {List<JournalEntry> entries = const []}) {
+    final since = DateTime.tryParse(shift.openedAt);
+    final shiftSales = _shiftSales(sales, shift);
+    final cashSales = _cashCollected(sales, entries, since: since);
+    final splitTotal = shiftSales.where((s) => s.saleType == 'SPLIT').fold<int>(0, (a, s) => a + s.amount);
+    final splitCash = entries.where((e) => e.refType == 'SALE' && _since(e.createdAt, since)).fold<int>(0, (a, e) => a + e.amount);
+    final splitWallet = splitTotal - splitCash;
+    final digitalSales = shiftSales.where((s) => s.saleType == 'DIGITAL').fold<int>(0, (a, s) => a + s.amount) + (splitWallet < 0 ? 0 : splitWallet);
     final totalSales = shiftSales.fold<int>(0, (a, s) => a + s.amount);
-    final expectedDrawerCash = shift.openingFloat + cashSales;
+    final deposits = _sumCashDeposits(entries, since: since);
+    final expectedDrawerCash = shift.openingFloat + cashSales - deposits;
 
     showDialog(
       context: context,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('تقرير X المؤقت (منتصف الوردية) 📊'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('فحص فوري لأرصدة الدرج ومبيعات الوردية دون إغلاقها', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+            Text('فحص فوري لأرصدة الدرج ومبيعات الوردية الحالية دون إغلاقها', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
             const Divider(height: 18),
             KV('رصيد بداية الدرج', Money.fmt(shift.openingFloat, withSymbol: true)),
             KV('مبيعات نقدية (درج)', Money.fmt(cashSales, withSymbol: true)),
             KV('مبيعات رقمية (محفظة)', Money.fmt(digitalSales, withSymbol: true)),
             KV('إجمالي المبيعات المحققة', Money.fmt(totalSales, withSymbol: true), bold: true),
             const Divider(height: 18),
+            if (deposits > 0) KV('إيداعات بنك الأمانة', '- ${Money.fmt(deposits, withSymbol: true)}'),
             KV('النقد المتوقع في الدرج الآن', Money.fmt(expectedDrawerCash, withSymbol: true), bold: true),
             KV('عدد فواتير البيع', '${shiftSales.length} فاتورة'),
           ],
@@ -1061,11 +1143,14 @@ class _PosSellState extends State<_PosSell> {
   }
 
   void _parkCurrentOrder(BuildContext context, AppState app, int storeId, int amt) async {
-    final labelCtrl = TextEditingController(text: 'عميل ${DateTime.now().minute}:${DateTime.now().second}');
+    // تسمية افتراضية مفهومة في قائمة المعلقات (كانت «عميل 3:27» بالدقيقة والثانية)
+    final now = DateTime.now();
+    final labelCtrl = TextEditingController(text: 'طلب ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}');
     final ok = await showDialog<bool>(
       context: context,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => AlertDialog(
-        title: const Text('تعليق الطلب الحالى'),
+        title: const Text('تعليق الطلب الحالي'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1083,6 +1168,10 @@ class _PosSellState extends State<_PosSell> {
     if (ok != true || !context.mounted) return;
     // المتحكم متروك لـ GC — لا يُتلف أثناء انيميشن إغلاق الحوار (الـ TextField ما زال حياً)
     final label = labelCtrl.text.trim();
+    if (label.isEmpty) {
+      toast(context, 'اكتب تسمية للطلب المعلق (مثال: طاولة 4 / عميل الشاورما)', error: true);
+      return;
+    }
     // نحفظ محتوى السلّة الحقيقية (كانت تُحفظ كقائمة فارغة) لاستعادتها عند الاستئناف
     final r = await app.orders.posParkOrder(
       cashierId: app.me!.id,
@@ -1105,6 +1194,8 @@ class _PosSellState extends State<_PosSell> {
         splitWallet.clear();
         couponCtrl.clear();
         couponDiscount = 0;
+        tableNumCtrl.clear();
+        orderType = 'DINE_IN';
       });
       app.bump();
     }
@@ -1116,6 +1207,7 @@ class _PosSellState extends State<_PosSell> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      barrierLabel: 'إغلاق',
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
@@ -1198,7 +1290,8 @@ class _PosSellState extends State<_PosSell> {
     );
   }
 
-  void _showOpenShiftDialog(BuildContext context, AppState app, int storeId) {
+  /// فتح وردية — ثابت ليُستدعى من شريط الوردية ومن صفحة الإعدادات
+  static void openShiftDialog(BuildContext context, AppState app, int storeId) {
     final floatCtrl = TextEditingController(); // بلا افتراضي — يُدخل الرصيد الفعلي (0 مسموح)
     showDialog(
       context: context,
@@ -1234,18 +1327,25 @@ class _PosSellState extends State<_PosSell> {
     );
   }
 
-  void _showCloseShiftDialog(BuildContext context, AppState app, PosShift shift) {
+  /// إقفال الوردية — يتطلب عدّ النقد الفعلي (لا يقبل حقلاً فارغاً) ويعرض النقد المتوقع للمقارنة
+  static void closeShiftDialog(BuildContext context, AppState app, PosShift shift, {int expectedCash = 0}) {
     final cashCtrl = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إغلاق الوردية (Z-Report) 📊'),
+        title: const Text('إغلاق الوردية وتقرير Z 📊'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('قم بعدّ النقد الفعلي الموجود في الدرج الآن وأدخله هنا لحساب العجز أو الفائض'),
+            const Text('عُدّ النقد الفعلي في الدرج الآن وأدخله ليُحسب الفائض أو العجز ويُقفل سجل الوردية. لا يمكن التراجع بعد الإغلاق.'),
+            if (expectedCash > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('النقد المتوقع في الدرج: ${Money.fmt(expectedCash, withSymbol: true)}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.okOf(context))),
+              ),
             const SizedBox(height: 10),
-            TextField(controller: cashCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'النقد الفعلي بالدرج (ر.ي)')),
+            TextField(controller: cashCtrl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'النقد الفعلي بالدرج (ر.ي)')),
           ],
         ),
         actions: [
@@ -1253,14 +1353,18 @@ class _PosSellState extends State<_PosSell> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
             onPressed: () async {
-              final amt = Money.parse(cashCtrl.text);
-              final r = await app.orders.posCloseShift(cashierId: app.me!.id, shiftId: shift.id, closingCash: amt);
+              final txt = cashCtrl.text.trim();
+              if (txt.isEmpty || Money.parse(txt) < 0) {
+                toast(ctx, 'أدخل النقد الفعلي المعدود في الدرج (أدخل 0 إذا لم يوجد نقد)', error: true);
+                return;
+              }
+              final r = await app.orders.posCloseShift(cashierId: app.me!.id, shiftId: shift.id, closingCash: Money.parse(txt));
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
               toast(context, r.message, error: !r.ok);
               app.bump();
             },
-            child: const Text('تأكيد الإغلاق وتوليد Z-Report'),
+            child: const Text('تأكيد إغلاق الوردية'),
           ),
         ],
       ),
@@ -1339,18 +1443,18 @@ class _SystemOrderCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
+                color: A2Z.okSoftOf(context),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF86EFAC)),
+                border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.verified, color: Color(0xFF16A34A), size: 18),
+                  Icon(Icons.verified, color: A2Z.okOf(context), size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'مدفوع مسبقاً عبر النظام (${Money.fmt(order.total + order.deliveryFee, withSymbol: true)}) — المبلغ محجوز بالأمانة',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF15803D)),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
                     ),
                   ),
                 ],
@@ -1367,7 +1471,7 @@ class _SystemOrderCard extends StatelessWidget {
                     Icon(Icons.location_on_outlined, size: 16, color: A2Z.ink3Of(context)),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(order.address, style: const TextStyle(fontSize: 12, color: A2Z.ink2)),
+                      child: Text(order.address, style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ),
                   ],
                 ),
@@ -1415,15 +1519,15 @@ class _SystemOrderCard extends StatelessWidget {
                           margin: const EdgeInsets.only(bottom: 6),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: isChecked ? const Color(0xFFEFF6FF) : Colors.grey.shade50,
+                            color: isChecked ? A2Z.primary.withValues(alpha: 0.08) : A2Z.softBgOf(context),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isChecked ? const Color(0xFF93C5FD) : Colors.grey.shade200),
+                            border: Border.all(color: isChecked ? A2Z.primary.withValues(alpha: 0.45) : A2Z.lineOf(context)),
                           ),
                           child: Row(
                             children: [
                               Icon(
                                 isChecked ? Icons.check_box : Icons.check_box_outline_blank,
-                                color: isChecked ? A2Z.primary : Colors.grey,
+                                color: isChecked ? A2Z.primary : A2Z.ink3Of(context),
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
@@ -1453,7 +1557,7 @@ class _SystemOrderCard extends StatelessWidget {
                     else if (order.status == OrderStatus.confirmed)
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: allMatched ? const Color(0xFF16A34A) : Colors.grey.shade600,
+                          backgroundColor: allMatched ? A2Z.okOf(context) : A2Z.ink3Of(context),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                         onPressed: () async {
@@ -1506,9 +1610,39 @@ bool _isSameDayKey(String iso, String dayKey) {
   return d != null && Dates.dayKey(d) == dayKey;
 }
 
-/// مجموع إيداعات بنك الأمانة الفعلية للكاشير (refType = CASH_DEPOSIT) — تُخصم من نقد الدرج
-int _sumCashDeposits(List<JournalEntry> entries) =>
-    entries.where((e) => e.refType == 'CASH_DEPOSIT').fold<int>(0, (a, e) => a + e.amount);
+/// مبيعات الوردية الحالية فقط (منذ فتحها) — كان التقرير يجمع كل مبيعات الكاشير في كل الورديات
+List<CashierSale> _shiftSales(List<CashierSale> sales, PosShift shift) {
+  final opened = DateTime.tryParse(shift.openedAt);
+  return sales.where((s) {
+    if (s.storeId != shift.storeId) return false;
+    final t = DateTime.tryParse(s.createdAt);
+    return opened == null || t == null || !t.isBefore(opened);
+  }).toList();
+}
+
+bool _since(String iso, DateTime? since) {
+  if (since == null) return true;
+  final t = DateTime.tryParse(iso);
+  return t == null || !t.isBefore(since);
+}
+
+/// إيداعات بنك الأمانة الفعلية للكاشير (refType = CASH_DEPOSIT) — تُخصم من نقد الدرج
+int _sumCashDeposits(List<JournalEntry> entries, {DateTime? since}) =>
+    entries.where((e) => e.refType == 'CASH_DEPOSIT' && _since(e.createdAt, since)).fold<int>(0, (a, e) => a + e.amount);
+
+/// النقد المحصَّل في الدرج = المبيعات النقدية + الجزء النقدي من الدفع المجزأ
+/// (لكل دفع مجزأ قيد تحصيل نقدي برقم SALE في دفتر الكاشير — لا يُخزَّن الجزء في سطر البيع نفسه)
+int _cashCollected(List<CashierSale> sales, List<JournalEntry> entries, {DateTime? since}) {
+  final cashSales = sales.where((s) => s.saleType == 'CASH' && _since(s.createdAt, since)).fold<int>(0, (a, s) => a + s.amount);
+  final splitCash = entries.where((e) => e.refType == 'SALE' && _since(e.createdAt, since)).fold<int>(0, (a, e) => a + e.amount);
+  return cashSales + splitCash;
+}
+
+/// رصيد النقد المتوقع في درج الوردية = رصيد البداية + المحصَّل نقداً − ما أُودع في بنك الأمانة
+int _expectedDrawerCash(PosShift shift, List<CashierSale> sales, List<JournalEntry> entries) {
+  final since = DateTime.tryParse(shift.openedAt);
+  return shift.openingFloat + _cashCollected(sales, entries, since: since) - _sumCashDeposits(entries, since: since);
+}
 
 class _PosSales extends StatelessWidget {
   const _PosSales();
@@ -1559,9 +1693,11 @@ class _PosSales extends StatelessWidget {
                 ]),
                 const SizedBox(height: 14),
                 ...sales.map((s) => TxRow(
-                      icon: s.saleType == 'DIGITAL' ? '💳' : '💵',
+                      icon: s.saleType == 'CASH' ? '💵' : '💳',
                       title: '${s.code} • ${s.saleType == "DIGITAL" ? "بيع رقمي" : (s.saleType == "SPLIT" ? "دفع مجزأ" : "بيع نقدي")}',
-                      sub: s.fee > 0 ? 'عمولة ${Money.fmt(s.fee, withSymbol: true)}' : 'نقد في الدرج',
+                      sub: s.fee > 0
+                          ? 'عمولة ${Money.fmt(s.fee, withSymbol: true)}'
+                          : (s.saleType == 'SPLIT' ? 'جزء نقدي + جزء من المحفظة' : 'نقد في الدرج'),
                       amount: s.amount,
                       trailing: Dates.ago(s.createdAt),
                     )),
@@ -1628,7 +1764,7 @@ class _PosDepositState extends State<_PosDeposit> {
                   const SizedBox(height: 6),
                   Text('محصّل ${Money.fmt(cashCollected, withSymbol: true)} • مُودع ${Money.fmt(deposited, withSymbol: true)}', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5)),
                   const SizedBox(height: 4),
-                  Text('الإيداع يحوّل النقد إلى محفظة التاجر عبر بنك الأمانة (قيد مزدوج)', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11)),
+                  Text('يُحوَّل النقد المودَع إلى محفظة التاجر عبر بنك الأمانة', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11)),
                 ]),
               ),
               const SizedBox(height: 16),
@@ -1645,7 +1781,7 @@ class _PosDepositState extends State<_PosDeposit> {
                         }
                         final ok = await confirmMoney(context, title: 'إيداع في بنك الأمانة',
                             amountLine: Money.fmt(amt, withSymbol: true),
-                            sub: 'قيد: مدين بنوك الأمانة / دائن أمانة العملاء (محفظة التاجر)', confirmLabel: 'إيداع');
+                            sub: 'يُخصم المبلغ من نقد الدرج ويُضاف إلى محفظة التاجر', confirmLabel: 'إيداع');
                         if (!ok || !context.mounted) return;
                         setState(() => _depositing = true);
                         try {
@@ -1674,74 +1810,138 @@ class _PosDepositState extends State<_PosDeposit> {
   }
 }
 
-// ==================== المزيد ====================
+// ==================== الإعدادات الموحّدة (نقطة البيع) ====================
+/// صفحة إعدادات الكاشير على قالب الإعدادات الموحّد لكل الأدوار:
+/// ترويسة الحساب → مجموعات الدور (الوردية • الفرع والمنتجات • المحادثات • النقدية) → الإعدادات العامة → الإصدار
 class _PosMore extends StatelessWidget {
-  const _PosMore();
+  const _PosMore({required this.onGoTab});
+
+  /// الانتقال إلى تبويبات البوابة: 0 البيع • 1 المبيعات • 2 الاستفسارات • 3 الإيداع
+  final ValueChanged<int> onGoTab;
+
+  Future<List<dynamic>> _load(AppState app, int cashierId) => Future.wait([
+        app.repo.myStoresOf(cashierId),
+        app.orders.posCurrentShift(cashierId),
+        app.repo.sales(cashierId: cashierId),
+        app.repo.entries(actorId: cashierId, opType: Ops.cashDeposit, limit: 500),
+      ]);
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    return Scaffold(
-      appBar: A2ZAppBar(title: 'حساب الكاشير'),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(child: ListTile(
-            leading: Text(app.me!.avatar, style: const TextStyle(fontSize: 26)),
-            title: Text(app.me!.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('${app.me!.phone} • كاشير', style: const TextStyle(fontSize: 12)),
-          )),
-          const SizedBox(height: 12),
-          ListTile(
-            leading: const Icon(Icons.notifications_none),
-            title: const Text('الإشعارات'),
-            trailing: app.unread > 0 ? Badge(label: Text('${app.unread}')) : null,
-            onTap: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-              app.bump();
-            },
-          ),
-          if (app.availablePortals.length > 1) ...[
-            const SizedBox(height: 12),
-            const Text('تبديل البوابة 🔄', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-            const SizedBox(height: 6),
-            ...app.availablePortals.where((p) => p != 'pos').map((p) {
-              final titles = {
-                'client': 'محفظتي الشخصية 👤',
-                'merchant': 'بوابة التاجر 🏪',
-                'driver': 'بوابة الكابتن 🛵',
-                'admin': 'لوحة الإدارة العامة 🛡️',
-              };
-              return Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(titles[p] ?? p, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                  onTap: () => app.setPortal(p),
+    final me = app.me!;
+    return A2ZSettingsScaffold(
+      title: 'الإعدادات',
+      children: [
+        FutureBuilder<List<dynamic>>(
+          future: _load(app, me.id),
+          builder: (context, snap) {
+            final data = snap.data;
+            final stores = data == null ? <Store>[] : data[0] as List<Store>;
+            final shift = data == null ? null : data[1] as PosShift?;
+            final sales = data == null ? <CashierSale>[] : data[2] as List<CashierSale>;
+            final entries = data == null ? <JournalEntry>[] : data[3] as List<JournalEntry>;
+            final drawer = shift == null ? 0 : _expectedDrawerCash(shift, sales, entries);
+            final ok = A2Z.okOf(context);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                A2ZProfileHeader(
+                  name: me.name,
+                  phone: me.phone,
+                  roleLabel: 'كاشير',
+                  avatar: me.avatar,
+                  kyc: me.kyc,
+                  balanceLine: snap.hasError
+                      ? 'تعذر تحميل رصيد الدرج — اسحب للتحديث'
+                      : (shift == null ? 'لا توجد وردية مفتوحة بعد' : 'نقد الدرج المتوقع: ${Money.fmt(drawer, withSymbol: true)}'),
                 ),
-              );
-            }),
-          ],
-          const Divider(),
-          FilledButton.icon(
-            // تسجيل الخروج ب تأكيد خطر (كان يتم فوراً)
-            onPressed: () async {
-              final ok = await A2ZDialogs.confirm(
-                context,
-                title: 'تسجيل الخروج من الكاشير',
-                message: 'ستعود إلى شاشة تسجيل الدخول ويلزمك إدخال رقم هاتفك ورمز الدخول مرة أخرى. الطلبات المعلقة تبقى محفوظة.',
-                confirmLabel: 'تسجيل الخروج',
-                danger: true,
-              );
-              if (!ok || !context.mounted) return;
-              await context.read<AppState>().logout();
-            },
-            style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
-            icon: const Icon(Icons.logout),
-            label: const Text('تسجيل الخروج'),
-          ),
-        ],
-      ),
+                A2ZSettingsGroup(
+                  icon: Icons.badge_outlined,
+                  title: 'الوردية',
+                  subtitle: shift == null ? 'لا توجد وردية مفتوحة' : 'وردية نشطة منذ ${Dates.fmtDate(shift.openedAt)} • رصيد البداية ${Money.fmt(shift.openingFloat, withSymbol: true)}',
+                  tiles: [
+                    if (shift == null)
+                      A2ZSettingsTile(
+                        icon: Icons.play_circle_outline,
+                        title: 'فتح الوردية',
+                        subtitle: stores.isEmpty ? 'اطلب من مالك المتجر إضافتك ككاشير أولاً' : 'أدخل رصيد بداية الدرج لبدء تسجيل المبيعات',
+                        tint: ok,
+                        onTap: stores.isEmpty ? null : () => _PosSellState.openShiftDialog(context, app, stores.first.id),
+                      )
+                    else ...[
+                      A2ZSettingsTile(
+                        icon: Icons.assessment_outlined,
+                        title: 'تقرير X',
+                        subtitle: 'أرصدة الدرج ومبيعات الوردية الحالية دون إغلاقها',
+                        onTap: () => _PosSellState.showXReportDialog(context, shift, sales, entries: entries),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.lock_clock,
+                        title: 'إقفال الوردية وتقرير Z',
+                        subtitle: 'عُدّ النقد الفعلي في الدرج وأدخله لإقفال سجل الوردية وحساب الفائض أو العجز',
+                        danger: true,
+                        onTap: () => _PosSellState.closeShiftDialog(context, app, shift, expectedCash: drawer),
+                      ),
+                    ],
+                    A2ZSettingsTile(
+                      icon: Icons.fullscreen,
+                      title: 'كشف الوردية الموسع والتسليم',
+                      subtitle: 'تفاصيل الورديات السابقة والتسليم النقدي',
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MerchantShiftHandoverView())),
+                    ),
+                  ],
+                ),
+                A2ZSettingsGroup(
+                  icon: Icons.storefront_outlined,
+                  title: 'الفرع والمنتجات',
+                  tiles: [
+                    A2ZSettingsTile(
+                      icon: Icons.storefront_rounded,
+                      title: stores.isEmpty ? 'لا متجر مرتبط بك' : stores.first.name,
+                      subtitle: 'الكتالوج والمخزون والطلبات المدفوعة عبر النظام',
+                      onTap: () => onGoTab(0),
+                    ),
+                    A2ZSettingsTile(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'مبيعاتي',
+                      subtitle: 'رقمي اليوم ونقد الدرج وسجل الفواتير',
+                      onTap: () => onGoTab(1),
+                    ),
+                  ],
+                ),
+                A2ZSettingsGroup(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: 'المحادثات',
+                  tiles: [
+                    A2ZSettingsTile(
+                      icon: Icons.forum_outlined,
+                      title: 'استفسارات العملاء',
+                      subtitle: 'رد على أسئلة عملاء المتجر فوراً',
+                      onTap: () => onGoTab(2),
+                    ),
+                  ],
+                ),
+                A2ZSettingsGroup(
+                  icon: Icons.payments_outlined,
+                  title: 'النقدية',
+                  subtitle: 'نقد الدرج المتوقع: ${Money.fmt(drawer, withSymbol: true)}',
+                  tiles: [
+                    A2ZSettingsTile(
+                      icon: Icons.savings_outlined,
+                      title: 'الإيداع البنكي',
+                      subtitle: 'إيداع نقد المبيعات في بنك الأمانة ليُضاف إلى محفظة التاجر',
+                      onTap: () => onGoTab(3),
+                    ),
+                  ],
+                ),
+                A2ZCommonSettings(portalLabel: 'نقطة البيع'),
+                const A2ZVersionFooter(),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
@@ -1871,7 +2071,7 @@ class _PosInquiriesState extends State<_PosInquiries> {
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
+                                    color: A2Z.softBgOf(context),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(color: A2Z.lineOf(context)),
                                   ),
@@ -1898,7 +2098,7 @@ class _PosInquiriesState extends State<_PosInquiries> {
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
                                               Text('ردك:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.okOf(context))),
-                                              Text(q.reply!, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: Color(0xFF14532D))),
+                                              Text(q.reply!, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: A2Z.okOf(context))),
                                             ],
                                           ),
                                         ),

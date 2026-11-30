@@ -11,8 +11,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/widgets.dart';
 
 class AdminFxClearingView extends StatefulWidget {
   final int initialTab;
@@ -523,11 +525,11 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                     children: [
                       Text(
                         b.batchNumber,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w900,
                           fontSize: 14,
-                          color: Color(0xFF0A1F44),
+                          color: A2Z.inkOf(context),
                         ),
                         textDirection: TextDirection.ltr,
                       ),
@@ -674,97 +676,137 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
   // التبويب 3: شهادة النزاهة الرقمية ومطابقة القاعدة الذهبية
   // ----------------------------------------------------------------------
   Widget _buildIntegrityCertificateTab(AppState app) {
-    final nowStr = DateTime.now().toIso8601String();
-    final rawHashPayload = 'A2Z_CLEARED_1101_EQ_2101_PLUS_2103_PLUS_2104_PLUS_2105_$nowStr';
-    final hash = sha256.convert(utf8.encode(rawHashPayload)).toString();
+    // الشهادة تُحسب من الدفتر فعلياً: القاعدة الذهبية + ميزان المراجعة + الفحوص الرقابية
+    // — بدل نص «مصفرة تماماً» ثابت وبصمة لا تعتمد على أي بيانات
+    return FutureBuilder<List<Object?>>(
+      future: Future.wait<Object>([app.repo.goldenRule(), app.repo.trialBalance(), app.repo.liveSupervisoryChecks()]),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          return const LoadingView(label: 'جارٍ حساب شهادة النزاهة من الدفتر…');
+        }
+        if (snap.hasError) {
+          return ErrorRetryCard(label: 'تعذر حساب شهادة النزاهة', onRetry: _reload);
+        }
+        final golden = (snap.data?[0] as Map<String, Object?>?) ?? const <String, Object?>{};
+        final tb = (snap.data?[1] as List<Map<String, Object?>>?) ?? const <Map<String, Object?>>[];
+        final checks = (snap.data?[2] as List<AdminCheck>?) ?? const <AdminCheck>[];
+        final nowStr = DateTime.now().toIso8601String();
+        // بصمة حقيقية لحالة الدفتر (القاعدة الذهبية + ميزان المراجعة + نتائج الفحوص) + وقت الإصدار
+        final hash = sha256.convert(utf8.encode(jsonEncode({
+          'golden': golden,
+          'trialBalance': tb,
+          'checks': [for (final c in checks) {'id': c.id, 'passed': c.passed}],
+          'issuedAt': nowStr,
+        }))).toString();
+        final balanced = golden['balanced'] == true;
+        final clearing = checks.where((c) => c.id == 1).toList();
+        final clearingOk = clearing.isEmpty ? true : clearing.first.passed;
+        final clearingText = clearing.isEmpty ? 'لا توجد قيود مقاصة لفحصها' : clearing.first.details;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Card(
-            elevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: const BorderSide(color: Color(0xFF0D47A1), width: 1.5),
-            ),
-            child: Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                gradient: const LinearGradient(
-                  colors: [Colors.white, Color(0xFFF8FAFC)],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                elevation: 1,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: Color(0xFF0D47A1), width: 1.5),
                 ),
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE3F2FD),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF0D47A1), width: 1.5),
-                    ),
-                    child: const Icon(Icons.verified_rounded, color: Color(0xFF0D47A1), size: 32),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'شهادة التسوية والمقاصة الرقمية المعتمدة',
-                    style: TextStyle(
-                      fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
-                      color: Color(0xFF0A1F44),
+                child: Container(
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: const LinearGradient(
+                      colors: [Colors.white, Color(0xFFF8FAFC)],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'وثيقة إثبات النزاهة المحاسبية ومطابقة القاعدة الذهبية',
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 16),
-                  const Divider(height: 1, color: Color(0xFFE2E8F0)),
-                  const SizedBox(height: 16),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE3F2FD),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFF0D47A1), width: 1.5),
+                        ),
+                        child: const Icon(Icons.verified_rounded, color: Color(0xFF0D47A1), size: 32),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'شهادة التسوية والمقاصة الرقمية المعتمدة',
+                        style: TextStyle(
+                          fontFamily: 'A2Z',
+                          fontWeight: FontWeight.w900,
+                          fontSize: 16,
+                          color: Color(0xFF0A1F44),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'وثيقة إثبات النزاهة المحاسبية ومطابقة القاعدة الذهبية',
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: Color(0xFF64748B)),
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      const SizedBox(height: 16),
 
-                  // معادلة القاعدة الذهبية
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0D47A1).withValues(alpha: 0.04),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFBFDBFE)),
-                    ),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'معادلة التوازن اللحظي الشامل:',
-                          style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF1E3A8A)),
+                      // معادلة القاعدة الذهبية — بالأسماء لا بأرقام الحسابات
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0D47A1).withValues(alpha: 0.04),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFBFDBFE)),
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          '1101 (بنوك الأمانة) = 2101 + 2103 + 2104 + 2105',
-                          style: TextStyle(
-                            fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
-                            color: Color(0xFF0D47A1),
-                          ),
-                          textDirection: TextDirection.ltr,
+                        child: Column(
+                          children: [
+                            const Text(
+                              'معادلة التوازن اللحظي الشامل:',
+                              style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF1E3A8A)),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'بنوك الأمانة = أمانة العملاء + المقاصة + خزائن المعادن + أمانة التجار',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'A2Z',
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.5,
+                                color: Color(0xFF0D47A1),
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'المقاصة: $clearingText',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'A2Z',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: clearingOk ? const Color(0xFF10B981) : const Color(0xFFB45309),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              balanced ? 'ميزان المراجعة: مدين = دائن ✓' : 'ميزان المراجعة: خلل في التوازن المحاسبي ✗',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'A2Z',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: balanced ? const Color(0xFF10B981) : const Color(0xFFDC2626),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'المقاصة 1103 = 0.00 (مصفرة تماماً عبر العملات الثلاث)',
-                          style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
+                      ),
+                      const SizedBox(height: 16),
                   // البصمة الرقمية للنزاهة SHA-256
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -823,6 +865,8 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
           ),
         ],
       ),
+    );
+      },
     );
   }
 

@@ -263,7 +263,7 @@ class AppState extends ChangeNotifier {
         final res = await ApiClient.instance.get(Endpoints.me);
         if (res['ok'] == true && res['user'] != null) {
           final uMap = res['user'] as Map<String, dynamic>;
-          me = _parseUser(uMap);
+          me = await _bridgeToLocal(_parseUser(uMap));
           _pendingAutoRoute = true; // إصلاح P0: التوجيه لبوابة الدور عند فتح التطبيق
           await refresh();
         }
@@ -343,7 +343,7 @@ class AppState extends ChangeNotifier {
           try {
             final meRes = await ApiClient.instance.get(Endpoints.me);
             if (meRes['ok'] == true && meRes['user'] != null) {
-              me = _parseUser(meRes['user'] as Map<String, dynamic>);
+              me = await _bridgeToLocal(_parseUser(meRes['user'] as Map<String, dynamic>));
               apiMerchantRoles = _parseApiMerchantRoles((meRes['user'] as Map<String, dynamic>)['merchantRoles']);
               await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
               _pendingAutoRoute = true; // إصلاح P0: فتح لوحة الدور مباشرة بعد الدخول
@@ -382,7 +382,10 @@ class AppState extends ChangeNotifier {
     } on ApiException catch (e) {
       // السقوط للمحرك المحلي فقط عند انقطاع الاتصال (statusCode == null) —
       // أما رفض الخادم (كلمة خاطئة 401، حظر 429) فيُعرض سببه كما هو.
-      if (e.statusCode == null) {
+      // الاستثناء الوحيد: الحسابات التجريبية المدمجة (تُعرَف برقم هاتفها في البذور)
+      // تبقى قابلة للدخول محلياً كي تعمل تجربة الأدوار دون اعتماد على الخادم.
+      final isDemoAccount = demoAccounts.any((a) => a['phone'] == phone.trim());
+      if (e.statusCode == null || (e.statusCode == 401 && isDemoAccount)) {
         final localRes = await eng.login(phone, password);
         if (localRes.ok) {
           final u = User.fromMap(localRes.data['user'] as Map<String, Object?>);
@@ -438,7 +441,7 @@ class AppState extends ChangeNotifier {
 
           final meRes = await ApiClient.instance.get(Endpoints.me);
           if (meRes['ok'] == true && meRes['user'] != null) {
-            me = _parseUser(meRes['user'] as Map<String, dynamic>);
+            me = await _bridgeToLocal(_parseUser(meRes['user'] as Map<String, dynamic>));
             apiMerchantRoles = _parseApiMerchantRoles((meRes['user'] as Map<String, dynamic>)['merchantRoles']);
             await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
             _pendingAutoRoute = true; // إصلاح P0: توجيه بعد التحقق من OTP
@@ -654,6 +657,145 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // ============================================================
+  // جسر الهوية: الخادم ↔ محرك الجهاز
+  // مستخدم الخادم معرّفه cuid (نحوله إلى hash) ولا يملك صفاً في SQLite، فكان محرك
+  // الجهاز (السوق/الدفع/الطلبات/المحفظة) يردّ «المستخدم غير موجود» ويُنشئ جيوباً
+  // فارغة رغم وجود رصيد حقيقي على الخادم — وهذا بالضبط ما رآه المستخدم في ورقة
+  // الدفع (0 في كل جيب + «المستخدم غير موجود») بينما الرئيسية تعرض رصيد الخادم.
+  // الحل: نتبنى المستخدم المحلي بالهاتف إن وُجد (استمرارية البيانات المحلية)،
+  // وإلا نُنشئ له ظلاً محلياً بنفس البيانات؛ ثم نُنشئ جيوبه المحلية من أرصدة
+  // الخادم مرة واحدة (أو عند طلب صريح للمزامنة) حتى يعمل المحرك برصيد حقيقي.
+  // ============================================================
+
+  User _withId(User u, int id) => User(
+        id: id,
+        username: u.username,
+        phone: u.phone,
+        name: u.name,
+        role: u.role,
+        status: u.status,
+        kyc: u.kyc,
+        country: u.country,
+        avatar: u.avatar,
+        createdAt: u.createdAt,
+        kycDocumentRef: u.kycDocumentRef,
+        kycReviewedAt: u.kycReviewedAt,
+        kycRejectionReason: u.kycRejectionReason,
+        kycSubmittedAt: u.kycSubmittedAt,
+        isFamilyRestricted: u.isFamilyRestricted,
+        familyHeadId: u.familyHeadId,
+      );
+
+  /// إسقاط مستخدم الخادم على محرك الجهاز وإرجاعه بمعرّف محلي صالح
+  Future<User> _bridgeToLocal(User u) async {
+    try {
+      final d = await Db.instance();
+      final byPhone = u.phone.isEmpty
+          ? <Map<String, Object?>>[]
+          : await d.query('users', where: 'phone = ?', whereArgs: [u.phone], limit: 1);
+      int localId;
+      if (byPhone.isNotEmpty) {
+        localId = byPhone.first['id'] as int;
+        // الخادم مصدر الحقيقة للاسم/الدور/التوثيق/الحالة
+        await d.update(
+          'users',
+          {
+            'name': u.name,
+            'role': u.role,
+            'kyc': u.kyc,
+            'status': u.status,
+            'country': u.country,
+            if (u.kycDocumentRef != null) 'kycDocumentRef': u.kycDocumentRef,
+          },
+          where: 'id = ?',
+          whereArgs: [localId],
+        );
+      } else {
+        localId = u.id;
+        // كلمة مرور غير قابلة للاستخدام محلياً: الدخول المحلي يقارن بـ hashSHA،
+        // والسلسلة الفارغة لا تساوي أي hash — لا يمكن الدخول بهذا الظل دون الخادم
+        await d.insert('users', {
+          'id': localId,
+          'username': 'u_${u.phone}_$localId',
+          'phone': u.phone,
+          'password': '',
+          'name': u.name,
+          'role': u.role,
+          'status': u.status,
+          'kyc': u.kyc,
+          'country': u.country,
+          'avatar': u.avatar,
+          'createdAt': u.createdAt,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+      return localId == u.id ? u : _withId(u, localId);
+    } catch (e) {
+      debugPrint('_bridgeToLocal: $e');
+      return u;
+    }
+  }
+
+  /// إنشاء الجيوب المحلية من أرصدة الخادم — فقط للجيوب غير الموجودة محلياً
+  /// (لا نكتّب على حركة مالية محلية بخدمة سحابية لم ترَ العملية)
+  Future<void> _seedLocalPocketsFromServer(List<Pocket> serverPockets) async {
+    if (me == null || serverPockets.isEmpty) return;
+    try {
+      final d = await Db.instance();
+      final local = await d.query('pockets', where: 'userId = ?', whereArgs: [me!.id]);
+      final have = local.map((r) => r['number'] as int).toSet();
+      final haveCur = local.map((r) => r['currency'] as String?).whereType<String>().toSet();
+      for (final sp in serverPockets) {
+        final cur = sp.currency;
+        if (cur == null || cur.isEmpty || cur == 'POCKET_4') continue;
+        if (haveCur.contains(cur)) continue;
+        int num = 1;
+        while (have.contains(num)) {
+          num++;
+        }
+        await d.insert('pockets', {'userId': me!.id, 'number': num, 'currency': cur, 'balance': sp.balance},
+            conflictAlgorithm: ConflictAlgorithm.ignore);
+        have.add(num);
+        haveCur.add(cur);
+      }
+    } catch (e) {
+      debugPrint('_seedLocalPocketsFromServer: $e');
+    }
+  }
+
+  /// مزامنة صريحة (بطلب من المستخدم): انسخ أرصدة الخادم إلى جيوب الجهاز
+  Future<OpResult> syncPocketsFromServer() async {
+    if (me == null) return OpResult(false, 'يرجى تسجيل الدخول أولاً');
+    try {
+      final res = await ApiClient.instance.get(Endpoints.walletPockets);
+      if (res['ok'] != true || res['wallet']?['pockets'] == null) {
+        return OpResult(false, 'لم تصل أرصدة من الخادم');
+      }
+      final list = <Pocket>[];
+      for (final p in (res['wallet']['pockets'] as List)) {
+        list.add(_parsePocket(p as Map<String, dynamic>));
+      }
+      final d = await Db.instance();
+      final local = await d.query('pockets', where: 'userId = ?', whereArgs: [me!.id]);
+      for (final sp in list) {
+        if (sp.currency == null || sp.currency == 'POCKET_4') continue;
+        final row = local.where((r) => r['currency'] == sp.currency).toList();
+        if (row.isEmpty) {
+          await _seedLocalPocketsFromServer(list);
+        } else {
+          await d.update('pockets', {'balance': sp.balance}, where: 'id = ?', whereArgs: [row.first['id']]);
+        }
+      }
+      userPockets = await repo.pockets(me!.id);
+      notifyListeners();
+      return OpResult(true, 'تم تحديث الأرصدة من الخادم');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تحديث الأرصدة');
+    }
+  }
+
   /// جلب الجيوب الحية من GET /api/wallet/pockets
   Future<List<Pocket>> fetchPockets() async {
     try {
@@ -665,6 +807,16 @@ class AppState extends ChangeNotifier {
         for (final p in rawPockets) {
           final pm = p as Map<String, dynamic>;
           list.add(_parsePocket(pm));
+        }
+        // الرصيد المعروض = رصيد محرك الجهاز (هو الذي ينفّذ الدفع فعلاً)؛ أرصدة
+        // الخادم تُستخدم لإنشاء الجيوب الناقصة فقط — وإلا ظهرت الرئيسية برصيد
+        // سحابي لا يطابق ما تخصمه ورقة الدفع من الجهاز.
+        await _seedLocalPocketsFromServer(list);
+        if (me != null) {
+          try {
+            userPockets = await repo.pockets(me!.id);
+            return userPockets;
+          } catch (_) {}
         }
         userPockets = list;
         return list;
@@ -839,11 +991,14 @@ class AppState extends ChangeNotifier {
   Future<void> refresh() async {
     if (me == null) return;
     try {
+      // بلا توكن لا معنى لسؤال الخادم عن الجلسة (يردّ 401) — جلسة محلية صرفة
+      final prefs = await SharedPreferences.getInstance();
+      final hasToken = (prefs.getString(ApiConfig.tokenKey) ?? '').isNotEmpty;
       try {
-        final meRes = await ApiClient.instance.get(Endpoints.me);
-        if (meRes['ok'] == true && meRes['user'] != null) {
+        final meRes = hasToken ? await ApiClient.instance.get(Endpoints.me) : null;
+        if (meRes != null && meRes['ok'] == true && meRes['user'] != null) {
           final uMap = meRes['user'] as Map<String, dynamic>;
-          me = _parseUser(uMap);
+          me = await _bridgeToLocal(_parseUser(uMap));
           // إصلاح P0: التقاط أدوار العمل من الخادم في كل تحديث
           apiMerchantRoles = _parseApiMerchantRoles(uMap['merchantRoles']);
           if (meRes['security']?['vpnRequired'] != null) {

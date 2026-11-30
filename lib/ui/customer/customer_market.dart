@@ -1404,7 +1404,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                 children: [
                                   Text('تصفح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.primary)),
                                   SizedBox(width: 3),
-                                  Icon(Icons.arrow_back_ios_new, size: 10, color: A2Z.primary),
+                                  Icon(Icons.arrow_forward_ios, size: 10, color: A2Z.primary),
                                 ],
                               ),
                             ],

@@ -3,13 +3,13 @@
 // client-account.tsx: AccountTab + ProfileSheet + KycSheet
 // ============================================================
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/geo_qr_views.dart';
+import '../common/settings.dart';
 import '../common/widgets.dart';
 import 'customer_account_widgets.dart';
 import 'customer_life_pages.dart';
@@ -30,18 +30,6 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
   List<Pocket> _pockets = [];
   int _rewardPoints = 0;
   bool _loading = true;
-
-  /// إصدار التطبيق الحقيقي من PackageInfo (يُعرض '—' عند تعذر القراءة)
-  static final Future<String> _versionFuture = _loadAppVersion();
-
-  static Future<String> _loadAppVersion() async {
-    try {
-      final info = await PackageInfo.fromPlatform();
-      return info.version;
-    } catch (_) {
-      return '—';
-    }
-  }
 
   @override
   void initState() {
@@ -171,7 +159,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         sub: 'الاسم والهاتف والدولة',
                         onClick: () => _openProfile(me, pocketCount),
                       ),
-                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
                       A2ZSettingRow(
                         icon: '🛡️',
                         label: 'توثيق الهوية',
@@ -194,7 +182,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         ),
                         onClick: () => _openKyc(me),
                       ),
-                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
                       A2ZSettingRow(
                         icon: '🔐',
                         label: 'الأمان وكلمة المرور',
@@ -221,7 +209,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const MetalsPage()),
                         ),
                       ),
-                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
                       A2ZSettingRow(
                         icon: '🛍️',
                         label: 'السوق والطلبات',
@@ -231,7 +219,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const MarketScreen()),
                         ),
                       ),
-                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
                       A2ZSettingRow(
                         icon: '👨‍👩‍👧',
                         label: 'العائلة',
@@ -241,7 +229,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const FamilyPage()),
                         ),
                       ),
-                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
                       A2ZSettingRow(
                         icon: '🧾',
                         label: 'سداد الفواتير',
@@ -268,7 +256,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const RewardsPage()),
                         ),
                       ),
-                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
                       A2ZSettingRow(
                         icon: '📒',
                         label: 'سجل العمليات',
@@ -278,7 +266,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const LedgerPage()),
                         ),
                       ),
-                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
                       A2ZSettingRow(
                         icon: '🔔',
                         label: 'موافقاتي',
@@ -305,7 +293,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const CustomerSupportView()),
                         ),
                       ),
-                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
                       A2ZSettingRow(
                         icon: 'ℹ️',
                         label: 'حول المنصة',
@@ -319,39 +307,10 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                   ),
                   const SizedBox(height: 14),
 
-                  // زر الخروج
-                  Container(
-                    decoration: BoxDecoration(
-                      color: A2Z.surfaceOf(context),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: A2Z.lineOf(context)),
-                    ),
-                    child: A2ZSettingRow(
-                      icon: '🚪',
-                      label: 'تسجيل الخروج',
-                      sub: 'نهاية الجلسة بأمان',
-                      danger: true,
-                      onClick: () => showA2ZLogoutSheet(context),
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-                  // الإصدار الحقيقي من PackageInfo بدل نص ثابت
-                  Center(
-                    child: FutureBuilder<String>(
-                      future: _versionFuture,
-                      builder: (context, snap) => Text(
-                        'A2Z • v${snap.data ?? '…'}',
-                        style: TextStyle(
-                          fontFamily: 'A2Z',
-                          fontSize: 11,
-                          color: A2Z.inkSoftOf(context),
-                          fontWeight: FontWeight.w700,
-                        ),
-                        textDirection: TextDirection.ltr,
-                      ),
-                    ),
-                  ),
+                  // الإعدادات العامة المشتركة — نفس مجموعة الإعدادات في كل الأدوار
+                  // (الثيم، الإشعارات، تبديل البوابة، الدعم، الخروج المؤكد) + الإصدار
+                  const A2ZCommonSettings(portalLabel: 'العميل'),
+                  const A2ZVersionFooter(),
                   const SizedBox(height: 30),
                 ],
               ),
@@ -571,7 +530,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         ],
                       ),
                     ),
-                    const Icon(Icons.arrow_back_ios_new, size: 14, color: Color(0xFFF59E0B)),
+                    const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFFF59E0B)) // RTL: يشير يساراً = «اذهب»,
                   ],
                 ),
               ),

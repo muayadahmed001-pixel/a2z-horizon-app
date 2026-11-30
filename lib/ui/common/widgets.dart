@@ -363,8 +363,15 @@ class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
     final app = context.watch<AppState>();
     // إصلاح موحد: زر تبديل البوابات الواضح + زر الثيم الحقيقي في كل الشاشات
     // التي تستخدم A2ZAppBar (POS/السائق/الإدارة/التاجر/الصفحات الفرعية)
+    // زر تبديل البوابة في شريط التطبيق مضغوط (أيقونة فقط): الشريحة الكاملة كانت
+    // تتراكب مع العنوان على الشاشات الضيقة. الشريحة الكاملة تبقى في A2ZHeader.
     final defaultActions = <Widget>[
-      const PortalSwitchPill(),
+      if (app.availablePortals.length > 1)
+        IconButton(
+          icon: const Icon(Icons.swap_horiz_rounded),
+          tooltip: 'تبديل البوابة',
+          onPressed: () => const PortalSwitchPill().openPortalSheet(context),
+        ),
       IconButton(
         icon: Icon(app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round),
         tooltip: app.isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
@@ -374,9 +381,18 @@ class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
     ];
     // v15.4.1: دعم عنوان فرعي (يُستخدم من صفحات التاجر بدل AppBar اليدوي
     // الذي كان يخفي النص فوق الخلفية الزرقاء)
+    final canPop = Navigator.canPop(context);
     return AppBar(
+      // زر رجوع بتلميح عربي (التلميح الافتراضي «Back» إنجليزي لعدم وجود ترجمة Material)
+      leading: canPop
+          ? IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              tooltip: 'رجوع',
+              onPressed: () => Navigator.maybePop(context),
+            )
+          : null,
       title: subtitle == null || subtitle!.isEmpty
-          ? Text(title)
+          ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
@@ -598,7 +614,7 @@ class PortalSwitchPill extends StatelessWidget {
                       trailing: isCurrent
                           ? Icon(Icons.check_circle_rounded, color: A2Z.okOf(context))
                           // RTL: السهم لليسار يدل على التقدم للأمام في الواجهة العربية
-                          : const Icon(Icons.chevron_left_rounded, size: 18),
+                          : const Icon(Icons.chevron_right_rounded, size: 18),
                     ),
                   );
                 }),
@@ -1049,7 +1065,7 @@ class _DrawerItem extends StatelessWidget {
       ),
       title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
       subtitle: Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11)),
-      trailing: const Icon(Icons.chevron_left, color: Color(0xFF90CAF9), size: 18),
+      trailing: const Icon(Icons.arrow_forward_rounded, color: Color(0xFF90CAF9), size: 16), // في RTL يشير يساراً = «اذهب»
     );
   }
 }

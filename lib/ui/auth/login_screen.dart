@@ -423,21 +423,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               decoration: InputDecoration(
                                 labelText: 'رقم الهاتف',
                                 hintText: '770000001',
-                                prefixIcon: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                                  margin: const EdgeInsets.only(left: 8),
-                                  decoration: const BoxDecoration(
-                                    border: Border(right: BorderSide(color: Color(0xFFCFD8DC))),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.call_rounded, size: 15, color: Color(0xFF0D47A1)),
-                                      SizedBox(width: 4),
-                                      Text('+967', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontSize: 13), textDirection: TextDirection.ltr),
-                                    ],
-                                  ),
-                                ),
+                                // البادئة نص داخل الحقل (prefixText) حتى يطفو عنوان «رقم الهاتف»
+                                // فوق الحقل كاملاً بدل تراكبه مع +967 (كانت تظهر فوقها)
+                                prefixIcon: const Icon(Icons.call_rounded, size: 18, color: A2Z.primary),
+                                prefixText: '+967  ',
+                                prefixStyle: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontSize: 14, fontFamily: 'A2Z'),
                                 filled: true,
                                 fillColor: const Color(0xFFF8FAFC),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),

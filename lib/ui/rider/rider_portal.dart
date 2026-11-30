@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../common/premium.dart';
+import '../common/settings.dart';
 import '../notifications_screen.dart';
 import '../common/geo_qr_views.dart';
 import 'rider_history_earnings_view.dart';
@@ -845,10 +846,9 @@ class _RiderProfileState extends State<_RiderProfile> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final me = app.me!;
-
     return Scaffold(
       appBar: A2ZAppBar(
-        title: 'حساب الكابتن',
+        title: 'الإعدادات',
         actions: [
           IconButton(
             icon: Badge(
@@ -864,217 +864,110 @@ class _RiderProfileState extends State<_RiderProfile> {
           ),
         ],
       ),
+      // الصفحة الموحّدة (نفس تصميم الإعدادات في كل البوابات): ترويسة الحساب +
+      // مجموعات الإعدادات + الإعدادات العامة المشتركة + تذييل الإصدار
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          // بطاقة الكابتن
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE3F2FD),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF1E88E5), width: 1.5),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(me.avatar, style: const TextStyle(fontSize: 28)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(me.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                            Text('${me.phone} • كابتن توصيل معتمد 🛵', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
-                          ],
-                        ),
-                      ),
-                      StatusChip(_isOnline ? 'متاح للطلب' : 'غير متاح', tone: _isOnline ? 'ok' : 'muted', small: true),
-                    ],
-                  ),
-                  const Divider(height: 22),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('حالة الاستعداد لاستقبال طلبات التوصيل:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                      Switch(
-                        value: _isOnline,
-                        onChanged: _setOnline,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+          A2ZProfileHeader(
+            name: me.name,
+            phone: me.phone,
+            roleLabel: 'كابتن توصيل',
+            avatar: me.avatar,
+            kyc: me.kyc,
+            balanceLine: _isOnline ? 'متاح لاستقبال طلبات التوصيل' : 'غير متاح لاستقبال الطلبات',
           ),
-          const SizedBox(height: 14),
-
-          // بيانات المركبة والتسليم (Fleet Vehicle Selection)
-          const SectionHead(icon: '🛵', title: 'بيانات أسطول التوصيل', sub: 'اختر مركبتك الحالية لنظام التوجيه — تُحفظ محلياً'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('نوع مركبة التوصيل النشطة:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ChoiceChip(
-                        avatar: const Text('🛵'),
-                        label: const Text('دراجة نارية'),
-                        selected: _vehicleType.contains('دراجة نارية'),
-                        onSelected: (s) => _setVehicle('دراجة نارية (Motorcycle)'),
-                      ),
-                      ChoiceChip(
-                        avatar: const Text('🚗'),
-                        label: const Text('سيارة (عائلي/كبير)'),
-                        selected: _vehicleType.contains('سيارة'),
-                        onSelected: (s) => _setVehicle('سيارة (Car)'),
-                      ),
-                      ChoiceChip(
-                        avatar: const Text('🚲'),
-                        label: const Text('دراجة هوائية'),
-                        selected: _vehicleType.contains('دراجة هوائية'),
-                        onSelected: (s) => _setVehicle('دراجة هوائية (Bicycle)'),
-                      ),
-                      ChoiceChip(
-                        avatar: const Text('⚡'),
-                        label: const Text('سكوتر كهربائي'),
-                        selected: _vehicleType.contains('سكوتر'),
-                        onSelected: (s) => _setVehicle('سكوتر كهربائي (E-Scooter)'),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 20),
-                  Row(
-                    children: [
-                      const Expanded(child: Text('اللوحة ونطاق التوصيل:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5))),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: A2Z.primary),
-                        onPressed: _editVehicleDetails,
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('تعديل'),
-                      ),
-                    ],
-                  ),
-                  KV('المركبة الحالية', _vehicleType),
-                  KV('رقم اللوحة', _plate.isEmpty ? 'غير محدد — اضغط تعديل' : _plate),
-                  KV('نطاق التوصيل', _range.isEmpty ? 'غير محدد — اضغط تعديل' : _range),
-                  const KV('نظام التحقق', 'رمز سري PIN رباعي عند التسليم'),
-                  const KV('أتعاب التوصيل', 'تُصرف فورياً إلى المحفظة عند كل تسليم'),
-                ],
+          A2ZSettingsGroup(
+            icon: Icons.online_prediction_rounded,
+            title: 'حالة التخوي',
+            subtitle: 'تظهر للمنصة والمتاجر فور تغييرها وتُحفظ على هذا الجهاز',
+            tiles: [
+              A2ZSettingsTile(
+                icon: Icons.power_settings_new_rounded,
+                title: _isOnline ? 'متاح للطلب' : 'غير متاح',
+                subtitle: _isOnline ? 'ستصلك طلبات التوصيل المتاحة في نطاقك' : 'لن تصلك طلبات جديدة حتى تعيد التفعيل',
+                toggleValue: _isOnline,
+                onToggle: _setOnline,
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 14),
-
-          // إحصائيات الأداء السريعة
+          A2ZSettingsGroup(
+            icon: Icons.two_wheeler_rounded,
+            title: 'المركبة',
+            subtitle: 'تُستخدم لنظام توجيه الطلبات',
+            tiles: [
+              A2ZSettingsTile(
+                icon: Icons.moped_rounded,
+                title: 'نوع المركبة',
+                subtitle: _vehicleType,
+                onTap: _editVehicleDetails,
+              ),
+              A2ZSettingsTile(
+                icon: Icons.pin_outlined,
+                title: 'رقم اللوحة ونطاق التوصيل',
+                subtitle: '${_plate.isEmpty ? 'اللوحة غير محددة' : _plate} • ${_range.isEmpty ? 'النطاق غير محدد' : _range}',
+                onTap: _editVehicleDetails,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _vehicleChip('🛵', 'دراجة نارية', 'دراجة نارية (Motorcycle)'),
+                    _vehicleChip('🚗', 'سيارة', 'سيارة (Car)'),
+                    _vehicleChip('🚲', 'دراجة هوائية', 'دراجة هوائية (Bicycle)'),
+                    _vehicleChip('⚡', 'سكوتر كهربائي', 'سكوتر كهربائي (E-Scooter)'),
+                  ],
+                ),
+              ),
+            ],
+          ),
           FutureBuilder<Map<String, int>>(
             future: app.repo.riderStats(me.id),
             builder: (ctx, snap) {
               final s = snap.data ?? {};
-              return Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: A2Z.surfaceOf(context),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: A2Z.lineOf(context)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('🏁 المنجزة', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
-                          const SizedBox(height: 4),
-                          Text('${s['delivered'] ?? 0} طلب', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, fontFamily: 'A2Z')),
-                        ],
-                      ),
-                    ),
+              return A2ZSettingsGroup(
+                icon: Icons.insights_rounded,
+                title: 'الأداء',
+                subtitle: 'ملخص الطلبات المنجزة والأتعاب',
+                tiles: [
+                  A2ZSettingsTile(
+                    icon: Icons.flag_rounded,
+                    title: 'الطلبات المنجزة',
+                    subtitle: 'كل طلب سُلّم برمز PIN منذ انضمامك',
+                    trailing: Text('${s['delivered'] ?? 0}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: A2Z.surfaceOf(context),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: A2Z.lineOf(context)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('💰 إجمالي الأتعاب', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
-                          const SizedBox(height: 4),
-                          Text(Money.fmt(s['earned'] ?? 0, withSymbol: true), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.okOf(context), fontFamily: 'A2Z')),
-                        ],
-                      ),
-                    ),
+                  A2ZSettingsTile(
+                    icon: Icons.payments_rounded,
+                    title: 'إجمالي الأتعاب',
+                    subtitle: 'تُصرف فورياً إلى المحفظة عند كل تسليم',
+                    trailing: Text(Money.fmt(s['earned'] ?? 0, withSymbol: true), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: A2Z.okOf(context), fontFamily: 'A2Z')),
+                  ),
+                  A2ZSettingsTile(
+                    icon: Icons.receipt_long_rounded,
+                    title: 'الأرباح والسجل',
+                    subtitle: 'تاريخ التوصيلات والعهدة النقدية',
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RiderHistoryEarningsView())),
                   ),
                 ],
               );
             },
           ),
-          if (app.availablePortals.length > 1) ...[
-            const Text('تبديل البوابة 🔄', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-            const SizedBox(height: 8),
-            ...app.availablePortals.where((p) => p != 'driver').map((p) {
-              final titles = {
-                'client': 'محفظتي الشخصية 👤',
-                'merchant': 'بوابة التاجر 🏪',
-                'pos': 'نقطة البيع الكاشير ⚡',
-                'admin': 'لوحة الإدارة العامة 🛡️',
-              };
-              return Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(titles[p] ?? p, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                  onTap: () => app.setPortal(p),
-                ),
-              );
-            }),
-            const SizedBox(height: 14),
-          ],
-
-          // زر تسجيل الخروج الصريح والبارز
-          FilledButton.icon(
-            onPressed: () async {
-              final ok = await confirmMoney(
-                context,
-                title: 'تسجيل الخروج',
-                amountLine: 'ستعود إلى شاشة تسجيل الدخول',
-                confirmLabel: 'خروج',
-                danger: true,
-              );
-              if (!ok || !context.mounted) return;
-              await context.read<AppState>().logout();
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: A2Z.destructiveOf(context),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            icon: const Icon(Icons.logout),
-            label: const Text('تسجيل الخروج من حساب الكابتن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-          ),
-          const SizedBox(height: 16),
+          const A2ZCommonSettings(portalLabel: 'الكابتن'),
+          const A2ZVersionFooter(),
         ],
       ),
     );
   }
-}
 
+  Widget _vehicleChip(String emoji, String label, String value) {
+    final selected = _vehicleType == value;
+    return ChoiceChip(
+      avatar: Text(emoji),
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => _setVehicle(value),
+    );
+  }
+}

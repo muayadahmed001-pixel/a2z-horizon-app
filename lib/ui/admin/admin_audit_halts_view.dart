@@ -90,6 +90,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
 
     return RefreshIndicator(
       onRefresh: () async => app.bump(),
@@ -97,9 +98,11 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
         future: app.repo.systemHalts(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingView(label: 'جارٍ جلب حالات التوقف…');
           }
-
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر جلب حالات التوقف', onRetry: () => app.bump());
+          }
           final halts = snap.data ?? [];
           final activeHalts = halts.where((h) => (h['isResolved'] as int? ?? 0) == 0).toList();
           final isNormal = activeHalts.isEmpty;
@@ -151,7 +154,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                           const SizedBox(height: 3),
                           Text(
                             isNormal
-                                ? 'ميزان المراجعة متطابق بالكامل مع كشوفات البنوك — لا توجد انحرافات محاسبية.'
+                                ? 'لا توجد توقفات نشطة — العمليات تعمل بشكل طبيعي.'
                                 : 'تم رصد تباين محاسبي أو أمر مشبوه وتوقفت العمليات المتأثرة لحماية الأصول.',
                             style: TextStyle(
                               fontFamily: 'A2Z',
@@ -173,16 +176,17 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  side: const BorderSide(color: Color(0xFF1976D2), width: 1.4),
-                  backgroundColor: const Color(0xFFE3F2FD).withValues(alpha: 0.3),
+                  side: BorderSide(color: cs.primary, width: 1.4),
+                  foregroundColor: cs.primary,
+                  backgroundColor: cs.primary.withValues(alpha: 0.08),
                 ),
                 onPressed: _runningHeartbeat ? null : _runHeartbeatCheck,
                 icon: _runningHeartbeat
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.speed_rounded, color: Color(0xFF0D47A1), size: 20),
-                label: const Text(
+                    ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary))
+                    : Icon(Icons.speed_rounded, color: cs.primary, size: 20),
+                label: Text(
                   'فحص نبض الميزان المزدوج اللحظي (Double-Entry Heartbeat)',
-                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0D47A1)),
+                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: cs.primary),
                 ),
               ),
               const SizedBox(height: 18),
@@ -193,11 +197,11 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                 children: [
                   const Text(
                     'سجل قاطع الدائرة والتوقفات',
-                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44)),
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15),
                   ),
                   Text(
                     '${halts.length} حالة مسجلة',
-                    style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
                   ),
                 ],
               ),
@@ -215,26 +219,27 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
   }
 
   Widget _buildEmptyHalts() {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
       ),
       child: Column(
-        children: const [
-          Icon(Icons.check_circle_outline_rounded, size: 48, color: Color(0xFF16A34A)),
-          SizedBox(height: 12),
+        children: [
+          Icon(Icons.check_circle_outline_rounded, size: 48, color: A2Z.okOf(context)),
+          const SizedBox(height: 12),
           Text(
-            'لا توجد أي حالات توقف — النظام يعمل بسلاسة',
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF0A1F44)),
+            'لا توجد أي حالات توقف مسجلة',
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
-            'قاطع الدائرة المحاسبي لم يُفعّل ولا مرة، وأرصدة الأمانة والبنوك مطابقة في كل ثانية.',
+            'لم يُفعّل قاطع الدائرة المحاسبي حتى الآن — يمكنك التحقق من ميزان المراجعة بزر «فحص نبض الميزان المزدوج».',
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
           ),
         ],
       ),
@@ -244,7 +249,8 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
   Widget _buildHaltCard(Map<String, Object?> h) {
     final isResolved = (h['isResolved'] as int? ?? 0) == 1;
     final id = h['id'] as int;
-    final checkName = (h['checkName'] ?? 'CIRCUIT_BREAKER') as String;
+    final cs = Theme.of(context).colorScheme;
+    final checkName = (h['checkName'] ?? '').toString().isNotEmpty ? h['checkName'] as String : 'فحص رقابي';
     final details = (h['details'] ?? '') as String;
     final createdAt = (h['createdAt'] ?? '') as String;
     final resolvedBy = h['resolvedBy'] as String?;
@@ -254,10 +260,10 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isResolved ? const Color(0xFFE2E8F0) : const Color(0xFFFECACA),
+          color: isResolved ? cs.outline.withValues(alpha: 0.5) : A2Z.destructiveOf(context).withValues(alpha: 0.5),
           width: isResolved ? 1 : 1.6,
         ),
       ),
@@ -267,38 +273,45 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    isResolved ? Icons.check_circle_rounded : Icons.report_problem_rounded,
-                    color: isResolved ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    checkName,
-                    style: const TextStyle(
-                      fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
-                      fontSize: 13,
-                      color: Color(0xFF0A1F44),
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      isResolved ? Icons.check_circle_rounded : Icons.report_problem_rounded,
+                      color: isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context),
+                      size: 20,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        checkName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'A2Z',
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
+                          color: A2Z.inkOf(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isResolved ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                  color: (isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context)).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  isResolved ? 'تمت المعالجة ✓' : 'توقف نشط ⚠️',
+                  isResolved ? 'تمت المعالجة' : 'توقف نشط',
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontWeight: FontWeight.w900,
                     fontSize: 10,
-                    color: isResolved ? const Color(0xFF15803D) : const Color(0xFFDC2626),
+                    color: isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                   ),
                 ),
               ),
@@ -307,7 +320,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
           const SizedBox(height: 8),
           Text(
             details,
-            style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: Color(0xFF334155), height: 1.4),
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(context), height: 1.4),
           ),
           const SizedBox(height: 8),
           Row(
@@ -315,12 +328,12 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
             children: [
               Text(
                 'التاريخ: ${createdAt.length >= 16 ? createdAt.substring(0, 16) : createdAt}',
-                style: const TextStyle(fontFamily: 'A2Z', fontSize: 10, color: Color(0xFF94A3B8)),
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context)),
               ),
               if (isResolved && resolvedBy != null)
                 Text(
                   'المعالج: $resolvedBy ${resolvedAt != null && resolvedAt.length >= 10 ? "(${resolvedAt.substring(0, 10)})" : ""}',
-                  style: const TextStyle(fontFamily: 'A2Z', fontSize: 10, color: Color(0xFF16A34A), fontWeight: FontWeight.w700),
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.okOf(context), fontWeight: FontWeight.w700),
                 ),
             ],
           ),
@@ -399,7 +412,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
             ),
             const SizedBox(height: 6),
             Text(
-              'ملاحظة: تغطية البنوك (1101 = 2101 + 2105) وخزائن المعادن تُفحص في بطاقة «الامتثال» بتبويب أدوات الإدارة.',
+              'ملاحظة: تغطية البنوك وخزائن المعادن تُفحص في بطاقة «الامتثال المالي» بقسم النزاعات وAML.',
               style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, height: 1.4, color: A2Z.ink3Of(ctx)),
             ),
           ],
@@ -508,9 +521,11 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
         future: app.repo.auditLogs(limit: 80),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingView(label: 'جارٍ جلب سجل التدقيق…');
           }
-
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر جلب سجل التدقيق', onRetry: () => app.bump());
+          }
           final allLogs = snap.data ?? [];
           final filteredLogs = allLogs.where((l) {
             if (_filter == 'AUTH') return l.action.contains('LOGIN') || l.action.contains('AUTH') || l.action.contains('OTP');
@@ -608,6 +623,7 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
 
   Widget _buildFilterChip(String key, String label) {
     final sel = _filter == key;
+    final cs = Theme.of(context).colorScheme;
     return ChoiceChip(
       selected: sel,
       label: Text(
@@ -616,12 +632,12 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
           fontFamily: 'A2Z',
           fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
           fontSize: 11.5,
-          color: sel ? Colors.white : const Color(0xFF475569),
+          color: sel ? cs.onPrimary : A2Z.inkOf(context),
         ),
       ),
-      selectedColor: const Color(0xFF0D47A1),
-      backgroundColor: Colors.white,
-      side: BorderSide(color: sel ? const Color(0xFF0D47A1) : const Color(0xFFE2E8F0)),
+      selectedColor: cs.primary,
+      backgroundColor: cs.surface,
+      side: BorderSide(color: sel ? cs.primary : cs.outline.withValues(alpha: 0.6)),
       onSelected: (_) => setState(() => _filter = key),
     );
   }
@@ -630,26 +646,25 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
     final isAuth = l.action.contains('LOGIN') || l.action.contains('AUTH') || l.action.contains('OTP');
     final isMoney = l.action.contains('TRANSFER') || l.action.contains('DEPOSIT') || l.action.contains('EXCHANGE');
 
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     Color badgeColor;
-    Color badgeBg;
     if (isAuth) {
-      badgeColor = const Color(0xFF2563EB);
-      badgeBg = const Color(0xFFEFF6FF);
+      badgeColor = cs.primary;
     } else if (isMoney) {
-      badgeColor = const Color(0xFF16A34A);
-      badgeBg = const Color(0xFFDCFCE7);
+      badgeColor = A2Z.okOf(context);
     } else {
       badgeColor = const Color(0xFF7C3AED);
-      badgeBg = const Color(0xFFF5F3FF);
     }
+    final badgeBg = badgeColor.withValues(alpha: isDark ? 0.20 : 0.12);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -676,26 +691,26 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
               ),
               Text(
                 'سجل #${l.id} • ${l.createdAt.length >= 16 ? l.createdAt.substring(0, 16) : l.createdAt}',
-                style: const TextStyle(fontFamily: 'A2Z', fontSize: 10, color: Color(0xFF94A3B8)),
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context)),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             l.details,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF334155),
+              color: A2Z.inkOf(context),
               height: 1.35,
             ),
           ),
           if (l.actorId != null) ...[
             const SizedBox(height: 4),
             Text(
-              'المستخدم المستهدف / المنفذ: ID #${l.actorId}',
-              style: const TextStyle(fontFamily: 'A2Z', fontSize: 10, color: Color(0xFF64748B)),
+              'المنفذ: مستخدم #${l.actorId}',
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context)),
             ),
           ],
         ],
@@ -726,25 +741,28 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
       case 'HALT_RESOLVED':
         return 'استئناف قاطع الدائرة';
       default:
+        // كود غير معروف بصيغة تقنية (ALL_CAPS) — نص عام بدل الرمز الخام
+        if (RegExp(r'^[A-Z0-9_]+$').hasMatch(action)) return 'حركة إدارية';
         return action;
     }
   }
 
   Widget _buildEmptyLogs() {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
       ),
       child: Column(
-        children: const [
-          Icon(Icons.history_toggle_off_rounded, size: 48, color: Color(0xFF94A3B8)),
-          SizedBox(height: 10),
+        children: [
+          Icon(Icons.history_toggle_off_rounded, size: 48, color: A2Z.ink3Of(context)),
+          const SizedBox(height: 10),
           Text(
             'لا توجد سجلات تدقيق مسجلة',
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF0A1F44)),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
           ),
         ],
       ),

@@ -116,7 +116,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                           )
                         : null,
                     border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   ),
                 ),
               ),
@@ -130,10 +130,12 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                   BoxShadow(color: Color(0x331976D2), blurRadius: 8, offset: Offset(0, 3)),
                 ],
               ),
+              // حجم ثابت 46dp يطابق ارتفاع حقل البحث (كان زر 48dp يتجاوز الحقل ويبدو متداخلاً معه)
               child: IconButton(
+                style: IconButton.styleFrom(fixedSize: const Size(46, 46), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: widget.onOpenScanner,
                 icon: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 22),
-                tooltip: 'مسح الباركود بالكاميرا',
+                tooltip: 'إدخال الباركود',
               ),
             ),
           ],
@@ -536,64 +538,69 @@ class _PosCartPanelState extends State<PosCartPanel> {
                       ),
                       const SizedBox(width: 10),
 
-                      // اسم الصنف وسعر الوحدة
+                      // الاسم والإجمالي في سطر، وأدوات الكمية والإزالة في سطر ثانٍ
+                      // بأهداف لمس 44dp (كانت أزراراً مضغوطة 36×32 في سطر واحد ضيق)
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              line.product.name,
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    line.product.name,
+                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${Money.fmt(line.total)} ر.ي',
+                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0D47A1)),
+                                ),
+                              ],
                             ),
-                            Text(
-                              '${Money.fmt(line.product.price)} ر.ي × ${line.qty}',
-                              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+                            const SizedBox(height: 2),
+                            Text('سعر الوحدة ${Money.fmt(line.product.price)} ر.ي', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                IconButton(
+                                  style: IconButton.styleFrom(fixedSize: const Size(44, 44), padding: EdgeInsets.zero),
+                                  icon: const Icon(Icons.remove_circle_outline, size: 22, color: Color(0xFF64748B)),
+                                  tooltip: 'إنقاص الكمية',
+                                  onPressed: () => widget.onDecrement(line.product.id),
+                                ),
+                                SizedBox(
+                                  width: 36,
+                                  child: Text(
+                                    '${line.qty}',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, height: 1.2),
+                                  ),
+                                ),
+                                IconButton(
+                                  style: IconButton.styleFrom(fixedSize: const Size(44, 44), padding: EdgeInsets.zero),
+                                  icon: const Icon(Icons.add_circle, size: 22, color: Color(0xFF1976D2)),
+                                  tooltip: 'زيادة الكمية',
+                                  onPressed: line.qty >= line.product.stock ? null : () => widget.onIncrement(line.product.id),
+                                ),
+                                const Spacer(),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: const Color(0xFF94A3B8),
+                                    minimumSize: const Size(44, 44),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  ),
+                                  onPressed: () => widget.onRemove(line.product.id),
+                                  icon: const Icon(Icons.delete_outline, size: 18),
+                                  label: const Text('إزالة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ),
-
-                      // أدوات التحكم بالكمية
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove_circle_outline, size: 20, color: Color(0xFF64748B)),
-                            tooltip: 'إنقاص الكمية',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => widget.onDecrement(line.product.id),
-                          ),
-                          Text(
-                            '${line.qty}',
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.add_circle, size: 20, color: Color(0xFF1976D2)),
-                            tooltip: 'زيادة الكمية',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: line.qty >= line.product.stock ? null : () => widget.onIncrement(line.product.id),
-                          ),
-                        ],
-                      ),
-
-                      // الإجمالي للصنف
-                      SizedBox(
-                        width: 70,
-                        child: Text(
-                          Money.fmt(line.total),
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0D47A1)),
-                        ),
-                      ),
-
-                      // زر الإزالة
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFF94A3B8)),
-                        tooltip: 'إزالة الصنف من السلة',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => widget.onRemove(line.product.id),
                       ),
                     ],
                   ),
@@ -754,7 +761,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
                       ),
                       Text(
-                        'مسدس الباركود يكتب في الحقل أدناه — أو أدخل الرمز يدوياً (الكاميرا غير مفعّلة بعد)',
+                        'مسدّس الباركود يكتب في الحقل أدناه — أو أدخل الرمز يدوياً (الكاميرا غير مفعّلة بعد)',
                         style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                       ),
                     ],
@@ -819,7 +826,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                     left: 0,
                     right: 0,
                     child: Text(
-                      'امسح بمسدس الباركود أو أدخل الرمز يدوياً بالأسفل',
+                      'امسح بمسدّس الباركود أو أدخل الرمز يدوياً بالأسفل',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w700),
                     ),

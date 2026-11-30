@@ -101,7 +101,7 @@ class _DeluxeToastWidgetState extends State<_DeluxeToastWidget> with SingleTicke
     super.initState();
     _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
     _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
-    _slide = Tween<Offset>(begin: const Offset(0, -0.4), end: Offset.zero).animate(
+    _slide = Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(
       CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack),
     );
 
@@ -152,7 +152,8 @@ class _DeluxeToastWidgetState extends State<_DeluxeToastWidget> with SingleTicke
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     return Positioned(
-      top: media.padding.top + 12,
+      // أسفل الشاشة فوق شريط التنقل العائم: الإشعارات العلوية كانت تغطي ترويسة التطبيق
+      bottom: media.padding.bottom + 92,
       left: 16,
       right: 16,
       child: FadeTransition(

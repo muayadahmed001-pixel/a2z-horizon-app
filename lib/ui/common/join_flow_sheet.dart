@@ -607,7 +607,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_left_rounded, color: Color(0xFF1976D2), size: 24),
+                    const Icon(Icons.chevron_right_rounded, color: Color(0xFF1976D2), size: 24),
                   ],
                 ),
               ),

@@ -97,8 +97,6 @@ class _CustomerPortalState extends State<CustomerPortal> {
       ),
       body: Column(
         children: [
-          // لافتة وضع عدم الاتصال — رقيقة وغير متطفلة تحت الرأس مباشرة، مع زر إعادة محاولة
-          if (!app.serverOnline) _OfflineBanner(onRetry: app.bump),
           Expanded(
             child: Stack(
               children: [
@@ -359,20 +357,55 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        // زر إخفاء الرصيد
-                        GestureDetector(
-                          onTap: () => setState(() => _hideBalance = !_hideBalance),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.08),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: A2Z.nightBorder),
+                        // زرا إخفاء الرصيد + مزامنة الرصيد من الخادم (عند الاتصال)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (context.watch<AppState>().serverOnline)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Tooltip(
+                                  message: 'تحديث الرصيد من الخادم',
+                                  child: InkWell(
+                                    onTap: () async {
+                                      final r = await context.read<AppState>().syncPocketsFromServer();
+                                      if (!context.mounted) return;
+                                      toast(context, r.message, error: !r.ok);
+                                    },
+                                    borderRadius: BorderRadius.circular(22),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.08),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: A2Z.nightBorder),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(Icons.cloud_sync_rounded, color: Colors.white, size: 20),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            Tooltip(
+                              message: _hideBalance ? 'إظهار الرصيد' : 'إخفاء الرصيد',
+                              child: InkWell(
+                                onTap: () => setState(() => _hideBalance = !_hideBalance),
+                                borderRadius: BorderRadius.circular(22),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: A2Z.nightBorder),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(_hideBalance ? Icons.visibility_off : Icons.visibility, color: Colors.white, size: 20),
+                                ),
+                              ),
                             ),
-                            alignment: Alignment.center,
-                            child: Icon(_hideBalance ? Icons.visibility_off : Icons.visibility, color: Colors.white, size: 19),
-                          ),
+                          ],
                         ),
 
                         // الرصيد
@@ -425,9 +458,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                   final fxSar = double.tryParse(settings['fx_SAR'] ?? '') ?? 665.0;
                                   double usdVal = 0.0;
                                   if (cur == 'YER') {
-                                    usdVal = (bal / 100.0) / (fxUsd / 100.0);
+                                    usdVal = (bal / 100.0) / fxUsd; // الأسعار بوحدات كبرى (530.5) — قسمة إضافية على 100 كانت تضخّم المكافئ 100×
                                   } else if (cur == 'SAR') {
-                                    usdVal = ((bal / 100.0) * (fxSar / 100.0)) / (fxUsd / 100.0);
+                                    usdVal = ((bal / 100.0) * fxSar) / fxUsd;
                                   }
                                   return Padding(
                                     padding: const EdgeInsets.only(top: 2),
@@ -483,8 +516,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                 app.setActivePocketCurrency(p.currency ?? 'YER', index: idx);
                               },
                               child: Container(
-                                margin: const EdgeInsets.only(left: 8),
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                margin: EdgeInsets.only(left: idx == 0 ? 0 : 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                 decoration: BoxDecoration(
                                   gradient: sel ? A2Z.royalBlueGradient : null,
                                   color: sel ? null : Colors.white.withValues(alpha: 0.12),
@@ -508,8 +541,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                           GestureDetector(
                             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage())),
                             child: Container(
-                              margin: const EdgeInsets.only(left: 8),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              margin: const EdgeInsets.only(left: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(20),
@@ -522,7 +555,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                   const Text('🥇', style: TextStyle(fontSize: 13)),
                                   const SizedBox(width: 4),
                                   Text(
-                                    metals.isNotEmpty ? '${Grams.fmt(metals.first.milliGrams)} غرام' : 'خزنة الذهب',
+                                    metals.isNotEmpty ? '${Grams.fmt(metals.first.milliGrams)} غ' : 'خزنة الذهب',
                                     style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
                                   ),
                                 ],
@@ -714,7 +747,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => A2ZSheetBody(
-        showDragHandle: true,
+        showDragHandle: false, // مقبض الـ Material (من الثيم) يكفي — كان مقبضان متراكبان
         title: 'إجراءات وعمليات إضافية',
         scrollPaddingHorizontal: 4,
         child: Column(
@@ -1020,42 +1053,6 @@ class _TrustCard extends StatelessWidget {
           Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: cs.onSurface), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 2),
           Text(sub, style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
-        ],
-      ),
-    );
-  }
-}
-
-// لافتة وضع عدم الاتصال (واعية بالثيم عبر secondaryContainer)
-class _OfflineBanner extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _OfflineBanner({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      color: cs.secondaryContainer,
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-      child: Row(
-        children: [
-          Icon(Icons.cloud_off_rounded, size: 18, color: cs.onSecondaryContainer),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'وضع عدم الاتصال — البيانات محلية وستُزامَن عند الاتصال',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSecondaryContainer, height: 1.3),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          IconButton(
-            icon: Icon(Icons.refresh_rounded, size: 20, color: cs.onSecondaryContainer),
-            tooltip: 'إعادة المحاولة',
-            onPressed: onRetry,
-          ),
         ],
       ),
     );

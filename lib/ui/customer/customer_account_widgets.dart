@@ -3,6 +3,7 @@
 // مطابقة لـ client-account.tsx و bits.tsx
 // ============================================================
 import 'package:flutter/material.dart';
+import '../../core/theme.dart';
 
 
 const Map<String, String> kCountryAr = {
@@ -145,7 +146,7 @@ class A2ZSettingRow extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: danger ? const Color(0xFFFFF1F2) : const Color(0xFFEFF6FF),
+                color: danger ? A2Z.badSoftOf(context) : A2Z.primaryOf(context).withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(12),
               ),
               alignment: Alignment.center,
@@ -162,17 +163,17 @@ class A2ZSettingRow extends StatelessWidget {
                       fontFamily: 'A2Z',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
-                      color: danger ? const Color(0xFFE11D48) : const Color(0xFF0A1F44),
+                      color: danger ? A2Z.destructiveOf(context) : A2Z.inkOf(context),
                     ),
                   ),
                   if (sub != null && sub!.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
                       sub!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 11,
-                        color: Color(0xFF94A3B8),
+                        color: A2Z.inkSoftOf(context),
                         fontWeight: FontWeight.w500,
                       ),
                       maxLines: 1,
@@ -188,10 +189,10 @@ class A2ZSettingRow extends StatelessWidget {
             ],
             const SizedBox(width: 8),
             trailing ??
-                const Icon(
-                  Icons.arrow_back_ios_new,
+                Icon(
+                  Icons.arrow_forward_ios, // RTL: يشير يساراً = «اذهب»
                   size: 13,
-                  color: Color(0xFFCBD5E1),
+                  color: A2Z.ink3Of(context),
                 ),
           ],
         ),

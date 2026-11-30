@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/engine.dart' show hashPassword;
+import '../../core/constants.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -554,13 +555,17 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
         return 'أمين صندوق';
       case 'CASHIER':
         return 'كاشير';
+      case 'DRIVER':
       case 'DELIVERY_CAPTAIN':
         return 'كابتن توصيل';
+      case 'OWNER':
+        return 'مالك النشاط';
       case 'INVENTORY_MANAGER':
       case 'INVENTORY':
         return 'مخازن ومشتريات';
       default:
-        return role;
+        // لا نعرض كود الدور الخام (مثل DRIVER) للمستخدم — نرجع تسميته العربية إن وُجدت
+        return Roles.labels[role] ?? role;
     }
   }
 
@@ -575,8 +580,11 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
         return '💰';
       case 'CASHIER':
         return '🖥️';
+      case 'DRIVER':
       case 'DELIVERY_CAPTAIN':
         return '🛵';
+      case 'OWNER':
+        return '🏅';
       case 'INVENTORY_MANAGER':
       case 'INVENTORY':
         return '📦';

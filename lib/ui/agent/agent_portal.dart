@@ -1,23 +1,47 @@
 // ============================================================
 // A2Z HORIZON — بوابة وكيل التغذية الفاخرة (تصميم v15.4 كامل)
 // واجهة كاملة بشريط تنقل سفلي عائم من 5 تبويبات:
-//   الرئيسية • الطلبات • المحفظة • السجل • المزيد
+//   الرئيسية • الطلبات • المحفظة • السجل • الإعدادات
 // جيوب الوكيل الثلاثة: التغذية • الاسترداد النقدي • التسويات
 // لا خدمات أخرى ولا تغذية ذاتية — مفعّلة للوكيل حصراً
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/premium.dart';
+import '../common/settings.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
 import '../notifications_screen.dart';
+
+/// تسميات عربية لعمليات جليبة الوكيل — الخادم يُرجع أكواداً خامة (AGENT_FUND_USER…)
+/// ولا يجوز أن تظهر للمستخدم كرمز تقني
+const Map<String, String> _agentOpLabels = {
+  'AGENT_FUND_USER': 'تغذية عميل',
+  'AGENT_REFUND_USER': 'استرداد نقدي لعميل',
+  'AGENT_SETTLE_IN': 'تسليم سيولة للإدارة',
+  'AGENT_SETTLE_OUT': 'صرف سيولة من الإدارة',
+  'AGENT_TOPUP': 'تمويل جليبة من الإدارة',
+  'AGENT_DEDUCT': 'خصم إداري من الإدارة',
+  'AGENT_FUND': 'اعتماد طلب تغذية',
+  'AGENT_REFUND': 'اعتماد طلب استرداد',
+};
+
+/// هل الكود يُمثّل عملية تُخفّض الجليبة (خروج)؟ — للتلوين والإشارة في السجل
+bool _agentOpIsOut(String op) => op == 'AGENT_FUND_USER' || op == 'AGENT_SETTLE_OUT' || op == 'AGENT_DEDUCT';
+
+/// رسالة خطأ ودّية: رسائل الخادم الخام (INSUFFICIENT_BALANCE / AGENT_…) تُستبدل بنص مفهوم
+String _friendlyMsg(String? raw, String fallback) {
+  final m = (raw ?? '').trim();
+  if (m.isEmpty) return fallback;
+  if (m.contains('_') && RegExp(r'^[A-Z0-9_:\- ]+$').hasMatch(m)) return fallback;
+  return m;
+}
 
 class AgentPortal extends StatefulWidget {
   const AgentPortal({super.key});
@@ -32,9 +56,19 @@ class _AgentPortalState extends State<AgentPortal> {
   int _pendingCount = 0;
   int _unreadBadge = 0;
   bool _historyHasData = false;
+  // وضع بطاقة العمليات المباشرة في المحفظة (0 = تغذية، 1 = استرداد) — يُضبط من الإعدادات
+  int _walletMode = 0;
 
   void _goTab(int t) {
     setState(() => _tab = t);
+  }
+
+  /// فتح المحفظة مع وضع محدد (تغذية/استرداد) — من صفحة الإعدادات
+  void _openWallet(int mode) {
+    setState(() {
+      _walletMode = mode;
+      _tab = 2;
+    });
   }
 
   void _onPendingReported(int c) {
@@ -69,11 +103,19 @@ class _AgentPortalState extends State<AgentPortal> {
               onFilter: (f) => setState(() => _requestFilter = f),
               onPendingCount: _onPendingReported,
             ),
-            AgentWalletTab(onGoHome: () => _goTab(0)),
+            AgentWalletTab(
+              initialMode: _walletMode,
+              onModeChanged: (m) => _walletMode = m,
+              onGoHome: () => _goTab(0),
+            ),
             AgentHistoryTab(onDataChanged: (has) {
               if (has != _historyHasData) _historyHasData = has;
             }),
-            AgentMoreTab(onGoTab: _goTab),
+            AgentSettingsTab(
+              pendingCount: _pendingCount,
+              onGoTab: _goTab,
+              onOpenWallet: _openWallet,
+            ),
           ],
         ),
       ),
@@ -103,9 +145,9 @@ class _AgentPortalState extends State<AgentPortal> {
             label: 'السجل',
           ),
           const PremiumNavDestination(
-            icon: Icons.menu_outlined,
-            activeIcon: Icons.menu_rounded,
-            label: 'المزيد',
+            icon: Icons.settings_outlined,
+            activeIcon: Icons.settings_rounded,
+            label: 'الإعدادات',
           ),
         ],
       ),
@@ -126,7 +168,7 @@ class AgentHomeTab extends StatelessWidget {
     final app = context.watch<AppState>();
     final me = app.me;
     if (me == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: LoadingView(label: 'جارٍ تحميل حسابك…'));
     }
     final cs = Theme.of(context).colorScheme;
 
@@ -752,7 +794,7 @@ class _RequestCardState extends State<_RequestCard> {
         : await app.agentReject('${widget.request['id']}', note: note);
     if (!mounted) return;
     setState(() => _busy = false);
-    toast(context, r.message, error: !r.ok);
+    toast(context, _friendlyMsg(r.message, approve ? 'تعذر اعتماد الطلب — تحقق من الاتصال' : 'تعذر رفض الطلب — تحقق من الاتصال'), error: !r.ok);
     if (r.ok) HapticFeedback.mediumImpact();
   }
 
@@ -950,14 +992,36 @@ class _RequestCardState extends State<_RequestCard> {
 // ============================================================
 class AgentWalletTab extends StatefulWidget {
   final VoidCallback onGoHome;
-  const AgentWalletTab({super.key, required this.onGoHome});
+  /// الوضع الابتدائي لبطاقة العمليات المباشرة (0 = تغذية، 1 = استرداد)
+  final int initialMode;
+  /// يُستدعى عندما يبدّل الوكيل الوضع داخل المحفظة لتبقى الإعدادات متزامنة
+  final ValueChanged<int>? onModeChanged;
+  const AgentWalletTab({super.key, required this.onGoHome, this.initialMode = 0, this.onModeChanged});
 
   @override
   State<AgentWalletTab> createState() => _AgentWalletTabState();
 }
 
 class _AgentWalletTabState extends State<AgentWalletTab> {
-  int _directMode = 0; // 0 = تغذية، 1 = استرداد
+  late int _directMode; // 0 = تغذية، 1 = استرداد
+
+  @override
+  void initState() {
+    super.initState();
+    _directMode = widget.initialMode;
+  }
+
+  @override
+  void didUpdateWidget(covariant AgentWalletTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // فتح المحفظة من الإعدادات بوضع محدد (تغذية/استرداد)
+    if (oldWidget.initialMode != widget.initialMode) _directMode = widget.initialMode;
+  }
+
+  void _setMode(int i) {
+    setState(() => _directMode = i);
+    widget.onModeChanged?.call(i);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -991,7 +1055,7 @@ class _AgentWalletTabState extends State<AgentWalletTab> {
               ('استرداد نقدي', Icons.north_east_rounded),
             ],
             index: _directMode,
-            onChanged: (i) => setState(() => _directMode = i),
+            onChanged: _setMode,
           ),
           const SizedBox(height: 12),
           _DirectOpCard(key: ValueKey('direct-$_directMode'), mode: _directMode == 0 ? 'FUND' : 'REFUND'),
@@ -1167,7 +1231,11 @@ class _DirectOpCardState extends State<_DirectOpCard> {
         : await app.agentRefundUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim());
     if (!mounted) return;
     setState(() => _busy = false);
-    toast(context, r.message, error: !r.ok);
+    toast(
+      context,
+      _friendlyMsg(r.message, widget.mode == 'FUND' ? 'تعذر تنفيذ التغذية — تحقق من الاتصال أو رصيد جليبتك' : 'تعذر صرف الاسترداد — تحقق من الاتصال أو رصيد العميل'),
+      error: !r.ok,
+    );
     if (r.ok) {
       HapticFeedback.mediumImpact();
       _amountCtrl.clear();
@@ -1341,7 +1409,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
     final r = await app.agentSettleRequest(direction: _direction, currency: _currency, amount: amount, note: _noteCtrl.text.trim());
     if (!mounted) return;
     setState(() => _busy = false);
-    toast(context, r.message, error: !r.ok);
+    toast(context, _friendlyMsg(r.message, 'تعذر إرسال طلب التسوية — تحقق من الاتصال'), error: !r.ok);
     if (r.ok) {
       HapticFeedback.mediumImpact();
       _amountCtrl.clear();
@@ -1622,7 +1690,14 @@ class _HistoryTile extends StatelessWidget {
     final isFund = op == 'AGENT_FUND_USER';
     final isSettleIn = op == 'AGENT_SETTLE_IN';
     final isSettleOut = op == 'AGENT_SETTLE_OUT';
-    final label = Ops.labels[op] ?? op;
+    // اسم العملية بالعربية — الكود الخام لا يظهر أبداً (fallback نص عام لا AGENT_*)
+    final label = Ops.labels[op] ?? _agentOpLabels[op] ?? 'عملية على الجليبة';
+    // اتجاه الأثر على الجليبة: من إشارة الخادم (effect) إن وُجدت، وإلا من نوع العملية
+    // (التغذية تخصم من الجليبة، والاسترداد يضيف إليها)
+    final effect = int.tryParse('${e['effect'] ?? ''}');
+    final directed = effect != null || _agentOpLabels.containsKey(op);
+    final isOut = effect != null ? effect < 0 : _agentOpIsOut(op);
+    final sign = !directed ? '' : (isOut ? '-' : '+');
     final icon = isFund
         ? Icons.south_west_rounded
         : isSettleIn
@@ -1630,9 +1705,11 @@ class _HistoryTile extends StatelessWidget {
             : isSettleOut
                 ? Icons.download_rounded
                 : Icons.north_east_rounded;
-    final color = isFund || isSettleIn
-        ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32))
-        : (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309));
+    final color = !directed
+        ? cs.onSurface
+        : isOut
+            ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
+            : (isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32));
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: dense ? 12 : 14, vertical: dense ? 9 : 7),
@@ -1677,7 +1754,7 @@ class _HistoryTile extends StatelessWidget {
               alignment: AlignmentDirectional.centerEnd,
               fit: BoxFit.scaleDown,
               child: Text(
-                '${ServerAmt.fmt('${e['amountTo']}')} ${e['currencyTo'] ?? ''}',
+                '$sign${ServerAmt.fmt('${e['amountTo']}')} ${e['currencyTo'] ?? ''}',
                 style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: color),
               ),
             ),
@@ -1689,205 +1766,135 @@ class _HistoryTile extends StatelessWidget {
 }
 
 // ============================================================
-// التبويب 5: المزيد — الحساب والإعدادات والدعم
+// التبويب 5: الإعدادات — صفحة الإعدادات الموحّدة (نفس مكونات كل الأدوار)
+// ترويسة الحساب + مجموعات (الجليبة / الطلبات / المساعدة) + الإعدادات العامة + الإصدار
 // ============================================================
-class AgentMoreTab extends StatelessWidget {
+class AgentSettingsTab extends StatelessWidget {
+  final int pendingCount;
   final ValueChanged<int> onGoTab;
-  const AgentMoreTab({super.key, required this.onGoTab});
+  /// فتح المحفظة بوضع محدد: 0 = تغذية عميل، 1 = استرداد نقدي
+  final void Function(int mode) onOpenWallet;
+  const AgentSettingsTab({super.key, required this.pendingCount, required this.onGoTab, required this.onOpenWallet});
+
+  /// سطر أرصدة الجيوب في ترويسة الحساب — من محفظة الوكيل الحقيقية
+  static String? _balanceLine(Map<String, dynamic>? data) {
+    if (data == null) return null;
+    final pockets = ((data['pockets'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    if (pockets.isEmpty) return 'لا توجد جيوب مفعّلة بعد — تواصل مع الإدارة';
+    return pockets
+        .map((p) {
+          final cur = (p['currency'] ?? '').toString();
+          return '${ServerAmt.fmt((p['cashBalance'] ?? '0').toString())} ${Currencies.symbols[cur] ?? cur}';
+        })
+        .join(' • ');
+  }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final cs = Theme.of(context).colorScheme;
     final me = app.me;
     if (me == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: LoadingView(label: 'جارٍ تحميل حسابك…'));
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final refundTint = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+    return A2ZSettingsScaffold(
+      title: 'الإعدادات',
       children: [
-        PremiumSectionHead(icon: Icons.settings_rounded, title: 'المزيد والإعدادات', sub: 'حسابك وتفضيلاتك ومساعدتك'),
-
-        // ============ بطاقة الحساب ============
-        PremiumCard(
-          radius: 20,
-          child: Row(
-            children: [
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [A2Z.gradA, A2Z.gradC],
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                  ),
-                  borderRadius: BorderRadius.circular(17),
-                  boxShadow: [
-                    BoxShadow(color: A2Z.gradB.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4)),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  me.name.isNotEmpty ? me.name.characters.first : 'أ',
-                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      me.name,
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: cs.onSurface),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      me.phone,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        PremiumStatusBadge(
-                          label: 'وكيل تغذية معتمد',
-                          color: isDark ? const Color(0xFF4ADE80) : A2Z.okOf(context),
-                        ),
-                        const SizedBox(width: 6),
-                        PremiumStatusBadge(
-                          label: me.isVerified ? 'موثق' : 'غير موثق',
-                          color: me.isVerified
-                              ? (isDark ? const Color(0xFF4ADE80) : A2Z.okOf(context))
-                              : (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ).animate().fadeIn(duration: const Duration(milliseconds: 380)).slideY(begin: 0.06, end: 0, curve: Curves.easeOut),
-
-        const SizedBox(height: 16),
-
-        // ============ التفضيلات ============
-        PremiumCard(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            children: [
-              PremiumListTile(
-                icon: isDark ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-                iconTint: isDark ? const Color(0xFFFBBF24) : const Color(0xFF6366F1),
-                title: 'الوضع الليلي',
-                sub: isDark ? 'مفعّل حالياً — اضغط للتحول للفاتح' : 'غير مفعّل — اضغط للتحول لليلي',
-                trailing: Switch(
-                  value: app.isNight,
-                  activeThumbColor: cs.primary,
-                  onChanged: (_) => app.toggleTheme(),
-                ),
-                onTap: () => app.toggleTheme(),
-              ),
-              Divider(height: 1, color: cs.outline.withValues(alpha: 0.5)),
-              PremiumListTile(
-                icon: Icons.notifications_rounded,
-                iconTint: cs.primary,
-                title: 'الإشعارات',
-                sub: app.unread > 0 ? 'لديك ${app.unread} إشعار غير مقروء' : 'كل الإشعارات مقروءة',
-                trailing: Badge(
-                  isLabelVisible: app.unread > 0,
-                  label: Text('${app.unread}'),
-                  child: const Icon(Icons.chevron_left_rounded, size: 22),
-                ),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-              ),
-              Divider(height: 1, color: cs.outline.withValues(alpha: 0.5)),
-              PremiumListTile(
-                icon: Icons.swap_horiz_rounded,
-                iconTint: const Color(0xFF2E7D32),
-                title: 'تبديل البوابة',
-                sub: 'انتقل بين لوحات عملك المختلفة',
-                trailing: const PortalSwitchPill(),
-                onTap: () => const PortalSwitchPill().openPortalSheet(context),
-              ),
-            ],
+        // ============ ترويسة الحساب ============
+        FutureBuilder<Map<String, dynamic>>(
+          future: app.fetchAgentWallet(),
+          builder: (context, snap) => A2ZProfileHeader(
+            name: me.name,
+            phone: me.phone,
+            roleLabel: 'وكيل تغذية معتمد',
+            kyc: me.kyc,
+            balanceLine: _balanceLine(snap.data),
           ),
         ),
 
-        const SizedBox(height: 16),
-
-        // ============ اختصارات ============
-        PremiumCard(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            children: [
-              PremiumListTile(
-                icon: Icons.pending_actions_rounded,
-                iconTint: const Color(0xFF0284C7),
-                title: 'طلباتي المعلقة',
-                sub: 'راجع طلبات التغذية والاسترداد',
-                trailing: const Icon(Icons.chevron_left_rounded, size: 22),
-                onTap: () => onGoTab(1),
-              ),
-              Divider(height: 1, color: cs.outline.withValues(alpha: 0.5)),
-              PremiumListTile(
-                icon: Icons.account_balance_wallet_rounded,
-                iconTint: A2Z.primary,
-                title: 'محفظتي وجيوبها',
-                sub: 'الجيوب والعمليات المباشرة والتسويات',
-                trailing: const Icon(Icons.chevron_left_rounded, size: 22),
-                onTap: () => onGoTab(2),
-              ),
-              Divider(height: 1, color: cs.outline.withValues(alpha: 0.5)),
-              PremiumListTile(
-                icon: Icons.support_agent_rounded,
-                iconTint: const Color(0xFF2E7D32),
-                title: 'الدعم والمساعدة',
-                sub: 'فريق الدعم جاهز لمساعدتك في أي وقت',
-                trailing: const Icon(Icons.chevron_left_rounded, size: 22),
-                onTap: () => _showSupportSheet(context),
-              ),
-            ],
-          ),
+        // ============ الجليبة ============
+        A2ZSettingsGroup(
+          icon: Icons.account_balance_wallet_rounded,
+          title: 'الجليبة',
+          subtitle: 'جيوبك الثلاثة والعمليات المباشرة والتسويات',
+          tiles: [
+            A2ZSettingsTile(
+              icon: Icons.south_west_rounded,
+              title: 'تغذية عميل',
+              subtitle: 'تخصم من جليبتك وتضاف لجيب العميل برقم هاتفه',
+              tint: cs.primary,
+              onTap: () => onOpenWallet(0),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.north_east_rounded,
+              title: 'استرداد نقدي',
+              subtitle: 'تخصم من جيب العميل وتصرف نقداً وترتفع جليبتك',
+              tint: refundTint,
+              onTap: () => onOpenWallet(1),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.sync_alt_rounded,
+              title: 'التسويات مع الإدارة',
+              subtitle: 'سلّمت سيولة محصّلة أو طلبت صرفاً — تابع حالة طلباتك',
+              tint: isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32),
+              onTap: () => onOpenWallet(0),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.savings_rounded,
+              title: 'محفظتي وجيوبها',
+              subtitle: 'أرصدة الجيوب الثلاثة بالعملات الثلاث',
+              tint: A2Z.primary,
+              onTap: () => onOpenWallet(0),
+            ),
+          ],
         ),
 
-        const SizedBox(height: 16),
-
-        // ============ الخروج ============
-        PremiumCard(
-          padding: EdgeInsets.zero,
-          child: PremiumListTile(
-            icon: Icons.logout_rounded,
-            iconTint: isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context),
-            title: 'تسجيل الخروج',
-            sub: 'أغلق جلستك بأمان من هذا الجهاز',
-            trailing: const Icon(Icons.chevron_left_rounded, size: 22),
-            danger: true,
-            onTap: () => _confirmLogout(context, app),
-          ),
+        // ============ الطلبات ============
+        A2ZSettingsGroup(
+          icon: Icons.pending_actions_rounded,
+          title: 'الطلبات',
+          subtitle: 'طلبات التغذية والاسترداد الواردة من المستخدمين',
+          tiles: [
+            A2ZSettingsTile(
+              icon: Icons.pending_actions_rounded,
+              title: 'طلباتي المعلقة',
+              subtitle: 'راجع واعتمد أو ارفض — التنفيذ فوري بقيد مزدوج',
+              tint: const Color(0xFF0284C7),
+              badge: pendingCount > 0 ? '$pendingCount معلق' : null,
+              onTap: () => onGoTab(1),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.history_rounded,
+              title: 'سجل القيود',
+              subtitle: 'كل حركات جليبتك بأرقام القيود المحاسبية',
+              tint: A2Z.primary,
+              onTap: () => onGoTab(3),
+            ),
+          ],
         ),
 
-        const SizedBox(height: 18),
-        // الإصدار الفعلي من package_info_plus بدل رقم مكتوب يدوياً
-        Center(
-          child: FutureBuilder<PackageInfo>(
-            future: PackageInfo.fromPlatform(),
-            builder: (context, snap) {
-              final v = snap.data;
-              return Text(
-                v == null
-                    ? 'A2Z Horizon • بوابة وكيل التغذية'
-                    : 'A2Z Horizon • بوابة وكيل التغذية — إصدار ${v.version} (${v.buildNumber})',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant.withValues(alpha: 0.8)),
-              );
-            },
-          ),
+        // ============ المساعدة ============
+        A2ZSettingsGroup(
+          icon: Icons.support_agent_rounded,
+          title: 'المساعدة',
+          subtitle: 'دعم مخصص لعمليات التغذية والاسترداد والتسويات',
+          tiles: [
+            A2ZSettingsTile(
+              icon: Icons.chat_bubble_rounded,
+              title: 'دعم الوكلاء ومحادثة الإدارة',
+              subtitle: 'إشعارات وردود الإدارة — تابع حالة طلباتك',
+              tint: isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32),
+              onTap: () => _showSupportSheet(context),
+            ),
+          ],
         ),
+
+        // ============ الإعدادات العامة المشتركة (ثيم/إشعارات/تبديل البوابة/دعم/خروج) ============
+        const A2ZCommonSettings(portalLabel: 'الوكيل'),
+        const A2ZVersionFooter(),
       ],
     );
   }
@@ -1946,27 +1953,6 @@ class AgentMoreTab extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _confirmLogout(BuildContext context, AppState app) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تسجيل الخروج', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-        content: const Text('هل أنت متأكد من رغبتك في الخروج من حسابك؟'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              app.logout();
-            },
-            style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
-            child: const Text('خروج'),
-          ),
-        ],
       ),
     );
   }
