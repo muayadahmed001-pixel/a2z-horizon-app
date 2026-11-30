@@ -166,10 +166,10 @@ jobs:
             --dart-define=API_BASE_URL="$API_BASE_URL"
           ls -la build/app/outputs/flutter-apk/
 
-      # توقيع الحزم يتم داخل Gradle نفسه (v1+v2+v3 عبر signingConfigs.release في
-      # android/app/build.gradle.kts). لا إعادة توقيع خارجية بعد البناء: إعادة
-      # التوقيع بـ apksigner كانت الفرق الوحيد بين إصدار كان يثبت وإصدارين رُفضا
-      # على أجهزة المستخدمين، وهي غير مطلوبة تقنياً لأن AGP ينتج نفس التواقيع.
+      # توقيع الحزم يتم داخل Gradle نفسه (v2+v3 فقط عبر signingConfigs.release في
+      # android/app/build.gradle.kts — كتلة v1 محظورة نهائياً: مثبّت جهاز المستخدم
+      # يرفض أي حزمة تحملها بينما حزم v2+v3 تثبت، دليل ميداني مؤكد مرتين). لا
+      # إعادة توقيع خارجية بعد البناء.
       - name: Verify APK signatures, alignment + versionCode uniformity (all packages)
         run: |
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -183,10 +183,13 @@ jobs:
             echo "$APK -> versionCode=$CODE"
             [ "$CODE" = "$BUILD_NUM" ] || { echo "::error::$APK versionCode $CODE != $BUILD_NUM"; FAIL=1; }
           done
-          # (ب) التوقيع الثلاثي: v1 true + v2 true + v3 true — فاحصات الهاتف تتحقق
-          # عبر آلية JAR (v1) فقط وتعرض «Verified failed / بدون توقيع» بدونه،
-          # وأندرويد 7+ يتحقق من v2/v3. نتحقق أن المخططات الثلاثة مفعّلة في كل حزمة،
-          # وأن بصمة الشهادة واحدة في كل الحزم = مفتاح الإصدار الرسمي.
+          # (ب) التوقيع: v2 true + v3 true في كل حزمة — وحظر كتلة v1 (JAR) حظرًا
+          # نهائياً. الدليل الميداني الحاسم (2026-11-30): v16.3.2 (v2+v3 فقط) ثبتت
+          # وعملت على جهاز المستخدم، وv16.4.2 (v1+v2+v3) رُفضت بـ«الحزمة تبدو غير
+          # صالحة» رغم تطابق البنية تماماً — مثبّت الجهاز يرفض كتلة v1 تحديداً،
+          # وسجل الإصدارات يكرر النمط (v16.1.0 ثبتت بلا v1، وكل إصدار مع v1 رُفض).
+          # فاحصات الهاتف الهواية تعرض «بدون توقيع» بغياب v1 — عرض تجميلي فقط.
+          # والبصمة يجب أن تكون d60e4a9f… في كل الحزم = مفتاح الإصدار الرسمي.
           EXPECT_CERT="${{ secrets.ANDROID_RELEASE_CERT_SHA256 }}"
           # احتياط إلزامي: إن كان السر فارغاً نثبّت البصمة الرسمية المعروفة —
           # التحقق من الشهادة لا يُتخطى أبداً ولو نُسي تعريف السر.
@@ -200,15 +203,12 @@ jobs:
             echo "$SIGS" | grep -q "Verifies" || { echo "::error::$APK: does not verify"; FAIL=1; }
             echo "$SIGS" | grep -q "v2 scheme (APK Signature Scheme v2): true" || { echo "::error::$APK: v2 not verified true"; FAIL=1; }
             echo "$SIGS" | grep -q "v3 scheme (APK Signature Scheme v3): true" || { echo "::error::$APK: v3 not verified true"; FAIL=1; }
-            # (2) تحقق v1 (JAR): apksigner يتخطى v1 تلقائياً عندما minSdk>=24 حتى لو كان
-            #     التوقيع موجوداً وصالحاً — لفرض التحقق منه نمرر --min-sdk-version 23.
-            #     فاحصات الهاتف تتحقق عبر هذه الآلية نفسها، فنجبرها أن تكون صالحة.
-            V1SIGS="$("$BT/apksigner" verify --verbose --min-sdk-version 23 "$OUT/$APK" 2>/dev/null)" || FAIL=1
-            echo "$V1SIGS" | grep -q "Verifies" || { echo "::error::$APK: fails verification for pre-N (v1) view"; FAIL=1; }
-            echo "$V1SIGS" | grep -q "v1 scheme (JAR signing): true" || { echo "::error::$APK: v1 (JAR) not verified true — phone signature checkers would show 'Verified failed'"; FAIL=1; }
-            JAR_SIGS=$(unzip -l "$OUT/$APK" | grep -cE "META-INF/[^/]+\.(SF|RSA|DSA|EC)")
-            echo "  META-INF JAR signature files: $JAR_SIGS (expected >= 2 with v1 signing)"
-            [ "$JAR_SIGS" -ge 2 ] || { echo "::error::$APK: no JAR signature files in META-INF — v1 signing missing"; FAIL=1; }
+            # (2) حظر v1 بنيوياً: أي ملف JAR توقيع في META-INF يفشل البناء — كتلة
+            #     v1 هي ما يرفضه مثبّت جهاز المستخدم حصراً (v16.3.2 الناجحة بلا
+            #     MANIFEST.MF/CERT.SF/CERT.RSA إطلاقاً).
+            JAR_SIGS=$(unzip -l "$OUT/$APK" | grep -cE "META-INF/[^/]+\.(SF|RSA|DSA|EC)" || true)
+            echo "  META-INF JAR signature files: $JAR_SIGS (must be 0 — v1 forbidden)"
+            [ "$JAR_SIGS" -eq 0 ] || { echo "::error::$APK: contains v1 JAR signature — field devices reject v1-signed packages ('invalid package'). Keep enableV1Signing=false."; FAIL=1; }
             CERT=$("$BT/apksigner" verify --print-certs "$OUT/$APK" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
             echo "  cert SHA-256: $CERT"
             if [ -n "$EXPECT_CERT" ] && [ "$CERT" != "$EXPECT_CERT" ]; then
@@ -222,7 +222,7 @@ jobs:
             echo "## APK Signing Schemes"
             echo '```'
             for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
-              "$BT/apksigner" verify --verbose --min-sdk-version 23 "$OUT/$APK" 2>/dev/null | grep -E "Verifies|v1 scheme|v2 scheme|v3 scheme" | tr '\n' ' ' | sed "s|^|$APK (v1 view): |"
+              "$BT/apksigner" verify --verbose "$OUT/$APK" 2>/dev/null | grep -E "Verifies|v2 scheme|v3 scheme" | tr '\n' ' ' | sed "s|^|$APK: |"
               echo ""
             done
             "$BT/apksigner" verify --print-certs "$OUT/app-release.apk" | grep -iE "certificate DN|SHA-256 digest" | sed 's/^/Release certificate: /'
@@ -264,6 +264,45 @@ jobs:
             echo ""
             echo "الخطوة 3: للتحقق من سلامة الملف قارن بصمة SHA-256 مع CHECKSUMS.txt."
           } > "$OUT/INSTALL-GUIDE.txt"
+          # الأحجام الدقيقة بالبايت + ملاحظات إصدار تلقائية (تنشر كوصف الإصدار):
+          UNI_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-universal.apk")
+          A64_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-arm64.apk")
+          A7_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-armv7.apk")
+          X64_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-x64.apk")
+          {
+            echo "## طريقة التثبيت — 3 خطوات (تقنية 1-2-3)"
+            echo ""
+            echo "**1. حمّل الملف المنتهي بـ .apk مباشرة** من قائمة الأصول أعلاه عبر متصفح الجوال (Chrome):"
+            echo "- الأضمن لجميع الهواتف دون استثناء: **A2Z-Horizon-$VER-universal.apk**"
+            echo "- أندرويد 7+ حديث وحجم أصغر: **A2Z-Horizon-$VER-arm64.apk**"
+            echo ""
+            echo "**2.** بعد اكتمال التنزيل افتح تطبيق «الملفات» وانقر الملف، واسمح بـ«مصادر غير معروفة» إن طُلب."
+            echo ""
+            echo "**3.** إن كان التطبيق مثبتاً من مصدر آخر احذفه أولاً ثم ثبّت هذا الإصدار."
+            echo ""
+            echo "---"
+            echo ""
+            echo "## الأحجام الدقيقة بالبايت — للتحقق من اكتمال التنزيل"
+            echo "- A2Z-Horizon-$VER-universal.apk = $UNI_BYTES بايت"
+            echo "- A2Z-Horizon-$VER-arm64.apk = $A64_BYTES بايت"
+            echo "- A2Z-Horizon-$VER-armv7.apk = $A7_BYTES بايت"
+            echo "- A2Z-Horizon-$VER-x64.apk = $X64_BYTES بايت"
+            echo ""
+            echo "## مواصفات الإصدار $VER"
+            echo "- التوقيع v2+v3 (APK Signature Scheme v2/v3) بمفتاح الإصدار الرسمي d60e4a9f… وبلا كتلة v1 (JAR) عمداً — الدليل الميداني: مثبّت بعض الأجهزة يرفض أي حزمة تحمل كتلة v1 («الحزمة تبدو غير صالحة») بينما حزم v2+v3 نفس المفتاح تثبت وتعمل (v16.3.2 آخر نسخة مؤكدة). فاحصات التوقيع الهواية ستعرض «بدون توقيع» لأنها تقرأ v1 فقط — عرض تجميلي لا يمنع التثبيت، وأندرويد 7+ يتحقق من v2/v3."
+            echo "- minSdk 24 (أندرويد 7.0) دون أي تغيير + تعمية كود Dart."
+            echo "- versionCode موحّد للحزم الأربع وأعلى من كل الإصدارات السابقة — يثبت كترقية مباشرة فوق v16.3.2 دون حذف."
+            echo "- الملفات: universal (كل المعماريات arm64/armv7/x64) + دليل INSTALL-GUIDE.txt + بصمات CHECKSUMS.txt."
+            echo ""
+            echo "## إن ظهرت «الحزمة تبدو غير صالحة» مرة أخرى"
+            echo "1. تحقق أن حجم الملف عندك مطابق تماماً للأحجام بالبايت أعلاه؛ الأصغر = تنزيل ناقص — أعد التنزيل عبر Chrome وواي-فاي."
+            echo "2. احذف أي نسخة قديمة مثبتة ثم أعد التثبيت من تطبيق «الملفات» النظامي لا من داخل تطبيقات الدردشة."
+            echo "3. جرّب ملف universal (يعمل على كل المعماريات)."
+            echo "4. هواتف شاومي/ريدمي/POCO: عطّل «الوضع النقي» وفعّل «مصادر غير معروفة» لتطبيق الملفات."
+            echo ""
+            echo "## للمطوّرين"
+            echo "`adb install -r app.apk` يطبع سبب الرفض الحقيقي: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` = تعارض توقيع (احذف القديم أولاً) • `INSTALL_PARSE_FAILED_NO_CERTIFICATES` = ملف تالف (أعد التنزيل) • `INSTALL_FAILED_VERSION_DOWNGRADE` = إصدار أقدم من المثبت."
+          } > "$OUT/RELEASE-NOTES.md"
           cd "$OUT"
           sha256sum A2Z-Horizon-*.apk | tee CHECKSUMS.txt
           ls -la
@@ -294,36 +333,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           fail_on_unmatched_files: true
-          body: |
-            ## طريقة التثبيت الصحيحة — 3 خطوات فقط (تقنية 1-2-3)
-
-            **1. حمّل الملف المنتهي بـ .apk مباشرة** من قائمة الأصول أعلاه:
-            - لجميع الهواتف دون استثناء (الأضمن): **A2Z-Horizon-${{ env.RELEASE_VERSION }}-universal.apk**
-            - أندرويد 7+ حديث وحجم أصغر: **A2Z-Horizon-${{ env.RELEASE_VERSION }}-arm64.apk**
-            حمّله عبر متصفح الجوال (Chrome) من هذه الصفحة مباشرة.
-
-            **2. بعد اكتمال التنزيل** افتح ملف التنزيلات وانقر الملف، واسمح بـ«مصادر غير معروفة» إن طُلب منك.
-
-            **3. إن كان التطبيق مثبتاً عندك من مصدر آخر** احذفه أولاً ثم ثبّت هذا الإصدار.
-
-            ---
-
-            ## تحذيرات تمنع خطأ «لم يتم تثبيت التطبيق / الحزمة تبدو غير صالحة»
-            - **ثبّت ملف .apk فقط.** لا تنقر «Source code (zip)» ولا أي ملف ZIP — ليسا ملف تطبيق، وأندرويد يرفضهما بهذه الرسالة بالضبط. (تم حذف كل ملفات ZIP من هذا الإصدار لهذا السبب).
-            - تأكد أن **حجم الملف** عندك مطابق للحجم المذكور بجانب الملف في الصفحة؛ الحجم الأصغر بكثير = تنزيل ناقص، أعد المحاولة عبر واي-فاي.
-            - لا تفتح الملف من داخل تطبيقات الدردشة؛ حمّله إلى «التنزيلات» ثم ثبّته من هناك.
-
-            ## مواصفات الإصدار ${{ env.RELEASE_VERSION }}
-            - versionCode موحّد للحزم الأربع وأعلى من كل الإصدارات السابقة — يثبت كترقية مباشرة فوق أي إصدار رسمي دون حذف.
-            - التوقيع الثلاثي v1+v2+v3 بمفتاح الإصدار الرسمي — بصمة الشهادة d60e4a9f… (نفس المفتاح الذي ثبت بنجاح سابقاً). فاحصات التوقيع على الهاتف ستعرض «Verified» الآن بدل «Verified failed»، والتوقيع متوافق مع كل المثبّتات بما فيها أنظمة OEM الصارمة.
-            - minSdk 24 (أندرويد 7.0) + تعمية كود Dart + رموز الأعطال محفوظة.
-            - الملفات: universal (كل المعماريات) + arm64 + armv7 + x64، ودليل تثبيت INSTALL-GUIDE.txt، وبصمات CHECKSUMS.txt.
-
-            ## للمطوّرين
-            `adb install -r app.apk` يطبع سبب الرفض الحقيقي:
-            `INSTALL_FAILED_UPDATE_INCOMPATIBLE` = تعارض توقيع (احذف القديم أولاً) •
-            `INSTALL_PARSE_FAILED_NO_CERTIFICATES` = ملف تالف (أعد التنزيل) •
-            `INSTALL_FAILED_VERSION_DOWNGRADE` = رقم إصدار أقدم من المثبت.
+          body_path: build/app/outputs/flutter-apk/RELEASE-NOTES.md
           files: |
             build/app/outputs/flutter-apk/A2Z-Horizon-*-universal.apk
             build/app/outputs/flutter-apk/A2Z-Horizon-*-arm64.apk
