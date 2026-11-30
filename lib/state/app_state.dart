@@ -766,7 +766,7 @@ class AppState extends ChangeNotifier {
         return null;
     }
     try {
-      final res = await ApiClient.instance.post(endpoint, {...extra, 'orderId': remoteId});
+      final res = await ApiClient.instance.post(endpoint, data: {...extra, 'orderId': remoteId});
       if (res['ok'] == true) {
         final statusByAction = {'confirm': 'CONFIRMED', 'cancel': 'CANCELLED', 'deliver': 'DELIVERED', 'driver-accept': 'IN_DELIVERY'};
         final st = statusByAction[action];

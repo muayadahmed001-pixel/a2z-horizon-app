@@ -2772,24 +2772,24 @@ class Repo {
   ///                + أمانة المعادن 2102 − نقدية الوكلاء (نقد حقيقي خارج البنك)
   Future<({int target, int owed, int share, int metals, int agentFloat})> _escrowEquation(String cur) async {
     final d = await db;
-    int pocketsOf(String roles) => (await d.rawQuery('''
+    Future<int> pocketsOf(String roles) async => (await d.rawQuery('''
           SELECT COALESCE(SUM(p.balance), 0) as s
           FROM pockets p JOIN users u ON u.id = p.userId
           WHERE u.role IN ($roles) AND p.currency = ?
         ''', [cur]))
         .first['s'] as int? ?? 0;
-    int netOf(String code) => (await d.rawQuery('''
+    Future<int> netOf(String code) async => (await d.rawQuery('''
           SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0) as net
           FROM journal_lines WHERE accountCode = ? AND currency = ?
         ''', [code, cur]))
         .first['net'] as int? ?? 0;
 
-    final people = pocketsOf("'CLIENT','MERCHANT','DRIVER','CASHIER'");
-    final escrow = netOf(Acct.merchantEscrow) + netOf(Acct.providerEscrow) + netOf(Acct.logisticsEscrow);
+    final people = await pocketsOf("'CLIENT','MERCHANT','DRIVER','CASHIER'");
+    final escrow = (await netOf(Acct.merchantEscrow)) + (await netOf(Acct.providerEscrow)) + (await netOf(Acct.logisticsEscrow));
     final owed = people + escrow;
-    final share = netOf(Acct.treasury) + pocketsOf("'ADMIN'");
-    final metals = netOf(Acct.clientMetals);
-    final agentFloat = pocketsOf("'AGENT'");
+    final share = (await netOf(Acct.treasury)) + (await pocketsOf("'ADMIN'"));
+    final metals = await netOf(Acct.clientMetals);
+    final agentFloat = await pocketsOf("'AGENT'");
     return (target: owed + share + metals - agentFloat, owed: owed, share: share, metals: metals, agentFloat: agentFloat);
   }
 
