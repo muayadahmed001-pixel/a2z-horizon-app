@@ -183,18 +183,22 @@ jobs:
             echo "$APK -> versionCode=$CODE"
             [ "$CODE" = "$BUILD_NUM" ] || { echo "::error::$APK versionCode $CODE != $BUILD_NUM"; FAIL=1; }
           done
-          # (ب) التوقيع: نتحقق بالقيمة للمخططات الثلاثة. نمرر --min-sdk-version 21
-          # لي فحص apksigner v1 فعلياً (ب minSdk 24 يتخطى v1 ويطبع false حتى لو موجودة).
-          # كذلك نتحقق أن بصمة الشهادة واحدة في كل الحزم = مفتاح الإصدار الرسمي.
+          # (ب) التوقيع: v2+v3 فقط بلا كتلة v1 (JAR) — أندرويد 7+ يتحقق من v2/v3،
+          # وكتلة v1 هي ما ترفضه فاحصات الهاتف الصارمة وبعض المثبّتات. نتحقق:
+          # v2 true + v3 true + v1 false + لا ملفات توقيع JAR في META-INF،
+          # وأن بصمة الشهادة واحدة في كل الحزم = مفتاح الإصدار الرسمي.
           EXPECT_CERT="${{ secrets.ANDROID_RELEASE_CERT_SHA256 }}"
           for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
             echo "=== $APK ==="
-            SIGS="$("$BT/apksigner" verify --verbose --min-sdk-version 21 "$OUT/$APK")" || FAIL=1
-            echo "$SIGS" | sed 's/^/^  /'
-            echo "$SIGS" | grep -q "v1 scheme (JAR signing): true" || { echo "::error::$APK: v1 not verified true"; FAIL=1; }
+            SIGS="$("$BT/apksigner" verify --verbose "$OUT/$APK")" || FAIL=1
+            echo "$SIGS" | sed 's/^/  /'
+            echo "$SIGS" | grep -q "v1 scheme (JAR signing): false" || { echo "::error::$APK: v1 present — must be v2+v3 only"; FAIL=1; }
             echo "$SIGS" | grep -q "v2 scheme (APK Signature Scheme v2): true" || { echo "::error::$APK: v2 not verified true"; FAIL=1; }
             echo "$SIGS" | grep -q "v3 scheme (APK Signature Scheme v3): true" || { echo "::error::$APK: v3 not verified true"; FAIL=1; }
-            CERT=$("$BT/apksigner" verify --min-sdk-version 21 --print-certs "$OUT/$APK" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
+            if unzip -l "$OUT/$APK" | grep -qE "META-INF/[^/]+\.(SF|RSA|DSA|EC)"; then
+              echo "::error::$APK: legacy JAR signature files present in META-INF"; FAIL=1
+            fi
+            CERT=$("$BT/apksigner" verify --print-certs "$OUT/$APK" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
             echo "  cert SHA-256: $CERT"
             if [ -n "$EXPECT_CERT" ] && [ "$CERT" != "$EXPECT_CERT" ]; then
               echo "::error::$APK signed with unexpected certificate $CERT (expected $EXPECT_CERT) — users with the official build installed would get 'App not installed'"
@@ -207,10 +211,10 @@ jobs:
             echo "## APK Signing Schemes"
             echo '```'
             for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
-              "$BT/apksigner" verify --verbose --min-sdk-version 21 "$OUT/$APK" | grep -E "Verifies|v1 scheme|v2 scheme|v3 scheme" | tr '\n' ' ' | sed "s|^|$APK: |"
+              "$BT/apksigner" verify --verbose "$OUT/$APK" | grep -E "Verifies|v1 scheme|v2 scheme|v3 scheme" | tr '\n' ' ' | sed "s|^|$APK: |"
               echo ""
             done
-            "$BT/apksigner" verify --min-sdk-version 21 --print-certs "$OUT/app-release.apk" | grep -iE "certificate DN|SHA-256 digest" | sed 's/^/Release certificate: /'
+            "$BT/apksigner" verify --print-certs "$OUT/app-release.apk" | grep -iE "certificate DN|SHA-256 digest" | sed 's/^/Release certificate: /'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $FAIL
@@ -258,9 +262,10 @@ jobs:
           body: |
             ## ملاحظات التثبيت — اقرأها إن ظهرت «لم يتم تثبيت التطبيق»
 
-            كل حزم هذا الإصدار موقّعة بالمفتاح الرسمي (v1+v2+v3) وتُثبَّت كترقية مباشرة فوق
-            **أي إصدار رسمي سابق** (v15.2.2 فما فوق) دون حذف التطبيق. versionCode موحّد للحزم الأربع
-            وأعلى من كل ما سبق.
+            كل حزم هذا الإصدار موقّعة بالمفتاح الرسمي **v2+v3** (مخططا التوقيع الحقيقيان لأندرويد 7+،
+            minSdk 24) وبلا كتلة v1 القديمة — نفس تكوين v16.1.0 الذي ثبّت بنجاح، وبصمة الشهادة
+            نفسها `d60e4a9f…`. versionCode موحّد للحزم الأربع وأعلى من كل ما سبق، فتُثبَّت كترقية
+            مباشرة فوق أي إصدار رسمي سابق دون حذف التطبيق.
 
             ### إن رفض الهاتف التثبيت («الحزمة غير صالحة» / «App not installed»)
             السبب الأكثر شيوعاً هو **تعارض توقيع**: على الهاتف نسخة من التطبيق موقّعة بمفتاح آخر
