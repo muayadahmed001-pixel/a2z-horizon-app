@@ -183,21 +183,24 @@ jobs:
             echo "$APK -> versionCode=$CODE"
             [ "$CODE" = "$BUILD_NUM" ] || { echo "::error::$APK versionCode $CODE != $BUILD_NUM"; FAIL=1; }
           done
-          # (ب) التوقيع: v2+v3 فقط بلا كتلة v1 (JAR) — أندرويد 7+ يتحقق من v2/v3،
-          # وكتلة v1 هي ما ترفضه فاحصات الهاتف الصارمة وبعض المثبّتات. نتحقق:
-          # v2 true + v3 true + v1 false + لا ملفات توقيع JAR في META-INF،
+          # (ب) التوقيع الثلاثي: v1 true + v2 true + v3 true — فاحصات الهاتف تتحقق
+          # عبر آلية JAR (v1) فقط وتعرض «Verified failed / بدون توقيع» بدونه،
+          # وأندرويد 7+ يتحقق من v2/v3. نتحقق أن المخططات الثلاثة مفعّلة في كل حزمة،
           # وأن بصمة الشهادة واحدة في كل الحزم = مفتاح الإصدار الرسمي.
           EXPECT_CERT="${{ secrets.ANDROID_RELEASE_CERT_SHA256 }}"
+          # احتياط إلزامي: إن كان السر فارغاً نثبّت البصمة الرسمية المعروفة —
+          # التحقق من الشهادة لا يُتخطى أبداً ولو نُسي تعريف السر.
+          EXPECT_CERT="${EXPECT_CERT:-d60e4a9f34a765a81c7be3cc3f0e85496a9d1a32bbe27fd13615d4889866fb78}"
           for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
             echo "=== $APK ==="
             SIGS="$("$BT/apksigner" verify --verbose "$OUT/$APK")" || FAIL=1
             echo "$SIGS" | sed 's/^/  /'
-            echo "$SIGS" | grep -q "v1 scheme (JAR signing): false" || { echo "::error::$APK: v1 present — must be v2+v3 only"; FAIL=1; }
+            echo "$SIGS" | grep -q "v1 scheme (JAR signing): true" || { echo "::error::$APK: v1 (JAR) not verified true — phone signature checkers would show 'Verified failed'"; FAIL=1; }
             echo "$SIGS" | grep -q "v2 scheme (APK Signature Scheme v2): true" || { echo "::error::$APK: v2 not verified true"; FAIL=1; }
             echo "$SIGS" | grep -q "v3 scheme (APK Signature Scheme v3): true" || { echo "::error::$APK: v3 not verified true"; FAIL=1; }
-            if unzip -l "$OUT/$APK" | grep -qE "META-INF/[^/]+\.(SF|RSA|DSA|EC)"; then
-              echo "::error::$APK: legacy JAR signature files present in META-INF"; FAIL=1
-            fi
+            JAR_SIGS=$(unzip -l "$OUT/$APK" | grep -cE "META-INF/[^/]+\.(SF|RSA|DSA|EC)")
+            echo "  META-INF JAR signature files: $JAR_SIGS (expected >= 2 with v1 signing)"
+            [ "$JAR_SIGS" -ge 2 ] || { echo "::error::$APK: no JAR signature files in META-INF — v1 signing missing"; FAIL=1; }
             CERT=$("$BT/apksigner" verify --print-certs "$OUT/$APK" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
             echo "  cert SHA-256: $CERT"
             if [ -n "$EXPECT_CERT" ] && [ "$CERT" != "$EXPECT_CERT" ]; then
@@ -304,7 +307,7 @@ jobs:
 
             ## مواصفات الإصدار ${{ env.RELEASE_VERSION }}
             - versionCode موحّد للحزم الأربع وأعلى من كل الإصدارات السابقة — يثبت كترقية مباشرة فوق أي إصدار رسمي دون حذف.
-            - التوقيع: مفتاح الإصدار الرسمي v2+v3 — بصمة الشهادة d60e4a9f… (نفس مفتاح v16.1.0 الذي ثبت بنجاح على جهازك).
+            - التوقيع الثلاثي v1+v2+v3 بمفتاح الإصدار الرسمي — بصمة الشهادة d60e4a9f… (نفس المفتاح الذي ثبت بنجاح سابقاً). فاحصات التوقيع على الهاتف ستعرض «Verified» الآن بدل «Verified failed»، والتوقيع متوافق مع كل المثبّتات بما فيها أنظمة OEM الصارمة.
             - minSdk 24 (أندرويد 7.0) + تعمية كود Dart + رموز الأعطال محفوظة.
             - الملفات: universal (كل المعماريات) + arm64 + armv7 + x64، ودليل تثبيت INSTALL-GUIDE.txt، وبصمات CHECKSUMS.txt.
 
