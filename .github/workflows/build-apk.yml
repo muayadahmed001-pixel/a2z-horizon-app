@@ -301,7 +301,7 @@ jobs:
             echo "4. هواتف شاومي/ريدمي/POCO: عطّل «الوضع النقي» وفعّل «مصادر غير معروفة» لتطبيق الملفات."
             echo ""
             echo "## للمطوّرين"
-            echo "`adb install -r app.apk` يطبع سبب الرفض الحقيقي: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` = تعارض توقيع (احذف القديم أولاً) • `INSTALL_PARSE_FAILED_NO_CERTIFICATES` = ملف تالف (أعد التنزيل) • `INSTALL_FAILED_VERSION_DOWNGRADE` = إصدار أقدم من المثبت."
+            echo "\`adb install -r app.apk\` يطبع سبب الرفض الحقيقي: \`INSTALL_FAILED_UPDATE_INCOMPATIBLE\` = تعارض توقيع (احذف القديم أولاً) • \`INSTALL_PARSE_FAILED_NO_CERTIFICATES\` = ملف تالف (أعد التنزيل) • \`INSTALL_FAILED_VERSION_DOWNGRADE\` = إصدار أقدم من المثبت."
           } > "$OUT/RELEASE-NOTES.md"
           cd "$OUT"
           sha256sum A2Z-Horizon-*.apk | tee CHECKSUMS.txt
