@@ -39,19 +39,13 @@ class _CustomerExchangeGiftViewState extends State<CustomerExchangeGiftView> wit
 
   @override
   Widget build(BuildContext context) {
+    // v16.4: توحيد الثيم — AppBar وTabBar من الثيم الرسمي (فاتح/ليلي) بدل الكحلي الثابت
     return Scaffold(
       appBar: AppBar(
         title: const Text('المصارفة والإهداء والمكافآت', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-        backgroundColor: A2Z.navyDark,
-        foregroundColor: Colors.white,
-        centerTitle: true,
+        elevation: 0,
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: const Color(0xFFFDE047),
-          indicatorWeight: 3,
-          labelColor: const Color(0xFFFDE047),
-          unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
           tabs: const [
             Tab(icon: Icon(Icons.currency_exchange, size: 20), text: 'تبديل عملة'),
             Tab(icon: Icon(Icons.card_giftcard, size: 20), text: 'إهداء وعيدية'),
@@ -304,10 +298,10 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                               _targetNewCurrency = null;
                               _previewing = false;
                             }),
-                            selectedColor: const Color(0xFFEFF6FF),
+                            selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                             labelStyle: TextStyle(
                               fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                              color: active ? A2Z.royalBlue : A2Z.inkOf(context),
+                              color: active ? A2Z.brandTextOf(context) : A2Z.inkOf(context),
                             ),
                           );
                         }),
@@ -323,10 +317,10 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                               _amountCtrl.text = (_fromPocket!.balance / 100).toStringAsFixed(0);
                               _previewing = false;
                             }),
-                            selectedColor: const Color(0xFFFEF3C7),
+                            selectedColor: A2Z.warnSoftOf(context),
                             labelStyle: TextStyle(
                               fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                              color: active ? const Color(0xFFB45309) : A2Z.inkOf(context),
+                              color: active ? A2Z.warnOf(context) : A2Z.inkOf(context),
                             ),
                           );
                         }),
@@ -337,18 +331,18 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFFBEB),
+                          color: A2Z.warnSoftOf(context),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFFDE68A)),
+                          border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.info_outline, size: 16, color: Color(0xFFD97706)),
+                            Icon(Icons.info_outline, size: 16, color: A2Z.warnOf(context)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'التبديل إلى عملة «$_targetNewCurrency» الجديدة: يشترط تبديل كامل الرصيد لإنشاء الجيب وتغذيته تلقائياً.',
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.bold),
+                                style: TextStyle(fontSize: 11, color: A2Z.warnOf(context), fontWeight: FontWeight.w800),
                               ),
                             ),
                           ],
@@ -364,7 +358,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
@@ -383,7 +377,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: !_fullBalance ? Colors.white : Colors.transparent,
+                            color: !_fullBalance ? Theme.of(context).colorScheme.surface : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: !_fullBalance
                                 ? [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 2))]
@@ -395,7 +389,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: !_fullBalance ? A2Z.navyDark : A2Z.ink3Of(context),
+                              color: !_fullBalance ? A2Z.inkOf(context) : A2Z.ink3Of(context),
                             ),
                           ),
                         ),
@@ -465,7 +459,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         decoration: InputDecoration(
                           hintText: '0.00',
                           suffixText: _fromPocket!.currency,
-                          suffixStyle: const TextStyle(fontWeight: FontWeight.w900, color: A2Z.navyDark),
+                          suffixStyle: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
@@ -494,20 +488,28 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                    border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'ستستلم في الجيب الآخر:',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.navyDark),
+                      Flexible(
+                        child: Text(
+                          'ستستلم في الجيب الآخر:',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                        ),
                       ),
-                      Text(
-                        '${Money.fmt(receivedAmount)} ${_toPocket!.currency}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.royalBlue),
+                      Flexible(
+                        child: Text(
+                          '${Money.fmt(receivedAmount)} ${_toPocket!.currency}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.brandTextOf(context)),
+                        ),
                       ),
                     ],
                   ),
@@ -515,7 +517,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
 
               if (_error != null) ...[
                 const SizedBox(height: 14),
-                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(_error!, style: TextStyle(color: A2Z.destructiveOf(context), fontSize: 12, fontWeight: FontWeight.w800)),
               ],
 
               // ملخص القيد المزدوج للمراجعة
@@ -524,23 +526,23 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: A2Z.softBgOf(context),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.balance, color: A2Z.navyDark, size: 18),
-                          SizedBox(width: 8),
-                          Text('ملخص قيد المقاصة والتبديل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.navyDark)),
+                          Icon(Icons.balance, color: A2Z.inkOf(context), size: 18),
+                          const SizedBox(width: 8),
+                          Text('ملخص قيد المقاصة والتبديل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                         ],
                       ),
                       const SizedBox(height: 8),
                       Text('• خصم من جيب ${_fromPocket!.currency}: ${Money.fmt(fromAmount)} ${_fromPocket!.currency}', style: TextStyle(fontSize: 12, color: A2Z.inkOf(context))),
-                      Text('• إضافة لجيب $destCurrency: ${Money.fmt(receivedAmount)} $destCurrency', style: const TextStyle(fontSize: 12, color: Color(0xFF16A34A), fontWeight: FontWeight.w800)),
+                      Text('• إضافة لجيب $destCurrency: ${Money.fmt(receivedAmount)} $destCurrency', style: TextStyle(fontSize: 12, color: A2Z.okOf(context), fontWeight: FontWeight.w800)),
                       Text('• تمر عبر حساب مقاصة الأمانة (2101) ورصيدها متوازن دائماً صفر', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                     ],
                   ),
@@ -649,10 +651,10 @@ class _ExchangeTabState extends State<_ExchangeTab> {
           label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
           selected: active,
           onSelected: (_) => onSelect(p),
-          selectedColor: const Color(0xFFEFF6FF),
+          selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
           labelStyle: TextStyle(
             fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-            color: active ? A2Z.royalBlue : A2Z.inkOf(context),
+            color: active ? A2Z.brandTextOf(context) : A2Z.inkOf(context),
           ),
         );
       }).toList(),
@@ -852,7 +854,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                         ElevatedButton(
                           onPressed: _searchingUser ? null : _lookupUser,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: A2Z.navyDark,
+                            backgroundColor: A2Z.primaryOf(context),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -868,9 +870,9 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
+                          color: A2Z.okSoftOf(context),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                          border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           children: [
@@ -891,7 +893,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                                     children: [
                                       Text(_recipientUser!.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                                       const SizedBox(width: 6),
-                                      const Icon(Icons.verified, color: Color(0xFF16A34A), size: 16),
+                                      Icon(Icons.verified, color: A2Z.okOf(context), size: 16),
                                     ],
                                   ),
                                   Text('رقم الحساب: ${_recipientUser!.phone}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
@@ -937,7 +939,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
                           selected: active,
                           onSelected: (_) => setState(() => _selectedPocket = p),
-                          selectedColor: const Color(0xFFEFF6FF),
+                          selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                         );
                       }).toList(),
                     ),
@@ -1002,10 +1004,10 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
+                              color: A2Z.softBgOf(context),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Text(g, style: const TextStyle(fontSize: 10.5, color: A2Z.ink2)),
+                            child: Text(g, style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
                           ),
                         );
                       }).toList(),
@@ -1016,7 +1018,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
 
               if (_error != null) ...[
                 const SizedBox(height: 14),
-                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(_error!, style: TextStyle(color: A2Z.destructiveOf(context), fontSize: 12, fontWeight: FontWeight.w800)),
               ],
 
               const SizedBox(height: 24),
@@ -1210,7 +1212,7 @@ class _RedeemPointsTabState extends State<_RedeemPointsTab> {
                           label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
                           selected: active,
                           onSelected: (_) => setState(() => _targetPocket = p),
-                          selectedColor: const Color(0xFFEFF6FF),
+                          selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                         );
                       }).toList(),
                     ),
@@ -1261,18 +1263,18 @@ class _RedeemPointsTabState extends State<_RedeemPointsTab> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5F3FF),
+                  color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFDDD6FE)),
+                  border: Border.all(color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline, color: Color(0xFF7C3AED), size: 20),
+                    Icon(Icons.info_outline, color: Theme.of(context).colorScheme.tertiary, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'ستستلم ما يعادل \$$usdValue USD بالعملة المحددة (${_targetPocket!.currency}) بسعر الصرف الحالي.',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF5B21B6)),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.tertiary),
                       ),
                     ),
                   ],
@@ -1281,7 +1283,7 @@ class _RedeemPointsTabState extends State<_RedeemPointsTab> {
 
               if (_error != null) ...[
                 const SizedBox(height: 14),
-                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(_error!, style: TextStyle(color: A2Z.destructiveOf(context), fontSize: 12, fontWeight: FontWeight.w800)),
               ],
 
               const SizedBox(height: 24),
@@ -1340,24 +1342,24 @@ Widget _buildSuccessCard({
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFFF0FDF4),
+            color: A2Z.okSoftOf(context),
             shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFBBF7D0), width: 3),
+            border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.45), width: 3),
           ),
-          child: const Icon(Icons.check_rounded, color: Color(0xFF16A34A), size: 54),
+          child: Icon(Icons.check_rounded, color: A2Z.okOf(context), size: 54),
         ),
         const SizedBox(height: 16),
-        Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: A2Z.navyDark)),
+        Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
         const SizedBox(height: 8),
         Text(sub, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: A2Z.softBgOf(context),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Text('رقم القيد: $entry', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: A2Z.navyDark)),
+          child: Text('رقم القيد: $entry', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: A2Z.inkOf(context))),
         ),
         const SizedBox(height: 24),
         ElevatedButton(

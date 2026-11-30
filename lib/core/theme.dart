@@ -84,6 +84,8 @@ class A2Z {
   // استخدمها في كل الواجهات بدل الألوان الثابتة (أبيض/كحلي) حتى يعمل
   // الوضع الليلي بتباين صحيح في كل الشاشات.
   static Color surfaceOf(BuildContext c) => Theme.of(c).colorScheme.surface;
+  // خلفية الصفحة (scaffold) — تتكيف فاتح/ليلي
+  static Color bgOf(BuildContext c) => Theme.of(c).scaffoldBackgroundColor;
   static Color inkOf(BuildContext c) => Theme.of(c).colorScheme.onSurface;
   static Color inkSoftOf(BuildContext c) => Theme.of(c).colorScheme.onSurfaceVariant;
   static Color ink3Of(BuildContext c) =>

@@ -1,0 +1,455 @@
+// ============================================================
+// A2Z HORIZON — تبويب الخدمات الشبكي (REQ العميل الجديد)
+// كل خدمات المنصة في مكان واحد بشكل شبكي احترافي مع بحث فوري —
+// لا يتوه العميل: يفتح تبويب «الخدمات» فيكتب أو يتصفح الأقسام ويضغط.
+// الأقسام: مالية • تسوق وخدمات • عائلة • حسابي
+// ============================================================
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/theme.dart';
+import '../../state/app_state.dart';
+import '../common/join_flow_sheet.dart';
+import '../common/picker_sheet.dart';
+import '../common/widgets.dart';
+import '../notifications_screen.dart';
+import 'customer_life_pages.dart';
+import 'customer_wallet_pages.dart';
+import 'customer_exchange_gift_view.dart';
+import 'customer_family_pockets_view.dart';
+import 'customer_ops.dart';
+import 'customer_split_bill_view.dart';
+import 'funding_hub.dart';
+import 'agent_request_sheets.dart';
+import 'redeem_requests_page.dart';
+
+/// بلاطة خدمة شبكية — الهوية الرسمية: أيقونة في صندوق ملوّن + عنوان + سطر فرعي
+class ServiceGridTile extends StatelessWidget {
+  final IconData icon;
+  final Color tint;
+  final String label;
+  final String? sub;
+  final VoidCallback onTap;
+
+  const ServiceGridTile({
+    super.key,
+    required this.icon,
+    required this.tint,
+    required this.label,
+    this.sub,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: cs.outline.withValues(alpha: 0.7)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 22, color: tint),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'A2Z',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: cs.onSurface,
+                  height: 1.25,
+                ),
+              ),
+              if (sub != null && sub!.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  sub!,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'A2Z',
+                    fontSize: 9.5,
+                    color: cs.onSurfaceVariant,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// عنوان قسم داخل صفحة الخدمات — نفس لغة التصميم (شريط لوني + عنوان)
+class ServicesSectionHead extends StatelessWidget {
+  final String title;
+  const ServicesSectionHead(this.title, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 16,
+            decoration: BoxDecoration(
+              color: cs.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: TextStyle(
+              fontFamily: 'A2Z',
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              color: cs.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CustomerServicesView extends StatefulWidget {
+  /// تُستدعى للانتقال إلى تبويب السوق (0-رئيسية 1-خدمات 2-سوق 3-أنشطة 4-إعدادات)
+  final VoidCallback? onOpenMarket;
+
+  const CustomerServicesView({super.key, this.onOpenMarket});
+
+  @override
+  State<CustomerServicesView> createState() => _CustomerServicesViewState();
+}
+
+class _CustomerServicesViewState extends State<CustomerServicesView> {
+  String _q = '';
+
+  // تعريف الخدمة: تُفلتر بالبحث ثم تُرسم في شبكات حسب الأقسام
+  bool _match(String label, String sub) {
+    final q = normalizeArabic(_q.trim());
+    if (q.isEmpty) return true;
+    return normalizeArabic(label).contains(q) || normalizeArabic(sub).contains(q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final me = app.me;
+    if (me == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    // ---------- المالية ----------
+    final finance = <Widget>[
+      if (_match('تغذية الحساب إيداع رصيد وكيل بنك محفظة', ''))
+        ServiceGridTile(
+          icon: Icons.add_card_rounded,
+          tint: const Color(0xFF059669),
+          label: 'تغذية الحساب',
+          sub: 'وكيل • بنك • محفظة',
+          onTap: () => showFundingHubSheet(context),
+        ),
+      if (_match('استرداد نقدي وكيل', ''))
+        ServiceGridTile(
+          icon: Icons.storefront_rounded,
+          tint: const Color(0xFFC2410C),
+          label: 'استرداد عبر وكيل',
+          sub: 'نقداً بيد اليد',
+          onTap: () => showAgentRefundRequestSheet(context),
+        ),
+      if (_match('استرداد بنك محفظة تحويل', ''))
+        ServiceGridTile(
+          icon: Icons.account_balance_rounded,
+          tint: const Color(0xFF0F766E),
+          label: 'استرداد لبنك/محفظة',
+          sub: 'بعد اعتماد الإدارة',
+          onTap: () => showRedeemRequestSheet(context),
+        ),
+      if (_match('طلباتي الوكلاء متابعة إلغاء', ''))
+        ServiceGridTile(
+          icon: Icons.playlist_add_check_rounded,
+          tint: A2Z.primary,
+          label: 'طلباتي لدى الوكلاء',
+          sub: 'متابعة وإلغاء',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAgentRequestsPage())),
+        ),
+      if (_match('مطالبات إيداع سجل تتبع', ''))
+        ServiceGridTile(
+          icon: Icons.history_edu_rounded,
+          tint: A2Z.primary,
+          label: 'مطالباتي السابقة',
+          sub: 'تتبع الحالة',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RedeemAndDepositsPage())),
+        ),
+      if (_match('إهداء عيدية مظروف هدية', ''))
+        ServiceGridTile(
+          icon: Icons.card_giftcard_rounded,
+          tint: const Color(0xFFB45309),
+          label: 'إهداء وعيدية',
+          sub: 'مظروف فوري',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 1))),
+        ),
+      if (_match('تبديل عملات صرافة عملة', ''))
+        ServiceGridTile(
+          icon: Icons.currency_exchange_rounded,
+          tint: const Color(0xFFB45309),
+          label: 'تبديل العملات',
+          sub: 'صرافة فورية',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
+        ),
+      if (_match('نقاط مكافآت استبدال ولاء', ''))
+        ServiceGridTile(
+          icon: Icons.stars_rounded,
+          tint: const Color(0xFF7C3AED),
+          label: 'استبدال النقاط',
+          sub: 'نقاط لنقد',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 2))),
+        ),
+      if (_match('تقسيم فاتورة جماعي دفع', ''))
+        ServiceGridTile(
+          icon: Icons.call_split_rounded,
+          tint: A2Z.primary,
+          label: 'تقسيم الفاتورة',
+          sub: 'دفع جماعي',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSplitBillView())),
+        ),
+      if (_match('رمز تفويض نقطة بيع pos', ''))
+        ServiceGridTile(
+          icon: Icons.point_of_sale_rounded,
+          tint: const Color(0xFF0F766E),
+          label: 'رمز POS',
+          sub: 'دفع عند الكاشير',
+          onTap: () => showPosAuthSheet(context),
+        ),
+      if (_match('ضمان مالي معلق p2p معاملة', ''))
+        ServiceGridTile(
+          icon: Icons.shield_rounded,
+          tint: const Color(0xFF047857),
+          label: 'الضمان المالي',
+          sub: 'P2P Escrow',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EscrowPage())),
+        ),
+    ];
+
+    // ---------- التسوق والخدمات ----------
+    final shopping = <Widget>[
+      if (_match('السوق متجر تسوق طلبات', ''))
+        ServiceGridTile(
+          icon: Icons.storefront_rounded,
+          tint: A2Z.primary,
+          label: 'السوق والتسوق',
+          sub: 'متاجر وطلبات',
+          onTap: widget.onOpenMarket ?? () {},
+        ),
+      if (_match('شحن رصيد إيداع نقدي', ''))
+        ServiceGridTile(
+          icon: Icons.account_balance_wallet_rounded,
+          tint: const Color(0xFF059669),
+          label: 'شحن الرصيد',
+          sub: 'إيداع نقدي',
+          onTap: () => showDepositSheet(context),
+        ),
+      if (_match('واي فاي كروت إنترنت فواتير', ''))
+        ServiceGridTile(
+          icon: Icons.wifi_rounded,
+          tint: const Color(0xFF0F766E),
+          label: 'شبكات الواي فاي',
+          sub: 'كروت وشبكات',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'إنترنت'))),
+        ),
+      if (_match('شحن تطبيقات ألعاب اشتراكات', ''))
+        ServiceGridTile(
+          icon: Icons.sports_esports_rounded,
+          tint: const Color(0xFFB45309),
+          label: 'شحن التطبيقات',
+          sub: 'ألعاب واشتراكات',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'ألعاب وتطبيقات'))),
+        ),
+      if (_match('ذهب فضة خزنة معادن', ''))
+        ServiceGridTile(
+          icon: Icons.workspace_premium_rounded,
+          tint: A2Z.gold,
+          label: 'الذهب والفضة',
+          sub: 'خزنة المعادن',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage())),
+        ),
+      if (_match('امسح وادفع qr نقاط بيع', ''))
+        ServiceGridTile(
+          icon: Icons.qr_code_scanner_rounded,
+          tint: A2Z.primary,
+          label: 'امسح وادفع',
+          sub: 'QR نقاط البيع',
+          onTap: () => showQrPaymentDialog(context, phone: me.phone, name: me.name),
+        ),
+      if (_match('سجل العمليات قيود مالية', ''))
+        ServiceGridTile(
+          icon: Icons.receipt_long_rounded,
+          tint: A2Z.primary,
+          label: 'سجل العمليات',
+          sub: 'قيود مالية',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LedgerPage())),
+        ),
+    ];
+
+    // ---------- العائلة ----------
+    final family = <Widget>[
+      if (_match('حساب عائلي مصروفات مخصصات', ''))
+        ServiceGridTile(
+          icon: Icons.family_restroom_rounded,
+          tint: const Color(0xFFB45309),
+          label: 'مصروفات العائلة',
+          sub: 'مخصصات ورقابة',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFamilyPocketsView())),
+        ),
+      if (_match('عائلة أفراد أبناء', ''))
+        ServiceGridTile(
+          icon: Icons.supervisor_account_rounded,
+          tint: A2Z.primary,
+          label: 'إدارة العائلة',
+          sub: 'أفراد وصلاحيات',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyPage())),
+        ),
+    ];
+
+    // ---------- حسابي ----------
+    final account = <Widget>[
+      if (_match('توثيق هوية kyc سيلفي', ''))
+        ServiceGridTile(
+          icon: Icons.verified_user_rounded,
+          tint: const Color(0xFF047857),
+          label: 'توثيق الهوية',
+          sub: 'رفع الحدود',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage())),
+        ),
+      if (_match('انضم نشاط تجار منشأة سجل', ''))
+        ServiceGridTile(
+          icon: Icons.store_mall_directory_rounded,
+          tint: const Color(0xFFD97706),
+          label: 'انضم بنشاطك',
+          sub: 'سجّل منشأتك',
+          onTap: () => JoinFlowSheet.show(context),
+        ),
+      if (_match('إشعارات تنبيهات', ''))
+        ServiceGridTile(
+          icon: Icons.notifications_rounded,
+          tint: A2Z.primary,
+          label: 'الإشعارات',
+          sub: '${app.unread} غير مقروءة',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+        ),
+    ];
+
+    Widget grid(String title, List<Widget> tiles) {
+      if (tiles.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ServicesSectionHead(title),
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 0.98,
+            children: tiles,
+          ),
+        ],
+      );
+    }
+
+    final anyVisible = finance.isNotEmpty ||
+        shopping.isNotEmpty ||
+        family.isNotEmpty ||
+        account.isNotEmpty;
+
+    return Scaffold(
+      backgroundColor: A2Z.bgOf(context),
+      appBar: AppBar(
+        title: const Text('الخدمات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // بحث فوري فوق كل الخدمات — التقنية نفسها: ابحث واختر
+            TextField(
+              onChanged: (v) => setState(() => _q = v),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'ابحث عن خدمة… تغذية، إهداء، ذهب، عائلة',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _q.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => setState(() => _q = ''),
+                      ),
+                filled: true,
+                fillColor: A2Z.surfaceOf(context),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            if (!anyVisible)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 48),
+                child: Column(
+                  children: [
+                    Icon(Icons.search_off_rounded, size: 44, color: A2Z.ink3Of(context)),
+                    const SizedBox(height: 12),
+                    Text(
+                      'لا توجد خدمة بهذا الاسم — جرّب كلمة أقصر',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'A2Z',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              grid('المالية والتحويلات', finance),
+              grid('التسوق والخدمات', shopping),
+              grid('العائلة', family),
+              grid('حسابي', account),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

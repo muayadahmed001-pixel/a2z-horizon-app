@@ -1104,11 +1104,11 @@ class RewardsPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Row(
+                    Row(
                       children: [
                         Icon(Icons.military_tech_rounded, color: Color(0xFFD97706), size: 22),
                         SizedBox(width: 8),
-                        Text('باقة مكافآت الإحالات 🎯', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.navyDark)),
+                        Text('باقة مكافآت الإحالات 🎯', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -1344,7 +1344,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text('طلب استرداد من $merchantName', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44))),
+                                        Text('طلب استرداد من $merchantName', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
                                         const SizedBox(height: 2),
                                         Text(rc.note.isNotEmpty ? rc.note : 'تسليم نقدي / استرداد طلب', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                                       ],

@@ -12,6 +12,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/fee_summary.dart';
+import '../common/picker_sheet.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'funding_hub.dart';
@@ -66,6 +67,9 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
   bool _busy = false;
   String? _error;
 
+  /// مرساة «المبلغ» — بعد اختيار الحساب يُمرَّر تلقائياً إليها (تقنية 1-2-3)
+  final GlobalKey _amountKey = GlobalKey();
+
   bool get _isBank => widget.kind == 'BANK';
 
   @override
@@ -95,6 +99,70 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
 
   bool get _senderMatches =>
       _registeredName.isNotEmpty && _senderCtrl.text.trim() == _registeredName;
+
+  /// ينزل تلقائياً إلى حقل المبلغ بعد اختيار الحساب — العميل يكمل العملية فوراً
+  void _ensureAmountVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _amountKey.currentContext;
+      if (c != null && c.mounted) {
+        Scrollable.ensureVisible(
+          c,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic,
+          alignment: 0.04,
+        );
+      }
+    });
+  }
+
+  /// المنتقي البحثي لحسابات المنصة: كل البنوك/المحافظ مع مربع بحث
+  /// (الاختيار يعيّن العملة والحساب معاً ثم ينزل للمبلغ تلقائياً)
+  Future<void> _openAccountPicker(List<Map<String, dynamic>> all) async {
+    final tint = _isBank
+        ? const Color(0xFF0F766E)
+        : const Color(0xFFB45309);
+    final picked = await A2ZSearchPickerSheet.show<String>(
+      context: context,
+      title: _isBank
+          ? 'اختر حساب المنصة البنكي'
+          : 'اختر محفظة المنصة',
+      subtitle:
+          'ابحث باسم البنك أو المحفظة أو رقم الحساب — بعد الاختيار تظهر لك بيانات التحويل كاملة',
+      searchHint: 'اسم البنك/المحفظة أو رقم الحساب…',
+      emptyText: 'لا يوجد حساب بهذا البحث',
+      selected: _accountId == null
+          ? null
+          : A2ZPickerItem<String>(
+              value: _accountId!, title: _accountId!, icon: _isBank ? Icons.account_balance_rounded : Icons.wallet_rounded),
+      items: [
+        for (final a in all)
+          A2ZPickerItem<String>(
+            value: '${a['id']}',
+            title: '${a['providerName'] ?? ''}',
+            subtitle: _isBank
+                ? 'حساب بنكي • ${a['accountNumber'] ?? ''}'
+                : 'محفظة إلكترونية • ${a['walletNumber'] ?? a['accountNumber'] ?? ''}',
+            icon: _isBank
+                ? Icons.account_balance_rounded
+                : Icons.wallet_rounded,
+            tint: tint,
+            badge: '${a['currency'] ?? ''}',
+          ),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _accountId = picked.value;
+      // العملة تتبع الحساب المختار — خطوة أقل في الطريق
+      final match = all.firstWhere(
+        (e) => '${e['id']}' == picked.value,
+        orElse: () => const <String, dynamic>{},
+      );
+      final c = (match['currency'] ?? '').toString();
+      if (c.isNotEmpty) _currency = c;
+    });
+    _ensureAmountVisible();
+  }
 
   Future<void> _submit() async {
     final cur = _currency ?? '';
@@ -181,14 +249,14 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'استُلمت مطالبة التغذية',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontWeight: FontWeight.w900,
                 fontSize: 16.5,
-                color: Color(0xFF0A1F44),
+                color: A2Z.inkOf(context),
               ),
             ),
             const SizedBox(height: 10),
@@ -207,11 +275,11 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                 number,
                 textAlign: TextAlign.center,
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'A2Z',
                   fontWeight: FontWeight.w900,
                   fontSize: 20,
-                  color: Color(0xFF0A1F44),
+                  color: A2Z.inkOf(context),
                   letterSpacing: 0.5,
                 ),
               ),
@@ -394,25 +462,49 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
               ),
               const SizedBox(height: 14),
               _FieldLabel(
-                'حسابات المنصة $channelName — اختر الذي حوّلت إليه',
+                'حساب التحويل $channelName — ابحث واختر الذي حوّلت إليه',
                 icon: _isBank
                     ? Icons.account_balance_rounded
                     : Icons.wallet_rounded,
               ),
               const SizedBox(height: 6),
-              for (final a in accounts)
-                PlatformAccountCard(
-                  a: a,
-                  selected: '${a['id']}' == _accountId,
-                  currency: cur,
-                  onTap: () => setState(() => _accountId = '${a['id']}'),
+              // بطاقة الحساب المختار فقط (بيانات التحويل الكاملة مع النسخ)
+              // + زر بحث في كل الحسابات بدل قائمة مفتوحة تشغل الشاشة
+              PlatformAccountCard(
+                a: accounts.firstWhere(
+                  (e) => '${e['id']}' == _accountId,
+                  orElse: () => accounts.first,
                 ),
-              const SizedBox(height: 4),
-              HubAmountField(
-                controller: _amountCtrl,
+                selected: true,
                 currency: cur,
-                label: 'المبلغ المحوَّل ($cur)',
-                hint: Money.inputDecimals(cur) == 0 ? 'أرقام صحيحة فقط' : null,
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _openAccountPicker(all),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 42),
+                  side: BorderSide(color: A2Z.lineOf(context)),
+                ),
+                icon: const Icon(Icons.travel_explore_rounded, size: 17),
+                label: Text(
+                  all.length > 1
+                      ? 'تغيير الحساب — بحث في ${all.length} حسابات المنصة'
+                      : 'عرض الحسابات',
+                  style: const TextStyle(
+                    fontFamily: 'A2Z',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                key: _amountKey,
+                child: HubAmountField(
+                  controller: _amountCtrl,
+                  currency: cur,
+                  label: 'المبلغ المحوَّل ($cur)',
+                  hint: Money.inputDecimals(cur) == 0 ? 'أرقام صحيحة فقط' : null,
+                ),
               ),
               const SizedBox(height: 10),
               TextField(

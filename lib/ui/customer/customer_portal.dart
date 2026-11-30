@@ -22,7 +22,8 @@ import 'customer_ops.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
 import 'customer_family_pockets_view.dart';
-import 'customer_split_bill_view.dart';
+import 'customer_services_view.dart';
+import 'customer_settings_view.dart';
 import 'agent_request_sheets.dart';
 import 'funding_hub.dart';
 import 'redeem_requests_page.dart';
@@ -36,7 +37,8 @@ class CustomerPortal extends StatefulWidget {
 
 class _CustomerPortalState extends State<CustomerPortal> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  int _currentTab = 0; // 0 = الرئيسية, 1 = السوق, 2 = الأنشطة
+  // v16.4 (REQ العميل): 5 تبويبات — 0 رئيسية • 1 خدمات شبكية • 2 سوق • 3 أنشطة • 4 إعدادات
+  int _currentTab = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -49,13 +51,18 @@ class _CustomerPortalState extends State<CustomerPortal> {
 
     final screens = [
       _CustomerHomeTab(
-        onOpenMarket: () => setState(() => _currentTab = 1),
-        onOpenActivities: () => setState(() => _currentTab = 2),
+        onOpenMarket: () => setState(() => _currentTab = 2),
+        onOpenActivities: () => setState(() => _currentTab = 3),
+        onOpenServices: () => setState(() => _currentTab = 1),
+      ),
+      CustomerServicesView(
+        onOpenMarket: () => setState(() => _currentTab = 2),
       ),
       const MarketScreen(),
       CustomerActivitiesScreen(
-        onOpenMarket: () => setState(() => _currentTab = 1),
+        onOpenMarket: () => setState(() => _currentTab = 2),
       ),
+      const CustomerSettingsView(),
     ];
 
     return Scaffold(
@@ -107,7 +114,7 @@ class _CustomerPortalState extends State<CustomerPortal> {
                   children: screens,
                 ),
 
-                // شريط التنقل السفلي الفاخر (3 أزرار فقط لا غير كما في Next.js)
+                // شريط التنقل السفلي الفاخر (5 أبطار REQ العميل: الخدمات + الإعدادات)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -170,8 +177,13 @@ class _CustomerPortalState extends State<CustomerPortal> {
 class _CustomerHomeTab extends StatefulWidget {
   final VoidCallback onOpenMarket;
   final VoidCallback onOpenActivities;
+  final VoidCallback onOpenServices;
 
-  const _CustomerHomeTab({required this.onOpenMarket, required this.onOpenActivities});
+  const _CustomerHomeTab({
+    required this.onOpenMarket,
+    required this.onOpenActivities,
+    required this.onOpenServices,
+  });
 
   @override
   State<_CustomerHomeTab> createState() => _CustomerHomeTabState();
@@ -740,9 +752,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
   }
 
   void _showMoreActionsSheet(BuildContext context) {
-    // REQ العميل 30/11: «المزيد» = مركز العمليات المالي فقط (تغذية • استرداد • صرافة • عائلة)
-    // أُزيلت: «تحويل أموال لعميل آخر» و«الحوالات الدورية» (التحويلات ممنوعة من العميل)
-    // و«عناويني المحفوظة للتوصيل» (انتقلت إلى الإعدادات) و«تغذية عبر وكيل» (داخل مركز التغذية)
+    // REQ العميل: «المزيد» = الأشياء المهمة التي يُدخل إليها بسرعة فقط —
+    // كل الخدمات الكاملة انتقلت إلى تبويب «الخدمات» الشبكي (في شريط التنقل السفلي)
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -758,9 +769,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
         }
 
         return A2ZSheetBody(
-          showDragHandle: false, // مقبض الـ Material (من الثيم) يكفي — كان مقبضان متراكبان
-          title: 'العمليات المالية',
-          subtitle: 'تغذية • استرداد • صرافة • عائلة',
+          showDragHandle: false,
+          title: 'العمليات المالية السريعة',
+          subtitle: 'تغذية • استرداد • طلباتي ومطالباتي • دفع',
           titleIcon: Icons.account_balance_wallet_rounded,
           scrollPaddingHorizontal: 4,
           child: Padding(
@@ -801,34 +812,13 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 HubTile(
                   icon: Icons.playlist_add_check_rounded,
                   tint: A2Z.primary,
-                  title: 'طلباتي لدى الوكلاء',
-                  sub: 'متابعة طلبات التغذية والاسترداد وإلغاء المعلق منها',
-                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAgentRequestsPage()))),
-                ),
-                HubTile(
-                  icon: Icons.history_edu_rounded,
-                  tint: A2Z.primary,
-                  title: 'مطالبات الإيداع والاسترداد',
-                  sub: 'حالة مطالبات التغذية البنكية وطلبات الاسترداد إلى بنك أو محفظة',
+                  title: 'طلباتي ومطالباتي',
+                  sub: 'طلبات الوكلاء + مطالبات الإيداع والاسترداد — متابعة وإلغاء المعلق',
                   onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const RedeemAndDepositsPage()))),
                 ),
 
-                // ---------- الصرافة والدفع ----------
-                const HubSectionHeader('الصرافة والدفع'),
-                HubTile(
-                  icon: Icons.currency_exchange_rounded,
-                  tint: const Color(0xFFB45309),
-                  title: 'تبديل العملات (صرافة)',
-                  sub: 'تبديل فوري بسعر الصرف المعتمد والقيد المزدوج',
-                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0)))),
-                ),
-                HubTile(
-                  icon: Icons.call_split_rounded,
-                  tint: A2Z.primary,
-                  title: 'تقسيم الفاتورة والدفع الجماعي',
-                  sub: 'قسّم فاتورة المطعم أو النزهة وادفع حصتك بنقرة',
-                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSplitBillView()))),
-                ),
+                // ---------- الدفع والعائلة ----------
+                const HubSectionHeader('الدفع والعائلة'),
                 HubTile(
                   icon: Icons.point_of_sale_rounded,
                   tint: const Color(0xFF0F766E),
@@ -836,32 +826,29 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   sub: 'رمز سري مؤقت صالح لـ 5 دقائق لمرة واحدة بسقف مبلغ',
                   onTap: () => go(() => showPosAuthSheet(context)),
                 ),
-
-                // ---------- العائلة ----------
-                const HubSectionHeader('العائلة'),
                 HubTile(
                   icon: Icons.family_restroom_rounded,
                   tint: const Color(0xFFB45309),
-                  title: 'الحساب العائلي — مصروفات العائلة',
+                  title: 'مصروفات العائلة',
                   sub: 'مخصصات الأبناء والزوجة ورقابة الأب لحظياً',
                   onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFamilyPocketsView()))),
                 ),
 
-                // ---------- الانضمام ----------
-                const HubSectionHeader('الانضمام'),
-                HubTile(
-                  icon: Icons.storefront_rounded,
-                  tint: const Color(0xFFD97706),
-                  title: 'انضم بنشاطك — سجّل منشأتك التجارية',
-                  sub: 'سجّل متجرك أو مركزك التجاري وانطلق بالمبيعات',
-                  onTap: () => go(() => JoinFlowSheet.show(context)),
-                ),
-                HubTile(
-                  icon: Icons.shield_rounded,
-                  tint: const Color(0xFF047857),
-                  title: 'الضمان المالي المعلق (P2P Escrow)',
-                  sub: 'حجز مبلغ المعاملة بأمان حتى استلام وفحص البضاعة',
-                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const EscrowPage()))),
+                // ---------- زر «كل الخدمات» → التبويب الشبكي ----------
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => go(() => widget.onOpenServices()),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  icon: const Icon(Icons.grid_view_rounded, size: 18),
+                  label: const Text(
+                    'كل الخدمات — تبويب الخدمات الشبكي مع بحث',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
+                  ),
                 ),
                 const SizedBox(height: 8),
               ],

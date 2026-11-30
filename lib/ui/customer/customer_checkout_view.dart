@@ -354,7 +354,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 const SizedBox(width: 8),
                                 Text(
                                   'أصناف الطلب (${_items.length})',
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.navyDark),
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
                                 ),
                               ],
                             ),
@@ -436,7 +436,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('الإجمالي المستحق', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.navyDark)),
+                            Text('الإجمالي المستحق', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
                             Text(
                               '${Money.fmt(_totalYer)} ر.ي',
                               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.royalBlue),
@@ -459,13 +459,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(Icons.directions_bike_rounded, color: A2Z.royalBlue, size: 20),
                             SizedBox(width: 8),
                             Text(
                               'طريقة استلام وتنفيذ الطلب',
-                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.navyDark),
+                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
                             ),
                           ],
                         ),
@@ -510,13 +510,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(Icons.location_on, color: A2Z.royalBlue, size: 20),
                             SizedBox(width: 8),
                             Text(
                               'عنوان التوصيل',
-                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.navyDark),
+                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
                             ),
                           ],
                         ),
@@ -580,11 +580,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(Icons.payment, color: A2Z.royalBlue, size: 20),
                             SizedBox(width: 8),
-                            Text('طريقة الدفع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.navyDark)),
+                            Text('طريقة الدفع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -1049,7 +1049,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
               child: const Icon(Icons.check_rounded, color: Color(0xFF16A34A), size: 54),
             ),
             const SizedBox(height: 16),
-            const Text('تم إتمام الطلب بنجاح!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: A2Z.navyDark)),
+            Text('تم إتمام الطلب بنجاح!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
             const SizedBox(height: 4),
             Text('تم تسجيل القيد المزدوج وحجز أمانة الطلب بنجاح', style: TextStyle(fontSize: 13, color: A2Z.ink3Of(context))),
             const SizedBox(height: 24),
@@ -1095,7 +1095,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('الإجمالي المدفوع:', style: TextStyle(fontSize: 13, color: A2Z.ink3Of(context))),
-                      Text('${Money.fmt(_completedOrder!.total + _completedOrder!.deliveryFee)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.navyDark)),
+                      Text('${Money.fmt(_completedOrder!.total + _completedOrder!.deliveryFee)} ر.ي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
                     ],
                   ),
                   const Divider(height: 20),

@@ -636,7 +636,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                               children: [
                                 Text(
                                   'تغذية ${widget.member.name}',
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0A1F44)),
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -982,7 +982,7 @@ class _BillsPageState extends State<BillsPage> {
                 if (mostUsed.isNotEmpty && query.isEmpty) ...[
                   Row(
                     children: [
-                      Text('🔥 الأكثر استخداماً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
+                      Text('🔥 الأكثر استخداماً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                       SizedBox(width: 6),
                       Text('حسب سجل سدادك', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                     ],
@@ -1041,7 +1041,7 @@ class _BillsPageState extends State<BillsPage> {
                 // 2) المفضلة (أرقام الحسابات المحفوظة)
                 Row(
                   children: [
-                    Text('⭐ المفضلة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
+                    Text('⭐ المفضلة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                     SizedBox(width: 6),
                     Text('أرقامك وحساباتك المحفوظة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                   ],
@@ -1102,7 +1102,7 @@ class _BillsPageState extends State<BillsPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('🧾 كافة الخدمات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
+                    Text('🧾 كافة الخدمات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                     Text('${filtered.length} من ${providers.length}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontFamily: 'A2Z')),
                   ],
                 ),
@@ -1167,7 +1167,7 @@ class _BillsPageState extends State<BillsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('📚 فواتيري', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
+                      Text('📚 فواتيري', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                       Text('${bills.length} فاتورة — آخرها أولاً', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                     ],
                   ),
@@ -1760,7 +1760,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, fontFamily: 'A2Z', color: Color(0xFF0A1F44))),
+          Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, fontFamily: 'A2Z', color: A2Z.inkOf(context))),
         ],
       ),
     );

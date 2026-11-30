@@ -18,6 +18,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/fee_summary.dart';
+import '../common/picker_sheet.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'funding_hub.dart';
@@ -78,6 +79,10 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
   Map<String, dynamic>? _quote;
   bool _quoteLoading = false;
   String? _quoteError;
+
+  /// مرساة «المبلغ وطريقة الدفع» — بعد اختيار الوكيل يُمرَّر الشاشة إليها تلقائياً
+  /// (تقنية 1-2-3: اختر الوكيل ← المبلغ يصلك مباشرة ← أرسل) — REQ العميل الجديد
+  final GlobalKey _amountSectionKey = GlobalKey();
 
   @override
   void initState() {
@@ -206,6 +211,60 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
       if (curs.isNotEmpty && !curs.contains(_currency)) _currency = curs.first;
     });
     _scheduleQuote();
+    _ensureAmountVisible();
+  }
+
+  /// ينزل تلقائياً إلى قسم المبلغ بعد الاختيار — العميل لا يتوه ولا يبحث بعينه
+  void _ensureAmountVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _amountSectionKey.currentContext;
+      if (c != null && c.mounted) {
+        Scrollable.ensureVisible(
+          c,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic,
+          alignment: 0.04,
+        );
+      }
+    });
+  }
+
+  /// المنتقي البحثي للوكلاء: مربع بحث + قائمة بالوكلاء (اسم/هاتف/عملات/شارة دعم العملة)
+  Future<void> _openAgentPicker(List<Map<String, dynamic>> list) async {
+    final accent =
+        widget.isFund ? const Color(0xFF047857) : const Color(0xFFC2410C);
+    A2ZPickerItem<Map<String, dynamic>>? current;
+    if (_agent != null) {
+      current = A2ZPickerItem<Map<String, dynamic>>(
+        value: _agent!,
+        title: '${_agent!['fullName'] ?? ''}',
+      );
+    }
+    final picked = await A2ZSearchPickerSheet.show<Map<String, dynamic>>(
+      context: context,
+      title: widget.isFund ? 'اختر وكيل التغذية' : 'اختر وكيل الاسترداد',
+      subtitle:
+          'ابحث بالاسم أو رقم الهاتف — حد كل وكيل المتاح له مذكور في بطاقته',
+      searchHint: 'اسم الوكيل أو رقم هاتفه…',
+      emptyText: 'لا يوجد وكيل بهذا البحث — جرّب جزءاً من الاسم أو الرقم',
+      selected: current,
+      items: [
+        for (final a in list)
+          A2ZPickerItem<Map<String, dynamic>>(
+            value: a,
+            title: '${a['fullName'] ?? ''}',
+            subtitle:
+                '${'${a['countryCode'] ?? ''} ${a['phone'] ?? ''}'.trim()}'
+                '${_currenciesOf(a).isEmpty ? '' : ' • ${_currenciesOf(a).join('، ')}'}',
+            icon: Icons.storefront_rounded,
+            tint: accent,
+            badge: _currency.isNotEmpty && _currenciesOf(a).contains(_currency)
+                ? (a['kycVerified'] == true ? 'موثق' : null)
+                : 'لا يدعم $_currency',
+          ),
+      ],
+    );
+    if (picked != null && mounted) _selectAgent(picked.value);
   }
 
   void _onAmountChanged() {
@@ -369,7 +428,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Label(
-              'اختر الوكيل — المتاح ${widget.isFund ? 'للتغذية' : 'للاسترداد'} بعملة ${_currency.isEmpty ? '…' : _currency}',
+              'الوكيل — المتاح ${widget.isFund ? 'للتغذية' : 'للاسترداد'} بعملة ${_currency.isEmpty ? '…' : _currency}',
             ),
             const SizedBox(height: 6),
             if (list.isEmpty)
@@ -401,10 +460,33 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                   ],
                 ),
               )
-            else
-              ...list.map(_agentTile),
+            else ...[
+              // بطاقة الوكيل المختار فقط + زر البحث بدل قائمة كل الوكلاء المفتوحة
+              // (لا تشغل مساحة الشاشة — REQ العميل: زر قائمة + مربع بحث)
+              _agentTile(_agent!),
+              OutlinedButton.icon(
+                onPressed: () => _openAgentPicker(list),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 42),
+                  side: BorderSide(color: A2Z.lineOf(context)),
+                ),
+                icon: const Icon(Icons.travel_explore_rounded, size: 17),
+                label: Text(
+                  list.length > 1
+                      ? 'تغيير الوكيل — بحث في ${list.length} وكلاء'
+                      : 'عرض الوكلاء',
+                  style: const TextStyle(
+                    fontFamily: 'A2Z',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
-            Row(
+            Container(
+              key: _amountSectionKey,
+              child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: _currencyDropdown(agentCurs)),
@@ -425,6 +507,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                   ),
                 ),
               ],
+              ),
             ),
             if (amountErr != null)
               Padding(

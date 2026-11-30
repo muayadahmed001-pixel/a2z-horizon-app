@@ -69,18 +69,18 @@ class A2ZMiniScreen extends StatelessWidget {
                         border: Border.all(color: const Color(0xFFE4E7EC)),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF0A1F44)),
+                      child: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 15.5,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0A1F44),
+                        color: A2Z.inkOf(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -338,11 +338,11 @@ class A2ZSuccessReceipt extends StatelessWidget {
           const SizedBox(height: 18),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 18,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF0A1F44),
+              color: A2Z.inkOf(context),
             ),
             textAlign: TextAlign.center,
           ),
@@ -398,11 +398,11 @@ class A2ZKVRow extends StatelessWidget {
             textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF0A1F44),
+                color: A2Z.inkOf(context),
               ),
             ),
           ),

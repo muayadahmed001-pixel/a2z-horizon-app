@@ -1165,6 +1165,7 @@ class A2ZBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     // v15.4: شريط التنقل الفاخر الموحد (Premium Floating Dock) — واعٍ بالثيم
     // نفس التصميم في كل البوابات: مؤشر منزلق متوهج + زجاجية + اهتزاز لمسي
+    // v16.4: 5 تبويبات للعميل (REQ العميل): الرئيسية • الخدمات الشبكية • السوق • الأنشطة • الإعدادات
     return PremiumNavBar(
       currentIndex: currentIndex,
       onTap: onTap,
@@ -1175,14 +1176,24 @@ class A2ZBottomNav extends StatelessWidget {
           label: 'الرئيسية',
         ),
         PremiumNavDestination(
+          icon: Icons.grid_view_outlined,
+          activeIcon: Icons.grid_view_rounded,
+          label: 'الخدمات',
+        ),
+        PremiumNavDestination(
           icon: Icons.storefront_outlined,
           activeIcon: Icons.storefront_rounded,
           label: 'السوق',
         ),
         PremiumNavDestination(
-          icon: Icons.store_outlined,
-          activeIcon: Icons.store_rounded,
-          label: 'النشاط التجاري',
+          icon: Icons.receipt_long_outlined,
+          activeIcon: Icons.receipt_long_rounded,
+          label: 'الأنشطة',
+        ),
+        PremiumNavDestination(
+          icon: Icons.settings_outlined,
+          activeIcon: Icons.settings_rounded,
+          label: 'الإعدادات',
         ),
       ],
     );

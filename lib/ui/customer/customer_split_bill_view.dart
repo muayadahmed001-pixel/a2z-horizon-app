@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 
@@ -275,13 +276,13 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                     child: const Icon(Icons.call_split_rounded, color: Color(0xFF1976D2), size: 36),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'لا توجد فواتير مشتركة منشأة بعد',
                     style: TextStyle(
                       fontFamily: 'A2Z',
                       fontWeight: FontWeight.w900,
                       fontSize: 15,
-                      color: Color(0xFF0A1F44),
+                      color: A2Z.inkOf(context),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -362,11 +363,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
             Expanded(
               child: Text(
                 bill.title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'A2Z',
                   fontWeight: FontWeight.w900,
                   fontSize: 14.5,
-                  color: Color(0xFF0A1F44),
+                  color: A2Z.inkOf(context),
                 ),
               ),
             ),
@@ -640,13 +641,13 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                     child: const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 36),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'لا توجد حصص فواتير مستحقة عليك',
                     style: TextStyle(
                       fontFamily: 'A2Z',
                       fontWeight: FontWeight.w900,
                       fontSize: 15,
-                      color: Color(0xFF0A1F44),
+                      color: A2Z.inkOf(context),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -714,11 +715,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                     children: [
                       Text(
                         billTitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w900,
                           fontSize: 14.5,
-                          color: Color(0xFF0A1F44),
+                          color: A2Z.inkOf(context),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -855,7 +856,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                 ),
               ),
               const SizedBox(height: 16),
-              const Row(
+              Row(
                 children: [
                   Icon(Icons.check_circle_outline_rounded, color: Color(0xFF10B981), size: 24),
                   SizedBox(width: 8),
@@ -865,7 +866,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                       fontFamily: 'A2Z',
                       fontWeight: FontWeight.w900,
                       fontSize: 16,
-                      color: Color(0xFF0A1F44),
+                      color: A2Z.inkOf(context),
                     ),
                   ),
                 ],
@@ -1112,13 +1113,13 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
               ),
             ),
             const SizedBox(height: 12),
-            const Row(
+            Row(
               children: [
                 Icon(Icons.call_split_rounded, color: Color(0xFF0D47A1), size: 22),
                 SizedBox(width: 8),
                 Text(
                   'إنشاء وتوزيع فاتورة مشتركة جديدة',
-                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0A1F44)),
+                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
                 ),
               ],
             ),
@@ -1237,9 +1238,9 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'المشاركون في الفاتورة:',
-                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44)),
+                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
                         ),
                         TextButton.icon(
                           icon: const Icon(Icons.person_add_rounded, size: 16),

@@ -533,7 +533,7 @@ class _MarketScreenState extends State<MarketScreen> {
                         const SizedBox(height: 6),
                         Text(
                           off.title,
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.navyDark),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
