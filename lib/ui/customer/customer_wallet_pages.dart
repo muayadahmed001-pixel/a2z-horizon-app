@@ -14,6 +14,10 @@ import '../common/widgets.dart';
 import '../common/sheets.dart';
 import 'customer_account_view.dart';
 
+/// REQ العميل 30/11: بطاقة خزنة المدخرات (الجيب 4) مخفية مؤقتاً من واجهة العميل —
+/// الكود والبيانات محفوظة؛ يُعاد إظهارها بجعل القيمة true.
+const bool kShowSavingsVault = false;
+
 // ==================== الذهب والفضة (مطابقة 1:1 لـ client-metals.tsx) ====================
 class MetalsPage extends StatefulWidget {
   const MetalsPage({super.key});
@@ -220,7 +224,8 @@ class _MetalsPageState extends State<MetalsPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // ============ 2) بطاقة الكنز (خزنة المدخرات — الجيب 4) ============
+                // ============ 2) بطاقة الكنز (خزنة المدخرات — الجيب 4) — مخفية بقرار العميل ============
+                if (kShowSavingsVault) ...[
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
@@ -340,6 +345,7 @@ class _MetalsPageState extends State<MetalsPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                ],
 
                 // ============ 3) كرت الشراء / البيع التفاعلي (المبلغ أولاً → تظهر الجرامات) ============
                 Container(

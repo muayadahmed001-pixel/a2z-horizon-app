@@ -21,6 +21,10 @@ class User {
 
   final bool isFamilyRestricted;
   final int? familyHeadId;
+  /// اسم العرض الذي يختاره المستخدم من أجزاء اسمه المسجل (REQ العميل 30/11) — null = الاسم الكامل
+  final String? displayName;
+  /// حساب عائلي مؤقت أنشأه رب الأسرة (لم يوثّق بعد): مصروف/مشتريات فقط، التغذية من رب الأسرة فقط
+  final bool provisional;
 
   User({
     required this.id,
@@ -39,7 +43,12 @@ class User {
     this.kycSubmittedAt,
     this.isFamilyRestricted = false,
     this.familyHeadId,
+    this.displayName,
+    this.provisional = false,
   });
+
+  /// الاسم الذي يُعرض للآخرين — اسم العرض إن اختاره المستخدم وإلا الاسم الكامل
+  String get shownName => (displayName != null && displayName!.trim().isNotEmpty) ? displayName!.trim() : name;
 
   factory User.fromMap(Map<String, Object?> m) => User(
         id: m['id'] as int,
@@ -58,6 +67,8 @@ class User {
         kycSubmittedAt: m['kycSubmittedAt'] as String?,
         isFamilyRestricted: (m['isFamilyRestricted'] ?? 0) == 1,
         familyHeadId: m['familyHeadId'] as int?,
+        displayName: m['displayName']?.toString(),
+        provisional: (m['provisional'] ?? 0) == 1 || m['provisional'] == true,
       );
 
   bool get isActive => status == 'ACTIVE';
@@ -83,6 +94,8 @@ class User {
         'kycSubmittedAt': kycSubmittedAt,
         'isFamilyRestricted': isFamilyRestricted ? 1 : 0,
         'familyHeadId': familyHeadId,
+        'displayName': displayName,
+        'provisional': provisional ? 1 : 0,
       };
 }
 
@@ -816,6 +829,8 @@ class FamilyMemberView {
   final String country;
   final bool isVerified;
   final bool isFamilyRestricted;
+  /// صلة القرابة: أخ/أخت/ابن/ابنة/زوجة/أب/أم (REQ العميل 30/11)
+  final String? relationship;
   final String avatar;
   final double monthlyUsd;
   final double dailyLimitUsd;
@@ -823,6 +838,7 @@ class FamilyMemberView {
 
   FamilyMemberView({
     required this.memberId,
+    this.relationship,
     required this.userId,
     required this.name,
     required this.phone,

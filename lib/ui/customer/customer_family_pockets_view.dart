@@ -35,9 +35,11 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
   final TextEditingController _groupNameCtrl = TextEditingController();
   int? _activeAddMemberGroupId;
   bool _isManagedMemberMode = false;
+  /// صلة القرابة المختارة لعضو جديد (REQ العميل 30/11)
+  String _memberRelationship = '';
+  static const List<String> kFamilyRelationships = ['أخ', 'أخت', 'ابن', 'ابنة', 'زوجة', 'أب', 'أم'];
   final TextEditingController _memberPhoneCtrl = TextEditingController();
   final TextEditingController _managedNameCtrl = TextEditingController();
-  final TextEditingController _managedUsernameCtrl = TextEditingController();
   final TextEditingController _managedPasswordCtrl = TextEditingController();
 
   List<FamilyGroup> _groups = [];
@@ -54,7 +56,6 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
     _groupNameCtrl.dispose();
     _memberPhoneCtrl.dispose();
     _managedNameCtrl.dispose();
-    _managedUsernameCtrl.dispose();
     _managedPasswordCtrl.dispose();
     super.dispose();
   }
@@ -128,20 +129,36 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
 
   Future<void> _addMember(int groupId) async {
     final phone = _memberPhoneCtrl.text.trim();
-    if (phone.isEmpty) return;
+    if (phone.isEmpty || _memberRelationship.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختر صلة القرابة وأدخل الرقم')));
+      return;
+    }
     final app = context.read<AppState>();
     final me = app.me;
     if (me == null) return;
 
     try {
-      await app.repo.addFamilyMember(me.id, groupId, phone);
+      final info = await app.repo.addFamilyMember(me.id, groupId, phone, relationship: _memberRelationship);
       _memberPhoneCtrl.clear();
       setState(() => _activeAddMemberGroupId = null);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تمت إضافة العضو إلى المجموعة العائلية بنجاح ✓'),
-            backgroundColor: Color(0xFF0F9D58),
+        final verified = info['verified'] == true;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Row(children: [
+              Icon(verified ? Icons.verified_rounded : Icons.family_restroom_rounded, color: verified ? const Color(0xFF047857) : const Color(0xFFB45309)),
+              const SizedBox(width: 8),
+              Text(verified ? 'عضو موثق' : 'عضو غير موثق', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            ]),
+            content: Text(
+              verified
+                  ? 'المستخدم الذي اخترته موثق (${info['name']}) — يمكنك التغذية إلى حسابه فوراً بعد قبوله الدعوة، ويستطيع التغذية والاسترداد من أي قناة.'
+                  : 'العضو (${info['name']}) غير موثق — تغذيته من الحساب العائلي فقط، ولا يستطيع الاسترداد النقدي حتى يوثّق حسابه (بطاقة/جواز/رخصة + سيلفي).',
+              style: const TextStyle(height: 1.6, fontSize: 13),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تم'))],
           ),
         );
       }
@@ -157,12 +174,17 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
 
   Future<void> _createManagedMember(int groupId) async {
     final name = _managedNameCtrl.text.trim();
-    final username = _managedUsernameCtrl.text.trim();
-    final pass = _managedPasswordCtrl.text.trim();
-    if (name.isEmpty || username.isEmpty || pass.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('جميع الحقول مطلوبة لإعداد الحساب')));
+    final phone = _memberPhoneCtrl.text.trim();
+    var pass = _managedPasswordCtrl.text.trim();
+    if (phone.isEmpty || _memberRelationship.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل رقم الهاتف واختر صلة القرابة')));
       return;
     }
+    if (name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب اسم الفرد (اسمين على الأقل)')));
+      return;
+    }
+    if (pass.isEmpty) pass = 'A2Z${DateTime.now().millisecondsSinceEpoch % 100000}';
     final app = context.read<AppState>();
     final me = app.me;
     if (me == null) return;
@@ -171,27 +193,48 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
       headUserId: me.id,
       groupId: groupId,
       name: name,
-      username: username,
       password: pass,
+      phone: phone,
+      relationship: _memberRelationship,
     );
 
     if (mounted) {
       if (res.ok) {
         _managedNameCtrl.clear();
-        _managedUsernameCtrl.clear();
         _managedPasswordCtrl.clear();
         setState(() => _activeAddMemberGroupId = null);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res.message), backgroundColor: const Color(0xFF0F9D58)),
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Row(children: [
+              Icon(Icons.family_restroom_rounded, color: Color(0xFF7C3AED)),
+              SizedBox(width: 8),
+              Text('حساب عائلي مؤقت', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            ]),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('سيصله: «لديك حساب عائلي — قم بتثبيت منصة A2Z وسجّل الدخول برقم هاتفك والكلمة المؤقتة ثم غيّرها».', style: TextStyle(height: 1.55, fontSize: 12.5)),
+                const SizedBox(height: 10),
+                Text('الهاتف: ${res.data['phone'] ?? phone}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text('الكلمة المؤقتة: ${res.data['tempPassword'] ?? pass}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                const Text('القيود: مشتريات ومصروف فقط • لا استرداد نقدي • التغذية منك وحداً حتى يوثّق', style: TextStyle(fontSize: 11.5, color: Color(0xFFB45309), height: 1.5)),
+              ],
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تم'))],
+          ),
         );
         _loadData();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res.message), backgroundColor: Colors.red.shade800),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message), backgroundColor: Colors.red.shade800));
       }
     }
   }
+
+  String info(OpResult r, String key) => '${r.data[key] ?? ''}';
 
   @override
   Widget build(BuildContext context) {
@@ -470,8 +513,27 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                     ],
                   ),
                   const SizedBox(height: 10),
+                  // ===== صلة القرابة (إلزامية) =====
+                  const Text('صلة القرابة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final r in kFamilyRelationships)
+                        ChoiceChip(
+                          label: Text(r, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _memberRelationship == r ? Colors.white : const Color(0xFF065F46))),
+                          selected: _memberRelationship == r,
+                          onSelected: (v) => setState(() => _memberRelationship = v ? r : ''),
+                          selectedColor: const Color(0xFF0F9D58),
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0xFFA7F3D0)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   if (!_isManagedMemberMode) ...[
-                    const Text('إضافة فرد للعائلة برقم هاتفه المسجل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
+                    const Text('إضافة فرد مسجل برقم هاتفه — الموثق يقبل التغذية فوراً، وغير الموثق يُغذّى من العائلة فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -510,48 +572,41 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                         border: Border.all(color: const Color(0xFFDDD6FE)),
                       ),
                       child: const Text(
-                        '🔒 الحساب التابع المقيد لا يمكنه السحب النقدي أو الشحن الخارجي، وتغذيته واسترداده تتم حصرياً عبر رب الأسرة.',
-                        style: TextStyle(fontSize: 10.5, color: Color(0xFF5B21B6), fontWeight: FontWeight.w600),
+                        'لدى الفرد لا حساب في المنصة — أدخل رقمه واسمه وستُنشأ له محفظة عائلية مؤقتة وتصله رسالة: «لديك حساب عائلي — قم بتثبيت المنصة». القيود: مشتريات ومصروف فقط • لا استرداد نقدي • التغذية منك وحدك.',
+                        style: TextStyle(fontSize: 10.5, color: Color(0xFF5B21B6), fontWeight: FontWeight.w600, height: 1.5),
                       ),
                     ),
                     TextField(
                       controller: _managedNameCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'الاسم الكامل للفرد التابع',
+                        labelText: 'اسم الفرد (اسمين على الأقل)',
                         isDense: true,
                         prefixIcon: Icon(Icons.badge_outlined, size: 18),
                         border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _managedUsernameCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'اسم المستخدم للولوج',
-                              hintText: 'مثال: ammar_son',
-                              isDense: true,
-                              prefixIcon: Icon(Icons.alternate_email, size: 18),
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _managedPasswordCtrl,
-                            obscureText: true,
-                            decoration: const InputDecoration(
-                              labelText: 'كلمة المرور',
-                              isDense: true,
-                              prefixIcon: Icon(Icons.lock_outline, size: 18),
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                      ],
+                    TextField(
+                      controller: _memberPhoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'رقم هاتف الفرد',
+                        hintText: 'مثال: 770000010',
+                        isDense: true,
+                        prefixIcon: Icon(Icons.phone_iphone_rounded, size: 18),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _managedPasswordCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'كلمة مرور مؤقتة (تُولَّد تلقائياً إن تُركت فارغة)',
+                        isDense: true,
+                        prefixIcon: Icon(Icons.lock_outline, size: 18),
+                        border: OutlineInputBorder(),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     ElevatedButton(
@@ -562,7 +617,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () => _createManagedMember(g.id),
-                      child: const Text('إنشاء الحساب التابع وربطه بالعائلة 🔒', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      child: const Text('إنشاء الحساب العائلي المؤقت وإرسال الرسالة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                     ),
                   ],
                 ],
@@ -629,7 +684,10 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(m.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: A2Z.inkOf(context))),
+                    Text(
+                      m.relationship != null && m.relationship!.isNotEmpty ? '${m.name} (${m.relationship})' : m.name,
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: A2Z.inkOf(context)),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       '${m.country} • ${m.phone}',
@@ -648,7 +706,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 ),
                 child: Text(
                   m.isFamilyRestricted
-                      ? 'حساب مقيد 🔒'
+                      ? 'مؤقت — غير موثق 🔒'
                       : (m.isVerified ? 'موثق ✓' : 'غير موثق ⚠️'),
                   style: TextStyle(
                     fontSize: 9.5,
@@ -689,6 +747,24 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
             ],
           ),
 
+          const SizedBox(height: 6),
+          // قاعدة الفرد (REQ العميل 30/11)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              m.isFamilyRestricted
+                  ? 'يُغذّى منك فقط • لا يستطيع الاسترداد النقدي • مصروف ومشتريات فقط'
+                  : (m.isVerified
+                      ? 'موثق — يقبل التغذية من أي قناة ويستطيع الاسترداد النقدي'
+                      : 'غير موثق — تغذيته من العائلة فقط حتى يوثّق (بطاقة/جواز/رخصة + سيلفي)'),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                height: 1.5,
+                color: m.isFamilyRestricted ? const Color(0xFF6B21A8) : (m.isVerified ? const Color(0xFF065F46) : Colors.amber.shade900),
+              ),
+            ),
+          ),
           const SizedBox(height: 10),
 
           // شريط نسبة استهلاك السقف الشهري

@@ -15,15 +15,19 @@ import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/premium.dart';
 import '../common/settings.dart';
+import '../common/fee_summary.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
+import 'agent_limits_sheet.dart';
+import 'agent_accounts_sheet.dart';
+import 'agent_request_chat.dart';
 import '../notifications_screen.dart';
 
 /// تسميات عربية لعمليات جليبة الوكيل — الخادم يُرجع أكواداً خامة (AGENT_FUND_USER…)
 /// ولا يجوز أن تظهر للمستخدم كرمز تقني
 const Map<String, String> _agentOpLabels = {
   'AGENT_FUND_USER': 'تغذية عميل',
-  'AGENT_REFUND_USER': 'استرداد نقدي لعميل',
+  'AGENT_REFUND_USER': 'استرداد رصيد لعميل',
   'AGENT_SETTLE_IN': 'تسليم سيولة للإدارة',
   'AGENT_SETTLE_OUT': 'صرف سيولة من الإدارة',
   'AGENT_TOPUP': 'تمويل جليبة من الإدارة',
@@ -219,7 +223,7 @@ class AgentHomeTab extends StatelessWidget {
                       ),
                       _HomeQuickAction(
                         icon: Icons.north_east_rounded,
-                        label: 'استرداد نقدي',
+                        label: 'استرداد الرصيد',
                         tint: const Color(0xFFB45309),
                         onTap: () => onGoTab(2),
                       ),
@@ -264,6 +268,11 @@ class AgentHomeTab extends StatelessWidget {
 
                 // ============ ملخص محفظة الوكيل ============
                 _HomeWalletSummary(),
+
+                const SizedBox(height: 18),
+
+                // ============ قاعدة السند — مطابقة الاسم (REQ 30/11) ============
+                const _AgentRuleBanner(),
 
                 const SizedBox(height: 18),
 
@@ -778,13 +787,24 @@ class _RequestCardState extends State<_RequestCard> {
       note = await _askNote();
       if (note == null) return;
     } else {
+      final isFund = widget.request['type'] == 'FUND';
+      final method = '${widget.request['method'] ?? 'CASH'}';
+      final cur = '${widget.request['currency']}';
+      final proofLine = (!isFund || method == 'CASH')
+          ? ''
+          : '\nالسند: ${widget.request['operationRef'] ?? 'غير مدخل'} • المُحوّل: ${widget.request['senderName'] ?? 'غير مدخل'} • المطابقة: ${(widget.request['nameMatchOk'] == true) ? 'مطابق' : (widget.request['nameMatchOk'] == false ? 'لا يطابق الاسم!' : 'غير محسومة')}';
+      final netLine = (!isFund && (widget.request['netAmount'] ?? '').toString().isNotEmpty)
+          ? '\nالصافي الذي تصرفه نقداً: ${feeAmt(widget.request['netAmount'], cur)} $cur (رسوم المنصة ${feeAmt(widget.request['feePlatform'], cur)} + عمولتك ${feeAmt(widget.request['feeAgent'], cur)})'
+          : '';
       final okGo = await confirmMoney(
         context,
-        title: widget.request['type'] == 'FUND' ? 'اعتماد طلب التغذية' : 'اعتماد طلب الاسترداد',
-        amountLine: widget.request['type'] == 'FUND'
-            ? 'سيُخصم ${ServerAmt.fmt('${widget.request['amount']}')} ${widget.request['currency']} من جليبتك ويُضاف لجيب ${widget.request['customer']?['fullName'] ?? 'المستخدم'}'
-            : 'سيُخصم ${ServerAmt.fmt('${widget.request['amount']}')} ${widget.request['currency']} من جيب ${widget.request['customer']?['fullName'] ?? 'المستخدم'} وتصرفه نقداً',
+        title: isFund ? 'اعتماد طلب التغذية' : 'اعتماد طلب الاسترداد',
+        amountLine: isFund
+            ? 'سيُخصم ${ServerAmt.fmt('${widget.request['amount']}')} ${widget.request['currency']} من جليبتك ويُضاف لجيب ${widget.request['customerName'] ?? 'المستخدم'}'
+            : 'سيُخصم ${ServerAmt.fmt('${widget.request['amount']}')} ${widget.request['currency']} من جيب ${widget.request['customerName'] ?? 'المستخدم'} وتصرفه نقداً',
+        sub: '$proofLine$netLine',
         confirmLabel: 'اعتماد وتنفيذ',
+        danger: widget.request['nameMatchOk'] == false,
       );
       if (!okGo) return;
     }
@@ -861,14 +881,14 @@ class _RequestCardState extends State<_RequestCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isFund ? 'طلب تغذية — ${customer['fullName'] ?? ''}' : 'طلب استرداد نقدي — ${customer['fullName'] ?? ''}',
+                      isFund ? 'طلب تغذية — ${r['customerName'] ?? customer['fullName'] ?? ''}' : 'طلب استرداد الرصيد — ${r['customerName'] ?? customer['fullName'] ?? ''}',
                       style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: cs.onSurface, height: 1.3),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${r['requestNumber'] ?? ''} • ${customer['phone'] ?? ''}',
+                      '${r['requestNumber'] ?? ''} • ${r['customerPhone'] ?? customer['phone'] ?? ''} • ${(r['kycVerified'] == true) ? 'موثق' : 'غير موثق'}',
                       style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant),
                     ),
                   ],
@@ -929,6 +949,52 @@ class _RequestCardState extends State<_RequestCard> {
               style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF90CAF9) : A2Z.gradB, fontWeight: FontWeight.w900),
             ),
           ],
+          // ============ سند التحويل (بنكي/محفظة) — قاعدة مطابقة الاسم REQ 30/11 ============
+          if (status == 'PENDING' && '${r['method']}' != 'CASH' && isFund) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: (r['nameMatchOk'] == false)
+                    ? A2Z.destructiveOf(context).withValues(alpha: 0.08)
+                    : (isDark ? const Color(0xFF0F766E).withValues(alpha: 0.12) : const Color(0xFFECFDF5)),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: (r['nameMatchOk'] == false) ? A2Z.destructiveOf(context).withValues(alpha: 0.45) : const Color(0xFFA7F3D0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('رقم العملية/السند: ${r['operationRef'] ?? '—'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: cs.onSurface)),
+                  Text('اسم المُحوّل: ${r['senderName'] ?? '—'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cs.onSurface)),
+                  if (r['nameMatchOk'] == false)
+                    Text('تحذير: اسم المُحوّل لا يطابق اسم العميل المسجل — لا تعتمد قبل التأكد (الإيقاف أو الغرامة)', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFFB91C1C), height: 1.4)),
+                ],
+              ),
+            ),
+          ],
+          // ============ تفصيل الرسوم لطلبات الاسترداد (REQ 30/11) ============
+          if (!isFund && (r['netAmount'] ?? '').toString().isNotEmpty && ((r['feePlatform'] ?? '0').toString() != '0' || (r['feeAgent'] ?? '0').toString() != '0')) ...[
+            const SizedBox(height: 8),
+            FeeBreakdownCard(
+              title: 'تفصيل الاسترداد',
+              icon: Icons.calculate_outlined,
+              lines: [
+                FeeLine('المبلغ المطلوب صرفه نقداً', feeAmt(r['amount'], '${r['currency']}')),
+                FeeLine('رسوم المنصة (تُقيد في 2107)', feeAmt(r['feePlatform'], '${r['currency']}'), negative: true),
+                FeeLine('عمولتك', feeAmt(r['feeAgent'], '${r['currency']}'), negative: true),
+                FeeLine('الصافي الذي تصرفه', feeAmt(r['netAmount'], '${r['currency']}'), emphasized: true),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: () => showAgentRequestChatSheet(context, r, onSent: () => context.read<AppState>().bump()),
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+              label: const Text('سجل الدردشة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+            ),
+          ),
           if (status == 'PENDING') ...[
             const SizedBox(height: 12),
             Row(
@@ -1041,18 +1107,26 @@ class _AgentWalletTabState extends State<AgentWalletTab> {
 
           // ============ تفصيل الجيوب ============
           _PocketsDetail(),
+          const SizedBox(height: 14),
+
+          // ============ قاعدة السند — مطابقة الاسم (REQ 30/11) ============
+          const _AgentRuleBanner(),
+          const SizedBox(height: 14),
+
+          // ============ حدودي المتاحة + حساباتي (REQ 30/11) ============
+          _AgentLimitsSection(),
           const SizedBox(height: 18),
 
           // ============ العمليات المباشرة ============
           PremiumSectionHead(
             icon: Icons.bolt_rounded,
             title: 'عمليات مباشرة برقم الهاتف',
-            sub: 'تغذية عميل أو صرف استرداد نقدي فوري',
+            sub: 'تغذية عميل أو صرف استرداد رصيد فوري',
           ),
           PremiumSegmented(
             options: const [
               ('تغذية عميل', Icons.south_west_rounded),
-              ('استرداد نقدي', Icons.north_east_rounded),
+              ('استرداد الرصيد', Icons.north_east_rounded),
             ],
             index: _directMode,
             onChanged: _setMode,
@@ -1274,7 +1348,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  isFund ? 'تغذية مباشرة لعميل برقم هاتفه' : 'استرداد نقدي مباشر لعميل',
+                  isFund ? 'تغذية مباشرة لعميل برقم هاتفه' : 'استرداد رصيد مباشر لعميل',
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: cs.onSurface),
                 ),
               ),
@@ -1380,6 +1454,22 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
   final _amountCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   bool _busy = false;
+  AgentLimitsView? _limits;
+  String? _limitError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLimits();
+  }
+
+  Future<void> _loadLimits() async {
+    try {
+      final raw = await context.read<AppState>().fetchAgentMyLimits();
+      if (!mounted) return;
+      setState(() => _limits = AgentLimitsView.parse(raw));
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -1395,6 +1485,14 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
       toast(context, 'أدخل مبلغاً صحيحاً', error: true);
       return;
     }
+    // REQ 30/11: حد التسوية الذاتي — لا تجاوز لما حدده الوكيل لنفسه
+    final lim = _limits?.limitFor(_currency);
+    final settleLimit = double.tryParse((lim?['settleLimit'] ?? '0').toString().replaceAll(',', '')) ?? 0;
+    if (settleLimit > 0 && amt > settleLimit) {
+      setState(() => _limitError = 'يتجاوز حد التسوية الذي حددته (${settleLimit.toStringAsFixed(settleLimit.truncateToDouble() == settleLimit ? 0 : 2)} $_currency) — عدّله من «ضبط الحدود والعمولات»');
+      return;
+    }
+    setState(() => _limitError = null);
     final app = context.read<AppState>();
     final okGo = await confirmMoney(
       context,
@@ -1489,6 +1587,23 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
             ),
           ),
           const SizedBox(height: 12),
+          // رسوم المنصة على التسوية + حد التسوية الذاتي (REQ 30/11)
+          if (_limits != null) ...[
+            Builder(builder: (context) {
+              final lim = _limits!.limitFor(_currency);
+              final v = double.tryParse((lim?['settleLimit'] ?? '0').toString().replaceAll(',', '')) ?? 0;
+              final pct = _limits!.settlePlatformFeePct;
+              return Text(
+                'رسوم المنصة على التسوية: ${pct.truncateToDouble() == pct ? pct.toStringAsFixed(0) : pct.toStringAsFixed(2)}% — يُقيد الصافي في جليبتك${v > 0 ? ' • حد التسوية الذي حددته: ${v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2)} $_currency' : ''}',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700, height: 1.5),
+              );
+            }),
+            const SizedBox(height: 8),
+          ],
+          if (_limitError != null) ...[
+            Text(_limitError!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFFB91C1C))),
+            const SizedBox(height: 8),
+          ],
           PremiumGradientButton(
             label: 'إرسال طلب التسوية للإدارة',
             icon: Icons.send_rounded,
@@ -1604,6 +1719,83 @@ class _SettlementsList extends StatelessWidget {
 }
 
 // ============================================================
+// ============================================================
+// REQ العميل 30/11 — قاعدة السند + قسم الحدود والحسابات الذاتية
+// ============================================================
+
+/// قاعدة مطابقة الاسم: قبول تحويل من حساب آخر عرضة للإيقاف أو الغرامة
+class _AgentRuleBanner extends StatelessWidget {
+  const _AgentRuleBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return PremiumAlert(
+      type: PremiumAlertType.warning,
+      title: 'قاعدة السند — مطابقة الاسم',
+      message:
+          'اسم المُحوِّل في أي سند بنكي أو محفظة يجب أن يطابق اسم العميل الرباعي المسجل ورقم هاتفه. قبول تحويل من حساب شخص آخر مخالفة تعرّضك للإيقاف أو الغرامة. كل طلب يُحفظ بسجل دردشة بدل الملاحظة.',
+    );
+  }
+}
+
+/// قسم «حدودي المتاحة للعملاء» + «حساباتي» — الوكيل يضبط حدود نفسه من صفحته
+class _AgentLimitsSection extends StatefulWidget {
+  @override
+  State<_AgentLimitsSection> createState() => _AgentLimitsSectionState();
+}
+
+class _AgentLimitsSectionState extends State<_AgentLimitsSection> {
+  AgentLimitsView? _limits;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    try {
+      final raw = await context.read<AppState>().fetchAgentMyLimits();
+      if (!mounted) return;
+      setState(() {
+        _limits = AgentLimitsView.parse(raw);
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AgentLimitsCard(
+          limits: _limits,
+          loading: _loading,
+          onRetry: _reload,
+          onAdjust: () => showAgentLimitsSheet(
+            context,
+            initial: _limits,
+            onSaved: () {
+              _reload();
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+        AgentAccountsLive(
+          compact: true,
+          onManage: () => showAgentAccountsSheet(context, onChanged: () {}),
+        ),
+      ],
+    );
+  }
+}
+
 // التبويب 4: السجل — قيود جليبة الوكيل
 // ============================================================
 class AgentHistoryTab extends StatelessWidget {
@@ -1830,7 +2022,7 @@ class AgentSettingsTab extends StatelessWidget {
             ),
             A2ZSettingsTile(
               icon: Icons.north_east_rounded,
-              title: 'استرداد نقدي',
+              title: 'استرداد الرصيد',
               subtitle: 'تخصم من جيب العميل وتصرف نقداً وترتفع جليبتك',
               tint: refundTint,
               onTap: () => onOpenWallet(1),
@@ -1848,6 +2040,27 @@ class AgentSettingsTab extends StatelessWidget {
               subtitle: 'أرصدة الجيوب الثلاثة بالعملات الثلاث',
               tint: A2Z.primary,
               onTap: () => onOpenWallet(0),
+            ),
+          ],
+        ),
+
+        // ============ حدودي وحساباتي (REQ 30/11) ============
+        A2ZSettingsGroup(
+          icon: Icons.tune_rounded,
+          title: 'حدودي وحساباتي (للعملاء)',
+          subtitle: 'حدود التغذية والاسترداد التي يراها العملاء وحساباتك البنكية والمحافظ',
+          tiles: [
+            A2ZSettingsTile(
+              icon: Icons.tune_rounded,
+              title: 'ضبط الحدود والعمولات',
+              subtitle: 'حد التغذية والاسترداد والتسوية لكل عملة + عمولتك (سقف 5%)',
+              onTap: () => showAgentLimitsSheet(context),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.credit_card_rounded,
+              title: 'حساباتي البنكية والمحافظ',
+              subtitle: 'حسابات استلام تحويلات العملاء — الاسم مقفل على اسمك المسجل',
+              onTap: () => showAgentAccountsSheet(context),
             ),
           ],
         ),

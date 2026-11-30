@@ -86,6 +86,30 @@ class Endpoints {
   static const String agentFeedUser = '/agent/feed-user';
   static const String agentRefundUser = '/agent/refund-user';
   static const String agentSettleRequest = '/agent/settle-request';
+  // REQ العميل 30/11: حدود الوكيل الذاتية + عمولاته + حساباته + سجل الدردشة المحفوظ + معاينة الرسوم
+  static const String agentQuote = '/agent/quote';
+  static const String agentRequestMessage = '/agent/request-message';
+  static const String agentMyLimits = '/agent/my-limits';
+  static const String agentMyAccounts = '/agent/my-accounts';
+
+  // ---------- تغذية الحساب عبر بنك/محفظة: حسابات المنصة + مطالبات الإيداع (مطابقة الاسم + تحقق بشري) ----------
+  static const String platformAccounts = '/wallet/platform-accounts';
+  static const String depositClaim = '/wallet/deposit-claim';
+  static const String depositClaims = '/wallet/deposit-claims';
+  static const String depositClaimCancel = '/wallet/deposit-claim-cancel';
+
+  // ---------- استرداد الرصيد عبر المنصة (بنك/محفظة): حجز + موافقة بشرية ----------
+  static const String redeemQuote = '/tx/redeem-quote';
+  static const String redeemRequest = '/tx/redeem-request';
+  static const String redeemRequests = '/tx/redeem-requests';
+
+  // ---------- تسوية/دفع التاجر: حجز + موافقة بشرية ----------
+  static const String merchantPayoutQuote = '/merchant/payout-quote';
+  static const String merchantPayoutRequest = '/merchant/payout-request';
+  static const String merchantPayoutRequests = '/merchant/payout-requests';
+
+  // ---------- اسم العرض ----------
+  static const String profileDisplayName = '/auth/profile-display-name';
 
   // ---------- إدارة الوكلاء (Admin — Agents) ----------
   static const String adminAgentList = '/admin/agent-list';
@@ -116,4 +140,12 @@ class Endpoints {
   static const String adminKycQueue = '/admin/kyc-queue';
   static const String adminKycReview = '/admin/kyc-review';
   static const String notifyRead = '/notify/read';
+
+  // ---------- إدارة: مطالبات الإيداع + طلبات الصرف + الرسوم المعلقة (2107) ----------
+  static const String adminDepositClaims = '/admin/deposit-claims';
+  static const String adminDepositClaimReview = '/admin/deposit-claim-review';
+  static const String adminPayoutRequests = '/admin/payout-requests';
+  static const String adminPayoutRequestReview = '/admin/payout-request-review';
+  static const String adminFeesHold = '/admin/fees-hold';
+  static const String adminFeesRelease = '/admin/fees-release';
 }

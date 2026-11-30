@@ -19,11 +19,30 @@ class Money {
     return (v * 100).round();
   }
 
+  /// العملات التي لا كسور فيها (الريال اليمني أرقام صحيحة دائماً — REQ العميل 30/11: لا «سنتات» في YER)
+  static const Set<String> zeroDecimal = {'YER'};
+
   static String fmt(int minor, {bool withSymbol = false, String cur = 'YER'}) {
-    final d = minor / 100.0;
-    final s = minor % 100 == 0 ? _fmt.format(d) : _fmt2.format(d);
+    final int m = zeroDecimal.contains(cur) ? ((minor + 50) ~/ 100) * 100 : minor;
+    final d = m / 100.0;
+    final s = m % 100 == 0 ? _fmt.format(d) : _fmt2.format(d);
     return withSymbol ? '$s ${Currencies.symbols[cur] ?? cur}' : s;
   }
+
+  /// تحويل نص مبلغ مُدخل إلى وحدات صغرى مع تقييد الكسور حسب العملة (YER: أرقام صحيحة فقط)
+  static int parseCur(String input, {String cur = 'YER'}) {
+    final v = parse(input);
+    if (v < 0) return -1;
+    if (!zeroDecimal.contains(cur)) return v;
+    final whole = (v + 50) ~/ 100;
+    return whole * 100;
+  }
+
+  /// هل العملة تقبل كسوراً؟
+  static bool allowsDecimals(String cur) => !zeroDecimal.contains(cur);
+
+  /// عدد المنازل المسموح في حقل الإدخال
+  static int inputDecimals(String cur) => zeroDecimal.contains(cur) ? 0 : 2;
 
   static String fmtInt(int v) => _fmtInt.format(v);
 
@@ -86,9 +105,13 @@ class ServerAmt {
   static final NumberFormat _i = NumberFormat('#,##0', 'en');
   static final NumberFormat _d = NumberFormat('#,##0.##', 'en');
 
-  static String fmt(String v) {
-    final d = double.tryParse(v.replaceAll(',', '')) ?? 0;
+  static String fmt(String v, {String? cur}) {
+    var d = double.tryParse(v.replaceAll(',', '')) ?? 0;
+    if (Money.zeroDecimal.contains(cur ?? '')) d = d.roundToDouble();
     if (d == 0) return '0';
     return (d == d.truncateToDouble() ? _i : _d).format(d);
   }
+
+  /// مبلغ خادم + رمز العملة
+  static String withCur(String v, String cur) => '${fmt(v, cur: cur)} ${Currencies.symbols[cur] ?? cur}';
 }

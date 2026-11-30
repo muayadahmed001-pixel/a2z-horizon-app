@@ -38,6 +38,8 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
   _JoinStep _step = _JoinStep.top;
   String? _selectedTopCat;
   String _selectedActivity = '';
+  /// REQ العميل 30/11: لا يمكن فتح حساب تاجر قبل توثيق الحساب الشخصي — بوابة إلزامية
+  bool _kycBlocked = false;
 
   // Form controllers
   final _bizNameCtrl = TextEditingController();
@@ -139,6 +141,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
   @override
   void initState() {
     super.initState();
+    _checkKycGate();
     final me = context.read<AppState>().me;
     if (me != null) {
       _applicantNameCtrl.text = me.name;
@@ -360,10 +363,59 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
     });
   }
 
+  /// بوابة التوثيق: حساب شخصي موثق شرط لفتح حساب تاجر (بطاقة/جواز/رخصة + سيلفي)
+  Future<void> _checkKycGate() async {
+    final app = context.read<AppState>();
+    final me = app.me;
+    setState(() {
+      _kycBlocked = me == null || me.kyc != 'VERIFIED';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final cs = Theme.of(context).colorScheme;
+
+    // ===== بوابة التوثيق (REQ العميل 30/11): لا حساب تاجر قبل توثيق الحساب الشخصي =====
+    if (_kycBlocked) {
+      return SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 30),
+          decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: cs.outline, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 22),
+              Center(
+                child: Container(
+                  width: 74,
+                  height: 74,
+                  decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFFECACA))),
+                  child: const Icon(Icons.gpp_bad_rounded, color: Color(0xFFB91C1C), size: 38),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Center(child: Text('التوثيق مطلوب أولاً', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17))),
+              const SizedBox(height: 10),
+              const Text(
+                'لا يمكن فتح حساب تاجر قبل توثيق حسابك الشخصي.\nالتوثيق ببطاقة شخصية أو جواز سفر أو رخصة سواقة + سيلفي للتحقق الحيوي — من الإعدادات ← توثيق الهوية.',
+                textAlign: TextAlign.center,
+                style: TextStyle(height: 1.7, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 13)),
+                child: const Text('سأوثّق من الإعدادات ثم أعود', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return SafeArea(
       child: Container(

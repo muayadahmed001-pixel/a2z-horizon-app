@@ -6,6 +6,9 @@
 // 3) ورقة ملف المستخدم الكاملة: الجيوب الأربعة + المعادن + الأدوار + القيود
 // ============================================================
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
@@ -13,6 +16,13 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+
+/// نوع المستند المقدَّم (v17) — الرمز الخام لا يظهر للمدير
+const Map<String, String> _kycDocTypeLabels = {
+  'NATIONAL_ID': 'بطاقة شخصية',
+  'PASSPORT': 'جواز سفر',
+  'DRIVER_LICENSE': 'رخصة سواقة',
+};
 
 class AdminKycView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -206,7 +216,6 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                       runSpacing: 4,
                                       children: [
                                         _badge('📍 ${u.country}', const Color(0xFFF1F5F9), const Color(0xFF475569)),
-                                        _badge('🪪 ${u.documentRef.isNotEmpty ? u.documentRef : "مستند الهوية"}', const Color(0xFFE3F2FD), const Color(0xFF0D47A1)),
                                         if (u.submittedAt.isNotEmpty)
                                           _badge('🕒 ${u.submittedAt.split("T").first}', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
                                         if (u.local) _badge('على الجهاز', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
@@ -218,6 +227,39 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                             ],
                           ),
                           const Divider(height: 24),
+
+                          // المستند + السيلفي (v17): نوع المستند ورقمه + صورة السيلفي للتحقق الحيوي
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('المستند المقدَّم', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.ink3Of(context))),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        _badge('🪪 ${u.docTypeLabel}', const Color(0xFFE3F2FD), const Color(0xFF0D47A1)),
+                                        if (u.documentNumber.isNotEmpty)
+                                          _badge('الرقم: ${u.documentNumber}', const Color(0xFFF1F5F9), const Color(0xFF475569)),
+                                      ],
+                                    ),
+                                    if (u.documentRef.isNotEmpty && u.documentRef != '${u.documentType}:${u.documentNumber}')
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Text('مرجع المستند: ${u.documentRef}', style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: A2Z.ink3Of(context))),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              _KycSelfieBox(ref: u.selfieRef, name: u.fullName),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
 
                           // حقل سبب الرفض
                           TextField(
@@ -259,8 +301,8 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                   ),
                                   onPressed: () => _showReviewConfirmation(context, u, true),
-                                  icon: const Icon(Icons.check, size: 16),
-                                  label: const Text('اعتماد التوثيق ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                                  icon: const Icon(Icons.verified_user_rounded, size: 16),
+                                  label: const Text('توثيق (تحقق حيوي ✓)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                                 ),
                               ),
                             ],
@@ -409,6 +451,9 @@ class _KycRow {
   final String phone;
   final String country;
   final String documentRef;
+  final String documentType;
+  final String documentNumber;
+  final String selfieRef;
   final String submittedAt;
   final bool local;
 
@@ -418,9 +463,16 @@ class _KycRow {
     required this.phone,
     required this.country,
     required this.documentRef,
+    this.documentType = '',
+    this.documentNumber = '',
+    this.selfieRef = '',
     required this.submittedAt,
     this.local = false,
   });
+
+  /// تسمية عربية لنوع المستند — الخام لا يظهر للمدير
+  String get docTypeLabel =>
+      _kycDocTypeLabels[documentType] ?? (documentType.isEmpty ? 'نوع المستند غير محدد' : documentType);
 
   factory _KycRow.fromMap(Map<String, dynamic> m) => _KycRow(
         id: m['id']?.toString() ?? '',
@@ -428,9 +480,128 @@ class _KycRow {
         phone: m['phone']?.toString() ?? '',
         country: m['country']?.toString() ?? '',
         documentRef: m['documentRef']?.toString() ?? '',
+        documentType: m['documentType']?.toString() ?? '',
+        documentNumber: m['documentNumber']?.toString() ?? '',
+        selfieRef: m['selfieRef']?.toString() ?? '',
         submittedAt: m['submittedAt']?.toString() ?? '',
         local: m['local'] == true,
       );
+}
+
+/// صندوق السيلفي 120px + «فتح الصورة» بحوار أكبر (v17).
+/// الخادم يخزن selfieRef كـ data URL (base64) — Image.network لا يفكّ data: على الأجهزة،
+/// لذا base64 يُعرض بـ Image.memory وhttp(s) بـ Image.network مع errorBuilder في الحالتين.
+class _KycSelfieBox extends StatelessWidget {
+  final String ref;
+  final String name;
+  const _KycSelfieBox({required this.ref, required this.name});
+
+  bool get _hasImage => ref.trim().isNotEmpty;
+
+  static Uint8List? _decodeDataUrl(String r) {
+    if (!r.startsWith('data:')) return null;
+    final idx = r.indexOf('base64,');
+    if (idx < 0) return null;
+    try {
+      return base64Decode(r.substring(idx + 7).replaceAll(RegExp(r'\s'), ''));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// الصورة نفسها بأي مقاس — مشتركة بين الصندوق والحوار
+  static Widget imageFor(String ref, {BoxFit fit = BoxFit.cover}) {
+    final r = ref.trim();
+    Widget fallback() => Container(
+          color: const Color(0xFFE3F2FD),
+          alignment: Alignment.center,
+          child: const Icon(Icons.person_off_rounded, color: Color(0xFF0D47A1), size: 28),
+        );
+    final bytes = _decodeDataUrl(r);
+    if (bytes != null) {
+      return Image.memory(bytes, fit: fit, gaplessPlayback: true, errorBuilder: (_, __, ___) => fallback());
+    }
+    if (r.startsWith('http://') || r.startsWith('https://')) {
+      return Image.network(r, fit: fit, errorBuilder: (_, __, ___) => fallback());
+    }
+    return fallback();
+  }
+
+  void _open(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: InteractiveViewer(
+                maxScale: 4,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+                  child: imageFor(ref),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text('سيلفي التحقق الحيوي — $name', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: () => Navigator.pop(ctx),
+              icon: const Icon(Icons.close_rounded, size: 18),
+              label: const Text('إغلاق', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          image: true,
+          label: _hasImage ? 'سيلفي التحقق الحيوي لـ $name' : 'لا صورة سيلفي مرفقة',
+          child: Container(
+            width: 120,
+            height: 120,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: _hasImage
+                ? imageFor(ref)
+                : Container(
+                    color: const Color(0xFFF1F5F9),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.no_photography_outlined, color: Color(0xFF94A3B8), size: 26),
+                        const SizedBox(height: 4),
+                        const Text('لا صورة', style: TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+        if (_hasImage)
+          TextButton.icon(
+            onPressed: () => _open(context),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D47A1), minimumSize: const Size(44, 36), padding: const EdgeInsets.symmetric(horizontal: 6)),
+            icon: const Icon(Icons.zoom_in_rounded, size: 16),
+            label: const Text('فتح الصورة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+          ),
+      ],
+    );
+  }
 }
 
 // ============================================================

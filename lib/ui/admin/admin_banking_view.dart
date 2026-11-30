@@ -7,10 +7,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import 'admin_fx_clearing_view.dart';
+import 'admin_treasury_view.dart';
 
 class AdminBankingView extends StatefulWidget {
   const AdminBankingView({super.key});
@@ -39,6 +41,10 @@ class _AdminBankingViewState extends State<AdminBankingView> {
       ),
       body: Column(
         children: [
+          // REQ العميل 30/11: مدخل خزينة الرسوم والمطالبات — مطالبات الإيداع وطلبات الصرف والرسوم المعلقة (2107)
+          _TreasuryEntryCard(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminTreasuryView())),
+          ),
           // شريط التبويبات العلوي الأنيق
           Container(
             color: Colors.white,
@@ -95,6 +101,67 @@ class _AdminBankingViewState extends State<AdminBankingView> {
         fontSize: 12,
       ),
       onSelected: (_) => setState(() => _activeTab = index),
+    );
+  }
+}
+
+// ============================================================
+// مدخل خزينة الرسوم والمطالبات — بطاقة تنقل واحدة أعلى طبقة المصرفية
+// ============================================================
+class _TreasuryEntryCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _TreasuryEntryCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    const tint = Color(0xFFB45309);
+    return Semantics(
+      button: true,
+      label: 'خزينة الرسوم والمطالبات',
+      child: Material(
+        color: A2Z.surfaceOf(context),
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            constraints: const BoxConstraints(minHeight: 56),
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: tint.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(color: tint.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.volunteer_activism_rounded, color: tint, size: 19),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('خزينة الرسوم والمطالبات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                      Text(
+                        'مطالبات الإيداع وطلبات الصرف والرسوم المعلقة',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context)),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_left_rounded, color: cs.onSurfaceVariant, size: 22),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

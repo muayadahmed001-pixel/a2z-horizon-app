@@ -29,6 +29,7 @@ import 'admin_disputes_aml_view.dart';
 import 'admin_supervisory_dash_view.dart';
 import 'admin_fx_clearing_view.dart';
 import 'admin_agents_view.dart';
+import 'admin_treasury_view.dart';
 
 class AdminPortal extends StatefulWidget {
   const AdminPortal({super.key});
@@ -314,6 +315,14 @@ class _AdminSettings extends StatelessWidget {
               subtitle: 'المحافظ الرقابية الست • سجل البنوك • دفعات التسوية • المطابقة البنكية',
               tint: cs.primary,
               onTap: () => onNavigateTab(1),
+            ),
+            // REQ العميل 30/11: خزينة الرسوم والمطالبات — اعتماد بشري قبل أي إصدار رصيد
+            A2ZSettingsTile(
+              icon: Icons.volunteer_activism_rounded,
+              title: 'خزينة الرسوم والمطالبات',
+              subtitle: 'مطالبات الإيداع وطلبات الصرف والرسوم المعلقة (2107)',
+              tint: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+              onTap: () => _push(context, const AdminTreasuryView()),
             ),
             A2ZSettingsTile(
               icon: Icons.send_rounded,

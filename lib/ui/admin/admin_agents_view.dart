@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
+import '../common/fee_summary.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
 
@@ -44,6 +45,28 @@ int _asInt(dynamic v, [int fallback = 0]) {
   if (v is int) return v;
   if (v is num) return v.toInt();
   return int.tryParse('${v ?? ''}') ?? double.tryParse('${v ?? ''}')?.toInt() ?? fallback;
+}
+
+/// قائمة خرائط آمنة من حقل خادم (null/غير قائمة → فارغة)
+List<Map<String, dynamic>> _mapList(dynamic v) => ((v as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+/// نص آمن من حقل خادم
+String _s(dynamic v) => (v ?? '').toString();
+
+/// رقم عشري آمن من حقل خادم نصي (decimal strings)
+double _num(dynamic v) => double.tryParse(_s(v).replaceAll(',', '')) ?? 0;
+
+/// سقف ذاتي: 0 أو فارغ = بلا حد
+String _limLabel(dynamic v) {
+  final n = _num(v);
+  return n <= 0 ? 'بلا حد' : ServerAmt.fmt(_s(v));
+}
+
+/// نسبة عمولة من نص عشري (1 / 2.5) — بلا أصفار زائدة
+String _pctLabel(dynamic v, [String fallback = '1']) {
+  final d = double.tryParse(_s(v));
+  if (d == null || d < 0) return fallback;
+  return d == d.roundToDouble() ? d.toStringAsFixed(0) : d.toString();
 }
 
 /// رسالة ودّية: أكواد الخادم الخامة (AGENT_* / INSUFFICIENT_*) لا تظهر للمدير
@@ -847,8 +870,12 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
   // ==================== بطاقة الوكيل ====================
   Widget _agentCard(Map<String, dynamic> a) {
     final active = a['agentActive'] == true;
-    final pockets = ((a['pockets'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final pockets = _mapList(a['pockets']);
     final controls = a['controls'] == null ? null : Map<String, dynamic>.from(a['controls'] as Map);
+    // REQ العميل 30/11: «يطلع اسم الوكيل ورصيده القابل للتغذية وتحته حساباته البنكية والمحافظ»
+    final feedAvail = _mapList(a['feedAvailable']);
+    final limits = _mapList(a['limits']);
+    final accounts = _mapList(a['accounts']);
     final cs = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -930,6 +957,33 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                     ))
                 .toList(),
           ),
+
+          // ===== المتاح للتغذية لكل عملة (بعد السقوف الذاتية والإدارية واستهلاك اليوم) =====
+          if (feedAvail.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: feedAvail.map(_feedBadge).toList(),
+            ),
+            if (feedAvail.any((f) => _num(f['usedToday']) > 0))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'استُخدم اليوم: ${feedAvail.where((f) => _num(f['usedToday']) > 0).map((f) => feeAmt(f['usedToday'], _s(f['currency']))).join(' • ')}',
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, color: A2Z.ink3Of(context)),
+                ),
+              ),
+          ],
+
+          // ===== حساباته البنكية والمحافظ التي تظهر للعملاء =====
+          const SizedBox(height: 10),
+          _agentAccounts(accounts),
+
+          // ===== حدوده الذاتية وعمولته =====
+          const SizedBox(height: 8),
+          _agentLimitsLine(limits, pockets, a),
+
           if (controls != null) ...[
             const SizedBox(height: 8),
             Row(
@@ -993,6 +1047,153 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
           ),
         ],
       ),
+    );
+  }
+
+  /// شارة «المتاح للتغذية» لعملة واحدة — null من الخادم = غير محدود عملياً، 0 = مستنفد
+  Widget _feedBadge(Map<String, dynamic> f) {
+    final cur = _s(f['currency']);
+    final avail = f['available'];
+    final unlimited = avail == null;
+    final zero = !unlimited && _num(avail) <= 0;
+    return LimitBadge(
+      label: 'المتاح للتغذية $cur',
+      value: feeAmt(avail, cur),
+      unlimited: unlimited,
+      zero: zero,
+    );
+  }
+
+  /// قائمة حسابات الوكيل (بنك/محفظة) التي تظهر للعملاء — فارغة → تلميح صريح
+  Widget _agentAccounts(List<Map<String, dynamic>> accounts) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.account_balance_wallet_outlined, size: 14, color: A2Z.ink3Of(context)),
+              const SizedBox(width: 5),
+              Text('حساباته', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.inkOf(context))),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('بنكية ومحافظ — تظهر للعملاء عند اختيار الوكيل', style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+          if (accounts.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 13, color: A2Z.warnOf(context)),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'لم يضف حسابات بعد — لا تظهر للعملاء',
+                      style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.warnOf(context), fontStyle: FontStyle.italic),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...accounts.map(_agentAccountRow),
+        ],
+      ),
+    );
+  }
+
+  Widget _agentAccountRow(Map<String, dynamic> acc) {
+    final isBank = _s(acc['kind']).toUpperCase() == 'BANK';
+    final isActive = acc['active'] != false;
+    final color = isBank ? const Color(0xFF0F766E) : const Color(0xFFB45309);
+    final number = _s(acc['accountNumber']);
+    final iban = _s(acc['iban']);
+    final wallet = _s(acc['walletNumber']);
+    final cur = _s(acc['currency']);
+    final detail = [
+      if (number.isNotEmpty) number,
+      if (iban.isNotEmpty) 'IBAN $iban',
+      if (wallet.isNotEmpty && wallet != number) 'محفظة $wallet',
+      if (cur.isNotEmpty) cur,
+    ].join(' • ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Icon(isBank ? Icons.account_balance_rounded : Icons.smartphone_rounded, size: 14, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: _s(acc['providerName']), style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context))),
+                      if (_s(acc['holderName']).isNotEmpty)
+                        TextSpan(text: ' • ${_s(acc['holderName'])}', style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context))),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (detail.isNotEmpty)
+                  Text(
+                    detail,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context)),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          StatusChip(isActive ? 'نشط' : 'معطّل', tone: isActive ? 'ok' : 'mute', small: true),
+        ],
+      ),
+    );
+  }
+
+  /// «حدوده الذاتية وعمولته»: تغذية X • استرداد Y • تسوية Z • عمولة استرداد N% (سقف 5%)
+  Widget _agentLimitsLine(List<Map<String, dynamic>> limits, List<Map<String, dynamic>> pockets, Map<String, dynamic> a) {
+    final curs = pockets.map((p) => _s(p['currency'])).where((c) => c.isNotEmpty).toSet().toList();
+    if (curs.isEmpty) curs.add('YER');
+    final parts = curs.map((c) {
+      final l = limits.where((x) => _s(x['currency']) == c).firstOrNull ?? const <String, dynamic>{};
+      return '$c: تغذية ${_limLabel(l['feedLimit'])} • استرداد ${_limLabel(l['refundLimit'])} • تسوية ${_limLabel(l['settleLimit'])}';
+    });
+    final cap = _s(a['maxAgentFeePct']).isEmpty ? '5' : _pctLabel(a['maxAgentFeePct'], '5');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.rule_rounded, size: 14, color: A2Z.ink3Of(context)),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'حدوده الذاتية وعمولته: ', style: TextStyle(fontWeight: FontWeight.w900)),
+                TextSpan(text: parts.join(' | ')),
+                TextSpan(text: ' • عمولة استرداد ${_pctLabel(a['refundFeePct'])}% (سقف $cap%)', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
+              ],
+            ),
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 9.5, color: A2Z.inkSoftOf(context)),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 

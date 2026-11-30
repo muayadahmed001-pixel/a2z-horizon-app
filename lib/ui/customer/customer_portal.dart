@@ -24,6 +24,8 @@ import 'customer_exchange_gift_view.dart';
 import 'customer_family_pockets_view.dart';
 import 'customer_split_bill_view.dart';
 import 'agent_request_sheets.dart';
+import 'funding_hub.dart';
+import 'redeem_requests_page.dart';
 
 class CustomerPortal extends StatefulWidget {
   const CustomerPortal({super.key});
@@ -576,7 +578,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
-                          _ActionCircleGold(icon: '＋', label: 'تغذية الحساب', onTap: () => showDepositSheet(context)),
+                          _ActionCircleGold(icon: '＋', label: 'تغذية الحساب', onTap: () => showFundingHubSheet(context)),
                           _ActionCircleGold(
                             icon: '🎁',
                             label: 'إهداء',
@@ -738,7 +740,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
   }
 
   void _showMoreActionsSheet(BuildContext context) {
-    // v15.4.2: عقد الورقة الموحد — كان القائمة الطويلة (~9 عناصر) تُقص عند نصف الشاشة
+    // REQ العميل 30/11: «المزيد» = مركز العمليات المالي فقط (تغذية • استرداد • صرافة • عائلة)
+    // أُزيلت: «تحويل أموال لعميل آخر» و«الحوالات الدورية» (التحويلات ممنوعة من العميل)
+    // و«عناويني المحفوظة للتوصيل» (انتقلت إلى الإعدادات) و«تغذية عبر وكيل» (داخل مركز التغذية)
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -746,155 +750,125 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => A2ZSheetBody(
-        showDragHandle: false, // مقبض الـ Material (من الثيم) يكفي — كان مقبضان متراكبان
-        title: 'إجراءات وعمليات إضافية',
-        scrollPaddingHorizontal: 4,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListTile(
-                leading: const Text('⇄', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-                title: const Text('تحويل أموال لعميل آخر', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('تحويل فوري برقم الهاتف', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showTransferSheet(context);
-                },
-              ),
-              ListTile(
-                leading: const Text('🏧', style: TextStyle(fontSize: 22)),
-                title: const Text('سحب نقدي من الرصيد', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('سحب عبر بنك الأمانة أو الصراف', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showWithdrawSheet(context);
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(10)),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.store_mall_directory_rounded, color: Color(0xFF059669), size: 20),
+      builder: (sheetCtx) {
+        // يُغلق المركز ثم يُنفَّذ الإجراء على سياق الصفحة الأصلية
+        void go(VoidCallback action) {
+          Navigator.pop(sheetCtx);
+          if (context.mounted) action();
+        }
+
+        return A2ZSheetBody(
+          showDragHandle: false, // مقبض الـ Material (من الثيم) يكفي — كان مقبضان متراكبان
+          title: 'العمليات المالية',
+          subtitle: 'تغذية • استرداد • صرافة • عائلة',
+          titleIcon: Icons.account_balance_wallet_rounded,
+          scrollPaddingHorizontal: 4,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 4),
+
+                // ---------- تغذية الحساب ----------
+                const HubSectionHeader('تغذية الحساب'),
+                HubTile(
+                  hero: true,
+                  icon: Icons.add_card_rounded,
+                  tint: const Color(0xFF059669),
+                  title: 'تغذية الحساب',
+                  sub: 'عبر وكيل أو بنك أو محفظة إلكترونية',
+                  onTap: () => go(() => showFundingHubSheet(context)),
                 ),
-                title: const Text('تغذية عبر وكيل', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('سلّم الوكيل نقدياً أو بنكياً وهو يغذي حسابك', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showAgentFundRequestSheet(context);
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(10)),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.local_atm_rounded, color: Color(0xFFC2410C), size: 20),
+
+                // ---------- استرداد الرصيد ----------
+                const HubSectionHeader('استرداد الرصيد'),
+                HubTile(
+                  icon: Icons.storefront_rounded,
+                  tint: const Color(0xFFC2410C),
+                  title: 'استرداد الرصيد عبر وكيل',
+                  sub: 'حوّل رصيدك نقداً من أي وكيل — الصافي بعد الرسوم بيد اليد',
+                  onTap: () => go(() => showAgentRefundRequestSheet(context)),
                 ),
-                title: const Text('استرداد نقدي من وكيل', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('حوّل بقايا رصيدك نقداً من أي وكيل — سيولة فورية', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showAgentRefundRequestSheet(context);
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(10)),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF1976D2), size: 20),
+                HubTile(
+                  icon: Icons.account_balance_rounded,
+                  tint: const Color(0xFF0F766E),
+                  title: 'استرداد الرصيد إلى بنك أو محفظة',
+                  sub: 'يُحجز المبلغ من جيبك فوراً ويُحوَّل بعد اعتماد الإدارة',
+                  onTap: () => go(() => showRedeemRequestSheet(context)),
                 ),
-                title: const Text('طلباتي لدى الوكلاء', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('متابعة طلبات التغذية والاسترداد وإلغاء المعلق منها', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAgentRequestsPage()));
-                },
-              ),
-              ListTile(
-                leading: const Text('💱', style: TextStyle(fontSize: 22)),
-                title: const Text('تبديل العملات (صرافة)', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('تبديل فوري بسعر الصرف المعتمد والقيد المزدوج', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0)));
-                },
-              ),
-              ListTile(
-                leading: const Text('🔐', style: TextStyle(fontSize: 22)),
-                title: const Text('توليد رمز تفويض نقطة البيع POS', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('رمز سري مؤقت صالح لـ 5 دقائق', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showPosAuthSheet(context);
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(10)),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.call_split_rounded, color: Color(0xFF1976D2), size: 20),
+                HubTile(
+                  icon: Icons.playlist_add_check_rounded,
+                  tint: A2Z.primary,
+                  title: 'طلباتي لدى الوكلاء',
+                  sub: 'متابعة طلبات التغذية والاسترداد وإلغاء المعلق منها',
+                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAgentRequestsPage()))),
                 ),
-                title: const Text('تقسيم الفاتورة والدفع الجماعي', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('قسّم فاتورة المطعم أو النزهة وادفع حصتك بنقرة', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSplitBillView()));
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(10)),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.storefront_rounded, color: Color(0xFFD97706), size: 20),
+                HubTile(
+                  icon: Icons.history_edu_rounded,
+                  tint: A2Z.primary,
+                  title: 'مطالبات الإيداع والاسترداد',
+                  sub: 'حالة مطالبات التغذية البنكية وطلبات الاسترداد إلى بنك أو محفظة',
+                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const RedeemAndDepositsPage()))),
                 ),
-                title: const Text('انضم بنشاطك — سجّل منشأتك التجارية', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0D47A1))),
-                subtitle: const Text('سجّل متجرك أو مركزك التجاري وانطلق بالمبيعات', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  JoinFlowSheet.show(context);
-                },
-              ),
-              ListTile(
-                leading: const Text('🛡️', style: TextStyle(fontSize: 22)),
-                title: const Text('الضمان المالي المعلق (P2P Escrow)', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('حجز مبلغ المعاملة بأمان حتى استلام وفحص البضاعة', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const EscrowPage()));
-                },
-              ),
-              ListTile(
-                leading: const Text('🔄', style: TextStyle(fontSize: 22)),
-                title: const Text('الحوالات الدورية المجدولة', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('جدولة مصاريف شهرية أو أسبوعية تلقائية', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const RecurringPage()));
-                },
-              ),
-              ListTile(
-                leading: const Text('📍', style: TextStyle(fontSize: 22)),
-                title: const Text('عناويني المحفوظة للتوصيل', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('إدارة مواقع المنزل والعمل وتعيين العنوان الافتراضي', style: TextStyle(fontSize: 11.5)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedAddressesPage()));
-                },
-              ),
-            ],
+
+                // ---------- الصرافة والدفع ----------
+                const HubSectionHeader('الصرافة والدفع'),
+                HubTile(
+                  icon: Icons.currency_exchange_rounded,
+                  tint: const Color(0xFFB45309),
+                  title: 'تبديل العملات (صرافة)',
+                  sub: 'تبديل فوري بسعر الصرف المعتمد والقيد المزدوج',
+                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0)))),
+                ),
+                HubTile(
+                  icon: Icons.call_split_rounded,
+                  tint: A2Z.primary,
+                  title: 'تقسيم الفاتورة والدفع الجماعي',
+                  sub: 'قسّم فاتورة المطعم أو النزهة وادفع حصتك بنقرة',
+                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSplitBillView()))),
+                ),
+                HubTile(
+                  icon: Icons.point_of_sale_rounded,
+                  tint: const Color(0xFF0F766E),
+                  title: 'توليد رمز تفويض نقطة البيع POS',
+                  sub: 'رمز سري مؤقت صالح لـ 5 دقائق لمرة واحدة بسقف مبلغ',
+                  onTap: () => go(() => showPosAuthSheet(context)),
+                ),
+
+                // ---------- العائلة ----------
+                const HubSectionHeader('العائلة'),
+                HubTile(
+                  icon: Icons.family_restroom_rounded,
+                  tint: const Color(0xFFB45309),
+                  title: 'الحساب العائلي — مصروفات العائلة',
+                  sub: 'مخصصات الأبناء والزوجة ورقابة الأب لحظياً',
+                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFamilyPocketsView()))),
+                ),
+
+                // ---------- الانضمام ----------
+                const HubSectionHeader('الانضمام'),
+                HubTile(
+                  icon: Icons.storefront_rounded,
+                  tint: const Color(0xFFD97706),
+                  title: 'انضم بنشاطك — سجّل منشأتك التجارية',
+                  sub: 'سجّل متجرك أو مركزك التجاري وانطلق بالمبيعات',
+                  onTap: () => go(() => JoinFlowSheet.show(context)),
+                ),
+                HubTile(
+                  icon: Icons.shield_rounded,
+                  tint: const Color(0xFF047857),
+                  title: 'الضمان المالي المعلق (P2P Escrow)',
+                  sub: 'حجز مبلغ المعاملة بأمان حتى استلام وفحص البضاعة',
+                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const EscrowPage()))),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
-        ),
+        );
+      },
     );
   }
 }

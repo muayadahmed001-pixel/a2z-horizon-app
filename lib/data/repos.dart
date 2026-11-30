@@ -992,6 +992,7 @@ class Repo {
 
       final isFamilyRestricted = ((r['isFamilyRestricted'] as int?) ?? 0) == 1;
       result.add(FamilyMemberView(
+          relationship: r['relationship'] as String?,
         memberId: (r['memberEntryId'] as int?) ?? uid,
         userId: uid,
         name: (r['name'] as String?) ?? '',
@@ -1008,13 +1009,18 @@ class Repo {
     return result;
   }
 
+  /// REQ العميل 30/11 — إنشاء حساب عائلي مؤقت لفرد لا يملك حساباً:
+  /// رب الأسرة يدخل الهاتف + الاسم + صلة القرابة + كلمة مرور مؤقتة، ويصله
+  /// «لديك حساب عائلي — قم بتثبيت المنصة». القيود: مشتريات ومصروف فقط،
+  /// لا استرداد نقدي، والتغذية من رب الأسرة حصراً (provisional + isFamilyRestricted).
   Future<OpResult> createManagedFamilyMember({
     required int headUserId,
     required int groupId,
     required String name,
-    required String username,
+    String? username,
     required String password,
     String? phone,
+    String? relationship,
   }) async {
     final d = await db;
     try {
@@ -1022,7 +1028,9 @@ class Repo {
         final gRows = await txn.query('family_groups', where: 'id = ? AND headUserId = ?', whereArgs: [groupId, headUserId]);
         if (gRows.isEmpty) throw OpFail('المجموعة العائلية غير موجودة أو لست مالكها');
 
-        final cleanUsername = username.trim().toLowerCase();
+        final cleanUsername = (username ?? '').trim().toLowerCase().isNotEmpty
+            ? username!.trim().toLowerCase()
+            : 'fam_${(phone ?? '').trim().replaceAll(RegExp(r'\D'), '')}_${DateTime.now().millisecondsSinceEpoch % 10000}';
         if (cleanUsername.length < 3) throw OpFail('اسم المستخدم يجب أن يكون 3 أحرف على الأقل');
         if (password.trim().length < 4) throw OpFail('كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل');
         if (name.trim().isEmpty) throw OpFail('الاسم مطلوب');
@@ -1031,11 +1039,12 @@ class Repo {
         if (existingUser.isNotEmpty) throw OpFail('اسم المستخدم مستخدم مسبقاً — اختر اسماً آخر');
 
         final userPhone = (phone != null && phone.trim().isNotEmpty)
-            ? phone.trim()
+            ? phone.trim().replaceAll(RegExp(r'\D'), '')
             : 'FAM_${cleanUsername}_${DateTime.now().millisecondsSinceEpoch % 10000}';
 
         final existingPhone = await txn.query('users', where: 'phone = ?', whereArgs: [userPhone]);
-        if (existingPhone.isNotEmpty) throw OpFail('رقم الهاتف مسجل مسبقاً');
+        if (existingPhone.isNotEmpty) throw OpFail('رقم الهاتف مسجل مسبقاً — استخدم إضافة فرد مسجل');
+        if (userPhone.replaceAll(RegExp(r'\D'), '').length < 4) throw OpFail('أدخل رقم هاتف صحيح للفرد');
 
         final now = DateTime.now().toIso8601String();
         final newUid = await txn.insert('users', {
@@ -1050,6 +1059,7 @@ class Repo {
           'avatar': '👤',
           'isFamilyRestricted': 1,
           'familyHeadId': headUserId,
+          'provisional': 1,
           'createdAt': now,
         });
 
@@ -1058,10 +1068,24 @@ class Repo {
         await txn.insert('pockets', {'userId': newUid, 'number': 2, 'currency': 'SAR', 'balance': 0});
         await txn.insert('pockets', {'userId': newUid, 'number': 3, 'currency': 'USD', 'balance': 0});
 
-        // ربط العضو بالمجموعة العائلية
-        await txn.insert('family_members', {'groupId': groupId, 'userId': newUid});
+        // ربط العضو بالمجموعة العائلية مع صلة القرابة
+        await txn.insert('family_members', {'groupId': groupId, 'userId': newUid, 'relationship': relationship});
 
-        return OpResult(true, 'تم إنشاء حساب العضو التابع المقيد بنجاح', data: {'userId': newUid, 'username': cleanUsername});
+        // رسالة «لديك حساب عائلي» — تصل كإشعار محلي الآن وعبر SMS من الخادم عند المزامنة
+        await txn.insert('notifications', {
+          'userId': newUid,
+          'title': 'لديك حساب عائلي 👨‍👩‍👧',
+          'body': 'أنشأ رب الأسرة لك حساباً عائلياً (${relationship ?? 'فرد عائلة'}). قم بتثبيت منصة A2Z وسجّل الدخول برقمك $userPhone والكلمة المؤقتة ثم غيّرها. يمكنك الشراء والمصروف فقط — التغذية من رب الأسرة.',
+          'type': 'family',
+          'read': 0,
+          'createdAt': now,
+        });
+
+        return OpResult(
+          true,
+          'أُنشئ الحساب العائلي المؤقت وأُرسلت رسالة التثبيت — القيود: مشتريات ومصروف فقط، التغذية منك وحدك',
+          data: {'userId': newUid, 'username': cleanUsername, 'phone': userPhone, 'tempPassword': password},
+        );
       });
     } on OpFail catch (e) {
       return OpResult(false, e.message);
@@ -1090,26 +1114,35 @@ class Repo {
     });
   }
 
-  Future<void> addFamilyMember(int headUserId, int groupId, String phone) async {
+  /// إضافة فرد مسجل برقم هاتفه — يعيد حالة التوثيق ليقرر الواجهة الرسالة والخطوة التالية
+  /// REQ العميل 30/11: موثق → «يمكنك التغذية فوراً» • غير موثق → «تغذيته من العائلة فقط حتى يوثق»
+  Future<Map<String, dynamic>> addFamilyMember(int headUserId, int groupId, String phone, {String? relationship}) async {
     final d = await db;
-    await d.transaction((txn) async {
+    return await d.transaction((txn) async {
       final g = await txn.query('family_groups', where: 'id = ? AND headUserId = ?', whereArgs: [groupId, headUserId]);
       if (g.isEmpty) throw Exception('المجموعة ليست لك');
-      final u = await txn.query('users', where: 'phone = ? AND role = ?', whereArgs: [phone.trim(), Roles.client]);
-      if (u.isEmpty) throw Exception('لا يوجد عميل بهذا الرقم');
+      final cleanPhone = phone.trim().replaceAll(RegExp(r'\D'), '');
+      final u = await txn.query('users', where: 'phone = ? AND role = ?', whereArgs: [cleanPhone, Roles.client]);
+      if (u.isEmpty) throw Exception('لا يوجد مستخدم بهذا الرقم — أنشئ له حساباً عائلياً مؤقتاً');
       final uid = u.first['id'] as int;
       if (uid == headUserId) throw Exception('أنت رب الأسرة بالفعل');
       final dup = await txn.query('family_members', where: 'groupId = ? AND userId = ?', whereArgs: [groupId, uid]);
       if (dup.isNotEmpty) throw Exception('العضو مضاف مسبقاً');
-      await txn.insert('family_members', {'groupId': groupId, 'userId': uid});
+      await txn.insert('family_members', {'groupId': groupId, 'userId': uid, 'relationship': relationship});
       await txn.insert('notifications', {
         'userId': uid,
-        'title': 'أُضفت لمجموعة عائلية 👨‍👩‍👧',
-        'body': 'أضافك ${g.first['name']} كممول للعائلة',
+        'title': 'دعوة للانضمام لمجموعة عائلية 👨‍👩‍👧',
+        'body': 'دعاك رب أسرة ${g.first['name']} إلى المجموعة (${relationship ?? 'فرد عائلة'}) — افتح شاشة العائلة واقبل الدعوة',
         'type': 'family',
         'read': 0,
         'createdAt': DateTime.now().toIso8601String(),
       });
+      return {
+        'userId': uid,
+        'name': '${u.first['name'] ?? ''}',
+        'kyc': '${u.first['kyc'] ?? 'UNVERIFIED'}',
+        'verified': '${u.first['kyc'] ?? ''}' == 'VERIFIED',
+      };
     });
   }
 
@@ -3544,6 +3577,14 @@ class Repo {
     if (adminId != null) {
       await _logAudit(d, adminId, 'SETTING_CHANGE', 'تحديث الإعداد $key إلى $value');
     }
+  }
+
+  /// تحديث حقل واحد في صف المستخدم (اسم العرض، التوثيق…) — للحقول المسمحة فقط
+  static const Set<String> _userWritableFields = {'displayName', 'kyc', 'kycDocumentRef', 'kycSubmittedAt', 'provisional', 'password'};
+  Future<void> updateUserField(int userId, String field, Object? value) async {
+    if (!_userWritableFields.contains(field)) throw Exception('حقل غير قابل للتعديل: $field');
+    final d = await db;
+    await d.update('users', {field: value}, where: 'id = ?', whereArgs: [userId]);
   }
 
   Future<Map<String, String>> allSystemSettings() async {

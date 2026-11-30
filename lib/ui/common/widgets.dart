@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/pay_pin.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import 'deluxe_feedback.dart';
@@ -332,7 +333,7 @@ Future<bool> confirmMoney(
   String confirmLabel = 'تأكيد',
   bool danger = false,
 }) async {
-  return A2ZDialogs.confirm(
+  final ok = await A2ZDialogs.confirm(
     context,
     title: title,
     message: sub ?? '',
@@ -340,6 +341,11 @@ Future<bool> confirmMoney(
     confirmLabel: confirmLabel,
     danger: danger,
   );
+  if (!ok) return false;
+  // REQ العميل 30/11: نفس الرمز السري (6 أرقام) المستخدم عند دفع الفواتير والطلبات —
+  // يُطلب بعد التأكيد وقبل تنفيذ أي عملية مالية إن كان مفعّلاً من الإعدادات
+  if (!context.mounted) return false;
+  return PayPin.ensureUnlocked(context, reason: '$title\n$amountLine');
 }
 
 void toast(BuildContext context, String msg, {bool error = false}) {

@@ -115,8 +115,10 @@ class AppState extends ChangeNotifier {
       kycReviewedAt: m['kycReviewedAt']?.toString(),
       kycRejectionReason: m['kycRejectionReason']?.toString(),
       kycSubmittedAt: m['kycSubmittedAt']?.toString(),
-      isFamilyRestricted: m['isFamilyRestricted'] == true || m['isFamilyRestricted'] == 1,
+      isFamilyRestricted: m['isFamilyRestricted'] == true || m['isFamilyRestricted'] == 1 || m['provisional'] == true || m['guardianUserId'] != null,
       familyHeadId: m['familyHeadId'] is int ? m['familyHeadId'] as int : null,
+      displayName: m['displayName']?.toString(),
+      provisional: m['provisional'] == true || m['provisional'] == 1,
     );
   }
 
@@ -685,6 +687,8 @@ class AppState extends ChangeNotifier {
         kycSubmittedAt: u.kycSubmittedAt,
         isFamilyRestricted: u.isFamilyRestricted,
         familyHeadId: u.familyHeadId,
+        displayName: u.displayName,
+        provisional: u.provisional,
       );
 
   /// إسقاط مستخدم الخادم على محرك الجهاز وإرجاعه بمعرّف محلي صالح
@@ -761,6 +765,14 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       debugPrint('_seedLocalPocketsFromServer: $e');
     }
+  }
+
+  /// جيوب الخادم الخام (id/currency/cashBalance/reservedBalance) — لعمليات الخادم التي تتطلب معرّف جيب الخادم
+  /// مثل طلب الاسترداد عبر المنصة (حجز + موافقة بشرية)
+  Future<List<Map<String, dynamic>>> fetchServerPockets() async {
+    final res = await ApiClient.instance.get(Endpoints.walletPockets);
+    final raw = (res['wallet']?['pockets'] as List?) ?? [];
+    return raw.map((e) => Map<String, dynamic>.from(e as Map)).where((p) => p['currency'] != null).toList();
   }
 
   /// مزامنة صريحة (بطلب من المستخدم): انسخ أرصدة الخادم إلى جيوب الجهاز
@@ -1150,6 +1162,8 @@ class AppState extends ChangeNotifier {
     required String amount,
     required String method,
     String? note,
+    String? operationRef,
+    String? senderName,
   }) async {
     try {
       final res = await ApiClient.instance.post(Endpoints.agentRequestFund, data: {
@@ -1158,8 +1172,12 @@ class AppState extends ChangeNotifier {
         'amount': amount,
         'method': method,
         if (note != null && note.isNotEmpty) 'note': note,
+        if (operationRef != null && operationRef.trim().isNotEmpty) 'operationRef': operationRef.trim(),
+        if (senderName != null && senderName.trim().isNotEmpty) 'senderName': senderName.trim(),
       });
-      return OpResult(true, 'أُرسل طلب التغذية إلى الوكيل — بانتظار الموافقة', data: res);
+      final nameOk = res['request']?['nameMatchOk'];
+      final warn = (nameOk == false) ? ' — تنبيه: اسم المُحوِّل لا يطابق اسمك المسجل' : '';
+      return OpResult(true, 'أُرسل طلب التغذية إلى الوكيل — بانتظار الموافقة$warn', data: res);
     } on ApiException catch (e) {
       return OpResult(false, e.message);
     } catch (e) {
@@ -1174,6 +1192,9 @@ class AppState extends ChangeNotifier {
     required String amount,
     required String method,
     String? note,
+    String? operationRef,
+    String? senderName,
+    String? destinationInfo,
   }) async {
     try {
       final res = await ApiClient.instance.post(Endpoints.agentRequestRefund, data: {
@@ -1182,6 +1203,9 @@ class AppState extends ChangeNotifier {
         'amount': amount,
         'method': method,
         if (note != null && note.isNotEmpty) 'note': note,
+        if (operationRef != null && operationRef.trim().isNotEmpty) 'operationRef': operationRef.trim(),
+        if (senderName != null && senderName.trim().isNotEmpty) 'senderName': senderName.trim(),
+        if (destinationInfo != null && destinationInfo.trim().isNotEmpty) 'destinationInfo': destinationInfo.trim(),
       });
       return OpResult(true, 'أُرسل طلب الاسترداد إلى الوكيل — بانتظار الموافقة', data: res);
     } on ApiException catch (e) {
@@ -1312,6 +1336,330 @@ class AppState extends ChangeNotifier {
       return OpResult(false, e.message);
     } catch (e) {
       return OpResult(false, 'تعذر إرسال طلب التسوية — تحقق من الاتصال');
+    }
+  }
+
+  // ============================================================
+  // REQ العميل 30/11 — حدود الوكيل الذاتية + العمولات + الحسابات + سجل الدردشة
+  // ============================================================
+
+  /// معاينة الرسوم والمتاح قبل الطلب (بلا كتابة): GET /agent/quote
+  Future<Map<String, dynamic>> fetchAgentQuote({
+    required String agentWalletId,
+    required String currency,
+    required String amount,
+    required bool isFund,
+  }) async {
+    final res = await ApiClient.instance.get(Endpoints.agentQuote, queryParameters: {
+      'agentWalletId': agentWalletId,
+      'currency': currency,
+      'amount': amount,
+      'type': isFund ? 'fund' : 'refund',
+    });
+    return Map<String, dynamic>.from((res['quote'] as Map?) ?? res);
+  }
+
+  /// رسالة في سجل الدردشة المحفوظ لطلب (العميل ↔ الوكيل)
+  Future<OpResult> sendAgentRequestMessage(String requestId, String body) async {
+    try {
+      await ApiClient.instance.post(Endpoints.agentRequestMessage, data: {'requestId': requestId, 'body': body.trim()});
+      bump();
+      return OpResult(true, 'أُرسلت الرسالة — سجل الدردشة محفوظ');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إرسال الرسالة — تحقق من الاتصال');
+    }
+  }
+
+  /// (الوكيل) حدودي وعمولاتي وحساباتي وأرصدتي
+  Future<Map<String, dynamic>> fetchAgentMyLimits() async {
+    final res = await ApiClient.instance.get(Endpoints.agentMyLimits);
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// (الوكيل) حفظ الحدود الذاتية لكل عملة + نسب العمولة (≤ 5%)
+  Future<OpResult> saveAgentMyLimits({
+    required List<Map<String, String>> limits,
+    required String feedFeePct,
+    required String refundFeePct,
+  }) async {
+    try {
+      await ApiClient.instance.post(Endpoints.agentMyLimits, data: {'limits': limits, 'feedFeePct': feedFeePct, 'refundFeePct': refundFeePct});
+      bump();
+      return OpResult(true, 'حُفظت حدودك وعمولاتك — تظهر للعملاء فوراً');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الحفظ — تحقق من الاتصال');
+    }
+  }
+
+  /// (الوكيل) حساباتي البنكية والإلكترونية المعروضة للعملاء
+  Future<List<Map<String, dynamic>>> fetchAgentMyAccounts() async {
+    final res = await ApiClient.instance.get(Endpoints.agentMyAccounts);
+    return ((res['accounts'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// (الوكيل) إضافة/تحديث/تعطيل حساب — اسم صاحب الحساب يجب أن يطابق الاسم المسجل
+  Future<OpResult> saveAgentMyAccount(Map<String, dynamic> account) async {
+    try {
+      await ApiClient.instance.post(Endpoints.agentMyAccounts, data: account);
+      bump();
+      final deactivating = account['active'] == false;
+      return OpResult(true, deactivating ? 'عُطّل الحساب' : 'حُفظ الحساب — يظهر للعملاء في صفحة التغذية');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الحفظ — تحقق من الاتصال');
+    }
+  }
+
+  // ============================================================
+  // REQ العميل 30/11 — تغذية الحساب عبر بنك/محفظة: حسابات المنصة + مطالبة إيداع
+  // (الاسم الرباعي + رقم الهاتف + رقم العملية/السند → مطابقة لحظية → تحقق بشري آخر خطوة)
+  // ============================================================
+
+  Future<List<Map<String, dynamic>>> fetchPlatformAccounts() async {
+    final res = await ApiClient.instance.get(Endpoints.platformAccounts);
+    return ((res['accounts'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<OpResult> submitDepositClaim({
+    required String platformAccountId,
+    required String currency,
+    required String amount,
+    required String operationRef,
+    required String senderName,
+    String? note,
+  }) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.depositClaim, data: {
+        'platformAccountId': platformAccountId,
+        'currency': currency,
+        'amount': amount,
+        'operationRef': operationRef.trim(),
+        'senderName': senderName.trim(),
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      bump();
+      return OpResult(true, (res['message'] ?? 'استُلمت مطالبتك').toString(), data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إرسال المطالبة — تحقق من الاتصال');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDepositClaims() async {
+    final res = await ApiClient.instance.get(Endpoints.depositClaims);
+    return ((res['claims'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<OpResult> cancelDepositClaim(String claimId) async {
+    try {
+      await ApiClient.instance.post(Endpoints.depositClaimCancel, data: {'claimId': claimId});
+      bump();
+      return OpResult(true, 'أُلغت المطالبة');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر الإلغاء — تحقق من الاتصال');
+    }
+  }
+
+  // ============================================================
+  // REQ العميل 30/11 — استرداد الرصيد عبر المنصة (بنك/محفظة): حجز + موافقة بشرية
+  // ============================================================
+
+  Future<Map<String, dynamic>> fetchRedeemQuote({required String currency, required String amount}) async {
+    final res = await ApiClient.instance.get(Endpoints.redeemQuote, queryParameters: {'currency': currency, 'amount': amount});
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// طلب استرداد: يُحجز المبلغ من الجيب فوراً ويبقى بانتظار اعتماد الإدارة (التحقق البشري آخر خطوة)
+  Future<OpResult> requestRedeem({
+    required String pocketId,
+    required String currency,
+    required String amount,
+    required String method,
+    required String destinationInfo,
+    String? note,
+  }) async {
+    try {
+      await ApiClient.instance.post(Endpoints.redeemRequest, data: {
+        'pocketId': pocketId,
+        'currency': currency,
+        'amount': amount,
+        'method': method,
+        'destinationInfo': destinationInfo.trim(),
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      bump();
+      return OpResult(true, 'حُجز المبلغ وأُرسل طلب الاسترداد — يُحوَّل بعد اعتماد الإدارة');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إرسال الطلب — تحقق من الاتصال');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchRedeemRequests() async {
+    final res = await ApiClient.instance.get(Endpoints.redeemRequests);
+    return ((res['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  // ============================================================
+  // REQ العميل 30/11 — تسوية/دفع التاجر: معاينة رسوم + طلب بحجز وموافقة بشرية
+  // ============================================================
+
+  Future<Map<String, dynamic>> fetchPayoutQuote({required String walletId, required String currency, required String amount}) async {
+    final res = await ApiClient.instance.get(Endpoints.merchantPayoutQuote, queryParameters: {'walletId': walletId, 'currency': currency, 'amount': amount});
+    return Map<String, dynamic>.from(res);
+  }
+
+  Future<OpResult> requestPayout({
+    required String walletId,
+    required String currency,
+    required String amount,
+    required String method,
+    required String destinationInfo,
+    String? note,
+  }) async {
+    try {
+      await ApiClient.instance.post(Endpoints.merchantPayoutRequest, data: {
+        'walletId': walletId,
+        'currency': currency,
+        'amount': amount,
+        'method': method,
+        'destinationInfo': destinationInfo.trim(),
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      bump();
+      return OpResult(true, 'حُجز المبلغ وأُرسل طلب التسوية — يُحوَّل بعد اعتماد الإدارة');
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر إرسال الطلب — تحقق من الاتصال');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchPayoutRequests() async {
+    final res = await ApiClient.instance.get(Endpoints.merchantPayoutRequests);
+    return ((res['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  // ============================================================
+  // REQ العميل 30/11 — اسم العرض (إظهار/إخفاء أجزاء الاسم — الاسم الرباعي المسجل ثابت)
+  // ============================================================
+
+  Future<OpResult> saveDisplayName(String displayName) async {
+    try {
+      await ApiClient.instance.post(Endpoints.profileDisplayName, data: {'displayName': displayName.trim()});
+    } on ApiException catch (e) {
+      if (!_isNetworkFailure(e)) return OpResult(false, e.message);
+    } catch (_) {}
+    if (me == null) return OpResult(false, 'سجّل الدخول أولاً');
+    try {
+      await repo.updateUserField(me!.id, 'displayName', displayName.trim());
+    } catch (_) {}
+    final u = me!;
+    me = User(
+      id: u.id,
+      username: u.username,
+      phone: u.phone,
+      name: u.name,
+      role: u.role,
+      status: u.status,
+      kyc: u.kyc,
+      country: u.country,
+      avatar: u.avatar,
+      createdAt: u.createdAt,
+      kycDocumentRef: u.kycDocumentRef,
+      kycReviewedAt: u.kycReviewedAt,
+      kycRejectionReason: u.kycRejectionReason,
+      kycSubmittedAt: u.kycSubmittedAt,
+      isFamilyRestricted: u.isFamilyRestricted,
+      familyHeadId: u.familyHeadId,
+      displayName: displayName.trim(),
+      provisional: u.provisional,
+    );
+    notifyListeners();
+    return OpResult(true, 'حُفظ اسم العرض');
+  }
+
+  // ============================================================
+  // REQ العميل 30/11 — إدارة: مطالبات الإيداع + طلبات الصرف + الرسوم المعلقة (2107)
+  // ============================================================
+
+  Future<List<Map<String, dynamic>>> adminFetchDepositClaims({String status = 'ALL'}) async {
+    final res = await ApiClient.instance.get(Endpoints.adminDepositClaims, queryParameters: {'status': status});
+    return ((res['claims'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// اعتماد مطالبة إيداع = إصدار الرصيد (قيد حقيقي) — آخر خطوة بشرية قبل أن يصرف السيرفر أي رصيد
+  Future<OpResult> adminReviewDepositClaim(String claimId, {required bool approve, String? note}) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.adminDepositClaimReview, data: {
+        'claimId': claimId,
+        'approve': approve,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      final entry = (res['entryNumber'] ?? res['entry']?['entryNumber'] ?? '').toString();
+      bump();
+      return OpResult(true, approve ? ('اعتمدت المطالبة — قُيد الرصيد${entry.isEmpty ? '' : ' (قيد $entry)'}') : 'رُفضت المطالبة', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> adminFetchPayoutRequests({String kind = '', String status = 'ALL'}) async {
+    final res = await ApiClient.instance.get(Endpoints.adminPayoutRequests, queryParameters: {
+      if (kind.isNotEmpty) 'kind': kind,
+      'status': status,
+    });
+    return ((res['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<OpResult> adminReviewPayoutRequest(String id, {required bool approve, String? note}) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.adminPayoutRequestReview, data: {
+        'id': id,
+        'approve': approve,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      final entry = (res['entryNumber'] ?? '').toString();
+      bump();
+      return OpResult(true, approve ? ('نُفذ الصرف${entry.isEmpty ? '' : ' — قيد $entry'}') : 'رُفض الطلب وأُعيد الرصيد المحجوز', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+    }
+  }
+
+  /// الرسوم المعلقة في 2107 لكل عملة — لا تُحوَّل للخزينة إلا بعد المطابقة والفحص
+  Future<Map<String, dynamic>> adminFetchFeesHold() async {
+    final res = await ApiClient.instance.get(Endpoints.adminFeesHold);
+    return Map<String, dynamic>.from(res);
+  }
+
+  Future<OpResult> adminReleaseFees({required String currency, required String amount, String? note}) async {
+    try {
+      final res = await ApiClient.instance.post(Endpoints.adminFeesRelease, data: {
+        'currency': currency,
+        'amount': amount,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      final entry = (res['entryNumber'] ?? '').toString();
+      bump();
+      return OpResult(true, 'حُوّلت الرسوم إلى الخزينة (من حساب الأمانة إلى الحساب التشغيلي)${entry.isEmpty ? '' : ' — قيد $entry'}', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, e.message);
+    } catch (e) {
+      return OpResult(false, 'تعذر التحويل — تحقق من الاتصال');
     }
   }
 
@@ -1582,18 +1930,28 @@ class AppState extends ChangeNotifier {
     return OpResult(true, serverDone ? 'تم تغيير كلمة المرور بنجاح' : 'تم تغيير كلمة المرور على هذا الجهاز (سيُطبَّق على الحساب السحابي عند الاتصال)');
   }
 
-  Future<OpResult> submitKyc(String documentRef) async {
-    if (documentRef.trim().isEmpty) return OpResult(false, 'أدخل رقم المستند أولاً');
+  Future<OpResult> submitKyc(String? documentRef, {String? documentType, String? documentNumber, String? selfieRef}) async {
+    final docRef = (documentRef ?? '').trim();
+    // REQ العميل 30/11: بطاقة/جواز/رخصة + سيلفي للتحقق الحيوي
+    final docNo = (documentNumber ?? '').trim();
+    final selfie = (selfieRef ?? '').trim();
+    if (docRef.isEmpty && docNo.isEmpty) return OpResult(false, 'أدخل رقم المستند أولاً');
+    if (documentType != null && selfie.isEmpty) return OpResult(false, 'صورة السيلفي إلزامية للتحقق الحيوي');
     var serverDone = false;
     try {
-      await ApiClient.instance.post(Endpoints.kycSubmit, data: {'documentRef': documentRef.trim()});
+      await ApiClient.instance.post(Endpoints.kycSubmit, data: {
+        if (docRef.isNotEmpty) 'documentRef': docRef,
+        if (documentType != null) 'documentType': documentType,
+        if (docNo.isNotEmpty) 'documentNumber': docNo,
+        if (selfie.isNotEmpty) 'selfieRef': selfie,
+      });
       serverDone = true;
     } on ApiException catch (e) {
       if (!_isNetworkFailure(e)) return OpResult(false, e.message);
     } catch (_) {}
     if (me != null) {
       try {
-        final r = await repo.submitKyc(userId: me!.id, documentRef: documentRef.trim());
+        final r = await repo.submitKyc(userId: me!.id, documentRef: docRef.isNotEmpty ? docRef : (documentType != null ? '$documentType:$docNo' : docNo));
         if (!r.ok && !serverDone) return OpResult(r.ok, r.message);
       } catch (_) {}
     }

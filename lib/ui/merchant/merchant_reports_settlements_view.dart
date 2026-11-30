@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import 'merchant_payout_view.dart';
 
 class MerchantReportsSettlementsView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -47,6 +48,15 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
               )
             : null,
         actions: [
+          // REQ العميل 30/11: تسوية رصيدي — حجز + اعتماد بشري + معاينة الرسوم
+          IconButton(
+            icon: const Icon(Icons.lock_clock_rounded),
+            tooltip: 'تسوية رصيدي (حجز + اعتماد الإدارة)',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MerchantPayoutView()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.account_balance_outlined),
             tooltip: 'تسوية البيع وتغذية المركز',

@@ -166,6 +166,12 @@ class SettingsKeys {
   static const limitUnverifiedUsd = 'limit_unverified_usd'; // 500
   static const limitVerifiedUsd = 'limit_verified_usd'; // 2000
   static const vpnRequired = 'security.vpnRequired';
+
+  // REQ العميل 30/11
+  static const payPocketCurrency = 'pay.pocketCurrency'; // null/'' = من أي جيب • أو رمز عملة الجيب المخصص
+  static const payPinHash = 'security.payPinHash'; // SHA-256 لرمز الدفع (6 أرقام) — نفس الرمز للفواتير والطلبات
+  static const payPinEnabled = 'security.payPinEnabled';
+  static const displayName = 'profile.displayName'; // اسم العرض (أجزاء من الاسم المسجل)
 }
 
 /// سقوف العائلة عبر الدول (بالدولار) — مطابقة للويب

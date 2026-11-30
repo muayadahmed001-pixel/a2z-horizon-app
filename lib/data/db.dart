@@ -131,6 +131,10 @@ class Db {
     // تعديلات الجزء الرابع: فصل محافظ الفروع، الحساب العائلي المقيد، والتسويات، وباقات الإحالة
     try { await db.execute("ALTER TABLE users ADD COLUMN isFamilyRestricted INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     try { await db.execute("ALTER TABLE users ADD COLUMN familyHeadId INTEGER"); } catch (_) {}
+    // REQ العميل 30/11: اسم العرض + الحساب العائلي المؤقت + صلة القرابة
+    try { await db.execute("ALTER TABLE users ADD COLUMN displayName TEXT"); } catch (_) {}
+    try { await db.execute("ALTER TABLE users ADD COLUMN provisional INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try { await db.execute("ALTER TABLE family_members ADD COLUMN relationship TEXT"); } catch (_) {}
     try { await db.execute("ALTER TABLE stores ADD COLUMN balance INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     try { await db.execute("ALTER TABLE store_payout_requests ADD COLUMN payoutMethod TEXT NOT NULL DEFAULT 'BANK'"); } catch (_) {}
     try { await db.execute("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''"); } catch (_) {}
@@ -173,6 +177,8 @@ class Db {
         avatar TEXT NOT NULL DEFAULT '👤',
         isFamilyRestricted INTEGER NOT NULL DEFAULT 0,
         familyHeadId INTEGER,
+        displayName TEXT,
+        provisional INTEGER NOT NULL DEFAULT 0,
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
@@ -369,6 +375,7 @@ class Db {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         groupId INTEGER NOT NULL,
         userId INTEGER NOT NULL,
+        relationship TEXT,
         UNIQUE(groupId, userId)
       )''');
     await db.execute('''

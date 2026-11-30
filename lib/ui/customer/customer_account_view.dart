@@ -2,12 +2,18 @@
 // A2Z HORIZON — مركز حسابي والملف الشخصي وتوثيق الهوية (مطابقة Next.js 1:1)
 // client-account.tsx: AccountTab + ProfileSheet + KycSheet
 // ============================================================
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../../core/constants.dart';
+import '../../core/pay_pin.dart';
 import '../common/geo_qr_views.dart';
 import '../common/settings.dart';
 import '../common/widgets.dart';
@@ -17,6 +23,7 @@ import 'customer_market.dart';
 import 'customer_security_view.dart';
 import 'customer_support_about_view.dart';
 import 'customer_wallet_pages.dart';
+import 'display_name_sheet.dart';
 
 /// الشاشة الرئيسية لمركز حسابي (مطابقة لـ AccountTab في Next.js)
 class CustomerAccountView extends StatefulWidget {
@@ -31,10 +38,74 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
   int _rewardPoints = 0;
   bool _loading = true;
 
+  /// عملة الدفع المخصصة (REQ العميل 30/11) — '' = من أي جيب
+  String _payCur = '';
+  String _payPinState = 'غير مفعّل — اضغط للتفعيل';
+
   @override
   void initState() {
     super.initState();
     _loadData();
+    _loadPayPrefs();
+  }
+
+  Future<void> _loadPayPrefs() async {
+    final app = context.read<AppState>();
+    try {
+      final cur = await app.repo.getSetting(SettingsKeys.payPocketCurrency);
+      final pinOn = await PayPin.enabled;
+      if (mounted) {
+        setState(() {
+          _payCur = cur ?? '';
+          _payPinState = pinOn ? 'مفعّل — يُطلب عند دفع الفواتير والطلبات' : 'غير مفعّل — اضغط للتفعيل';
+        });
+      }
+    } catch (_) {}
+  }
+
+  /// ورقة اختيار عملة الدفع: من أي جيب أو جيب مخصص بعملة واحدة
+  Future<void> _openPayCurrencySheet(AppState app) async {
+    final curs = _pockets.map((p) => p.currency).whereType<String>().toSet().toList();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('عملة الدفع', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+              const SizedBox(height: 6),
+              Text('من أي جيب يدفع تلقائياً من الجيب المتاح، أو اختر جيباً مخصصاً بعملة واحدة', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.5)),
+              const SizedBox(height: 12),
+              ListTile(
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await app.repo.saveSetting(SettingsKeys.payPocketCurrency, '');
+                  if (mounted) setState(() => _payCur = '');
+                },
+                leading: Icon(_payCur.isEmpty ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: A2Z.primary),
+                title: const Text('من أي جيب (تلقائي)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+              ),
+              for (final c in curs)
+                ListTile(
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await app.repo.saveSetting(SettingsKeys.payPocketCurrency, c);
+                    if (mounted) setState(() => _payCur = c);
+                  },
+                  leading: Icon(_payCur == c ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: A2Z.primary),
+                  title: Text('جيب مخصص — $c', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadData() async {
@@ -190,6 +261,75 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         onClick: () => Navigator.push(
                           context,
                           MaterialPageRoute(builder: (_) => const CustomerSecurityView()),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // بانر الحساب العائلي المؤقت (REQ العميل 30/11)
+                  if (me.provisional)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFFCD34D)),
+                      ),
+                      child: const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.family_restroom_rounded, size: 20, color: Color(0xFFB45309)),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'حسابك عائلي مؤقت أنشأه رب الأسرة — يمكنك الشراء والمصروف فقط، والتغذية من رب الأسرة حصراً. وثّق حسابك (بطاقة/جواز/رخصة + سيلفي) لفتح الاسترداد النقدي والتغذية من أي قناة.',
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E), fontWeight: FontWeight.w700, height: 1.55),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  // الدفع والخصوصية — إعدادات الدفع واسم العرض ورمز الدفع (REQ العميل 30/11)
+                  _buildSectionCard(
+                    title: 'الدفع والخصوصية',
+                    children: [
+                      A2ZSettingRow(
+                        icon: '🪙',
+                        label: 'عملة الدفع',
+                        sub: _payCur.isEmpty ? 'من أي جيب (تلقائي)' : 'جيب مخصص — $_payCur',
+                        onClick: () => _openPayCurrencySheet(app),
+                      ),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      A2ZSettingRow(
+                        icon: '🏷️',
+                        label: 'اسم العرض',
+                        sub: (me.shownName == me.name) ? 'يظهر اسمك الكامل — اضغط لإخفاء أجزاء منه' : 'يظهر: ${me.shownName}',
+                        onClick: () => showDisplayNameSheet(context),
+                      ),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      A2ZSettingRow(
+                        icon: '🔑',
+                        label: 'رمز الدفع السري',
+                        sub: _payPinState,
+                        onClick: () async {
+                          final ok = await PayPin.showSetPinSheet(context, intro: 'رمز من 6 أرقام يُطلب عند دفع الفواتير والطلبات — نفس الرمز للكل');
+                          if (ok && mounted) {
+                            await _loadPayPrefs();
+                            toast(context, 'حُفظ رمز الدفع — سيُطلب عند دفع الفواتير والطلبات');
+                          }
+                        },
+                      ),
+                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      A2ZSettingRow(
+                        icon: '📍',
+                        label: 'عناويني المحفوظة للتوصيل',
+                        sub: 'إدارة مواقع المنزل والعمل وتعيين العنوان الافتراضي',
+                        onClick: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const SavedAddressesPage()),
                         ),
                       ),
                     ],
@@ -721,6 +861,16 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
   final TextEditingController _streetCtrl = TextEditingController();
   final TextEditingController _detailsCtrl = TextEditingController();
 
+  // REQ العميل 30/11: التوثيق ببطاقة شخصية أو جواز سفر أو رخصة سواقة + سيلفي للتحقق الحيوي
+  String _docType = 'NATIONAL_ID';
+  String? _selfieRef; // data:image/jpeg;base64,…
+  bool _selfieBusy = false;
+  static const Map<String, String> _docTypes = {
+    'NATIONAL_ID': 'بطاقة شخصية',
+    'PASSPORT': 'جواز سفر',
+    'DRIVER_LICENSE': 'رخصة سواقة',
+  };
+
   /// الإحداثيات التي يختارها المستخدم فعلاً من الخريطة (لا إحداثيات مفترضة)
   double? _gpsLat;
   double? _gpsLng;
@@ -759,10 +909,48 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     super.dispose();
   }
 
+  /// التقاط/اختيار السيلفي — كاميرا على الجوال، معرض على الويب؛ تُصغَّر وتُضغط ثم تُحفظ Base64
+  Future<void> _pickSelfie() async {
+    setState(() => _selfieBusy = true);
+    try {
+      final picker = ImagePicker();
+      final XFile? f = kIsWeb
+          ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 720, imageQuality: 70)
+          : await picker.pickImage(source: ImageSource.camera, maxWidth: 720, imageQuality: 70).catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 720, imageQuality: 70));
+      if (f == null) {
+        if (mounted) setState(() => _selfieBusy = false);
+        return;
+      }
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 200 * 1024) {
+        if (mounted) {
+          setState(() {
+            _selfieBusy = false;
+            _error = 'حجم الصورة كبير — اختر صورة أصغر أو أعد التصوير بإضاءة أفضل';
+          });
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _selfieRef = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+          _selfieBusy = false;
+          _error = '';
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _selfieBusy = false);
+    }
+  }
+
   Future<void> _submit() async {
     final doc = _docCtrl.text.trim();
     if (doc.length < 4) {
-      setState(() => _error = 'رقم الوثيقة يجب أن يكون 4 أحرف/أرقام على الأقل');
+      setState(() => _error = 'رقم المستند يجب أن يكون 4 أحرف/أرقام على الأقل');
+      return;
+    }
+    if (_selfieRef == null) {
+      setState(() => _error = 'صورة السيلفي إلزامية للتحقق الحيوي — صوّر وجهك مع المستند');
       return;
     }
 
@@ -775,7 +963,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     // الخادم أولاً (AppState.submitKyc) ثم حفظ محلي عند انقطاع الاتصال
     OpResult res;
     try {
-      res = await app.submitKyc(doc);
+      res = await app.submitKyc(doc, documentType: _docType, documentNumber: doc, selfieRef: _selfieRef);
     } catch (_) {
       res = OpResult(false, 'تعذر إرسال طلب التوثيق الآن — حاول مرة أخرى');
     }
@@ -874,7 +1062,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
   }
 
   Widget _buildFormView() {
-    final canSubmit = _docCtrl.text.trim().length >= 4;
+    final canSubmit = _docCtrl.text.trim().length >= 4 && _selfieRef != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -933,9 +1121,73 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
               ),
               const SizedBox(height: 18),
 
-              // حقل مرجع المستند
+              // ===== نوع المستند (REQ العميل 30/11) =====
               const Text(
-                'مرجع المستند (رقم الهوية/الجواز)',
+                'نوع المستند',
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final e in _docTypes.entries)
+                    ChoiceChip(
+                      label: Text(e.value, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _docType == e.key ? Colors.white : const Color(0xFF475569))),
+                      selected: _docType == e.key,
+                      onSelected: (v) => setState(() => _docType = e.key),
+                      selectedColor: A2Z.primary,
+                      backgroundColor: A2Z.softBgOf(context),
+                      side: BorderSide(color: A2Z.lineOf(context)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // ===== السيلفي للتحقق الحيوي =====
+              const Text(
+                'صورة السيلفي للتحقق الحيوي (إلزامية)',
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GestureDetector(
+                    onTap: _selfieBusy ? null : _pickSelfie,
+                    child: Container(
+                      width: 92,
+                      height: 92,
+                      decoration: BoxDecoration(
+                        color: A2Z.softBgOf(context),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: _selfieRef != null ? A2Z.okOf(context) : A2Z.lineOf(context), width: 1.4),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      alignment: Alignment.center,
+                      child: _selfieBusy
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : _selfieRef != null
+                              ? Image.network(_selfieRef!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded, size: 34, color: Color(0xFF94A3B8)))
+                              : const Icon(Icons.photo_camera_rounded, size: 30, color: Color(0xFF94A3B8)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _selfieRef != null
+                          ? 'أُرفقت صورة السيلفي ✓ — التحقق الحيوي يتم من إدارة الامتثال'
+                          : 'التقط صورة لوجهك (أو اخترها من المعرض) مع المستند في اليد — تعمل بالكاميرا على الجوال ومن المعرض على الويب',
+                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.55, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // حقل رقم المستند
+              const Text(
+                'رقم المستند',
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontSize: 11.5,
