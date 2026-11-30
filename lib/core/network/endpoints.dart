@@ -1,5 +1,8 @@
 /// مسارات الـ REST API في الواجهة الخلفية Next.js
 class Endpoints {
+  // ---------- وصف الخادم (Server Meta — v16.3: كشف إصدار الخادم وميزاته) ----------
+  static const String meta = '/api/meta';
+
   // ---------- المصادقة والحساب (Auth) ----------
   static const String login = '/auth/login';
   static const String register = '/auth/register';

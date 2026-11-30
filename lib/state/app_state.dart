@@ -2,6 +2,7 @@
 // A2Z HORIZON — حالة التطبيق (الجلسة + السلة + الإشعارات + التحديث)
 // متكامل مع الواجهة الخلفية Next.js REST API عبر ApiClient
 // ============================================================
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
@@ -11,6 +12,7 @@ import '../core/network/api_client.dart';
 import '../core/network/api_config.dart';
 import '../core/network/api_exception.dart';
 import '../core/network/endpoints.dart';
+import '../core/server_meta.dart';
 import '../data/db.dart';
 import '../data/engine.dart';
 import '../data/engine_orders.dart';
@@ -36,6 +38,11 @@ class AppState extends ChangeNotifier {
 
   /// هل الخادم متاح؟ (يُحدَّث من نتائج الاتصال؛ تعرضه الواجهة كشريط «وضع محلي»)
   bool serverOnline = true;
+
+  /// v16.3: آخر رسالة فشل جلب من الخادم (عربية واضحة من ServerErrors) —
+  /// دوال الجلب لا ترمي استثناءات تكسر الواجهة؛ الفشل يعيد بنية فارغة
+  /// ويسجل سببه هنا لتعرضه الشاشات التي تريد ذلك بجانب الحالة الفارغة
+  String? lastServerNotice;
 
   /// إصلاح P0 (توجيه التاجر): أدوار العمل القادمة من الخادم عبر /auth/me
   /// (OWNER/CASHIER/SUPERVISOR/DRIVER) — الخادم لا يعين دور MERCHANT للمستخدم
@@ -254,6 +261,11 @@ class AppState extends ChangeNotifier {
   /// استعادة الجلسة بالـ Token أو بالمعرف المحلي
   Future<void> bootstrap() async {
     demoAccounts = await Seed.run(Db.instance);
+
+    // v16.3: كشف إصدار الخادم وميزاته مرة واحدة لكل جلسة (GET /api/meta بحد مهلة
+    // 4 ثوان — غير معيق؛ 404/فشل يعني خادماً قديماً والنتيجة مخزنة عبر getServerMeta)
+    unawaited(probe(resolve: (p) => p));
+
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString(ApiConfig.tokenKey);
 
@@ -404,7 +416,7 @@ class AppState extends ChangeNotifier {
           return OpResult(true, '${localRes.message} (الوضع المحلي — دون اتصال بالخادم)', data: localRes.data);
         }
       }
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
       try {
         final localRes = await eng.login(phone, password);
@@ -474,9 +486,9 @@ class AppState extends ChangeNotifier {
           return r;
         } catch (_) {}
       }
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'حدث خطأ أثناء التحقق: $e');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -525,7 +537,7 @@ class AppState extends ChangeNotifier {
           return r;
         } catch (_) {}
       }
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
       try {
         final r = await eng.register(
@@ -538,7 +550,7 @@ class AppState extends ChangeNotifier {
         );
         return r;
       } catch (_) {}
-      return OpResult(false, 'حدث خطأ أثناء التسجيل: $e');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -770,9 +782,22 @@ class AppState extends ChangeNotifier {
   /// جيوب الخادم الخام (id/currency/cashBalance/reservedBalance) — لعمليات الخادم التي تتطلب معرّف جيب الخادم
   /// مثل طلب الاسترداد عبر المنصة (حجز + موافقة بشرية)
   Future<List<Map<String, dynamic>>> fetchServerPockets() async {
-    final res = await ApiClient.instance.get(Endpoints.walletPockets);
-    final raw = (res['wallet']?['pockets'] as List?) ?? [];
-    return raw.map((e) => Map<String, dynamic>.from(e as Map)).where((p) => p['currency'] != null).toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.walletPockets);
+      const keys = ['pockets', 'items', 'list', 'data', 'results'];
+      // يتحمل {wallet:{pockets:[…]}} أو {pockets:[…]} أو قائمة مباشرة
+      var raw = ServerResponse.list(res['wallet'], keys: keys, fromJson: ServerResponse.mapItem);
+      if (raw.isEmpty) {
+        raw = ServerResponse.list(res, keys: keys, fromJson: ServerResponse.mapItem);
+      }
+      return raw
+          .where((p) => ServerResponse.str(p['currency'] ?? p['cur'] ?? p['code']).isNotEmpty)
+          .toList();
+    } catch (err) {
+      // فشل الجلب (انقطاع/خادم قديم/شكل غريب) → قائمة فارغة بلا استثناء يكسر الورقة
+      _recordFetchFailure('fetchServerPockets', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// مزامنة صريحة (بطلب من المستخدم): انسخ أرصدة الخادم إلى جيوب الجهاز
@@ -802,7 +827,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return OpResult(true, 'تم تحديث الأرصدة من الخادم');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (_) {
       return OpResult(false, 'تعذر تحديث الأرصدة');
     }
@@ -864,9 +889,9 @@ class AppState extends ChangeNotifier {
       }
       return OpResult(false, res['error']?.toString() ?? 'فشل تبديل العملة');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'حدث خطأ أثناء تبديل العملة: $e');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -901,9 +926,9 @@ class AppState extends ChangeNotifier {
       }
       return OpResult(false, res['error']?.toString() ?? 'فشل إتمام العملية');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'حدث خطأ في عملية الشراء: $e');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1117,42 +1142,122 @@ class AppState extends ChangeNotifier {
 
   bool get isAgent => me?.role == Roles.agent;
 
+  // ============================================================
+  // v16.3 — التحليل الدفاعي لاستجابات الخادم (انظر core/server_meta.dart)
+  // القاعدة: دوال الجلب لا ترمي استثناءات تكسر الواجهة — الفشل يعيد
+  // بنية فارغة ويُسجل بالرسالة العربية في lastServerNotice.
+  // ============================================================
+
+  /// رسالة عربية واضحة لأي فشل: 404 على نقاط v16.3 الجديدة = خادم قديم
+  static String _serverFailureMessage(Object err) {
+    if (err is ApiException && err.statusCode == 404) {
+      return ServerErrors.featureMissing;
+    }
+    return ServerErrors.message(err);
+  }
+
+  /// تسجيل فشل جلب في lastServerNotice + سجل التصحيح — بلا استثناء
+  void _recordFetchFailure(String fn, Object err) {
+    final msg = _serverFailureMessage(err);
+    debugPrint('[$fn] فشل جلب البيانات من الخادم: $msg');
+    lastServerNotice = msg;
+  }
+
+  /// خريطة دفاعية لميزة غير متوفرة على خادم قديم (404 لنقاط v16.3 الجديدة)
+  static Map<String, dynamic> _featureUnavailableMap() => <String, dynamic>{
+        'ok': false,
+        'available': false,
+        'featureMissing': true,
+        'message': ServerErrors.featureMissing,
+        'error': ServerErrors.featureMissing,
+      };
+
+  /// خريطة دفاعية لفشل عام (انقطاع شبكة / 500 / شكل غير متوقع)
+  static Map<String, dynamic> _failedFetchMap(Object err) {
+    final msg = _serverFailureMessage(err);
+    return <String, dynamic>{
+      'ok': false,
+      'featureMissing': false,
+      'message': msg,
+      'error': msg,
+    };
+  }
+
   /// قائمة الوكلاء النشطين (للمستخدم: اختيار وكيل للتغذية/الاسترداد)
+  /// v16.3: تحليل دفاعي — يتحمل {agents:[…]} أو {items/data/results:[…]} أو قائمة مباشرة؛
+  /// الفشل (خادم قديم 404 / انقطاع) يعيد قائمة فارغة مع الرسالة في lastServerNotice
   Future<List<Map<String, dynamic>>> fetchAgents() async {
-    final res = await ApiClient.instance.get(Endpoints.agentList);
-    return ((res['agents'] as List?) ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.agentList);
+      return ServerResponse.list(
+        res,
+        keys: const ['agents', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchAgents', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// محفظة الوكيل + جيوبها + عدّادات الطلبات المعلقة
+  /// v16.3: فشل الجلب يعيد خريطة دفاعية برسالة عربية بدل استثناء
   Future<Map<String, dynamic>> fetchAgentWallet() async {
-    final res = await ApiClient.instance.get(Endpoints.agentMyWallet);
-    return Map<String, dynamic>.from(res);
+    try {
+      final res = await ApiClient.instance.get(Endpoints.agentMyWallet);
+      return ServerResponse.map(res);
+    } catch (err) {
+      _recordFetchFailure('fetchAgentWallet', err);
+      return _failedFetchMap(err);
+    }
   }
 
   /// طلبات الوكيل (قائمة الاعتماد) — أو طلبات المستخدم (my=true)
+  /// v16.3: تحليل دفاعي للقائمة + فشل بلا استثناء
   Future<List<Map<String, dynamic>>> fetchAgentRequests({bool mine = false}) async {
-    final res = await ApiClient.instance.get(mine ? Endpoints.agentMyRequests : Endpoints.agentRequests);
-    return ((res['requests'] as List?) ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    try {
+      final res = await ApiClient.instance.get(mine ? Endpoints.agentMyRequests : Endpoints.agentRequests);
+      return ServerResponse.list(
+        res,
+        keys: const ['requests', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchAgentRequests', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// تسويات الوكيل
+  /// v16.3: تحليل دفاعي للقائمة + فشل بلا استثناء
   Future<List<Map<String, dynamic>>> fetchAgentSettlements() async {
-    final res = await ApiClient.instance.get(Endpoints.agentSettlements);
-    return ((res['settlements'] as List?) ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.agentSettlements);
+      return ServerResponse.list(
+        res,
+        keys: const ['settlements', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchAgentSettlements', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// سجل قيود محفظة الوكيل
+  /// v16.3: تحليل دفاعي للقائمة + فشل بلا استثناء
   Future<List<Map<String, dynamic>>> fetchAgentHistory() async {
-    final res = await ApiClient.instance.get(Endpoints.agentHistory);
-    return ((res['entries'] as List?) ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.agentHistory);
+      return ServerResponse.list(
+        res,
+        keys: const ['entries', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchAgentHistory', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// المستخدم: طلب تغذية عبر وكيل (سلّم الوكيل نقدياً/بنكياً/إلكترونياً)
@@ -1175,13 +1280,13 @@ class AppState extends ChangeNotifier {
         if (operationRef != null && operationRef.trim().isNotEmpty) 'operationRef': operationRef.trim(),
         if (senderName != null && senderName.trim().isNotEmpty) 'senderName': senderName.trim(),
       });
-      final nameOk = res['request']?['nameMatchOk'];
+      final nameOk = ServerResponse.map(res, key: 'request')['nameMatchOk'];
       final warn = (nameOk == false) ? ' — تنبيه: اسم المُحوِّل لا يطابق اسمك المسجل' : '';
       return OpResult(true, 'أُرسل طلب التغذية إلى الوكيل — بانتظار الموافقة$warn', data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر إرسال الطلب — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1209,9 +1314,9 @@ class AppState extends ChangeNotifier {
       });
       return OpResult(true, 'أُرسل طلب الاسترداد إلى الوكيل — بانتظار الموافقة', data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر إرسال الطلب — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1221,9 +1326,9 @@ class AppState extends ChangeNotifier {
       await ApiClient.instance.post(Endpoints.agentCancelRequest, data: {'requestId': requestId});
       return OpResult(true, 'أُلغي الطلب');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الإلغاء — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1234,14 +1339,14 @@ class AppState extends ChangeNotifier {
         'requestId': requestId,
         if (note != null && note.isNotEmpty) 'note': note,
       });
-      final entry = (res['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber']);
       bump();
       return OpResult(true, 'نُفذت العملية — قيد $entry', data: res);
     } on ApiException catch (e) {
       bump();
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الاعتماد — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1256,9 +1361,9 @@ class AppState extends ChangeNotifier {
       return OpResult(true, 'رُفض الطلب وأُبلغ المستخدم');
     } on ApiException catch (e) {
       bump();
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الرفض — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1276,14 +1381,14 @@ class AppState extends ChangeNotifier {
         'amount': amount,
         if (note != null && note.isNotEmpty) 'note': note,
       });
-      final entry = (res['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber']);
       bump();
       return OpResult(true, 'تمت التغذية — قيد $entry', data: res);
     } on ApiException catch (e) {
       bump();
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1301,14 +1406,14 @@ class AppState extends ChangeNotifier {
         'amount': amount,
         if (note != null && note.isNotEmpty) 'note': note,
       });
-      final entry = (res['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber']);
       bump();
       return OpResult(true, 'تم صرف الاسترداد — قيد $entry', data: res);
     } on ApiException catch (e) {
       bump();
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1333,9 +1438,9 @@ class AppState extends ChangeNotifier {
             : 'أُرسل طلب صرف السيولة إلى الإدارة',
       );
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر إرسال طلب التسوية — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1344,19 +1449,28 @@ class AppState extends ChangeNotifier {
   // ============================================================
 
   /// معاينة الرسوم والمتاح قبل الطلب (بلا كتابة): GET /agent/quote
+  /// v16.3: نقطة جديدة — على خادم قديم (404) نعيد خريطة دفاعية برسالة واضحة
+  /// «هذه الميزة تتطلب تحديث خادم المنصة إلى إصدار 16.3+» بدل استثناء يكسر الورقة
   Future<Map<String, dynamic>> fetchAgentQuote({
     required String agentWalletId,
     required String currency,
     required String amount,
     required bool isFund,
   }) async {
-    final res = await ApiClient.instance.get(Endpoints.agentQuote, queryParameters: {
-      'agentWalletId': agentWalletId,
-      'currency': currency,
-      'amount': amount,
-      'type': isFund ? 'fund' : 'refund',
-    });
-    return Map<String, dynamic>.from((res['quote'] as Map?) ?? res);
+    try {
+      final res = await ApiClient.instance.get(Endpoints.agentQuote, queryParameters: {
+        'agentWalletId': agentWalletId,
+        'currency': currency,
+        'amount': amount,
+        'type': isFund ? 'fund' : 'refund',
+      });
+      // يتحمل شكلين: {quote:{…}} أو حقول الرسوم في الجسم مباشرة
+      return ServerResponse.map(res, key: 'quote');
+    } catch (err) {
+      _recordFetchFailure('fetchAgentQuote', err);
+      if (err is ApiException && err.statusCode == 404) return _featureUnavailableMap();
+      return _failedFetchMap(err);
+    }
   }
 
   /// رسالة في سجل الدردشة المحفوظ لطلب (العميل ↔ الوكيل)
@@ -1366,16 +1480,25 @@ class AppState extends ChangeNotifier {
       bump();
       return OpResult(true, 'أُرسلت الرسالة — سجل الدردشة محفوظ');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر إرسال الرسالة — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
   /// (الوكيل) حدودي وعمولاتي وحساباتي وأرصدتي
+  /// v16.3: نقطة جديدة — على خادم قديم (404) نعيد خريطة دفاعية برسالة واضحة
+  /// بدل استثناء (الواجهة تعرض بطاقة حدود فارغة بلا انهيار)
   Future<Map<String, dynamic>> fetchAgentMyLimits() async {
-    final res = await ApiClient.instance.get(Endpoints.agentMyLimits);
-    return Map<String, dynamic>.from(res);
+    try {
+      final res = await ApiClient.instance.get(Endpoints.agentMyLimits);
+      // ملاحظة: AgentLimitsView.parse يقرأ limits/balances/النسب من الجسم الكامل — لا ننزع مفتاحاً
+      return ServerResponse.map(res);
+    } catch (err) {
+      _recordFetchFailure('fetchAgentMyLimits', err);
+      if (err is ApiException && err.statusCode == 404) return _featureUnavailableMap();
+      return _failedFetchMap(err);
+    }
   }
 
   /// (الوكيل) حفظ الحدود الذاتية لكل عملة + نسب العمولة (≤ 5%)
@@ -1389,16 +1512,26 @@ class AppState extends ChangeNotifier {
       bump();
       return OpResult(true, 'حُفظت حدودك وعمولاتك — تظهر للعملاء فوراً');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الحفظ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
   /// (الوكيل) حساباتي البنكية والإلكترونية المعروضة للعملاء
+  /// v16.3: نقطة جديدة — 404 يعيد قائمة فارغة مع الرسالة في lastServerNotice بدل استثناء
   Future<List<Map<String, dynamic>>> fetchAgentMyAccounts() async {
-    final res = await ApiClient.instance.get(Endpoints.agentMyAccounts);
-    return ((res['accounts'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.agentMyAccounts);
+      return ServerResponse.list(
+        res,
+        keys: const ['accounts', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchAgentMyAccounts', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// (الوكيل) إضافة/تحديث/تعطيل حساب — اسم صاحب الحساب يجب أن يطابق الاسم المسجل
@@ -1409,9 +1542,9 @@ class AppState extends ChangeNotifier {
       final deactivating = account['active'] == false;
       return OpResult(true, deactivating ? 'عُطّل الحساب' : 'حُفظ الحساب — يظهر للعملاء في صفحة التغذية');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الحفظ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1420,9 +1553,20 @@ class AppState extends ChangeNotifier {
   // (الاسم الرباعي + رقم الهاتف + رقم العملية/السند → مطابقة لحظية → تحقق بشري آخر خطوة)
   // ============================================================
 
+  /// حسابات المنصة البنكية/الإلكترونية للتغذية عبر الإيداع
+  /// v16.3: نقطة جديدة — 404 يعيد قائمة فارغة مع الرسالة في lastServerNotice بدل استثناء
   Future<List<Map<String, dynamic>>> fetchPlatformAccounts() async {
-    final res = await ApiClient.instance.get(Endpoints.platformAccounts);
-    return ((res['accounts'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.platformAccounts);
+      return ServerResponse.list(
+        res,
+        keys: const ['accounts', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchPlatformAccounts', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   Future<OpResult> submitDepositClaim({
@@ -1443,17 +1587,29 @@ class AppState extends ChangeNotifier {
         if (note != null && note.isNotEmpty) 'note': note,
       });
       bump();
-      return OpResult(true, (res['message'] ?? 'استُلمت مطالبتك').toString(), data: res);
+      final okMsg = ServerResponse.str(res['message']);
+      return OpResult(true, okMsg.isEmpty ? 'استُلمت مطالبتك' : okMsg, data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر إرسال المطالبة — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
+  /// مطالبات الإيداع الخاصة بالمستخدم الحالي
+  /// v16.3: نقطة جديدة — 404 يعيد قائمة فارغة مع الرسالة في lastServerNotice بدل استثناء
   Future<List<Map<String, dynamic>>> fetchDepositClaims() async {
-    final res = await ApiClient.instance.get(Endpoints.depositClaims);
-    return ((res['claims'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.depositClaims);
+      return ServerResponse.list(
+        res,
+        keys: const ['claims', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchDepositClaims', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   Future<OpResult> cancelDepositClaim(String claimId) async {
@@ -1462,9 +1618,9 @@ class AppState extends ChangeNotifier {
       bump();
       return OpResult(true, 'أُلغت المطالبة');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الإلغاء — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1472,9 +1628,18 @@ class AppState extends ChangeNotifier {
   // REQ العميل 30/11 — استرداد الرصيد عبر المنصة (بنك/محفظة): حجز + موافقة بشرية
   // ============================================================
 
+  /// معاينة رسوم الاسترداد عبر المنصة
+  /// v16.3: نقطة جديدة — على خادم قديم (404) نعيد خريطة دفاعية برسالة واضحة بدل استثناء
   Future<Map<String, dynamic>> fetchRedeemQuote({required String currency, required String amount}) async {
-    final res = await ApiClient.instance.get(Endpoints.redeemQuote, queryParameters: {'currency': currency, 'amount': amount});
-    return Map<String, dynamic>.from(res);
+    try {
+      final res = await ApiClient.instance.get(Endpoints.redeemQuote, queryParameters: {'currency': currency, 'amount': amount});
+      // يتحمل شكلين: {quote:{…}} أو حقول المعاينة في الجسم مباشرة
+      return ServerResponse.map(res, key: 'quote');
+    } catch (err) {
+      _recordFetchFailure('fetchRedeemQuote', err);
+      if (err is ApiException && err.statusCode == 404) return _featureUnavailableMap();
+      return _failedFetchMap(err);
+    }
   }
 
   /// طلب استرداد: يُحجز المبلغ من الجيب فوراً ويبقى بانتظار اعتماد الإدارة (التحقق البشري آخر خطوة)
@@ -1498,24 +1663,44 @@ class AppState extends ChangeNotifier {
       bump();
       return OpResult(true, 'حُجز المبلغ وأُرسل طلب الاسترداد — يُحوَّل بعد اعتماد الإدارة');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر إرسال الطلب — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
+  /// طلبات الاسترداد الخاصة بالمستخدم الحالي
+  /// v16.3: نقطة جديدة — 404 يعيد قائمة فارغة مع الرسالة في lastServerNotice بدل استثناء
   Future<List<Map<String, dynamic>>> fetchRedeemRequests() async {
-    final res = await ApiClient.instance.get(Endpoints.redeemRequests);
-    return ((res['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.redeemRequests);
+      return ServerResponse.list(
+        res,
+        keys: const ['requests', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchRedeemRequests', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   // ============================================================
   // REQ العميل 30/11 — تسوية/دفع التاجر: معاينة رسوم + طلب بحجز وموافقة بشرية
   // ============================================================
 
+  /// معاينة رسوم تسوية/صرف التاجر
+  /// v16.3: نقطة جديدة — على خادم قديم (404) نعيد خريطة دفاعية برسالة واضحة بدل استثناء
   Future<Map<String, dynamic>> fetchPayoutQuote({required String walletId, required String currency, required String amount}) async {
-    final res = await ApiClient.instance.get(Endpoints.merchantPayoutQuote, queryParameters: {'walletId': walletId, 'currency': currency, 'amount': amount});
-    return Map<String, dynamic>.from(res);
+    try {
+      final res = await ApiClient.instance.get(Endpoints.merchantPayoutQuote, queryParameters: {'walletId': walletId, 'currency': currency, 'amount': amount});
+      // يتحمل شكلين: {quote:{…}} أو حقول المعاينة في الجسم مباشرة
+      return ServerResponse.map(res, key: 'quote');
+    } catch (err) {
+      _recordFetchFailure('fetchPayoutQuote', err);
+      if (err is ApiException && err.statusCode == 404) return _featureUnavailableMap();
+      return _failedFetchMap(err);
+    }
   }
 
   Future<OpResult> requestPayout({
@@ -1538,15 +1723,26 @@ class AppState extends ChangeNotifier {
       bump();
       return OpResult(true, 'حُجز المبلغ وأُرسل طلب التسوية — يُحوَّل بعد اعتماد الإدارة');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر إرسال الطلب — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
+  /// طلبات التسوية الخاصة بالتاجر الحالي
+  /// v16.3: نقطة جديدة — 404 يعيد قائمة فارغة مع الرسالة في lastServerNotice بدل استثناء
   Future<List<Map<String, dynamic>>> fetchPayoutRequests() async {
-    final res = await ApiClient.instance.get(Endpoints.merchantPayoutRequests);
-    return ((res['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.merchantPayoutRequests);
+      return ServerResponse.list(
+        res,
+        keys: const ['requests', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('fetchPayoutRequests', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   // ============================================================
@@ -1557,7 +1753,7 @@ class AppState extends ChangeNotifier {
     try {
       await ApiClient.instance.post(Endpoints.profileDisplayName, data: {'displayName': displayName.trim()});
     } on ApiException catch (e) {
-      if (!_isNetworkFailure(e)) return OpResult(false, e.message);
+      if (!_isNetworkFailure(e)) return OpResult(false, ServerErrors.message(e));
     } catch (_) {}
     if (me == null) return OpResult(false, 'سجّل الدخول أولاً');
     try {
@@ -1592,9 +1788,20 @@ class AppState extends ChangeNotifier {
   // REQ العميل 30/11 — إدارة: مطالبات الإيداع + طلبات الصرف + الرسوم المعلقة (2107)
   // ============================================================
 
+  /// مطالبات الإيداع (الإدارة)
+  /// v16.3: نقطة جديدة — 404 يعيد قائمة فارغة مع الرسالة في lastServerNotice بدل استثناء يكسر FutureBuilder
   Future<List<Map<String, dynamic>>> adminFetchDepositClaims({String status = 'ALL'}) async {
-    final res = await ApiClient.instance.get(Endpoints.adminDepositClaims, queryParameters: {'status': status});
-    return ((res['claims'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminDepositClaims, queryParameters: {'status': status});
+      return ServerResponse.list(
+        res,
+        keys: const ['claims', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('adminFetchDepositClaims', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// اعتماد مطالبة إيداع = إصدار الرصيد (قيد حقيقي) — آخر خطوة بشرية قبل أن يصرف السيرفر أي رصيد
@@ -1605,22 +1812,33 @@ class AppState extends ChangeNotifier {
         'approve': approve,
         if (note != null && note.isNotEmpty) 'note': note,
       });
-      final entry = (res['entryNumber'] ?? res['entry']?['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber'] ?? ServerResponse.map(res, key: 'entry')['entryNumber']);
       bump();
       return OpResult(true, approve ? ('اعتمدت المطالبة — قُيد الرصيد${entry.isEmpty ? '' : ' (قيد $entry)'}') : 'رُفضت المطالبة', data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
+  /// طلبات الصرف (الإدارة)
+  /// v16.3: نقطة جديدة — 404 يعيد قائمة فارغة مع الرسالة في lastServerNotice بدل استثناء يكسر FutureBuilder
   Future<List<Map<String, dynamic>>> adminFetchPayoutRequests({String kind = '', String status = 'ALL'}) async {
-    final res = await ApiClient.instance.get(Endpoints.adminPayoutRequests, queryParameters: {
-      if (kind.isNotEmpty) 'kind': kind,
-      'status': status,
-    });
-    return ((res['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminPayoutRequests, queryParameters: {
+        if (kind.isNotEmpty) 'kind': kind,
+        'status': status,
+      });
+      return ServerResponse.list(
+        res,
+        keys: const ['requests', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('adminFetchPayoutRequests', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   Future<OpResult> adminReviewPayoutRequest(String id, {required bool approve, String? note}) async {
@@ -1630,20 +1848,26 @@ class AppState extends ChangeNotifier {
         'approve': approve,
         if (note != null && note.isNotEmpty) 'note': note,
       });
-      final entry = (res['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber']);
       bump();
       return OpResult(true, approve ? ('نُفذ الصرف${entry.isEmpty ? '' : ' — قيد $entry'}') : 'رُفض الطلب وأُعيد الرصيد المحجوز', data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
   /// الرسوم المعلقة في 2107 لكل عملة — لا تُحوَّل للخزينة إلا بعد المطابقة والفحص
   Future<Map<String, dynamic>> adminFetchFeesHold() async {
-    final res = await ApiClient.instance.get(Endpoints.adminFeesHold);
-    return Map<String, dynamic>.from(res);
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminFeesHold);
+      return ServerResponse.map(res);
+    } catch (err) {
+      _recordFetchFailure('adminFetchFeesHold', err);
+      if (err is ApiException && err.statusCode == 404) return _featureUnavailableMap();
+      return _failedFetchMap(err);
+    }
   }
 
   Future<OpResult> adminReleaseFees({required String currency, required String amount, String? note}) async {
@@ -1653,13 +1877,13 @@ class AppState extends ChangeNotifier {
         'amount': amount,
         if (note != null && note.isNotEmpty) 'note': note,
       });
-      final entry = (res['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber']);
       bump();
       return OpResult(true, 'حُوّلت الرسوم إلى الخزينة (من حساب الأمانة إلى الحساب التشغيلي)${entry.isEmpty ? '' : ' — قيد $entry'}', data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التحويل — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1668,11 +1892,19 @@ class AppState extends ChangeNotifier {
   // ============================================================
 
   /// قائمة الوكلاء مع الجلبيات
+  /// v16.3: تحليل دفاعي للقائمة + فشل بلا استثناء يكسر FutureBuilder
   Future<List<Map<String, dynamic>>> adminFetchAgents() async {
-    final res = await ApiClient.instance.get(Endpoints.adminAgentList);
-    return ((res['agents'] as List?) ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminAgentList);
+      return ServerResponse.list(
+        res,
+        keys: const ['agents', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('adminFetchAgents', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// إنشاء وكيل (حساب جديد أو ترقية قائم)
@@ -1693,9 +1925,9 @@ class AppState extends ChangeNotifier {
       });
       return OpResult(true, 'أُنشئ حساب الوكيل ومحفظته بثلاثة جيوب', data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر إنشاء الوكيل — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1705,9 +1937,9 @@ class AppState extends ChangeNotifier {
       await ApiClient.instance.post(Endpoints.adminAgentToggle, data: {'userId': userId, 'agentActive': active});
       return OpResult(true, active ? 'فُعّل الوكيل' : 'أُوقف الوكيل');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التحديث — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1725,12 +1957,12 @@ class AppState extends ChangeNotifier {
         'amount': amount,
         if (note != null && note.isNotEmpty) 'note': note,
       });
-      final entry = (res['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber']);
       return OpResult(true, 'رُفعت الجليبة — قيد $entry', data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التمويل — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1742,26 +1974,30 @@ class AppState extends ChangeNotifier {
         'approve': approve,
         if (note != null && note.isNotEmpty) 'note': note,
       });
-      final entry = (res['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber']);
       return OpResult(true, approve ? (entry.isEmpty ? 'رُفض الطلب' : 'نُفذت التسوية — قيد $entry') : 'رُفض الطلب');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التنفيذ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
   /// طلبات الوكلاء + التسويات (مراقبة الإدارة)
+  /// v16.3: تحليل دفاعي + فشل يعيد قائمتين فارغتين بدل استثناء
   Future<Map<String, List<Map<String, dynamic>>>> adminFetchAgentRequests() async {
-    final res = await ApiClient.instance.get(Endpoints.adminAgentRequests);
-    return {
-      'requests': ((res['requests'] as List?) ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-      'settlements': ((res['settlements'] as List?) ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-    };
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminAgentRequests);
+      const keys = ['requests', 'items', 'list', 'data', 'results'];
+      const keys2 = ['settlements', 'items', 'list', 'data', 'results'];
+      return {
+        'requests': ServerResponse.list(res, keys: keys, fromJson: ServerResponse.mapItem),
+        'settlements': ServerResponse.list(res, keys: keys2, fromJson: ServerResponse.mapItem),
+      };
+    } catch (err) {
+      _recordFetchFailure('adminFetchAgentRequests', err);
+      return {'requests': const <Map<String, dynamic>>[], 'settlements': const <Map<String, dynamic>>[]};
+    }
   }
 
   // ============================================================
@@ -1769,9 +2005,15 @@ class AppState extends ChangeNotifier {
   // ============================================================
 
   /// قائمة الوكلاء الكاملة: جلبيات + أمانة الوكلاء + ضوابط كل وكيل
+  /// v16.3: فشل الجلب يعيد خريطة دفاعية برسالة عربية بدل استثناء
   Future<Map<String, dynamic>> adminFetchAgentsFull() async {
-    final res = await ApiClient.instance.get(Endpoints.adminAgentList);
-    return Map<String, dynamic>.from(res);
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminAgentList);
+      return ServerResponse.map(res);
+    } catch (err) {
+      _recordFetchFailure('adminFetchAgentsFull', err);
+      return _failedFetchMap(err);
+    }
   }
 
   /// خصم إداري من جليبة وكيل — السبب إلزامي (عملة مرآة للتمويل)
@@ -1788,21 +2030,24 @@ class AppState extends ChangeNotifier {
         'amount': amount,
         'note': note,
       });
-      final entry = (res['entryNumber'] ?? '').toString();
+      final entry = ServerResponse.str(res['entryNumber']);
       return OpResult(true, 'خُصمت الجليبة — قيد $entry', data: res);
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الخصم — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
   /// قراءة ضوابط وكيل (سقوف وصلاحيات) — null إن لم تُسجل بعد
+  /// v16.3: تحليل متسامح — أي شكل غريب يعامل ك«بلا ضوابط» لا استثناء
   Future<Map<String, dynamic>?> adminFetchAgentControls(String userId) async {
     try {
       final res = await ApiClient.instance.get(Endpoints.adminAgentControls, queryParameters: {'userId': userId});
-      final c = res['controls'];
-      return c == null ? null : Map<String, dynamic>.from(c as Map);
+      final m = ServerResponse.map(res, key: 'controls');
+      // إن لم يوجد مفتاح controls يعيد map الجسم كله — نميّز الحالة الأصلية (بلا ضوابط)
+      if (res['controls'] == null) return null;
+      return m;
     } catch (_) {
       return null;
     }
@@ -1830,16 +2075,22 @@ class AppState extends ChangeNotifier {
       });
       return OpResult(true, 'حُفظت الضوابط — الفرض فعّال فوراً في محرك الخادم');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الحفظ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
   /// سجل الوكيل الكامل: قيود + تسويات + أرصدة الجيوب
+  /// v16.3: فشل الجلب يعيد خريطة دفاعية برسالة عربية بدل استثناء
   Future<Map<String, dynamic>> adminFetchAgentHistory(String walletId) async {
-    final res = await ApiClient.instance.get(Endpoints.adminAgentHistory, queryParameters: {'walletId': walletId});
-    return Map<String, dynamic>.from(res);
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminAgentHistory, queryParameters: {'walletId': walletId});
+      return ServerResponse.map(res);
+    } catch (err) {
+      _recordFetchFailure('adminFetchAgentHistory', err);
+      return _failedFetchMap(err);
+    }
   }
 
   // ============================================================
@@ -1847,11 +2098,19 @@ class AppState extends ChangeNotifier {
   // ============================================================
 
   /// قراءة إعدادات النظام من الخادم (قاعدة الحقيقة الوحيدة)
+  /// v16.3: تحليل دفاعي للقائمة + فشل بلا استثناء
   Future<List<Map<String, dynamic>>> adminFetchServerSettings() async {
-    final res = await ApiClient.instance.get(Endpoints.adminSettings);
-    return ((res['settings'] as List?) ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminSettings);
+      return ServerResponse.list(
+        res,
+        keys: const ['settings', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('adminFetchServerSettings', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// حفظ إعداد على الخادم — يُسجل في التدقيق ويُطبق فوراً على كل الأجهزة
@@ -1860,18 +2119,26 @@ class AppState extends ChangeNotifier {
       await ApiClient.instance.post(Endpoints.adminSettingsSet, data: {'key': key, 'value': value});
       return OpResult(true, 'حُفظ الإعداد على الخادم وسُجل في التدقيق');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر الحفظ — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
   /// قواعد الحدود التشغيلية من الخادم
+  /// v16.3: تحليل دفاعي للقائمة + فشل بلا استثناء
   Future<List<Map<String, dynamic>>> adminFetchServerLimits() async {
-    final res = await ApiClient.instance.get(Endpoints.adminLimits);
-    return ((res['rules'] as List?) ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminLimits);
+      return ServerResponse.list(
+        res,
+        keys: const ['rules', 'items', 'list', 'data', 'results'],
+        fromJson: ServerResponse.mapItem,
+      );
+    } catch (err) {
+      _recordFetchFailure('adminFetchServerLimits', err);
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// تحديث قاعدة حد تشغيلي على الخادم
@@ -1890,9 +2157,9 @@ class AppState extends ChangeNotifier {
       });
       return OpResult(true, 'حُدّثت قاعدة الحد على الخادم وسُجلت في التدقيق');
     } on ApiException catch (e) {
-      return OpResult(false, e.message);
+      return OpResult(false, ServerErrors.message(e));
     } catch (e) {
-      return OpResult(false, 'تعذر التحديث — تحقق من الاتصال');
+      return OpResult(false, ServerErrors.message(e));
     }
   }
 
@@ -1918,7 +2185,7 @@ class AppState extends ChangeNotifier {
       await ApiClient.instance.post(Endpoints.changePassword, data: {'currentPassword': currentPassword, 'newPassword': newPassword});
       serverDone = true;
     } on ApiException catch (e) {
-      if (!_isNetworkFailure(e)) return OpResult(false, e.message);
+      if (!_isNetworkFailure(e)) return OpResult(false, ServerErrors.message(e));
     } catch (_) {}
     // المحرك المحلي أيضاً حتى يعمل الدخول الأوفلاين بالكلمة الجديدة
     if (me != null) {
@@ -1947,7 +2214,7 @@ class AppState extends ChangeNotifier {
       });
       serverDone = true;
     } on ApiException catch (e) {
-      if (!_isNetworkFailure(e)) return OpResult(false, e.message);
+      if (!_isNetworkFailure(e)) return OpResult(false, ServerErrors.message(e));
     } catch (_) {}
     if (me != null) {
       try {
@@ -1996,7 +2263,7 @@ class AppState extends ChangeNotifier {
       }
       return OpResult(true, approve ? 'تم توثيق الحساب' : 'تم رفض التوثيق');
     } on ApiException catch (e) {
-      if (!_mayFallbackLocal(e, userId)) return OpResult(false, e.message);
+      if (!_mayFallbackLocal(e, userId)) return OpResult(false, ServerErrors.message(e));
     } catch (_) {}
     final localId = int.tryParse(userId);
     if (localId != null) {
@@ -2051,7 +2318,7 @@ class AppState extends ChangeNotifier {
       }
       return OpResult(true, approve ? 'تم اعتماد الطلب وإنشاء المتجر' : 'تم رفض الطلب');
     } on ApiException catch (e) {
-      if (!_mayFallbackLocal(e, requestId)) return OpResult(false, e.message);
+      if (!_mayFallbackLocal(e, requestId)) return OpResult(false, ServerErrors.message(e));
     } catch (_) {}
     final localId = int.tryParse(requestId);
     if (localId != null) {
