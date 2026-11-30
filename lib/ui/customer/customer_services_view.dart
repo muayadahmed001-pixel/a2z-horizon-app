@@ -12,6 +12,7 @@ import '../common/join_flow_sheet.dart';
 import '../common/picker_sheet.dart';
 import '../common/widgets.dart';
 import '../notifications_screen.dart';
+import 'customer_account_view.dart';
 import 'customer_life_pages.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
@@ -68,31 +69,35 @@ class ServiceGridTile extends StatelessWidget {
                 child: Icon(icon, size: 22, color: tint),
               ),
               const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'A2Z',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
-                  color: cs.onSurface,
-                  height: 1.25,
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'A2Z',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: cs.onSurface,
+                    height: 1.25,
+                  ),
                 ),
               ),
               if (sub != null && sub!.isNotEmpty) ...[
                 const SizedBox(height: 3),
-                Text(
-                  sub!,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'A2Z',
-                    fontSize: 9.5,
-                    color: cs.onSurfaceVariant,
-                    height: 1.3,
+                Flexible(
+                  child: Text(
+                    sub!,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'A2Z',
+                      fontSize: 9.5,
+                      color: cs.onSurfaceVariant,
+                      height: 1.3,
+                    ),
                   ),
                 ),
               ],
@@ -275,8 +280,8 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           icon: Icons.account_balance_wallet_rounded,
           tint: const Color(0xFF059669),
           label: 'شحن الرصيد',
-          sub: 'إيداع نقدي',
-          onTap: () => showDepositSheet(context),
+          sub: 'وكيل / محفظة / بنك',
+          onTap: () => showFundingHubSheet(context),
         ),
       if (_match('واي فاي كروت إنترنت فواتير', ''))
         ServiceGridTile(
@@ -348,7 +353,32 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           tint: const Color(0xFF047857),
           label: 'توثيق الهوية',
           sub: 'رفع الحدود',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage())),
+          onTap: () {
+            final appNow = context.read<AppState>();
+            final meNow = appNow.me;
+            if (meNow == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('سجّل الدخول أولاً', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
+                  backgroundColor: const Color(0xFF0A1F44),
+                  behavior: SnackBarBehavior.floating,
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+              return;
+            }
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CustomerKycScreen(
+                  me: meNow,
+                  onKycSubmitted: () async {
+                    await appNow.refresh();
+                  },
+                ),
+              ),
+            );
+          },
         ),
       if (_match('انضم نشاط تجار منشأة سجل', ''))
         ServiceGridTile(
@@ -357,6 +387,23 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           label: 'انضم بنشاطك',
           sub: 'سجّل منشأتك',
           onTap: () => JoinFlowSheet.show(context),
+        ),
+      // بعد حذف الدرج الجانبي: سداد الفواتير العام وموافقاتي هنا لضمان الوصول
+      if (_match('سداد فواتير كهرباء ماء اتصالات', ''))
+        ServiceGridTile(
+          icon: Icons.receipt_long_rounded,
+          tint: const Color(0xFF0E7490),
+          label: 'سداد الفواتير',
+          sub: 'كهرباء وماء واتصالات',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage())),
+        ),
+      if (_match('موافقاتي إذن موافقة صلاحيات', ''))
+        ServiceGridTile(
+          icon: Icons.fact_check_rounded,
+          tint: const Color(0xFF7C3AED),
+          label: 'موافقاتي',
+          sub: 'الأذونات المعلّقة',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConsentsPage())),
         ),
       if (_match('إشعارات تنبيهات', ''))
         ServiceGridTile(
@@ -380,7 +427,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 0.98,
+            childAspectRatio: 0.92,
             children: tiles,
           ),
         ],
@@ -399,7 +446,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
         elevation: 0,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

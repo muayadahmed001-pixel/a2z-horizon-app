@@ -455,7 +455,9 @@ class _TaskCard extends StatelessWidget {
                       confirmLabel: 'أقبل المهمة',
                     );
                     if (!ok || !context.mounted) return;
-                    final r = await app.orders.driverAccept(riderId: app.me!.id, orderId: o.id);
+                    // طلبات الخادم تُقبَل عبر الخادم (تعيين ذاتي على قاعدة بيانات حقيقية) وإلا المحرك المحلي
+                    final sr = await app.serverOrderAction(o.id, 'driver-accept');
+                    final r = sr ?? await app.orders.driverAccept(riderId: app.me!.id, orderId: o.id);
                     if (!context.mounted) return;
                     toast(context, r.message, error: !r.ok);
                     if (r.ok) app.bump();
@@ -650,11 +652,14 @@ class _TaskCard extends StatelessWidget {
                     toast(ctx, 'أدخل الرمز المكون من 4 أرقام', error: true);
                     return;
                   }
-                  final res = await app.orders.deliver(
-                    riderId: app.me!.id,
-                    orderId: o.id,
-                    pin: pinCtrl.text.trim(),
-                  );
+                  // طلبات الخادم تُسلَّم عبر الخادم (قيد 2105 الحقيقي هناك) وإلا المحرك المحلي
+                  final sr = await app.serverOrderAction(o.id, 'deliver');
+                  final res = sr ??
+                      await app.orders.deliver(
+                        riderId: app.me!.id,
+                        orderId: o.id,
+                        pin: pinCtrl.text.trim(),
+                      );
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx);
                   toast(context, res.message, error: !res.ok);

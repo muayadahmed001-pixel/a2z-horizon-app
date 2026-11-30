@@ -262,6 +262,13 @@ class AppState extends ChangeNotifier {
   Future<void> bootstrap() async {
     demoAccounts = await Seed.run(Db.instance);
 
+    // P0 مطابقة الأمانة: يجعل رصيد بنوك الأمانة مطابقاً تماماً للمستحقات لكل
+    // عملة ويكتب أي فرق تاريخي قيداً تعويضياً على رأس المال — بعد ذلك تحافظ
+    // Ledger.entry على التطابق تلقائياً مع كل حركة على 1101
+    try {
+      await repo.repairEscrowBanks();
+    } catch (_) {}
+
     // v16.3: كشف إصدار الخادم وميزاته مرة واحدة لكل جلسة (GET /api/meta بحد مهلة
     // 4 ثوان — غير معيق؛ 404/فشل يعني خادماً قديماً والنتيجة مخزنة عبر getServerMeta)
     unawaited(probe(resolve: (p) => p));
@@ -633,6 +640,150 @@ class AppState extends ChangeNotifier {
         'canWalletWithdraw': 0,
         'canSettlement': 0,
       });
+    }
+  }
+
+  // ============================================================
+  // مزامنة طلبات الخادم إلى محرك الجهاز (P0)
+  // بوابة التاجر/الكابتن/نقطة البيع تقرأ من SQLite المحلية؛ الطلبات التي
+  // يُنشئها الخادم (بوابة الويب أو جهاز آخر) كانت تصل إشعاراتها فقط. الآن
+  // تُسحب الطلبات نفسها وتُكتب محلياً بنفس اتفاقية جسر المتاجر/الهويات
+  // (cuid الخادم → hashCode محلي) مع خريطة remote_orders لتنفيذ الإجراءات
+  // (تأكيد/إلغاء/تسليم) على الخادم نفسه عند توفر الاتصال.
+  // ============================================================
+  Future<void> _syncServerOrdersFromApi() async {
+    if (me == null) return;
+    if (!serverOnline) return;
+    int changed = 0;
+    try {
+      // 1) طلبات متاجر التاجر (مالك/مشرف) — عبر معرفات المتاجر البعيدة الحية
+      final hasMerchantAccess =
+          apiMerchantRoles.any((r) => r['role'] == 'OWNER' || r['role'] == 'SUPERVISOR');
+      if (hasMerchantAccess) {
+        try {
+          final res = await ApiClient.instance.get(Endpoints.merchantMyStores);
+          if (res['ok'] == true && res['stores'] is List) {
+            for (final s in (res['stores'] as List)) {
+              if (s is! Map) continue;
+              final remoteStoreId = s['id']?.toString() ?? '';
+              if (remoteStoreId.isEmpty) continue;
+              final localStoreId = int.tryParse(remoteStoreId) ?? remoteStoreId.hashCode.abs();
+              final or = await ApiClient.instance.get('${Endpoints.storeOrders}?storeId=$remoteStoreId');
+              final list = or['orders'];
+              if (or['ok'] == true && list is List) {
+                for (final o in list) {
+                  if (o is! Map) continue;
+                  final remoteOrderId = (o['id'] ?? '').toString();
+                  if (remoteOrderId.isEmpty) continue;
+                  await repo.upsertServerOrder(
+                    remoteId: remoteOrderId,
+                    localStoreId: localStoreId,
+                    merchantUserId: me!.id,
+                    o: Map<String, dynamic>.from(o),
+                  );
+                  changed++;
+                }
+              }
+            }
+          }
+        } catch (e) {
+          debugPrint('merchant orders sync error: $e');
+        }
+      }
+
+      // 2) طابور الكابتن: مهامي + المتاحة على فروع المسجَّل بها
+      final hasDriverAccess = apiMerchantRoles.any((r) => r['role'] == 'DRIVER');
+      if (hasDriverAccess) {
+        try {
+          final q = await ApiClient.instance.get(Endpoints.driverQueue);
+          if (q['ok'] == true) {
+            for (final o in ((q['myOrders'] as List?) ?? const [])) {
+              if (o is! Map) continue;
+              final rid = (o['id'] ?? '').toString();
+              if (rid.isEmpty) continue;
+              final localStoreId = int.tryParse('${o['storeId'] ?? ''}') ?? (o['storeId']?.toString() ?? '').hashCode.abs();
+              await repo.upsertServerOrder(
+                remoteId: rid,
+                localStoreId: localStoreId,
+                merchantUserId: 0,
+                riderId: me!.id,
+                o: Map<String, dynamic>.from(o),
+              );
+              changed++;
+            }
+            for (final o in ((q['available'] as List?) ?? const [])) {
+              if (o is! Map) continue;
+              final rid = (o['id'] ?? '').toString();
+              if (rid.isEmpty) continue;
+              final localStoreId = int.tryParse('${o['storeId'] ?? ''}') ?? (o['storeId']?.toString() ?? '').hashCode.abs();
+              await repo.upsertServerOrder(
+                remoteId: rid,
+                localStoreId: localStoreId,
+                merchantUserId: 0,
+                o: Map<String, dynamic>.from(o),
+              );
+              changed++;
+            }
+          }
+        } catch (e) {
+          debugPrint('driver queue sync error: $e');
+        }
+      }
+
+      if (changed > 0) notifyListeners();
+    } catch (e) {
+      debugPrint('_syncServerOrdersFromApi error: $e');
+    }
+  }
+
+  /// تنفيذ إجراء طلب (تأكيد/إلغاء/تسليم/قبول) على الخادم إن كان الطلب منسوخاً
+  /// منه — يرجع null إذا كان الطلب محلياً أصيلاً (ليس من الخادم) ليمرر الاستدعاء
+  /// للمحرك المحلي، أو عند تعذر الوصول للخادم
+  Future<OpResult?> serverOrderAction(int localOrderId, String action, {Map<String, dynamic> extra = const {}}) async {
+    if (me == null) return null;
+    String? remoteId;
+    try {
+      remoteId = await repo.remoteOrderId(localOrderId);
+    } catch (_) {
+      return null;
+    }
+    if (remoteId == null) return null;
+    final String endpoint;
+    switch (action) {
+      case 'confirm':
+        endpoint = Endpoints.confirmOrder;
+        break;
+      case 'cancel':
+        endpoint = Endpoints.cancelOrder;
+        break;
+      case 'deliver':
+        endpoint = Endpoints.deliverOrder;
+        break;
+      case 'driver-accept':
+        endpoint = Endpoints.driverAccept;
+        break;
+      default:
+        return null;
+    }
+    try {
+      final res = await ApiClient.instance.post(endpoint, {...extra, 'orderId': remoteId});
+      if (res['ok'] == true) {
+        final statusByAction = {'confirm': 'CONFIRMED', 'cancel': 'CANCELLED', 'deliver': 'DELIVERED', 'driver-accept': 'IN_DELIVERY'};
+        final st = statusByAction[action];
+        if (st != null) {
+          await repo.setServerOrderStatus(remoteId, st);
+          if (st == 'CONFIRMED') unawaited(_syncServerOrdersFromApi());
+        }
+        notifyListeners();
+        return OpResult(true, 'نُفّذ الإجراء على الخادم بنجاح ✅');
+      }
+      final msg = (res['message'] ?? res['error'] ?? 'تعذر تنفيذ الإجراء على الخادم').toString();
+      return OpResult(false, msg);
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      // انقطاع اتصال — نسقط للمحرك المحلي
+      return null;
     }
   }
 
@@ -1056,6 +1207,12 @@ class AppState extends ChangeNotifier {
       await fetchPockets();
       // إصلاح P0: جلب متاجر التاجر من الخادم قبل بناء البوابات والشاشات
       await _syncMerchantStoresFromApi();
+
+      // إصلاح P0 «إشعار بطلب وبوابة التاجر فارغة»: سحب طلبات الخادم إلى محرك
+      // الجهاز — الإشعارات كانت تتزامن من /notify/my لكن الطلبات نفسها لم
+      // تكن تُجلب من /orders/store-orders و /orders/driver-queue أبداً، فيرى
+      // التاجر/الكابتن إشعاراً بطلب ولا يجد الطلب في القائمة
+      unawaited(_syncServerOrdersFromApi());
 
       // v16.1 إصلاح جوهري: سحب إشعارات الخادم إلى التخزين المحلي قبل حساب غير المقروء —
       // إشعارات الخادم (اعتماد الانضمام/التسجيل، تمويل الوكيل، KYC…) لم تكن تصل للتطبيق إطلاقاً

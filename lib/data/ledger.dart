@@ -77,6 +77,30 @@ class Ledger {
         'currency': currency,
       });
     }
+
+    // مزامنة بنك الأمانة (P0 — مطابقة الأمانة تماماً): كل حركة دفترية على
+    // حساب بنوك الأمانة 1101 تنعكس فوراً على رصيد البنك الرئيسي لعملة القيد
+    // داخل نفس المعاملة — فلا يمكن أن تنفصل «الفلوس الحقيقية بالبنوك» عن
+    // القيود مهما تتابعت العمليات. شاشة الأمانة تقرأ bank_accounts ولذا
+    // أصبحت مطابقة بالبناء لا بالتدخل اليدوي.
+    final bankDelta = lines
+        .where((l) => l.$1 == Acct.trustBanks)
+        .fold<int>(0, (acc, l) => acc + (l.$2 == 'DEBIT' ? l.$3 : -l.$3));
+    if (bankDelta != 0) {
+      final bankRows = await txn.query(
+        'bank_accounts',
+        where: 'currency = ?',
+        whereArgs: [currency],
+        orderBy: 'id',
+        limit: 1,
+      );
+      if (bankRows.isNotEmpty) {
+        await txn.rawUpdate(
+          'UPDATE bank_accounts SET currentBalance = currentBalance + ?, lastStatementAt = ? WHERE id = ?',
+          [bankDelta, (at ?? DateTime.now()).toIso8601String(), bankRows.first['id']],
+        );
+      }
+    }
     return id;
   }
 

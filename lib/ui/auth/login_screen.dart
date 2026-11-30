@@ -8,11 +8,9 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
 import '../../data/seed.dart';
-import '../../core/pay_pin.dart';
 import '../../state/app_state.dart';
 import '../common/join_flow_sheet.dart';
 import '../common/widgets.dart';
@@ -92,50 +90,10 @@ class _LoginScreenState extends State<LoginScreen> {
       });
     } else if (!app.serverOnline) {
       toast(context, 'تم الدخول بالوضع المحلي (دون اتصال بالخادم)');
-    } else {
-      // REQ العميل 30/11: بعد الدخول اعرض ضبط رمز الدفع السري (مرة واحدة لكل رقم)
-      await _maybeOfferPayPin(phone);
     }
-  }
-
-  /// عرض «رمز الدفع السري» بعد أول دخول ناجح للرقم على هذا الجهاز — غير حاجب
-  Future<void> _maybeOfferPayPin(String phone) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final key = 'a2z.pay_pin_offered_for_$phone';
-      if (prefs.getBool(key) ?? false) return;
-      await prefs.setBool(key, true);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          title: const Row(children: [
-            Icon(Icons.pin_rounded, color: Color(0xFF1D4FB8)),
-            SizedBox(width: 8),
-            Text('رمز الدفع السري', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
-          ]),
-          content: const Text(
-            'عيّن رمزاً من 6 أرقام يُطلب عند دفع الفواتير والطلبات (نفس الرمز للكل). يمكنك تفعيله لاحقاً من الإعدادات ← الدفع والخصوصية.',
-            style: TextStyle(height: 1.6, fontSize: 13),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('لاحقاً', style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final nav = Navigator.of(ctx);
-                await PayPin.showSetPinSheet(context, intro: 'نفس الرمز يُطلب عند دفع الفواتير والطلبات');
-                nav.pop();
-              },
-              child: const Text('الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
-            ),
-          ],
-        ),
-      );
-    } catch (_) {}
+    // REQ العميل 30/11: دعوة ضبط رمز الدفع نُقلت إلى Shell (PayPin.maybeOfferSetup)
+    // — لأن شاشة الدخول تُدمَّر بواسطة AnimatedSwitcher فور نجاح الدخول
+    // فكان سياقها ميتاً وزر «الآن» لا يفعل شيئاً
   }
 
   Future<void> _doRegister() async {
@@ -211,8 +169,6 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _error = r.message);
     } else if (!app.serverOnline) {
       toast(context, 'تم الدخول بالوضع المحلي (دون اتصال بالخادم)');
-    } else {
-      await _maybeOfferPayPin(phone);
     }
   }
 

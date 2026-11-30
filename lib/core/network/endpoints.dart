@@ -55,6 +55,8 @@ class Endpoints {
   static const String deliverOrder = '/orders/deliver';
   static const String driverQueue = '/orders/driver-queue';
   static const String driverHistory = '/orders/driver-history';
+  static const String assignDriver = '/orders/assign-driver';
+  static const String driverAccept = '/orders/driver-accept';
 
   // ---------- بوابة التاجر (Merchant Portal) ----------
   // إصلاح P0: التاجر المعتمد عبر الخادم يجلب متاجر شجرته من الخادم

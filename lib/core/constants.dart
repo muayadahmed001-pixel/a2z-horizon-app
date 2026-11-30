@@ -41,6 +41,7 @@ class Acct {
   static const merchantEscrow = '2103'; // أمانة تجار
   static const providerEscrow = '2104'; // أمانة مزودين
   static const logisticsEscrow = '2105'; // أمانة لوجستيات
+  static const equity = '3001'; // رأس المال التأسيسي — تُحمَّل عليه تسويات المطابقة الافتتاحية
 
   static const names = {
     trustBanks: 'بنوك الأمانة',
@@ -51,6 +52,7 @@ class Acct {
     merchantEscrow: 'أمانة تجار',
     providerEscrow: 'أمانة مزودين',
     logisticsEscrow: 'أمانة لوجستيات',
+    equity: 'رأس المال التأسيسي',
   };
 
   static const liabilities = [clientCash, clientMetals, merchantEscrow, providerEscrow, logisticsEscrow];
@@ -96,8 +98,10 @@ class Ops {
   static const deliveryFee = 'DELIVERY_FEE';
   static const driverPayout = 'DRIVER_PAYOUT';
   static const redeemReward = 'REDEEM_REWARD';
+  static const openingAdjust = 'OPENING_ADJUST'; // تسوية مطابقة الأمانة الافتتاحية
 
   static const labels = {
+    openingAdjust: 'تسوية مطابقة الأمانة',
     deposit: 'إيداع',
     withdraw: 'سحب نقدي',
     transfer: 'تحويل',

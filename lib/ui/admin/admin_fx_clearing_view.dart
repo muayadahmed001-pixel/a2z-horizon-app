@@ -64,11 +64,11 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
           elevation: 0,
           backgroundColor: const Color(0xFF0D47A1),
           foregroundColor: Colors.white,
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.currency_exchange_rounded, color: Color(0xFFFFD700), size: 22),
-              SizedBox(width: 8),
-              Text(
+              Icon(Icons.currency_exchange_rounded, color: A2Z.primaryOf(context), size: 22),
+              const SizedBox(width: 8),
+              const Text(
                 'المقاصة والتسوية البنكية الآلية (ACH)',
                 style: TextStyle(
                   fontFamily: 'A2Z',
@@ -88,7 +88,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
           ],
           bottom: TabBar(
             controller: _tabController,
-            indicatorColor: const Color(0xFFFFD700),
+            indicatorColor: A2Z.primaryOf(context),
             indicatorWeight: 3.5,
             labelColor: Colors.white,
             unselectedLabelColor: const Color(0xFFBBDEFB),
@@ -422,7 +422,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
           floatingActionButton: FloatingActionButton.extended(
             backgroundColor: const Color(0xFF0D47A1),
             foregroundColor: Colors.white,
-            icon: const Icon(Icons.flash_on_rounded, color: Color(0xFFFFD700)),
+            icon: Icon(Icons.flash_on_rounded, color: A2Z.primaryOf(context)),
             label: const Text(
               'بدء دورة مقاصة ACH جديدة',
               style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
@@ -470,7 +470,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                           ),
-                          icon: const Icon(Icons.flash_on_rounded, color: Color(0xFFFFD700), size: 18),
+                          icon: Icon(Icons.flash_on_rounded, color: A2Z.primaryOf(context), size: 18),
                           label: const Text('إطلاق دورة تسوية الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
                           onPressed: () => _openBuildBatchDialog(context, app, me),
                         ),

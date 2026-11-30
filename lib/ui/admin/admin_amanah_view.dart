@@ -440,12 +440,35 @@ class AdminAmanahView extends StatelessWidget {
                       Text('أجور التوصيل: ${Money.fmt(c.delivery, cur: c.currency, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569))),
                     ],
                   ),
+                  // الأمانات المعلّقة (طلبات قيد التنفيذ/ضمانات سداد/أمولة محجوزة) —
+                  // تظهر فقط عند وجودها حتى يظل مجموع المستحقات مطابقاً للبندين الكبيرين
+                  if (c.pendingEscrow != 0) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text('أمانات معلّقة: ${Money.fmt(c.pendingEscrow, cur: c.currency, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                        if (c.agentFloat != 0)
+                          Flexible(
+                            child: Text('نقدية الوكلاء: ${Money.fmt(c.agentFloat, cur: c.currency, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                    ),
+                  ] else if (c.agentFloat != 0) ...[
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text('نقدية الوكلاء: ${Money.fmt(c.agentFloat, cur: c.currency, withSymbol: true)}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569))),
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'الفلوس الحقيقية بالبنوك: ${Money.fmt(c.realMoneyAtBanks, cur: c.currency, withSymbol: true)} (منها حصة المنصة: ${Money.fmt(c.ourOwnShare, cur: c.currency, withSymbol: true)})',
+              'الفلوس الحقيقية بالبنوك: ${Money.fmt(c.realMoneyAtBanks, cur: c.currency, withSymbol: true)}${c.agentFloat != 0 ? ' + نقدية الوكلاء: ${Money.fmt(c.agentFloat, cur: c.currency, withSymbol: true)}' : ''} (منها حصة المنصة: ${Money.fmt(c.ourOwnShare, cur: c.currency, withSymbol: true)})',
               style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
             ),
           ],

@@ -53,6 +53,18 @@ class Db {
     try { await db.execute("ALTER TABLE orders ADD COLUMN pickedUpAt TEXT"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN orderType TEXT NOT NULL DEFAULT 'DELIVERY'"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN tableNumber INTEGER"); } catch (_) {}
+    // P0 مزامنة طلبات الخادم: خريطة الطلب البعيد (cuid الخادم) → الطلب المحلي
+    // CREATE IF NOT EXISTS يعمل على القواعد الجديدة والقديمة على حد سواء
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS remote_orders (
+          remoteId TEXT PRIMARY KEY,
+          localOrderId INTEGER NOT NULL,
+          storeId TEXT NOT NULL,
+          status TEXT NOT NULL,
+          updatedAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
 
     // ضمان وجود المحافظ الثلاث (يمني YER، سعودي SAR، دولار USD) لجميع العملاء
     try {
@@ -446,6 +458,14 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('CREATE INDEX idx_notif_user ON notifications(userId)');
+    await db.execute('''
+      CREATE TABLE remote_orders (
+        remoteId TEXT PRIMARY KEY,
+        localOrderId INTEGER NOT NULL,
+        storeId TEXT NOT NULL,
+        status TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
+      )''');
     await db.execute('''
       CREATE TABLE deposit_intents (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

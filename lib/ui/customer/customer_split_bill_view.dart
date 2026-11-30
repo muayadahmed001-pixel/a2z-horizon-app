@@ -60,11 +60,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
           elevation: 0,
           backgroundColor: const Color(0xFF0D47A1),
           foregroundColor: Colors.white,
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.call_split_rounded, color: Color(0xFFFFD700), size: 22),
-              SizedBox(width: 8),
-              Text(
+              Icon(Icons.call_split_rounded, color: A2Z.primaryOf(context), size: 22),
+              const SizedBox(width: 8),
+              const Text(
                 'تقسيم الفواتير والدفع الجماعي',
                 style: TextStyle(
                   fontFamily: 'A2Z',
@@ -84,7 +84,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
           ],
           bottom: TabBar(
             controller: _tabController,
-            indicatorColor: const Color(0xFFFFD700),
+            indicatorColor: A2Z.primaryOf(context),
             indicatorWeight: 3.5,
             labelColor: Colors.white,
             unselectedLabelColor: const Color(0xFFBBDEFB),
@@ -106,7 +106,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
           backgroundColor: const Color(0xFF0D47A1),
           foregroundColor: Colors.white,
           elevation: 4,
-          icon: const Icon(Icons.add_rounded, color: Color(0xFFFFD700)),
+          icon: Icon(Icons.add_rounded, color: A2Z.primaryOf(context)),
           label: const Text(
             'تقسيم فاتورة جديدة',
             style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
@@ -299,7 +299,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    icon: const Icon(Icons.add_rounded, color: Color(0xFFFFD700)),
+                    icon: Icon(Icons.add_rounded, color: A2Z.primaryOf(context)),
                     label: const Text('إنشاء فاتورة الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
                     onPressed: () => _openCreateBillSheet(context, app, me),
                   ),

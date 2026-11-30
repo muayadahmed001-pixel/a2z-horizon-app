@@ -309,6 +309,12 @@ class OrderEngine {
           }
 
           await Ledger.movePocket(txn, pocket.id, -grandInPocketCur);
+          // إصلاح مطابقة الأمانة: أمولة التوصيل تُحجز في أمانة اللوجستيات 2105
+          // (وهي التي يُصرف منها أتعاب الكابتن عند التسليم) وليس في أمانة
+          // التجار 2103 — سابقاً حُجزت كلها في 2103 بينما التسليم يخصم 2105
+          // فترك أثراً شبحياً دائماً بمقدار الأجرة في كل طلب
+          final feeConverted = pocketCur != 'YER' ? (deliveryFee / exchangeRate).round() : deliveryFee;
+          final totalInPocketCur = grandInPocketCur - feeConverted;
           await Ledger.entry(txn,
               opType: Ops.purchase,
               note: 'تسوق من $storeName — طلب $code — ${customer.name}${pocketCur != 'YER' ? " (خصم $pocketCur بسعر صرف $exchangeRate)" : ""}${discount > 0 ? " (خصم كوبون: ${Money.fmt(discount, withSymbol: true)})" : ""}',
@@ -320,7 +326,8 @@ class OrderEngine {
               at: at,
               lines: [
                 (Acct.clientCash, 'DEBIT', grandInPocketCur),
-                (Acct.merchantEscrow, 'CREDIT', grandInPocketCur),
+                (Acct.merchantEscrow, 'CREDIT', totalInPocketCur),
+                if (feeConverted > 0) (Acct.logisticsEscrow, 'CREDIT', feeConverted),
               ]);
           // كاش باك فوري للتسوق الرقمي
           final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
@@ -630,7 +637,10 @@ class OrderEngine {
             at: at,
             lines: [
               (Acct.clientCash, 'DEBIT', amount),
-              (Acct.merchantEscrow, 'CREDIT', netMerchant),
+              // إصلاح مطابقة الأمانة: نصيب التاجر يُدفع مباشرة من أمانة العملاء
+              // 2101 — إقياده سابقاً في أمانة التجار 2103 دون تحرير أبداً كان
+              // يحصي مال التاجر مرتين (جيبه + الأمانة) فيفسد تطابق الأمانة
+              (Acct.clientCash, 'CREDIT', netMerchant),
               if (fee > 0) (Acct.treasury, 'CREDIT', fee),
             ]);
         final posCashbackBps = int.tryParse(s[SettingsKeys.posCashbackBps] ?? '') ?? 50;
@@ -1337,20 +1347,10 @@ class OrderEngine {
           'settledAt': now,
         });
 
-        await Ledger.entry(txn,
-          opType: Ops.cashDeposit,
-          note: 'توريد نقد توصيل ($orderCount طلبات) من الكابتن ${driver.name} لمتجر ${store['name']}',
-          currency: 'YER',
-          amount: amount,
-          actorId: driverId,
-          refType: 'DRIVER_SETTLEMENT',
-          refId: storeId,
-          at: at,
-          lines: [
-            (Acct.trustBanks, 'DEBIT', amount),
-            (Acct.clientCash, 'CREDIT', amount),
-          ],
-        );
+        // إصلاح مطابقة الأمانة: النقد حُقي سلفاً على بنوك الأمانة (1101) في قيد
+        // التسليم النقدي نفسه — إقيد توريد الكابتن مرة ثانية كان يضاعف النقد
+        // الورقي خارج كل التغطية ويفسد تطابق الأمانة. التوريد هنا تسجيل
+        // تعاقدي/إشعاري فقط بلا قيد مالي.
 
         await Ledger.notify(txn, merchantId, 'توريد نقد توصيل 💵',
             'استلمت المنصة توريد نقد بمبلغ ${Money.fmt(amount, withSymbol: true)} من الكابتن ${driver.name}',
@@ -1508,7 +1508,8 @@ class OrderEngine {
             at: at,
             lines: [
               (Acct.clientCash, 'DEBIT', walletAmount),
-              (Acct.merchantEscrow, 'CREDIT', netMerchant),
+              // إصلاح مطابقة الأمانة: نصيب التاجر مباشرة من 2101 (كان يتراكم في 2103 دون تحرير)
+              (Acct.clientCash, 'CREDIT', netMerchant),
               if (fee > 0) (Acct.treasury, 'CREDIT', fee),
             ],
           );

@@ -268,7 +268,10 @@ class _PosSellState extends State<_PosSell> {
 
           if (stores.isEmpty) return const EmptyState(icon: '🏪', title: 'لا متجر مرتبط بك', sub: 'اطلب من مالك المتجر إضافتك ككاشير');
           final store = stores.first;
-          final systemOrders = allOrders.where((o) => o.storeId == store.id).toList();
+          // إصلاح: طلبات كل فروع الكاشير تُعرض — كان يُقتصر على الفرع الأول
+          // فيضيع طلبات الفروع الأخرى المرتبطة بنفس الكاشير
+          final storeIds = stores.map((s) => s.id).toSet();
+          final systemOrders = allOrders.where((o) => storeIds.contains(o.storeId)).toList();
           final pendingCount = systemOrders.where((o) => o.status == OrderStatus.pending).length;
           final feeBps = 150; // عمولة 1.5%
 

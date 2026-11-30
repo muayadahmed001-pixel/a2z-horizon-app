@@ -11,9 +11,10 @@ import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../notifications_screen.dart';
+import 'customer_account_view.dart';
+import 'customer_life_pages.dart';
 import 'customer_security_view.dart';
 import 'customer_support_about_view.dart';
-import 'customer_wallet_pages.dart';
 import 'display_name_sheet.dart';
 
 class CustomerSettingsView extends StatelessWidget {
@@ -66,7 +67,7 @@ class CustomerSettingsView extends StatelessWidget {
         elevation: 0,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -191,13 +192,76 @@ class CustomerSettingsView extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_left_rounded, size: 20),
               ),
               ListTile(
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage())),
+                onTap: () {
+                  final appNow = context.read<AppState>();
+                  final meNow = appNow.me;
+                  if (meNow == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: const Text('سجّل الدخول أولاً', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
+                        backgroundColor: const Color(0xFF0A1F44),
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CustomerKycScreen(
+                        me: meNow,
+                        onKycSubmitted: () async {
+                          await appNow.refresh();
+                        },
+                      ),
+                    ),
+                  );
+                },
                 leading: Icon(Icons.verified_user_rounded,
                     color: me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context), size: 22),
                 title: const Text('توثيق الهوية',
                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
                 subtitle: Text(
                   me.isVerified ? 'حسابك موثق — الحدود الكاملة مفعّلة' : 'بطاقة/جواز/رخصة + سيلفي لرفع الحدود',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              ListTile(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CustomerProfileScreen(me: me, pocketCount: app.userPockets.length),
+                  ),
+                ),
+                leading: Icon(Icons.person_rounded, color: cs.primary, size: 22),
+                title: const Text('الملف الشخصي',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                  'اسمك وصورتك ومعلوماتك',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              ListTile(
+                onTap: () => showPayCurrencySheet(context, app),
+                leading: Icon(Icons.currency_exchange_rounded, color: cs.primary, size: 22),
+                title: const Text('عملة الدفع',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                  'من أي جيب يُدفع تلقائياً',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              ListTile(
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedAddressesPage())),
+                leading: Icon(Icons.location_on_rounded, color: cs.primary, size: 22),
+                title: const Text('عناويني',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                  'عناوين التوصيل المحفوظة',
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                 ),
                 trailing: const Icon(Icons.chevron_left_rounded, size: 20),

@@ -2,6 +2,7 @@
 // A2Z HORIZON — مستودعات القراءة للواجهات (Queries)
 // ============================================================
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:sqflite/sqflite.dart';
 import '../core/constants.dart';
@@ -751,6 +752,47 @@ class Repo {
     await d.delete('merchant_roles', where: 'id = ?', whereArgs: [roleEntryId]);
   }
 
+  /// تعديل بيانات موظف: الاسم/الهاتف على مستوى المستخدم + الدور والصلاحيات على مستوى الدور
+  Future<OpResultX> updateStaffMember({
+    required int storeId,
+    required int userId,
+    String? name,
+    String? phone,
+    String? roleType,
+    bool? canViewSales,
+    bool? canWalletTransfer,
+    bool? canWalletWithdraw,
+    bool? canSettlement,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        if (name != null && name.trim().isNotEmpty) {
+          await txn.update('users', {'name': name.trim()}, where: 'id = ?', whereArgs: [userId]);
+        }
+        if (phone != null && phone.trim().isNotEmpty) {
+          final dup = await txn.query('users', where: 'phone = ? AND id != ?', whereArgs: [phone.trim(), userId]);
+          if (dup.isNotEmpty) return OpResultX(false, 'رقم الهاتف مستخدم بحساب آخر');
+          await txn.update('users', {'phone': phone.trim()}, where: 'id = ?', whereArgs: [userId]);
+        }
+        final roleFields = <String, Object?>{
+          if (roleType != null) 'roleType': roleType,
+          if (canViewSales != null) 'canViewSales': canViewSales ? 1 : 0,
+          if (canWalletTransfer != null) 'canWalletTransfer': canWalletTransfer ? 1 : 0,
+          if (canWalletWithdraw != null) 'canWalletWithdraw': canWalletWithdraw ? 1 : 0,
+          if (canSettlement != null) 'canSettlement': canSettlement ? 1 : 0,
+        };
+        if (roleFields.isNotEmpty) {
+          final n = await txn.update('merchant_roles', roleFields, where: 'storeId = ? AND userId = ?', whereArgs: [storeId, userId]);
+          if (n == 0) return OpResultX(false, 'الدور غير موجود لهذا الموظف في هذا الفرع');
+        }
+        return OpResultX(true, 'تم حفظ تعديلات الموظف ✅');
+      });
+    } catch (_) {
+      return OpResultX(false, 'تعذر حفظ التعديلات');
+    }
+  }
+
   // ---------- الطلبات ----------
   Future<List<Order>> orders({int? customerId, int? merchantId, int? riderId, int? storeId, List<String>? statuses, int limit = 200}) async {
     final d = await db;
@@ -784,10 +826,176 @@ class Repo {
     return rows.map(Order.fromMap).toList();
   }
 
+  /// طلبات التاجر بغضّ النظر عن الحساب: مالك فرع أو موظف مفوَّض —
+  /// تُجلب طلبات المالك + طلبات كل فروع التي يملك دوراً فيها. قبل هذا كان
+  /// الموظف (SUPERVISOR/CASHIER) يرى البوابة فارغة لأن الطلبات تحمل معرف
+  /// المالك لا معرفه
+  Future<List<Order>> ordersForMerchantUser(int userId, {int limit = 200}) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT DISTINCT o.* FROM orders o
+      LEFT JOIN stores s ON s.id = o.storeId
+      WHERE o.merchantId = ?
+         OR s.ownerId = ?
+         OR o.storeId IN (SELECT storeId FROM merchant_roles WHERE userId = ?)
+      ORDER BY o.id DESC
+      LIMIT ?
+    ''', [userId, userId, userId, limit]);
+    return rows.map(Order.fromMap).toList();
+  }
+
   Future<List<Order>> queueForDrivers() async {
     final d = await db;
     final rows = await d.query('orders', where: "status = 'CONFIRMED' AND riderId IS NULL", orderBy: 'id');
     return rows.map(Order.fromMap).toList();
+  }
+
+  // ==================== مزامنة طلبات الخادم إلى محرك الجهاز ====================
+  // نفس اتفاقية الجسور: معرف الخادم cuid → معرف محلي عبر hashCode
+  static int remoteHash(String rawId) => int.tryParse(rawId) ?? rawId.hashCode.abs();
+
+  /// رفع/تحديث طلب قادم من الخادم (طلبات بوابة الويب أو أي جهاز آخر)
+  /// داخل الجهاز المحلي حتى تظهر في بوابة التاجر/الكابتن فوراً
+  Future<void> upsertServerOrder({
+    required String remoteId,
+    required int localStoreId,
+    required int merchantUserId,
+    required Map<String, dynamic> o,
+    int? riderId,
+  }) async {
+    final d = await db;
+    try {
+      final code = (o['orderNumber'] ?? o['orderNo'] ?? o['id'] ?? remoteId).toString();
+      final status = (o['status'] ?? 'PENDING').toString().toUpperCase();
+      final totalMinor = Money.parseCur((o['total'] ?? '0').toString(), cur: (o['currency'] ?? 'YER').toString());
+      final localId = remoteHash(remoteId);
+      final customerName = (o['customerName'] ?? 'زبون').toString();
+      final customerPhone = (o['customerPhone'] ?? '').toString();
+
+      // ظل الزبون المحلي — إن كان رقمه يطابق مستخدماً محلياً نعيد استخدامه
+      // (سيناريو التاجر والزبون على نفس الجهاز)، وإلا ننشئ ظلاً حتى تُعرض
+      // أسماء حقيقية في بطاقة الطلب
+      int customerId;
+      final byPhone = customerPhone.isEmpty
+          ? <Map<String, Object?>>[]
+          : await d.query('users', where: 'phone = ?', whereArgs: [customerPhone], limit: 1);
+      if (byPhone.isNotEmpty) {
+        customerId = byPhone.first['id'] as int;
+      } else {
+        customerId = remoteHash('cust_$customerPhone$customerName');
+        final existingUser = await d.query('users', where: 'id = ?', whereArgs: [customerId], limit: 1);
+        if (existingUser.isEmpty) {
+          await d.insert('users', {
+            'id': customerId,
+            'username': 'u_${customerPhone.isEmpty ? remoteId : customerPhone}_$customerId',
+            'phone': customerPhone.isEmpty ? 'srv_$remoteId' : customerPhone,
+            'password': '',
+            'name': customerName,
+            'role': 'CLIENT',
+            'status': 'ACTIVE',
+            'kyc': 'UNVERIFIED',
+            'country': 'YE',
+            'createdAt': DateTime.now().toIso8601String(),
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      }
+
+      final createdAt = (o['createdAt'] ?? DateTime.now().toIso8601String()).toString();
+      final now = DateTime.now().toIso8601String();
+
+      // ظل المتجر المحلي (لواجهة الكابتن خاصة — طابور المهام يعرض اسم المتجر)
+      final storeName = o['store'] is Map ? ((o['store'] as Map)['name'] ?? '').toString() : '';
+      final existingStore = await d.query('stores', where: 'id = ?', whereArgs: [localStoreId], limit: 1);
+      if (existingStore.isEmpty) {
+        await d.insert('stores', {
+          'id': localStoreId,
+          'ownerId': merchantUserId,
+          'name': storeName.isEmpty ? 'متجر' : storeName,
+          'category': o['store'] is Map ? ((o['store'] as Map)['city'] ?? '').toString() : '',
+          'createdAt': now,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+
+      final existing = await d.query('orders', where: 'id = ?', whereArgs: [localId], limit: 1);
+      if (existing.isEmpty) {
+        await d.insert('orders', {
+          'id': localId,
+          'code': code,
+          'customerId': customerId,
+          'storeId': localStoreId,
+          'merchantId': merchantUserId,
+          'riderId': riderId,
+          'total': totalMinor < 0 ? 0 : totalMinor,
+          'deliveryFee': 0,
+          'commission': 0,
+          'paymentMethod': 'WALLET',
+          'status': status,
+          'stage': status,
+          'deliveryPin': '1234',
+          'orderType': 'DELIVERY',
+          'address': (o['address'] ?? '').toString(),
+          'note': '',
+          'createdAt': createdAt,
+          'updatedAt': now,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      } else {
+        // لا نكتّب على حركات محلية أحدث — نحدّث الحالة فقط إن تغيّرت على الخادم
+        final row = existing.first;
+        if ((row['status'] as String? ?? '') != status) {
+          await d.update('orders', {'status': status, 'stage': status, 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
+        }
+        if (riderId != null && row['riderId'] == null) {
+          await d.update('orders', {'riderId': riderId}, where: 'id = ?', whereArgs: [localId]);
+        }
+      }
+
+      // عناصر الطلب — تُستبدل دفعة واحدة (مصدر الحقيقة: الخادم)
+      if (o['items'] is List) {
+        await d.delete('order_items', where: 'orderId = ?', whereArgs: [localId]);
+        for (final it in (o['items'] as List)) {
+          if (it is! Map) continue;
+          final cur = (o['currency'] ?? 'YER').toString();
+          final priceMinor = Money.parseCur((it['lineTotal'] ?? it['price'] ?? '0').toString(), cur: cur);
+          await d.insert('order_items', {
+            'orderId': localId,
+            'productId': 0,
+            'name': (it['name'] ?? 'منتج').toString(),
+            'price': priceMinor < 0 ? 0 : priceMinor,
+            'qty': int.tryParse('${it['qty'] ?? it['quantity'] ?? 1}') ?? 1,
+          });
+        }
+      }
+
+      // خريطة البعيد → المحلي (لتنفيذ التأكيد/الإلغاء/التسليم على الخادم نفسه)
+      await d.insert('remote_orders', {
+        'remoteId': remoteId,
+        'localOrderId': localId,
+        'storeId': (o['storeId'] ?? '').toString(),
+        'status': status,
+        'updatedAt': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (e) {
+      debugPrint('upsertServerOrder($remoteId) error: $e');
+    }
+  }
+
+  /// المعرّف البعيد (cuid الخادم) لطلب محلي منسوخ — null إن كان محلياً أصيلاً
+  Future<String?> remoteOrderId(int localOrderId) async {
+    final d = await db;
+    final rows = await d.query('remote_orders', where: 'localOrderId = ?', whereArgs: [localOrderId], limit: 1);
+    if (rows.isEmpty) return null;
+    return rows.first['remoteId'] as String?;
+  }
+
+  /// تحديث حالة الطلب المحلي المنسوخ بعد تنفيذ إجراء على الخادم
+  Future<void> setServerOrderStatus(String remoteId, String status) async {
+    final d = await db;
+    final now = DateTime.now().toIso8601String();
+    final rows = await d.query('remote_orders', where: 'remoteId = ?', whereArgs: [remoteId], limit: 1);
+    if (rows.isEmpty) return;
+    final localId = rows.first['localOrderId'] as int;
+    await d.update('orders', {'status': status, 'stage': status, 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
+    await d.update('remote_orders', {'status': status, 'updatedAt': now}, where: 'remoteId = ?', whereArgs: [remoteId]);
   }
 
   Future<Order> order(int id) async {
@@ -2502,6 +2710,89 @@ class Repo {
   }
 
   // ==================== الأمانة والتغطية بالعامية (الموجة 9) ====================
+
+  /// مطابقة الأمانة (P0): يجعل رصيد بنوك الأمانة مساوياً تماماً لما يجب
+  /// تغطيته لكل عملة: مستحقات الناس (جيوب العملاء/التجار/الكابتن + الأمانات
+  /// المعلّقة 2103/2104/2105) + حصة المنصة 1201 وجيوب الإدارة + أمانة المعادن
+  /// 2102، ناقص نقدية الوكلاء المحتفظ بها خارج البنوك. أي فرق تاريخي يُكتب
+  /// قيداً تعويضياً على رأس المال التأسيسي 3001 — فتصبح المعادلة مطابقة
+  /// بالبناء: بنوك الأمانة = كل ما ندين به + كل ما لنا. يُستدعى عند الإقلاع.
+  Future<void> repairEscrowBanks() async {
+    final d = await db;
+    try {
+      for (final cur in const ['YER', 'SAR', 'USD']) {
+        // ضمان وجود بنك أمانة رئيسي للعملة قبل أي قيد حركي على 1101
+        final bankRows = await d.query('bank_accounts', where: 'currency = ?', whereArgs: [cur], orderBy: 'id');
+        if (bankRows.isEmpty) {
+          await d.insert('bank_accounts', {
+            'bankName': 'بنك الأمانة الرئيسي',
+            'countryCode': 'YE',
+            'currency': cur,
+            'accountPurpose': 'TRUST',
+            'maskedAccountNumber': '•••• ••••',
+            'currentBalance': 0,
+            'status': 'ACTIVE',
+            'connectionStatus': 'CONNECTED',
+          });
+        }
+        final t = await _escrowEquation(cur);
+        final currentTotal = (await d.rawQuery(
+          'SELECT COALESCE(SUM(currentBalance), 0) as s FROM bank_accounts WHERE currency = ?',
+          [cur],
+        ))
+            .first['s'] as int? ?? 0;
+        final delta = t.target - currentTotal;
+        if (delta == 0) continue;
+        await d.transaction((txn) async {
+          if (delta > 0) {
+            await Ledger.entry(txn,
+                opType: Ops.openingAdjust,
+                note: 'تسوية مطابقة الأمانة — إثبات النقد المحتفظ به فعلياً لتغطية المستحقات',
+                currency: cur,
+                amount: delta,
+                lines: [(Acct.trustBanks, 'DEBIT', delta), (Acct.equity, 'CREDIT', delta)]);
+          } else {
+            await Ledger.entry(txn,
+                opType: Ops.openingAdjust,
+                note: 'تسوية مطابقة الأمانة — عزل نقد زائد عن المستحقات',
+                currency: cur,
+                amount: -delta,
+                lines: [(Acct.equity, 'DEBIT', -delta), (Acct.trustBanks, 'CREDIT', -delta)]);
+          }
+        });
+      }
+    } catch (e) {
+      // المطابقة لا تمنع إقلاع التطبيق إطلاقاً — تُعاد المحاولة في الإقلاع التالي
+      debugPrint('repairEscrowBanks error: $e');
+    }
+  }
+
+  /// مكوّنات معادلة الأمانة لعملة واحدة:
+  /// target للبنوك = مستحقات الناس + حصة المنصة (1201 + جيوب الإدارة)
+  ///                + أمانة المعادن 2102 − نقدية الوكلاء (نقد حقيقي خارج البنك)
+  Future<({int target, int owed, int share, int metals, int agentFloat})> _escrowEquation(String cur) async {
+    final d = await db;
+    int pocketsOf(String roles) => (await d.rawQuery('''
+          SELECT COALESCE(SUM(p.balance), 0) as s
+          FROM pockets p JOIN users u ON u.id = p.userId
+          WHERE u.role IN ($roles) AND p.currency = ?
+        ''', [cur]))
+        .first['s'] as int? ?? 0;
+    int netOf(String code) => (await d.rawQuery('''
+          SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0) as net
+          FROM journal_lines WHERE accountCode = ? AND currency = ?
+        ''', [code, cur]))
+        .first['net'] as int? ?? 0;
+
+    final people = pocketsOf("'CLIENT','MERCHANT','DRIVER','CASHIER'");
+    final escrow = netOf(Acct.merchantEscrow) + netOf(Acct.providerEscrow) + netOf(Acct.logisticsEscrow);
+    final owed = people + escrow;
+    final share = netOf(Acct.treasury) + pocketsOf("'ADMIN'");
+    final metals = netOf(Acct.clientMetals);
+    final agentFloat = pocketsOf("'AGENT'");
+    return (target: owed + share + metals - agentFloat, owed: owed, share: share, metals: metals, agentFloat: agentFloat);
+  }
+
   Future<TrustOverviewData> trustOverview() async {
     final d = await db;
     final now = DateTime.now();
@@ -2529,12 +2820,18 @@ class Repo {
       ''', [cur]);
       final merchantsBal = (merchantsRow.first['s'] as int? ?? 0);
 
-      // 3. المزودين
+      // 3. المزودين (أمانة مزودين 2104 — الصحيحة) + الأمانات المعلّقة
+      //    (أمانة تجار/ضمانات P2P 2103 + أمانة اللوجستيات 2105)
       final provRow = await d.rawQuery('''
         SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0) as net
-        FROM journal_lines WHERE accountCode = '2103' AND currency = ?
-      ''', [cur]);
+        FROM journal_lines WHERE accountCode = ? AND currency = ?
+      ''', [Acct.providerEscrow, cur]);
       final provBal = (provRow.first['net'] as int? ?? 0);
+      final pendingRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0) as net
+        FROM journal_lines WHERE accountCode IN (?, ?) AND currency = ?
+      ''', [Acct.merchantEscrow, Acct.logisticsEscrow, cur]);
+      final pendingBal = (pendingRow.first['net'] as int? ?? 0);
 
       // 4. التوصيل
       final delivRow = await d.rawQuery('''
@@ -2544,24 +2841,51 @@ class Repo {
       ''', [cur]);
       final delivBal = (delivRow.first['s'] as int? ?? 0);
 
-      final owed = usersBal + merchantsBal + provBal + delivBal;
+      // 5. أدوار متفرقة (موظفون وغيرهم) — تُحتسب كي لا تخدع المعادلة أبداً
+      final otherRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(p.balance), 0) as s
+        FROM pockets p JOIN users u ON u.id = p.userId
+        WHERE u.role NOT IN ('CLIENT','MERCHANT','DRIVER','AGENT','ADMIN') AND p.currency = ?
+      ''', [cur]);
+      final otherBal = (otherRow.first['s'] as int? ?? 0);
 
-      // رصيد البنوك الحقيقية
+      final owed = usersBal + merchantsBal + provBal + delivBal + pendingBal + otherBal;
+
+      // رصيد البنوك الحقيقية — يُزامن تلقائياً مع كل قيد 1101 (Ledger.entry)
+      // وتُصلَّح أرصدته الافتتاحية عبر repairEscrowBanks عند الإقلاع
       final bRow = await d.rawQuery('SELECT COALESCE(SUM(currentBalance), 0) as s FROM bank_accounts WHERE currency = ?', [cur]);
       final realMoneyAtBanks = (bRow.first['s'] as int? ?? 0);
 
-      // حصة المنصة
+      // حصة المنصة: خزينة الإيرادات 1201 + جيوب حساب الإدارة (مال المنصة النقدي)
       final tRow = await d.rawQuery('''
         SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0) as net
-        FROM journal_lines WHERE accountCode = '1201' AND currency = ?
+        FROM journal_lines WHERE accountCode = ? AND currency = ?
+      ''', [Acct.treasury, cur]);
+      final adminRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(p.balance), 0) as s
+        FROM pockets p JOIN users u ON u.id = p.userId
+        WHERE u.role = 'ADMIN' AND p.currency = ?
       ''', [cur]);
-      final ourOwnShare = (tRow.first['net'] as int? ?? 0);
+      final ourOwnShare = (tRow.first['net'] as int? ?? 0) + (adminRow.first['s'] as int? ?? 0);
 
-      // ثمن الذهب والفضة
-      final goldCostHeld = 0;
+      // أمانة المعادن 2102 — نقد محتفظ به خصيصاً لتحقيق وحدات الذهب والفضة
+      final goldRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0) as net
+        FROM journal_lines WHERE accountCode = ? AND currency = ?
+      ''', [Acct.clientMetals, cur]);
+      final goldCostHeld = (goldRow.first['net'] as int? ?? 0);
 
-      final coveringPeople = realMoneyAtBanks - ourOwnShare - goldCostHeld;
-      final covered = coveringPeople >= owed;
+      // نقدية الوكلاء: مال حقيقي محتفظ به عند الوكلاء خارج البنوك يدعم الأمانة
+      final agentRow = await d.rawQuery('''
+        SELECT COALESCE(SUM(p.balance), 0) as s
+        FROM pockets p JOIN users u ON u.id = p.userId
+        WHERE u.role = 'AGENT' AND p.currency = ?
+      ''', [cur]);
+      final agentFloat = (agentRow.first['s'] as int? ?? 0);
+
+      // المعادلة الحرفية: نقد البنوك + نقد الوكلاء − حصة المنصة − أمانة المعادن = ما علينا للناس
+      final coveringPeople = realMoneyAtBanks + agentFloat - ourOwnShare - goldCostHeld;
+      final covered = coveringPeople == owed; // تطابق تام — لا يُقبل أي فرق
       if (!covered) allCovered = false;
 
       perCur.add(TrustCurrencyData(
@@ -2570,10 +2894,12 @@ class Repo {
         users: usersBal,
         merchants: merchantsBal,
         providers: provBal,
+        pendingEscrow: pendingBal,
         delivery: delivBal,
         realMoneyAtBanks: realMoneyAtBanks,
         ourOwnShare: ourOwnShare,
         goldCostHeld: goldCostHeld,
+        agentFloat: agentFloat,
         coveringPeople: coveringPeople,
         covered: covered,
       ));

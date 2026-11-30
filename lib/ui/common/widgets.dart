@@ -698,7 +698,7 @@ class PortalSwitchPill extends StatelessWidget {
 // [إشعارات + قائمة ☰] | شعار A2Z الذهبي | [تبديل البوابة + الثيم ☀️/🌙]
 // ============================================================
 class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
-  final VoidCallback onMenu;
+  final VoidCallback? onMenu;
   final VoidCallback onNotifications;
   final int unreadCount;
   final VoidCallback? onThemeToggle;
@@ -706,7 +706,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
 
   const A2ZHeader({
     super.key,
-    required this.onMenu,
+    this.onMenu,
     required this.onNotifications,
     this.unreadCount = 0,
     this.onThemeToggle,
@@ -791,18 +791,20 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'القائمة',
-                    onPressed: onMenu,
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size(44, 44),
-                      padding: EdgeInsets.zero,
-                      backgroundColor: Colors.white.withValues(alpha: 0.15),
-                      side: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 1),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2Z.rMd)),
+                  // زر القائمة يظهر فقط عند تمرير onMenu (بعض الشاشات بلا قائمة جانبية)
+                  if (onMenu != null)
+                    IconButton(
+                      tooltip: 'القائمة',
+                      onPressed: onMenu,
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size(44, 44),
+                        padding: EdgeInsets.zero,
+                        backgroundColor: Colors.white.withValues(alpha: 0.15),
+                        side: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 1),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2Z.rMd)),
+                      ),
+                      icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 22),
                     ),
-                    icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 22),
-                  ),
                 ],
               ),
 
@@ -1220,7 +1222,7 @@ class QrVisual extends StatelessWidget {
         // خلفية بيضاء ثابتة عمداً: تباين القراءة للماسح الضوئي
         color: Colors.white,
         borderRadius: BorderRadius.circular(A2Z.rSm),
-        border: Border.all(color: A2Z.gold, width: 1.5),
+        border: Border.all(color: A2Z.primaryOf(context), width: 1.5),
       ),
       child: QrImageView(
         data: text,
@@ -1292,6 +1294,7 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final code = 'A2Z-${widget.phone.length > 6 ? widget.phone.substring(widget.phone.length - 6) : widget.phone}';
     final payload = '{"t":"A2Z-PAY","phone":"${widget.phone}","nonce":"$_nonce"}';
 
@@ -1312,10 +1315,10 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: A2Z.gold, width: 2),
+              border: Border.all(color: cs.primary, width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: A2Z.gold.withValues(alpha: 0.15),
+                  color: cs.primary.withValues(alpha: 0.15),
                   blurRadius: 16,
                   spreadRadius: 2,
                 ),
@@ -1333,7 +1336,7 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
                 child: CircularProgressIndicator(
                   value: _secondsLeft / 30.0,
                   strokeWidth: 2.5,
-                  color: A2Z.gold,
+                  color: cs.primary,
                   backgroundColor: A2Z.lineOf(context),
                 ),
               ),

@@ -822,7 +822,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
             future: Future.wait([
               app.repo.merchantStats(me.id),
               app.repo.myStores(me.id),
-              app.repo.orders(merchantId: me.id, limit: 100),
+              app.repo.ordersForMerchantUser(me.id, limit: 100),
             ]),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
@@ -1369,7 +1369,9 @@ class _MerchantHomeState extends State<_MerchantHome> {
                                   order: o,
                                   elapsedText: _elapsedLabel(DateTime.tryParse(o.createdAt) ?? DateTime.now()),
                                   onQuickConfirm: () async {
-                                    final r = await app.orders.merchantConfirm(merchantUserId: me.id, orderId: o.id);
+                                    // طلبات الخادم تُنَفَّذ عليه أولاً (ويب/جهاز آخر) وإلا المحرك المحلي
+                                    final sr = await app.serverOrderAction(o.id, 'confirm');
+                                    final r = sr ?? await app.orders.merchantConfirm(merchantUserId: me.id, orderId: o.id);
                                     if (!context.mounted) return;
                                     toast(context, r.message, error: !r.ok);
                                     if (r.ok) app.bump();
@@ -1755,7 +1757,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
           ),
           // المتوسط والعدد يُحسبان من تقييمات طلبات المتجر الفعلية (clientRating)
           content: FutureBuilder<List<Order>>(
-            future: app.repo.orders(merchantId: app.me!.id, storeId: store.id),
+            future: app.repo.ordersForMerchantUser(app.me!.id),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
                 return const SizedBox(height: 160, child: LoadingView(label: 'جارٍ حساب التقييمات…'));
@@ -3711,7 +3713,7 @@ class _MerchantOrdersState extends State<_MerchantOrders> {
         onRefresh: () async => app.bump(),
         child: FutureBuilder<List<dynamic>>(
           future: Future.wait([
-            app.repo.orders(merchantId: me.id),
+            app.repo.ordersForMerchantUser(me.id),
             app.repo.branchDrivers(me.id),
             app.repo.myStores(me.id),
           ]),
@@ -3931,7 +3933,9 @@ class _FullOrderCard extends StatelessWidget {
             style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
             onPressed: () async {
               Navigator.pop(ctx);
-              final r = await app.orders.merchantCancelOrder(merchantUserId: app.me!.id, orderId: order.id);
+              // طلبات الخادم تُلغى عبر الخادم (استرداد ذري وإعادة مخزون هناك) وإلا المحرك المحلي
+              final sr = await app.serverOrderAction(order.id, 'cancel');
+              final r = sr ?? await app.orders.merchantCancelOrder(merchantUserId: app.me!.id, orderId: order.id);
               if (!context.mounted) return;
               toast(context, r.message, error: !r.ok);
               if (r.ok) onRefresh();
@@ -4093,7 +4097,8 @@ class _FullOrderCard extends StatelessWidget {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: A2Z.primary),
                       onPressed: () async {
-                        final r = await app.orders.merchantConfirm(merchantUserId: app.me!.id, orderId: order.id);
+                        final sr = await app.serverOrderAction(order.id, 'confirm');
+                        final r = sr ?? await app.orders.merchantConfirm(merchantUserId: app.me!.id, orderId: order.id);
                         if (!context.mounted) return;
                         toast(context, r.message, error: !r.ok);
                         if (r.ok) onRefresh();
@@ -4782,7 +4787,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0B192C), Color(0xFF1E3E62), Color(0xFF001F3F)],
+                      colors: [A2Z.gradB, A2Z.gradA], // أزرق ملكي متوافق مع الهوية الجديدة
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -4794,7 +4799,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                         offset: const Offset(0, 8),
                       ),
                     ],
-                    border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.35), width: 1.5),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 1.5),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -4833,21 +4838,20 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                           Builder(
                             builder: (context) {
                               final verified = me.isVerified;
-                              final c = verified ? const Color(0xFF10B981) : const Color(0xFFFBBF24);
                               return Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: c.withValues(alpha: 0.2),
+                                  color: Colors.white.withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: c.withValues(alpha: 0.5)),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(verified ? Icons.verified : Icons.hourglass_top_rounded, size: 13, color: c),
+                                    Icon(verified ? Icons.verified : Icons.hourglass_top_rounded, size: 13, color: Colors.white),
                                     const SizedBox(width: 4),
                                     Text(verified ? 'نشاط موثق' : (me.kyc == 'SUBMITTED' ? 'توثيق قيد المراجعة' : 'غير موثق'),
-                                        style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.bold)),
+                                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                                   ],
                                 ),
                               );
@@ -4870,7 +4874,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                           Text(
                             Money.fmt(currentStore.balance, withSymbol: false),
                             style: const TextStyle(
-                              color: Color(0xFFFFD700),
+                              color: Colors.white,
                               fontWeight: FontWeight.w900,
                               fontSize: 32,
                               letterSpacing: 0.5,
@@ -4912,7 +4916,8 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                           _buildStoreActionBtn(
                             icon: Icons.sync_alt,
                             label: 'توريد للمركز',
-                            color: const Color(0xFFFBBF24),
+                            color: A2Z.gradB,
+                            filled: true, // زر أبيض بأيقونة زرقاء بدل الذهبي
                             onTap: () => _showBranchSupplyDialog(context, app, currentStore, stores),
                           ),
                           // 3. سداد الموردين
@@ -5001,6 +5006,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
     required String label,
     required Color color,
     required VoidCallback onTap,
+    bool filled = false, // خلفية بيضاء صلبة مع أيقونة زرقاء
   }) {
     return InkWell(
       onTap: onTap,
@@ -5013,11 +5019,11 @@ class _MerchantWalletState extends State<_MerchantWallet> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
+                color: filled ? Colors.white : Colors.white.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
-                border: Border.all(color: color.withValues(alpha: 0.4), width: 1.2),
+                border: Border.all(color: filled ? Colors.white : color.withValues(alpha: 0.4), width: 1.2),
               ),
-              child: Icon(icon, color: color, size: 22),
+              child: Icon(icon, color: filled ? A2Z.gradB : color, size: 22),
             ),
             const SizedBox(height: 6),
             Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
@@ -5084,7 +5090,7 @@ class _MerchantMore extends StatelessWidget {
             app.repo.myStores(me.id),
             app.repo.storeStaffWithPermissions(me.id),
             app.repo.consentsForMerchant(me.id),
-            app.repo.orders(merchantId: me.id),
+            app.repo.ordersForMerchantUser(me.id),
           ]),
           builder: (context, snap) {
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {

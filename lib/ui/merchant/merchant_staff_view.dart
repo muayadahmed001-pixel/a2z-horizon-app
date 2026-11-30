@@ -80,8 +80,6 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     DropdownButtonFormField<int>(
                       initialValue: targetStoreId,
                       decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                       ),
                       items: stores.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
@@ -96,8 +94,6 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     decoration: InputDecoration(
                       labelText: 'اسم الموظف الثلاثي',
                       prefixIcon: const Icon(Icons.badge_outlined),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                   ),
@@ -110,8 +106,6 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     decoration: InputDecoration(
                       labelText: 'رقم هاتف الموظف (اسم المستخدم)',
                       prefixIcon: const Icon(Icons.phone_iphone_rounded),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                   ),
@@ -124,8 +118,6 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     decoration: InputDecoration(
                       labelText: 'كلمة مرور الدخول للموظف',
                       prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                   ),
@@ -137,8 +129,6 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                   DropdownButtonFormField<String>(
                     initialValue: roleType,
                     decoration: InputDecoration(
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                     items: const [
@@ -266,6 +256,213 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     child: const Text('إنشاء حساب الموظف وتفعيل الصلاحيات ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // تعديل بيانات موظف قائم: الاسم/الهاتف/الدور/الصلاحيات — بنفس تخطيط وملصقات نافذة الإضافة
+  void _showEditStaffModal(BuildContext context, StaffMemberInfo s) {
+    final app = context.read<AppState>();
+    final nameCtrl = TextEditingController(text: s.name);
+    final phoneCtrl = TextEditingController(text: s.phone);
+    String roleType = s.roleType;
+
+    // تعبئة الصلاحيات الحالية للموظف كما هي في الدور
+    bool canSales = s.canViewSales;
+    bool canTransfer = s.canWalletTransfer;
+    bool canWithdraw = s.canWalletWithdraw;
+    bool canSettle = s.canSettlement;
+
+    // نفس قائمة الأدوار/الملصقات المستخدمة في نافذة الإضافة — ونضيف كود الدور الحالي إن كان قديماً خارج القائمة
+    final roleItems = <DropdownMenuItem<String>>[
+      const DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text('👔 مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
+      const DropdownMenuItem(value: 'SUPERVISOR', child: Text('📋 مشرف الفرع (متابعة وتشغيل)')),
+      const DropdownMenuItem(value: 'TREASURER', child: Text('💰 أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
+      const DropdownMenuItem(value: 'CASHIER', child: Text('🖥️ كاشير النشاط (نقطة البيع والطلبات)')),
+      const DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text('🛵 كابتن توصيل النشاط (توصيل الطلبات)')),
+      const DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text('📦 مسؤول مخازن ومشتريات (المخزون والموردين)')),
+    ];
+    if (!roleItems.any((it) => it.value == roleType)) {
+      roleItems.insert(0, DropdownMenuItem(value: roleType, child: Text('${_roleIcon(roleType)} ${_roleLabel(roleType)} — الدور الحالي')));
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setMState) {
+          return Container(
+            height: MediaQuery.of(ctx).size.height * 0.85,
+            decoration: BoxDecoration(
+              color: A2Z.surfaceOf(ctx),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.edit_note_rounded, color: A2Z.royalBlue, size: 24),
+                          SizedBox(width: 8),
+                          Text('تعديل بيانات الموظف وصلاحياته', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                        ],
+                      ),
+                      IconButton(icon: const Icon(Icons.close), tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                  const Divider(height: 20),
+
+                  // الاسم
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'اسم الموظف الثلاثي',
+                      prefixIcon: const Icon(Icons.badge_outlined),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // رقم الهاتف
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: 'رقم هاتف الموظف (اسم المستخدم)',
+                      prefixIcon: const Icon(Icons.phone_iphone_rounded),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // المسمى الوظيفي — نفس قائمة الأدوار مع تسهيلات جاهزة لكل دور
+                  const Text('الدور الوظيفي ومستوى المسؤولية:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: roleType,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
+                    items: roleItems,
+                    onChanged: (val) {
+                      if (val != null) {
+                        setMState(() {
+                          roleType = val;
+                          if (roleType == 'GENERAL_MANAGER') {
+                            canSales = true;
+                            canTransfer = true;
+                            canWithdraw = true;
+                            canSettle = true;
+                          } else if (roleType == 'SUPERVISOR') {
+                            canSales = true;
+                            canTransfer = true;
+                            canWithdraw = false;
+                            canSettle = true;
+                          } else if (roleType == 'TREASURER') {
+                            canSales = true;
+                            canTransfer = true;
+                            canWithdraw = true;
+                            canSettle = true;
+                          } else if (roleType == 'CASHIER') {
+                            canSales = true;
+                            canTransfer = false;
+                            canWithdraw = false;
+                            canSettle = false;
+                          } else if (roleType == 'DELIVERY_CAPTAIN') {
+                            canSales = true;
+                            canTransfer = false;
+                            canWithdraw = false;
+                            canSettle = false;
+                          } else if (roleType == 'INVENTORY_MANAGER') {
+                            canSales = false;
+                            canTransfer = false;
+                            canWithdraw = false;
+                            canSettle = false;
+                          }
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  // الصلاحيات المالية والتشغيلية المستقلة — نفس التسميات
+                  const Text('الصلاحيات المستقلة (الجزء 2):', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.royalBlue)),
+                  const SizedBox(height: 4),
+                  CheckboxListTile(
+                    title: const Text('مشاهدة سجل المبيعات والطلبات', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    subtitle: const Text('السماح للموظف بمطابقة الطلبات والبيع الفوري', style: TextStyle(fontSize: 11)),
+                    value: canSales,
+                    onChanged: (v) => setMState(() => canSales = v ?? true),
+                  ),
+                  CheckboxListTile(
+                    title: const Text('التحويل من محفظة المتجر', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    subtitle: const Text('التحويل المباشر للموردين أو المصاريف التشغيلية', style: TextStyle(fontSize: 11)),
+                    value: canTransfer,
+                    onChanged: (v) => setMState(() => canTransfer = v ?? false),
+                  ),
+                  CheckboxListTile(
+                    title: const Text('صلاحية السحب البنكي والتسويات', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    subtitle: const Text('تقديم طلبات السحب للحساب البنكي الخارجي', style: TextStyle(fontSize: 11)),
+                    value: canWithdraw,
+                    onChanged: (v) => setMState(() => canWithdraw = v ?? false),
+                  ),
+                  CheckboxListTile(
+                    title: const Text('اعتماد إغلاق الشفت والمطابقة المحاسبية', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    value: canSettle,
+                    onChanged: (v) => setMState(() => canSettle = v ?? false),
+                  ),
+                  const SizedBox(height: 20),
+
+                  ElevatedButton(
+                    onPressed: () async {
+                      if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
+                        toast(context, 'يرجى إكمال الاسم ورقم الهاتف', error: true);
+                        return;
+                      }
+                      try {
+                        final res = await app.repo.updateStaffMember(
+                          storeId: s.storeId,
+                          userId: s.userId,
+                          name: nameCtrl.text.trim(),
+                          phone: phoneCtrl.text.trim(),
+                          roleType: roleType,
+                          canViewSales: canSales,
+                          canWalletTransfer: canTransfer,
+                          canWalletWithdraw: canWithdraw,
+                          canSettlement: canSettle,
+                        );
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        toast(context, res.message, error: !res.ok);
+                        if (res.ok) {
+                          // تحديث القائمة فوراً — نفس آلية التحديث بعد الإضافة والإزالة
+                          app.bump();
+                          setState(() {});
+                        }
+                      } catch (_) {
+                        if (!ctx.mounted) return;
+                        toast(context, 'تعذر حفظ التعديلات — أعد المحاولة', error: true);
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: A2Z.royalBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: const Text('حفظ تعديلات الموظف ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                   ),
                 ],
               ),
@@ -480,6 +677,12 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                                   ],
                                 ),
                               ),
+                              // تعديل بيانات الموظف وصلاحياته (تحكم كامل: تعديل/إزالة)
+                              IconButton(
+                                tooltip: 'تعديل بيانات الموظف',
+                                icon: Icon(Icons.edit_rounded, size: 20, color: A2Z.inkSoftOf(context)),
+                                onPressed: () => _showEditStaffModal(context, s),
+                              ),
                               // قائمة إجراءات الموظف: إزالة الدور بتأكيد
                               PopupMenuButton<String>(
                                 tooltip: 'خيارات الموظف',
@@ -487,10 +690,10 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                                 onSelected: (v) {
                                   if (v == 'remove') _confirmRemoveRole(context, s);
                                 },
-                                itemBuilder: (_) => const [
+                                itemBuilder: (_) => [
                                   PopupMenuItem(
                                     value: 'remove',
-                                    child: Text('إزالة الدور', style: TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w700)),
+                                    child: Text('إزالة الدور', style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w700)),
                                   ),
                                 ],
                               ),
@@ -502,10 +705,10 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                             spacing: 6,
                             runSpacing: 4,
                             children: [
-                              _buildPermChip('مبيعات', s.canViewSales),
-                              _buildPermChip('تحويل محفظة', s.canWalletTransfer),
-                              _buildPermChip('سحب بنكي', s.canWalletWithdraw),
-                              _buildPermChip('تسويات', s.canSettlement),
+                              _buildPermChip(context, 'مبيعات', s.canViewSales),
+                              _buildPermChip(context, 'تحويل محفظة', s.canWalletTransfer),
+                              _buildPermChip(context, 'سحب بنكي', s.canWalletWithdraw),
+                              _buildPermChip(context, 'تسويات', s.canSettlement),
                             ],
                           ),
                         ],
@@ -518,25 +721,29 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
     );
   }
 
-  Widget _buildPermChip(String label, bool granted) {
+  // رقاقة صلاحية متوافقة مع الوضع الليلي — ألوان من الثيم بدل الثوابت الفاتحة
+  Widget _buildPermChip(BuildContext context, String label, bool granted) {
+    final Color bg = granted ? A2Z.okSoftOf(context) : A2Z.softBgOf(context);
+    final Color fg = granted ? A2Z.okOf(context) : A2Z.inkSoftOf(context);
+    final Color border = granted ? A2Z.okOf(context) : A2Z.lineOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: granted ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+        color: bg,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: granted ? const Color(0xFF86EFAC) : const Color(0xFFE2E8F0)),
+        border: Border.all(color: border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(granted ? Icons.check_circle_rounded : Icons.cancel_outlined, size: 12, color: granted ? const Color(0xFF166534) : Colors.grey),
+          Icon(granted ? Icons.check_circle_rounded : Icons.cancel_outlined, size: 12, color: fg),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
-              color: granted ? const Color(0xFF166534) : Colors.grey.shade600,
+              color: fg,
             ),
           ),
         ],

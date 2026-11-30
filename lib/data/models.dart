@@ -1806,10 +1806,12 @@ class TrustCurrencyData {
   final int users;
   final int merchants;
   final int providers;
+  final int pendingEscrow;
   final int delivery;
   final int realMoneyAtBanks;
   final int ourOwnShare;
   final int goldCostHeld;
+  final int agentFloat;
   final int coveringPeople;
   final bool covered;
 
@@ -1819,10 +1821,12 @@ class TrustCurrencyData {
     required this.users,
     required this.merchants,
     required this.providers,
+    this.pendingEscrow = 0,
     required this.delivery,
     required this.realMoneyAtBanks,
     required this.ourOwnShare,
     required this.goldCostHeld,
+    this.agentFloat = 0,
     required this.coveringPeople,
     required this.covered,
   });

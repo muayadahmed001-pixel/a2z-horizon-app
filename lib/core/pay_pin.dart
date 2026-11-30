@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../state/app_state.dart';
 
 /// خدمة رمز الدفع — تفعيل/تعطيل/تحقق + نافذة إدخال موحّدة
 class PayPin {
@@ -100,6 +101,51 @@ class PayPin {
     }
     await setPin(result.pin!);
     return true;
+  }
+
+  /// عرض دعوة إعداد رمز الدفع مرة واحدة لكل رقم هاتف — تُستدعى من Shell
+  /// (بعد جاهزية الواجهة الحية) وليس من شاشة الدخول التي تُدمَّر أثناء الانتقال
+  static Future<void> maybeOfferSetup(BuildContext context, AppState app) async {
+    final me = app.me;
+    if (me == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'a2z.pay_pin_offered_for_${me.phone}';
+      if (prefs.getBool(key) == true) return;
+      await prefs.setBool(key, true);
+      if (!context.mounted) return;
+      await Future.delayed(const Duration(milliseconds: 800));
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: Row(children: [
+            Icon(Icons.lock_outline_rounded, color: Theme.of(ctx).colorScheme.primary),
+            const SizedBox(width: 8),
+            const Text('رمز الدفع السري', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+          ]),
+          content: const Text(
+            'عيّن رمزاً من 6 أرقام يُطلب عند دفع الفواتير والطلبات لحماية أموالك. يمكنك تعديله لاحقاً من الإعدادات ← الأمان ورمز الدفع.',
+            style: TextStyle(height: 1.6, fontSize: 13),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('لاحقاً', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            FilledButton(
+              onPressed: () async {
+                Navigator.pop(ctx); // نغلق الحوار أولاً ثم نفتح الورقة من سياق حي
+                if (!context.mounted) return;
+                await PayPin.showSetPinSheet(context, intro: 'اختر رمزاً يسهل تذكره ويصعب تخمينه');
+              },
+              child: const Text('الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {}
   }
 
   /// تُولَّد مرة واحدة كرمز تحقق في سيناريو «الأولى بعد التثبيت» (عرض فقط للتجربة)
@@ -224,6 +270,11 @@ class _PinSetupSheetState extends State<_PinSetupSheet> {
               onPressed: _save,
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: cs.primary),
               child: const Text('حفظ الرمز', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5)),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('لاحقاً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
             ),
             if (widget.changing) ...[
               const SizedBox(height: 8),

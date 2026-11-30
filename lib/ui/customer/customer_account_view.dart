@@ -63,49 +63,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
     } catch (_) {}
   }
 
-  /// ورقة اختيار عملة الدفع: من أي جيب أو جيب مخصص بعملة واحدة
+  /// ورقة اختيار عملة الدفع — تُفوَّض للدالة العامة showPayCurrencySheet
+  /// (التي تقرأ الجيوب من AppState.userPockets) ثم تُحدّث تفضيلات هذه الشاشة
   Future<void> _openPayCurrencySheet(AppState app) async {
-    final curs = _pockets.map((p) => p.currency).whereType<String>().toSet().toList();
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('عملة الدفع', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
-              const SizedBox(height: 6),
-              Text('من أي جيب يدفع تلقائياً من الجيب المتاح، أو اختر جيباً مخصصاً بعملة واحدة', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.5)),
-              const SizedBox(height: 12),
-              ListTile(
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await app.repo.saveSetting(SettingsKeys.payPocketCurrency, '');
-                  if (mounted) setState(() => _payCur = '');
-                },
-                leading: Icon(_payCur.isEmpty ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: A2Z.primary),
-                title: const Text('من أي جيب (تلقائي)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-              ),
-              for (final c in curs)
-                ListTile(
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await app.repo.saveSetting(SettingsKeys.payPocketCurrency, c);
-                    if (mounted) setState(() => _payCur = c);
-                  },
-                  leading: Icon(_payCur == c ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: A2Z.primary),
-                  title: Text('جيب مخصص — $c', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (mounted) setState(() {});
+    await showPayCurrencySheet(context, app);
+    if (mounted) await _loadPayPrefs();
   }
 
   Future<void> _loadData() async {
@@ -781,6 +743,54 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
 
 /// الاسم المستعار المتوافق مع شاشات ومسارات التطبيق الأخرى
 typedef AccountPage = CustomerAccountView;
+
+/// ورقة اختيار عملة الدفع (عامة — تُستخدم من مركز الحساب ومن تبويب الإعدادات):
+/// من أي جيب يدفع تلقائياً من الجيب المتاح، أو اختر جيباً مخصصاً بعملة واحدة
+Future<void> showPayCurrencySheet(BuildContext context, AppState app) async {
+  final curs = app.userPockets.map((p) => p.currency).whereType<String>().toSet().toList();
+  String current = '';
+  try {
+    current = await app.repo.getSetting(SettingsKeys.payPocketCurrency) ?? '';
+  } catch (_) {}
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('عملة الدفع', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+            const SizedBox(height: 6),
+            Text('من أي جيب يدفع تلقائياً من الجيب المتاح، أو اختر جيباً مخصصاً بعملة واحدة', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.5)),
+            const SizedBox(height: 12),
+            ListTile(
+              onTap: () async {
+                Navigator.pop(ctx);
+                await app.repo.saveSetting(SettingsKeys.payPocketCurrency, '');
+              },
+              leading: Icon(current.isEmpty ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: A2Z.primary),
+              title: const Text('من أي جيب (تلقائي)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+            ),
+            for (final c in curs)
+              ListTile(
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await app.repo.saveSetting(SettingsKeys.payPocketCurrency, c);
+                },
+                leading: Icon(current == c ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: A2Z.primary),
+                title: Text('جيب مخصص — $c', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
 // ============================================================
 // شاشة الملف الشخصي (مطابقة لـ ProfileSheet في Next.js)

@@ -36,7 +36,6 @@ class CustomerPortal extends StatefulWidget {
 }
 
 class _CustomerPortalState extends State<CustomerPortal> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   // v16.4 (REQ العميل): 5 تبويبات — 0 رئيسية • 1 خدمات شبكية • 2 سوق • 3 أنشطة • 4 إعدادات
   int _currentTab = 0;
 
@@ -54,6 +53,7 @@ class _CustomerPortalState extends State<CustomerPortal> {
         onOpenMarket: () => setState(() => _currentTab = 2),
         onOpenActivities: () => setState(() => _currentTab = 3),
         onOpenServices: () => setState(() => _currentTab = 1),
+        onOpenSettings: () => setState(() => _currentTab = 4),
       ),
       CustomerServicesView(
         onOpenMarket: () => setState(() => _currentTab = 2),
@@ -65,44 +65,18 @@ class _CustomerPortalState extends State<CustomerPortal> {
       const CustomerSettingsView(),
     ];
 
+    // حُذف الدرج الجانبي (A2ZSideDrawer): كانت عناصره مكررة لتبويب الخدمات + الإعدادات
+    // — زر القائمة ☰ لا يظهر لأن onMenu لم يُمرَّر لـ A2ZHeader
     return Scaffold(
-      key: _scaffoldKey,
       appBar: A2ZHeader(
         unreadCount: app.unread,
         onNotifications: () async {
           await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
           app.bump();
         },
-        onMenu: () => _scaffoldKey.currentState?.openDrawer(),
         // إصلاح زر الثيم: الحالة المركزية المحفوظة بدل الحالة المحلية الوهمية
         isNight: app.isNight,
         onThemeToggle: app.toggleTheme,
-      ),
-      drawer: A2ZSideDrawer(
-        userName: me.name,
-        userPhone: me.phone,
-        userRole: me.role,
-        userAvatar: me.avatar,
-        isVerified: me.isVerified,
-        currentPortal: app.activePortal,
-        availablePortals: app.availablePortals,
-        onSelectPortal: (p) {
-          Navigator.pop(context);
-          app.setPortal(p);
-        },
-        onNavigate: (route) => _handleDrawerNav(context, route),
-        onLogout: () async {
-          Navigator.pop(context);
-          final ok = await confirmMoney(
-            context,
-            title: 'تسجيل الخروج',
-            amountLine: 'ستعود لشاشة الدخول',
-            confirmLabel: 'خروج',
-            danger: true,
-          );
-          if (!ok || !context.mounted) return;
-          await context.read<AppState>().logout();
-        },
       ),
       body: Column(
         children: [
@@ -134,41 +108,6 @@ class _CustomerPortalState extends State<CustomerPortal> {
       ),
     );
   }
-
-  void _handleDrawerNav(BuildContext context, String route) {
-    Navigator.pop(context);
-    Widget? page;
-    switch (route) {
-      case 'account':
-        page = const AccountPage();
-        break;
-      case 'metals':
-        page = const MetalsPage();
-        break;
-      case 'family':
-        page = const CustomerFamilyPocketsView();
-        break;
-      case 'bills':
-        page = const BillsPage();
-        break;
-      case 'ledger':
-        page = const LedgerPage();
-        break;
-      case 'rewards':
-        page = const RewardsPage();
-        break;
-      case 'consents':
-        page = const ConsentsPage();
-        break;
-      case 'posauth':
-        showPosAuthSheet(context);
-        return;
-    }
-
-    if (page != null) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => page!));
-    }
-  }
 }
 
 // ============================================================
@@ -178,11 +117,13 @@ class _CustomerHomeTab extends StatefulWidget {
   final VoidCallback onOpenMarket;
   final VoidCallback onOpenActivities;
   final VoidCallback onOpenServices;
+  final VoidCallback onOpenSettings;
 
   const _CustomerHomeTab({
     required this.onOpenMarket,
     required this.onOpenActivities,
     required this.onOpenServices,
+    required this.onOpenSettings,
   });
 
   @override
@@ -617,7 +558,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   title: 'حسابك غير موثق حالياً',
                   message: 'حدودك المالية 500\$ يومياً. وثّق حسابك لرفع السقف إلى 2,000\$. والمزايا الكاملة في انتظارك.',
                   action: TextButton(
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage())),
+                    // حُذف فتح AccountPage — ينتقل إلى تبويب الإعدادات (فهرس 4) بدلاً منه
+                    onPressed: widget.onOpenSettings,
                     child: const Text('توثيق ←', style: TextStyle(fontWeight: FontWeight.w900)),
                   ),
                 ),
@@ -633,7 +575,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 // نسبة أقرب للمربع تتسع لعنوان من سطرين (12) وسطر فرعي (10.5) دون قصّ حتى على شاشات 360px
                 childAspectRatio: 0.92,
                 children: [
-                  _ServiceBox(icon: Icons.account_balance_wallet_rounded, label: 'شحن الرصيد', sub: 'إيداع نقدي وباقات', onTap: () => showDepositSheet(context)),
+                  // REQ العميل: زر شحن الرصيد يفتح مركز التغذية المعتمد (وكيل/محفظة/بنك)
+                  // نفس تدفق بطاقة المحفظة أعلاه — لا تغذية حساب بجيب آخر بعد اليوم
+                  _ServiceBox(icon: Icons.account_balance_wallet_rounded, label: 'شحن الرصيد', sub: 'وكيل / محفظة / بنك', onTap: () => showFundingHubSheet(context)),
                   _ServiceBox(icon: Icons.wifi_rounded, label: 'شبكات الواي فاي', sub: 'كروت وشبكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'إنترنت')))),
                   _ServiceBox(icon: Icons.sports_esports_rounded, label: 'شحن التطبيقات', sub: 'ألعاب واشتراكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'ألعاب وتطبيقات')))),
                   _ServiceBox(icon: Icons.workspace_premium_rounded, label: 'الذهب والفضة', sub: 'خزنة المعادن', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),

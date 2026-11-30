@@ -48,7 +48,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
     final app = context.read<AppState>();
     _load = Future.wait([
       app.repo.myStores(app.me!.id),
-      app.repo.orders(merchantId: app.me!.id, limit: 100),
+      app.repo.ordersForMerchantUser(app.me!.id, limit: 100),
     ]);
   }
 

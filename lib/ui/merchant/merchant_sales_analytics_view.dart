@@ -39,7 +39,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
     final me = app.me!;
     _loadFuture = Future.wait([
       app.repo.myStores(me.id),
-      app.repo.orders(merchantId: me.id, limit: 300),
+      app.repo.ordersForMerchantUser(me.id, limit: 300),
       app.repo.allMerchantProducts(me.id),
     ]);
   }

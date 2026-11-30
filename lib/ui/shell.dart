@@ -4,6 +4,7 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../core/pay_pin.dart';
 import '../state/app_state.dart';
 import 'admin/admin_portal.dart';
 import 'agent/agent_portal.dart';
@@ -13,8 +14,28 @@ import 'merchant/merchant_portal.dart';
 import 'pos/pos_portal.dart';
 import 'rider/rider_portal.dart';
 
-class Shell extends StatelessWidget {
+class Shell extends StatefulWidget {
   const Shell({super.key});
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  @override
+  void initState() {
+    super.initState();
+    // REQ العميل 30/11: دعوة ضبط رمز الدفع تُعرض من Shell (سياق حي بعد الدخول)
+    // — شاشة الدخول تُدمَّر بواسطة AnimatedSwitcher فور نجاح الدخول فكان
+    //   استدعاؤها من سياقها الميت يرمي «deactivated widget's ancestor» ولا يفعل شيئاً
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future.delayed(const Duration(milliseconds: 800));
+      if (!mounted) return;
+      try {
+        await PayPin.maybeOfferSetup(context, context.read<AppState>());
+      } catch (_) {}
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

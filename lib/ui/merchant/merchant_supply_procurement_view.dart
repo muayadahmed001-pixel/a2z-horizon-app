@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 
@@ -72,11 +73,11 @@ class _MerchantSupplyProcurementViewState
           elevation: 0,
           backgroundColor: const Color(0xFF0D47A1),
           foregroundColor: Colors.white,
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.local_shipping_rounded, color: Color(0xFFFFD700), size: 22),
-              SizedBox(width: 8),
-              Text(
+              Icon(Icons.local_shipping_rounded, color: A2Z.primaryOf(context), size: 22),
+              const SizedBox(width: 8),
+              const Text(
                 'التوريد من الفرع للمركز والمشتريات B2B',
                 style: TextStyle(
                   fontFamily: 'A2Z',
@@ -96,7 +97,7 @@ class _MerchantSupplyProcurementViewState
           ],
           bottom: TabBar(
             controller: _tabController,
-            indicatorColor: const Color(0xFFFFD700),
+            indicatorColor: A2Z.primaryOf(context),
             indicatorWeight: 3.5,
             labelColor: Colors.white,
             unselectedLabelColor: const Color(0xFFBBDEFB),
@@ -190,7 +191,7 @@ class _MerchantSupplyProcurementViewState
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: const Icon(Icons.security_rounded, color: Color(0xFFFFD700), size: 18),
+                child: Icon(Icons.security_rounded, color: A2Z.primaryOf(context), size: 18),
               ),
               const SizedBox(width: 8),
               const Expanded(
@@ -414,8 +415,8 @@ class _MerchantSupplyProcurementViewState
       label: Text(label, style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800)),
       selected: selected,
       selectedColor: const Color(0xFF0D47A1),
-      labelStyle: TextStyle(color: selected ? Colors.white : const Color(0xFF0A1F44)),
-      backgroundColor: const Color(0xFFF1F5F9),
+      labelStyle: TextStyle(color: selected ? Colors.white : A2Z.inkOf(context)),
+      backgroundColor: A2Z.softBgOf(context),
       onSelected: (val) {
         if (val) setState(() => _filter = code);
       },
@@ -886,7 +887,7 @@ class _NewSupplyRequestFormState extends State<_NewSupplyRequestForm> {
                 children: [10000, 50000, 100000, 500000].map((quick) {
                   return ActionChip(
                     label: Text('+${Money.fmt(quick)}', style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w700)),
-                    backgroundColor: const Color(0xFFF1F5F9),
+                    backgroundColor: A2Z.softBgOf(context),
                     side: const BorderSide(color: Color(0xFFE2E8F0)),
                     onPressed: () {
                       final current = Money.parse(_amountCtrl.text);

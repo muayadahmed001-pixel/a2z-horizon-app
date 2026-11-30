@@ -2020,8 +2020,8 @@ class _SplitBillCard extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: A2Z.gold.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-                  child: Text(bill.code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.goldLight, fontFamily: 'A2Z')),
+                  decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(8)),
+                  child: Text(bill.code, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.warnOf(context), fontFamily: 'A2Z')),
                 ),
                 const SizedBox(width: 8),
                 Expanded(child: Text(bill.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14))),
