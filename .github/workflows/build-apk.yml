@@ -219,30 +219,54 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $FAIL
 
-      # أسماء ملفات واضحة للمستخدم + ZIP آمن للتنزيل من المتصفح + بصمات SHA256
-      - name: Rename outputs, package browser-safe ZIPs, generate SHA256 checksums
+      # أسماء تحمل رقم الإصدار + دليل تثبيت + بصمات SHA256 — ولا ZIP إطلاقاً:
+      # الضغط كان يصنع فخاً حقيقياً: المستخدم ينقر ملف ZIP فيُظهر أندرويد
+      # «الحزمة تبدو غير صالحة» لأنه ليس APK. الملف المباشر للتثبيت هو .apk فقط.
+      - name: Rename outputs with version + install guide + SHA256 checksums
         run: |
           OUT=build/app/outputs/flutter-apk
-          cp "$OUT/app-release.apk"             "$OUT/A2Z-Horizon-universal-release.apk"
-          cp "$OUT/app-arm64-v8a-release.apk"   "$OUT/A2Z-Horizon-arm64-release.apk"
-          cp "$OUT/app-armeabi-v7a-release.apk" "$OUT/A2Z-Horizon-armv7-release.apk"
-          cp "$OUT/app-x86_64-release.apk"      "$OUT/A2Z-Horizon-x64-release.apk"
+          VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          echo "RELEASE_VERSION=$VER" >> "$GITHUB_ENV"
+          echo "Release version: $VER"
+          cp "$OUT/app-release.apk"             "$OUT/A2Z-Horizon-$VER-universal.apk"
+          cp "$OUT/app-arm64-v8a-release.apk"   "$OUT/A2Z-Horizon-$VER-arm64.apk"
+          cp "$OUT/app-armeabi-v7a-release.apk" "$OUT/A2Z-Horizon-$VER-armv7.apk"
+          cp "$OUT/app-x86_64-release.apk"      "$OUT/A2Z-Horizon-$VER-x64.apk"
+          UNI_MB=$(du -m "$OUT/A2Z-Horizon-$VER-universal.apk" | cut -f1)
+          ARM64_MB=$(du -m "$OUT/A2Z-Horizon-$VER-arm64.apk" | cut -f1)
+          {
+            echo "============================================================"
+            echo "A2Z Horizon - دليل التثبيت الصحيح (الإصدار $VER)"
+            echo "============================================================"
+            echo ""
+            echo "الخطوة 1: حمّل ملف APK مباشرة من صفحة الإصدار:"
+            echo "  لجميع الهواتف (الأضمن): A2Z-Horizon-$VER-universal.apk  (حجمه حوالي ${UNI_MB} ميجابايت)"
+            echo "  أندرويد 7+ حديث:        A2Z-Horizon-$VER-arm64.apk     (حجمه حوالي ${ARM64_MB} ميجابايت)"
+            echo ""
+            echo "تحذيرات مهمة تمنع خطأ الحزمة غير صالحة:"
+            echo "  * ثبّت ملف .apk فقط. لا تنقر ملف ZIP ولا Source code (zip) في صفحة الإصدار —"
+            echo "    أندرويد سيقول الحزمة تبدو غير صالحة لأنه ليس ملف تطبيق."
+            echo "  * إذا كان حجم الملف عندك أصغر بكثير من الحجم أعلاه فالتنزيل ناقص — أعد التنزيل."
+            echo "  * إذا كان التطبيق مثبتاً عندك من مصدر آخر فاحذفه أولاً (تعارض توقيع)."
+            echo ""
+            echo "الخطوة 2: افتح ملف التنزيلات، انقر الملف، واسمح بمصادر غير معروفة إن طُلب."
+            echo ""
+            echo "الخطوة 3: للتحقق من سلامة الملف قارن بصمة SHA-256 مع CHECKSUMS.txt."
+          } > "$OUT/INSTALL-GUIDE.txt"
           cd "$OUT"
-          for APK in A2Z-Horizon-universal-release.apk A2Z-Horizon-arm64-release.apk A2Z-Horizon-armv7-release.apk A2Z-Horizon-x64-release.apk; do
-            zip -9 -q "${APK%.apk}.zip" "$APK"
-          done
-          sha256sum A2Z-Horizon-*.apk A2Z-Horizon-*.zip | tee CHECKSUMS.txt
+          sha256sum A2Z-Horizon-*.apk | tee CHECKSUMS.txt
+          ls -la
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: A2Z-Horizon-APK
           path: |
-            build/app/outputs/flutter-apk/A2Z-Horizon-universal-release.apk
-            build/app/outputs/flutter-apk/A2Z-Horizon-arm64-release.apk
-            build/app/outputs/flutter-apk/A2Z-Horizon-armv7-release.apk
-            build/app/outputs/flutter-apk/A2Z-Horizon-x64-release.apk
-            build/app/outputs/flutter-apk/A2Z-Horizon-*.zip
+            build/app/outputs/flutter-apk/A2Z-Horizon-*-universal.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-*-arm64.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-*-armv7.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-*-x64.apk
+            build/app/outputs/flutter-apk/INSTALL-GUIDE.txt
             build/app/outputs/flutter-apk/CHECKSUMS.txt
           if-no-files-found: error
 
@@ -254,50 +278,45 @@ jobs:
           path: build/symbols
           if-no-files-found: warn
 
-      - name: Attach APKs + ZIPs to GitHub Release (tags only)
+      - name: Attach APKs to GitHub Release (tags only)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           fail_on_unmatched_files: true
           body: |
-            ## أولاً: إذا ظهرت «لم يتم تثبيت التطبيق / الحزمة تبدو غير صالحة» — اقرأ هذا قبل أي شيء
+            ## طريقة التثبيت الصحيحة — 3 خطوات فقط (تقنية 1-2-3)
 
-            **السبب رقم 1 لهذا الخطأ (الأشهر على الإطلاق): النقر على ملف ZIP مباشرة.**
-            ملف `A2Z-Horizon-*.zip` ليس تطبيقاً — أنزّله ثم **فك الضغط عنه** بأي مدير ملفات
-            (ZArchiver / Files / «ملفاتي») ثم ثبّت ملف **APK** الموجود بداخله. أندرويد يرفض
-            أي ملف ليس APK ويظهر رسالة «الحزمة تبدو غير صالحة» بالضبط في هذه الحالة.
+            **1. حمّل الملف المنتهي بـ .apk مباشرة** من قائمة الأصول أعلاه:
+            - لجميع الهواتف دون استثناء (الأضمن): **A2Z-Horizon-${{ env.RELEASE_VERSION }}-universal.apk**
+            - أندرويد 7+ حديث وحجم أصغر: **A2Z-Horizon-${{ env.RELEASE_VERSION }}-arm64.apk**
+            حمّله عبر متصفح الجوال (Chrome) من هذه الصفحة مباشرة.
 
-            **السبب رقم 2: انقطاع التنزيل على الجوال.** إذا كان حجم الملف عندك أصغر من
-            الحجم المذكور أعلاه فالملف ناقص — أنزّل ZIP عبر واي-فاي وأعد المحاولة.
+            **2. بعد اكتمال التنزيل** افتح ملف التنزيلات وانقر الملف، واسمح بـ«مصادر غير معروفة» إن طُلب منك.
 
-            **السبب رقم 3: تعارض توقيع** (إن كان التطبيق مثبتاً عندك من مصدر آخر).
-            انسخ بياناتك المهمة ثم **احذف التطبيق القديم بالكامل** ثم ثبّت هذا الإصدار.
+            **3. إن كان التطبيق مثبتاً عندك من مصدر آخر** احذفه أولاً ثم ثبّت هذا الإصدار.
 
             ---
 
-            ## كل حزم هذا الإصدار موقّعة بالمفتاح الرسمي v2+v3 وبصمة الشهادة d60e4a9f…
-            (مخططا التوقيع الحقيقيان لأندرويد 7+، minSdk 24 — versionCode أعلى من كل ما سبق
-            فتُثبَّت كترقية مباشرة فوق أي إصدار رسمي سابق دون حذف).
+            ## تحذيرات تمنع خطأ «لم يتم تثبيت التطبيق / الحزمة تبدو غير صالحة»
+            - **ثبّت ملف .apk فقط.** لا تنقر «Source code (zip)» ولا أي ملف ZIP — ليسا ملف تطبيق، وأندرويد يرفضهما بهذه الرسالة بالضبط. (تم حذف كل ملفات ZIP من هذا الإصدار لهذا السبب).
+            - تأكد أن **حجم الملف** عندك مطابق للحجم المذكور بجانب الملف في الصفحة؛ الحجم الأصغر بكثير = تنزيل ناقص، أعد المحاولة عبر واي-فاي.
+            - لا تفتح الملف من داخل تطبيقات الدردشة؛ حمّله إلى «التنزيلات» ثم ثبّته من هناك.
 
-            ### أي ملف تنزّل؟
-            - لكل المعماريات دون استثناء (الأضمن): **A2Z-Horizon-universal-release.zip** ← فك الضغط ← ثبّت الـ APK
-            - جهاز حديث (أندرويد 7+ معظم الهواتف): **A2Z-Horizon-arm64-release.zip** ← فك الضغط ← ثبّت الـ APK
+            ## مواصفات الإصدار ${{ env.RELEASE_VERSION }}
+            - versionCode موحّد للحزم الأربع وأعلى من كل الإصدارات السابقة — يثبت كترقية مباشرة فوق أي إصدار رسمي دون حذف.
+            - التوقيع: مفتاح الإصدار الرسمي v2+v3 — بصمة الشهادة d60e4a9f… (نفس مفتاح v16.1.0 الذي ثبت بنجاح على جهازك).
+            - minSdk 24 (أندرويد 7.0) + تعمية كود Dart + رموز الأعطال محفوظة.
+            - الملفات: universal (كل المعماريات) + arm64 + armv7 + x64، ودليل تثبيت INSTALL-GUIDE.txt، وبصمات CHECKSUMS.txt.
 
-            ### خطوات التثبيت بالترتيب
-            1. أنزّل ملف **ZIP** من هذه الصفحة إلى الجهاز.
-            2. فك الضغط بأي مدير ملفات — ستحصل على ملف **.apk**.
-            3. انقر الـ APK واسمح بـ«مصادر غير معروفة» إن طُلب.
-            4. تحقق من سلامة التنزيل: قارن SHA-256 لملفك مع `CHECKSUMS.txt`.
-
-            ### للمطوّرين
+            ## للمطوّرين
             `adb install -r app.apk` يطبع سبب الرفض الحقيقي:
             `INSTALL_FAILED_UPDATE_INCOMPATIBLE` = تعارض توقيع (احذف القديم أولاً) •
             `INSTALL_PARSE_FAILED_NO_CERTIFICATES` = ملف تالف (أعد التنزيل) •
             `INSTALL_FAILED_VERSION_DOWNGRADE` = رقم إصدار أقدم من المثبت.
           files: |
-            build/app/outputs/flutter-apk/A2Z-Horizon-universal-release.apk
-            build/app/outputs/flutter-apk/A2Z-Horizon-arm64-release.apk
-            build/app/outputs/flutter-apk/A2Z-Horizon-armv7-release.apk
-            build/app/outputs/flutter-apk/A2Z-Horizon-x64-release.apk
-            build/app/outputs/flutter-apk/A2Z-Horizon-*.zip
+            build/app/outputs/flutter-apk/A2Z-Horizon-*-universal.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-*-arm64.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-*-armv7.apk
+            build/app/outputs/flutter-apk/A2Z-Horizon-*-x64.apk
+            build/app/outputs/flutter-apk/INSTALL-GUIDE.txt
             build/app/outputs/flutter-apk/CHECKSUMS.txt
