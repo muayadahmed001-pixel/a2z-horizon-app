@@ -17,6 +17,7 @@ import 'customer_account_view.dart';
 import 'customer_life_pages.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
+import 'customer_topup_hub_view.dart';
 import 'customer_family_pockets_view.dart';
 import 'customer_ops.dart';
 import 'customer_split_bill_view.dart';
@@ -277,13 +278,13 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           sub: 'متاجر وطلبات',
           onTap: widget.onOpenMarket ?? () {},
         ),
-      if (_match('شحن رصيد إيداع نقدي', ''))
+      if (_match('شحن سداد رصيد باقات فواتير', ''))
         ServiceGridTile(
-          icon: Icons.account_balance_wallet_rounded,
+          icon: Icons.phone_android_rounded,
           tint: const Color(0xFF059669),
-          label: 'شحن الرصيد',
-          sub: 'وكيل / محفظة / بنك',
-          onTap: () => showFundingHubSheet(context),
+          label: 'الشحن والسداد',
+          sub: 'رصيد وباقات وفواتير',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerTopupHubView())),
         ),
       if (_match('واي فاي كروت إنترنت فواتير', ''))
         ServiceGridTile(

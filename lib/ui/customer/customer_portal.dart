@@ -24,6 +24,7 @@ import 'customer_services_view.dart';
 import 'customer_settings_view.dart';
 import 'agent_request_sheets.dart';
 import 'funding_hub.dart';
+import 'customer_topup_hub_view.dart';
 
 class CustomerPortal extends StatefulWidget {
   const CustomerPortal({super.key});
@@ -56,6 +57,11 @@ class _CustomerPortalState extends State<CustomerPortal> {
       _CustomerHomeTab(
         onOpenMarket: () => setState(() => _currentTab = 1),
         onOpenActivities: () => setState(() => _currentTab = 2),
+        onOpenMore: () {
+          final nav = Navigator.of(context);
+          if (nav.canPop()) nav.pop(); // أغلق صفحة «المزيد» إن كانت مفتوحة
+          setState(() => _currentTab = 1); // ثم افتح تبويب السوق
+        },
       ),
       const MarketScreen(),
       CustomerActivitiesScreen(
@@ -112,10 +118,14 @@ class _CustomerPortalState extends State<CustomerPortal> {
 class _CustomerHomeTab extends StatefulWidget {
   final VoidCallback onOpenMarket;
   final VoidCallback onOpenActivities;
+  /// v16.5: فتح صفحة «المزيد» ثم عند اختيار السوق نُغلق الصفحة ونبدّل
+  /// التبويب — يعمل من سياق البوابة الأم (_currentTab حقلها)
+  final VoidCallback onOpenMore;
 
   const _CustomerHomeTab({
     required this.onOpenMarket,
     required this.onOpenActivities,
+    required this.onOpenMore,
   });
 
   @override
@@ -513,12 +523,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => CustomerServicesView(
-                                  onOpenMarket: () {
-                                    Navigator.of(context).pop();
-                                    setState(() => _currentTab = 1);
-                                  },
-                                ),
+                                builder: (_) => CustomerServicesView(onOpenMarket: widget.onOpenMore),
                               ),
                             )),
                         ],
@@ -555,7 +560,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 children: [
                   // v16.5 (REQ العميل): «شحن الرصيد» هنا = رصيد وباقات التلفون —
                   // أما «تغذية الحساب» فمحفظة المستخدم زرها في بطاقة الرصيد أعلاه
-                  _ServiceBox(icon: Icons.phone_android_rounded, label: 'شحن الرصيد', sub: 'رصيد وباقات التلفون', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'اتصالات')))),
+                  _ServiceBox(icon: Icons.phone_android_rounded, label: 'الشحن والسداد', sub: 'رصيد وباقات وفواتير', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerTopupHubView()))),
                   _ServiceBox(icon: Icons.wifi_rounded, label: 'شبكات الواي فاي', sub: 'كروت وشبكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'إنترنت')))),
                   _ServiceBox(icon: Icons.sports_esports_rounded, label: 'شحن التطبيقات', sub: 'ألعاب واشتراكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'ألعاب وتطبيقات')))),
                   _ServiceBox(icon: Icons.workspace_premium_rounded, label: 'الذهب والفضة', sub: 'خزنة المعادن', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),

@@ -377,6 +377,8 @@ class CustomerSettingsView extends StatelessWidget {
         ),
       ),
     );
+  }
+
   // v16.5: منتقي اللغة — العربية مفعّلة رسمياً، والإنجليزية قيد التجهيز
   void _showLanguageSheet(BuildContext context) {
     final csNow = Theme.of(context).colorScheme;
@@ -415,6 +417,5 @@ class CustomerSettingsView extends StatelessWidget {
         ],
       ),
     );
-  }
   }
 }
