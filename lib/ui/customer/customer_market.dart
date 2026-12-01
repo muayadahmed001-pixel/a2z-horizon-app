@@ -2043,7 +2043,7 @@ class _MarketScreenState extends State<MarketScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. الدولة
-                const Text('الدولة:', style: TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w900, fontSize: 13)),
+                Text('الدولة:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
                 Row(
                   children: countries.map((c) {
@@ -2058,15 +2058,15 @@ class _MarketScreenState extends State<MarketScreen> {
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: isSel ? A2Z.primary : Colors.white.withValues(alpha: 0.08),
+                            color: isSel ? A2Z.primary : A2Z.softBgOf(context),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isSel ? A2Z.primary : Colors.white24),
+                            border: Border.all(color: isSel ? A2Z.primary : A2Z.lineOf(context)),
                           ),
                           alignment: Alignment.center,
                           child: Text(
                             c,
                             style: TextStyle(
-                              color: Colors.white,
+                              color: isSel ? Colors.white : A2Z.inkOf(context),
                               fontSize: 11,
                               fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
                             ),
@@ -2079,7 +2079,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 const SizedBox(height: 16),
 
                 // 2. المنطقة / المحافظة
-                const Text('المنطقة / المحافظة:', style: TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w900, fontSize: 13)),
+                Text('المنطقة / المحافظة:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
@@ -2097,14 +2097,14 @@ class _MarketScreenState extends State<MarketScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isSel ? A2Z.primary : Colors.white.withValues(alpha: 0.08),
+                          color: isSel ? A2Z.primary : A2Z.softBgOf(context),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: isSel ? A2Z.primary : Colors.white24),
+                          border: Border.all(color: isSel ? A2Z.primary : A2Z.lineOf(context)),
                         ),
                         child: Text(
                           r,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: isSel ? Colors.white : A2Z.inkOf(context),
                             fontSize: 11,
                             fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
                           ),
@@ -2116,7 +2116,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 const SizedBox(height: 16),
 
                 // 3. عملة بيع التاجر
-                const Text('سياق عملة بيع التاجر:', style: TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w900, fontSize: 13)),
+                Text('سياق عملة بيع التاجر:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
                 Row(
                   children: currencies.map((curr) {
@@ -2131,15 +2131,15 @@ class _MarketScreenState extends State<MarketScreen> {
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: isSel ? A2Z.primary : Colors.white.withValues(alpha: 0.08),
+                            color: isSel ? A2Z.primary : A2Z.softBgOf(context),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isSel ? A2Z.primary : Colors.white24),
+                            border: Border.all(color: isSel ? A2Z.primary : A2Z.lineOf(context)),
                           ),
                           alignment: Alignment.center,
                           child: Text(
                             curr,
                             style: TextStyle(
-                              color: Colors.white,
+                              color: isSel ? Colors.white : A2Z.inkOf(context),
                               fontSize: 11,
                               fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
                             ),
@@ -2154,7 +2154,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 // 4. فلاتر التوثيق والتقييم والقرب والتوصيل
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('المتاجر الموثقة فقط 🛡️', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text('المتاجر الموثقة فقط 🛡️', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
                   value: _verifiedStoreOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2164,7 +2164,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('الأعلى تقييماً (4.5 ★ فما فوق) ⭐', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text('الأعلى تقييماً (4.5 ★ فما فوق) ⭐', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
                   value: _topRatedOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2174,7 +2174,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('بالقرب منك (ترتيب حسب المسافة) 📍', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text('بالقرب منك (ترتيب حسب المسافة) 📍', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
                   value: _nearYouOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2184,7 +2184,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('المتاجر ذات التوصيل المجاني فقط 🛵', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text('المتاجر ذات التوصيل المجاني فقط 🛵', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
                   value: _deliveryOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2198,7 +2198,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('فئات وخدمات المنصة الكبرى:', style: TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w900, fontSize: 13)),
+                    Text('فئات وخدمات المنصة الكبرى:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
                     if (_mainServiceCat != 'الكل')
                       TextButton(
                         onPressed: () {
@@ -2208,7 +2208,7 @@ class _MarketScreenState extends State<MarketScreen> {
                           });
                           setSheetState(() {});
                         },
-                        child: const Text('عرض الكل', style: TextStyle(fontSize: 11, color: Color(0xFF90CAF9))),
+                        child: Text('عرض الكل', style: TextStyle(fontSize: 11, color: A2Z.brandTextOf(context))),
                       ),
                   ],
                 ),
@@ -2222,9 +2222,9 @@ class _MarketScreenState extends State<MarketScreen> {
                         padding: const EdgeInsets.only(left: 6),
                         child: ChoiceChip(
                           selected: _mainServiceCat == 'الكل',
-                          selectedColor: const Color(0xFF1976D2),
-                          backgroundColor: Colors.white.withValues(alpha: 0.08),
-                          label: const Text('🌐 جميع الخدمات والأنشطة', style: TextStyle(fontSize: 11.5, color: Colors.white)),
+                          selectedColor: A2Z.primary,
+                          backgroundColor: A2Z.softBgOf(context),
+                          label: Text('🌐 جميع الخدمات والأنشطة', style: TextStyle(fontSize: 11.5, color: _mainServiceCat == 'الكل' ? Colors.white : A2Z.inkOf(context))),
                           onSelected: (_) {
                             setState(() {
                               _mainServiceCat = 'الكل';
@@ -2240,12 +2240,12 @@ class _MarketScreenState extends State<MarketScreen> {
                           padding: const EdgeInsets.only(left: 6),
                           child: ChoiceChip(
                             selected: isSel,
-                            selectedColor: const Color(0xFF1976D2),
-                            backgroundColor: Colors.white.withValues(alpha: 0.08),
+                            selectedColor: A2Z.primary,
+                            backgroundColor: A2Z.softBgOf(context),
                             label: Text('${entry.value.emoji} ${entry.value.iconLabel}',
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  color: Colors.white,
+                                  color: isSel ? Colors.white : A2Z.inkOf(context),
                                   fontWeight: isSel ? FontWeight.w800 : FontWeight.normal,
                                 )),
                             onSelected: (_) {
@@ -2266,7 +2266,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 // التصنيفات الفرعية للخدمة المختارة
                 if (_mainServiceCat != 'الكل' && _platformMainServices.containsKey(_mainServiceCat)) ...[
                   Text('التصنيفات التابعة لـ «$_mainServiceCat»:',
-                      style: const TextStyle(color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold, fontSize: 11.5)),
+                      style: TextStyle(color: A2Z.inkSoftOf(context), fontWeight: FontWeight.bold, fontSize: 11.5)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
@@ -2281,14 +2281,14 @@ class _MarketScreenState extends State<MarketScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: isSubSel ? const Color(0xFF0D47A1) : Colors.white.withValues(alpha: 0.08),
+                            color: isSubSel ? A2Z.primary : A2Z.softBgOf(context),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isSubSel ? const Color(0xFF60A5FA) : Colors.white24),
+                            border: Border.all(color: isSubSel ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
                           ),
                           child: Text(
                             sub,
                             style: TextStyle(
-                              color: isSubSel ? Colors.white : Colors.white70,
+                              color: isSubSel ? Colors.white : A2Z.inkSoftOf(context),
                               fontSize: 11,
                               fontWeight: isSubSel ? FontWeight.w900 : FontWeight.w600,
                             ),
@@ -2302,7 +2302,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 const SizedBox(height: 10),
 
                 // 6. الترتيب
-                const Text('ترتيب حسب:', style: TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w900, fontSize: 13)),
+                Text('ترتيب حسب:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -2339,10 +2339,10 @@ class _MarketScreenState extends State<MarketScreen> {
                     A2ZToast.info(context, 'تمت إعادة ضبط جميع الفلاتر');
                   },
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF60A5FA)),
+                    side: BorderSide(color: A2Z.primaryOf(context)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  child: const Text('إعادة ضبط الكل', style: TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w900)),
+                  child: Text('إعادة ضبط الكل', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900)),
                 ),
               ],
             ),
@@ -2363,15 +2363,15 @@ class _MarketScreenState extends State<MarketScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSel ? A2Z.primary : Colors.white.withValues(alpha: 0.08),
+            color: isSel ? A2Z.primary : A2Z.softBgOf(context),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: isSel ? A2Z.primary : Colors.white24),
+            border: Border.all(color: isSel ? A2Z.primary : A2Z.lineOf(context)),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
-              color: Colors.white,
+              color: isSel ? Colors.white : A2Z.inkOf(context),
               fontSize: 11,
               fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
             ),
@@ -2422,9 +2422,9 @@ class _MarketScreenState extends State<MarketScreen> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.06),
+                    color: A2Z.softBgOf(context),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2433,17 +2433,17 @@ class _MarketScreenState extends State<MarketScreen> {
                         children: [
                           Text(r['flag']!, style: const TextStyle(fontSize: 18)),
                           const SizedBox(width: 8),
-                          Text(r['code']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text(r['code']!, style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 13)),
                         ],
                       ),
-                      Text(r['rate']!, style: const TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'A2Z')),
+                      Text(r['rate']!, style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'A2Z')),
                     ],
                   ),
                 )),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'الأسعار المعتمدة من خزانة المنصة، والنظام يتكفل بالتحويل تلقائياً من أي جيب عند الشراء.',
-              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, height: 1.4),
+              style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11, height: 1.4),
               textAlign: TextAlign.center,
             ),
           ],
@@ -2484,17 +2484,17 @@ class _MarketScreenState extends State<MarketScreen> {
             Container(
               height: 120,
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.35),
+                color: A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: A2Z.primary, width: 1.2),
+                border: Border.all(color: A2Z.primaryOf(context), width: 1.2),
               ),
-              child: const Center(
+              child: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.qr_code_scanner_rounded, size: 38, color: Color(0xFF90CAF9)),
-                    SizedBox(height: 6),
-                    Text('امسح كود QR عند مدخل المتجر أو الطاولة', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                    Icon(Icons.qr_code_scanner_rounded, size: 38, color: A2Z.primaryOf(context)),
+                    const SizedBox(height: 6),
+                    Text('امسح كود QR عند مدخل المتجر أو الطاولة', style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 11)),
                   ],
                 ),
               ),
@@ -2505,12 +2505,12 @@ class _MarketScreenState extends State<MarketScreen> {
                 Expanded(
                   child: TextField(
                     controller: codeCtrl,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: A2Z.inkOf(context)),
                     decoration: InputDecoration(
                       hintText: 'أو أدخل رقم المتجر (مثال: 1 أو سوبرماركت)…',
-                      hintStyle: const TextStyle(color: Colors.white38, fontSize: 11.5),
+                      hintStyle: TextStyle(color: A2Z.mutedOf(context), fontSize: 11.5),
                       filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.08),
+                      fillColor: A2Z.softBgOf(context),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
@@ -2536,7 +2536,7 @@ class _MarketScreenState extends State<MarketScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            const Text('المتاجر المتاحة للتسوق الذاتي السريع:', style: TextStyle(color: Color(0xFF90CAF9), fontSize: 11, fontWeight: FontWeight.w800)),
+            Text('المتاجر المتاحة للتسوق الذاتي السريع:', style: TextStyle(color: A2Z.brandTextOf(context), fontSize: 11, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,

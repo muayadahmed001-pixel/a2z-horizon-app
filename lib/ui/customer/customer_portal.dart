@@ -21,6 +21,7 @@ import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
 import 'customer_services_view.dart';
 import 'customer_settings_view.dart';
+import 'customer_ops.dart';
 import 'agent_request_sheets.dart';
 import 'funding_hub.dart';
 import 'customer_topup_hub_view.dart';
@@ -35,9 +36,28 @@ class CustomerPortal extends StatefulWidget {
 class _CustomerPortalState extends State<CustomerPortal> {
   // v16.5 (REQ العميل): 3 تبويبات فقط — 0 رئيسية • 1 سوق • 2 أنشطة
   // حُذف تبويبا «الخدمات» و«الإعدادات»: كل الخدمات داخل «المزيد» في بطاقة
-  // المستخدم، والإعدادات زر الترس في الرأس (اللغة داخلها) — مع السحب
-  // لليمين واليسار للتبديل بين التبويبات الثلاثة
+  // المستخدم، والإعدادات زر الترس في الرأس (اللغة داخلها)
+  // v16.5.1 (REQ العميل): التبديل بالسحب أصبح PageView حقيقي بانزلاق
+  // مرئي يمين/يسار (لا مجرد رصد velocity) + شريط سفلي مخصص لكل واجهة
   int _currentTab = 0;
+  final PageController _pageCtrl = PageController(initialPage: 0);
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  void _goTab(int i) {
+    setState(() => _currentTab = i);
+    if (_pageCtrl.hasClients) {
+      _pageCtrl.animateToPage(
+        i,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
 
   void _openSettings() {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSettingsView()));
@@ -54,17 +74,17 @@ class _CustomerPortalState extends State<CustomerPortal> {
 
     final screens = [
       _CustomerHomeTab(
-        onOpenMarket: () => setState(() => _currentTab = 1),
-        onOpenActivities: () => setState(() => _currentTab = 2),
+        onOpenMarket: () => _goTab(1),
+        onOpenActivities: () => _goTab(2),
         onOpenMore: () {
           final nav = Navigator.of(context);
           if (nav.canPop()) nav.pop(); // أغلق صفحة «المزيد» إن كانت مفتوحة
-          setState(() => _currentTab = 1); // ثم افتح تبويب السوق
+          _goTab(1); // ثم افتح تبويب السوق
         },
       ),
       const MarketScreen(),
       CustomerActivitiesScreen(
-        onOpenMarket: () => setState(() => _currentTab = 1),
+        onOpenMarket: () => _goTab(1),
       ),
     ];
 
@@ -87,28 +107,148 @@ class _CustomerPortalState extends State<CustomerPortal> {
         isNight: app.isNight,
         onThemeToggle: app.toggleTheme,
       ),
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        // عتبة 120: لا تُخطط السحب القصيرة العرضية داخل الشرائح والخرائط
-        onHorizontalDragEnd: (details) {
-          final v = details.primaryVelocity ?? 0;
-          if (v < -120 && _currentTab < screens.length - 1) {
-            setState(() => _currentTab += 1);
-          } else if (v > 120 && _currentTab > 0) {
-            setState(() => _currentTab -= 1);
-          }
-        },
-        child: IndexedStack(
-          index: _currentTab,
-          children: screens,
-        ),
+      body: PageView(
+        controller: _pageCtrl,
+        onPageChanged: (i) => setState(() => _currentTab = i),
+        // KeepAlive: حالة كل واجهة (فلاتر السوق، تمرير الرئيسية، سجلات الأنشطة)
+        // محفوظة عبر السحب — لا يفقد المستخدم مكانه ولا تُعاد الجلبات
+        children: [
+          for (final s in screens) _KeepAlivePage(child: s),
+        ],
       ),
-      bottomNavigationBar: A2ZBottomNav(
-        currentIndex: _currentTab,
-        onTap: (idx) => setState(() => _currentTab = idx),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // الشريط السفلي المخصص لكل واجهة — لكل تبويب أدواته السريعة الخاصة
+          if (_currentTab != 1) _PerInterfaceStrip(tab: _currentTab, goTab: _goTab),
+          A2ZBottomNav(
+            currentIndex: _currentTab,
+            onTap: _goTab,
+          ),
+        ],
       ),
     );
   }
+}
+
+// ============================================================
+// حافظة حالة الصفحة داخل PageView — بدونها يعيد PageView بناء كل
+// واجهة عند كل سحب ويفقد المستخدم التمرير والفلاتر
+// ============================================================
+class _KeepAlivePage extends StatefulWidget {
+  final Widget child;
+  const _KeepAlivePage({required this.child});
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+// ============================================================
+// الشريط السفلي المخصص لكل واجهة (REQ العميل 2/12):
+// «اعدادات وشريط سفلي مخصص لكل واجهه — وكذا يكون واضح أفضل»
+// الرئيسية: أدوات المحفظة السريعة — الأنشطة: السجلات والمحفظة
+// تبويب السوق يستثنى: له شريطه الخاص (السلة/سجل التسوق/المكافآت/الفئات)
+// ============================================================
+class _PerInterfaceStrip extends StatelessWidget {
+  final int tab;
+  final ValueChanged<int> goTab;
+
+  const _PerInterfaceStrip({required this.tab, required this.goTab});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    final List<_StripItem> items;
+    switch (tab) {
+      case 0:
+        items = [
+          _StripItem(Icons.add_card_rounded, 'تغذية الحساب', () => showFundingHubSheet(context)),
+          _StripItem(Icons.swap_horiz_rounded, 'من جيب آخر', () => showDepositSheet(context)),
+          _StripItem(Icons.local_atm_rounded, 'استرداد نقدي', () => showWithdrawSheet(context)),
+          _StripItem(Icons.currency_exchange_rounded, 'تبديل عملة', () => showExchangeSheet(context)),
+        ];
+        break;
+      case 2:
+        items = [
+          _StripItem(Icons.receipt_long_rounded, 'السجل المالي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LedgerPage()))),
+          _StripItem(Icons.toll_rounded, 'المعادن', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),
+          _StripItem(Icons.emoji_events_rounded, 'المكافآت', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
+          _StripItem(Icons.person_rounded, 'حسابي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage()))),
+        ];
+        break;
+      default:
+        items = const [];
+    }
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(top: BorderSide(color: cs.outline.withValues(alpha: 0.35))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (ctx, i) {
+              final it = items[i];
+              return InkWell(
+                onTap: it.onTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(it.icon, size: 17, color: cs.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        it.label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StripItem {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _StripItem(this.icon, this.label, this.onTap);
 }
 
 // ============================================================

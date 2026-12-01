@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../core/network/api_client.dart';
+import '../../core/network/endpoints.dart';
 import '../common/sheets.dart';
 import 'agent_request_sheets.dart';
 import 'bank_deposit_sheet.dart';
@@ -20,6 +22,8 @@ import 'redeem_requests_page.dart';
 
 // ============================================================
 // الورقة: مركز تغذية الحساب
+// v16.5.1 (احتياط الأدمن): تتحقق أولاً من /settings/public — إذا أوقفت
+// الإدارة التغذية مؤقتاً تظهر لافتة «نقدي فقط» وتُقفل قنوات التغذية
 // ============================================================
 void showFundingHubSheet(BuildContext context) {
   A2ZBottomSheet.show(
@@ -34,85 +38,153 @@ void showFundingHubSheet(BuildContext context) {
         if (context.mounted) action();
       }
 
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 4),
-          HubTile(
-            hero: true,
-            icon: Icons.storefront_rounded,
-            tint: const Color(0xFF059669),
-            title: 'عبر وكيل',
-            sub: 'يظهر لك الوكلاء ومتاح كل وكيل للتغذية',
-            onTap: () => go(() => showAgentFundRequestSheet(context)),
-          ),
-          HubTile(
-            hero: true,
-            icon: Icons.account_balance_rounded,
-            tint: const Color(0xFF0F766E),
-            title: 'عبر بنك',
-            sub: 'تظهر لك حسابات المنصة داخل البنوك',
-            onTap: () => go(() => showBankDepositSheet(context, kind: 'BANK')),
-          ),
-          HubTile(
-            hero: true,
-            icon: Icons.smartphone_rounded,
-            tint: const Color(0xFFB45309),
-            title: 'عبر محفظة إلكترونية',
-            sub: 'تظهر لك محافظ المنصة',
-            onTap: () =>
-                go(() => showBankDepositSheet(context, kind: 'EWALLET')),
-          ),
-          const SizedBox(height: 2),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 2,
-            runSpacing: 0,
+      return FutureBuilder<Map<String, dynamic>?>(
+        future: _fetchOpsFlags(),
+        builder: (ctx, snap) {
+          final flags = snap.data;
+          final bool topupDisabled = flags != null && flags['opsTopupEnabled'] == false;
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextButton.icon(
-                onPressed: () => go(() => showDepositSheet(context)),
-                icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                label: const Text(
-                  'من جيب آخر لديك (تبديل فوري)',
-                  style: TextStyle(
-                    fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11.5,
+              const SizedBox(height: 4),
+
+              // ===== لافتة احتياط الأدمن: التغذية موقوفة مؤقتاً — نقدي فقط =====
+              if (topupDisabled) ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: A2Z.badSoftOf(context),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.5), width: 1.4),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.do_not_disturb_on_rounded, color: A2Z.destructiveOf(context), size: 26),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'التغذية موقوفة مؤقتاً — الدفع نقدي فقط',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.5,
+                                color: A2Z.destructiveOf(context),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'أوقفت الإدارة تغذية الحساب مؤقتاً احتياطاً. لا يمكن التغذية عبر الوكيل أو البنك أو المحفظة الإلكترونية حالياً — الشراء والدفع يعملان نقداً كالمعتاد.',
+                              style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context), height: 1.6),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 10),
+              ],
+
+              HubTile(
+                hero: true,
+                icon: Icons.storefront_rounded,
+                tint: const Color(0xFF059669),
+                title: 'عبر وكيل',
+                sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'يظهر لك الوكلاء ومتاح كل وكيل للتغذية',
+                enabled: !topupDisabled,
+                onTap: topupDisabled ? null : () => go(() => showAgentFundRequestSheet(context)),
               ),
-              TextButton.icon(
-                onPressed: () => go(
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const RedeemAndDepositsPage(),
+              HubTile(
+                hero: true,
+                icon: Icons.account_balance_rounded,
+                tint: const Color(0xFF0F766E),
+                title: 'عبر بنك',
+                sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'تظهر لك حسابات المنصة داخل البنوك',
+                enabled: !topupDisabled,
+                onTap: topupDisabled ? null : () => go(() => showBankDepositSheet(context, kind: 'BANK')),
+              ),
+              HubTile(
+                hero: true,
+                icon: Icons.smartphone_rounded,
+                tint: const Color(0xFFB45309),
+                title: 'عبر محفظة إلكترونية',
+                sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'تظهر لك محافظ المنصة',
+                enabled: !topupDisabled,
+                onTap: topupDisabled
+                    ? null
+                    : () => go(() => showBankDepositSheet(context, kind: 'EWALLET')),
+              ),
+              const SizedBox(height: 2),
+              // «من جيب آخر لديك» تبديل داخلي بين الجيوب — ليس تغذية خارجية
+              // فلهذا يبقى متاحاً حتى أثناء إيقاف التغذية الخارجية
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 2,
+                runSpacing: 0,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => go(() => showDepositSheet(context)),
+                    icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                    label: const Text(
+                      'من جيب آخر لديك (تبديل فوري)',
+                      style: TextStyle(
+                        fontFamily: 'A2Z',
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ),
-                ),
-                icon: const Icon(Icons.history_rounded, size: 16),
-                label: const Text(
-                  'مطالباتي السابقة',
-                  style: TextStyle(
-                    fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11.5,
-                  ),
-                ),
+                  if (!topupDisabled)
+                    TextButton.icon(
+                      onPressed: () => go(
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const RedeemAndDepositsPage(),
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.history_rounded, size: 16),
+                      label: const Text(
+                        'مطالباتي السابقة',
+                        style: TextStyle(
+                          fontFamily: 'A2Z',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              HubInfoLine(
+                icon: topupDisabled ? Icons.shield_rounded : Icons.verified_user_rounded,
+                text: topupDisabled
+                    ? 'وضع النقدي فقط (احتياط الإدارة) — تُعاد كل القنوات فور تفعيل التغذية من الإدارة'
+                    : 'المطابقة بالاسم الرباعي ورقم الهاتف + رقم العملية — ثم تحقق بشري قبل إصدار الرصيد',
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          const HubInfoLine(
-            icon: Icons.verified_user_rounded,
-            text:
-                'المطابقة بالاسم الرباعي ورقم الهاتف + رقم العملية — ثم تحقق بشري قبل إصدار الرصيد',
-          ),
-        ],
+          );
+        },
       );
     },
   );
+}
+
+/// قراءة أعلام التشغيل العامة (بلا مصادقة إلزامية) — الفشل يعني «مفعّلة»
+/// لأن الحارس الحقيقي داخل معاملة كل عملية على الخادم
+Future<Map<String, dynamic>?> _fetchOpsFlags() async {
+  try {
+    final res = await ApiClient.instance.get(Endpoints.settingsPublic);
+    return res;
+  } catch (_) {
+    return null;
+  }
 }
 
 // ============================================================
@@ -218,8 +290,9 @@ class HubTile extends StatelessWidget {
   final Color tint;
   final String title;
   final String? sub;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool hero; // البلاطة الرئيسية للقسم: أكبر وبتظليل لوني
+  final bool enabled; // v16.5.1: تعطيل البلاطة عند إيقاف القناة من الإدارة
 
   const HubTile({
     super.key,
@@ -229,82 +302,94 @@ class HubTile extends StatelessWidget {
     this.sub,
     required this.onTap,
     this.hero = false,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final double radius = hero ? 18 : 14;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: hero ? tint.withValues(alpha: 0.08) : cs.surface,
-        borderRadius: BorderRadius.circular(radius),
-        child: InkWell(
-          onTap: onTap,
+    final Color effectiveTint = enabled ? tint : cs.onSurfaceVariant;
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Material(
+          color: hero ? effectiveTint.withValues(alpha: 0.08) : cs.surface,
           borderRadius: BorderRadius.circular(radius),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: hero ? 16 : 12,
-              vertical: hero ? 16 : 12,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(
-                color: hero
-                    ? tint.withValues(alpha: 0.45)
-                    : cs.outline.withValues(alpha: 0.7),
-                width: hero ? 1.4 : 1,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(radius),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: hero ? 16 : 12,
+                vertical: hero ? 16 : 12,
               ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: hero ? 48 : 40,
-                  height: hero ? 48 : 40,
-                  decoration: BoxDecoration(
-                    color: tint.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(hero ? 14 : 12),
-                  ),
-                  child: Icon(icon, size: hero ? 24 : 20, color: tint),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(
+                  color: hero
+                      ? effectiveTint.withValues(alpha: 0.45)
+                      : cs.outline.withValues(alpha: 0.7),
+                  width: hero ? 1.4 : 1,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontFamily: 'A2Z',
-                          fontSize: hero ? 15 : 13,
-                          fontWeight: hero ? FontWeight.w900 : FontWeight.w800,
-                          color: cs.onSurface,
-                          height: 1.3,
-                        ),
-                      ),
-                      if (sub != null && sub!.isNotEmpty) ...[
-                        const SizedBox(height: 3),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: hero ? 48 : 40,
+                    height: hero ? 48 : 40,
+                    decoration: BoxDecoration(
+                      color: effectiveTint.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(hero ? 14 : 12),
+                    ),
+                    child: Icon(icon, size: hero ? 24 : 20, color: effectiveTint),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          sub!,
+                          title,
                           style: TextStyle(
                             fontFamily: 'A2Z',
-                            fontSize: hero ? 11.5 : 10.5,
-                            color: cs.onSurfaceVariant,
-                            height: 1.4,
+                            fontSize: hero ? 15 : 13,
+                            fontWeight: hero ? FontWeight.w900 : FontWeight.w800,
+                            color: enabled ? cs.onSurface : cs.onSurfaceVariant,
+                            height: 1.3,
                           ),
                         ),
+                        if (sub != null && sub!.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            sub!,
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontSize: hero ? 11.5 : 10.5,
+                              color: cs.onSurfaceVariant,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.chevron_left_rounded,
-                  color: cs.onSurfaceVariant,
-                  size: 22,
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  if (!enabled)
+                    Icon(
+                      Icons.lock_rounded,
+                      color: cs.onSurfaceVariant,
+                      size: 20,
+                    )
+                  else
+                    Icon(
+                      Icons.chevron_left_rounded,
+                      color: cs.onSurfaceVariant,
+                      size: 22,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

@@ -56,8 +56,8 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
         builder: (ctx, setMState) {
           return Container(
             height: MediaQuery.of(ctx).size.height * 0.90,
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: A2Z.surfaceOf(ctx),
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),

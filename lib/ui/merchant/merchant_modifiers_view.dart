@@ -43,8 +43,8 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setMState) => Container(
           height: MediaQuery.of(ctx).size.height * 0.75,
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(ctx),
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
@@ -366,7 +366,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
         border: Border.all(color: const Color(0xFFCBD5E1)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: A2Z.inkOf(context).withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

@@ -1,6 +1,7 @@
 // ============================================================
-// A2Z HORIZON — الحدود التشغيلية والعقوبات والأسعار وقاطع الدائرة (Screen 18)
-// مطابقة كاملة 1:1 مع Next.js (LimitsAdmin + SanctionsAdmin + RatesAdmin + HaltsAdmin)
+// A2Z HORIZON — الضوابط والرقابة التشغيلية (Screen 18)
+// مطابقة كاملة 1:1 مع Next.js (OpsFallbackAdmin + LimitsAdmin + SanctionsAdmin + RatesAdmin + HaltsAdmin)
+// 0) احتياط الأدمن: إيقاف تغذية الحساب مؤقتاً (نقدي فقط) + سقوف التغذية/الاسترداد/التسوية/النقدي
 // 1) الحدود وسقوف العمليات بالمكافئ الدولاري وفحص المعاملة
 // 2) قائمة العقوبات وحظر العمليات مع التدقيق
 // 3) أسعار الصرف والمعادن بالحساب التبادلي الحي
@@ -28,7 +29,7 @@ class _AdminControlsViewState extends State<AdminControlsView> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -51,6 +52,7 @@ class _AdminControlsViewState extends State<AdminControlsView> with SingleTicker
           // v15.4.1: الألوان من tabBarTheme الموحد
           indicatorWeight: 3,
           tabs: const [
+            Tab(text: 'احتياط التشغيل'),
             Tab(text: 'الحدود التشغيلية'),
             Tab(text: 'قائمة العقوبات'),
             Tab(text: 'أسعار الصرف والمعادن'),
@@ -61,6 +63,7 @@ class _AdminControlsViewState extends State<AdminControlsView> with SingleTicker
       body: TabBarView(
         controller: _tabController,
         children: const [
+          _OpsFallbackTab(),
           _LimitsTab(),
           _SanctionsTab(),
           _RatesTab(),
@@ -1005,6 +1008,330 @@ class _HaltsTab extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+// ============================================================
+// التبويب 0: احتياط التشغيل (REQ العميل 2/12)
+// «أعمل احتياطك بالأدمن — تقدر توقف تغذية الحساب مؤقتاً وتخليها نقدي
+// فقط، وتعمل سقف للعمليات النقدية خاصة لكل متجر، وسقف لعمليات
+// التغذية خاص لكل مستخدم، وكذلك الاسترداد والتسوية»
+// التنفيذ على الخادم: src/lib/engine/ops-guard.ts — هنا لوحة التحكم
+// ============================================================
+class _OpsFallbackTab extends StatefulWidget {
+  const _OpsFallbackTab();
+
+  @override
+  State<_OpsFallbackTab> createState() => _OpsFallbackTabState();
+}
+
+class _OpsFallbackTabState extends State<_OpsFallbackTab> {
+  bool _loading = true;
+  String? _error;
+
+  bool _topupEnabled = true;
+  final Map<String, TextEditingController> _capCtrls = {
+    'TOPUP_CAP_PER_USER_DAILY_USD': TextEditingController(),
+    'REDEEM_CAP_PER_USER_DAILY_USD': TextEditingController(),
+    'MERCHANT_SETTLE_CAP_PER_STORE_DAILY_USD': TextEditingController(),
+    'AGENT_SETTLE_CAP_DAILY_USD': TextEditingController(),
+    'POS_CASH_SALE_CAP_PER_STORE_DAILY': TextEditingController(),
+  };
+  bool _saving = false;
+
+  static const Map<String, String> _capLabels = {
+    'TOPUP_CAP_PER_USER_DAILY_USD': 'سقف التغذية اليومي لكل مستخدم',
+    'REDEEM_CAP_PER_USER_DAILY_USD': 'سقف الاسترداد اليومي لكل مستخدم',
+    'MERCHANT_SETTLE_CAP_PER_STORE_DAILY_USD': 'سقف التسوية اليومي لكل متجر',
+    'AGENT_SETTLE_CAP_DAILY_USD': 'سقف تسوية الوكيل اليومي',
+    'POS_CASH_SALE_CAP_PER_STORE_DAILY': 'سقف المبيعات النقدية اليومي لكل متجر',
+  };
+  static const Map<String, String> _capHints = {
+    'TOPUP_CAP_PER_USER_DAILY_USD': 'مكافئ دولار — مثال: 200',
+    'REDEEM_CAP_PER_USER_DAILY_USD': 'مكافئ دولار — مثال: 150',
+    'MERCHANT_SETTLE_CAP_PER_STORE_DAILY_USD': 'مكافئ دولار — مثال: 1000',
+    'AGENT_SETTLE_CAP_DAILY_USD': 'مكافئ دولار — مثال: 2000',
+    'POS_CASH_SALE_CAP_PER_STORE_DAILY': 'بعملة المتجر نفسها — مثال: 150000',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in _capCtrls.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final app = context.read<AppState>();
+      final settings = await app.adminFetchServerSettings();
+      final map = {for (final s in settings) '${s['key']}': '${s['value']}'};
+      if (!mounted) return;
+      setState(() {
+        final raw = (map['OPS_TOPUP_ENABLED'] ?? 'true').trim().toLowerCase();
+        _topupEnabled = raw != 'false' && raw != '0' && raw != 'no';
+        for (final key in _capCtrls.keys) {
+          final v = double.tryParse(map[key] ?? '') ?? 0;
+          _capCtrls[key]!.text = v == 0 ? '0' : _prettyNum(v);
+        }
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'تعذر جلب الإعدادات من الخادم — تحقق من الاتصال ثم أعد المحاولة';
+        _loading = false;
+      });
+    }
+  }
+
+  String _prettyNum(double v) => v == v.truncateToDouble() ? v.toInt().toString() : v.toString();
+
+  Future<void> _toggleTopup(bool enabled) async {
+    setState(() => _topupEnabled = enabled);
+    try {
+      final app = context.read<AppState>();
+      final res = await app.adminSetServerSetting('OPS_TOPUP_ENABLED', enabled ? 'true' : 'false');
+      if (!mounted) return;
+      if (res.ok) {
+        A2ZToast.success(
+          context,
+          enabled
+              ? 'أُعيدت تغذية الحساب — كل القنوات تعمل الآن'
+              : 'أُوقفت تغذية الحساب مؤقتاً — الدفع نقدي فقط (احتياط مفعل)',
+        );
+      } else {
+        setState(() => _topupEnabled = !enabled);
+        A2ZToast.error(context, res.message);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _topupEnabled = !enabled);
+      A2ZToast.error(context, 'فشل الحفظ على الخادم — أعد المحاولة');
+    }
+  }
+
+  Future<void> _saveCaps() async {
+    setState(() => _saving = true);
+    try {
+      final app = context.read<AppState>();
+      for (final entry in _capCtrls.entries) {
+        final v = double.tryParse(entry.value.text.trim().replaceAll(',', '')) ?? 0;
+        if (v < 0) throw 'السقوف لا تقبل قيماً سالبة';
+        final res = await app.adminSetServerSetting(entry.key, v.toString());
+        if (!res.ok) throw res.message;
+      }
+      if (!mounted) return;
+      A2ZToast.success(context, 'حُفظت السقوف اليومية — تُفحص داخل معاملة كل عملية');
+    } catch (e) {
+      if (!mounted) return;
+      A2ZToast.error(context, e is String ? e : 'فشل حفظ السقوف — تحقق من القيم والاتصال');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final cs = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // ===== 1) قاطع التغذية (نقدي فقط) =====
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _topupEnabled ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: _topupEnabled ? A2Z.okOf(context).withValues(alpha: 0.5) : A2Z.destructiveOf(context).withValues(alpha: 0.5),
+              width: 1.4,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: A2Z.lineOf(context)),
+                    ),
+                    child: Icon(
+                      _topupEnabled ? Icons.savings_rounded : Icons.do_not_disturb_on_rounded,
+                      color: _topupEnabled ? A2Z.okOf(context) : A2Z.destructiveOf(context),
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _topupEnabled ? 'تغذية الحساب مفعّلة' : 'التغذية موقوفة — نقدي فقط',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14.5,
+                            color: _topupEnabled ? A2Z.okOf(context) : A2Z.destructiveOf(context),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _topupEnabled
+                              ? 'الوكلاء والبنك والمحافظ الإلكترونية يستقبلون التغذية طبيعياً'
+                              : 'كل قنوات التغذية مرفوضة فوراً: طلب الوكيل، البنك، المحفظة، الإيداع المباشر — والبيع والدفع نقدي',
+                          style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: !_topupEnabled,
+                    activeThumbColor: A2Z.destructiveOf(context),
+                    onChanged: (v) => _toggleTopup(!v),
+                  ),
+                ],
+              ),
+              if (!_topupEnabled) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: A2Z.lineOf(context)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 15, color: A2Z.warnOf(context)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'احتياط حي: العميل يرى لافتة «التغذية موقوفة — الدفع نقدي فقط» في مركز التغذية فوراً',
+                          style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context), height: 1.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // ===== 2) السقوف اليومية =====
+        Row(
+          children: [
+            Icon(Icons.speed_rounded, size: 18, color: cs.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'السقوف اليومية (احتياط الأدمن)',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+              ),
+            ),
+            Text(
+              '0 = بلا سقف',
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'تُفحص داخل معاملة كل عملية على الخادم: التغذية والاسترداد لكل مستخدم، والتسوية والنقدي لكل متجر/وكيل — بالمكافئ الدولاري الموحد (عدا سقف المبيعات النقدية بعملة المتجر).',
+          style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.6),
+        ),
+        const SizedBox(height: 12),
+        ..._capCtrls.keys.map((key) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: TextField(
+                controller: _capCtrls[key],
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 14),
+                decoration: InputDecoration(
+                  labelText: _capLabels[key],
+                  hintText: _capHints[key],
+                  helperText: 'اكتب 0 لتعطيل السقف تماماً',
+                  prefixIcon: const Icon(Icons.shield_outlined, size: 20),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            )),
+        const SizedBox(height: 6),
+        FilledButton.icon(
+          onPressed: _saving ? null : _saveCaps,
+          style: FilledButton.styleFrom(
+            backgroundColor: cs.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          icon: _saving
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.save_rounded, size: 19),
+          label: Text(_saving ? 'جارٍ الحفظ…' : 'حفظ السقوف اليومية'),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: A2Z.warnSoftOf(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.lock_clock_rounded, size: 16, color: A2Z.warnOf(context)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'كل تغيير هنا يسجل في سجل التدقيق (SYSTEM_SETTING_SET) باسم حسابك — والسقوف تعمل بلا إعادة تشغيل وتنطبق فوراً على كل البوابات.',
+                  style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context), height: 1.6),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

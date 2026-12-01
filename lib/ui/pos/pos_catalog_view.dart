@@ -726,9 +726,9 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
       child: Container(
         constraints: const BoxConstraints(maxWidth: 420),
         decoration: BoxDecoration(
-          color: const Color(0xFF0A0F1E),
+          color: A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0x401976D2)),
+          border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.3)),
           boxShadow: const [
             BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10)),
           ],
@@ -745,11 +745,11 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: const Color(0x261976D2),
+                    color: A2Z.primaryOf(context).withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF1976D2)),
+                    border: Border.all(color: A2Z.primaryOf(context)),
                   ),
-                  child: const Icon(Icons.qr_code_scanner, color: Color(0xFF90CAF9), size: 20),
+                  child: Icon(Icons.qr_code_scanner, color: A2Z.primaryOf(context), size: 20),
                 ),
                 const SizedBox(width: 10),
                 const Expanded(
@@ -758,17 +758,17 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                     children: [
                       Text(
                         'ماسح الباركود',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                        style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w900, fontSize: 15),
                       ),
                       Text(
                         'مسدّس الباركود يكتب في الحقل أدناه — أو أدخل الرمز يدوياً (الكاميرا غير مفعّلة بعد)',
-                        style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                        style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white70),
+                  icon: Icon(Icons.close, color: A2Z.inkSoftOf(context)),
                   tooltip: 'إغلاق',
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -828,7 +828,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                     child: Text(
                       'امسح بمسدّس الباركود أو أدخل الرمز يدوياً بالأسفل',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -839,21 +839,23 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
             // إدخال يدوي للباركود
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
+                color: A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: A2Z.lineOf(context)),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: TextField(
                 controller: _manualBarcodeCtrl,
                 autofocus: true,
+                textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _scan(),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: A2Z.inkOf(context), fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'أدخل الباركود أو SKU يدوياً...',
-                  hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                  hintStyle: TextStyle(color: A2Z.mutedOf(context), fontSize: 12),
                   border: InputBorder.none,
                   suffixIcon: IconButton(
-                    icon: const Icon(Icons.arrow_forward, color: Color(0xFF60A5FA), size: 18),
+                    icon: Icon(Icons.arrow_forward, color: A2Z.primaryOf(context), size: 18),
                     tooltip: 'بحث عن الصنف',
                     onPressed: _scan,
                   ),
@@ -864,9 +866,9 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
 
             // محاكاة سريعة لأصناف المتجر — وضع التطوير فقط
             if (kDebugMode) ...[
-              const Text(
+              Text(
                 'أصناف المتجر للمحاكاة الفورية (وضع التطوير فقط):',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w800),
+                style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -876,7 +878,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                   return ActionChip(
                     avatar: const Icon(Icons.qr_code, size: 14, color: Color(0xFF60A5FA)),
                     label: Text('${p.name} (${Money.fmt(p.price)} ر.ي)'),
-                    backgroundColor: const Color(0xFF1E293B),
+                    backgroundColor: A2Z.softBgOf(context),
                     labelStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),

@@ -13,6 +13,7 @@ import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../../core/theme.dart';
 
 class AdminAmanahView extends StatelessWidget {
   const AdminAmanahView({super.key});
@@ -625,9 +626,9 @@ class AdminAmanahView extends StatelessWidget {
         maxChildSize: 0.95,
         minChildSize: 0.5,
         builder: (_, scrollCtrl) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(context),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.all(20),
           child: ListView(

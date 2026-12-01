@@ -135,6 +135,10 @@ class Endpoints {
   static const String adminLimits = '/admin/limits';
   static const String adminLimitUpdate = '/admin/limit-update';
 
+  // ---------- إعدادات تشغيلية عامة (v16.5.1 — احتياط الأدمن) ----------
+  // GET عام بلا مصادقة: حالة التغذية (مفعّلة/موقوفة — نقدي فقط) لعرضها في مركز التغذية
+  static const String settingsPublic = '/settings/public';
+
   // ---------- مراجعة الإدارة: طلبات الانضمام + الغرف + التوثيق + الإشعارات ----------
   static const String adminJoinList = '/admin/join-list';
   static const String adminJoinApprove = '/admin/join-approve';

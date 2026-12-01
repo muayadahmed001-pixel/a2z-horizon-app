@@ -15,6 +15,7 @@ import '../../core/network/api_client.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import 'pos_printer.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
@@ -981,6 +982,10 @@ class _PosSellState extends State<_PosSell> {
       ..writeln('إيصال موثّق من منصة A2Z');
     final receipt = receiptText.toString();
 
+    // v16.5.1 (REQ العميل): الطابعة الحرارية بلوتوث — الفاتورة القابلة
+    // للطباعة تُصوَّر من RepaintBoundary وتُرسل raster ESC/POS فتُطبع
+    // العربية بلا تشويه على أي طابعة حرارية
+    final GlobalKey receiptPrintKey = GlobalKey();
     showDialog(
       context: context,
       barrierLabel: 'إغلاق',
@@ -990,7 +995,9 @@ class _PosSellState extends State<_PosSell> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
         ],
         // ورق الفاتورة الحرارية أبيض دائماً (محاكاة ورق 80mm) — ليس خلفية بطاقة
-        content: Container(
+        content: RepaintBoundary(
+          key: receiptPrintKey,
+          child: Container(
           width: 320,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1049,6 +1056,45 @@ class _PosSellState extends State<_PosSell> {
                 ),
               ),
               const SizedBox(height: 16),
+              // v16.5.1: زر الطباعة على الطابعة الحرارية بلوتوث (REQ العميل)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.black87,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: () async {
+                  try {
+                    if (!await PosPrinter.isBluetoothOn()) {
+                      toast(context, 'فعّل البلوتوث أولاً لطباعة الفاتورة', error: true);
+                      return;
+                    }
+                    if (!await PosPrinter.isConnected()) {
+                      // لا طابعة موصولة: افتح ورقة اختيار الطابعة ثم أكمل إن وُصلت
+                      await showModalBottomSheet(
+                        context: ctx,
+                        isScrollControlled: true,
+                        backgroundColor: Theme.of(ctx).colorScheme.surface,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                        ),
+                        builder: (_) => const PosPrinterSettingsSheet(),
+                      );
+                      if (!await PosPrinter.isConnected()) return;
+                    }
+                    final png = await captureRepaintBoundaryAsPng(receiptPrintKey);
+                    await PosPrinter.printPngBytes(png);
+                    if (!ctx.mounted) return;
+                    toast(ctx, 'أُرسلت الفاتورة إلى الطابعة «${PosPrinter.connectedName ?? ''}» ✓');
+                  } catch (e) {
+                    if (!ctx.mounted) return;
+                    toast(ctx, 'تعذرت الطباعة — تحقق من الطابعة والاتصال ثم أعد المحاولة', error: true);
+                  }
+                },
+                icon: const Icon(Icons.print_rounded, size: 18),
+                label: const Text('طباعة على الطابعة الحرارية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -1094,6 +1140,7 @@ class _PosSellState extends State<_PosSell> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -1858,6 +1905,22 @@ class _PosMore extends StatelessWidget {
                   balanceLine: snap.hasError
                       ? 'تعذر تحميل رصيد الدرج — اسحب للتحديث'
                       : (shift == null ? 'لا توجد وردية مفتوحة بعد' : 'نقد الدرج المتوقع: ${Money.fmt(drawer, withSymbol: true)}'),
+                ),
+                // v16.5.1 (REQ العميل): الطابعة الحرارية بلوتوث — عتاد نقطة البيع
+                A2ZSettingsGroup(
+                  icon: Icons.print_outlined,
+                  title: 'العتاد والطباعة',
+                  subtitle: 'الطابعة الحرارية للفواتير — قارئ الباركود والكيبورد الفعليان يعملان مباشرة في حقول البيع',
+                  tiles: [
+                    A2ZSettingsTile(
+                      icon: Icons.print_rounded,
+                      title: 'الطابعة الحرارية بلوتوث',
+                      subtitle: PosPrinter.hasRememberedDevice
+                          ? 'آخر طابعة: ${PosPrinter.connectedName ?? '—'} — إعادة الاتصال أو تغييرها'
+                          : 'اختر الطابعة المقترنة ووصّلها ثم جرّب طباعة تجريبية',
+                      onTap: () => showPosPrinterSettingsSheet(context),
+                    ),
+                  ],
                 ),
                 A2ZSettingsGroup(
                   icon: Icons.badge_outlined,

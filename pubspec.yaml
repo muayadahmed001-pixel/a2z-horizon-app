@@ -1,7 +1,7 @@
 name: a2z_horizon
 description: "A2Z Horizon - منصة تجارية ومالية متكاملة (5 بوابات) تعمل محلياً بدون إنترنت بقاعدة بيانات SQLite"
 publish_to: 'none'
-version: 16.5.0+48
+version: 16.5.1+49
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -31,6 +31,12 @@ dependencies:
   qr_flutter: ^4.1.0
   # REQ العميل 30/11: صورة السيلفي للتوثيق (بطاقة/جواز/رخصة + سيلفي) — تعمل على الويب والأندرويد
   image_picker: ^1.1.2
+  # REQ العميل 2/12: الطابعة الحرارية بلوتوث (ESC/POS) لطباعة فواتير نقطة البيع
+  # الفاتورة تُرسم كصورة ثم تُرسل raster — تدعم العربية على أي طابعة حرارية
+  print_bluetooth_thermal: ^1.2.5
+  esc_pos_utils_plus: ^2.0.4
+  # تحويل صورة الفاتورة (PNG) إلى raster ESC/POS — نفس الحزمة التي تعتمدها esc_pos_utils_plus
+  image: ^4.2.0
 
 dev_dependencies:
   flutter_test:

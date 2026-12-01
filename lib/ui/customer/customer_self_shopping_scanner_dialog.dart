@@ -1,13 +1,17 @@
 // ============================================================
 // A2Z HORIZON — إدخال باركود التسوق الذاتي للعميل
 // نافذة إدخال يدوي للباركود/SKU مع قائمة أصناف المتجر (POS / Self-Shopping)
-// ماسح الكاميرا غير مضمّن بعد — الإدخال اليدوي والاختيار من القائمة يعملان فورياً
+// v16.5.1: تتبع الثيم الرسمي بالكامل (فاتح/ليلي) — كانت مبنية بألوان
+// ليلية صلبة فتختفي النصوص على السطح الفاتح (شكوى العميل بالصور)
+// تعمل مع قارئ الباركود الفعلي (HID/كيبورد): حقل مركّز تلقائياً
+// والإرسال عند Enter الذي يرسله القارئ بعد كل مسح
 // ============================================================
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
@@ -31,12 +35,14 @@ class CustomerSelfShoppingScannerDialog extends StatefulWidget {
 
 class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShoppingScannerDialog> {
   final TextEditingController _manualBarcodeCtrl = TextEditingController();
+  final FocusNode _barcodeFocus = FocusNode(autofocus: true);
   Product? _lastScannedProduct;
   bool _isAdding = false;
 
   @override
   void dispose() {
     _manualBarcodeCtrl.dispose();
+    _barcodeFocus.dispose();
     super.dispose();
   }
 
@@ -65,6 +71,8 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
       app.bump();
       widget.onCartUpdated?.call();
       A2ZToast.success(context, 'تمت إضافة «${p.name}» إلى سلة التسوق الذاتي ✓');
+      // جاهز للمسح التالي فوراً — القارئ الفعلي يرسل مسحاً بعد مسح
+      _barcodeFocus.requestFocus();
     } catch (_) {
       if (!mounted) return;
       setState(() => _isAdding = false);
@@ -92,6 +100,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -99,11 +108,11 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
       child: Container(
         constraints: const BoxConstraints(maxWidth: 440),
         decoration: BoxDecoration(
-          color: const Color(0xFF0A0F1E),
+          color: cs.surface,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0x551976D2), width: 1.5),
+          border: Border.all(color: cs.primary.withValues(alpha: 0.35), width: 1.5),
           boxShadow: const [
-            BoxShadow(color: Color(0x88000000), blurRadius: 28, offset: Offset(0, 12)),
+            BoxShadow(color: Color(0x55000000), blurRadius: 28, offset: Offset(0, 12)),
           ],
         ),
         padding: const EdgeInsets.all(20),
@@ -119,11 +128,11 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: const Color(0x261976D2),
+                      color: cs.primary.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF1976D2)),
+                      border: Border.all(color: cs.primary),
                     ),
-                    child: const Icon(Icons.qr_code_scanner, color: Color(0xFF90CAF9), size: 22),
+                    child: Icon(Icons.qr_code_scanner, color: cs.primary, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -132,19 +141,21 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                       children: [
                         Row(
                           children: [
-                            const Text(
-                              'إدخال باركود التسوق الذاتي',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+                            Flexible(
+                              child: Text(
+                                'إدخال باركود التسوق الذاتي',
+                                style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w900, fontSize: 16),
+                              ),
                             ),
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1E3A8A),
+                                color: cs.primary.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: const Text('تسوق ذاتي 🛒',
-                                  style: TextStyle(color: Color(0xFF93C5FD), fontSize: 10, fontWeight: FontWeight.bold)),
+                              child: Text('تسوق ذاتي 🛒',
+                                  style: TextStyle(color: cs.primary, fontSize: 10, fontWeight: FontWeight.bold)),
                             ),
                           ],
                         ),
@@ -152,27 +163,27 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                           widget.store != null
                               ? 'متجر: ${widget.store!.name} — أدخل الباركود يدوياً أو اختر من القائمة'
                               : 'أدخل الباركود يدوياً أو اختر من القائمة لإضافة السلعة فوراً',
-                          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                          style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     tooltip: 'إغلاق',
-                    icon: const Icon(Icons.close, color: Colors.white70),
+                    icon: Icon(Icons.close, color: A2Z.inkSoftOf(context)),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
 
-              // لوحة توضيح صادقة: ماسح الكاميرا غير مضمّن بعد — الإدخال اليدوي والقائمة يعملان
+              // لوحة الإدخال: حقل باركود جاهز للقارئ الفعلي (HID/كيبورد) + الإدخال اليدوي
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF030712),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF1E293B)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Row(
                   children: [
@@ -180,35 +191,35 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: const Color(0x26F59E0B),
+                        color: A2Z.warnSoftOf(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFF59E0B), width: 1.2),
+                        border: Border.all(color: A2Z.warnOf(context), width: 1.2),
                       ),
-                      child: const Icon(Icons.qr_code_rounded, color: Color(0xFFF59E0B), size: 24),
+                      child: Icon(Icons.qr_code_rounded, color: A2Z.warnOf(context), size: 24),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'أدخل الباركود يدوياً أو اختر من القائمة',
-                            style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800),
+                          Text(
+                            'وجّه قارئ الباركود للحقل أو اكتب يدوياً',
+                            style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 3),
-                          const Text(
-                            'ماسح الكاميرا سيتوفر في إصدار قادم',
-                            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                          Text(
+                            'القارئ الفعلي (USB/بلوتوث) يكتب في الحقل ويرسل تلقائياً',
+                            style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11),
                           ),
                         ],
                       ),
                     ),
                     if (_isAdding) ...[
                       const SizedBox(width: 10),
-                      const SizedBox(
+                      SizedBox(
                         width: 14,
                         height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF90CAF9)),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
                       ),
                     ],
                   ],
@@ -216,34 +227,38 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
               ),
               if (_isAdding) ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'جارٍ إضافة الصنف للسلة...',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF90CAF9), fontSize: 11, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: cs.primary, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
               ],
               const SizedBox(height: 16),
 
-              // حقل إدخال يدوي للباركود أو الـ SKU
+              // حقل إدخال يدوي للباركود أو الـ SKU — مركّز تلقائياً لاستقبال القارئ
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF334155)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: TextField(
                   controller: _manualBarcodeCtrl,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  focusNode: _barcodeFocus,
+                  autofocus: true,
+                  keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.done,
+                  style: TextStyle(color: A2Z.inkOf(context), fontSize: 13),
                   onSubmitted: (_) => _processManualInput(),
                   decoration: InputDecoration(
                     hintText: 'ادخل الباركود أو SKU يدوياً...',
-                    hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                    hintStyle: TextStyle(color: A2Z.mutedOf(context), fontSize: 12),
                     border: InputBorder.none,
-                    prefixIcon: const Icon(Icons.qr_code, color: Color(0xFF60A5FA), size: 18),
+                    prefixIcon: Icon(Icons.qr_code, color: cs.primary, size: 18),
                     suffixIcon: IconButton(
                       tooltip: 'إضافة الصنف',
-                      icon: const Icon(Icons.arrow_back, color: Color(0xFF60A5FA), size: 18),
+                      icon: Icon(Icons.arrow_back, color: cs.primary, size: 18),
                       onPressed: _isAdding ? null : _processManualInput,
                     ),
                   ),
@@ -255,13 +270,13 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'أصناف المتجر المتاحة:',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w800),
+                    style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11, fontWeight: FontWeight.w800),
                   ),
                   Text(
                     '(${widget.availableProducts.length} صنف متاح)',
-                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
+                    style: TextStyle(color: A2Z.mutedOf(context), fontSize: 10),
                   ),
                 ],
               ),
@@ -274,11 +289,11 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                   return ActionChip(
                     avatar: Text(p.emoji.isNotEmpty ? p.emoji : '📦', style: const TextStyle(fontSize: 14)),
                     label: Text('${p.name} (${Money.fmt(p.price)} ر.ي)'),
-                    backgroundColor: const Color(0xFF1E293B),
-                    labelStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                    backgroundColor: A2Z.softBgOf(context),
+                    labelStyle: TextStyle(color: A2Z.inkOf(context), fontSize: 11, fontWeight: FontWeight.w700),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
-                      side: const BorderSide(color: Color(0xFF334155)),
+                      side: BorderSide(color: A2Z.lineOf(context)),
                     ),
                     onPressed: _isAdding ? null : () => _handleProductScanned(p),
                   );
@@ -291,19 +306,19 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111C36),
+                    color: A2Z.okSoftOf(context),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFF2563EB)),
+                    border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.6)),
                   ),
                   child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF16A34A).withValues(alpha: 0.2),
+                          color: A2Z.okOf(context).withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.shopping_cart_checkout, color: Color(0xFF4ADE80), size: 20),
+                        child: Icon(Icons.shopping_cart_checkout, color: A2Z.okOf(context), size: 20),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -312,12 +327,12 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                           children: [
                             Text(
                               'السلة: ${app.cartCount} أصناف جاهزة',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                              style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w900, fontSize: 13),
                             ),
                             if (_lastScannedProduct != null)
                               Text(
                                 'آخر صنف: ${_lastScannedProduct!.name}',
-                                style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 11),
+                                style: TextStyle(color: A2Z.brandTextOf(context), fontSize: 11),
                                 overflow: TextOverflow.ellipsis,
                               ),
                           ],
@@ -332,7 +347,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                           );
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: A2Z.okOf(context),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
