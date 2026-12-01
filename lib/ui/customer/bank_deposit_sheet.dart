@@ -203,10 +203,9 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
       return;
     }
     setState(() => _busy = false);
-    // دفاعية: لا تُقرأ خريطة الرد إلا إن كانت خريطة فعلاً — أي شكل غير متوقع
-    // من الخادم يبقى مطالبة فارغة بدل استثناء يعلّق الورقة بشاشة بيضاء
-    final resMap = r.data is Map ? (r.data as Map) : const <String, dynamic>{};
-    final claim = resMap['claim'];
+    // دفاعية: الرد دائماً خريطة (OpResult.data) — المطالبة قد تكون مفقودة في
+    // أي شكل غير متوقع من الخادم، فتُعامل كخريطة فارغة بدل استثناء يعلّق الورقة
+    final claim = r.data['claim'];
     final host = widget.host;
     Navigator.pop(context); // إغلاق الورقة
     if (!host.mounted) return;
