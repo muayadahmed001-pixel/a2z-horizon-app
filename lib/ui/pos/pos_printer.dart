@@ -18,7 +18,6 @@ import 'dart:ui' as ui;
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
 import 'package:image/image.dart' as imgpkg;
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
