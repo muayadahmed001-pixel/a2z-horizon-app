@@ -15,12 +15,12 @@ import '../../state/app_state.dart';
 import '../../core/constants.dart';
 import '../../core/pay_pin.dart';
 import '../common/geo_qr_views.dart';
+import '../common/security_center.dart';
 import '../common/settings.dart';
 import '../common/widgets.dart';
 import 'customer_account_widgets.dart';
 import 'customer_life_pages.dart';
 import 'customer_market.dart';
-import 'customer_security_view.dart';
 import 'customer_support_about_view.dart';
 import 'customer_wallet_pages.dart';
 import 'display_name_sheet.dart';
@@ -219,10 +219,10 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       A2ZSettingRow(
                         icon: '🔐',
                         label: 'الأمان وكلمة المرور',
-                        sub: 'غيّر كلمة المرور وحافظ على حسابك',
+                        sub: 'مركز الأمان الكامل: رمز الدفع، كلمة المرور، التوثيق، والجلسة',
                         onClick: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const CustomerSecurityView()),
+                          MaterialPageRoute(builder: (_) => const A2ZSecurityCenter()),
                         ),
                       ),
                     ],

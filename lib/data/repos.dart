@@ -856,6 +856,25 @@ class Repo {
 
   /// رفع/تحديث طلب قادم من الخادم (طلبات بوابة الويب أو أي جهاز آخر)
   /// داخل الجهاز المحلي حتى تظهر في بوابة التاجر/الكابتن فوراً
+  /// إصلاح تدفق الكابتن: حالة الخادم لا تصلح كمرحلة توصيل مباشرة —
+  /// «IN_DELIVERY» ليست مرحلة من مراحل التوصيل الخمس، وكانت تُكتب في stage
+  /// فتختفي أزرار مراحل التوصيل ويظهر زر PIN وحده. الآن نُترجم الحالة إلى
+  /// مرحلة صحيحة، ونحافظ على تقدم الكابتن المحلي عند ثبات الحالة على الخادم.
+  String serverStatusToStage(String status) {
+    switch (status) {
+      case 'CONFIRMED':
+        return 'HEADING_TO_STORE'; // مؤكد — الكابتن يبدأ متجهاً للمتجر
+      case 'IN_DELIVERY':
+        return 'HEADING_TO_STORE';
+      case 'DELIVERED':
+        return 'DELIVERED';
+      case 'CANCELLED':
+        return 'CANCELLED';
+      default:
+        return 'HEADING_TO_STORE'; // PENDING وغيرها — بداية المسار
+    }
+  }
+
   Future<void> upsertServerOrder({
     required String remoteId,
     required int localStoreId,
@@ -930,7 +949,7 @@ class Repo {
           'commission': 0,
           'paymentMethod': 'WALLET',
           'status': status,
-          'stage': status,
+          'stage': serverStatusToStage(status),
           'deliveryPin': '1234',
           'orderType': 'DELIVERY',
           'address': (o['address'] ?? '').toString(),
@@ -939,10 +958,14 @@ class Repo {
           'updatedAt': now,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
       } else {
-        // لا نكتّب على حركات محلية أحدث — نحدّث الحالة فقط إن تغيّرت على الخادم
+        // لا نكتّب على حركات محلية أحدث — نحدّث الحالة فقط إن تغيّرت على الخادم،
+        // والمرحلة تُترجم من الحالة (وليست نسخاً حرفياً) حتى لا تنكسر أزرار مراحل التوصيل
         final row = existing.first;
         if ((row['status'] as String? ?? '') != status) {
-          await d.update('orders', {'status': status, 'stage': status, 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
+          await d.update('orders', {'status': status, 'stage': serverStatusToStage(status), 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
+        } else if ((row['stage'] as String? ?? '') == status || (row['stage'] as String? ?? '').isEmpty) {
+          // ترحيل الصفوف القديمة التي كُتبت فيها الحالة كمرحلة حرفياً (IN_DELIVERY وغيرها)
+          await d.update('orders', {'stage': serverStatusToStage(status)}, where: 'id = ?', whereArgs: [localId]);
         }
         if (riderId != null && row['riderId'] == null) {
           await d.update('orders', {'riderId': riderId}, where: 'id = ?', whereArgs: [localId]);
@@ -988,13 +1011,15 @@ class Repo {
   }
 
   /// تحديث حالة الطلب المحلي المنسوخ بعد تنفيذ إجراء على الخادم
+  /// (المرحلة تُترجم من الحالة — «IN_DELIVERY» → «HEADING_TO_STORE» —
+  /// حتى تبقى أزرار مراحل التوصيل الخمس ظاهرة للكابتن بعد القبول)
   Future<void> setServerOrderStatus(String remoteId, String status) async {
     final d = await db;
     final now = DateTime.now().toIso8601String();
     final rows = await d.query('remote_orders', where: 'remoteId = ?', whereArgs: [remoteId], limit: 1);
     if (rows.isEmpty) return;
     final localId = rows.first['localOrderId'] as int;
-    await d.update('orders', {'status': status, 'stage': status, 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
+    await d.update('orders', {'status': status, 'stage': serverStatusToStage(status), 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
     await d.update('remote_orders', {'status': status, 'updatedAt': now}, where: 'remoteId = ?', whereArgs: [remoteId]);
   }
 

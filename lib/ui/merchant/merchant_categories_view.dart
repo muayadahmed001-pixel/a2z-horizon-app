@@ -235,12 +235,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
     context.watch<AppState>();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إدارة التصنيفات والفئات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-        backgroundColor: A2Z.navyDark,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-      ),
+      appBar: A2ZAppBar(title: 'إدارة التصنيفات والفئات'),
       body: RefreshIndicator(
         onRefresh: () async {
           final next = _load();

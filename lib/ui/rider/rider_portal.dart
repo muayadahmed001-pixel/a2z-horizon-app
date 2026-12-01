@@ -238,7 +238,11 @@ class _TaskCard extends StatelessWidget {
         final customer = snap.hasData ? snap.data![1] as User? : null;
         final items = snap.hasData ? snap.data![2] as List<OrderItem> : <OrderItem>[];
 
-        final currentStage = o.stage;
+        // تطبيع المرحلة: أي قيمة قديمة أو غير صحيحة (مثل «IN_DELIVERY» المكتوبة
+        // سابقاً من مزامنة الخادم) تُعاد لبداية المسار حتى تظهر أزرار المراحل
+        // الخمس كاملة بدل زر PIN وحده — نفس حماية serverStatusToStage في repos
+        const deliveryStages = {'ACCEPTED', 'HEADING_TO_STORE', 'ARRIVED_STORE', 'PICKED_UP', 'HEADING_TO_CLIENT', 'ARRIVED_CLIENT', 'DELIVERED'};
+        final currentStage = deliveryStages.contains(o.stage) ? o.stage : 'HEADING_TO_STORE';
 
         return Card(
           margin: const EdgeInsets.only(bottom: 14),

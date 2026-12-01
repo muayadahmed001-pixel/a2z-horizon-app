@@ -425,12 +425,7 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
     final me = app.me!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('كتالوج المنتجات والتسعير', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-        backgroundColor: A2Z.navyDark,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-      ),
+      appBar: A2ZAppBar(title: 'كتالوج المنتجات والتسعير'),
       body: FutureBuilder<List<dynamic>>(
         future: Future.wait([
           app.repo.myStores(me.id),

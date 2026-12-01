@@ -71,8 +71,6 @@ class _MerchantSupplyProcurementViewState
       child: Scaffold(
         appBar: AppBar(
           elevation: 0,
-          backgroundColor: const Color(0xFF0D47A1),
-          foregroundColor: Colors.white,
           title: Row(
             children: [
               Icon(Icons.local_shipping_rounded, color: A2Z.primaryOf(context), size: 22),
@@ -83,7 +81,6 @@ class _MerchantSupplyProcurementViewState
                   fontFamily: 'A2Z',
                   fontWeight: FontWeight.w900,
                   fontSize: 15,
-                  color: Colors.white,
                 ),
               ),
             ],
@@ -99,8 +96,8 @@ class _MerchantSupplyProcurementViewState
             controller: _tabController,
             indicatorColor: A2Z.primaryOf(context),
             indicatorWeight: 3.5,
-            labelColor: Colors.white,
-            unselectedLabelColor: const Color(0xFFBBDEFB),
+            labelColor: A2Z.primaryOf(context),
+            unselectedLabelColor: A2Z.ink3Of(context),
             labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
             unselectedLabelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5),
             tabs: const [

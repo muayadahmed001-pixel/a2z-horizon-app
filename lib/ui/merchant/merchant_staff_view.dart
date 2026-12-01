@@ -513,12 +513,8 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
     final me = app.me!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إدارة الموظفين وفريق العمل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-        backgroundColor: A2Z.navyDark,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-      ),
+      // الثيم الرسمي: A2ZAppBar يتبع الوضع الفاتح/الليلي بدل الكحلي الثابت الذي كان يكسر الثيم
+      appBar: A2ZAppBar(title: 'إدارة الموظفين وفريق العمل', subtitle: 'إضافة وتعديل وصلاحيات فريق المتجر'),
       body: FutureBuilder<List<dynamic>>(
         future: Future.wait([
           app.repo.myStores(me.id),
@@ -541,16 +537,13 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // كارت الترويسة
+              // كارت الترويسة — جراديانت الثيم الملكي بدل ألوان كحلية ثابتة تنكسر ليلياً
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0F2038), Color(0xFF153A60)],
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                  ),
+                  gradient: A2Z.royalBlueGradient,
                   borderRadius: BorderRadius.circular(18),
+                  boxShadow: [BoxShadow(color: A2Z.primary.withValues(alpha: 0.18), blurRadius: 14, offset: const Offset(0, 6))],
                 ),
                 child: Row(
                   children: [

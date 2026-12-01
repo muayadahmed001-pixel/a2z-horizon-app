@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/widgets.dart';
 
 class MerchantSalesAnalyticsView extends StatefulWidget {
   final int? initialStoreId;
@@ -47,11 +48,8 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إحصائيات وتحليلات المبيعات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-        backgroundColor: A2Z.navyDark,
-        foregroundColor: Colors.white,
-        centerTitle: true,
+      appBar: A2ZAppBar(
+        title: 'إحصائيات وتحليلات المبيعات',
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),

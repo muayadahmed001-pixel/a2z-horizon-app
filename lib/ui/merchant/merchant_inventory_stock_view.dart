@@ -93,12 +93,7 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
     final me = app.me!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إدارة الكميات ومستويات المخزون', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-        backgroundColor: A2Z.navyDark,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-      ),
+      appBar: A2ZAppBar(title: 'إدارة الكميات ومستويات المخزون'),
       body: FutureBuilder<List<Product>>(
         future: app.repo.allMerchantProducts(me.id).then((list) async {
           if (list.isNotEmpty) return list;

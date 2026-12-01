@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../customer/customer_support_about_view.dart';
 import '../notifications_screen.dart';
 import 'premium.dart';
+import 'security_center.dart';
 import 'widgets.dart';
 
 /// ترويسة الحساب في أعلى صفحة الإعدادات — نفس التصميم في كل الأدوار
@@ -234,12 +235,15 @@ class A2ZSettingsTile extends StatelessWidget {
 }
 
 /// الإعدادات العامة المشتركة — حرفياً نفس المجموعة في كل دور
+/// REQ العميل: «إعدادات المستخدم غير مكتملة» — بلاط الحساب والأمان الآن
+/// يظهر في كل البوابات (التاجر/نقطة البيع/الكابتن/الوكيل/الإدارة) ويفتح
+/// مركز الأمان الكامل (رمز الدفع + كلمة المرور + التوثيق + الجلسة).
 class A2ZCommonSettings extends StatelessWidget {
   final String portalLabel;
   final bool showAccount;
   final VoidCallback? onOpenAccount;
 
-  const A2ZCommonSettings({super.key, this.portalLabel = '', this.showAccount = false, this.onOpenAccount});
+  const A2ZCommonSettings({super.key, this.portalLabel = '', this.showAccount = true, this.onOpenAccount});
 
   Future<void> _logout(BuildContext context) async {
     final ok = await A2ZDialogs.confirm(
@@ -285,10 +289,11 @@ class A2ZCommonSettings extends StatelessWidget {
           ),
         if (showAccount)
           A2ZSettingsTile(
-            icon: Icons.person_rounded,
+            icon: Icons.security_rounded,
             title: 'الحساب والأمان',
-            subtitle: 'البيانات، التوثيق، كلمة المرور',
-            onTap: onOpenAccount,
+            subtitle: 'رمز الدفع السري، كلمة المرور، توثيق الهوية، والجلسة',
+            onTap: onOpenAccount ??
+                () => Navigator.push(context, MaterialPageRoute(builder: (_) => const A2ZSecurityCenter())),
           ),
         A2ZSettingsTile(
           icon: Icons.support_agent_rounded,

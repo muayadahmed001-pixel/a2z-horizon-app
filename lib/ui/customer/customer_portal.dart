@@ -67,6 +67,8 @@ class _CustomerPortalState extends State<CustomerPortal> {
 
     // حُذف الدرج الجانبي (A2ZSideDrawer): كانت عناصره مكررة لتبويب الخدمات + الإعدادات
     // — زر القائمة ☰ لا يظهر لأن onMenu لم يُمرَّر لـ A2ZHeader
+    // إصلاح REQ العميل: شريط التنقل كان Positioned فوق المحتوى فيُغطي الخدمات
+    // — أصبح bottomNavigationBar رسمياً ككل البوابات فلا يغطي أي محتوى أبداً
     return Scaffold(
       appBar: A2ZHeader(
         unreadCount: app.unread,
@@ -78,33 +80,13 @@ class _CustomerPortalState extends State<CustomerPortal> {
         isNight: app.isNight,
         onThemeToggle: app.toggleTheme,
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                IndexedStack(
-                  index: _currentTab,
-                  children: screens,
-                ),
-
-                // شريط التنقل السفلي الفاخر (5 أبطار REQ العميل: الخدمات + الإعدادات)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: SafeArea(
-                    top: false,
-                    child: A2ZBottomNav(
-                      currentIndex: _currentTab,
-                      onTap: (idx) => setState(() => _currentTab = idx),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      body: IndexedStack(
+        index: _currentTab,
+        children: screens,
+      ),
+      bottomNavigationBar: A2ZBottomNav(
+        currentIndex: _currentTab,
+        onTap: (idx) => setState(() => _currentTab = idx),
       ),
     );
   }
@@ -178,7 +160,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
         return RefreshIndicator(
           onRefresh: () async => app.bump(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
               // ============ 1) شريط الحالة الرفيع ============
               Row(

@@ -9,11 +9,11 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
+import '../common/security_center.dart';
 import '../common/widgets.dart';
 import '../notifications_screen.dart';
 import 'customer_account_view.dart';
 import 'customer_life_pages.dart';
-import 'customer_security_view.dart';
 import 'customer_support_about_view.dart';
 import 'display_name_sheet.dart';
 
@@ -67,7 +67,7 @@ class CustomerSettingsView extends StatelessWidget {
         elevation: 0,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -287,12 +287,12 @@ class CustomerSettingsView extends StatelessWidget {
             group([
               ListTile(
                 onTap: () => Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => const CustomerSecurityView())),
+                    context, MaterialPageRoute(builder: (_) => const A2ZSecurityCenter())),
                 leading: Icon(Icons.security_rounded, color: cs.primary, size: 22),
                 title: const Text('الأمان ورمز الدفع',
                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
                 subtitle: Text(
-                  'رمز الدفع السري، الجهاز الموثوق، وإدارة الصلاحيات',
+                  'مركز الأمان الكامل: رمز الدفع السري، كلمة المرور، توثيق الهوية، والجلسة',
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

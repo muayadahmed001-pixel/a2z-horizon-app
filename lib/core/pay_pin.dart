@@ -104,7 +104,11 @@ class PayPin {
   }
 
   /// عرض دعوة إعداد رمز الدفع مرة واحدة لكل رقم هاتف — تُستدعى من Shell
-  /// (بعد جاهزية الواجهة الحية) وليس من شاشة الدخول التي تُدمَّر أثناء الانتقال
+  /// (بعد جاهزية الواجهة الحية) وليس من شاشة الدخول التي تُدمَّر أثناء الانتقال.
+  /// إصلاح REQ العميل: زر «الآن» كان يفعل شيئاً غير مرئي أحياناً — أصبح
+  /// القرار يعود للحوار نفسه (نتيجة واضحة الآن/لاحقاً)، وفتح ورقة الإعداد
+  /// يتم بعد اكتمال إغلاق الحوار بعُمل إطار، مع عدم حرق «مرة واحدة» إلا بعد
+  /// إجابة المستخدم فعلاً حتى لا تضيع الدعوة إن فشل العرض.
   static Future<void> maybeOfferSetup(BuildContext context, AppState app) async {
     final me = app.me;
     if (me == null) return;
@@ -112,11 +116,10 @@ class PayPin {
       final prefs = await SharedPreferences.getInstance();
       final key = 'a2z.pay_pin_offered_for_${me.phone}';
       if (prefs.getBool(key) == true) return;
-      await prefs.setBool(key, true);
       if (!context.mounted) return;
       await Future.delayed(const Duration(milliseconds: 800));
       if (!context.mounted) return;
-      await showDialog<void>(
+      final choice = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
@@ -131,20 +134,24 @@ class PayPin {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () => Navigator.pop(ctx, 'later'),
               child: const Text('لاحقاً', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
             FilledButton(
-              onPressed: () async {
-                Navigator.pop(ctx); // نغلق الحوار أولاً ثم نفتح الورقة من سياق حي
-                if (!context.mounted) return;
-                await PayPin.showSetPinSheet(context, intro: 'اختر رمزاً يسهل تذكره ويصعب تخمينه');
-              },
+              onPressed: () => Navigator.pop(ctx, 'now'),
               child: const Text('الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
             ),
           ],
         ),
       );
+      // القرار اتخذ — لا تُكرر الدعوة لهذا الرقم بعد الآن
+      await prefs.setBool(key, true);
+      if (choice == 'now' && context.mounted) {
+        // ننتظر اكتمال أنيميشن إغلاق الحوار قبل فتح الورقة من سياق حي
+        await Future.delayed(const Duration(milliseconds: 280));
+        if (!context.mounted) return;
+        await showSetPinSheet(context, intro: 'اختر رمزاً يسهل تذكره ويصعب تخمينه');
+      }
     } catch (_) {}
   }
 
