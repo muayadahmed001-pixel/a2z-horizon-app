@@ -205,7 +205,7 @@ class _PosPrinterSettingsSheetState extends State<PosPrinterSettingsSheet> {
       } else {
         A2ZToast.error(context, 'رفضت الطابعة البيانات — تحقق من الورق والاتصال');
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       A2ZToast.error(context, 'فشل الاتصال: تحقق من البلوتوث والطابعة');
     } finally {
