@@ -19,11 +19,6 @@ class _ChatMsg {
   const _ChatMsg({required this.text, required this.fromMe, required this.at});
 
   Map<String, Object?> toMap() => {'t': text, 'me': fromMe, 'at': at.toIso8601String()};
-  static _ChatMsg fromMap(Map m) => _ChatMsg(
-        text: (m['t'] ?? '').toString(),
-        fromMe: m['me'] == true,
-        at: DateTime.tryParse((m['at'] ?? '').toString()) ?? DateTime.now(),
-      );
 }
 
 class CustomerDirectChatView extends StatefulWidget {

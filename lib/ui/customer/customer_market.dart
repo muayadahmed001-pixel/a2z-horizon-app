@@ -2557,58 +2557,6 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   // ============================================================
-  // مخصص الموقع الجغرافي للبحث (Rule 4: دون تعديل عنوان التوصيل المحفوظ)
-  // ============================================================
-  void _openLocationSelectorSheet() {
-    final regions = [
-      {'name': 'صنعاء', 'country': 'اليمن', 'flag': '🇾🇪'},
-      {'name': 'عدن', 'country': 'اليمن', 'flag': '🇾🇪'},
-      {'name': 'تعز', 'country': 'اليمن', 'flag': '🇾🇪'},
-      {'name': 'حضرموت', 'country': 'اليمن', 'flag': '🇾🇪'},
-      {'name': 'إب', 'country': 'اليمن', 'flag': '🇾🇪'},
-      {'name': 'الحديدة', 'country': 'اليمن', 'flag': '🇾🇪'},
-      {'name': 'الرياض', 'country': 'السعودية', 'flag': '🇸🇦'},
-      {'name': 'جدة', 'country': 'السعودية', 'flag': '🇸🇦'},
-    ];
-
-    A2ZDialogs.sheet(
-      context,
-      title: '📍 تخصيص منطقة ودولة البحث',
-      subTitle: 'تغيير مكان البحث لتصفح المتاجر دون تعديل عنوان التوصيل المحفوظ',
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ...regions.map((r) {
-              final isSel = _activeSearchLocation.contains(r['name']!);
-              return ListTile(
-                leading: Text(r['flag']!, style: const TextStyle(fontSize: 20)),
-                title: Text(
-                  '${r['name']} — ${r['country']}',
-                  style: TextStyle(
-                    color: isSel ? const Color(0xFF90CAF9) : Colors.white,
-                    fontWeight: isSel ? FontWeight.w900 : FontWeight.w700,
-                  ),
-                ),
-                trailing: isSel ? const Icon(Icons.check_circle_rounded, color: Color(0xFF90CAF9)) : null,
-                onTap: () {
-                  setState(() {
-                    _activeSearchLocation = '${r['name']}، ${r['country']} 📍';
-                    _selectedRegion = r['name']!;
-                  });
-                  Navigator.pop(context);
-                  A2ZToast.info(context, 'تم تغيير منطقة البحث إلى: ${r['name']} 📍');
-                },
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
   // عرض خريطة المتاجر (Rule 6: Market Map View)
   // ============================================================
   Widget _buildMarketMapView(List<Store> stores, List<Product> products, AppState app) {

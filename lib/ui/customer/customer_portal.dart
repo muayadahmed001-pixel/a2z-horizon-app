@@ -17,7 +17,6 @@ import '../notifications_screen.dart';
 import 'customer_activities.dart';
 import 'customer_life_pages.dart';
 import 'customer_market.dart';
-import 'customer_ops.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
 import 'customer_services_view.dart';
