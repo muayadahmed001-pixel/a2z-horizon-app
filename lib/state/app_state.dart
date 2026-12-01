@@ -21,7 +21,7 @@ import '../data/models.dart';
 import '../data/repos.dart';
 import '../data/seed.dart';
 
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final Engine eng;
   final OrderEngine orders;
   final Repo repo;
@@ -87,6 +87,8 @@ class AppState extends ChangeNotifier {
         repo = Repo(Db.instance) {
     // إصلاح تدقيق A2: ربط معالج 401 — انتهاء الجلسة على الخادم يفرغ الحالة المحلية فوراً
     ApiClient.configure(onUnauthorized: _handleUnauthorized);
+    // v16.4.7: مراقب دورة حياة التطبيق — استئناف الاستطلاع عند العودة وإيقافه عند الخلفية
+    WidgetsBinding.instance.addObserver(this);
   }
 
   /// معالجة 401 من الخادم: تفريغ الجلسة بدون استدعاء الخادم (تجنّب حلقة 401).
@@ -351,6 +353,9 @@ class AppState extends ChangeNotifier {
     }
     seeding = false;
     notifyListeners();
+    // v16.4.7: تشغيل الاستطلاع الدوري بعد جاهزية الجلسة — يزامن الأرصدة
+    // والإشعارات والطلبات تلقائياً (اعتماد الوكيل لطلب التغذية مثلاً)
+    _startAutoPoll();
   }
 
   /// إصلاح زر الثيم: تبديل حقيقي محفوظ — يطبق عبر themeMode في MaterialApp
@@ -1004,6 +1009,38 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// v16.4.7: مزامنة أرصدة الجيوب الموجودة أصلاً من الخادم إلى قاعدة الجهاز —
+  /// القيد الوحيد سابقاً (_seedLocalPocketsFromServer) ينشئ الجيوب الناقصة فقط
+  /// ويتخطى الموجودة (haveCur.contains)، فبقيت أرصدة الجهاز جامدة مهما تغير
+  /// رصيد الخادم. الخادم هو مصدر الحقيقة للأرصدة عندما يكون متاحاً — كل عمليات
+  /// المال تُنفذ عبر API (checkout/تحويل/اعتماد وكيل) وتعاد هنا بعد نجاحها.
+  Future<void> _syncLocalPocketBalancesFromServer(List<Pocket> serverPockets) async {
+    if (me == null || serverPockets.isEmpty) return;
+    try {
+      final d = await Db.instance();
+      final local = await d.query('pockets', where: 'userId = ?', whereArgs: [me!.id]);
+      if (local.isEmpty) return;
+      bool changed = false;
+      for (final sp in serverPockets) {
+        final cur = sp.currency;
+        if (cur == null || cur.isEmpty || cur == 'POCKET_4') continue;
+        final row = local.where((r) => r['currency'] == cur).toList();
+        if (row.isEmpty) continue;
+        final localBal = (row.first['balance'] as num?)?.toInt() ?? 0;
+        if (localBal != sp.balance) {
+          await d.update('pockets', {'balance': sp.balance},
+              where: 'id = ?', whereArgs: [row.first['id']]);
+          changed = true;
+        }
+      }
+      if (changed) {
+        userPockets = await repo.pockets(me!.id);
+      }
+    } catch (e) {
+      debugPrint('_syncLocalPocketBalancesFromServer: $e');
+    }
+  }
+
   /// جلب الجيوب الحية من GET /api/wallet/pockets
   Future<List<Pocket>> fetchPockets() async {
     try {
@@ -1020,6 +1057,12 @@ class AppState extends ChangeNotifier {
         // الخادم تُستخدم لإنشاء الجيوب الناقصة فقط — وإلا ظهرت الرئيسية برصيد
         // سحابي لا يطابق ما تخصمه ورقة الدفع من الجهاز.
         await _seedLocalPocketsFromServer(list);
+        // v16.4.7 إصلاح جوهري (REQ العميل): مزامنة أرصدة الجيوب الموجودة من
+        // الخادم تلقائياً — كان الرصيد يبقى قديماً بعد أي عملية ينفذها الطرف
+        // الآخر (اعتماد الوكيل لطلب التغذية، إتمام طلب، تحويل…) ولا يتغير
+        // إلا عند الضغط اليدوي على «تحديث الأرصدة من الخادم». الآن كل جلب
+        // يطابق أرصدة الجهاز مع الخادم (الخادم هو مصدر الحقيقة عندما يكون متاحاً).
+        await _syncLocalPocketBalancesFromServer(list);
         if (me != null) {
           try {
             userPockets = await repo.pockets(me!.id);
@@ -1310,7 +1353,60 @@ class AppState extends ChangeNotifier {
     } catch (e, st) {
       debugPrint('AppState.refresh error: $e\n$st');
     }
+    serverGeneration++; // v16.4.7: أبلغ الصفحات الحية أن بيانات الخادم دورة جديدة
     notifyListeners();
+  }
+
+  // v16.4.7 — الاستطلاع الدوري التلقائي (REQ العميل: «الرصيد لا يتحدث
+  // تلقائياً بعد اعتماد الوكيل للطلب، فقط عند التحديث اليدوي»)
+  // كل 25 ثانية وهو في المقدمة وجالس بمستخدم وخادم متاح: refresh() كامل
+  // يزامن الأرصدة + الإشعارات + الطلبات الجديدة من الخادم.
+  // ============================================================
+  Timer? _pollTimer;
+  bool _pollBusy = false;
+
+  /// عدّاد أجيال المزامنة — يتزايد بعد كل refresh() من الخادم؛ الصفحات التي
+  /// تعرض بيانات حية من الخادم (طلباتي لدى الوكلاء…) تعيد التحميل تلقائياً
+  /// عندما يتغير العدّاد (بدل البقاء جامدة حتى السحب اليدوي)
+  int serverGeneration = 0;
+
+  void _startAutoPoll() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
+      if (me == null || seeding || _pollBusy || !serverOnline) return;
+      _pollBusy = true;
+      try {
+        await refresh();
+      } catch (_) {
+        // فشل استطلاع لا يكسر شيئاً — الدورة القادمة تعيد المحاولة
+      } finally {
+        _pollBusy = false;
+      }
+    });
+  }
+
+  void _stopAutoPoll() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // عند العودة للمقدمة: مزامنة فورية ثم استئناف الاستطلاع الدوري
+    if (state == AppLifecycleState.resumed) {
+      if (me != null && !_pollBusy) refresh();
+      _startAutoPoll();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      // في الخلفية نوقف المؤقت — توفير البطارية والبيانات
+      _stopAutoPoll();
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopAutoPoll();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   // ============================================================

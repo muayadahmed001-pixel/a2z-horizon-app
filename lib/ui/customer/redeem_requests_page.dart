@@ -557,6 +557,9 @@ class RedeemAndDepositsPage extends StatefulWidget {
 class _RedeemAndDepositsPageState extends State<RedeemAndDepositsPage> {
   late Future<List<Map<String, dynamic>>> _claimsFuture;
   late Future<List<Map<String, dynamic>>> _redeemFuture;
+  // v16.4.7: إعادة تحميل تلقائية مع كل دورة مزامنة من الخادم — حالات
+  // المطالبات والاسترداد تتغير من الطرف الآخر (اعتماد الإدارة/الوكيل)
+  int _lastGen = -1;
 
   @override
   void initState() {
@@ -564,6 +567,19 @@ class _RedeemAndDepositsPageState extends State<RedeemAndDepositsPage> {
     final app = context.read<AppState>();
     _claimsFuture = app.fetchDepositClaims();
     _redeemFuture = app.fetchRedeemRequests();
+    _lastGen = app.serverGeneration;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final gen = context.watch<AppState>().serverGeneration;
+    if (_lastGen == -1) {
+      _lastGen = gen;
+    } else if (gen != _lastGen) {
+      _lastGen = gen;
+      _reload();
+    }
   }
 
   void _reload() {

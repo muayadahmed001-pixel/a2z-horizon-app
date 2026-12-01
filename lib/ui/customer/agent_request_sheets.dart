@@ -1373,11 +1373,28 @@ class MyAgentRequestsPage extends StatefulWidget {
 
 class _MyAgentRequestsPageState extends State<MyAgentRequestsPage> {
   late Future<List<Map<String, dynamic>>> _future;
+  // v16.4.7: إعادة تحميل تلقائية عندما تزدوم دورة مزامنة جديدة من الخادم —
+  // كان статус الطلب يبقى «بانتظار الموافقة» حتى السحب اليدوي رغم أن الوكيل
+  // اعتمده فعلاً (ونفس الأمر مع الرفض) — الآن تتحدث القائمة وحدها
+  int _lastGen = -1;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().fetchAgentRequests(mine: true);
+    _lastGen = context.read<AppState>().serverGeneration;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final gen = context.watch<AppState>().serverGeneration;
+    if (_lastGen == -1) {
+      _lastGen = gen;
+    } else if (gen != _lastGen) {
+      _lastGen = gen;
+      _reload();
+    }
   }
 
   void _reload() => setState(
