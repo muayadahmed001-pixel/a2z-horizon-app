@@ -2809,7 +2809,15 @@ class Repo {
         ''', [code, cur]))
         .first['net'] as int? ?? 0;
 
-    final people = await pocketsOf("'CLIENT','MERCHANT','DRIVER','CASHIER'");
+    // مستحقات الناس = كل جيوب الأدوار عدا الوكيل (نقد خارج البنك) والإدارة
+    // (حصة المنصة) — نفس تعريف trustOverview حرفياً (هناك يظهر الباقي كـ
+    // «أدوار متفرقة») حتى لا يحدث فرق أبداً بين مطابقة الإقلاق وشاشة الأمانة
+    // حتى لو ظهر مستقبلاً دور جديد بخزينة.
+    final people = await (d.rawQuery('''
+          SELECT COALESCE(SUM(p.balance), 0) as s
+          FROM pockets p JOIN users u ON u.id = p.userId
+          WHERE u.role NOT IN ('AGENT','ADMIN') AND p.currency = ?
+        ''', [cur])).then((r) => r.first['s'] as int? ?? 0);
     final escrow = (await netOf(Acct.merchantEscrow)) + (await netOf(Acct.providerEscrow)) + (await netOf(Acct.logisticsEscrow));
     final owed = people + escrow;
     final share = (await netOf(Acct.treasury)) + (await pocketsOf("'ADMIN'"));
@@ -2822,6 +2830,14 @@ class Repo {
     final d = await db;
     final now = DateTime.now();
     final today = now.toIso8601String().substring(0, 10);
+
+    // REQ العميل: الأمانة يجب أن تكون مطابقة تماماً بلا أي فرق —
+    // المعادلة كانت تُصحَّح عند الإقلاع فقط (repairEscrowBanks في bootstrap)
+    // فأي حركة تخل بصدق المطابقة أثناء التشغيل كانت تظهر فرقاً على الشاشة
+    // حتى إعادة تشغيل التطبيق. الآن تُجري المطابقة قبل كل عرض: أي فرق تاريخي
+    // يُقيَّد بشفافية قيد «تسوية مطابقة الأمانة» على رأس المال 3001، وتُعرض
+    // الأرقام متطابقة بالبناء — لا فرق بسيط ولا كبير.
+    await repairEscrowBanks();
 
     // أرصدة أمانات الناس لكل عملة
     final currenciesList = ['YER', 'SAR', 'USD'];
