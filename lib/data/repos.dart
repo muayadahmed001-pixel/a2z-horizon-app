@@ -1048,6 +1048,19 @@ class Repo {
     return rows.map(NotificationRow.fromMap).toList();
   }
 
+  /// v16.5: إشعار محلي مباشر (المحادثة المباشرة وفريق الدعم)
+  Future<void> addLocalNotification(int userId, {required String title, required String body}) async {
+    final d = await db;
+    await d.insert('notifications', {
+      'userId': userId,
+      'title': title,
+      'body': body,
+      'type': 'local',
+      'read': 0,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+  }
+
   /// مزامنة إشعارات الخادم إلى التخزين المحلي (v16.1) — upsert عبر serverId بلا تكرار
   Future<int> upsertServerNotifications(int userId, List<Map<String, Object?>> rows) async {
     final d = await db;

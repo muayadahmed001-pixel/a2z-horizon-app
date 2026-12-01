@@ -1,8 +1,9 @@
 // ============================================================
-// A2Z HORIZON — تبويب الخدمات الشبكي (REQ العميل الجديد)
-// كل خدمات المنصة في مكان واحد بشكل شبكي احترافي مع بحث فوري —
-// لا يتوه العميل: يفتح تبويب «الخدمات» فيكتب أو يتصفح الأقسام ويضغط.
-// الأقسام: مالية • تسوق وخدمات • عائلة • حسابي
+// A2Z HORIZON — صفحة «المزيد» (v16.5 — REQ العميل)
+// كانت تبويب «الخدمات» الشبكي؛ أصبحت صفحة مستقلة تُفتح من زر «المزيد»
+// في بطاقة المستخدم — كل خدمات المنصة في مكان واحد مع بحث فوري:
+// المالية • التسوق والخدمات • تخصيص العملات • العائلة • حسابي
+// — «الاسترداد» له زر مختصر داخل بطاقة المستخدم أصلاً
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -146,7 +147,8 @@ class ServicesSectionHead extends StatelessWidget {
 }
 
 class CustomerServicesView extends StatefulWidget {
-  /// تُستدعى للانتقال إلى تبويب السوق (0-رئيسية 1-خدمات 2-سوق 3-أنشطة 4-إعدادات)
+  /// تُستدعى للانتقال إلى تبويب السوق (0-رئيسية 1-سوق 2-أنشطة) —
+  /// تُغلق صفحة «المزيد» وتُبدّل التبويب في البوابة
   final VoidCallback? onOpenMarket;
 
   const CustomerServicesView({super.key, this.onOpenMarket});
@@ -442,7 +444,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
     return Scaffold(
       backgroundColor: A2Z.bgOf(context),
       appBar: AppBar(
-        title: const Text('الخدمات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        title: const Text('المزيد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
         elevation: 0,
       ),
       body: SingleChildScrollView(
@@ -455,7 +457,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
               onChanged: (v) => setState(() => _q = v),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'ابحث عن خدمة… تغذية، إهداء، ذهب، عائلة',
+                hintText: 'ابحث عن خدمة… تغذية، إهداء، ذهب، عائلة، عملات',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _q.isEmpty
                     ? null
@@ -489,6 +491,27 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
                 ),
               )
             else ...[
+              // ---------- تخصيص عملات الحساب (v16.5 — REQ العميل) ----------
+              // «تبديل عملات الجيوب الثلاثة تكون منفصل: جزئي أو كلي؛ وإضافة عملة
+              // جديدة تكون لحالها — وهي تغيير عملة الجيب بعملة جديدة كلياً»
+              grid('تخصيص عملات الحساب', <Widget>[
+                if (_match('تبديل جزئي كلي جيوب عملات صرافة', ''))
+                  ServiceGridTile(
+                    icon: Icons.swap_horiz_rounded,
+                    tint: const Color(0xFFB45309),
+                    label: 'تبديل بين الجيوب',
+                    sub: 'جزئي أو كلي — YER/SAR/USD',
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
+                  ),
+                if (_match('إضافة عملة جديدة استبدال جيب يمني جديد قديم', ''))
+                  ServiceGridTile(
+                    icon: Icons.add_circle_outline_rounded,
+                    tint: const Color(0xFF059669),
+                    label: 'إضافة عملة جديدة',
+                    sub: 'استبدال عملة جيب كلياً — يمني جديد/قديم',
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
+                  ),
+              ]),
               grid('المالية والتحويلات', finance),
               grid('التسوق والخدمات', shopping),
               grid('العائلة', family),

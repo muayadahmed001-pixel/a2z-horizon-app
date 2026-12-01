@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import '../../core/app_lock.dart';
 import '../../core/constants.dart';
+import '../../core/pay_pin.dart';
 import '../../core/theme.dart';
 import '../../data/seed.dart';
 import '../../state/app_state.dart';
@@ -38,6 +40,67 @@ class _LoginScreenState extends State<LoginScreen> {
   // إصلاح P1 (تدقيق الويب): في الوضع المحلي (بلا خادم) يُعرض رمز التحقق
   // المُصدَر أوفلاين للمستخدم — بديل SMS في البيئة المحلية/التجريبية
   String? _offlineOtp;
+
+  // ============ v16.5 (REQ العميل): الدخول بالبصمة أو بالرمز السري ============
+  // «حاليا أنا كمستخدم موثق مفروض ادخل بالرمز فقط او البصمه»
+  bool _quickLoading = true;
+  bool _remembered = false; // توجد جلسة محفوظة على الجهاز
+  bool _bioAvailable = false; // البصمة مفعّلة من الإعدادات + يدعمها الجهاز
+  bool _pinAvailable = false; // رمز الدفع السري مفعّل
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshQuickAccess();
+  }
+
+  Future<void> _refreshQuickAccess() async {
+    final app = context.read<AppState>();
+    bool remembered = false, bio = false, pin = false;
+    try {
+      remembered = await app.hasRememberedSession;
+      if (remembered) {
+        bio = await AppLock.isBiometricEnabled && await AppLock.deviceSupportsBiometrics;
+        pin = await PayPin.enabled;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _remembered = remembered;
+      _bioAvailable = bio;
+      _pinAvailable = pin;
+      _quickLoading = false;
+    });
+  }
+
+  Future<void> _quickLoginBiometric() async {
+    if (_busy) return;
+    setState(() => _error = '');
+    final ok = await AppLock.unlock();
+    if (!ok) {
+      if (mounted) setState(() => _error = 'لم يتم التعرف على البصمة — حاول مجدداً أو ادخل بكلمة المرور');
+      return;
+    }
+    await _doQuickLogin();
+  }
+
+  Future<void> _quickLoginPin() async {
+    if (_busy || !mounted) return;
+    setState(() => _error = '');
+    final ok = await PayPin.prompt(context, reason: 'أدخل رمز الدفع للدخول السريع إلى جلستك المحفوظة');
+    if (!ok) return;
+    await _doQuickLogin();
+  }
+
+  Future<void> _doQuickLogin() async {
+    if (!mounted) return;
+    setState(() => _busy = true);
+    final app = context.read<AppState>();
+    final r = await app.quickLoginWithRemembered();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!r.ok) setState(() => _error = r.message);
+  }
 
   @override
   void dispose() {
@@ -188,7 +251,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // v16.5 إصلاح REQ العميل: «الكتابة ما تظهر لما قلبت الوضع» — شاشة الدخول
+    // تُرسم بالثيم الفاتح دائماً (خلفيتها زرقاء وبطاقتها بيضاء ثابتة)؛ قلب
+    // الوضع الليلي كان يقلب ألوان التسميات والأيقونات داخل البطاقة فتختفي
+    return Theme(
+      data: A2Z.theme(),
+      child: Scaffold(
       body: Container(
         decoration: const BoxDecoration(gradient: A2Z.royalBlueGradient),
         child: SafeArea(
@@ -268,6 +336,84 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // ============ v16.5: الدخول السريع بالبصمة أو الرمز ============
+                          // «حاليا أنا كمستخدم موثق مفروض ادخل بالرمز فقط او البصمه»
+                          if (!_quickLoading && _remembered && (_bioAvailable || _pinAvailable)) ...[
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: const Color(0xFFBFDBFE), width: 1.2),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.verified_user_rounded, size: 16, color: const Color(0xFF1565C0)),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'جلستك السابقة محفوظة — ادخل بسرعة',
+                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: const Color(0xFF1565C0)),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  if (_bioAvailable)
+                                    Material(
+                                      color: Colors.white,
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: _busy ? null : _quickLoginBiometric,
+                                        child: Container(
+                                          width: 74,
+                                          height: 74,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: const Color(0xFF90CAF9), width: 1.5),
+                                          ),
+                                          child: _busy
+                                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF1565C0)))
+                                              : const Icon(Icons.fingerprint_rounded, size: 44, color: Color(0xFF1565C0)),
+                                        ),
+                                      ),
+                                    ),
+                                  if (_bioAvailable) const SizedBox(height: 8),
+                                  if (_bioAvailable)
+                                    Text(
+                                      'المس الاصبع للدخول',
+                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)),
+                                    ),
+                                  if (_pinAvailable) ...[
+                                    const SizedBox(height: 8),
+                                    OutlinedButton.icon(
+                                      onPressed: _busy ? null : _quickLoginPin,
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(color: Color(0xFF1565C0), width: 1.3),
+                                        minimumSize: const Size(0, 44),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      ),
+                                      icon: const Icon(Icons.pin_rounded, size: 18, color: Color(0xFF1565C0)),
+                                      label: Text(
+                                        'الدخول بالرمز السري فقط',
+                                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: const Color(0xFF1565C0)),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'أو استخدم رقم الهاتف وكلمة المرور بالأسفل',
+                                    style: TextStyle(fontSize: 10, color: const Color(0xFF94A3B8)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+
                           if (_mode == 'otp') ...[
                             // شاشة التحقق OTP
                             Center(
@@ -640,6 +786,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

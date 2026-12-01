@@ -154,6 +154,8 @@ class CustomerSettingsView extends StatelessWidget {
                 onChanged: (_) => context.read<AppState>().toggleTheme(),
               ),
               ListTile(
+                // v16.5 (REQ العميل): اللغة داخل الإعدادات — تفتح منتقي لغة حقيقي
+                onTap: () => _showLanguageSheet(context),
                 leading: Icon(Icons.language_rounded, color: cs.primary, size: 22),
                 title: const Text('اللغة',
                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
@@ -375,5 +377,44 @@ class CustomerSettingsView extends StatelessWidget {
         ),
       ),
     );
+  // v16.5: منتقي اللغة — العربية مفعّلة رسمياً، والإنجليزية قيد التجهيز
+  void _showLanguageSheet(BuildContext context) {
+    final csNow = Theme.of(context).colorScheme;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(Icons.language_rounded, color: csNow.primary, size: 20),
+            const SizedBox(width: 8),
+            const Text('لغة التطبيق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Text('🇾🇪', style: TextStyle(fontSize: 20)),
+              title: const Text('العربية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+              trailing: Icon(Icons.check_circle_rounded, color: csNow.primary, size: 20),
+              onTap: () => Navigator.pop(ctx),
+            ),
+            ListTile(
+              leading: const Text('🇬🇧', style: TextStyle(fontSize: 20)),
+              title: const Text('English', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              subtitle: const Text('قيد التجهيز — تُتاح في تحديث قادم', style: TextStyle(fontSize: 10.5)),
+              enabled: false,
+              trailing: const Icon(Icons.schedule_rounded, size: 18),
+              onTap: null,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق', style: TextStyle(fontWeight: FontWeight.w800))),
+        ],
+      ),
+    );
+  }
   }
 }

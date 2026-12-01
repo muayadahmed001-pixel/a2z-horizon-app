@@ -13,7 +13,6 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../common/premium.dart';
-import '../common/sheets.dart';
 import '../notifications_screen.dart';
 import 'customer_activities.dart';
 import 'customer_life_pages.dart';
@@ -21,12 +20,10 @@ import 'customer_market.dart';
 import 'customer_ops.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
-import 'customer_family_pockets_view.dart';
 import 'customer_services_view.dart';
 import 'customer_settings_view.dart';
 import 'agent_request_sheets.dart';
 import 'funding_hub.dart';
-import 'redeem_requests_page.dart';
 
 class CustomerPortal extends StatefulWidget {
   const CustomerPortal({super.key});
@@ -36,8 +33,15 @@ class CustomerPortal extends StatefulWidget {
 }
 
 class _CustomerPortalState extends State<CustomerPortal> {
-  // v16.4 (REQ العميل): 5 تبويبات — 0 رئيسية • 1 خدمات شبكية • 2 سوق • 3 أنشطة • 4 إعدادات
+  // v16.5 (REQ العميل): 3 تبويبات فقط — 0 رئيسية • 1 سوق • 2 أنشطة
+  // حُذف تبويبا «الخدمات» و«الإعدادات»: كل الخدمات داخل «المزيد» في بطاقة
+  // المستخدم، والإعدادات زر الترس في الرأس (اللغة داخلها) — مع السحب
+  // لليمين واليسار للتبديل بين التبويبات الثلاثة
   int _currentTab = 0;
+
+  void _openSettings() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSettingsView()));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,28 +54,26 @@ class _CustomerPortalState extends State<CustomerPortal> {
 
     final screens = [
       _CustomerHomeTab(
-        onOpenMarket: () => setState(() => _currentTab = 2),
-        onOpenActivities: () => setState(() => _currentTab = 3),
-        onOpenServices: () => setState(() => _currentTab = 1),
-        onOpenSettings: () => setState(() => _currentTab = 4),
-      ),
-      CustomerServicesView(
-        onOpenMarket: () => setState(() => _currentTab = 2),
+        onOpenMarket: () => setState(() => _currentTab = 1),
+        onOpenActivities: () => setState(() => _currentTab = 2),
       ),
       const MarketScreen(),
       CustomerActivitiesScreen(
-        onOpenMarket: () => setState(() => _currentTab = 2),
+        onOpenMarket: () => setState(() => _currentTab = 1),
       ),
-      const CustomerSettingsView(),
     ];
 
     // حُذف الدرج الجانبي (A2ZSideDrawer): كانت عناصره مكررة لتبويب الخدمات + الإعدادات
     // — زر القائمة ☰ لا يظهر لأن onMenu لم يُمرَّر لـ A2ZHeader
     // إصلاح REQ العميل: شريط التنقل كان Positioned فوق المحتوى فيُغطي الخدمات
     // — أصبح bottomNavigationBar رسمياً ككل البوابات فلا يغطي أي محتوى أبداً
+    // v16.5: السحب لليمين واليسار يبدّل بين الرئيسية والسوق والأنشطة (RTL:
+    // السحب لليسار = التالي، والسحب لليمين = السابق)
     return Scaffold(
       appBar: A2ZHeader(
         unreadCount: app.unread,
+        // v16.5: الإعدادات مكان جرس الإشعارات والإشعارات يرجع جنبه
+        onSettings: _openSettings,
         onNotifications: () async {
           await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
           app.bump();
@@ -80,9 +82,21 @@ class _CustomerPortalState extends State<CustomerPortal> {
         isNight: app.isNight,
         onThemeToggle: app.toggleTheme,
       ),
-      body: IndexedStack(
-        index: _currentTab,
-        children: screens,
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // عتبة 120: لا تُخطط السحب القصيرة العرضية داخل الشرائح والخرائط
+        onHorizontalDragEnd: (details) {
+          final v = details.primaryVelocity ?? 0;
+          if (v < -120 && _currentTab < screens.length - 1) {
+            setState(() => _currentTab += 1);
+          } else if (v > 120 && _currentTab > 0) {
+            setState(() => _currentTab -= 1);
+          }
+        },
+        child: IndexedStack(
+          index: _currentTab,
+          children: screens,
+        ),
       ),
       bottomNavigationBar: A2ZBottomNav(
         currentIndex: _currentTab,
@@ -98,14 +112,10 @@ class _CustomerPortalState extends State<CustomerPortal> {
 class _CustomerHomeTab extends StatefulWidget {
   final VoidCallback onOpenMarket;
   final VoidCallback onOpenActivities;
-  final VoidCallback onOpenServices;
-  final VoidCallback onOpenSettings;
 
   const _CustomerHomeTab({
     required this.onOpenMarket,
     required this.onOpenActivities,
-    required this.onOpenServices,
-    required this.onOpenSettings,
   });
 
   @override
@@ -162,60 +172,10 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              // ============ 1) شريط الحالة الرفيع ============
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: me.isVerified ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: (me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context)).withValues(alpha: 0.4)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          me.isVerified ? '✓ موثق' : 'غير موثق',
-                          style: TextStyle(
-                            color: me.isVerified ? A2Z.okOf(context) : A2Z.warnOf(context),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: A2Z.nightCard,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: A2Z.nightBorder),
-                    ),
-                    child: const Text('📍 YE', style: TextStyle(color: Color(0xFF90CAF9), fontSize: 10.5, fontWeight: FontWeight.w800)),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: A2Z.surfaceOf(context),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: A2Z.lineOf(context)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('🛡️ أموالك محفوظة بالكامل', style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 10, fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // ============ 2) بطاقة الرصيد الملكية الزرقاء الفاخرة (Balance Card) ============
+              // ============ 1) بطاقة الرصيد الملكية الزرقاء الفاخرة (Balance Card) ============
+              // v16.5 (REQ العميل): حُذف شريط الحالة الرفيع بالكامل — شرائح
+              // «موثق / YE / أموالك محفوظة بالكامل» لم يعد لها داعٍ (علامات X
+              // على صورة العميل) وشارة التوثيق صارت داخل الأفاتار نفسه
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
@@ -272,16 +232,39 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: A2Z.nightCard2,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: const Color(0xFF60A5FA), width: 1.5),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(me.avatar, style: const TextStyle(fontSize: 22)),
+                            // v16.5 (REQ العميل): شارة التوثيق «موثق» داخل الأيقونة نفسها
+                            // — علامة صح خضراء أسفل الأفاتار بدل شريحة منفصلة
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: A2Z.nightCard2,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: const Color(0xFF60A5FA), width: 1.5),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(me.avatar, style: const TextStyle(fontSize: 22)),
+                                ),
+                                if (me.isVerified)
+                                  Positioned(
+                                    bottom: -3,
+                                    left: -3,
+                                    child: Container(
+                                      width: 18,
+                                      height: 18,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF22C55E),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: Colors.white, width: 2),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(Icons.check_rounded, size: 11, color: Colors.white),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
                         ),
@@ -524,7 +507,20 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                           ),
                           // «استرداد» يفتح ورقة طلب الاسترداد النقدي عبر وكيل (وليس صفحة الموافقات)
                           _ActionCircleGold(icon: '↻', label: 'استرداد', onTap: () => showAgentRefundRequestSheet(context)),
-                          _ActionCircleGold(icon: '⋯', label: 'المزيد', onTap: () => _showMoreActionsSheet(context)),
+                          _ActionCircleGold(
+                            icon: '⋯',
+                            label: 'المزيد',
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => CustomerServicesView(
+                                  onOpenMarket: () {
+                                    Navigator.of(context).pop();
+                                    setState(() => _currentTab = 1);
+                                  },
+                                ),
+                              ),
+                            )),
                         ],
                       ),
                     ),
@@ -540,13 +536,13 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   title: 'حسابك غير موثق حالياً',
                   message: 'حدودك المالية 500\$ يومياً. وثّق حسابك لرفع السقف إلى 2,000\$. والمزايا الكاملة في انتظارك.',
                   action: TextButton(
-                    // حُذف فتح AccountPage — ينتقل إلى تبويب الإعدادات (فهرس 4) بدلاً منه
-                    onPressed: widget.onOpenSettings,
+                    // v16.5: الإعدادات صفحة مستقلة تُفتح بالضغط (زر الترس في الرأس)
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSettingsView())),
                     child: const Text('توثيق ←', style: TextStyle(fontWeight: FontWeight.w900)),
                   ),
                 ),
 
-              // ============ 4) شبكة الخدمات الرئيسية (7 خدمات محددة حصراً) ============
+              // ============ 4) شبكة الخدمات الرئيسية ============
               const SectionHead(icon: Icons.grid_view_rounded, title: 'خدمات المنصة', sub: 'الخدمات الأساسية السريعة'),
               GridView.count(
                 crossAxisCount: 3,
@@ -557,16 +553,17 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 // نسبة أقرب للمربع تتسع لعنوان من سطرين (12) وسطر فرعي (10.5) دون قصّ حتى على شاشات 360px
                 childAspectRatio: 0.92,
                 children: [
-                  // REQ العميل: زر شحن الرصيد يفتح مركز التغذية المعتمد (وكيل/محفظة/بنك)
-                  // نفس تدفق بطاقة المحفظة أعلاه — لا تغذية حساب بجيب آخر بعد اليوم
-                  _ServiceBox(icon: Icons.account_balance_wallet_rounded, label: 'شحن الرصيد', sub: 'وكيل / محفظة / بنك', onTap: () => showFundingHubSheet(context)),
+                  // v16.5 (REQ العميل): «شحن الرصيد» هنا = رصيد وباقات التلفون —
+                  // أما «تغذية الحساب» فمحفظة المستخدم زرها في بطاقة الرصيد أعلاه
+                  _ServiceBox(icon: Icons.phone_android_rounded, label: 'شحن الرصيد', sub: 'رصيد وباقات التلفون', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'اتصالات')))),
                   _ServiceBox(icon: Icons.wifi_rounded, label: 'شبكات الواي فاي', sub: 'كروت وشبكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'إنترنت')))),
                   _ServiceBox(icon: Icons.sports_esports_rounded, label: 'شحن التطبيقات', sub: 'ألعاب واشتراكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'ألعاب وتطبيقات')))),
                   _ServiceBox(icon: Icons.workspace_premium_rounded, label: 'الذهب والفضة', sub: 'خزنة المعادن', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),
                   _ServiceBox(icon: Icons.card_giftcard_rounded, label: 'الإحالة والمكافآت', sub: 'باقات وأرباح', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
                   _ServiceBox(icon: Icons.family_restroom_rounded, label: 'الحساب العائلي', sub: 'مخصصات ورقابة', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyPage()))),
                   _ServiceBox(icon: Icons.qr_code_scanner_rounded, label: 'امسح وادفع', sub: 'QR نقاط البيع', onTap: () => showQrPaymentDialog(context, phone: me.phone, name: me.name)),
-                  _ServiceBox(icon: Icons.store_mall_directory_rounded, label: 'شحن عبر وكيل', sub: 'تغذية واسترداد نقدي', onTap: () => showAgentFundRequestSheet(context)),
+                  // v16.5 (REQ العميل): حُذفت «شحن عبر وكيل» (علامة X) — مكررة
+                  // مع زر تغذية الحساب في البطاقة أعلاه وصفحة المزيد
                 ],
               ),
               const SizedBox(height: 20),
@@ -677,113 +674,6 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
     );
   }
 
-  void _showMoreActionsSheet(BuildContext context) {
-    // REQ العميل: «المزيد» = الأشياء المهمة التي يُدخل إليها بسرعة فقط —
-    // كل الخدمات الكاملة انتقلت إلى تبويب «الخدمات» الشبكي (في شريط التنقل السفلي)
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        // يُغلق المركز ثم يُنفَّذ الإجراء على سياق الصفحة الأصلية
-        void go(VoidCallback action) {
-          Navigator.pop(sheetCtx);
-          if (context.mounted) action();
-        }
-
-        return A2ZSheetBody(
-          showDragHandle: false,
-          title: 'العمليات المالية السريعة',
-          subtitle: 'تغذية • استرداد • طلباتي ومطالباتي • دفع',
-          titleIcon: Icons.account_balance_wallet_rounded,
-          scrollPaddingHorizontal: 4,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 4),
-
-                // ---------- تغذية الحساب ----------
-                const HubSectionHeader('تغذية الحساب'),
-                HubTile(
-                  hero: true,
-                  icon: Icons.add_card_rounded,
-                  tint: const Color(0xFF059669),
-                  title: 'تغذية الحساب',
-                  sub: 'عبر وكيل أو بنك أو محفظة إلكترونية',
-                  onTap: () => go(() => showFundingHubSheet(context)),
-                ),
-
-                // ---------- استرداد الرصيد ----------
-                const HubSectionHeader('استرداد الرصيد'),
-                HubTile(
-                  icon: Icons.storefront_rounded,
-                  tint: const Color(0xFFC2410C),
-                  title: 'استرداد الرصيد عبر وكيل',
-                  sub: 'حوّل رصيدك نقداً من أي وكيل — الصافي بعد الرسوم بيد اليد',
-                  onTap: () => go(() => showAgentRefundRequestSheet(context)),
-                ),
-                HubTile(
-                  icon: Icons.account_balance_rounded,
-                  tint: const Color(0xFF0F766E),
-                  title: 'استرداد الرصيد إلى بنك أو محفظة',
-                  sub: 'يُحجز المبلغ من جيبك فوراً ويُحوَّل بعد اعتماد الإدارة',
-                  onTap: () => go(() => showRedeemRequestSheet(context)),
-                ),
-                HubTile(
-                  icon: Icons.playlist_add_check_rounded,
-                  tint: A2Z.primary,
-                  title: 'طلباتي ومطالباتي',
-                  sub: 'طلبات الوكلاء + مطالبات الإيداع والاسترداد — متابعة وإلغاء المعلق',
-                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const RedeemAndDepositsPage()))),
-                ),
-
-                // ---------- الدفع والعائلة ----------
-                const HubSectionHeader('الدفع والعائلة'),
-                HubTile(
-                  icon: Icons.point_of_sale_rounded,
-                  tint: const Color(0xFF0F766E),
-                  title: 'توليد رمز تفويض نقطة البيع POS',
-                  sub: 'رمز سري مؤقت صالح لـ 5 دقائق لمرة واحدة بسقف مبلغ',
-                  onTap: () => go(() => showPosAuthSheet(context)),
-                ),
-                HubTile(
-                  icon: Icons.family_restroom_rounded,
-                  tint: const Color(0xFFB45309),
-                  title: 'مصروفات العائلة',
-                  sub: 'مخصصات الأبناء والزوجة ورقابة الأب لحظياً',
-                  onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFamilyPocketsView()))),
-                ),
-
-                // ---------- زر «كل الخدمات» → التبويب الشبكي ----------
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => go(() => widget.onOpenServices()),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 46),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  icon: const Icon(Icons.grid_view_rounded, size: 18),
-                  label: const Text(
-                    'كل الخدمات — تبويب الخدمات الشبكي مع بحث',
-                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 // دوائر الإجراءات الذهبية

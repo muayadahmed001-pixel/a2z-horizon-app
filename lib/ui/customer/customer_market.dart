@@ -18,6 +18,8 @@ import 'customer_checkout_view.dart';
 import 'customer_order_tracking_view.dart';
 import 'customer_store_details_view.dart';
 import 'customer_self_shopping_scanner_dialog.dart';
+import 'customer_wallet_pages.dart';
+import 'customer_direct_chat_view.dart';
 
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key});
@@ -58,6 +60,9 @@ class _MarketScreenState extends State<MarketScreen> {
 
   final Set<int> _favorites = {};
   int? _addedFlashId;
+
+  // v16.5: موقع زر المحادثة المباشرة العائم (dx من اليمين، dy من الأسفل) — قابل للسحب بأي اتجاه
+  Offset _chatPos = const Offset(14, 200);
 
   // 6 Major Categories matching Next.js STORE_CATS
   static const List<Map<String, dynamic>> _categories = [
@@ -166,6 +171,9 @@ class _MarketScreenState extends State<MarketScreen> {
     final me = app.me;
 
     return Scaffold(
+      // v16.5 (REQ العميل): الشريط السفلي للسوق — السلة وسجل التسوق
+      // والمكافآت وفئات المتاجر في مكانها الخاص
+      bottomNavigationBar: _buildMarketBottomBar(app),
       body: SafeArea(
         bottom: false,
         child: Stack(
@@ -186,6 +194,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 right: 16,
                 bottom: 96 + MediaQuery.paddingOf(context).bottom,
                 child: _buildFloatingCart(app),
+              ),
+
+              // v16.5 (REQ العميل): المحادثة المباشرة عائمة مثل السلة —
+              // قابلة للسحب في أي اتجاه
+              Positioned(
+                right: _chatPos.dx.clamp(4.0, MediaQuery.sizeOf(context).width - 64.0).toDouble(),
+                bottom: _chatPos.dy.clamp(4.0, MediaQuery.sizeOf(context).height - 220.0).toDouble(),
+                child: _buildDraggableChat(app),
               ),
           ],
         ),
@@ -344,9 +360,7 @@ class _MarketScreenState extends State<MarketScreen> {
               _buildSearchBar(),
               const SizedBox(height: 12),
 
-              // 3.5 التبديل بين العرض الشبكي وعرض الخريطة (Rule 6)
-              _buildViewModeToggle(),
-              const SizedBox(height: 14),
+              // v16.5: زرا العرض الشبكي/الخريطة انتقلجا إلى نهاية شريط البحث
 
               // 4. عروض السوق الترويجية الحية (تظل بموضعها العلوي الثاني Rule 7)
               _buildActiveOffersBanner(stores, offers),
@@ -358,7 +372,11 @@ class _MarketScreenState extends State<MarketScreen> {
               // 6. عرض المحتوى: إما خريطة أو شبكة منتجات ومتاجر (Rule 6)
               if (_isMapView)
                 _buildMarketMapView(filteredStores, filteredProducts, app)
-              else ...[
+              else if (_offersOnly) ...[
+                // v16.5 (REQ العميل): العروض تظهر على شكل أقسام عند الضغط
+                // على «العروض» فقط — قسم لكل متجر بعروضه النشطة
+                _buildOffersSectionsView(filteredStores, offers, app),
+              ] else ...[
                 if (snap.connectionState == ConnectionState.waiting && allProducts.isEmpty)
                   const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
                 else if (filteredProducts.isEmpty)
@@ -865,57 +883,286 @@ class _MarketScreenState extends State<MarketScreen> {
   // ============================================================
   // التبديل بين العرض الشبكي وعرض الخريطة (Rule 6: Grid vs Map View Toggle)
   // ============================================================
-  Widget _buildViewModeToggle() {
-    return Row(
+  // v16.5: زر مصغّر لتبديل العرض الشبكي/الخريطة داخل شريط البحث
+  Widget _viewModeMiniBtn({required IconData icon, required bool active, required VoidCallback onTap, required String tooltip}) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 40,
+          height: 36,
+          decoration: BoxDecoration(
+            color: active ? A2Z.royalBlue : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: active ? A2Z.royalBlue : A2Z.lineOf(context)),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 17, color: active ? Colors.white : A2Z.ink3Of(context)),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // v16.5 الشريط السفلي للسوق (REQ العميل): السلة • سجل التسوق •
+  // المكافآت • الفئات — ثلاثة سجلات منفصلة: سجل التسوق هنا، والسجل
+  // المالي (تغذية/استرداد/إهداء) في الرئيسية، وسجلات المتاجر في
+  // صفحة الطلبات والمتاجر
+  // ============================================================
+  Widget _buildMarketBottomBar(AppState app) {
+    Widget item({required IconData icon, required String label, int badge = 0, required VoidCallback onTap}) {
+      return InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(icon, size: 21, color: Colors.white),
+                if (badge > 0)
+                  Positioned(
+                    top: -6,
+                    left: -8,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900), textAlign: TextAlign.center),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w800)),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFF0A1F44),
+        border: Border(top: BorderSide(color: Color(0xFF1976D2), width: 1)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              Expanded(child: item(icon: Icons.shopping_cart_rounded, label: 'السلة', badge: app.cartCount, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCheckoutView())))),
+              Expanded(child: item(icon: Icons.receipt_long_rounded, label: 'سجل التسوق', onTap: () => setState(() => _view = 'orders'))),
+              Expanded(child: item(icon: Icons.emoji_events_rounded, label: 'المكافآت', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage())))),
+              Expanded(child: item(icon: Icons.category_rounded, label: 'الفئات', onTap: () => _openCategoriesSheet())),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // v16.5: ورقة فئات المتاجر — تصفية فورية بضغطة واحدة
+  void _openCategoriesSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0A1F44),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('فئات المتاجر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _categories.map((c) {
+                  final sel = _storeCat == c['key'];
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      setState(() => _storeCat = c['key'] as String);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: sel ? const Color(0xFF1976D2) : Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: sel ? const Color(0xFF1976D2) : Colors.white24),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('${c['emoji']}', style: const TextStyle(fontSize: 14)),
+                          const SizedBox(width: 6),
+                          Text('${c['label']}', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // v16.5 (REQ العميل): العروض على شكل أقسام — قسم لكل متجر عند تفعيل
+  // فلتر «العروض» فقط، بدل الخلط بينها وبين شبكة المنتجات
+  // ============================================================
+  Widget _buildOffersSectionsView(List<Store> stores, List<MerchantOffer> offers, AppState app) {
+    if (offers.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(32),
+        decoration: BoxDecoration(
+          color: A2Z.surfaceOf(context),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: A2Z.lineOf(context)),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.local_offer_rounded, size: 40, color: A2Z.ink3),
+            const SizedBox(height: 12),
+            Text('لا توجد عروض نشطة حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context))),
+            const SizedBox(height: 4),
+            Text('أوقف فلتر «العروض» من الشريط العلوي لتصفح كل المنتجات', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
+          ],
+        ),
+      );
+    }
+    final byStore = <int, List<MerchantOffer>>{};
+    for (final o in offers) {
+      (byStore[o.storeId] ??= []).add(o);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: InkWell(
-            onTap: () => setState(() => _isMapView = false),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: !_isMapView ? A2Z.royalBlue : A2Z.surfaceOf(context),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: !_isMapView ? A2Z.royalBlue : A2Z.lineOf(context)),
-              ),
-              alignment: Alignment.center,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+        for (final entry in byStore.entries)
+          Builder(builder: (ctx) {
+            final store = stores.where((s) => s.id == entry.key).firstOrNull;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.grid_view_rounded, size: 15, color: !_isMapView ? Colors.white : A2Z.inkOf(context)),
-                  const SizedBox(width: 6),
-                  Text('العرض الشبكي', style: TextStyle(color: !_isMapView ? Colors.white : A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 12)),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A1F44),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFF1976D2).withValues(alpha: 0.5)),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(store?.emoji ?? '🏪', style: const TextStyle(fontSize: 14)),
+                            const SizedBox(width: 6),
+                            Flexible(child: Text(store?.name ?? 'متجر A2Z', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                            Text('${store?.rating ?? 4.5}', style: const TextStyle(color: Color(0xFFF59E0B), fontWeight: FontWeight.w900, fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      if (store != null)
+                        TextButton(
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerStoreDetailsView(store: store))),
+                          child: const Text('دخول المتجر ←', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ...entry.value.map((off) => Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: A2Z.surfaceOf(context),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFBFDBFE), width: 1.1),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFFECACA)),
+                              ),
+                              child: Text(
+                                off.badgeText.isNotEmpty ? off.badgeText : (off.discountPercent > 0 ? 'خصم ${off.discountPercent}% 🔥' : 'عرض خاص'),
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFFDC2626)),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(off.title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  if (off.desc.isNotEmpty)
+                                    Text(off.desc, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_left_rounded, size: 20, color: A2Z.ink3),
+                          ],
+                        ),
+                      )),
                 ],
               ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: InkWell(
-            onTap: () => setState(() => _isMapView = true),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: _isMapView ? A2Z.royalBlue : A2Z.surfaceOf(context),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _isMapView ? A2Z.royalBlue : A2Z.lineOf(context)),
-              ),
-              alignment: Alignment.center,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.map_rounded, size: 15, color: _isMapView ? Colors.white : A2Z.inkOf(context)),
-                  const SizedBox(width: 6),
-                  Text('عرض الخريطة 🗺️', style: TextStyle(color: _isMapView ? Colors.white : A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 12)),
-                ],
-              ),
-            ),
-          ),
-        ),
+            );
+          }),
       ],
+    );
+  }
+
+  // ============================================================
+  // v16.5 (REQ العميل): زر المحادثة المباشرة العائم — مثل السلة عائماً
+  // ويمكن تحريكه في أي اتجاه بالسحب
+  // ============================================================
+  Widget _buildDraggableChat(AppState app) {
+    return GestureDetector(
+      onPanUpdate: (details) {
+        setState(() {
+          final w = MediaQuery.sizeOf(context).width;
+          final h = MediaQuery.sizeOf(context).height;
+          final nx = (_chatPos.dx - details.delta.dx).clamp(4.0, w - 64.0).toDouble();
+          final ny = (_chatPos.dy - details.delta.dy).clamp(4.0, h - 220.0).toDouble();
+          _chatPos = Offset(nx, ny);
+        });
+      },
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerDirectChatView())),
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF1565C0), Color(0xFF0A1F44)]),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5))],
+            ),
+            child: const Icon(Icons.chat_rounded, color: Colors.white, size: 24),
+          ),
+        ),
+      ),
     );
   }
 
@@ -969,10 +1216,28 @@ class _MarketScreenState extends State<MarketScreen> {
               },
             ),
           Container(width: 1, height: 24, color: A2Z.lineOf(context)),
-          TextButton.icon(
-            onPressed: () => _openLocationSelectorSheet(),
-            icon: const Icon(Icons.location_on_rounded, size: 16, color: A2Z.primary),
-            label: Text(_activeSearchLocation, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.primary)),
+          // v16.5 (REQ العميل): زرا العرض الشبكي/عرض الخريطة في نهاية شريط
+          // البحث بدل الموقع — الموقع له مكانه في «تخصيص البحث» أصلاً
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _viewModeMiniBtn(
+                  icon: Icons.grid_view_rounded,
+                  active: !_isMapView,
+                  onTap: () => setState(() => _isMapView = false),
+                  tooltip: 'العرض الشبكي',
+                ),
+                const SizedBox(width: 6),
+                _viewModeMiniBtn(
+                  icon: Icons.map_rounded,
+                  active: _isMapView,
+                  onTap: () => setState(() => _isMapView = true),
+                  tooltip: 'عرض الخريطة',
+                ),
+              ],
+            ),
           ),
         ],
       ),

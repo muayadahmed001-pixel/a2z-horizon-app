@@ -53,12 +53,17 @@ class _AppLockScreenState extends State<AppLockScreen> {
     final ok = await A2ZDialogs.confirm(
       context,
       title: 'تسجيل الدخول بحساب آخر',
-      message: 'سيتم إنهاء الجلسة المحفوظة على هذا الجهاز والعودة لشاشة الدخول.',
+      message: 'سيتم إنهاء الجلسة المحفوظة على هذا الجهاز وحذف إمكانية الدخول بالبصمة/الرمز لهذا الحساب، ثم العودة لشاشة الدخول.',
       confirmLabel: 'خروج ومتابعة',
       danger: true,
       icon: Icons.lock_outline_rounded,
     );
-    if (ok && context.mounted) await context.read<AppState>().logout();
+    if (ok && context.mounted) {
+      // v16.5: نحذف الجلسة المُتذكّرة كلياً — تسجيل الدخول بحساب آخر يعني
+      // نسيان الحساب الحالي بالكامل (البصمة/الرمز لن تفتح جلسته مجدداً)
+      await context.read<AppState>().forgetRememberedSession();
+      await context.read<AppState>().logout();
+    }
   }
 
   @override

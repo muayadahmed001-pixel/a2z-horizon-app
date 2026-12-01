@@ -703,6 +703,9 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
   final int unreadCount;
   final VoidCallback? onThemeToggle;
   final bool isNight;
+  /// v16.5 (REQ العميل): الإعدادات مكان جرس الإشعارات والإشعارات يرجع جنبه —
+  /// زر الترس يفتح صفحة الإعدادات كاملة (اللغة داخلها) بدل تبويب سفلي
+  final VoidCallback? onSettings;
 
   const A2ZHeader({
     super.key,
@@ -711,6 +714,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
     this.unreadCount = 0,
     this.onThemeToggle,
     this.isNight = false,
+    this.onSettings,
   });
 
   @override
@@ -790,6 +794,22 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                       ],
                     ),
                   ),
+                  // v16.5: زر الإعدادات بجانب الإشعارات — مكان جرس الإشعارات والإشعارات جنبه
+                  if (onSettings != null) ...[
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'الإعدادات',
+                      onPressed: onSettings,
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size(44, 44),
+                        padding: EdgeInsets.zero,
+                        backgroundColor: Colors.white.withValues(alpha: 0.15),
+                        side: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 1),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2Z.rMd)),
+                      ),
+                      icon: const Icon(Icons.settings_outlined, color: Colors.white, size: 22),
+                    ),
+                  ],
                   const SizedBox(width: 8),
                   // زر القائمة يظهر فقط عند تمرير onMenu (بعض الشاشات بلا قائمة جانبية)
                   if (onMenu != null)
@@ -1167,7 +1187,9 @@ class A2ZBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     // v15.4: شريط التنقل الفاخر الموحد (Premium Floating Dock) — واعٍ بالثيم
     // نفس التصميم في كل البوابات: مؤشر منزلق متوهج + زجاجية + اهتزاز لمسي
-    // v16.4: 5 تبويبات للعميل (REQ العميل): الرئيسية • الخدمات الشبكية • السوق • الأنشطة • الإعدادات
+    // v16.5 (REQ العميل): 3 تبويبات فقط — الرئيسية • السوق • الأنشطة
+    // حُذف زرا «الخدمات» و«الإعدادات»: كل الخدمات داخل «المزيد» في بطاقة
+    // المستخدم، والإعدادات زر ترس في الرأس — مع السحب يمين/يسار للتبديل
     return PremiumNavBar(
       currentIndex: currentIndex,
       onTap: onTap,
@@ -1178,11 +1200,6 @@ class A2ZBottomNav extends StatelessWidget {
           label: 'الرئيسية',
         ),
         PremiumNavDestination(
-          icon: Icons.grid_view_outlined,
-          activeIcon: Icons.grid_view_rounded,
-          label: 'الخدمات',
-        ),
-        PremiumNavDestination(
           icon: Icons.storefront_outlined,
           activeIcon: Icons.storefront_rounded,
           label: 'السوق',
@@ -1191,11 +1208,6 @@ class A2ZBottomNav extends StatelessWidget {
           icon: Icons.receipt_long_outlined,
           activeIcon: Icons.receipt_long_rounded,
           label: 'الأنشطة',
-        ),
-        PremiumNavDestination(
-          icon: Icons.settings_outlined,
-          activeIcon: Icons.settings_rounded,
-          label: 'الإعدادات',
         ),
       ],
     );

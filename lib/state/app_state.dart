@@ -386,6 +386,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (token != null && token.isNotEmpty) {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(ApiConfig.tokenKey, token);
+          // v16.5: تذكّر الجلسة للدخول السريع بالبصمة/الرمز لاحقاً
+          await _rememberSession(token);
 
           try {
             final meRes = await ApiClient.instance.get(Endpoints.me);
@@ -485,6 +487,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (token != null && token.isNotEmpty) {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(ApiConfig.tokenKey, token);
+          // v16.5: تذكّر الجلسة للدخول السريع بالبصمة/الرمز لاحقاً
+          await _rememberSession(token);
 
           final meRes = await ApiClient.instance.get(Endpoints.me);
           if (meRes['ok'] == true && meRes['user'] != null) {
@@ -592,7 +596,97 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await ApiClient.instance.post(Endpoints.logout);
     } catch (_) {}
+    // v16.5: توكن الجلسة المُتذكّرة يبقى محفوظاً عمداً — كي يتمكن
+    // المستخدم الموثق من العودة بالبصمة أو رمز الدفع بدون كلمة المرور.
+    // حذفه الكامل يحدث فقط عند تسجيل الدخول بحساب آخر (forgetRemembered).
     _handleUnauthorized();
+  }
+
+  /// حذف الجلسة المُتذكّرة نهائياً (تسجيل الدخول بحساب آخر)
+  Future<void> forgetRememberedSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_rememberedTokenKey);
+    } catch (_) {}
+  }
+
+  // ============ v16.5 (REQ العميل): الدخول بالبصمة أو بالرمز السري ============
+  // «حاليا أنا كمستخدم موثق مفروض ادخل بالرمز فقط او البصمه» —
+  // الجلسة الأخيرة تُحفظ على الجهاز (توكن مُتذكّر)، وشاشة الدخول تعرض
+  // زر البصمة وزر الدخول بالرمز السري بدل كتابة كلمة المرور كل مرة.
+  static const String _rememberedTokenKey = 'a2z_remembered_token';
+
+  /// هل توجد جلسة محفوظة يمكن فتحها بالبصمة/الرمز؟
+  Future<bool> get hasRememberedSession async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return (prefs.getString(_rememberedTokenKey) ?? '').isNotEmpty ||
+          (prefs.getInt(ApiConfig.sessionUserIdKey) != null);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// حفظ التوكن كجلسة مُتذكّرة (تُستدعى بعد كل دخول ناجح بكلمة المرور/OTP)
+  Future<void> _rememberSession(String token) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_rememberedTokenKey, token);
+    } catch (_) {}
+  }
+
+  /// الدخول السريع: يفتح الجلسة المحفوظة (بعد نجاح البصمة أو الرمز السري)
+  Future<OpResult> quickLoginWithRemembered() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(_rememberedTokenKey) ?? '';
+    if (token.isNotEmpty) {
+      try {
+        await prefs.setString(ApiConfig.tokenKey, token);
+        final res = await ApiClient.instance.get(Endpoints.me);
+        if (res['ok'] == true && res['user'] != null) {
+          me = await _bridgeToLocal(_parseUser(res['user'] as Map<String, dynamic>));
+          apiMerchantRoles = _parseApiMerchantRoles((res['user'] as Map<String, dynamic>)['merchantRoles']);
+          await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
+          _pendingAutoRoute = true;
+          await refresh();
+          notifyListeners();
+          return OpResult(true, 'تم استعادة جلستك');
+        }
+      } catch (_) {
+        // الخادم غير متاح؟ جرّب الجلسة المحلية
+        try {
+          final savedId = prefs.getInt(ApiConfig.sessionUserIdKey);
+          if (savedId != null) {
+            final u = await repo.user(savedId);
+            if (u.isActive) {
+              me = u;
+              serverOnline = false;
+              _pendingAutoRoute = true;
+              await refresh();
+              notifyListeners();
+              return OpResult(true, 'تم استعادة جلستك (الوضع المحلي)');
+            }
+          }
+        } catch (_) {}
+        return OpResult(false, 'تعذر استعادة الجلسة — تحقق من اتصالك أو سجّل الدخول بكلمة المرور');
+      }
+    }
+    // بلا توكن مُتذكّر: جلسة محلية فقط (وضع بلا خادم)
+    try {
+      final savedId = prefs.getInt(ApiConfig.sessionUserIdKey);
+      if (savedId != null) {
+        final u = await repo.user(savedId);
+        if (u.isActive) {
+          me = u;
+          serverOnline = false;
+          _pendingAutoRoute = true;
+          await refresh();
+          notifyListeners();
+          return OpResult(true, 'تم استعادة جلستك (الوضع المحلي)');
+        }
+      }
+    } catch (_) {}
+    return OpResult(false, 'لا توجد جلسة محفوظة — سجّل دخولك بكلمة المرور أولاً');
   }
 
   void setPortal(String p) {
