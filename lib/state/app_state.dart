@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 import '../core/constants.dart';
+import '../core/app_lock.dart';
 import '../core/format.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_config.dart';
@@ -57,6 +58,17 @@ class AppState extends ChangeNotifier {
   // إصلاح زر الثيم: وضع ليلي حقيقي بحالة مركزية وحفظ دائم
   bool isNight = false;
 
+  /// v16.4.7: قفل البصمة — صحيح عند الإقلاع إذا كانت الجلسة محفوظة و
+  /// «الدخول بالبصمة» مفعّلاً من الإعدادات ويدعمه الجهاز؛ يُصفّر عند الفتح
+  /// بالبصمة (unlockSession) أو عند الخروج/انتهاء الجلسة.
+  bool lockPending = false;
+
+  /// فتح جلسة القفل بعد التحقق بالبصمة — يعيد بناء home في MaterialApp
+  void unlockSession() {
+    lockPending = false;
+    notifyListeners();
+  }
+
   String activePocketCurrency = 'YER';
   int activePocketIndex = 0;
 
@@ -88,6 +100,7 @@ class AppState extends ChangeNotifier {
     activePortal = 'client';
     availablePortals = ['client'];
     vpnAcknowledged = false;
+    lockPending = false; // v16.4.7: لا قفل بعد انتهاء الجلسة — نعود لشاشة الدخول
     SharedPreferences.getInstance().then((prefs) {
       prefs.remove(ApiConfig.tokenKey);
       prefs.remove(ApiConfig.sessionUserIdKey);
@@ -328,6 +341,13 @@ class AppState extends ChangeNotifier {
           }
         }
       }
+    }
+    // v16.4.7: قفل البصمة عند الإقلاع — فقط إن وُجدت جلسة محفوظة
+    // وفعّل المستخدم «الدخول بالبصمة» من الإعدادات ويدعمه الجهاز
+    if (me != null) {
+      try {
+        if (await AppLock.shouldLockOnLaunch) lockPending = true;
+      } catch (_) {}
     }
     seeding = false;
     notifyListeners();

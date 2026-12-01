@@ -38,6 +38,10 @@ class _AdminAuditHaltsViewState extends State<AdminAuditHaltsView> with SingleTi
 
   @override
   Widget build(BuildContext context) {
+    // v16.4.7 إصلاح تباين: كانت تسميات التبويبات بيضاء (white/white70) على
+    // خلفية فاتحة — «سجل التدقيق الأمني» كانت شبه مخفية تماماً. صارت بألوان
+    // الثيم المتكيفة: زرقاء ملكية للنشط ورمادية واضحة لغير النشط (فاتح/ليلي)
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -52,9 +56,9 @@ class _AdminAuditHaltsViewState extends State<AdminAuditHaltsView> with SingleTi
             : null,
         bottom: TabBar(
           controller: _tabController,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
+          labelColor: cs.primary,
+          unselectedLabelColor: A2Z.ink3Of(context),
+          indicatorColor: cs.primary,
           indicatorWeight: 3,
           labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
           tabs: const [
@@ -184,9 +188,22 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                 icon: _runningHeartbeat
                     ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary))
                     : Icon(Icons.speed_rounded, color: cs.primary, size: 20),
-                label: Text(
-                  'فحص نبض الميزان المزدوج اللحظي (Double-Entry Heartbeat)',
-                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: cs.primary),
+                // v16.4.7 إصلاح عرض: النص كان سطراً واحداً طويلاً يلتف عبر اتجاه
+                // النص مسبباً تشوه الأقواس («(Double-Entry» ثم «(Heartbeat)» على
+                // سطرين منفصلين بأقواس معكوسة) — فصلناه لسطرين متعمدين
+                label: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'فحص نبض الميزان المزدوج اللحظي',
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: cs.primary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '(Double-Entry Heartbeat)',
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 10.5, color: cs.primary.withValues(alpha: 0.75)),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),

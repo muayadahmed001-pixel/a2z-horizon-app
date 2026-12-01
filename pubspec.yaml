@@ -1,7 +1,7 @@
 name: a2z_horizon
 description: "A2Z Horizon - منصة تجارية ومالية متكاملة (5 بوابات) تعمل محلياً بدون إنترنت بقاعدة بيانات SQLite"
 publish_to: 'none'
-version: 16.4.6+46
+version: 16.4.7+47
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -20,6 +20,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   sqflite_common_ffi_web: ^1.0.2
   package_info_plus: ^8.3.0
+  # v16.4.7: تسجيل الدخول بالبصمة (BiometricPrompt — بصمة/وجه) لقفل التطبيق
+  local_auth: ^2.2.0
   flutter_animate: ^4.5.0
   shimmer: ^3.0.0
   # فتح الروابط الخارجية (tel: / https://wa.me / خرائط) — أزرار «اتصال» و«واتساب»

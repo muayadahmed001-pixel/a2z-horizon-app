@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- v16.4.7: تسجيل الدخول بالبصمة (local_auth / BiometricPrompt) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- قديم: للأجهزة API 24-27 (بصمة القراءة المباشرة) -->
+    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
 
     <application
         android:label="A2Z Super App"

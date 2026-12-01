@@ -12,6 +12,7 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/app_lock.dart';
 import '../../core/pay_pin.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -33,6 +34,11 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
   bool _pinLoading = true;
   bool _showPasswordForm = false;
 
+  // v16.4.7: الدخول بالبصمة — حالة التبديل ودعم الجهاز
+  bool _bioOn = false;
+  bool _bioSupported = false;
+  bool _bioLoading = true;
+
   final _currentCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
@@ -47,6 +53,7 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
   void initState() {
     super.initState();
     _refreshPin();
+    _refreshBiometric();
   }
 
   @override
@@ -68,6 +75,43 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
     } catch (_) {
       if (mounted) setState(() => _pinLoading = false);
     }
+  }
+
+  Future<void> _refreshBiometric() async {
+    try {
+      final supported = await AppLock.deviceSupportsBiometrics;
+      final on = await AppLock.isBiometricEnabled;
+      if (!mounted) return;
+      setState(() {
+        _bioSupported = supported;
+        _bioOn = on;
+        _bioLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _bioLoading = false);
+    }
+  }
+
+  /// تفعيل/إيقاف الدخول بالبصمة — عند التفعيل نطلب تحققاً بالبصمة أولاً
+  /// للتأكد أن صاحب الجهاز هو من يفعّلها (وليس شخصاً يعبث بالهاتف المفتوح)
+  Future<void> _toggleBiometric(bool v) async {
+    if (v) {
+      final verified = await AppLock.unlock();
+      if (!verified) {
+        if (mounted) toast(context, 'لم يتم التحقق بالبصمة — لم تُفعّل الحماية', error: true);
+        _refreshBiometric();
+        return;
+      }
+      await AppLock.setBiometricEnabled(true);
+      if (mounted) {
+        context.read<AppState>().unlockSession(); // الجلسة الحالية مفتوحة — لا قفل فوري
+        toast(context, 'تم تفعيل الدخول بالبصمة ✓ ستحمي التطبيق عند كل إقلاع');
+      }
+    } else {
+      await AppLock.setBiometricEnabled(false);
+      if (mounted) toast(context, 'أُوقف الدخول بالبصمة');
+    }
+    _refreshBiometric();
   }
 
   Future<void> _managePin() async {
@@ -283,6 +327,18 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
             title: 'الجلسة والأجهزة',
             subtitle: 'أمان الدخول على هذا الجهاز',
             tiles: [
+              // v16.4.7: الدخول بالبصمة — REQ العميل «اين تفعيل تسجيل الدخول بالبصمه»
+              A2ZSettingsTile(
+                icon: Icons.fingerprint_rounded,
+                title: 'الدخول بالبصمة',
+                subtitle: _bioLoading
+                    ? 'جارٍ فحص مستشعر البصمة…'
+                    : _bioSupported
+                        ? 'عند فتح التطبيق تُطلب بصمتك (أو بصمة الوجه) قبل الوصول لحسابك — بدل البقاء مفتوحاً لأي يفتح الجهاز'
+                        : 'لا يوجد مستشعر بصمة/وجه على هذا الجهاز — الخيار متاح على الأجهزة الداعمة فقط',
+                toggleValue: _bioLoading ? false : (_bioSupported && _bioOn),
+                onToggle: (_bioLoading || !_bioSupported) ? null : _toggleBiometric,
+              ),
               const A2ZSettingsTile(
                 icon: Icons.smartphone_rounded,
                 title: 'هذا الجهاز',

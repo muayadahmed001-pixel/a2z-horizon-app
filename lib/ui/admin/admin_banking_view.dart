@@ -115,7 +115,9 @@ class _TreasuryEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    const tint = Color(0xFFB45309);
+    // v16.4.7 إصلاح لون: كانت البطاقة بلون كهرماني/ذهبي عتيق يخالف ثيم
+    // التطبيق الأزرق الملكي — صارت بلون الثيم المتكيف (فاتح/ليلي)
+    final tint = cs.primary;
     return Semantics(
       button: true,
       label: 'خزينة الرسوم والمطالبات',
@@ -138,7 +140,7 @@ class _TreasuryEntryCard extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(color: tint.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.volunteer_activism_rounded, color: tint, size: 19),
+                  child: Icon(Icons.volunteer_activism_rounded, color: tint, size: 19),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1019,10 +1021,25 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
                   return DropdownButtonFormField<int>(
                     initialValue: _selectedAccountId,
                     decoration: const InputDecoration(labelText: 'الحساب البنكي المراد مطابقته', isDense: true),
+                    // v16.4.7 إصلاح: النص المحدد كان يفيض خارج حدود الحقل (كان يظهر
+                    // «سلامي» خارج الإطار) — selectedItemBuilder يقيّد العرض مع حذف
+                    // بحدود الحقل، وقائمة القائمة تعرض الاسم الكامل مع حذف أيضاً
+                    selectedItemBuilder: (context) => accounts
+                        .map((a) => Text(
+                              '${a.bankName} (${a.currency})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800),
+                            ))
+                        .toList(),
                     items: accounts.map((a) {
-                      return DropdownMenuItem(
+                      return DropdownMenuItem<int>(
                         value: a.id,
-                        child: Text('${a.bankName} (${a.currency}) - ${a.accountPurpose}'),
+                        child: Text(
+                          '${a.bankName} (${a.currency}) — ${a.accountPurpose}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       );
                     }).toList(),
                     onChanged: (v) => setState(() => _selectedAccountId = v),

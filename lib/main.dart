@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'core/theme.dart';
 import 'state/app_state.dart';
+import 'ui/auth/app_lock_screen.dart';
 import 'ui/auth/login_screen.dart';
 import 'ui/shell.dart';
 
@@ -36,7 +37,13 @@ class A2ZApp extends StatelessWidget {
             builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
             home: AnimatedSwitcher(
               duration: const Duration(milliseconds: 350),
-              child: logged ? const Shell(key: ValueKey('shell')) : const LoginScreen(key: ValueKey('login')),
+              // v16.4.7: قفل البصمة — جلسة محفوظة + «الدخول بالبصمة» مفعّل من
+              // الإعدادات = شاشة قفل قبل الوصول للبوابة (AppLockScreen)
+              child: !logged
+                  ? const LoginScreen(key: ValueKey('login'))
+                  : app.lockPending
+                      ? const AppLockScreen(key: ValueKey('lock'))
+                      : const Shell(key: ValueKey('shell')),
             ),
           );
         },

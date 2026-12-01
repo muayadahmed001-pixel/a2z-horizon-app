@@ -120,27 +120,38 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
               const SizedBox(height: 10),
               TextField(controller: passCtrl, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'كلمة المرور', filled: true, border: OutlineInputBorder())),
               const SizedBox(height: 10),
-              Row(children: [
-                DropdownButtonFormField<String>(
-                  initialValue: country,
-                  decoration: const InputDecoration(labelText: 'الدولة', filled: true, border: OutlineInputBorder()),
-                  items: const [
-                    DropdownMenuItem(value: 'YE', child: Text('اليمن YE')),
-                    DropdownMenuItem(value: 'SA', child: Text('السعودية SA')),
-                  ],
-                  onChanged: (v) => setS(() => country = v ?? 'YE'),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: promote,
-                    activeThumbColor: const Color(0xFF047857),
-                    title: Text('ترقية حساب قائم', style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
-                    onChanged: (v) => setS(() => promote = v),
+              // v16.4.7 إصلاح كارثي: قائمة «الدولة» كانت داخل Row بلا Expanded
+              // فتأكد العرض إلى عمود ضيق جدًا فظهرت الأحرف عمودياً حرفاً-حرفاً
+              // («ترقية حساب قائم» و«الدولة» فوق بعضها) — الآن كل عنصر له عرض
+              // محدد: القائمة 3/5 والمفتاح 2/5 فيستقيم السطر كاملاً
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: country,
+                      decoration: const InputDecoration(labelText: 'الدولة', filled: true, border: OutlineInputBorder()),
+                      items: const [
+                        DropdownMenuItem(value: 'YE', child: Text('اليمن YE')),
+                        DropdownMenuItem(value: 'SA', child: Text('السعودية SA')),
+                      ],
+                      onChanged: (v) => setS(() => country = v ?? 'YE'),
+                    ),
                   ),
-                ),
-              ]),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: promote,
+                      activeThumbColor: const Color(0xFF047857),
+                      title: Text('ترقية حساب قائم', style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                      onChanged: (v) => setS(() => promote = v),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 14),
               FilledButton(
                 onPressed: () {
