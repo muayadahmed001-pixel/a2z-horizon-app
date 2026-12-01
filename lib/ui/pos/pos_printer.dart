@@ -23,6 +23,7 @@ import 'package:image/image.dart' as imgpkg;
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import '../../core/theme.dart';
+import '../common/sheets.dart';
 import '../common/widgets.dart';
 
 /// جهاز طابعة مقترن (تفويض خفيف فوق BluetoothInfo للفصل عن الحزمة)

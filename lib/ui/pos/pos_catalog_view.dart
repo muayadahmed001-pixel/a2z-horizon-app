@@ -752,7 +752,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                   child: Icon(Icons.qr_code_scanner, color: A2Z.primaryOf(context), size: 20),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

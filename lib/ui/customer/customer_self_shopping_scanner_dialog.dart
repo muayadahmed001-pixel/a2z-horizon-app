@@ -35,7 +35,7 @@ class CustomerSelfShoppingScannerDialog extends StatefulWidget {
 
 class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShoppingScannerDialog> {
   final TextEditingController _manualBarcodeCtrl = TextEditingController();
-  final FocusNode _barcodeFocus = FocusNode(autofocus: true);
+  final FocusNode _barcodeFocus = FocusNode();
   Product? _lastScannedProduct;
   bool _isAdding = false;
 
