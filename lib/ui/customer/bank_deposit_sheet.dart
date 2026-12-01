@@ -203,13 +203,16 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
       return;
     }
     setState(() => _busy = false);
-    final claim = r.data['claim'];
+    // دفاعية: لا تُقرأ خريطة الرد إلا إن كانت خريطة فعلاً — أي شكل غير متوقع
+    // من الخادم يبقى مطالبة فارغة بدل استثناء يعلّق الورقة بشاشة بيضاء
+    final resMap = r.data is Map ? (r.data as Map) : const <String, dynamic>{};
+    final claim = resMap['claim'];
     final host = widget.host;
     Navigator.pop(context); // إغلاق الورقة
     if (!host.mounted) return;
     await _showResultDialog(
       host,
-      claim is Map ? Map<String, dynamic>.from(claim) : const {},
+      claim is Map ? Map<String, dynamic>.from(claim) : const <String, dynamic>{},
       r.message,
     );
   }
@@ -256,7 +259,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                 fontFamily: 'A2Z',
                 fontWeight: FontWeight.w900,
                 fontSize: 16.5,
-                color: A2Z.inkOf(context),
+                color: A2Z.inkOf(host),
               ),
             ),
             const SizedBox(height: 10),
@@ -279,7 +282,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                   fontFamily: 'A2Z',
                   fontWeight: FontWeight.w900,
                   fontSize: 20,
-                  color: A2Z.inkOf(context),
+                  color: A2Z.inkOf(host),
                   letterSpacing: 0.5,
                 ),
               ),

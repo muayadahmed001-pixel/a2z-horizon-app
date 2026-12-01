@@ -48,7 +48,7 @@ class _PosPortalState extends State<PosPortal> {
           PremiumNavDestination(icon: Icons.receipt_outlined, activeIcon: Icons.receipt_rounded, label: 'المبيعات'),
           PremiumNavDestination(icon: Icons.chat_bubble_outline_rounded, activeIcon: Icons.chat_bubble_rounded, label: 'الاستفسارات'),
           PremiumNavDestination(icon: Icons.savings_outlined, activeIcon: Icons.savings_rounded, label: 'الإيداع'),
-          PremiumNavDestination(icon: Icons.more_horiz, activeIcon: Icons.more_rounded, label: 'المزيد'),
+          PremiumNavDestination(icon: Icons.settings_outlined, activeIcon: Icons.settings_rounded, label: 'الإعدادات'),
         ],
       ),
     );

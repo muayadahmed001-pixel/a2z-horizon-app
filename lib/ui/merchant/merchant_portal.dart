@@ -112,9 +112,9 @@ class _MerchantPortalState extends State<MerchantPortal> {
             label: 'المحفظة',
           ),
           const PremiumNavDestination(
-            icon: Icons.more_horiz,
-            activeIcon: Icons.more_rounded,
-            label: 'المزيد',
+            icon: Icons.settings_outlined,
+            activeIcon: Icons.settings_rounded,
+            label: 'الإعدادات',
           ),
         ],
       ),

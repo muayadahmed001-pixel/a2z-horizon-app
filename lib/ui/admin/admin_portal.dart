@@ -1,8 +1,9 @@
 // ============================================================
-// A2Z HORIZON — بوابة المدير: مركز القيادة • المصرفية • الأمانة • العمليات • المزيد
+// A2Z HORIZON — بوابة المدير: مركز القيادة • المصرفية • الأمانة • العمليات • الإعدادات
 // مطابقة كاملة 1:1 مع معمارية Next.js (admin-portal.tsx)
-// تبويب «المزيد» = شريط أقسام (التوثيق/الانضمام/الضوابط/النزاعات/الرقابة)
-// + صفحة الإعدادات الموحّدة (نفس مكونات كل الأدوار): النظام • الحوكمة • المالية • التقارير
+// REQ العميل: الزر الخامس اسمه «الإعدادات» وعند النقر يفتح الإعدادات مباشرة —
+// التوثيق والانضمام التجاري وغيرها تُفتح كصفحات كاملة من داخل الإعدادات
+// (لا شريط أقسام أعلى الصفحة).
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,7 +49,7 @@ class _AdminPortalState extends State<AdminPortal> {
       const AdminBankingView(),
       const AdminAmanahView(),
       const AdminOrdersView(),
-      _AdminUsersAndMore(onNavigateTab: (t) => setState(() => tab = t)),
+      _AdminSettings(onNavigateTab: (t) => setState(() => tab = t)),
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: tab, children: tabs)),
@@ -61,119 +62,14 @@ class _AdminPortalState extends State<AdminPortal> {
           PremiumNavDestination(icon: Icons.account_balance_outlined, activeIcon: Icons.account_balance_rounded, label: 'المصرفية'),
           PremiumNavDestination(icon: Icons.shield_outlined, activeIcon: Icons.shield_rounded, label: 'الأمانة'),
           PremiumNavDestination(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded, label: 'الطلبات'),
-          PremiumNavDestination(icon: Icons.more_horiz, activeIcon: Icons.more_rounded, label: 'المزيد'),
+          PremiumNavDestination(icon: Icons.settings_outlined, activeIcon: Icons.settings_rounded, label: 'الإعدادات'),
         ],
       ),
     );
   }
 }
 
-// ==================== المستخدمون والرقابة والإعدادات ====================
-class _AdminUsersAndMore extends StatefulWidget {
-  /// الانتقال إلى تبويب سفلي آخر (1 = المصرفية، 2 = الأمانة…) — من صفحة الإعدادات
-  final ValueChanged<int> onNavigateTab;
-  const _AdminUsersAndMore({required this.onNavigateTab});
-
-  @override
-  State<_AdminUsersAndMore> createState() => _AdminUsersAndMoreState();
-}
-
-class _AdminUsersAndMoreState extends State<_AdminUsersAndMore> {
-  int _section = 0; // 0 = KYC, 1 = Joins, 2 = Controls, 3 = Disputes & AML, 4 = Supervisory Dash, 5 = Settings
-
-  void _goSection(int i) => setState(() => _section = i);
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        // v15.4.1: شريط الأقسام theme-aware بدل خلفية بيضاء صلبة تنفجر في الوضع الليلي
-        Container(
-          color: A2Z.surfaceOf(context),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _navChip(context, 0, 'التوثيق وKYC', Icons.badge_rounded),
-                const SizedBox(width: 6),
-                _navChip(context, 1, 'الانضمام التجاري', Icons.storefront_rounded),
-                const SizedBox(width: 6),
-                _navChip(context, 2, 'الضوابط والرقابة', Icons.tune_rounded),
-                const SizedBox(width: 6),
-                _navChip(context, 3, 'النزاعات وAML', Icons.gavel_rounded),
-                const SizedBox(width: 6),
-                _navChip(context, 4, 'الرقابة والعائلات', Icons.family_restroom_rounded),
-                const SizedBox(width: 6),
-                _navChip(context, 5, 'الإعدادات', Icons.settings_rounded),
-              ],
-            ),
-          ),
-        ),
-        Divider(height: 1, color: cs.outline.withValues(alpha: 0.5)),
-        Expanded(
-          child: IndexedStack(
-            index: _section,
-            children: [
-              const AdminKycView(),
-              const AdminJoinsView(),
-              const AdminControlsView(),
-              const AdminDisputesAmlView(),
-              const AdminSupervisoryDashView(),
-              _AdminSettings(onNavigateTab: widget.onNavigateTab, onSection: _goSection),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // v15.4.1: شريحة أقسام احترافية theme-aware (بدل ChoiceChip بألوان صلبة)
-  // هدف لمس ≥ 44dp (كان ~34dp) + دلالات زر/محدد لقارئ الشاشة
-  Widget _navChip(BuildContext context, int index, String label, IconData icon) {
-    final cs = Theme.of(context).colorScheme;
-    final sel = _section == index;
-    return Semantics(
-      button: true,
-      selected: sel,
-      label: label,
-      child: GestureDetector(
-        onTap: () => _goSection(index),
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-          decoration: BoxDecoration(
-            color: sel ? cs.primary : cs.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: sel ? cs.primary : cs.outline.withValues(alpha: 0.7)),
-            boxShadow: sel
-                ? [BoxShadow(color: cs.primary.withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 3))]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: sel ? cs.onPrimary : cs.onSurfaceVariant),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: sel ? cs.onPrimary : cs.onSurface,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 11.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+// ==================== الإعدادات — الصفحة الموحّدة (الزر الخامس مباشرة) ====================
 
 /// لفّة صفحة فرعية داخل بوابة الإدارة (شريط علوي موحّد + زر رجوع)
 class _AdminSubPage extends StatelessWidget {
@@ -196,9 +92,7 @@ class _AdminSubPage extends StatelessWidget {
 class _AdminSettings extends StatelessWidget {
   /// الانتقال لتبويب سفلي (1 = المصرفية، 2 = الأمانة)
   final ValueChanged<int> onNavigateTab;
-  /// الانتقال لقسم داخل شريط الأقسام (0 KYC، 1 الانضمام، 2 الضوابط، 3 النزاعات/AML، 4 الرقابة)
-  final ValueChanged<int> onSection;
-  const _AdminSettings({required this.onNavigateTab, required this.onSection});
+  const _AdminSettings({required this.onNavigateTab});
 
   void _push(BuildContext context, Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -254,7 +148,7 @@ class _AdminSettings extends StatelessWidget {
               title: 'الضوابط والرقابة',
               subtitle: 'الحدود المحلية • العقوبات • الأسعار المحلية • قاطع الدائرة',
               tint: const Color(0xFF0284C7),
-              onTap: () => onSection(2),
+              onTap: () => _push(context, const AdminControlsView()),
             ),
           ],
         ),
@@ -277,14 +171,14 @@ class _AdminSettings extends StatelessWidget {
               title: 'التوثيق وKYC',
               subtitle: 'قائمة مراجعة التوثيق ودليل المستخدمين',
               tint: cs.primary,
-              onTap: () => onSection(0),
+              onTap: () => _push(context, const AdminKycView()),
             ),
             A2ZSettingsTile(
               icon: Icons.storefront_rounded,
               title: 'طلبات الانضمام التجاري',
               subtitle: 'الطلبات المعلقة والمعالجة وتسجيلات مزودي الخدمات',
               tint: const Color(0xFF7C3AED),
-              onTap: () => onSection(1),
+              onTap: () => _push(context, const AdminJoinsView()),
             ),
             A2ZSettingsTile(
               icon: Icons.block_rounded,
@@ -366,14 +260,14 @@ class _AdminSettings extends StatelessWidget {
               title: 'النزاعات والامتثال AML',
               subtitle: 'تسوية النزاعات والتعويض ومؤشرات مكافحة غسل الأموال',
               tint: isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context),
-              onTap: () => onSection(3),
+              onTap: () => _push(context, const AdminDisputesAmlView()),
             ),
             A2ZSettingsTile(
               icon: Icons.family_restroom_rounded,
               title: 'الرقابة والعائلات',
               subtitle: 'المعادلة الرقابية للفروع والكاشير وسقوف التحويلات العائلية',
               tint: cs.primary,
-              onTap: () => onSection(4),
+              onTap: () => _push(context, const AdminSupervisoryDashView()),
             ),
           ],
         ),
