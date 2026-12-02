@@ -2644,28 +2644,59 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return OpResult(true, serverDone ? 'تم تغيير كلمة المرور بنجاح' : 'تم تغيير كلمة المرور على هذا الجهاز (سيُطبَّق على الحساب السحابي عند الاتصال)');
   }
 
-  Future<OpResult> submitKyc(String? documentRef, {String? documentType, String? documentNumber, String? selfieRef}) async {
+  Future<OpResult> submitKyc(String? documentRef,
+      {String? documentType, String? documentNumber, String? selfieRef, String? frontRef, String? backRef, String? fullName}) async {
     final docRef = (documentRef ?? '').trim();
     // REQ العميل 30/11: بطاقة/جواز/رخصة + سيلفي للتحقق الحيوي
+    // v16.9.2 (نمط المحافظ اليمنية): صور المستند أمامي/خلفي + الاسم كما في المستند
     final docNo = (documentNumber ?? '').trim();
     final selfie = (selfieRef ?? '').trim();
+    final front = (frontRef ?? '').trim();
+    final back = (backRef ?? '').trim();
+    final name = (fullName ?? '').trim();
     if (docRef.isEmpty && docNo.isEmpty) return OpResult(false, 'أدخل رقم المستند أولاً');
     if (documentType != null && selfie.isEmpty) return OpResult(false, 'صورة السيلفي إلزامية للتحقق الحيوي');
+    final baseData = <String, dynamic>{
+      if (docRef.isNotEmpty) 'documentRef': docRef,
+      if (documentType != null) 'documentType': documentType,
+      if (docNo.isNotEmpty) 'documentNumber': docNo,
+      if (selfie.isNotEmpty) 'selfieRef': selfie,
+    };
+    // حقول صور المستند والاسم — قد لا يدعمها الخادم بعد، يُعاد الإرسال بدونها عند رفض التحقق
+    final extraData = <String, dynamic>{
+      if (front.isNotEmpty) 'frontRef': front,
+      if (back.isNotEmpty) 'backRef': back,
+      if (name.isNotEmpty) 'fullName': name,
+    };
     var serverDone = false;
     try {
-      await ApiClient.instance.post(Endpoints.kycSubmit, data: {
-        if (docRef.isNotEmpty) 'documentRef': docRef,
-        if (documentType != null) 'documentType': documentType,
-        if (docNo.isNotEmpty) 'documentNumber': docNo,
-        if (selfie.isNotEmpty) 'selfieRef': selfie,
-      });
+      await ApiClient.instance.post(Endpoints.kycSubmit, data: {...baseData, ...extraData});
       serverDone = true;
     } on ApiException catch (e) {
-      if (!_isNetworkFailure(e)) return OpResult(false, ServerErrors.message(e));
+      if (!_isNetworkFailure(e) && extraData.isNotEmpty) {
+        // الخادم قد يرفض حقولاً إضافية — أعد الإرسال بالمفاتيح المعروفة فقط
+        try {
+          await ApiClient.instance.post(Endpoints.kycSubmit, data: baseData);
+          serverDone = true;
+        } on ApiException catch (e2) {
+          if (!_isNetworkFailure(e2)) return OpResult(false, ServerErrors.message(e2));
+        } catch (_) {}
+      } else if (!_isNetworkFailure(e)) {
+        return OpResult(false, ServerErrors.message(e));
+      }
     } catch (_) {}
     if (me != null) {
       try {
-        final r = await repo.submitKyc(userId: me!.id, documentRef: docRef.isNotEmpty ? docRef : (documentType != null ? '$documentType:$docNo' : docNo));
+        // مرجع محلي غني — الإدارة المحلية ترى ما المرفق في الطلب
+        final rich = StringBuffer();
+        rich.write(docRef.isNotEmpty ? docRef : (documentType != null ? '$documentType:$docNo' : docNo));
+        if (name.isNotEmpty) rich.write(' • الاسم كما في المستند: $name');
+        final imgs = <String>[];
+        if (front.isNotEmpty) imgs.add('أمامي ✓');
+        if (back.isNotEmpty) imgs.add('خلفي ✓');
+        if (selfie.isNotEmpty) imgs.add('سيلفي حيوية ✓');
+        if (imgs.isNotEmpty) rich.write(' • المرفقات: ${imgs.join('، ')}');
+        final r = await repo.submitKyc(userId: me!.id, documentRef: rich.toString());
         if (!r.ok && !serverDone) return OpResult(r.ok, r.message);
       } catch (_) {}
     }

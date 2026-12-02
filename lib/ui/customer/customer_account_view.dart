@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -866,20 +867,40 @@ class CustomerKycScreen extends StatefulWidget {
 }
 
 class _CustomerKycScreenState extends State<CustomerKycScreen> {
+  // ============================================================
+  // v16.9.2 (REQ العميل): معالج توثيق بنمط المحافظ اليمنية
+  // (محفظتي + جيب + كاش ONE): خطوات مرقّمة —
+  // 1 نوع المستند ← 2 صور المستند أمامي/خلفي ← 3 سيلفي حيوية
+  // ← 4 بيانات المستند والعنوان ← مراجعة يدوية 24 ساعة + متابعة واتساب
+  // ============================================================
   final TextEditingController _docCtrl = TextEditingController();
+  final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _cityCtrl = TextEditingController(text: 'صنعاء');
   final TextEditingController _streetCtrl = TextEditingController();
   final TextEditingController _detailsCtrl = TextEditingController();
 
-  // REQ العميل 30/11: التوثيق ببطاقة شخصية أو جواز سفر أو رخصة سواقة + سيلفي للتحقق الحيوي
-  String _docType = 'NATIONAL_ID';
-  String? _selfieRef; // data:image/jpeg;base64,…
-  bool _selfieBusy = false;
   static const Map<String, String> _docTypes = {
     'NATIONAL_ID': 'بطاقة شخصية',
     'PASSPORT': 'جواز سفر',
     'DRIVER_LICENSE': 'رخصة سواقة',
   };
+  static const Map<String, String> _docTypeSubs = {
+    'NATIONAL_ID': 'الجهتان الأمامية والخلفية إلزاميتان',
+    'PASSPORT': 'صفحة البيانات — الجهة الخلفية اختيارية',
+    'DRIVER_LICENSE': 'الوجهان إلزاميان',
+  };
+
+  int _step = 0; // 0 نوع المستند • 1 صور المستند • 2 سيلفي حيوية • 3 البيانات
+  String _docType = 'NATIONAL_ID';
+  String? _frontRef; // الجهة الأمامية للمستند — data:image/jpeg;base64,…
+  String? _backRef; // الجهة الخلفية للمستند
+  String? _selfieRef; // السيلفي الحيوية (الوجه مع المستند في اليد)
+  bool _imgBusy = false; // صورة قيد الالتقاط الآن
+  bool _loading = false;
+  String _error = '';
+  bool _done = false;
+
+  bool get _backRequired => _docType != 'PASSPORT';
 
   /// الإحداثيات التي يختارها المستخدم فعلاً من الخريطة (لا إحداثيات مفترضة)
   double? _gpsLat;
@@ -887,9 +908,17 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
 
   bool get _gpsCaptured => _gpsLat != null && _gpsLng != null;
 
-  bool _loading = false;
-  String _error = '';
-  bool _done = false;
+  bool get _nameReady => _nameCtrl.text.trim().length >= 3;
+  bool get _docReady => _docCtrl.text.trim().length >= 4;
+  bool get _frontReady => _frontRef != null;
+  bool get _backReady => _backRef != null || !_backRequired;
+  bool get _selfieReady => _selfieRef != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl.text = widget.me.name;
+  }
 
   void _openMapPicker() {
     showModalBottomSheet(
@@ -913,56 +942,70 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
   @override
   void dispose() {
     _docCtrl.dispose();
+    _nameCtrl.dispose();
     _cityCtrl.dispose();
     _streetCtrl.dispose();
     _detailsCtrl.dispose();
     super.dispose();
   }
 
-  /// التقاط/اختيار السيلفي — كاميرا على الجوال، معرض على الويب؛ تُصغَّر وتُضغط ثم تُحفظ Base64
-  Future<void> _pickSelfie() async {
-    setState(() => _selfieBusy = true);
+  /// التقاط صورة واحدة (أمامي/خلفي/سيلفي) — كاميرا على الجوال، معرض على الويب؛
+  /// تُصغَّر وتُضغط ثم تُحفظ Base64 — آلية المحافظ: صورة واضحة ≤ 200KB
+  Future<void> _pickImage(String kind) async {
+    setState(() => _imgBusy = true);
     try {
       final picker = ImagePicker();
       final XFile? f = kIsWeb
           ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 720, imageQuality: 70)
-          : await picker.pickImage(source: ImageSource.camera, maxWidth: 720, imageQuality: 70).catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 720, imageQuality: 70));
+          : await picker
+              .pickImage(source: ImageSource.camera, maxWidth: 720, imageQuality: 70)
+              .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 720, imageQuality: 70));
       if (f == null) {
-        if (mounted) setState(() => _selfieBusy = false);
+        if (mounted) setState(() => _imgBusy = false);
         return;
       }
       final bytes = await f.readAsBytes();
       if (bytes.length > 200 * 1024) {
         if (mounted) {
           setState(() {
-            _selfieBusy = false;
-            _error = 'حجم الصورة كبير — اختر صورة أصغر أو أعد التصوير بإضاءة أفضل';
+            _imgBusy = false;
+            _error = 'حجم الصورة كبير — أعد التصوير بإضاءة أفضل أو اختر صورة أصغر';
           });
         }
         return;
       }
       if (mounted) {
         setState(() {
-          _selfieRef = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-          _selfieBusy = false;
+          final ref = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+          if (kind == 'front') _frontRef = ref;
+          if (kind == 'back') _backRef = ref;
+          if (kind == 'selfie') _selfieRef = ref;
+          _imgBusy = false;
           _error = '';
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _selfieBusy = false);
+      if (mounted) setState(() => _imgBusy = false);
+    }
+  }
+
+  bool get _stepValid {
+    switch (_step) {
+      case 0:
+        return true;
+      case 1:
+        return _frontReady && _backReady;
+      case 2:
+        return _selfieReady;
+      default:
+        return _nameReady && _docReady;
     }
   }
 
   Future<void> _submit() async {
+    if (!_stepValid) return;
     final doc = _docCtrl.text.trim();
-    if (doc.length < 4) {
-      setState(() => _error = 'رقم المستند يجب أن يكون 4 أحرف/أرقام على الأقل');
-      return;
-    }
-    if (_selfieRef == null) {
-      setState(() => _error = 'صورة السيلفي إلزامية للتحقق الحيوي — صوّر وجهك مع المستند');
-      return;
-    }
+    final fullName = _nameCtrl.text.trim();
 
     final app = context.read<AppState>();
     setState(() {
@@ -973,7 +1016,15 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     // الخادم أولاً (AppState.submitKyc) ثم حفظ محلي عند انقطاع الاتصال
     OpResult res;
     try {
-      res = await app.submitKyc(doc, documentType: _docType, documentNumber: doc, selfieRef: _selfieRef);
+      res = await app.submitKyc(
+        doc,
+        documentType: _docType,
+        documentNumber: doc,
+        selfieRef: _selfieRef,
+        frontRef: _frontRef,
+        backRef: _backRef,
+        fullName: fullName,
+      );
     } catch (_) {
       res = OpResult(false, 'تعذر إرسال طلب التوثيق الآن — حاول مرة أخرى');
     }
@@ -1015,6 +1066,17 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     });
   }
 
+  /// متابعة واتساب الدعم (نمط المحافظ اليمنية — مراجعة يدوية + تابع واتساب)
+  Future<void> _openWhatsApp() async {
+    final uri = Uri.parse('https://wa.me/9678008005?text=${Uri.encodeComponent('مرحباً، لدي استفسار عن طلب توثيق هويتي في A2Z')}');
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) toast(context, 'لا يوجد تطبيق لفتح واتساب', error: true);
+    } catch (_) {
+      if (mounted) toast(context, 'لا يوجد تطبيق لفتح واتساب', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAlreadySubmitted = widget.me.isSubmitted || _done;
@@ -1022,10 +1084,640 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     return A2ZMiniScreen(
       title: 'توثيق الهوية (KYC)',
       icon: '🛡️',
-      child: isAlreadySubmitted ? _buildSubmittedView() : _buildFormView(),
+      child: isAlreadySubmitted ? _buildSubmittedView() : _buildWizard(),
     );
   }
 
+  // ============ شريط الخطوات (نمط المحافظ: 1 ← 2 ← 3 ← 4) ============
+  Widget _buildStepper() {
+    const steps = ['نوع المستند', 'صور المستند', 'سيلفي حيوية', 'البيانات'];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < steps.length; i++) ...[
+            if (i > 0)
+              Expanded(
+                child: Container(
+                  height: 2,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  color: i <= _step ? A2Z.primary : A2Z.lineOf(context),
+                ),
+              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: i < _step
+                        ? A2Z.okOf(context)
+                        : i == _step
+                            ? A2Z.primary
+                            : A2Z.softBgOf(context),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: i <= _step ? Colors.transparent : A2Z.lineOf(context),
+                      width: 1.2,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: i < _step
+                      ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                      : Text('${i + 1}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: i == _step ? Colors.white : const Color(0xFF94A3B8))),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  steps[i],
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: i == _step ? FontWeight.w900 : FontWeight.w600,
+                    color: i == _step ? A2Z.primary : A2Z.ink3Of(context),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWizard() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepper(),
+        const SizedBox(height: 14),
+
+        // سبب رفض الطلب السابق — يظهر في كل الخطوات حتى يعرف المستخدم ما يصلح
+        if (widget.me.isRejected && widget.me.kycRejectionReason != null) ...[
+          A2ZBanner(
+            icon: '⚠️',
+            title: 'سبب رفض الطلب السابق',
+            text: widget.me.kycRejectionReason!,
+            tone: 'bad',
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        if (_step == 0) _buildStepDocType(),
+        if (_step == 1) _buildStepPhotos(),
+        if (_step == 2) _buildStepSelfie(),
+        if (_step == 3) _buildStepData(),
+
+        if (_error.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Row(
+              children: [
+                const Text('⚠️', style: TextStyle(fontSize: 16)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _error,
+                    style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFB91C1C)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 16),
+        // أزرار التنقل بين الخطوات
+        Row(
+          children: [
+            if (_step > 0)
+              Expanded(
+                flex: 2,
+                child: OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () => setState(() {
+                            _step--;
+                            _error = '';
+                          }),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    side: BorderSide(color: A2Z.lineOf(context), width: 1.3),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: Text('السابق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.ink3Of(context))),
+                ),
+              ),
+            if (_step > 0) const SizedBox(width: 10),
+            Expanded(
+              flex: 3,
+              child: ElevatedButton(
+                onPressed: !_stepValid || _loading
+                    ? null
+                    : _step < 3
+                        ? () => setState(() {
+                              _step++;
+                              _error = '';
+                            })
+                        : _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: A2Z.primary,
+                  disabledBackgroundColor: A2Z.primary.withValues(alpha: 0.45),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: _loading
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                    : Text(
+                        _step < 3 ? 'متابعة ←' : 'تقديم طلب التوثيق',
+                        style: const TextStyle(fontFamily: 'A2Z', fontSize: 14, fontWeight: FontWeight.w800),
+                      ),
+              ),
+            ),
+          ],
+        ),
+        if (_step < 3) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: Text(
+              'التوثيق يدوي عبر فريق الامتثال — نتيجة خلال 24 ساعة بإشعار',
+              style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  // ============ الخطوة 1: نوع المستند ============
+  Widget _buildStepDocType() {
+    const icons = {'NATIONAL_ID': '🪪', 'PASSPORT': '📕', 'DRIVER_LICENSE': '🚗'};
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'اختر وثيقة رسمية سارية تحمل صورتك واسمك',
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+          ),
+          const SizedBox(height: 12),
+          for (final e in _docTypes.entries) ...[
+            InkWell(
+              onTap: () => setState(() => _docType = e.key),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: _docType == e.key ? const Color(0xFFEFF6FF) : A2Z.softBgOf(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _docType == e.key ? A2Z.primary : A2Z.lineOf(context), width: _docType == e.key ? 1.6 : 1),
+                ),
+                child: Row(
+                  children: [
+                    Text(icons[e.key] ?? '📄', style: const TextStyle(fontSize: 22)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(e.value, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                          const SizedBox(height: 2),
+                          Text(_docTypeSubs[e.key] ?? '', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      _docType == e.key ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                      color: _docType == e.key ? A2Z.primary : const Color(0xFFCBD5E1),
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 4),
+          A2ZBanner(
+            icon: '📈',
+            title: 'ماذا يفتح التوثيق؟',
+            text: 'رفع سقوف التحويل اليومية والشهرية، فتح حساب تاجر، وجميع العملات.',
+            tone: 'info',
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============ الخطوة 2: صور المستند أمامي/خلفي (نمط محفظتي) ============
+  Widget _buildStepPhotos() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'صوّر وجهتي ${_docTypes[_docType] ?? 'المستند'}',
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'صورة واضحة بلا وهج أو قصّ — كل البيانات مقروءة',
+            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _photoBox(kind: 'front', title: 'الجهة الأمامية', required_: true, ref: _frontRef)),
+              const SizedBox(width: 10),
+              Expanded(child: _photoBox(kind: 'back', title: 'الجهة الخلفية', required_: _backRequired, ref: _backRef)),
+            ],
+          ),
+          if (!_backRequired) ...[
+            const SizedBox(height: 8),
+            Text(
+              'الجهة الخلفية اختيارية للجواز — يُفضل إرفاقها إن توفرت',
+              style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _photoBox({required String kind, required String title, required bool required_, String? ref}) {
+    final ready = ref != null;
+    return Column(
+      children: [
+        Text(
+          '$title${required_ ? '' : ' (اختياري)'}',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: ready ? A2Z.okOf(context) : A2Z.ink3Of(context)),
+        ),
+        const SizedBox(height: 6),
+        GestureDetector(
+          onTap: _imgBusy ? null : () => _pickImage(kind),
+          child: Container(
+            height: 110,
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: ready ? A2Z.okOf(context) : A2Z.lineOf(context), width: ready ? 1.6 : 1),
+            ),
+            clipBehavior: Clip.antiAlias,
+            alignment: Alignment.center,
+            child: _imgBusy
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : ready
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _kycImage(ref),
+                          Positioned(
+                            top: 6,
+                            left: 6,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(color: Color(0xCC0A1F44), shape: BoxShape.circle),
+                              child: const Icon(Icons.refresh_rounded, size: 14, color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          Icon(Icons.photo_camera_rounded, size: 26, color: Color(0xFF94A3B8)),
+                          SizedBox(height: 4),
+                          Text('التقاط / اختيار', style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+          ),
+        ),
+        if (ready) ...[
+          const SizedBox(height: 4),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.check_circle_rounded, size: 13, color: Color(0xFF16A34A)),
+              SizedBox(width: 3),
+              Text('مرفقة', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF16A34A))),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// عرض صورة KYC مخزنة كـ data URL — Image.memory لا network
+  Widget _kycImage(String ref) {
+    if (ref.startsWith('data:')) {
+      final idx = ref.indexOf('base64,');
+      if (idx >= 0) {
+        try {
+          return Image.memory(base64Decode(ref.substring(idx + 7)), fit: BoxFit.cover);
+        } catch (_) {}
+      }
+    }
+    return Image.network(ref, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_rounded, size: 28, color: Color(0xFF94A3B8)));
+  }
+
+  // ============ الخطوة 3: سيلفي حيوية (نمط جيب: الوجه داخل الدائرة) ============
+  Widget _buildStepSelfie() {
+    final ready = _selfieRef != null;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'سيلفي التحقق الحيوي',
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'نمط جيب ومحفظتي: وجهك حيّاً والمستند مرفوع في يدك',
+            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: GestureDetector(
+              onTap: _imgBusy ? null : () => _pickImage('selfie'),
+              child: Container(
+                width: 132,
+                height: 132,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ready ? null : const Color(0xFFEFF6FF),
+                  border: Border.all(color: ready ? A2Z.okOf(context) : const Color(0xFFBFDBFE), width: 2.5),
+                ),
+                clipBehavior: Clip.antiAlias,
+                alignment: Alignment.center,
+                child: _imgBusy
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2))
+                    : ready
+                        ? _kycImage(_selfieRef!)
+                        : const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.camera_alt_rounded, size: 30, color: Color(0xFF1565C0)),
+                              SizedBox(height: 6),
+                              Text('التقط الآن', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF1565C0))),
+                            ],
+                          ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _livenessHint('Face', 'اجعل وجهك كاملاً داخل الدائرة'),
+          _livenessHint('LightMode', 'إضاءة طبيعية جيدة — بلا ظل أو وهج'),
+          _livenessHint('NoPhotography', 'بدون نظارات أو غطاء رأس يحجب ملامحك'),
+          _livenessHint('Badge', 'ارفع المستند الذي اخترته في يدك بجانب وجهك'),
+          if (ready) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: _imgBusy ? null : () => _pickImage('selfie'),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Color(0xFF16A34A), width: 1.2),
+                  minimumSize: const Size(0, 38),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.refresh_rounded, size: 16, color: Color(0xFF16A34A)),
+                label: const Text('إعادة التصوير', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF16A34A))),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _livenessHint(String icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(_hintIcon(icon), size: 16, color: A2Z.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context), height: 1.4))),
+        ],
+      ),
+    );
+  }
+
+  IconData _hintIcon(String key) {
+    switch (key) {
+      case 'Face':
+        return Icons.face_rounded;
+      case 'LightMode':
+        return Icons.light_mode_rounded;
+      case 'NoPhotography':
+        return Icons.no_photography_rounded;
+      default:
+        return Icons.badge_rounded;
+    }
+  }
+
+  // ============ الخطوة 4: بيانات المستند والعنوان + ملخص ============
+  Widget _buildStepData() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ملخص ما تم جمعه — نمط المحافظ: تأكيد قبل الإرسال
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFBBF7D0)),
+            ),
+            child: Column(
+              children: [
+                _summaryRow('نوع المستند', _docTypes[_docType] ?? ''),
+                _summaryRow('صورة الجهة الأمامية', _frontReady ? 'مرفقة ✓' : 'ناقصة'),
+                _summaryRow('صورة الجهة الخلفية', _backReady ? 'مرفقة ✓' : 'ناقصة'),
+                _summaryRow('سيلفي التحقق الحيوي', _selfieReady ? 'مرفقة ✓' : 'ناقصة'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          const Text('الاسم الكامل كما في المستند', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+          const SizedBox(height: 6),
+          Container(
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: A2Z.lineOf(context)),
+            ),
+            child: TextField(
+              controller: _nameCtrl,
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+              decoration: const InputDecoration(
+                hintText: 'الاسم الثلاثي كما هو مكتوب في الوثيقة',
+                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                border: InputBorder.none,
+              ),
+              onChanged: (_) => setState(() => _error = ''),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          const Text('رقم المستند', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+          const SizedBox(height: 6),
+          Container(
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: A2Z.lineOf(context)),
+            ),
+            child: TextField(
+              controller: _docCtrl,
+              textDirection: TextDirection.ltr,
+              keyboardType: TextInputType.number,
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 15, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+              decoration: const InputDecoration(
+                hintText: '01234567',
+                hintStyle: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.normal),
+                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                border: InputBorder.none,
+              ),
+              onChanged: (_) => setState(() => _error = ''),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          const Text('المدينة والمحافظة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+          const SizedBox(height: 6),
+          Container(
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: A2Z.lineOf(context)),
+            ),
+            child: TextField(
+              controller: _cityCtrl,
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+              decoration: const InputDecoration(
+                hintText: 'مثال: صنعاء، عدن، تعز',
+                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                border: InputBorder.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          const Text('الشارع والحي / تفاصيل العنوان', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+          const SizedBox(height: 6),
+          Container(
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: A2Z.lineOf(context)),
+            ),
+            child: TextField(
+              controller: _streetCtrl,
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+              decoration: const InputDecoration(
+                hintText: 'مثال: شارع الستين — بجوار المركز التجاري',
+                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                border: InputBorder.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // تحديد الموقع من الخريطة — يُحفظ ما يختاره المستخدم فعلاً (لا إحداثيات مفترضة)
+          InkWell(
+            onTap: _openMapPicker,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: _gpsCaptured ? A2Z.okSoftOf(context) : A2Z.softBgOf(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _gpsCaptured ? A2Z.okOf(context) : A2Z.lineOf(context)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _gpsCaptured ? Icons.check_circle_rounded : Icons.my_location_rounded,
+                    color: _gpsCaptured ? A2Z.okOf(context) : A2Z.brandTextOf(context),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _gpsCaptured
+                          ? 'الموقع المختار من الخريطة: ${_gpsLat!.toStringAsFixed(5)}, ${_gpsLng!.toStringAsFixed(5)} ✓'
+                          : 'تحديد الموقع من الخريطة 📍',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: _gpsCaptured ? A2Z.okOf(context) : A2Z.brandTextOf(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value) {
+    final ok = value.endsWith('✓') || value.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded, size: 14, color: ok ? const Color(0xFF16A34A) : const Color(0xFFF59E0B)),
+          const SizedBox(width: 7),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF14532D)))),
+          Text(value, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF166534))),
+        ],
+      ),
+    );
+  }
+
+  // ============ عرض ما بعد التقديم: مسار المراجعة + واتساب ============
   Widget _buildSubmittedView() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1041,16 +1733,33 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             children: [
               const A2ZSuccessReceipt(
                 title: 'استلمنا طلبك',
-                subtitle: 'رقم المستند الذي أرسلته قيد المعالجة من قبل فريق الامتثال.',
+                subtitle: 'مستنداتك وصورك قيد المراجعة اليدوية من فريق الامتثال.',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              // مسار المراجعة (نمط كاش ONE ومحفظتي): استلام ← مراجعة 24 ساعة ← نتيجة
+              _reviewStep(icon: Icons.check_circle_rounded, color: const Color(0xFF16A34A), title: 'استلام الطلب', sub: 'وصلنا طلبك الآن ✓'),
+              _reviewStep(icon: Icons.hourglass_top_rounded, color: const Color(0xFFF59E0B), title: 'مراجعة فريق الامتثال', sub: 'خلال 24 ساعة عمل — مقارنة المستند بالسيلفي'),
+              _reviewStep(icon: Icons.notifications_active_rounded, color: const Color(0xFF94A3B8), title: 'النتيجة بإشعار', sub: 'موثّق ✓ أو مرفوض بسبب واضح'),
+              const SizedBox(height: 14),
               const A2ZBanner(
                 icon: '⏳',
                 title: 'طلبك قيد المراجعة الآن',
-                text: 'سيقيّم فريق الامتثال المستند خلال يوم عمل، وستصلك إشعارات بالنتيجة.',
+                text: 'التوثيق يدوي للمحافظة على أمان الحسابات — لمتابعة أسرع تواصل مع الدعم واتساب.',
                 tone: 'info',
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              // متابعة واتساب (نمط المحافظ اليمنية)
+              OutlinedButton.icon(
+                onPressed: _openWhatsApp,
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Color(0xFF16A34A), width: 1.3),
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.chat_rounded, size: 18, color: Color(0xFF16A34A)),
+                label: const Text('متابعة الطلب عبر واتساب الدعم', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF16A34A))),
+              ),
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -1071,339 +1780,25 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     );
   }
 
-  Widget _buildFormView() {
-    final canSubmit = _docCtrl.text.trim().length >= 4 && _selfieRef != null;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: A2Z.surfaceOf(context),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: A2Z.lineOf(context)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ترويسة
-              Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Text('📄', style: TextStyle(fontSize: 18)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'رقم المستند / مرجع الصورة',
-                          style: TextStyle(
-                            fontFamily: 'A2Z',
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w900,
-                            color: A2Z.inkOf(context),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'بطاقة هوية أو جواز سفر ساري المفعول — يُدخل رقمه هنا وتُراجعه الإدارة',
-                          style: TextStyle(
-                            fontFamily: 'A2Z',
-                            fontSize: 11,
-                            color: Color(0xFF64748B),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              // ===== نوع المستند (REQ العميل 30/11) =====
-              const Text(
-                'نوع المستند',
-                style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final e in _docTypes.entries)
-                    ChoiceChip(
-                      label: Text(e.value, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _docType == e.key ? Colors.white : const Color(0xFF475569))),
-                      selected: _docType == e.key,
-                      onSelected: (v) => setState(() => _docType = e.key),
-                      selectedColor: A2Z.primary,
-                      backgroundColor: A2Z.softBgOf(context),
-                      side: BorderSide(color: A2Z.lineOf(context)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // ===== السيلفي للتحقق الحيوي =====
-              const Text(
-                'صورة السيلفي للتحقق الحيوي (إلزامية)',
-                style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GestureDetector(
-                    onTap: _selfieBusy ? null : _pickSelfie,
-                    child: Container(
-                      width: 92,
-                      height: 92,
-                      decoration: BoxDecoration(
-                        color: A2Z.softBgOf(context),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: _selfieRef != null ? A2Z.okOf(context) : A2Z.lineOf(context), width: 1.4),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      alignment: Alignment.center,
-                      child: _selfieBusy
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : _selfieRef != null
-                              ? Image.network(_selfieRef!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded, size: 34, color: Color(0xFF94A3B8)))
-                              : const Icon(Icons.photo_camera_rounded, size: 30, color: Color(0xFF94A3B8)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _selfieRef != null
-                          ? 'أُرفقت صورة السيلفي ✓ — التحقق الحيوي يتم من إدارة الامتثال'
-                          : 'التقط صورة لوجهك (أو اخترها من المعرض) مع المستند في اليد — تعمل بالكاميرا على الجوال ومن المعرض على الويب',
-                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.55, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // حقل رقم المستند
-              const Text(
-                'رقم المستند',
-                style: TextStyle(
-                  fontFamily: 'A2Z',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                decoration: BoxDecoration(
-                  color: A2Z.softBgOf(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: A2Z.lineOf(context)),
-                ),
-                child: TextField(
-                  controller: _docCtrl,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    fontFamily: 'A2Z',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: A2Z.inkOf(context),
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: '01234567',
-                    hintStyle: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.normal),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    border: InputBorder.none,
-                  ),
-                  onChanged: (_) => setState(() => _error = ''),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // العنوان والموقع الجغرافي ضمن التوثيق (Part 5 Rule 4)
-              const Text(
-                'المدينة والمحافظة',
-                style: TextStyle(
-                  fontFamily: 'A2Z',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                decoration: BoxDecoration(
-                  color: A2Z.softBgOf(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: A2Z.lineOf(context)),
-                ),
-                child: TextField(
-                  controller: _cityCtrl,
-                  style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
-                  decoration: const InputDecoration(
-                    hintText: 'مثال: صنعاء، عدن، تعز',
-                    contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    border: InputBorder.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              const Text(
-                'الشارع والحي / تفاصيل العنوان',
-                style: TextStyle(
-                  fontFamily: 'A2Z',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                decoration: BoxDecoration(
-                  color: A2Z.softBgOf(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: A2Z.lineOf(context)),
-                ),
-                child: TextField(
-                  controller: _streetCtrl,
-                  style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
-                  decoration: const InputDecoration(
-                    hintText: 'مثال: شارع الستين — بجوار المركز التجاري',
-                    contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    border: InputBorder.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // زر تحديد الموقع من الخريطة — يُحفظ ما يختاره المستخدم فعلاً (لا إحداثيات مفترضة)
-              InkWell(
-                onTap: _openMapPicker,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: _gpsCaptured ? A2Z.okSoftOf(context) : A2Z.softBgOf(context),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _gpsCaptured ? A2Z.okOf(context) : A2Z.lineOf(context)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _gpsCaptured ? Icons.check_circle_rounded : Icons.my_location_rounded,
-                        color: _gpsCaptured ? A2Z.okOf(context) : A2Z.brandTextOf(context),
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _gpsCaptured
-                              ? 'الموقع المختار من الخريطة: ${_gpsLat!.toStringAsFixed(5)}, ${_gpsLng!.toStringAsFixed(5)} ✓'
-                              : 'تحديد الموقع من الخريطة 📍',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: _gpsCaptured ? A2Z.okOf(context) : A2Z.brandTextOf(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // إن كان مرفوضاً سابقاً
-              if (widget.me.isRejected && widget.me.kycRejectionReason != null) ...[
-                A2ZBanner(
-                  icon: '⚠️',
-                  title: 'سبب رفض الطلب السابق',
-                  text: widget.me.kycRejectionReason!,
-                  tone: 'bad',
-                ),
-                const SizedBox(height: 14),
+  Widget _reviewStep({required IconData icon, required Color color, required String title, required String sub}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                const SizedBox(height: 2),
+                Text(sub, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
               ],
-
-              // سطر الخطأ إن وجد
-              if (_error.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFECACA)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Text('⚠️', style: TextStyle(fontSize: 16)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _error,
-                          style: const TextStyle(
-                            fontFamily: 'A2Z',
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFB91C1C),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-              ],
-
-              // بطاقة المزايا
-              const A2ZBanner(
-                icon: '📈',
-                title: 'ماذا يفتح التوثيق؟',
-                text: 'رفع سقوف التحويل اليومية والشهرية، فتح حساب تاجر، وجميع العملات.',
-                tone: 'info',
-              ),
-              const SizedBox(height: 18),
-
-              // زر التقديم
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: (_loading || !canSubmit) ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: A2Z.primary,
-                    disabledBackgroundColor: A2Z.primary.withValues(alpha: 0.45),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: _loading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                        )
-                      : const Text(
-                          'تقديم طلب التوثيق',
-                          style: TextStyle(fontFamily: 'A2Z', fontSize: 14, fontWeight: FontWeight.w800),
-                        ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

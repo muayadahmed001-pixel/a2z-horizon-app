@@ -34,7 +34,6 @@ import 'redeem_requests_page.dart';
 import 'customer_sada_requests_page.dart';
 import 'customer_limits_hub_page.dart';
 import 'customer_devices_page.dart';
-import 'customer_tutorials_page.dart';
 import 'customer_privacy_account_page.dart';
 import 'customer_cash_code_page.dart';
 import 'customer_offline_sms_sheet.dart';
@@ -424,14 +423,6 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           label: 'أجهزتي الموثوقة',
           sub: 'حد 3 أجهزة برمز تفعيل',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerDevicesPage())),
-        ),
-      if (_match('دروس فيديو تعليم tutorials شروحات', ''))
-        ServiceGridTile(
-          icon: Icons.ondemand_video_rounded,
-          tint: const Color(0xFF7C3AED),
-          label: 'الدروس بالفيديو',
-          sub: 'تعلّم كل خدمة بدقائق',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerTutorialsPage())),
         ),
       if (_match('خصوصية رقم بديل alias حذف حساب حسابي', ''))
         ServiceGridTile(
