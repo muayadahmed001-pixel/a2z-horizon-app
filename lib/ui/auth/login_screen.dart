@@ -336,94 +336,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // ============ v16.5: الدخول السريع بالبصمة أو الرمز ============
-                          // «حاليا أنا كمستخدم موثق مفروض ادخل بالرمز فقط او البصمه»
-                          // v16.9.1 (REQ العميل): تصميم مصغّر أنيق بنمط جيب —
-                          // صف واحد رفيع بدل البطاقة الكبيرة: زر بصمة 44px
-                          // بأيقونة 26 + تسمية سطرين + رقاقة «الرمز السري»
-                          if (!_quickLoading && _remembered && (_bioAvailable || _pinAvailable)) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF3F8FE),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xFFDBEAFE), width: 1),
-                              ),
-                              child: Row(
-                                children: [
-                                  if (_bioAvailable)
-                                    Material(
-                                      color: const Color(0xFFE1EFFD),
-                                      shape: const CircleBorder(),
-                                      child: InkWell(
-                                        customBorder: const CircleBorder(),
-                                        onTap: _busy ? null : _quickLoginBiometric,
-                                        child: SizedBox(
-                                          width: 44,
-                                          height: 44,
-                                          child: Center(
-                                            child: _busy
-                                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF1565C0)))
-                                                : const Icon(Icons.fingerprint_rounded, size: 26, color: Color(0xFF1565C0)),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Text(
-                                          'جلستك السابقة محفوظة',
-                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1E3A5F)),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          _bioAvailable ? 'المس الاصبع للدخول السريع' : 'ادخل بسرعة برمزك السري',
-                                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (_pinAvailable)
-                                    Material(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(11),
-                                      child: InkWell(
-                                        onTap: _busy ? null : _quickLoginPin,
-                                        borderRadius: BorderRadius.circular(11),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(11),
-                                            border: Border.all(color: const Color(0xFFBFDBFE), width: 1.1),
-                                          ),
-                                          child: const Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(Icons.pin_rounded, size: 15, color: Color(0xFF1565C0)),
-                                              SizedBox(width: 5),
-                                              Text('الرمز السري', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF1565C0))),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            const Center(
-                              child: Text(
-                                'أو استخدم رقم الهاتف وكلمة المرور بالأسفل',
-                                style: TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-
+                          // v16.9.3 (REQ العميل): زر البصمة صار داخل حقل كلمة المرور
+                          // نفسه (أيقونة صغيرة سهلة الوصول) — لا بطاقة كبيرة أعلى الحقول؛
+                          // والرمز السري المحفوظ رابط صغير أسفل زر الدخول
                           if (_mode == 'otp') ...[
                             // شاشة التحقق OTP
                             Center(
@@ -594,7 +509,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 12),
 
-                            // حقل كلمة المرور
+                            // حقل كلمة المرور — زر البصمة داخل الحقل (نمط جيب):
+                            // صغير، بجانب عين إظهار/إخفاء، بنفس الجلسة المحفوظة
                             TextField(
                               controller: _passCtrl,
                               obscureText: _obscurePass,
@@ -602,10 +518,26 @@ class _LoginScreenState extends State<LoginScreen> {
                                 labelText: 'كلمة المرور',
                                 helperText: _mode == 'register' ? '6 أحرف على الأقل' : null,
                                 prefixIcon: const Icon(Icons.lock_outline, color: A2Z.primary),
-                                suffixIcon: IconButton(
-                                  tooltip: _obscurePass ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
-                                  icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: A2Z.ink3Of(context)),
-                                  onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                                suffixIcon: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    // v16.9.3: الدخول بالبصمة من مكانها الطبيعي — داخل حقل كلمة المرور
+                                    if (_mode == 'login' && !_quickLoading && _remembered && _bioAvailable)
+                                      IconButton(
+                                        tooltip: 'الدخول بالبصمة',
+                                        visualDensity: VisualDensity.compact,
+                                        icon: _busy
+                                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: A2Z.primary))
+                                            : const Icon(Icons.fingerprint_rounded, size: 24, color: A2Z.primary),
+                                        onPressed: _busy ? null : _quickLoginBiometric,
+                                      ),
+                                    IconButton(
+                                      tooltip: _obscurePass ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: A2Z.ink3Of(context)),
+                                      onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                                    ),
+                                  ],
                                 ),
                                 filled: true,
                                 fillColor: const Color(0xFFF8FAFC),
@@ -629,7 +561,25 @@ class _LoginScreenState extends State<LoginScreen> {
                                       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                                     ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 8),
+                            // v16.9.3: الدخول السريع بالرمز السري المحفوظ — رابط صغير
+                            // أسفل زر الدخول (بديل البطاقة الكبيرة المحذوفة)
+                            if (_mode == 'login' && !_quickLoading && _remembered && _pinAvailable)
+                              Center(
+                                child: TextButton.icon(
+                                  onPressed: _busy ? null : _quickLoginPin,
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    minimumSize: const Size(0, 34),
+                                  ),
+                                  icon: const Icon(Icons.pin_rounded, size: 16, color: A2Z.primary),
+                                  label: const Text(
+                                    'الدخول السريع بالرمز السري المحفوظ',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.primary),
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 8),
 
                             // فاصل + زر الانضمام التجاري
                             Row(

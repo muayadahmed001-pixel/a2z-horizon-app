@@ -474,12 +474,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             child: Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.07),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
                                 'أضف بقيمة ${Money.fmt(widget.store!.minFreeDelivery - _subtotalYer)} ر.ي ليصبح التوصيل مجانياً',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.royalBlue),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                               ),
                             ),
                           ),
@@ -633,32 +633,24 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.payment, color: A2Z.royalBlue, size: 20),
-                            SizedBox(width: 8),
+                            Icon(Icons.payment, color: Theme.of(context).colorScheme.primary, size: 20),
+                            const SizedBox(width: 8),
                             Text('طريقة الدفع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            _buildPayMethodOption('DIGITAL', 'من رصيدي', 'خصم فوري', Icons.account_balance_wallet),
-                            const SizedBox(width: 8),
-                            _buildPayMethodOption('CASH', 'نقدي', 'عند الاستلام', Icons.money),
-                            const SizedBox(width: 8),
-                            _buildPayMethodOption('OTHER', 'شخص آخر', 'يدفع عني', Icons.people_alt_outlined),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _buildPayMethodChip('EWALLET', 'محفظتي الإلكترونية', 'دفع مباشر بدون تغذية', Icons.account_balance_wallet_rounded),
-                            _buildPayMethodChip('BANK', 'حسابي البنكي', 'دفع مباشر بدون تغذية', Icons.account_balance_rounded),
-                            _buildPayMethodChip('GIFT', 'سلة الإهداء', 'الدفع من سلة هدية', Icons.shopping_basket_rounded),
-                            _buildPayMethodChip('VOUCHER', 'قسيمة', 'دفع برمز قسيمة', Icons.local_offer_rounded),
-                          ],
-                        ),
+                        // v16.9.3 (REQ العميل): عرض احترافي بصفوف اختيار بنمط التطبيقات
+                        // الصحيحة — مجموعات: من محفظتك • عند الاستلام • دفع مباشر
+                        _payGroupLabel('الدفع من محفظتك'),
+                        _payMethodRow('DIGITAL', 'من رصيدي', 'خصم فوري من الجيب الذي تختاره', Icons.account_balance_wallet_rounded),
+                        _payMethodRow('GIFT', 'سلة الإهداء', 'الدفع من سلة هدية وصلتك', Icons.shopping_basket_rounded),
+                        _payMethodRow('VOUCHER', 'قسيمة', 'تغطي القسيمة جزءاً والباقي من جيبك', Icons.local_offer_rounded),
+                        _payGroupLabel('عند الاستلام'),
+                        _payMethodRow('CASH', 'نقدي', 'تدفع نقداً للكابتن أو التاجر', Icons.payments_rounded),
+                        _payMethodRow('OTHER', 'شخص آخر يدفع عني', 'يُكتب اسم الدافع ويُبلّغ به عند التسليم', Icons.people_alt_rounded),
+                        _payGroupLabel('دفع مباشر — بدون تغذية'),
+                        _payMethodRow('EWALLET', 'محفظتي الإلكترونية', 'جوالي / ون كاش / جيب — يصدر رصيد مستحق للتاجر', Icons.smartphone_rounded),
+                        _payMethodRow('BANK', 'حسابي البنكي', 'تحويل بنكي مباشر — يصدر رصيد مستحق للتاجر', Icons.account_balance_rounded),
                         if (_payMethod == 'OTHER') ...[
                           const SizedBox(height: 12),
                           TextField(
@@ -676,18 +668,18 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
+                              color: A2Z.warnSoftOf(context),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFFDE68A)),
+                              border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.45)),
                             ),
-                            child: const Row(
+                            child: Row(
                               children: [
-                                Icon(Icons.info_outline, color: Color(0xFFB45309), size: 18),
-                                SizedBox(width: 8),
+                                Icon(Icons.info_outline, color: A2Z.warnOf(context), size: 18),
+                                const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     'الدفع نقداً للكابتن أو التاجر عند استلام الطلب',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.warnOf(context)),
                                   ),
                                 ),
                               ],
@@ -701,21 +693,21 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFEF3C7),
+                                color: A2Z.warnSoftOf(context),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFFDE68A)),
+                                border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.45)),
                               ),
                               child: Column(
                                 children: [
                                   Row(
                                     children: [
                                       Icon(_payMethod == 'EWALLET' ? Icons.account_balance_wallet_rounded : Icons.account_balance_rounded,
-                                          color: const Color(0xFFB45309), size: 18),
+                                          color: A2Z.warnOf(context), size: 18),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
                                           _payMethod == 'EWALLET' ? 'لا توجد محفظة إلكترونية مضافة — أضف محفظتك (جوالي / ون كاش / جيب...)' : 'لا يوجد حساب بنكي مضاف — أضف حسابك البنكي',
-                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.warnOf(context)),
                                         ),
                                       ),
                                     ],
@@ -763,28 +755,28 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF0FDF4),
+                                  color: A2Z.okSoftOf(context),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                                  border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.45)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
                                       children: [
-                                        const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 18),
+                                        Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 18),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
                                             'الدفع المباشر جاهز ($_directPayNumber) — أكمل الطلب لتأكيد الدفع للتاجر',
-                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF166534)),
+                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
                                           ),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 6),
                                     Text('وُصل الدفع وأُرسل رمز التأكيد إلى هاتفك — عند إرسال الطلب يُصدر الخادم رصيداً مستحقاً للتاجر قابل للتسوية في أي وقت',
-                                        style: TextStyle(fontSize: 10, height: 1.5, color: Colors.grey.shade700)),
+                                        style: TextStyle(fontSize: 10, height: 1.5, color: A2Z.ink3Of(context))),
                                   ],
                                 ),
                               ),
@@ -797,18 +789,18 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFEF3C7),
+                                color: A2Z.warnSoftOf(context),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFFDE68A)),
+                                border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.45)),
                               ),
-                              child: const Row(
+                              child: Row(
                                 children: [
-                                  Icon(Icons.shopping_basket_rounded, color: Color(0xFFB45309), size: 18),
-                                  SizedBox(width: 8),
+                                  Icon(Icons.shopping_basket_rounded, color: A2Z.warnOf(context), size: 18),
+                                  const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       'لا توجد سلة إهداء متاحة — سلة الإهداء تصلك كمقدمة من شخص آخر بمعلوماتك (الاسم/الهاتف/العنوان)',
-                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.warnOf(context)),
                                     ),
                                   ),
                                 ],
@@ -868,86 +860,34 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                         ],
                         if (_payMethod == 'DIGITAL') ...[
                           const SizedBox(height: 16),
-                          const Text(
-                            'ادفع من أي جيب تريده — التحويل تلقائي بسعر الصرف الحالي:',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink2),
+                          Text(
+                            'اختر الجيب الذي يُخصم منه — التحويل بين العملات تلقائي بسعر الصرف المعتمد',
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _cashPockets.map((p) {
-                              final active = _selectedPocket?.id == p.id;
-                              final isFx = p.currency != 'YER';
-                              return GestureDetector(
-                                onTap: () => setState(() {
-                                  _selectedPocket = p;
-                                  _previewData = null;
-                                }),
-                                child: Container(
-                                  width: (MediaQuery.of(context).size.width - 72) / 2,
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: active ? const Color(0xFFEFF6FF) : Colors.white,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: active ? A2Z.royalBlue : const Color(0xFFE2E8F0),
-                                      width: active ? 1.5 : 1.0,
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            'جيب ${p.pocketNumber.replaceFirst('POCKET_', '')}',
-                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.ink2),
-                                          ),
-                                          if (isFx)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFDBEAFE),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: const Text('تحويل آلي', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: A2Z.royalBlue)),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '${Money.fmt(p.balance)} ${p.currency}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 12.5,
-                                          color: active ? A2Z.royalBlue : A2Z.inkOf(context),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
+                          // v16.9.3: صفوف جيوب واعية بالثيم مع مؤشر اختيار — بدل البطاقات البيضاء المكسورة
+                          for (final p in _cashPockets)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _pocketRow(p),
+                            ),
                           if (_selectedPocket != null && _selectedPocket!.currency != 'YER') ...[
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 4),
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.07),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFBFDBFE)),
+                                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.currency_exchange, color: A2Z.royalBlue, size: 18),
+                                  Icon(Icons.currency_exchange, color: Theme.of(context).colorScheme.primary, size: 18),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       'سيُخصم من جيب ${_selectedPocket!.currency} ما يعادل ${_totalYer ~/ 100} ر.ي بسعر الصرف المعتمد دون أي عمولة إضافية',
-                                      style: const TextStyle(fontSize: 11, color: A2Z.royalBlue, fontWeight: FontWeight.w700),
+                                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700),
                                     ),
                                   ),
                                 ],
@@ -964,9 +904,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Row(
                       children: [
@@ -1063,9 +1003,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.07),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFF93C5FD)),
+                                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1188,10 +1128,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
           decoration: BoxDecoration(
-            color: active ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
+            color: active ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.06) : A2Z.softBgOf(context),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: active ? A2Z.royalBlue : const Color(0xFFE2E8F0),
+              color: active ? Theme.of(context).colorScheme.primary : A2Z.lineOf(context),
               width: active ? 1.5 : 1.0,
             ),
           ),
@@ -1219,42 +1159,180 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     );
   }
 
-  /// بلاطة خيار دفع إضافية (محفظتي/بنكي/سلة الإهداء/قسيمة) — Wrap وليس Expanded
-  Widget _buildPayMethodChip(String id, String title, String sub, IconData icon) {
-    final active = _payMethod == id;
-    return GestureDetector(
-      onTap: () => setState(() {
-        _payMethod = id;
-        _directPayId = null;
-        _directPayCode = null;
-        _directPayNumber = null;
-        _selectedPm = null;
-        _selectedGift = null;
-        _previewData = null;
-      }),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-        decoration: BoxDecoration(
-          color: active ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: active ? A2Z.royalBlue : const Color(0xFFE2E8F0),
-            width: active ? 1.5 : 1.0,
+  // ============================================================
+  // v16.9.3 (REQ العميل): عرض طرق الدفع بنمط التطبيقات الصحيحة —
+  // صفوف اختيار (Radio Rows) واعية بالثيم بدل البطاقات البيضاء المكسورة
+  // ============================================================
+
+  /// عنوان مجموعة داخل طرق الدفع
+  Widget _payGroupLabel(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 7),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 11,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: active ? A2Z.royalBlue : A2Z.ink3Of(context), size: 18),
-            const SizedBox(width: 6),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(width: 7),
+          Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+        ],
+      ),
+    );
+  }
+
+  /// صف اختيار طريقة دفع — أيقونة صندوق ملوّن + عنوان ووصف + مؤشر اختيار دائري
+  Widget _payMethodRow(String id, String title, String sub, IconData icon) {
+    final active = _payMethod == id;
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: active ? cs.primary.withValues(alpha: 0.06) : cs.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: () => setState(() {
+            _payMethod = id;
+            _directPayId = null;
+            _directPayCode = null;
+            _directPayNumber = null;
+            _selectedPm = null;
+            _selectedGift = null;
+            _previewData = null;
+          }),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: active ? cs.primary : cs.outline.withValues(alpha: 0.5),
+                width: active ? 1.5 : 1.0,
+              ),
+            ),
+            child: Row(
               children: [
-                Text(title, style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w700, color: active ? A2Z.navyDark : A2Z.inkOf(context))),
-                Text(sub, style: TextStyle(fontSize: 9, color: active ? A2Z.royalBlue : A2Z.ink3Of(context))),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: (active ? cs.primary : A2Z.ink3Of(context)).withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, size: 19, color: active ? cs.primary : A2Z.ink3Of(context)),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: active ? cs.primary : A2Z.inkOf(context))),
+                      const SizedBox(height: 1),
+                      Text(sub, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), height: 1.3)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // مؤشر الاختبار الدائري (نمط التطبيقات الصحيحة)
+                Container(
+                  width: 21,
+                  height: 21,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: active ? cs.primary : Colors.transparent,
+                    border: Border.all(color: active ? cs.primary : cs.outline.withValues(alpha: 0.7), width: active ? 0 : 1.6),
+                  ),
+                  child: active ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
+                ),
               ],
             ),
-          ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// صف جيب الدفع الرقمي — رمز العملة + الرصيد + شارة التحويل الآلي + مؤشر الاختيار
+  Widget _pocketRow(Pocket p) {
+    final active = _selectedPocket?.id == p.id;
+    final cs = Theme.of(context).colorScheme;
+    final isFx = p.currency != 'YER';
+    return Material(
+      color: active ? cs.primary.withValues(alpha: 0.06) : cs.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: () => setState(() {
+          _selectedPocket = p;
+          _previewData = null;
+        }),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active ? cs.primary : cs.outline.withValues(alpha: 0.5),
+              width: active ? 1.5 : 1.0,
+            ),
+          ),
+          child: Row(
+            children: [
+              // رمز العملة
+              Container(
+                width: 40,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: (active ? cs.primary : A2Z.ink3Of(context)).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  p.currency ?? 'YER',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: active ? cs.primary : A2Z.ink3Of(context), fontFamily: 'A2Z'),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('جيب ${p.pocketNumber.replaceFirst('POCKET_', '')}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                    const SizedBox(height: 1),
+                    Text(
+                      'الرصيد: ${Money.fmt(p.balance, withSymbol: true, cur: p.currency ?? 'YER')}',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: active ? cs.primary : A2Z.ink3Of(context), fontFamily: 'A2Z'),
+                    ),
+                  ],
+                ),
+              ),
+              if (isFx) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text('تحويل آلي', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: cs.primary)),
+                ),
+              ],
+              const SizedBox(width: 8),
+              Container(
+                width: 21,
+                height: 21,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active ? cs.primary : Colors.transparent,
+                  border: Border.all(color: active ? cs.primary : cs.outline.withValues(alpha: 0.7), width: active ? 0 : 1.6),
+                ),
+                child: active ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1513,48 +1591,6 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     );
   }
 
-  Widget _buildPayMethodOption(String id, String title, String sub, IconData icon) {
-    final active = _payMethod == id;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() {
-          _payMethod = id;
-          _previewData = null;
-        }),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: BoxDecoration(
-            color: active ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: active ? A2Z.royalBlue : const Color(0xFFE2E8F0),
-              width: active ? 1.5 : 1.0,
-            ),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, color: active ? A2Z.royalBlue : A2Z.ink3Of(context), size: 22),
-              const SizedBox(height: 6),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                  color: active ? A2Z.navyDark : A2Z.inkOf(context),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                sub,
-                style: TextStyle(fontSize: 9.5, color: active ? A2Z.royalBlue : A2Z.ink3Of(context)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildSuccessScreen() {
     return Scaffold(
       appBar: AppBar(
@@ -1586,9 +1622,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: A2Z.surfaceOf(context),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: A2Z.lineOf(context)),
               ),
               child: Column(
                 children: [
@@ -1607,13 +1643,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.07),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF93C5FD)),
+                          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                         ),
                         child: Text(
                           _completedOrder!.deliveryPin,
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 4, color: Color(0xFF0D47A1)),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 4, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ],

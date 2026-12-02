@@ -20,6 +20,8 @@ import 'customer_store_details_view.dart';
 import 'customer_self_shopping_scanner_dialog.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_direct_chat_view.dart';
+// v16.9.3 (REQ العميل): صفحة المفضلة المستقلة — دخول من شريط السوق ومن قسم المفضلة
+import 'customer_favorites_page.dart';
 
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key});
@@ -957,6 +959,8 @@ class _MarketScreenState extends State<MarketScreen> {
             children: [
               Expanded(child: item(icon: Icons.shopping_cart_rounded, label: 'السلة', badge: app.cartCount, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCheckoutView())))),
               Expanded(child: item(icon: Icons.receipt_long_rounded, label: 'سجل التسوق', onTap: () => setState(() => _view = 'orders'))),
+              // v16.9.3 (REQ العميل): صفحة المفضلة — دخول مباشر من شريط السوق
+              Expanded(child: item(icon: Icons.favorite_rounded, label: 'المفضلة', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFavoritesPage())))),
               Expanded(child: item(icon: Icons.emoji_events_rounded, label: 'المكافآت', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage())))),
               Expanded(child: item(icon: Icons.category_rounded, label: 'الفئات', onTap: () => _openCategoriesSheet())),
             ],
@@ -2855,9 +2859,15 @@ class _MarketScreenState extends State<MarketScreen> {
                   ),
                 ],
               ),
-              Text(
-                '${favProducts.length} عناصر محفوظة',
-                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+              // v16.9.3: فتح صفحة المفضلة الكاملة (REQ العميل: من أين أدخل لها؟)
+              TextButton.icon(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFavoritesPage())),
+                icon: const Icon(Icons.open_in_new_rounded, size: 13),
+                label: const Text('عرض الكل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: const Size(0, 30),
+                ),
               ),
             ],
           ),

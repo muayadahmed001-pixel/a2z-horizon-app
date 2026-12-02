@@ -17,7 +17,6 @@ import '../../core/network/endpoints.dart';
 import '../common/sheets.dart';
 import 'agent_request_sheets.dart';
 import 'bank_deposit_sheet.dart';
-import 'customer_ops.dart';
 import 'redeem_requests_page.dart';
 
 // ============================================================
@@ -120,25 +119,14 @@ void showFundingHubSheet(BuildContext context) {
                     : () => go(() => showBankDepositSheet(context, kind: 'EWALLET')),
               ),
               const SizedBox(height: 2),
-              // «من جيب آخر لديك» تبديل داخلي بين الجيوب — ليس تغذية خارجية
-              // فلهذا يبقى متاحاً حتى أثناء إيقاف التغذية الخارجية
+              // v16.9.3 (REQ العميل): حُذف رابط «من جيب آخر لديك (تبديل فوري)» —
+              // التغذية من جيب إلى جيب ليست جزءاً من نظام التغذية الخارجي؛
+              // تبديل العملات بين الجيوب له زره «تبديل عملة» في الشريط السفلي
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 2,
                 runSpacing: 0,
                 children: [
-                  TextButton.icon(
-                    onPressed: () => go(() => showDepositSheet(context)),
-                    icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                    label: const Text(
-                      'من جيب آخر لديك (تبديل فوري)',
-                      style: TextStyle(
-                        fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w800,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ),
                   if (!topupDisabled)
                     TextButton.icon(
                       onPressed: () => go(

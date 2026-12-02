@@ -21,6 +21,7 @@ import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
 import 'customer_services_view.dart';
 import 'customer_settings_view.dart';
+import 'customer_cash_code_page.dart';
 import 'customer_ops.dart';
 import 'agent_request_sheets.dart';
 import 'funding_hub.dart';
@@ -175,8 +176,10 @@ class _PerInterfaceStrip extends StatelessWidget {
       case 0:
         items = [
           _StripItem(Icons.add_card_rounded, 'تغذية الحساب', () => showFundingHubSheet(context)),
-          _StripItem(Icons.swap_horiz_rounded, 'من جيب آخر', () => showDepositSheet(context)),
-          _StripItem(Icons.local_atm_rounded, 'استرداد نقدي', () => showWithdrawSheet(context)),
+          // v16.9.3 (REQ العميل): حُذف «من جيب آخر» (تغذية من جيب إلى جيب —
+          // ليست جزءاً من نظامنا) و«استرداد نقدي» أصبح التدفق الحقيقي المعتمد:
+          // كود الاسترداد النقدي لدى الوكيل (تجميد + صرف موثق)
+          _StripItem(Icons.local_atm_rounded, 'استرداد نقدي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCashCodePage()))),
           _StripItem(Icons.currency_exchange_rounded, 'تبديل عملة', () => showExchangeSheet(context)),
         ];
         break;
