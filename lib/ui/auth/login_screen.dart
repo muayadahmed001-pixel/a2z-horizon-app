@@ -338,80 +338,90 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           // ============ v16.5: الدخول السريع بالبصمة أو الرمز ============
                           // «حاليا أنا كمستخدم موثق مفروض ادخل بالرمز فقط او البصمه»
+                          // v16.9.1 (REQ العميل): تصميم مصغّر أنيق بنمط جيب —
+                          // صف واحد رفيع بدل البطاقة الكبيرة: زر بصمة 44px
+                          // بأيقونة 26 + تسمية سطرين + رقاقة «الرمز السري»
                           if (!_quickLoading && _remembered && (_bioAvailable || _pinAvailable)) ...[
                             Container(
-                              padding: const EdgeInsets.all(14),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
+                                color: const Color(0xFFF3F8FE),
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xFFBFDBFE), width: 1.2),
+                                border: Border.all(color: const Color(0xFFDBEAFE), width: 1),
                               ),
-                              child: Column(
+                              child: Row(
                                 children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.verified_user_rounded, size: 16, color: const Color(0xFF1565C0)),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'جلستك السابقة محفوظة — ادخل بسرعة',
-                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: const Color(0xFF1565C0)),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
                                   if (_bioAvailable)
                                     Material(
-                                      color: Colors.white,
+                                      color: const Color(0xFFE1EFFD),
                                       shape: const CircleBorder(),
                                       child: InkWell(
                                         customBorder: const CircleBorder(),
                                         onTap: _busy ? null : _quickLoginBiometric,
-                                        child: Container(
-                                          width: 74,
-                                          height: 74,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(color: const Color(0xFF90CAF9), width: 1.5),
+                                        child: SizedBox(
+                                          width: 44,
+                                          height: 44,
+                                          child: Center(
+                                            child: _busy
+                                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF1565C0)))
+                                                : const Icon(Icons.fingerprint_rounded, size: 26, color: Color(0xFF1565C0)),
                                           ),
-                                          child: _busy
-                                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF1565C0)))
-                                              : const Icon(Icons.fingerprint_rounded, size: 44, color: Color(0xFF1565C0)),
                                         ),
                                       ),
                                     ),
-                                  if (_bioAvailable) const SizedBox(height: 8),
-                                  if (_bioAvailable)
-                                    Text(
-                                      'المس الاصبع للدخول',
-                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Text(
+                                          'جلستك السابقة محفوظة',
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1E3A5F)),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _bioAvailable ? 'المس الاصبع للدخول السريع' : 'ادخل بسرعة برمزك السري',
+                                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                                        ),
+                                      ],
                                     ),
-                                  if (_pinAvailable) ...[
-                                    const SizedBox(height: 8),
-                                    OutlinedButton.icon(
-                                      onPressed: _busy ? null : _quickLoginPin,
-                                      style: OutlinedButton.styleFrom(
-                                        side: const BorderSide(color: Color(0xFF1565C0), width: 1.3),
-                                        minimumSize: const Size(0, 44),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                      ),
-                                      icon: const Icon(Icons.pin_rounded, size: 18, color: Color(0xFF1565C0)),
-                                      label: Text(
-                                        'الدخول بالرمز السري فقط',
-                                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: const Color(0xFF1565C0)),
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'أو استخدم رقم الهاتف وكلمة المرور بالأسفل',
-                                    style: TextStyle(fontSize: 10, color: const Color(0xFF94A3B8)),
                                   ),
+                                  if (_pinAvailable)
+                                    Material(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(11),
+                                      child: InkWell(
+                                        onTap: _busy ? null : _quickLoginPin,
+                                        borderRadius: BorderRadius.circular(11),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(11),
+                                            border: Border.all(color: const Color(0xFFBFDBFE), width: 1.1),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Icons.pin_rounded, size: 15, color: Color(0xFF1565C0)),
+                                              SizedBox(width: 5),
+                                              Text('الرمز السري', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF1565C0))),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 6),
+                            const Center(
+                              child: Text(
+                                'أو استخدم رقم الهاتف وكلمة المرور بالأسفل',
+                                style: TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                           ],
 
                           if (_mode == 'otp') ...[
