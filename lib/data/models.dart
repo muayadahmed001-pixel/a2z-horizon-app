@@ -25,6 +25,8 @@ class User {
   final String? displayName;
   /// حساب عائلي مؤقت أنشأه رب الأسرة (لم يوثّق بعد): مصروف/مشتريات فقط، التغذية من رب الأسرة فقط
   final bool provisional;
+  /// v16.7: إخفاء الاسم عند التحويل (نمط جوالي وجيب) — يظهر للمستلم «مستخدم مجهول»
+  final bool hideName;
 
   User({
     required this.id,
@@ -45,6 +47,7 @@ class User {
     this.familyHeadId,
     this.displayName,
     this.provisional = false,
+    this.hideName = false,
   });
 
   /// الاسم الذي يُعرض للآخرين — اسم العرض إن اختاره المستخدم وإلا الاسم الكامل
@@ -69,6 +72,7 @@ class User {
         familyHeadId: m['familyHeadId'] as int?,
         displayName: m['displayName']?.toString(),
         provisional: (m['provisional'] ?? 0) == 1 || m['provisional'] == true,
+        hideName: (m['hideName'] ?? 0) == 1 || m['hideName'] == true,
       );
 
   bool get isActive => status == 'ACTIVE';
@@ -2557,5 +2561,271 @@ class ChatMessage {
         body: (m['body'] ?? '') as String,
         createdAt: (m['createdAt'] ?? '') as String,
         expiresAt: (m['expiresAt'] ?? '') as String,
+      );
+}
+
+// ============================================================
+// v16.7 — خدمات مستوحاة من الهندسة العكسية للمحافظ اليمنية
+// (جيب، محفظتي، كاش ONE، جوالي، موبايل موني)
+// ============================================================
+
+/// حصالة إدخار (نمط جيب) — هدف مالي مع تقدم وإدخار آلي/يدوي
+class MoneyBox {
+  final int id;
+  final int userId;
+  final int pocketId;
+  final String name;
+  final int goalAmount;
+  final int savedAmount;
+  final String color; // GOLD | TEAL | ROSE | VIOLET
+  final String status; // OPEN | COMPLETED | CLOSED
+  final String autoMode; // MANUAL | DAILY | WEEKLY | MONTHLY
+  final int autoAmount;
+  final String? targetDate;
+  final String createdAt;
+  final String? closedAt;
+
+  MoneyBox({
+    required this.id,
+    required this.userId,
+    required this.pocketId,
+    required this.name,
+    required this.goalAmount,
+    required this.savedAmount,
+    required this.color,
+    required this.status,
+    required this.autoMode,
+    required this.autoAmount,
+    this.targetDate,
+    required this.createdAt,
+    this.closedAt,
+  });
+
+  double get progress => goalAmount <= 0 ? 0 : (savedAmount / goalAmount).clamp(0.0, 1.0);
+  int get remaining => (goalAmount - savedAmount).clamp(0, 1 << 62);
+  bool get isCompleted => savedAmount >= goalAmount;
+
+  String get statusLabelAr => switch (status) {
+        'OPEN' => 'مفتوحة',
+        'COMPLETED' => 'مكتملة',
+        'CLOSED' => 'مغلقة',
+        _ => status,
+      };
+
+  String get autoModeLabelAr => switch (autoMode) {
+        'MANUAL' => 'يدوي',
+        'DAILY' => 'يومي',
+        'WEEKLY' => 'أسبوعي',
+        'MONTHLY' => 'شهري',
+        _ => autoMode,
+      };
+
+  factory MoneyBox.fromMap(Map<String, Object?> m) => MoneyBox(
+        id: m['id'] as int,
+        userId: m['userId'] as int,
+        pocketId: m['pocketId'] as int,
+        name: (m['name'] ?? '') as String,
+        goalAmount: m['goalAmount'] as int,
+        savedAmount: m['savedAmount'] as int,
+        color: (m['color'] ?? 'GOLD') as String,
+        status: (m['status'] ?? 'OPEN') as String,
+        autoMode: (m['autoMode'] ?? 'MANUAL') as String,
+        autoAmount: m['autoAmount'] as int,
+        targetDate: m['targetDate'] as String?,
+        createdAt: (m['createdAt'] ?? '') as String,
+        closedAt: m['closedAt'] as String?,
+      );
+}
+
+/// سجل حركة داخل حصالة
+class MoneyBoxLog {
+  final int id;
+  final int boxId;
+  final int amount;
+  final String type; // IN | OUT
+  final String? note;
+  final String createdAt;
+
+  MoneyBoxLog({
+    required this.id,
+    required this.boxId,
+    required this.amount,
+    required this.type,
+    this.note,
+    required this.createdAt,
+  });
+
+  factory MoneyBoxLog.fromMap(Map<String, Object?> m) => MoneyBoxLog(
+        id: m['id'] as int,
+        boxId: m['boxId'] as int,
+        amount: m['amount'] as int,
+        type: (m['type'] ?? '') as String,
+        note: m['note'] as String?,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// البطاقة الافتراضية (نمط محفظتي وجيب) — رقم مولّد + تجميد/تفعيل + كشف
+class VirtualCard {
+  final int id;
+  final int userId;
+  final int pocketId;
+  final String cardNumber;
+  final String cvv;
+  final String holderName;
+  final String color;
+  final String status; // ACTIVE | FROZEN
+  final String createdAt;
+
+  VirtualCard({
+    required this.id,
+    required this.userId,
+    required this.pocketId,
+    required this.cardNumber,
+    required this.cvv,
+    required this.holderName,
+    required this.color,
+    required this.status,
+    required this.createdAt,
+  });
+
+  String get maskedNumber => '**** **** **** ${cardNumber.substring(cardNumber.length - 4)}';
+  bool get isFrozen => status == 'FROZEN';
+
+  String get statusLabelAr => status == 'FROZEN' ? 'مجمّدة' : 'نشطة';
+
+  factory VirtualCard.fromMap(Map<String, Object?> m) => VirtualCard(
+        id: m['id'] as int,
+        userId: m['userId'] as int,
+        pocketId: m['pocketId'] as int,
+        cardNumber: (m['cardNumber'] ?? '') as String,
+        cvv: (m['cvv'] ?? '') as String,
+        holderName: (m['holderName'] ?? '') as String,
+        color: (m['color'] ?? 'GOLD') as String,
+        status: (m['status'] ?? 'ACTIVE') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// سجل حركة بطاقة افتراضية
+class VirtualCardLog {
+  final int id;
+  final int cardId;
+  final int amount;
+  final String type; // RELOAD | PAY | FREEZE | UNFREEZE
+  final String? note;
+  final String createdAt;
+
+  VirtualCardLog({
+    required this.id,
+    required this.cardId,
+    required this.amount,
+    required this.type,
+    this.note,
+    required this.createdAt,
+  });
+
+  String get typeLabelAr => switch (type) {
+        'RELOAD' => 'شحن',
+        'PAY' => 'دفع',
+        'FREEZE' => 'تجميد',
+        'UNFREEZE' => 'تفعيل',
+        _ => type,
+      };
+
+  factory VirtualCardLog.fromMap(Map<String, Object?> m) => VirtualCardLog(
+        id: m['id'] as int,
+        cardId: m['cardId'] as int,
+        amount: m['amount'] as int,
+        type: (m['type'] ?? '') as String,
+        note: m['note'] as String?,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// سلفة شحن (نمط جيب وكاش ONE) — اشترِ الآن بسقف محدد وسدد من أول تغذية
+class AirtimeAdvance {
+  final int id;
+  final int userId;
+  final int pocketId;
+  final int amount;
+  final int fee;
+  final String state; // OPEN | REPAID
+  final String createdAt;
+  final String? repaidAt;
+
+  AirtimeAdvance({
+    required this.id,
+    required this.userId,
+    required this.pocketId,
+    required this.amount,
+    required this.fee,
+    required this.state,
+    required this.createdAt,
+    this.repaidAt,
+  });
+
+  bool get isOpen => state == 'OPEN';
+
+  String get stateLabelAr => state == 'OPEN' ? 'قيد السداد' : 'مسددة';
+
+  factory AirtimeAdvance.fromMap(Map<String, Object?> m) => AirtimeAdvance(
+        id: m['id'] as int,
+        userId: m['userId'] as int,
+        pocketId: m['pocketId'] as int,
+        amount: m['amount'] as int,
+        fee: m['fee'] as int,
+        state: (m['state'] ?? 'OPEN') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+        repaidAt: m['repaidAt'] as String?,
+      );
+}
+
+/// معلومات مستويات الولاء (نمط كاش ONE) — برونزي/فضي/ذهبي/بلاتيني
+class LoyaltyInfo {
+  final int points;
+  final String tier; // BRONZE | SILVER | GOLD | PLATINUM
+  final int tierFloor;
+  final String? nextTier;
+  final int? nextTierFloor;
+  final int lifetimePoints;
+
+  LoyaltyInfo({
+    required this.points,
+    required this.tier,
+    required this.tierFloor,
+    this.nextTier,
+    this.nextTierFloor,
+    required this.lifetimePoints,
+  });
+
+  String get tierLabelAr => switch (tier) {
+        'BRONZE' => 'برونزي',
+        'SILVER' => 'فضي',
+        'GOLD' => 'ذهبي',
+        'PLATINUM' => 'بلاتيني',
+        _ => tier,
+      };
+
+  String get nextTierLabelAr => nextTier == null
+      ? 'أعلى مستوى'
+      : switch (nextTier) {
+          'SILVER' => 'فضي',
+          'GOLD' => 'ذهبي',
+          'PLATINUM' => 'بلاتيني',
+          _ => nextTier!,
+        };
+
+  double get tierProgress => (nextTierFloor == null || nextTierFloor! <= tierFloor)
+      ? 1.0
+      : ((points - tierFloor) / (nextTierFloor! - tierFloor)).clamp(0.0, 1.0);
+
+  factory LoyaltyInfo.fromMap(Map<String, Object?> m) => LoyaltyInfo(
+        points: m['points'] as int,
+        tier: (m['tier'] ?? 'BRONZE') as String,
+        tierFloor: m['tierFloor'] as int,
+        nextTier: m['nextTier'] as String?,
+        nextTierFloor: m['nextTierFloor'] as int?,
+        lifetimePoints: m['lifetimePoints'] as int,
       );
 }

@@ -11,12 +11,16 @@ import '../core/constants.dart';
 import '../core/format.dart';
 import 'ledger.dart';
 import 'models.dart';
+import 'engine_finance.dart';
 
 String hashPassword(String p) => crypto.sha256.convert(utf8.encode('a2z:p15:$p')).toString();
 
 class Engine {
   final Future<Database> Function() open;
   Engine(this.open);
+
+  // v16.7: وصول محرك التمويل الموسع (سلفة/حصالات/بطاقة افتراضية) من داخل المحرك
+  late final FinanceEngine fin = FinanceEngine(this);
 
   Future<Database> get db async => await open();
 
@@ -337,6 +341,8 @@ class Engine {
         await Ledger.notify(txn, userId, 'إيداع ناجح ✅',
             'أُضيف ${Money.fmt(amount, withSymbol: true, cur: pocket.currency!)} إلى جيبك ${pocket.label}',
             type: 'wallet', at: at);
+        // v16.7 (نمط كاش ONE): سداد السلف القائمة آلياً من أول إيداع
+        await fin.autoRepayAdvancesFromDeposit(txn, userId, pocketId);
         final res = OpResult(true, 'تم الإيداع: ${Money.fmt(amount, withSymbol: true, cur: pocket.currency!)}');
         await idemPut(txn, idemKey, Ops.deposit, userId, res.message);
         return res;
@@ -430,6 +436,8 @@ class Engine {
         final toPocket = await ensurePocket(txn, toUser.id, fromPocket.currency!);
         final opType = asGift ? Ops.gift : Ops.transfer;
         final label = asGift ? 'إهداء' : 'تحويل';
+        // v16.7 (نمط جوالي وجيب): إخفاء اسم المرسل عن المستلم عند تفعيل الخصوصية
+        final senderShown = fromUser.hideName ? 'مستخدم مجهول' : fromUser.name;
         await Ledger.movePocket(txn, fromPocket.id, -amount);
         await Ledger.movePocket(txn, toPocket.id, amount);
         await Ledger.entry(txn,
@@ -443,7 +451,7 @@ class Engine {
             at: at,
             lines: [(Acct.clientCash, 'DEBIT', amount), (Acct.clientCash, 'CREDIT', amount)]);
         await Ledger.notify(txn, toUser.id, asGift ? 'هدية وصلت 🎁' : 'تحويل وارد 💸',
-            'استلمت ${Money.fmt(amount, withSymbol: true, cur: toPocket.currency!)} من ${fromUser.name}${note?.trim().isEmpty == false ? ' — ${note!.trim()}' : ''}',
+            'استلمت ${Money.fmt(amount, withSymbol: true, cur: toPocket.currency!)} من $senderShown${note?.trim().isEmpty == false ? ' — ${note!.trim()}' : ''}',
             type: 'wallet', at: at);
         final res = OpResult(true, 'تم $label ${Money.fmt(amount, withSymbol: true, cur: fromPocket.currency!)} إلى ${toUser.name}');
         await idemPut(txn, idemKey, opType, fromUserId, res.message);

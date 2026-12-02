@@ -193,6 +193,31 @@ class CustomerSettingsView extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.chevron_left_rounded, size: 20),
               ),
+              // v16.7 — إخفاء الاسم عند التحويل (نمط جوالي وجيب)
+              SwitchListTile(
+                onChanged: (v) async {
+                  final fin = context.read<AppState>().fin;
+                  final uid = context.read<AppState>().me!.id;
+                  final res = await fin.setHideName(userId: uid, hide: v);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(res.message, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
+                      behavior: SnackBarBehavior.floating,
+                    ));
+                  }
+                  await context.read<AppState>().refresh();
+                },
+                value: me.hideName,
+                secondary: Icon(Icons.visibility_off_rounded, color: cs.primary, size: 22),
+                title: const Text('إخفاء اسمي عند التحويل',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                  'نمط جوالي وجيب: لن يظهر اسمك للمستلم في التحويلات والهدايا',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               ListTile(
                 onTap: () {
                   final appNow = context.read<AppState>();

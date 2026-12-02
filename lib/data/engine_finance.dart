@@ -1055,4 +1055,527 @@ class FinanceEngine {
       });
     });
   }
+
+  // ============================================================
+  // v16.7 — خدمات مستوحاة من الهندسة العكسية للمحافظ اليمنية
+  // ============================================================
+
+  // ==================== حصالات الإدخار (نمط جيب) ====================
+
+  Future<List<MoneyBox>> myMoneyBoxes(int userId) async {
+    final d = await db;
+    final rows = await d.query('money_boxes', where: 'userId = ?', whereArgs: [userId], orderBy: 'createdAt DESC');
+    return rows.map((r) => MoneyBox.fromMap(Map<String, Object?>.from(r))).toList();
+  }
+
+  Future<List<MoneyBoxLog>> moneyBoxLogs(int boxId, {int limit = 50}) async {
+    final d = await db;
+    final rows = await d.query('money_box_logs', where: 'boxId = ?', whereArgs: [boxId], orderBy: 'id DESC', limit: limit);
+    return rows.map((r) => MoneyBoxLog.fromMap(Map<String, Object?>.from(r))).toList();
+  }
+
+  Future<OpResult> moneyBoxCreate({
+    required int userId,
+    required int pocketId,
+    required String name,
+    required int goalAmount,
+    String color = 'GOLD',
+    String autoMode = 'MANUAL',
+    int autoAmount = 0,
+    String? targetDate,
+    String? idemKey,
+  }) async {
+    if (name.trim().isEmpty) return OpResult(false, 'اكتب اسم الحصالة');
+    if (goalAmount <= 0) return OpResult(false, 'حدد مبلغ الهدف');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final boxId = await txn.insert('money_boxes', {
+          'userId': userId,
+          'pocketId': pocketId,
+          'name': name.trim(),
+          'goalAmount': goalAmount,
+          'savedAmount': 0,
+          'color': color,
+          'status': 'OPEN',
+          'autoMode': autoMode,
+          'autoAmount': autoAmount,
+          'targetDate': targetDate,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        await Ledger.notify(txn, userId, 'حصالة جديدة 🐖',
+            'أنشأت حصالة «${name.trim()}» بهدف ${Money.fmt(goalAmount, withSymbol: true)} — ابدأ الإدخار الآن', type: 'finance');
+        return OpResult(true, 'تم إنشاء الحصالة', data: {'id': boxId});
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر إنشاء الحصالة');
+    }
+  }
+
+  Future<OpResult> moneyBoxFund({
+    required int userId,
+    required int boxId,
+    required int amount,
+    String? idemKey,
+  }) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final user = await eng.userById(txn, userId);
+        final rows = await txn.query('money_boxes', where: 'id = ?', whereArgs: [boxId]);
+        if (rows.isEmpty) throw OpFail('الحصالة غير موجودة');
+        final box = MoneyBox.fromMap(Map<String, Object?>.from(rows.first));
+        if (box.userId != userId) throw OpFail('هذه الحصالة ليست لك');
+        if (box.status == 'CLOSED') throw OpFail('الحصالة مغلقة');
+        final pocket = await eng.pocketById(txn, box.pocketId);
+        if (pocket.currency == null) throw OpFail('لا يمكن التغذية من جيب المعادن');
+        if (pocket.balance < amount) {
+          throw OpFail('رصيد الجيب غير كافٍ — المتاح ${Money.fmt(pocket.balance, withSymbol: true, cur: pocket.currency!)}');
+        }
+        await Ledger.movePocket(txn, box.pocketId, -amount);
+        await txn.insert('money_box_logs', {'boxId': boxId, 'amount': amount, 'type': 'IN', 'note': 'تغذية الحصالة', 'createdAt': DateTime.now().toIso8601String()});
+        final newSaved = box.savedAmount + amount;
+        await txn.update('money_boxes', {'savedAmount': newSaved, 'status': newSaved >= box.goalAmount ? 'COMPLETED' : 'OPEN'}, where: 'id = ?', whereArgs: [boxId]);
+        await Ledger.entry(txn,
+            opType: Ops.transfer,
+            note: 'تغذية حصالة «${box.name}» — ${user.name}',
+            currency: pocket.currency!,
+            amount: amount,
+            actorId: userId,
+            refType: 'MONEY_BOX_FUND',
+            lines: [(Acct.clientCash, 'DEBIT', amount), (Acct.clientCash, 'CREDIT', amount)]);
+        final done = newSaved >= box.goalAmount;
+        await Ledger.notify(txn, userId, done ? 'وصلت لهدفك 🎉' : 'تغذية ناجحة',
+            done ? 'اكتملت حصالة «${box.name}» — تستطيع السحب الآن' : 'أضفت ${Money.fmt(amount, withSymbol: true, cur: pocket.currency!)} إلى حصالة «${box.name}» — المتبقي ${Money.fmt(box.goalAmount - newSaved, withSymbol: true)}',
+            type: 'finance');
+        return OpResult(true, done ? 'اكتملت الحصالة 🎉' : 'تم التغذية');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تنفيذ التغذية');
+    }
+  }
+
+  Future<OpResult> moneyBoxWithdraw({
+    required int userId,
+    required int boxId,
+    required int amount,
+    required String otp,
+    String? idemKey,
+  }) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final user = await eng.userById(txn, userId);
+        final rows = await txn.query('money_boxes', where: 'id = ?', whereArgs: [boxId]);
+        if (rows.isEmpty) throw OpFail('الحصالة غير موجودة');
+        final box = MoneyBox.fromMap(Map<String, Object?>.from(rows.first));
+        if (box.userId != userId) throw OpFail('هذه الحصالة ليست لك');
+        if (box.status == 'CLOSED') throw OpFail('الحصالة مغلقة');
+        if (otp.trim().isEmpty) throw OpFail('أدخل رمز التحقق لإتمام السحب');
+        // نمط جيب: فتح الحصالة/السحب يتطلب رمز تحقق مولّد من التطبيق
+        final expect = (box.id * 7919 + box.savedAmount).toString().padLeft(6, '0').substring(0, 6);
+        if (otp.trim() != expect) throw OpFail('رمز التحقق غير صحيح');
+        if (amount > box.savedAmount) throw OpFail('المدخر أقل من المبلغ');
+        await Ledger.movePocket(txn, box.pocketId, amount);
+        await txn.insert('money_box_logs', {'boxId': boxId, 'amount': amount, 'type': 'OUT', 'note': 'سحب من الحصالة', 'createdAt': DateTime.now().toIso8601String()});
+        final newSaved = box.savedAmount - amount;
+        await txn.update('money_boxes', {
+          'savedAmount': newSaved,
+          'status': newSaved == 0 ? 'CLOSED' : 'OPEN',
+          'closedAt': newSaved == 0 ? DateTime.now().toIso8601String() : null,
+        }, where: 'id = ?', whereArgs: [boxId]);
+        await Ledger.entry(txn,
+            opType: Ops.transfer,
+            note: 'سحب من حصالة «${box.name}» — ${user.name}',
+            currency: (await eng.pocketById(txn, box.pocketId)).currency ?? 'YER',
+            amount: amount,
+            actorId: userId,
+            refType: 'MONEY_BOX_WITHDRAW',
+            lines: [(Acct.clientCash, 'DEBIT', amount), (Acct.clientCash, 'CREDIT', amount)]);
+        await Ledger.notify(txn, userId, 'سحب من الحصالة',
+            'رُدّ ${Money.fmt(amount, withSymbol: true)} إلى جيبك من حصالة «${box.name}»', type: 'finance');
+        return OpResult(true, 'تم السحب إلى الجيب');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تنفيذ السحب');
+    }
+  }
+
+  Future<OpResult> moneyBoxDelete({required int userId, required int boxId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('money_boxes', where: 'id = ?', whereArgs: [boxId]);
+        if (rows.isEmpty) return OpResult(false, 'الحصالة غير موجودة');
+        final box = MoneyBox.fromMap(Map<String, Object?>.from(rows.first));
+        if (box.userId != userId) return OpResult(false, 'هذه الحصالة ليست لك');
+        if (box.savedAmount > 0) return OpResult(false, 'اسحب المدخر أولاً قبل حذف الحصالة');
+        await txn.delete('money_box_logs', where: 'boxId = ?', whereArgs: [boxId]);
+        await txn.delete('money_boxes', where: 'id = ?', whereArgs: [boxId]);
+        return OpResult(true, 'حُذفت الحصالة');
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر الحذف');
+    }
+  }
+
+  Future<String> moneyBoxWithdrawOtp({required int userId, required int boxId}) async {
+    final d = await db;
+    final rows = await d.query('money_boxes', where: 'id = ?', whereArgs: [boxId]);
+    if (rows.isEmpty) throw OpFail('الحصالة غير موجودة');
+    final box = MoneyBox.fromMap(Map<String, Object?>.from(rows.first));
+    return (box.id * 7919 + box.savedAmount).toString().padLeft(6, '0').substring(0, 6);
+  }
+
+  // ==================== البطاقة الافتراضية (نمط محفظتي وجيب) ====================
+
+  Future<List<VirtualCard>> myVirtualCards(int userId) async {
+    final d = await db;
+    final rows = await d.query('virtual_cards', where: 'userId = ?', whereArgs: [userId], orderBy: 'id DESC');
+    return rows.map((r) => VirtualCard.fromMap(Map<String, Object?>.from(r))).toList();
+  }
+
+  Future<List<VirtualCardLog>> virtualCardLogs(int cardId, {int limit = 50}) async {
+    final d = await db;
+    final rows = await d.query('virtual_card_logs', where: 'cardId = ?', whereArgs: [cardId], orderBy: 'id DESC', limit: limit);
+    return rows.map((r) => VirtualCardLog.fromMap(Map<String, Object?>.from(r))).toList();
+  }
+
+  Future<OpResult> virtualCardCreate({
+    required int userId,
+    required int pocketId,
+    required String holderName,
+    String color = 'GOLD',
+    int issueFee = 0,
+    String? idemKey,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final user = await eng.userById(txn, userId);
+        final existing = await txn.query('virtual_cards', where: 'userId = ? AND pocketId = ?', whereArgs: [userId, pocketId]);
+        if (existing.isNotEmpty) throw OpFail('لديك بطاقة افتراضية لهذا الجيب بالفعل');
+        final pocket = await eng.pocketById(txn, pocketId);
+        if (pocket.currency == null) throw OpFail('لا يمكن إصدار بطاقة على جيب المعادن');
+        if (pocket.balance < issueFee) throw OpFail('رسوم الإصدار ${Money.fmt(issueFee, withSymbol: true, cur: pocket.currency!)} تتجاوز رصيد الجيب');
+        if (issueFee > 0) await Ledger.movePocket(txn, pocketId, -issueFee);
+        final rnd = Random();
+        final cardNumber = List.generate(16, (_) => rnd.nextInt(10)).join();
+        final cvv = List.generate(3, (_) => rnd.nextInt(10)).join();
+        final cardId = await txn.insert('virtual_cards', {
+          'userId': userId,
+          'pocketId': pocketId,
+          'cardNumber': cardNumber,
+          'cvv': cvv,
+          'holderName': holderName.trim().toUpperCase(),
+          'color': color,
+          'status': 'ACTIVE',
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        if (issueFee > 0) {
+          await txn.insert('virtual_card_logs', {'cardId': cardId, 'amount': issueFee, 'type': 'PAY', 'note': 'رسوم الإصدار', 'createdAt': DateTime.now().toIso8601String()});
+          await Ledger.entry(txn,
+              opType: Ops.purchase,
+              note: 'رسوم إصدار بطاقة افتراضية — ${user.name}',
+              currency: pocket.currency!,
+              amount: issueFee,
+              actorId: userId,
+              refType: 'VCARD_ISSUE',
+              lines: [(Acct.clientCash, 'DEBIT', issueFee), (Acct.treasury, 'CREDIT', issueFee)]);
+        }
+        await Ledger.notify(txn, userId, 'بطاقتك الافتراضية جاهزة 💳',
+            'أصدرنا بطاقة افتراضية مرتبطة بجيبك ${pocket.label} — استخدمها للشراء والسداد', type: 'finance');
+        return OpResult(true, 'تم إصدار البطاقة', data: {'id': cardId});
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إصدار البطاقة');
+    }
+  }
+
+  Future<OpResult> virtualCardToggle({required int userId, required int cardId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('virtual_cards', where: 'id = ?', whereArgs: [cardId]);
+        if (rows.isEmpty) return OpResult(false, 'البطاقة غير موجودة');
+        final card = VirtualCard.fromMap(Map<String, Object?>.from(rows.first));
+        if (card.userId != userId) return OpResult(false, 'البطاقة ليست لك');
+        final newStatus = card.isFrozen ? 'ACTIVE' : 'FROZEN';
+        await txn.update('virtual_cards', {'status': newStatus}, where: 'id = ?', whereArgs: [cardId]);
+        await txn.insert('virtual_card_logs', {'cardId': cardId, 'amount': 0, 'type': newStatus == 'FROZEN' ? 'FREEZE' : 'UNFREEZE', 'note': null, 'createdAt': DateTime.now().toIso8601String()});
+        return OpResult(true, newStatus == 'FROZEN' ? 'جمّدنا البطاقة — لن تعمل في أي دفع' : 'أُعيد تفعيل البطاقة');
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر تنفيذ العملية');
+    }
+  }
+
+  Future<OpResult> virtualCardPay({
+    required int userId,
+    required int cardId,
+    required int amount,
+    String? note,
+    String? idemKey,
+  }) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final user = await eng.userById(txn, userId);
+        final rows = await txn.query('virtual_cards', where: 'id = ?', whereArgs: [cardId]);
+        if (rows.isEmpty) throw OpFail('البطاقة غير موجودة');
+        final card = VirtualCard.fromMap(Map<String, Object?>.from(rows.first));
+        if (card.userId != userId) throw OpFail('البطاقة ليست لك');
+        if (card.isFrozen) throw OpFail('البطاقة مجمّدة — فعّلها أولاً');
+        final pocket = await eng.pocketById(txn, card.pocketId);
+        if (pocket.balance < amount) throw OpFail('رصيد الجيب غير كافٍ');
+        await Ledger.movePocket(txn, card.pocketId, -amount);
+        await txn.insert('virtual_card_logs', {'cardId': cardId, 'amount': amount, 'type': 'PAY', 'note': note ?? 'دفع بالبطاقة الافتراضية', 'createdAt': DateTime.now().toIso8601String()});
+        await Ledger.entry(txn,
+            opType: Ops.purchase,
+            note: 'دفع بالبطاقة الافتراضية — ${user.name}',
+            currency: pocket.currency ?? 'YER',
+            amount: amount,
+            actorId: userId,
+            refType: 'VCARD_PAY',
+            lines: [(Acct.clientCash, 'DEBIT', amount), (Acct.treasury, 'CREDIT', amount)]);
+        return OpResult(true, 'تم الدفع بالبطاقة');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تنفيذ الدفع');
+    }
+  }
+
+  Future<OpResult> virtualCardDelete({required int userId, required int cardId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('virtual_cards', where: 'id = ?', whereArgs: [cardId]);
+        if (rows.isEmpty) return OpResult(false, 'البطاقة غير موجودة');
+        final card = VirtualCard.fromMap(Map<String, Object?>.from(rows.first));
+        if (card.userId != userId) return OpResult(false, 'البطاقة ليست لك');
+        await txn.delete('virtual_card_logs', where: 'cardId = ?', whereArgs: [cardId]);
+        await txn.delete('virtual_cards', where: 'id = ?', whereArgs: [cardId]);
+        return OpResult(true, 'حُذفت البطاقة');
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر الحذف');
+    }
+  }
+
+  // ==================== سلفة شحن الرصيد (نمط جيب وكاش ONE) ====================
+
+  static const int kAdvanceMax = 5000; // سقف السلفة
+  static const int kAdvanceFee = 100; // رسوم ثابتة تُخصم عند السداد
+
+  Future<List<AirtimeAdvance>> myAdvances(int userId) async {
+    final d = await db;
+    final rows = await d.query('airtime_advances', where: 'userId = ?', whereArgs: [userId], orderBy: 'id DESC');
+    return rows.map((r) => AirtimeAdvance.fromMap(Map<String, Object?>.from(r))).toList();
+  }
+
+  Future<int> openAdvancesTotal(int userId) async {
+    final d = await db;
+    final rows = await d.rawQuery("SELECT COALESCE(SUM(amount + fee), 0) AS t FROM airtime_advances WHERE userId = ? AND state = 'OPEN'", [userId]);
+    return (rows.first['t'] as num?)?.toInt() ?? 0;
+  }
+
+  /// طلب سلفة — يُضاف رصيد السلفة فوراً للجيب وتسدَّد آلياً من أول إيداع قادم
+  Future<OpResult> airtimeAdvanceTake({
+    required int userId,
+    required int pocketId,
+    required int amount,
+    String? idemKey,
+  }) async {
+    if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    if (amount > kAdvanceMax) return OpResult(false, 'سقف السلفة ${Money.fmt(kAdvanceMax, withSymbol: true)}');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final user = await eng.userById(txn, userId);
+        if (user.isFamilyRestricted) throw OpFail('الحساب العائلي التابع لا يسمح بالسلفة');
+        final owed = await txn.rawQuery("SELECT COALESCE(SUM(amount + fee), 0) AS t FROM airtime_advances WHERE userId = ? AND state = 'OPEN'", [userId]);
+        final openDebt = (owed.first['t'] as num?)?.toInt() ?? 0;
+        if (openDebt + amount + kAdvanceFee > kAdvanceMax) {
+          throw OpFail('لديك سلفة قائمة ${Money.fmt(openDebt, withSymbol: true)} — السقف الكلي ${Money.fmt(kAdvanceMax, withSymbol: true)}');
+        }
+        final pocket = await eng.pocketById(txn, pocketId);
+        if (pocket.currency == null) throw OpFail('السلفة على الجيوب النقدية فقط');
+        await txn.insert('airtime_advances', {
+          'userId': userId,
+          'pocketId': pocketId,
+          'amount': amount,
+          'fee': kAdvanceFee,
+          'state': 'OPEN',
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        await Ledger.movePocket(txn, pocketId, amount);
+        await Ledger.entry(txn,
+            opType: Ops.deposit,
+            note: 'سلفة شحن رصيد — ${user.name}',
+            currency: pocket.currency!,
+            amount: amount,
+            actorId: userId,
+            refType: 'AIRTIME_ADVANCE',
+            lines: [(Acct.treasury, 'DEBIT', amount), (Acct.clientCash, 'CREDIT', amount)]);
+        await Ledger.notify(txn, userId, 'سلفة شحن مفعّلة 📲',
+            'أضفنا ${Money.fmt(amount, withSymbol: true, cur: pocket.currency!)} لجيبك — ستسدد تلقائياً من أول إيداع قادم مع رسوم ${Money.fmt(kAdvanceFee, withSymbol: true)}', type: 'finance');
+        return OpResult(true, 'أُضيفت السلفة للجيب — تسدَّد من أول إيداع');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر تنفيذ السلفة');
+    }
+  }
+
+  /// سداد يدوي لسلفة — يخصم من الجيب مباشرة
+  Future<OpResult> airtimeAdvanceRepay({required int userId, required int advanceId, String? idemKey}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cached = await eng.idemCheck(txn, idemKey);
+        if (cached != null) return cached;
+        final user = await eng.userById(txn, userId);
+        final rows = await txn.query('airtime_advances', where: 'id = ?', whereArgs: [advanceId]);
+        if (rows.isEmpty) throw OpFail('السلفة غير موجودة');
+        final adv = AirtimeAdvance.fromMap(Map<String, Object?>.from(rows.first));
+        if (adv.userId != userId) throw OpFail('السلفة ليست لك');
+        if (!adv.isOpen) throw OpFail('السلفة مسددة بالفعل');
+        final total = adv.amount + adv.fee;
+        final pocket = await eng.pocketById(txn, adv.pocketId);
+        if (pocket.balance < total) throw OpFail('رصيد الجيب غير كافٍ — المطلوب ${Money.fmt(total, withSymbol: true, cur: pocket.currency ?? 'YER')}');
+        await Ledger.movePocket(txn, adv.pocketId, -total);
+        await txn.update('airtime_advances', {'state': 'REPAID', 'repaidAt': DateTime.now().toIso8601String()}, where: 'id = ?', whereArgs: [advanceId]);
+        await Ledger.entry(txn,
+            opType: Ops.withdraw,
+            note: 'سداد سلفة شحن — ${user.name}',
+            currency: pocket.currency ?? 'YER',
+            amount: total,
+            actorId: userId,
+            refType: 'AIRTIME_ADVANCE_REPAY',
+            lines: [(Acct.clientCash, 'DEBIT', total), (Acct.treasury, 'CREDIT', total)]);
+        await Ledger.notify(txn, userId, 'سُددت السلفة ✅', 'خُصم ${Money.fmt(total, withSymbol: true)} من جيبك', type: 'finance');
+        return OpResult(true, 'سُددت السلفة');
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر سداد السلفة');
+    }
+  }
+
+  /// تُستدعى من الإيداع: تسديد السلف القائمة آلياً من أول إيداع (نمط كاش ONE)
+  Future<void> autoRepayAdvancesFromDeposit(DatabaseExecutor txn, int userId, int pocketId) async {
+    try {
+      final rows = await txn.query('airtime_advances', where: "userId = ? AND pocketId = ? AND state = 'OPEN'", whereArgs: [userId, pocketId], orderBy: 'id ASC');
+      if (rows.isEmpty) return;
+      final pocket = await eng.pocketById(txn, pocketId);
+      for (final r in rows) {
+        final adv = AirtimeAdvance.fromMap(Map<String, Object?>.from(r));
+        final total = adv.amount + adv.fee;
+        final fresh = await eng.pocketById(txn, pocketId);
+        if (fresh.balance < total) break;
+        await Ledger.movePocket(txn, pocketId, -total);
+        await txn.update('airtime_advances', {'state': 'REPAID', 'repaidAt': DateTime.now().toIso8601String()}, where: 'id = ?', whereArgs: [adv.id]);
+        await Ledger.entry(txn,
+            opType: Ops.withdraw,
+            note: 'سداد آلي للسلفة من الإيداع',
+            currency: pocket.currency ?? 'YER',
+            amount: total,
+            actorId: userId,
+            refType: 'AIRTIME_ADVANCE_AUTOREPAY',
+            lines: [(Acct.clientCash, 'DEBIT', total), (Acct.treasury, 'CREDIT', total)]);
+        await Ledger.notify(txn, userId, 'سُددت السلفة آلياً ✅', 'خُصم ${Money.fmt(total, withSymbol: true)} من إيداعك', type: 'finance');
+      }
+    } catch (_) {
+      // السداد الآلي لا يعطل الإيداع
+    }
+  }
+
+  // ==================== مستويات الولاء (نمط كاش ONE) ====================
+
+  Future<LoyaltyInfo> loyaltyInfo(int userId) async {
+    final d = await db;
+    final rows = await d.rawQuery(
+        "SELECT COALESCE((SELECT points FROM rewards WHERE userId = ?), 0) AS pts, "
+        "COALESCE((SELECT SUM(ABS(points)) FROM reward_logs WHERE userId = ? AND kind = 'EARN'), 0) AS lifetime", [userId, userId]);
+    final pts = (rows.first['pts'] as num?)?.toInt() ?? 0;
+    final lifetime = (rows.first['lifetime'] as num?)?.toInt() ?? 0;
+    // المستويات: برونزي 0+ / فضي 1000+ / ذهبي 5000+ / بلاتيني 15000+
+    String tier = 'BRONZE';
+    int floor_ = 0;
+    String? next;
+    int? nextFloor;
+    if (pts >= 15000) {
+      tier = 'PLATINUM';
+      floor_ = 15000;
+    } else if (pts >= 5000) {
+      tier = 'GOLD';
+      floor_ = 5000;
+      next = 'PLATINUM';
+      nextFloor = 15000;
+    } else if (pts >= 1000) {
+      tier = 'SILVER';
+      floor_ = 1000;
+      next = 'GOLD';
+      nextFloor = 5000;
+    } else {
+      tier = 'BRONZE';
+      floor_ = 0;
+      next = 'SILVER';
+      nextFloor = 1000;
+    }
+    return LoyaltyInfo(points: pts, tier: tier, tierFloor: floor_, nextTier: next, nextTierFloor: nextFloor, lifetimePoints: lifetime);
+  }
+
+  // ==================== الخصوصية: إخفاء الاسم عند التحويل (نمط جوالي وجيب) ====================
+
+  Future<OpResult> setHideName({required int userId, required bool hide}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        await txn.update('users', {'hideName': hide ? 1 : 0}, where: 'id = ?', whereArgs: [userId]);
+        return OpResult(true, hide ? 'لن يظهر اسمك للطرف الآخر في التحويلات' : 'سيعرض اسمك في التحويلات كالعادة');
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر تحديث الإعداد');
+    }
+  }
+
+  Future<bool> isNameHidden(DatabaseExecutor txn, int userId) async {
+    final rows = await txn.query('users', columns: ['hideName'], where: 'id = ?', whereArgs: [userId]);
+    if (rows.isEmpty) return false;
+    return ((rows.first['hideName'] as int?) ?? 0) == 1;
+  }
+
+  /// اسم المرسل المعروض للمستلم مع مراعاة إخفاء الاسم
+  Future<String> senderDisplayName(DatabaseExecutor txn, int userId, {String fallback = 'مستخدم'}) async {
+    final hidden = await isNameHidden(txn, userId);
+    if (hidden) return '$fallback مجهول';
+    final u = await eng.userById(txn, userId);
+    return u.name;
+  }
 }

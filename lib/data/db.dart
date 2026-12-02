@@ -151,6 +151,77 @@ class Db {
     try { await db.execute("ALTER TABLE store_payout_requests ADD COLUMN payoutMethod TEXT NOT NULL DEFAULT 'BANK'"); } catch (_) {}
     try { await db.execute("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     try { await db.execute("ALTER TABLE products ADD COLUMN variants TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    // v16.7 (هندسة عكسية للمحافظ اليمنية): حصالات الإدخار — نمط جيب
+    try { await db.execute("ALTER TABLE users ADD COLUMN hideName INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS money_boxes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          pocketId INTEGER NOT NULL,
+          name TEXT NOT NULL,
+          goalAmount INTEGER NOT NULL,
+          savedAmount INTEGER NOT NULL DEFAULT 0,
+          color TEXT NOT NULL DEFAULT 'GOLD',
+          status TEXT NOT NULL DEFAULT 'OPEN',
+          autoMode TEXT NOT NULL DEFAULT 'MANUAL',
+          autoAmount INTEGER NOT NULL DEFAULT 0,
+          targetDate TEXT,
+          createdAt TEXT NOT NULL,
+          closedAt TEXT
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS money_box_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          boxId INTEGER NOT NULL,
+          amount INTEGER NOT NULL,
+          type TEXT NOT NULL,
+          note TEXT,
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    // v16.7: البطاقة الافتراضية — نمط محفظتي وجيب
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS virtual_cards (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          pocketId INTEGER NOT NULL,
+          cardNumber TEXT NOT NULL,
+          cvv TEXT NOT NULL,
+          holderName TEXT NOT NULL,
+          color TEXT NOT NULL DEFAULT 'GOLD',
+          status TEXT NOT NULL DEFAULT 'ACTIVE',
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS virtual_card_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          cardId INTEGER NOT NULL,
+          amount INTEGER NOT NULL,
+          type TEXT NOT NULL,
+          note TEXT,
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    // v16.7: سلفة شحن الرصيد — نمط جيب وكاش ONE
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS airtime_advances (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          pocketId INTEGER NOT NULL,
+          amount INTEGER NOT NULL,
+          fee INTEGER NOT NULL DEFAULT 0,
+          state TEXT NOT NULL DEFAULT 'OPEN',
+          createdAt TEXT NOT NULL,
+          repaidAt TEXT
+        )''');
+    } catch (_) {}
     await db.execute('''
       CREATE TABLE IF NOT EXISTS referral_packs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

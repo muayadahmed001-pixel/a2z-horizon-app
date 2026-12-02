@@ -28,6 +28,11 @@ import 'customer_split_bill_view.dart';
 import 'funding_hub.dart';
 import 'agent_request_sheets.dart';
 import 'redeem_requests_page.dart';
+// v16.7 — خدمات الهندسة العكسية للمحافظ اليمنية
+import 'customer_money_boxes_page.dart';
+import 'customer_virtual_card_page.dart';
+import 'customer_loyalty_page.dart';
+import 'customer_airtime_advance_page.dart';
 
 /// بلاطة خدمة شبكية — الهوية الرسمية: أيقونة في صندوق ملوّن + عنوان + سطر فرعي
 class ServiceGridTile extends StatelessWidget {
@@ -245,6 +250,38 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           label: 'استبدال النقاط',
           sub: 'نقاط لنقد',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 2))),
+        ),
+      if (_match('نقاط مستويات ولاء برونزي فضي ذهبي', ''))
+        ServiceGridTile(
+          icon: Icons.workspace_premium_rounded,
+          tint: const Color(0xFFB45309),
+          label: 'النقاط والمستويات',
+          sub: 'برونزي ← بلاتيني',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoyaltyPage())),
+        ),
+      if (_match('حصالة ادخار هدف saving وفرات', ''))
+        ServiceGridTile(
+          icon: Icons.savings_rounded,
+          tint: const Color(0xFF0F766E),
+          label: 'حصالات الإدخار',
+          sub: 'ادخر لهدفك',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MoneyBoxesPage())),
+        ),
+      if (_match('بطاقة افتراضية فيزا اونلاين virtual', ''))
+        ServiceGridTile(
+          icon: Icons.credit_card_rounded,
+          tint: const Color(0xFF334155),
+          label: 'البطاقة الافتراضية',
+          sub: 'شراء وتسوق أونلاين',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VirtualCardPage())),
+        ),
+      if (_match('سلفة شحن دفعة مقدمة advance قرض صغير', ''))
+        ServiceGridTile(
+          icon: Icons.bolt_rounded,
+          tint: const Color(0xFF92400E),
+          label: 'سلفة الشحن',
+          sub: 'اشحن الآن وسدد لاحقاً',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AirtimeAdvancePage())),
         ),
       if (_match('تقسيم فاتورة جماعي دفع', ''))
         ServiceGridTile(
