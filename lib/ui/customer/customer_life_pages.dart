@@ -1468,7 +1468,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        _whiteChip('${widget.provider.category}'),
+                        _whiteChip(widget.provider.category),
                         _whiteChip('عملة السداد $cur'),
                         if (widget.provider.myUsage > 0) _whiteChip('شحنته ${widget.provider.myUsage}×'),
                       ],
