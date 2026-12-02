@@ -12,6 +12,10 @@ import '../../state/app_state.dart';
 import '../common/join_flow_sheet.dart';
 import '../common/picker_sheet.dart';
 import '../common/widgets.dart';
+import 'payment_methods_page.dart';
+import 'vouchers_page.dart';
+import 'gift_basket_page.dart';
+import 'pfo_page.dart';
 import '../notifications_screen.dart';
 import 'customer_account_view.dart';
 import 'customer_life_pages.dart';
@@ -265,6 +269,39 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           label: 'الضمان المالي',
           sub: 'P2P Escrow',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EscrowPage())),
+        ),
+      // النظام المالي الموسع (REQ العميل 2/12)
+      if (_match('وسائل الدفع محفظة بنك بطاقة حسابات', ''))
+        ServiceGridTile(
+          icon: Icons.credit_card_rounded,
+          tint: const Color(0xFF7C3AED),
+          label: 'وسائل الدفع',
+          sub: 'محفظة • بنك • بطاقة',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage())),
+        ),
+      if (_match('قسائم قسيمة هدية تسويقية رمز', ''))
+        ServiceGridTile(
+          icon: Icons.local_offer_rounded,
+          tint: const Color(0xFFDC2626),
+          label: 'القسائم',
+          sub: 'إهداء ورموز دفع',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VouchersPage())),
+        ),
+      if (_match('إهداء سلة مشتريات هدية تسوق توصيل', ''))
+        ServiceGridTile(
+          icon: Icons.shopping_basket_rounded,
+          tint: const Color(0xFFB45309),
+          label: 'إهداء سلة مشتريات',
+          sub: 'هدية بقيمة محجوزة',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftBasketPage())),
+        ),
+      if (_match('الدفع عن الآخرين سقف طلب دفع', ''))
+        ServiceGridTile(
+          icon: Icons.volunteer_activism_rounded,
+          tint: const Color(0xFF059669),
+          label: 'الدفع عن الآخرين',
+          sub: 'سقف وقائمة مسموح لهم',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PayForOthersPage())),
         ),
     ];
 

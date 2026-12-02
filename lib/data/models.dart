@@ -2102,3 +2102,460 @@ class BranchReport {
   });
 }
 
+
+// ============================================================
+// النظام المالي الموسع (REQ العميل 2/12) — نماذج البيانات
+// ============================================================
+
+/// وسيلة دفع مضافة للمستخدم: محفظة إلكترونية (جوالي/ون كاش/جيب...) أو حساب بنكي أو بطاقة
+class PaymentMethod {
+  final int id;
+  final int userId;
+  final String kind; // EWALLET | BANK | CARD
+  final String providerName;
+  final String holderName;
+  final String accountNumber;
+  final String? phone;
+  final String currency;
+  final bool isDefault;
+  final String createdAt;
+
+  PaymentMethod({
+    required this.id,
+    required this.userId,
+    required this.kind,
+    required this.providerName,
+    required this.holderName,
+    required this.accountNumber,
+    this.phone,
+    required this.currency,
+    required this.isDefault,
+    required this.createdAt,
+  });
+
+  String get kindLabelAr => switch (kind) {
+        'BANK' => 'حساب بنكي',
+        'CARD' => 'بطاقة',
+        _ => 'محفظة إلكترونية',
+      };
+
+  String get maskedNumber {
+    final n = accountNumber.trim();
+    if (n.length <= 4) return n;
+    return '${n.substring(0, 3)}••••${n.substring(n.length - 3)}';
+  }
+
+  factory PaymentMethod.fromMap(Map<String, Object?> m) => PaymentMethod(
+        id: m['id'] as int,
+        userId: m['userId'] as int,
+        kind: (m['kind'] ?? 'EWALLET') as String,
+        providerName: (m['providerName'] ?? '') as String,
+        holderName: (m['holderName'] ?? '') as String,
+        accountNumber: (m['accountNumber'] ?? '') as String,
+        phone: m['phone'] as String?,
+        currency: (m['currency'] ?? 'YER') as String,
+        isDefault: ((m['isDefault'] ?? 0) as int) == 1,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// قسيمة: قيمة مخزنة برمز — غير قابلة للاسترداد النقدي، تُستخدم للدفع والتسوق فقط
+class Voucher {
+  final int id;
+  final String code;
+  final String kind; // RANDOM | CUSTOM | MARKETING
+  final int? senderUserId;
+  final int? recipientUserId;
+  final String? recipientPhone;
+  final int amount;
+  final String currency;
+  final int? storeId; // مرتبطة بمتجر — لا تُقبل في متجر آخر
+  final String? sourceLabel;
+  final String? note;
+  final String status; // ACTIVE | REDEEMED | CANCELLED | EXPIRED
+  final String expiresAt;
+  final String? redeemedAt;
+  final int? redeemedUserId;
+  final int? redeemedOrderId;
+  final String createdAt;
+
+  Voucher({
+    required this.id,
+    required this.code,
+    required this.kind,
+    this.senderUserId,
+    this.recipientUserId,
+    this.recipientPhone,
+    required this.amount,
+    required this.currency,
+    this.storeId,
+    this.sourceLabel,
+    this.note,
+    required this.status,
+    required this.expiresAt,
+    this.redeemedAt,
+    this.redeemedUserId,
+    this.redeemedOrderId,
+    required this.createdAt,
+  });
+
+  bool get isExpired {
+    final e = DateTime.tryParse(expiresAt);
+    return e != null && e.isBefore(DateTime.now());
+  }
+
+  bool get usable => status == 'ACTIVE' && !isExpired;
+
+  String get kindLabelAr => switch (kind) {
+        'RANDOM' => 'عشوائية',
+        'MARKETING' => 'تسويقية',
+        _ => 'مخصصة',
+      };
+
+  String get statusLabelAr => switch (status) {
+        'ACTIVE' => 'نشطة',
+        'REDEEMED' => 'مستعملة',
+        'CANCELLED' => 'ملغاة',
+        'EXPIRED' => 'منتهية',
+        _ => status,
+      };
+
+  factory Voucher.fromMap(Map<String, Object?> m) => Voucher(
+        id: m['id'] as int,
+        code: (m['code'] ?? '') as String,
+        kind: (m['kind'] ?? 'CUSTOM') as String,
+        senderUserId: m['senderUserId'] as int?,
+        recipientUserId: m['recipientUserId'] as int?,
+        recipientPhone: m['recipientPhone'] as String?,
+        amount: ((m['amount'] ?? 0) as num).toInt(),
+        currency: (m['currency'] ?? 'YER') as String,
+        storeId: m['storeId'] as int?,
+        sourceLabel: m['sourceLabel'] as String?,
+        note: m['note'] as String?,
+        status: (m['status'] ?? 'ACTIVE') as String,
+        expiresAt: (m['expiresAt'] ?? '') as String,
+        redeemedAt: m['redeemedAt'] as String?,
+        redeemedUserId: m['redeemedUserId'] as int?,
+        redeemedOrderId: m['redeemedOrderId'] as int?,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// إهداء سلة مشتريات: المرسل يحجز رصيداً باسم المستلم — يتسوق ويدفع من السلة
+class GiftBasket {
+  final int id;
+  final String giftNumber;
+  final int senderUserId;
+  final int? recipientUserId;
+  final String recipientName;
+  final String recipientPhone;
+  final String recipientAddress;
+  final double? recipientLat;
+  final double? recipientLng;
+  final int pocketId;
+  final int amount;
+  final String currency;
+  final String deliveryMode; // SINGLE_STORE | PLATFORM
+  final String status; // ACTIVE | PARTIAL | COMPLETED | CANCELLED | EXPIRED
+  final int spentAmount;
+  final String? note;
+  final String expiresAt;
+  final String createdAt;
+
+  GiftBasket({
+    required this.id,
+    required this.giftNumber,
+    required this.senderUserId,
+    this.recipientUserId,
+    required this.recipientName,
+    required this.recipientPhone,
+    required this.recipientAddress,
+    this.recipientLat,
+    this.recipientLng,
+    required this.pocketId,
+    required this.amount,
+    required this.currency,
+    required this.deliveryMode,
+    required this.status,
+    required this.spentAmount,
+    this.note,
+    required this.expiresAt,
+    required this.createdAt,
+  });
+
+  int get remaining => amount - spentAmount;
+
+  bool get usable {
+    final e = DateTime.tryParse(expiresAt);
+    return (status == 'ACTIVE' || status == 'PARTIAL') &&
+        remaining > 0 &&
+        (e == null || e.isAfter(DateTime.now()));
+  }
+
+  String get statusLabelAr => switch (status) {
+        'ACTIVE' => 'نشطة — لم تُستخدم',
+        'PARTIAL' => 'مستخدمة جزئياً',
+        'COMPLETED' => 'مكتملة',
+        'CANCELLED' => 'ملغاة',
+        'EXPIRED' => 'منتهية',
+        _ => status,
+      };
+
+  String get deliveryModeLabelAr =>
+      deliveryMode == 'PLATFORM' ? 'توصيل المنصة (عدة متاجر)' : 'توصيل المتجر (متجر واحد)';
+
+  factory GiftBasket.fromMap(Map<String, Object?> m) => GiftBasket(
+        id: m['id'] as int,
+        giftNumber: (m['giftNumber'] ?? '') as String,
+        senderUserId: m['senderUserId'] as int,
+        recipientUserId: m['recipientUserId'] as int?,
+        recipientName: (m['recipientName'] ?? '') as String,
+        recipientPhone: (m['recipientPhone'] ?? '') as String,
+        recipientAddress: (m['recipientAddress'] ?? '') as String,
+        recipientLat: (m['recipientLat'] as num?)?.toDouble(),
+        recipientLng: (m['recipientLng'] as num?)?.toDouble(),
+        pocketId: m['pocketId'] as int,
+        amount: ((m['amount'] ?? 0) as num).toInt(),
+        currency: (m['currency'] ?? 'YER') as String,
+        deliveryMode: (m['deliveryMode'] ?? 'SINGLE_STORE') as String,
+        status: (m['status'] ?? 'ACTIVE') as String,
+        spentAmount: ((m['spentAmount'] ?? 0) as num).toInt(),
+        note: m['note'] as String?,
+        expiresAt: (m['expiresAt'] ?? '') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// الرصيد المستحق للتاجر — بند واحد قابل للتسوية في أي وقت
+class MerchantPendingItem {
+  final int id;
+  final int merchantUserId;
+  final int storeId;
+  final int? orderId;
+  final String? orderCode;
+  final int amount;
+  final String currency;
+  final String kind; // CREDIT | DEBIT
+  final String? sourceLabel;
+  final String status; // PENDING | SETTLED
+  final String? settledAt;
+  final String createdAt;
+
+  MerchantPendingItem({
+    required this.id,
+    required this.merchantUserId,
+    required this.storeId,
+    this.orderId,
+    this.orderCode,
+    required this.amount,
+    required this.currency,
+    required this.kind,
+    this.sourceLabel,
+    required this.status,
+    this.settledAt,
+    required this.createdAt,
+  });
+
+  factory MerchantPendingItem.fromMap(Map<String, Object?> m) => MerchantPendingItem(
+        id: m['id'] as int,
+        merchantUserId: m['merchantUserId'] as int,
+        storeId: m['storeId'] as int,
+        orderId: m['orderId'] as int?,
+        orderCode: m['orderCode'] as String?,
+        amount: ((m['amount'] ?? 0) as num).toInt(),
+        currency: (m['currency'] ?? 'YER') as String,
+        kind: (m['kind'] ?? 'CREDIT') as String,
+        sourceLabel: m['sourceLabel'] as String?,
+        status: (m['status'] ?? 'PENDING') as String,
+        settledAt: m['settledAt'] as String?,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// نية الدفع المباشر: يودع من محفظته/بنكه إلى حساب المنصة — رمز للهاتف يؤكد الدفع
+class DirectPayIntent {
+  final int id;
+  final String dpNumber;
+  final int userId;
+  final int? paymentMethodId;
+  final String kind; // EWALLET | BANK
+  final String? providerName;
+  final String? platformAccountLabel;
+  final int amount;
+  final String currency;
+  final String status; // WAITING_DEPOSIT | ARRIVED | CODE_ISSUED | CONFIRMED | CANCELLED | EXPIRED
+  final String? claimRef;
+  final String? confirmCode;
+  final String? codeExpiresAt;
+  final int? orderId;
+  final String? orderCode;
+  final int? storeId;
+  final String createdAt;
+
+  DirectPayIntent({
+    required this.id,
+    required this.dpNumber,
+    required this.userId,
+    this.paymentMethodId,
+    required this.kind,
+    this.providerName,
+    this.platformAccountLabel,
+    required this.amount,
+    required this.currency,
+    required this.status,
+    this.claimRef,
+    this.confirmCode,
+    this.codeExpiresAt,
+    this.orderId,
+    this.orderCode,
+    this.storeId,
+    required this.createdAt,
+  });
+
+  String get statusLabelAr => switch (status) {
+        'WAITING_DEPOSIT' => 'بانتظار إيداعك',
+        'ARRIVED' => 'وصل الدفع — بانتظار الرمز',
+        'CODE_ISSUED' => 'الرمز صُدر إلى هاتفك',
+        'CONFIRMED' => 'مؤكد — الدفع وصل للتاجر',
+        'CANCELLED' => 'ملغي',
+        'EXPIRED' => 'منتهي',
+        _ => status,
+      };
+
+  factory DirectPayIntent.fromMap(Map<String, Object?> m) => DirectPayIntent(
+        id: m['id'] as int,
+        dpNumber: (m['dpNumber'] ?? '') as String,
+        userId: m['userId'] as int,
+        paymentMethodId: m['paymentMethodId'] as int?,
+        kind: (m['kind'] ?? 'EWALLET') as String,
+        providerName: m['providerName'] as String?,
+        platformAccountLabel: m['platformAccountLabel'] as String?,
+        amount: ((m['amount'] ?? 0) as num).toInt(),
+        currency: (m['currency'] ?? 'YER') as String,
+        status: (m['status'] ?? 'WAITING_DEPOSIT') as String,
+        claimRef: m['claimRef'] as String?,
+        confirmCode: m['confirmCode'] as String?,
+        codeExpiresAt: m['codeExpiresAt'] as String?,
+        orderId: m['orderId'] as int?,
+        orderCode: m['orderCode'] as String?,
+        storeId: m['storeId'] as int?,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// شخص مسموح له بطلب الدفع عني
+class PfoAllowee {
+  final int id;
+  final int ownerUserId;
+  final int allowedUserId;
+  final int capPerRequest;
+  final int capDaily;
+  final String createdAt;
+
+  PfoAllowee({
+    required this.id,
+    required this.ownerUserId,
+    required this.allowedUserId,
+    required this.capPerRequest,
+    required this.capDaily,
+    required this.createdAt,
+  });
+
+  factory PfoAllowee.fromMap(Map<String, Object?> m) => PfoAllowee(
+        id: m['id'] as int,
+        ownerUserId: m['ownerUserId'] as int,
+        allowedUserId: m['allowedUserId'] as int,
+        capPerRequest: ((m['capPerRequest'] ?? 0) as num).toInt(),
+        capDaily: ((m['capDaily'] ?? 0) as num).toInt(),
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// طلب دفع عن شخص — الطلب يُرسل للمالك فيوافق ويدفع
+class PfoRequest {
+  final int id;
+  final String requestNumber;
+  final int requesterUserId;
+  final int ownerUserId;
+  final int amount;
+  final String currency;
+  final String? purpose;
+  final String status; // PENDING | APPROVED | REJECTED | PAID | CANCELLED
+  final String? decidedAt;
+  final String? paidAt;
+  final int? paidOrderId;
+  final String createdAt;
+
+  PfoRequest({
+    required this.id,
+    required this.requestNumber,
+    required this.requesterUserId,
+    required this.ownerUserId,
+    required this.amount,
+    required this.currency,
+    this.purpose,
+    required this.status,
+    this.decidedAt,
+    this.paidAt,
+    this.paidOrderId,
+    required this.createdAt,
+  });
+
+  String get statusLabelAr => switch (status) {
+        'PENDING' => 'بانتظار الموافقة',
+        'APPROVED' => 'موافق عليه — بانتظار الدفع',
+        'REJECTED' => 'مرفوض',
+        'PAID' => 'مدفوع',
+        'CANCELLED' => 'ملغي',
+        _ => status,
+      };
+
+  factory PfoRequest.fromMap(Map<String, Object?> m) => PfoRequest(
+        id: m['id'] as int,
+        requestNumber: (m['requestNumber'] ?? '') as String,
+        requesterUserId: m['requesterUserId'] as int,
+        ownerUserId: m['ownerUserId'] as int,
+        amount: ((m['amount'] ?? 0) as num).toInt(),
+        currency: (m['currency'] ?? 'YER') as String,
+        purpose: m['purpose'] as String?,
+        status: (m['status'] ?? 'PENDING') as String,
+        decidedAt: m['decidedAt'] as String?,
+        paidAt: m['paidAt'] as String?,
+        paidOrderId: m['paidOrderId'] as int?,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// رسالة دردشة محفوظة — تُحذف تلقائياً بعد مدة الاحتفاظ
+class ChatMessage {
+  final int id;
+  final String threadKey;
+  final int fromUserId;
+  final int? toUserId;
+  final int? storeId;
+  final String body;
+  final String createdAt;
+  final String expiresAt;
+
+  ChatMessage({
+    required this.id,
+    required this.threadKey,
+    required this.fromUserId,
+    this.toUserId,
+    this.storeId,
+    required this.body,
+    required this.createdAt,
+    required this.expiresAt,
+  });
+
+  factory ChatMessage.fromMap(Map<String, Object?> m) => ChatMessage(
+        id: m['id'] as int,
+        threadKey: (m['threadKey'] ?? '') as String,
+        fromUserId: m['fromUserId'] as int,
+        toUserId: m['toUserId'] as int?,
+        storeId: m['storeId'] as int?,
+        body: (m['body'] ?? '') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+        expiresAt: (m['expiresAt'] ?? '') as String,
+      );
+}

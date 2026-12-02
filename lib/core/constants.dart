@@ -41,6 +41,9 @@ class Acct {
   static const merchantEscrow = '2103'; // أمانة تجار
   static const providerEscrow = '2104'; // أمانة مزودين
   static const logisticsEscrow = '2105'; // أمانة لوجستيات
+  static const vouchersEscrow = '2106'; // أمانة القسائم — قيمة القسائم غير المستخدمة
+  static const giftEscrow = '2107'; // أمانة إهداء السلات — رصيد السلة المحجوز
+  static const merchantPending = '2108'; // مستحقات التجار المعلقة — رصيد مستحق قابل للتسوية
   static const equity = '3001'; // رأس المال التأسيسي — تُحمَّل عليه تسويات المطابقة الافتتاحية
 
   static const names = {
@@ -52,10 +55,13 @@ class Acct {
     merchantEscrow: 'أمانة تجار',
     providerEscrow: 'أمانة مزودين',
     logisticsEscrow: 'أمانة لوجستيات',
+    vouchersEscrow: 'أمانة القسائم',
+    giftEscrow: 'أمانة إهداء السلات',
+    merchantPending: 'مستحقات التجار المعلقة',
     equity: 'رأس المال التأسيسي',
   };
 
-  static const liabilities = [clientCash, clientMetals, merchantEscrow, providerEscrow, logisticsEscrow];
+  static const liabilities = [clientCash, clientMetals, merchantEscrow, providerEscrow, logisticsEscrow, vouchersEscrow, giftEscrow, merchantPending];
 }
 
 class Currencies {
@@ -99,6 +105,14 @@ class Ops {
   static const driverPayout = 'DRIVER_PAYOUT';
   static const redeemReward = 'REDEEM_REWARD';
   static const openingAdjust = 'OPENING_ADJUST'; // تسوية مطابقة الأمانة الافتتاحية
+  // النظام المالي الموسع (REQ العميل 2/12)
+  static const voucherIssue = 'VOUCHER_ISSUE'; // إصدار قسيمة
+  static const voucherRedeem = 'VOUCHER_REDEEM'; // استعمال قسيمة في الدفع
+  static const giftBasket = 'GIFT_BASKET'; // حجز رصيد إهداء سلة مشتريات
+  static const giftBasketPay = 'GIFT_BASKET_PAY'; // دفع طلب من سلة إهداء
+  static const directPay = 'DIRECT_PAY'; // دفع مباشر من محفظة/بنك (بدون تغذية)
+  static const merchantPendingSettle = 'MERCHANT_PENDING_SETTLE'; // تسوية الرصيد المستحق للتاجر
+  static const pfoPay = 'PAY_FOR_OTHERS'; // الدفع عن الآخرين
 
   static const labels = {
     openingAdjust: 'تسوية مطابقة الأمانة',
@@ -123,6 +137,13 @@ class Ops {
     deliveryFee: 'أجرة توصيل',
     driverPayout: 'صرف أتعاب كابتن',
     redeemReward: 'استبدال نقاط',
+    voucherIssue: 'إصدار قسيمة',
+    voucherRedeem: 'دفع بقسيمة',
+    giftBasket: 'حجز سلة إهداء',
+    giftBasketPay: 'دفع من سلة إهداء',
+    directPay: 'دفع مباشر (محفظة/بنك)',
+    merchantPendingSettle: 'تسوية رصيد مستحق',
+    pfoPay: 'دفع عن الآخرين',
   };
 
   /// العمليات التي تخص سجل القيود للعميل

@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
 import 'engine.dart';
+import 'engine_finance.dart';
 import 'ledger.dart';
 import 'models.dart';
 
@@ -171,7 +172,8 @@ class OrderEngine {
   Future<OpResult> checkout({
     required int userId,
     required String address,
-    required String paymentMethod, // WALLET / CASH / OTHER
+    // WALLET / CASH / OTHER / EWALLET / BANK / GIFT / VOUCHER
+    required String paymentMethod,
     String? payerName,
     int? pocketId,
     double? deliveryLat,
@@ -180,6 +182,13 @@ class OrderEngine {
     String? couponCode,
     String? idemKey,
     DateTime? at,
+    // الدفع المباشر من المحفظة/البنك (بدون تغذية) — نية + رمز التأكيد
+    int? directPayId,
+    String? directPayCode,
+    // إهداء سلة مشتريات — الدفع من رصيد السلة المحجوز
+    int? giftBasketId,
+    // الدفع بقسيمة — الباقي من الجيب
+    String? voucherCode,
   }) async {
     if (address.trim().length < 5) return OpResult(false, 'اكتب عنوان التوصيل بشكل واضح');
     final d = await db;
@@ -333,12 +342,133 @@ class OrderEngine {
           final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
           await eng.earnPoints(txn, userId, finalTotal * cashbackBps ~/ 10000, 'EARN_CASHBACK', 'كاش باك طلب $code', at: at);
         }
+        // ===== الدفع المباشر من المحفظة الإلكترونية/البنك — بدون تغذية =====
+        // يودع المستخدم من حسابه الخارجي إلى حساب المنصة → رمز للهاتف → تأكيد
+        // → الخادم يُصدر «رصيد مستحق للتاجر» فقط قابل للتسوية في أي وقت
+        else if (paymentMethod == 'EWALLET' || paymentMethod == 'BANK') {
+          if (directPayId == null) throw OpFail('عملية الدفع المباشر غير محددة — ابدأ من شاشة الدفع');
+          final fin = FinanceEngine(eng);
+          final grandYer = finalTotal + deliveryFee;
+          final intentRow = await fin.validateDirectPayForOrder(txn,
+              userId: userId, dpId: directPayId, code: directPayCode ?? '', grandYer: grandYer);
+          await fin.captureDirectPayForOrder(txn,
+              intentRow: intentRow,
+              orderId: orderId,
+              orderCode: code,
+              storeId: storeId,
+              merchantUserId: merchantId,
+              finalTotal: finalTotal,
+              deliveryFee: deliveryFee,
+              commission: commission,
+              userId: userId,
+              storeName: storeName,
+              at: at);
+          final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
+          await eng.earnPoints(txn, userId, finalTotal * cashbackBps ~/ 10000, 'EARN_CASHBACK', 'كاش باك طلب $code', at: at);
+        }
+        // ===== الدفع من سلة إهداء مشتريات =====
+        else if (paymentMethod == 'GIFT') {
+          if (giftBasketId == null) throw OpFail('سلة الإهداء غير محددة');
+          final fin = FinanceEngine(eng);
+          final grandYer = finalTotal + deliveryFee;
+          final gift = await fin.validateGiftBasketForOrder(txn, userId: userId, giftId: giftBasketId, grandYer: grandYer);
+          await fin.captureGiftBasketForOrder(txn,
+              gift: gift,
+              orderId: orderId,
+              orderCode: code,
+              storeId: storeId,
+              merchantUserId: merchantId,
+              finalTotal: finalTotal,
+              deliveryFee: deliveryFee,
+              commission: commission,
+              userId: userId,
+              storeName: storeName,
+              at: at);
+          final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
+          await eng.earnPoints(txn, userId, finalTotal * cashbackBps ~/ 10000, 'EARN_CASHBACK', 'كاش باك طلب $code', at: at);
+        }
+        // ===== الدفع بقسيمة — تغطي جزءاً من المبلغ والباقي من الجيب =====
+        else if (paymentMethod == 'VOUCHER') {
+          final fin = FinanceEngine(eng);
+          final v = await fin.validateVoucherForOrder(txn, userId: userId, code: voucherCode ?? '', storeId: storeId);
+          if (v.amount > finalTotal) {
+            throw OpFail('قيمة القسيمة أكبر من قيمة الطلب — استخدمها في طلب أكبر أو قسيمة أصغر');
+          }
+          final appliedYer = v.currency == 'YER' ? v.amount : await eng.convert(txn, v.amount, v.currency, 'YER');
+          await fin.consumeVoucherForOrder(txn,
+              voucher: v,
+              orderId: orderId,
+              orderCode: code,
+              storeId: storeId,
+              merchantUserId: merchantId,
+              userId: userId,
+              at: at);
+          // الباقي من جيب المستخدم (مثل مسار WALLET)
+          final restYer = finalTotal - appliedYer;
+          if (restYer > 0) {
+            Pocket pocket;
+            if (pocketId != null) {
+              final pRows = await txn.query('pockets', where: 'id = ? AND userId = ?', whereArgs: [pocketId, userId]);
+              pocket = pRows.isNotEmpty ? Pocket.fromMap(pRows.first) : await eng.mainPocket(txn, userId);
+            } else {
+              pocket = await eng.mainPocket(txn, userId);
+            }
+            final grandRest = restYer + deliveryFee;
+            final pocketCur = pocket.currency ?? 'YER';
+            int grandRestCur = grandRest;
+            if (pocketCur != 'YER') {
+              final fx = double.tryParse(s['fx_$pocketCur'] ?? '') ?? (pocketCur == 'SAR' ? 665.0 : 2500.0);
+              grandRestCur = ((grandRest / fx) * 100).round();
+            }
+            if (pocket.balance < grandRestCur) {
+              throw OpFail('الباقي بعد القسيمة من جيب $pocketCur غير كافٍ — المطلوب ${Money.fmt(grandRestCur, withSymbol: true, cur: pocketCur)}');
+            }
+            final commissionRest = calculateTieredPlatformCommission(restYer);
+            final feeConverted = pocketCur != 'YER' ? ((deliveryFee / (double.tryParse(s['fx_$pocketCur'] ?? '') ?? 665.0)) * 100).round() : deliveryFee;
+            await Ledger.movePocket(txn, pocket.id, -grandRestCur);
+            await Ledger.entry(txn,
+                opType: Ops.purchase,
+                note: 'تسوق بقسيمة ${v.code} من $storeName — طلب $code (قسيمة: ${Money.fmt(appliedYer, withSymbol: true)} + جيب: ${Money.fmt(restYer, withSymbol: true)})',
+                currency: pocketCur,
+                amount: grandRestCur,
+                actorId: userId,
+                refType: 'ORDER',
+                refId: orderId,
+                at: at,
+                lines: [
+                  (Acct.clientCash, 'DEBIT', grandRestCur),
+                  (Acct.merchantPending, 'CREDIT', restYer - commissionRest),
+                  if (feeConverted > 0) (Acct.logisticsEscrow, 'CREDIT', feeConverted),
+                ]);
+            await txn.insert('merchant_pending', {
+              'merchantUserId': merchantId,
+              'storeId': storeId,
+              'orderId': orderId,
+              'orderCode': code,
+              'amount': restYer - commissionRest,
+              'currency': 'YER',
+              'kind': 'CREDIT',
+              'sourceLabel': 'الجزء النقدي بعد القسيمة ${v.code}',
+              'status': 'PENDING',
+              'createdAt': (at ?? DateTime.now()).toIso8601String(),
+            });
+          }
+          final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
+          await eng.earnPoints(txn, userId, finalTotal * cashbackBps ~/ 10000, 'EARN_CASHBACK', 'كاش باك طلب $code', at: at);
+        }
 
         await Ledger.notify(txn, merchantId, 'طلب جديد 🛎️',
             'طلب $code من ${customer.name} بقيمة ${Money.fmt(finalTotal, withSymbol: true)} — بانتظار تأكيدك',
             type: 'order', at: at);
+        final payNoteAr = switch (paymentMethod) {
+          'WALLET' => 'حُجز المبلغ في أمانة المنصة حتى التسليم',
+          'EWALLET' || 'BANK' => 'دُفع مباشرة من محفظتك/بنكك — وصدر رصيد مستحق للتاجر',
+          'GIFT' => 'دُفع من سلة الإهداء — رمز الإغلاق وصل للمستلم',
+          'VOUCHER' => 'دُفع بقسيمة والباقي من جيبك',
+          _ => 'الدفع نقداً عند الاستلام',
+        };
         await Ledger.notify(txn, userId, 'تم إنشاء طلبك 🧾',
-            'طلبك $code من $storeName بقيمة ${Money.fmt(finalTotal + deliveryFee, withSymbol: true)} — ${paymentMethod == 'WALLET' ? 'حُجز المبلغ في أمانة المنصة حتى التسليم' : 'الدفع نقداً عند الاستلام'}',
+            'طلبك $code من $storeName بقيمة ${Money.fmt(finalTotal + deliveryFee, withSymbol: true)} — $payNoteAr',
             type: 'order', at: at);
         final createdOrderRow = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
         final createdOrder = Order.fromMap(createdOrderRow.first);
@@ -445,6 +575,7 @@ class OrderEngine {
         final merchantPocket = await eng.mainPocket(txn, o.merchantId);
         final riderPocket = await eng.mainPocket(txn, riderId);
 
+        final prepaidExternal = o.paymentMethod == 'EWALLET' || o.paymentMethod == 'BANK' || o.paymentMethod == 'GIFT' || o.paymentMethod == 'VOUCHER';
         if (o.paymentMethod == 'WALLET') {
           // تحرير أمانة التاجر: عمولة للخزينة والباقي للتاجر والفرع
           final netMerchant = o.total - o.commission;
@@ -478,6 +609,26 @@ class OrderEngine {
                 at: at,
                 lines: [(Acct.logisticsEscrow, 'DEBIT', o.deliveryFee), (Acct.clientCash, 'CREDIT', o.deliveryFee)]);
           }
+        } else if (prepaidExternal) {
+          // الدفع المباشر (محفظة/بنك) أو سلة الإهداء أو القسيمة: قيمة الطلب
+          // قُيدت عند الدفع في «الرصيد المستحق للتاجر» (2108) ولا تُحرَّر هنا
+          // مرتين — عند التسليم يُصرف أتعاب الكابتن فقط من أمانة اللوجستيات
+          if (o.deliveryFee > 0) {
+            await Ledger.movePocket(txn, riderPocket.id, o.deliveryFee);
+            await Ledger.entry(txn,
+                opType: Ops.driverPayout,
+                note: 'أتعاب توصيل ${o.code} — ${rider.name}',
+                currency: 'YER',
+                amount: o.deliveryFee,
+                actorId: riderId,
+                refType: 'ORDER',
+                refId: o.id,
+                at: at,
+                lines: [(Acct.logisticsEscrow, 'DEBIT', o.deliveryFee), (Acct.clientCash, 'CREDIT', o.deliveryFee)]);
+          }
+          await Ledger.notify(txn, o.merchantId, 'سُلم طلبك المدفوع مسبقاً ✅',
+              'الطلب ${o.code} سُلم للعميل — قيمته عندك في «الرصيد المستحق» وتقدر تسويه في أي وقت',
+              type: 'order', at: at);
         } else {
           // دفع عند الاستلام: النقد تحصّل فعلياً — قيد تحصيل شامل متوازن
           final netMerchant = o.total - o.commission;
@@ -506,7 +657,11 @@ class OrderEngine {
 
         await Ledger.notify(txn, o.customerId, 'سُلم طلبك ✅', 'طلب ${o.code} وصل — نتمنى لك تجربة سعيدة', type: 'order', at: at);
         await Ledger.notify(txn, o.merchantId, 'انتهى الطلب 💰',
-            o.paymentMethod == 'WALLET' ? 'أُودع ${Money.fmt(o.total - o.commission, withSymbol: true)} (بعد عمولة ${Money.fmt(o.commission, withSymbol: true)}) في محفظتك' : 'سُلم طلبك النقدي ${o.code}',
+            o.paymentMethod == 'WALLET'
+                ? 'أُودع ${Money.fmt(o.total - o.commission, withSymbol: true)} (بعد عمولة ${Money.fmt(o.commission, withSymbol: true)}) في محفظتك'
+                : o.paymentMethod == 'CASH'
+                    ? 'سُلم طلبك النقدي ${o.code}'
+                    : 'سُلم طلبك ${o.code} — قيمته في رصيدك المستحق',
             type: 'order', at: at);
         return OpResult(true, 'سُلم الطلب ${o.code} — أتعابك ${Money.fmt(o.deliveryFee, withSymbol: true)}');
       });

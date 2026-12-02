@@ -16,6 +16,7 @@ import '../common/media_helpers.dart';
 import '../common/widgets.dart';
 import 'customer_checkout_view.dart';
 import 'customer_self_shopping_scanner_dialog.dart';
+import 'store_chat_page.dart';
 import 'gas_station_fuel_fill_card.dart';
 
 class CustomerStoreDetailsView extends StatefulWidget {
@@ -290,6 +291,29 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                 ),
                 tooltip: 'ماسح الباركود (تسوق ذاتي)',
                 onPressed: _openSelfShoppingScanner,
+              ),
+              IconButton(
+                tooltip: 'دردشة مع المتجر — محفوظة أسبوعاً',
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: const BoxDecoration(
+                    color: Colors.black45,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 20),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StoreChatPage(
+                        storeId: widget.store.id,
+                        storeName: widget.store.name,
+                        storeOwnerId: widget.store.ownerId,
+                      ),
+                    ),
+                  );
+                },
               ),
               IconButton(
                 tooltip: 'نسخ بطاقة المتجر للمشاركة',

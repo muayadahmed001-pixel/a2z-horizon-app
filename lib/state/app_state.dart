@@ -21,11 +21,13 @@ import '../data/engine_orders.dart';
 import '../data/models.dart';
 import '../data/repos.dart';
 import '../data/seed.dart';
+import '../data/engine_finance.dart';
 
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final Engine eng;
   final OrderEngine orders;
   final Repo repo;
+  late final FinanceEngine fin = FinanceEngine(eng);
 
   User? me;
   List<Map<String, String>> demoAccounts = [];

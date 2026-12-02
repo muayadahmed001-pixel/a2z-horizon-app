@@ -13,6 +13,8 @@ import '../../state/app_state.dart';
 import '../common/geo_qr_views.dart';
 import '../common/widgets.dart';
 import 'customer_order_tracking_view.dart';
+import 'payment_methods_page.dart';
+import 'gift_basket_page.dart';
 
 class CustomerCheckoutView extends StatefulWidget {
   final Store? store;
@@ -39,6 +41,17 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   bool _submitting = false;
   String? _error;
 
+  // النظام المالي الموسع (REQ العميل 2/12):
+  // وسائل الدفع المضافة + الدفع المباشر + سلة الإهداء + القسيمة
+  final TextEditingController _voucherCtrl = TextEditingController();
+  List<PaymentMethod> _paymentMethods = [];
+  PaymentMethod? _selectedPm; // وسيلة الدفع المختارة (محفظة/بنك)
+  int? _directPayId; // نية الدفع المباشر بعد إثبات الوصول
+  String? _directPayNumber; // رقم العملية DP-xxxx للعرض
+  String? _directPayCode; // رمز التأكيد الذي أدخله المستخدم
+  List<GiftBasket> _giftBaskets = [];
+  GiftBasket? _selectedGift;
+
   // الخريطة والموقع — لا إحداثيات مفترضة: تُملأ فقط عندما يحدد المستخدم موقعه
   double? _deliveryLat;
   double? _deliveryLng;
@@ -57,6 +70,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     _payerNameCtrl.dispose();
     _addressCtrl.dispose();
     _couponCtrl.dispose();
+    _voucherCtrl.dispose();
     super.dispose();
   }
 
@@ -94,11 +108,21 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       _addressCtrl.text = formatted;
     }
 
+    // وسائل الدفع المضافة + سلات الإهداء المستلمة (REQ العميل 2/12)
+    List<PaymentMethod> pms = [];
+    List<GiftBasket> gifts = [];
+    try {
+      pms = await app.fin.listPaymentMethods(me.id);
+      gifts = (await app.fin.myGiftBaskets(me.id)).where((g) => g.usable).toList();
+    } catch (_) {}
+
     if (!mounted) return;
     setState(() {
       _items = list;
       _cashPockets = cash;
       _selectedPocket = initialPocket;
+      _paymentMethods = pms;
+      _giftBaskets = gifts;
       _loading = false;
     });
   }
@@ -139,6 +163,21 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
     if (_payMethod == 'DIGITAL' && _selectedPocket == null) {
       return 'لا يوجد جيب نشط للدفع — اشحن محفظتك أو اختر الدفع نقداً';
+    }
+    if ((_payMethod == 'EWALLET' || _payMethod == 'BANK') && _selectedPm == null) {
+      return _payMethod == 'EWALLET' ? 'اختر محفظتك الإلكترونية أو أضفها أولاً' : 'اختر حسابك البنكي أو أضفه أولاً';
+    }
+    if ((_payMethod == 'EWALLET' || _payMethod == 'BANK') && _directPayId == null) {
+      return 'أكمل خطوات الدفع المباشر: ودّع إلى حساب المنصة وأدخل رمز التأكيد الواصل إلى هاتفك';
+    }
+    if (_payMethod == 'GIFT' && _selectedGift == null) {
+      return 'اختر سلة الإهداء المراد الدفع منها';
+    }
+    if (_payMethod == 'VOUCHER' && _voucherCtrl.text.trim().isEmpty) {
+      return 'أدخل رمز القسيمة';
+    }
+    if (_payMethod == 'VOUCHER' && _selectedPocket == null) {
+      return 'اختر الجيب الذي سيغطي الباقي بعد القسيمة';
     }
     return null;
   }
@@ -221,14 +260,27 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
     try {
       // الطلب يُنفَّذ على محرك الجهاز (انظر الملاحظة في _runReview)
+      final String serverPayMethod = switch (_payMethod) {
+        'CASH' => 'CASH',
+        'EWALLET' => 'EWALLET',
+        'BANK' => 'BANK',
+        'GIFT' => 'GIFT',
+        'VOUCHER' => 'VOUCHER',
+        _ => 'WALLET',
+      };
       final res = await app.orders.checkout(
         userId: me.id,
-        pocketId: _payMethod == 'DIGITAL' ? _selectedPocket?.id : null,
-        paymentMethod: _payMethod == 'CASH' ? 'CASH' : 'WALLET',
+        pocketId: (_payMethod == 'DIGITAL' || _payMethod == 'VOUCHER') ? _selectedPocket?.id : null,
+        paymentMethod: serverPayMethod,
         couponCode: _couponCtrl.text.trim().isNotEmpty ? _couponCtrl.text.trim() : null,
         address: _addressCtrl.text.trim(),
         deliveryLat: _deliveryLat,
         deliveryLng: _deliveryLng,
+        // الدفع المباشر (محفظة/بنك) + سلة الإهداء + القسيمة — REQ العميل 2/12
+        directPayId: _directPayId,
+        directPayCode: _directPayCode,
+        giftBasketId: _selectedGift?.id,
+        voucherCode: _voucherCtrl.text.trim().isNotEmpty ? _voucherCtrl.text.trim() : null,
         note: '${_fulfillmentType == "PICKUP" ? "[استلام سفري من المحل 🛍️] " : _fulfillmentType == "DINE_IN" ? "[حجز محلي / طاولة 🍽️] " : "[توصيل 🛵] "}${_payMethod == "OTHER" ? "الدافع: ${_payerNameCtrl.text.trim()}" : ""}'.trim(),
       );
 
@@ -597,6 +649,17 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             _buildPayMethodOption('OTHER', 'شخص آخر', 'يدفع عني', Icons.people_alt_outlined),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _buildPayMethodChip('EWALLET', 'محفظتي الإلكترونية', 'دفع مباشر بدون تغذية', Icons.account_balance_wallet_rounded),
+                            _buildPayMethodChip('BANK', 'حسابي البنكي', 'دفع مباشر بدون تغذية', Icons.account_balance_rounded),
+                            _buildPayMethodChip('GIFT', 'سلة الإهداء', 'الدفع من سلة هدية', Icons.shopping_basket_rounded),
+                            _buildPayMethodChip('VOUCHER', 'قسيمة', 'دفع برمز قسيمة', Icons.local_offer_rounded),
+                          ],
+                        ),
                         if (_payMethod == 'OTHER') ...[
                           const SizedBox(height: 12),
                           TextField(
@@ -630,6 +693,178 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 ),
                               ],
                             ),
+                          ),
+                        ],
+                        // ===== الدفع المباشر من المحفظة الإلكترونية/البنك — بدون تغذية =====
+                        if (_payMethod == 'EWALLET' || _payMethod == 'BANK') ...[
+                          const SizedBox(height: 12),
+                          if (_paymentMethods.where((m) => _payMethod == 'EWALLET' ? m.kind == 'EWALLET' : m.kind == 'BANK').isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFFDE68A)),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(_payMethod == 'EWALLET' ? Icons.account_balance_wallet_rounded : Icons.account_balance_rounded,
+                                          color: const Color(0xFFB45309), size: 18),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          _payMethod == 'EWALLET' ? 'لا توجد محفظة إلكترونية مضافة — أضف محفظتك (جوالي / ون كاش / جيب...)' : 'لا يوجد حساب بنكي مضاف — أضف حسابك البنكي',
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  OutlinedButton.icon(
+                                    icon: const Icon(Icons.add_card_rounded, size: 16),
+                                    label: const Text('إضافة وسيلة دفع', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                    onPressed: () async {
+                                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()));
+                                      if (!mounted) return;
+                                      _reloadFinanceData();
+                                    },
+                                  ),
+                                ],
+                              ),
+                            )
+                          else ...[
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _paymentMethods
+                                  .where((m) => _payMethod == 'EWALLET' ? m.kind == 'EWALLET' : m.kind == 'BANK')
+                                  .map((m) => ChoiceChip(
+                                        label: Text('${m.providerName} • ${m.maskedNumber}'),
+                                        selected: _selectedPm?.id == m.id,
+                                        onSelected: (_) => setState(() {
+                                          _selectedPm = m;
+                                          _directPayId = null;
+                                          _directPayCode = null;
+                                          _directPayNumber = null;
+                                          _previewData = null;
+                                        }),
+                                      ))
+                                  .toList(),
+                            ),
+                            const SizedBox(height: 10),
+                            if (_directPayId == null)
+                              FilledButton.icon(
+                                icon: const Icon(Icons.bolt_rounded, size: 18),
+                                label: const Text('بدء الدفع المباشر — أسرع من التغذية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                                onPressed: _openDirectPayFlow,
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0FDF4),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 18),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'الدفع المباشر جاهز ($_directPayNumber) — أكمل الطلب لتأكيد الدفع للتاجر',
+                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF166534)),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text('وُصل الدفع وأُرسل رمز التأكيد إلى هاتفك — عند إرسال الطلب يُصدر الخادم رصيداً مستحقاً للتاجر قابل للتسوية في أي وقت',
+                                        style: TextStyle(fontSize: 10, height: 1.5, color: Colors.grey.shade700)),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ],
+                        // ===== الدفع من سلة الإهداء =====
+                        if (_payMethod == 'GIFT') ...[
+                          const SizedBox(height: 12),
+                          if (_giftBaskets.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFFDE68A)),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.shopping_basket_rounded, color: Color(0xFFB45309), size: 18),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'لا توجد سلة إهداء متاحة — سلة الإهداء تصلك كمقدمة من شخص آخر بمعلوماتك (الاسم/الهاتف/العنوان)',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (_giftBaskets.isNotEmpty)
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _giftBaskets.map((g) => ChoiceChip(
+                                    label: Text('${g.giftNumber} • متبقي ${g.remaining ~/ 100} ر.ي'),
+                                    selected: _selectedGift?.id == g.id,
+                                    onSelected: (_) => setState(() {
+                                      _selectedGift = g;
+                                      _previewData = null;
+                                    }),
+                                  )).toList(),
+                            ),
+                          if (_selectedGift != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                'تدفع من سلة الإهداء ${_selectedGift!.giftNumber} — رمز إغلاق الطلب سيصل إلى هاتفك لِتسلمه لمندوب التوصيل',
+                                style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.5),
+                              ),
+                            ),
+                        ],
+                        // ===== الدفع بقسيمة =====
+                        if (_payMethod == 'VOUCHER') ...[
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _voucherCtrl,
+                            textDirection: TextDirection.ltr,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: const InputDecoration(
+                              labelText: 'رمز القسيمة (مثال: A2Z-XXXXXXXX)',
+                              prefixIcon: Icon(Icons.local_offer_rounded),
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text('تدفع القسيمة جزءاً من المبلغ والباقي من الجيب المختار أدناه', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _cashPockets.map((p) => ChoiceChip(
+                                  label: Text('${p.currency} • ${Money.fmt(p.balance, cur: p.currency ?? 'YER')}'),
+                                  selected: _selectedPocket?.id == p.id,
+                                  onSelected: (_) => setState(() {
+                                    _selectedPocket = p;
+                                    _previewData = null;
+                                  }),
+                                )).toList(),
                           ),
                         ],
                         if (_payMethod == 'DIGITAL') ...[
@@ -979,6 +1214,293 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                 style: TextStyle(fontSize: 9.5, color: active ? A2Z.royalBlue : A2Z.ink3Of(context)),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// بلاطة خيار دفع إضافية (محفظتي/بنكي/سلة الإهداء/قسيمة) — Wrap وليس Expanded
+  Widget _buildPayMethodChip(String id, String title, String sub, IconData icon) {
+    final active = _payMethod == id;
+    return GestureDetector(
+      onTap: () => setState(() {
+        _payMethod = id;
+        _directPayId = null;
+        _directPayCode = null;
+        _directPayNumber = null;
+        _selectedPm = null;
+        _selectedGift = null;
+        _previewData = null;
+      }),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: active ? A2Z.royalBlue : const Color(0xFFE2E8F0),
+            width: active ? 1.5 : 1.0,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: active ? A2Z.royalBlue : A2Z.ink3Of(context), size: 18),
+            const SizedBox(width: 6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w700, color: active ? A2Z.navyDark : A2Z.inkOf(context))),
+                Text(sub, style: TextStyle(fontSize: 9, color: active ? A2Z.royalBlue : A2Z.ink3Of(context))),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _reloadFinanceData() async {
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+    try {
+      final pms = await app.fin.listPaymentMethods(me.id);
+      final gifts = (await app.fin.myGiftBaskets(me.id)).where((g) => g.usable).toList();
+      if (!mounted) return;
+      setState(() {
+        _paymentMethods = pms;
+        _giftBaskets = gifts;
+      });
+    } catch (_) {}
+  }
+
+  /// تدفق الدفع المباشر (بدون تغذية) — REQ العميل 2/12:
+  /// 1) ينشئ نية دفع بمبلغ الطلب إلى حساب المنصة (محفظة/بنك)
+  /// 2) يودع المستخدم من حسابه الخارجي ويدخل رقم العملية
+  /// 3) يتحقق المحرك من الوصول → يصله رمز إلى الهاتف
+  /// 4) يدخل الرمز → عند إرسال الطلب يُصدر رصيد مستحق للتاجر
+  Future<void> _openDirectPayFlow() async {
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) return;
+    if (_selectedPm == null) {
+      toast(context, 'اختر وسيلة الدفع أولاً', error: true);
+      return;
+    }
+    final claimCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    int? dpId;
+    String? dpNumber;
+    bool arrived = false;
+    bool busy = false;
+    String? flowError;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('الدفع المباشر — ${_payMethod == 'BANK' ? 'من حسابك البنكي' : 'من محفظتك الإلكترونية'}',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+                  const SizedBox(height: 4),
+                  Text('يودع من حسابك إلى حساب المنصة مباشرة — أسرع من التغذية — ثم يصلك رمز تأكيد إلى هاتفك',
+                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx), height: 1.5), textAlign: TextAlign.center),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: A2Z.softBgOf(ctx),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: A2Z.lineOf(ctx)),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('وسيلتك', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
+                            Text('${_selectedPm!.providerName} • ${_selectedPm!.maskedNumber}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('المبلغ المطلوب', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
+                            Text(Money.fmt(_totalYer, withSymbol: true), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                          ],
+                        ),
+                        if (dpNumber != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('رقم العملية', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
+                              Text(dpNumber!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (dpId == null) ...[
+                    FilledButton.icon(
+                      icon: busy
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.play_arrow_rounded),
+                      label: const Text('إنشاء عملية الدفع وعرض حساب المنصة', style: TextStyle(fontWeight: FontWeight.w900)),
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              setS(() { busy = true; flowError = null; });
+                              final r = await app.fin.directPayStart(
+                                userId: me.id,
+                                paymentMethodId: _selectedPm!.id,
+                                kind: _payMethod,
+                                amount: _totalYer,
+                              );
+                              if (!ctx.mounted) return;
+                              setS(() { busy = false; });
+                              if (!r.ok) {
+                                setS(() => flowError = r.message);
+                                return;
+                              }
+                              setS(() {
+                                dpId = r.data['dpId'] as int?;
+                                dpNumber = r.data['dpNumber'] as String?;
+                              });
+                            },
+                    ),
+                  ] else ...[
+                    Text('1) حوّل ${Money.fmt(_totalYer, withSymbol: true)} إلى حساب المنصة من ${_selectedPm!.providerName}',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Text('2) أدخل رقم العملية الواصل من إشعار التحويل:', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: claimCtrl,
+                      textDirection: TextDirection.ltr,
+                      decoration: const InputDecoration(
+                        labelText: 'رقم العملية (من إشعار المحفظة/البنك)',
+                        prefixIcon: Icon(Icons.receipt_long_rounded),
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (!arrived)
+                      FilledButton.icon(
+                        icon: busy
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.task_alt_rounded),
+                        label: const Text('تحقق من وصول الدفع وأرسل الرمز لهاتفي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                setS(() { busy = true; flowError = null; });
+                                final r = await app.fin.directPayMarkArrived(userId: me.id, dpId: dpId!, claimRef: claimCtrl.text);
+                                if (!ctx.mounted) return;
+                                setS(() { busy = false; });
+                                if (!r.ok) {
+                                  setS(() => flowError = r.message);
+                                  return;
+                                }
+                                setS(() => arrived = true);
+                                toast(context, r.message);
+                              },
+                      )
+                    else ...[
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.sms_rounded, color: Color(0xFF16A34A), size: 18),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text('وصل الدفع ✓ — رمز التأكيد (6 خانات) أُرسل إلى هاتفك، أدخله هنا:',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF166534))),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: codeCtrl,
+                        textDirection: TextDirection.ltr,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        decoration: const InputDecoration(
+                          labelText: 'رمز التأكيد',
+                          prefixIcon: Icon(Icons.password_rounded),
+                          border: OutlineInputBorder(),
+                          counterText: '',
+                          contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        icon: busy
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.check_circle_rounded),
+                        label: const Text('تأكيد الرمز وجاهزية الدفع', style: TextStyle(fontWeight: FontWeight.w900)),
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                final code = codeCtrl.text.trim();
+                                if (code.length != 6) {
+                                  setS(() => flowError = 'الرمز 6 خانات');
+                                  return;
+                                }
+                                setS(() { busy = true; flowError = null; });
+                                // تحقق مبدئي قبل إغلاق الورقة — التحقق النهائي يحدث عند إنشاء الطلب
+                                try {
+                                  final dbi = await app.fin.db;
+                                  final rows = await dbi.query('direct_pay_intents', where: 'id = ?', whereArgs: [dpId]);
+                                  final intent = rows.isNotEmpty ? rows.first : null;
+                                  final exp = DateTime.tryParse((intent?['codeExpiresAt'] ?? '') as String);
+                                  if (intent == null || (intent['confirmCode'] ?? '') != code || (exp != null && exp.isBefore(DateTime.now()))) {
+                                    setS(() { busy = false; flowError = 'رمز غير صحيح أو منتهي'; });
+                                    return;
+                                  }
+                                } catch (_) {}
+                                if (!ctx.mounted) return;
+                                setS(() { busy = false; });
+                                Navigator.pop(ctx);
+                                if (!mounted) return;
+                                setState(() {
+                                  _directPayId = dpId;
+                                  _directPayNumber = dpNumber;
+                                  _directPayCode = code;
+                                });
+                                toast(context, 'الدفع المباشر جاهز — أكمل الطلب الآن');
+                              },
+                      ),
+                    ],
+                  ],
+                  if (flowError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(flowError!, style: const TextStyle(fontSize: 11, color: Color(0xFFDC2626), fontWeight: FontWeight.w800), textAlign: TextAlign.center),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

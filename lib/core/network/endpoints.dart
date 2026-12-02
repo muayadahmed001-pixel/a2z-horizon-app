@@ -157,4 +157,35 @@ class Endpoints {
   static const String adminPayoutRequestReview = '/admin/payout-request-review';
   static const String adminFeesHold = '/admin/fees-hold';
   static const String adminFeesRelease = '/admin/fees-release';
+
+  // ---------- النظام المالي الموسع (REQ العميل 2/12) — نسخة الخادم للربط ----------
+  static const String financePmList = '/finance/pm-list';
+  static const String financePmAdd = '/finance/pm-add';
+  static const String financePmDelete = '/finance/pm-delete';
+  static const String financePmDefault = '/finance/pm-default';
+  static const String financeDpStart = '/finance/dp-start';
+  static const String financeDpArrived = '/finance/dp-arrived';
+  static const String financeDpConfirm = '/finance/dp-confirm';
+  static const String financeDpCancel = '/finance/dp-cancel';
+  static const String financeDpList = '/finance/dp-list';
+  static const String financeVoucherSend = '/finance/voucher-send';
+  static const String financeVoucherList = '/finance/voucher-list';
+  static const String financeVoucherCancel = '/finance/voucher-cancel';
+  static const String financeGiftCreate = '/finance/gift-create';
+  static const String financeGiftList = '/finance/gift-list';
+  static const String financeGiftCancel = '/finance/gift-cancel';
+  static const String financePfoAllowees = '/finance/pfo-allowees';
+  static const String financePfoSetAllowee = '/finance/pfo-set-allowee';
+  static const String financePfoRemoveAllowee = '/finance/pfo-remove-allowee';
+  static const String financePfoRequest = '/finance/pfo-request';
+  static const String financePfoIncoming = '/finance/pfo-incoming';
+  static const String financePfoMyRequests = '/finance/pfo-my-requests';
+  static const String financePfoRespond = '/finance/pfo-respond';
+  static const String financePfoPay = '/finance/pfo-pay';
+  static const String financeChatSend = '/finance/chat-send';
+  static const String financeChatThread = '/finance/chat-thread';
+  static const String financeChatThreads = '/finance/chat-threads';
+  static const String financePendingSummary = '/finance/pending-summary';
+  static const String financePendingItems = '/finance/pending-items';
+  static const String financePendingSettle = '/finance/pending-settle';
 }

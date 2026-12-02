@@ -30,6 +30,7 @@ import 'merchant_delivery_management_view.dart';
 import 'merchant_coupons_management_view.dart';
 import 'merchant_promotions_offers_view.dart';
 import 'merchant_modifiers_view.dart';
+import 'merchant_pending_view.dart';
 
 // المناطق اليمنية لتسجيل المتجر (تصميم مرجعي IMG-0041)
 const List<String> kYemenRegions = [
@@ -4926,6 +4927,13 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                             label: 'سداد الموردين',
                             color: const Color(0xFF34D399),
                             onTap: () => _showB2BPaymentSheet(context, app),
+                          ),
+                          // 4. الرصيد المستحق — تسوية في أي وقت (REQ العميل 2/12)
+                          _buildStoreActionBtn(
+                            icon: Icons.pending_actions_rounded,
+                            label: 'رصيد مستحق',
+                            color: const Color(0xFFFBBF24),
+                            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MerchantPendingView())),
                           ),
                         ],
                       ),
