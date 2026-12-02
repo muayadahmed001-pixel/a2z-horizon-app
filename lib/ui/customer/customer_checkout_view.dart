@@ -1289,6 +1289,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       toast(context, 'اختر وسيلة الدفع أولاً', error: true);
       return;
     }
+    // المبلغ الفعلي للطلب بعد الكوبون — من المعاينة إن وجدت وإلا الحساب المباشر
+    int grandAmount = _totalYer;
+    if (_previewData != null && _previewData!['ok'] == true) {
+      final st = (_previewData!['subtotal'] as num?)?.toInt();
+      final fee = (_previewData!['deliveryFee'] as num?)?.toInt();
+      if (st != null) grandAmount = st + (fee ?? 0);
+    }
     final claimCtrl = TextEditingController();
     final codeCtrl = TextEditingController();
     int? dpId;
@@ -1368,7 +1375,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 userId: me.id,
                                 paymentMethodId: _selectedPm!.id,
                                 kind: _payMethod,
-                                amount: _totalYer,
+                                amount: grandAmount,
                               );
                               if (!ctx.mounted) return;
                               setS(() { busy = false; });
@@ -1383,7 +1390,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             },
                     ),
                   ] else ...[
-                    Text('1) حوّل ${Money.fmt(_totalYer, withSymbol: true)} إلى حساب المنصة من ${_selectedPm!.providerName}',
+                    Text('1) حوّل ${Money.fmt(grandAmount, withSymbol: true)} إلى حساب المنصة من ${_selectedPm!.providerName}',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
                     Text('2) أدخل رقم العملية الواصل من إشعار التحويل:', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),

@@ -964,28 +964,31 @@ class FinanceEngine {
 
   Future<Map<String, Object?>> merchantPendingSummary(int merchantUserId) async {
     final d = await db;
-    return d.transaction((txn) async {
-      final rows = await txn.rawQuery('''
-        SELECT currency,
-               SUM(CASE WHEN kind = 'CREDIT' THEN amount ELSE 0 END) AS credited,
-               SUM(CASE WHEN kind = 'DEBIT' THEN amount ELSE 0 END) AS debited,
-               COUNT(*) AS items
-        FROM merchant_pending
-        WHERE merchantUserId = ? AND status = 'PENDING'
-        GROUP BY currency
-      ''', [merchantUserId]);
-      final totals = <String, int>{};
-      for (final r in rows) {
-        final c = r['currency'] as String;
-        final credited = ((r['credited'] ?? 0) as num).toInt();
-        final debited = ((r['debited'] ?? 0) as num).toInt();
-        totals[c] = credited - debited;
-      }
-      return {
-        'totals': totals,
-        'itemsCount': rows.fold<int>(0, (acc, r) => acc + ((r['items'] ?? 0) as num).toInt()),
-      };
-    });
+    return d.transaction((txn) => pendingSummaryInTx(txn, merchantUserId));
+  }
+
+  /// نسخة داخل المعاملة — تُستعمل من التسوية لتجنب المعاملات المتداخلة
+  Future<Map<String, Object?>> pendingSummaryInTx(DatabaseExecutor txn, int merchantUserId) async {
+    final rows = await txn.rawQuery('''
+      SELECT currency,
+             SUM(CASE WHEN kind = 'CREDIT' THEN amount ELSE 0 END) AS credited,
+             SUM(CASE WHEN kind = 'DEBIT' THEN amount ELSE 0 END) AS debited,
+             COUNT(*) AS items
+      FROM merchant_pending
+      WHERE merchantUserId = ? AND status = 'PENDING'
+      GROUP BY currency
+    ''', [merchantUserId]);
+    final totals = <String, int>{};
+    for (final r in rows) {
+      final c = r['currency'] as String;
+      final credited = ((r['credited'] ?? 0) as num).toInt();
+      final debited = ((r['debited'] ?? 0) as num).toInt();
+      totals[c] = credited - debited;
+    }
+    return {
+      'totals': totals,
+      'itemsCount': rows.fold<int>(0, (acc, r) => acc + ((r['items'] ?? 0) as num).toInt()),
+    };
   }
 
   Future<List<MerchantPendingItem>> merchantPendingItems(int merchantUserId, {int limit = 60}) async {
@@ -1004,7 +1007,7 @@ class FinanceEngine {
   }) async {
     final d = await db;
     return d.transaction((txn) async {
-      final summary = await merchantPendingSummary(merchantUserId);
+      final summary = await pendingSummaryInTx(txn, merchantUserId);
       final totals = (summary['totals'] as Map<String, int>);
       final available = totals[currency] ?? 0;
       if (available <= 0) return OpResult(false, 'لا يوجد رصيد مستحق بعملة $currency');
