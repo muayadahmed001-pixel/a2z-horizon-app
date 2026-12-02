@@ -26,7 +26,12 @@ void main() {
   test('الثوابت — الأدوار والحسابات', () {
     expect(Roles.client, 'CLIENT');
     expect(Acct.clientCash, '2101');
-    expect(Acct.liabilities.length, 5);
+    // النظام المالي الموسع (REQ العميل 2/12): 2101 كاش + 2102 معادن + 2103 تجار
+    // + 2104 مزودين + 2105 لوجستيات + 2106 قسائم + 2107 إهداء السلات + 2108 مستحقات التجار
+    expect(Acct.liabilities.length, 8);
+    expect(Acct.vouchersEscrow, '2106');
+    expect(Acct.giftEscrow, '2107');
+    expect(Acct.merchantPending, '2108');
     expect(OrderStatus.labels[OrderStatus.pending], 'بانتظار تأكيد المتجر');
   });
 }
