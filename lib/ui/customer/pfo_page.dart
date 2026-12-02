@@ -176,7 +176,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                icon: const Icon(Icons.outgoing_mail_rounded),
+                icon: const Icon(Icons.outbox_rounded),
                 label: const Text('إرسال الطلب'),
                 onPressed: () async {
                   final app = ctx.read<AppState>();
@@ -467,7 +467,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                           children: [
                             FilledButton.tonalIcon(
-                              icon: const Icon(Icons.outgoing_mail_rounded),
+                              icon: const Icon(Icons.outbox_rounded),
                               label: const Text('طلب دفع من شخص'),
                               onPressed: _openRequestSheet,
                             ),

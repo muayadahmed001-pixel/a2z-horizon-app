@@ -54,7 +54,7 @@ class FinanceEngine {
     if (accountNumber.trim().length < 4) return OpResult(false, 'رقم الحساب/المحفظة/البطاقة قصير جداً');
     final d = await db;
     return d.transaction((txn) async {
-      final count = await txn.query('payment_methods', where: 'userId = ?', args: [userId]);
+      final count = await txn.query('payment_methods', where: 'userId = ?', whereArgs: [userId]);
       final makeDefault = isDefault || count.isEmpty;
       if (makeDefault) {
         await txn.rawUpdate('UPDATE payment_methods SET isDefault = 0 WHERE userId = ?', [userId]);
