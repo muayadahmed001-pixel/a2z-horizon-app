@@ -250,15 +250,22 @@ jobs:
             echo "A2Z Horizon - دليل التثبيت الصحيح (الإصدار $VER)"
             echo "============================================================"
             echo ""
-            echo "الخطوة 1: حمّل ملف APK مباشرة من صفحة الإصدار:"
+            echo "الخطوة 0 (الأهم): افتح تطبيق «الملفات» واحذف كل ملفات APK القديمة"
+            echo "  من مجلد التنزيلات أولاً — أكثر سبب شائع للخطأ: فتح ملف قديم ناقص"
+            echo "  أو تالف بنفس الاسم بدل الملف الجديد."
+            echo ""
+            echo "الخطوة 1: حمّل ملف APK مباشرة من صفحة الإصدار عبر متصفح الجوال (Chrome):"
             echo "  لجميع الهواتف (الأضمن): A2Z-Horizon-$VER-universal.apk  (حجمه حوالي ${UNI_MB} ميجابايت)"
             echo "  أندرويد 7+ حديث:        A2Z-Horizon-$VER-arm64.apk     (حجمه حوالي ${ARM64_MB} ميجابايت)"
+            echo "  انتظر اكتمال التنزيل 100% (لا يظهر شريط تنزيل جارٍ)."
             echo ""
             echo "تحذيرات مهمة تمنع خطأ الحزمة غير صالحة:"
             echo "  * ثبّت ملف .apk فقط. لا تنقر ملف ZIP ولا Source code (zip) في صفحة الإصدار —"
             echo "    أندرويد سيقول الحزمة تبدو غير صالحة لأنه ليس ملف تطبيق."
             echo "  * إذا كان حجم الملف عندك أصغر بكثير من الحجم أعلاه فالتنزيل ناقص — أعد التنزيل."
             echo "  * إذا كان التطبيق مثبتاً عندك من مصدر آخر فاحذفه أولاً (تعارض توقيع)."
+            echo "  * إذا نقلت الملف عبر واتساب/تيليجرام أرسله كـ«مستند/ملف» لا كوسائط،"
+            echo "    والأفضل تنزيله مباشرة على الجهاز من المتصفح."
             echo ""
             echo "الخطوة 2: افتح ملف التنزيلات، انقر الملف، واسمح بمصادر غير معروفة إن طُلب."
             echo ""
@@ -295,10 +302,11 @@ jobs:
             echo "- الملفات: universal (كل المعماريات arm64/armv7/x64) + دليل INSTALL-GUIDE.txt + بصمات CHECKSUMS.txt."
             echo ""
             echo "## إن ظهرت «الحزمة تبدو غير صالحة» مرة أخرى"
-            echo "1. تحقق أن حجم الملف عندك مطابق تماماً للأحجام بالبايت أعلاه؛ الأصغر = تنزيل ناقص — أعد التنزيل عبر Chrome وواي-فاي."
-            echo "2. احذف أي نسخة قديمة مثبتة ثم أعد التثبيت من تطبيق «الملفات» النظامي لا من داخل تطبيقات الدردشة."
-            echo "3. جرّب ملف universal (يعمل على كل المعماريات)."
-            echo "4. هواتف شاومي/ريدمي/POCO: عطّل «الوضع النقي» وفعّل «مصادر غير معروفة» لتطبيق الملفات."
+            echo "1. احذف أولاً كل ملفات APK القديمة من مجلد التنزيلات — كثيراً ما يُفتح ملف قديم ناقص/تالف بنفس الاسم بدل الملف الجديد."
+            echo "2. تحقق أن حجم الملف عندك مطابق تماماً للأحجام بالبايت أعلاه؛ الأصغر = تنزيل ناقص — أعد التنزيل عبر Chrome وواي-فاي."
+            echo "3. احذف أي نسخة قديمة مثبتة ثم أعد التثبيت من تطبيق «الملفات» النظامي لا من داخل تطبيقات الدردشة."
+            echo "4. جرّب ملف universal (يعمل على كل المعماريات)."
+            echo "5. هواتف شاومي/ريدمي/POCO: عطّل «الوضع النقي» وفعّل «مصادر غير معروفة» لتطبيق الملفات."
             echo ""
             echo "## للمطوّرين"
             echo "\`adb install -r app.apk\` يطبع سبب الرفض الحقيقي: \`INSTALL_FAILED_UPDATE_INCOMPATIBLE\` = تعارض توقيع (احذف القديم أولاً) • \`INSTALL_PARSE_FAILED_NO_CERTIFICATES\` = ملف تالف (أعد التنزيل) • \`INSTALL_FAILED_VERSION_DOWNGRADE\` = إصدار أقدم من المثبت."
@@ -341,3 +349,40 @@ jobs:
             build/app/outputs/flutter-apk/A2Z-Horizon-*-x64.apk
             build/app/outputs/flutter-apk/INSTALL-GUIDE.txt
             build/app/outputs/flutter-apk/CHECKSUMS.txt
+
+      # تحقق ختامي بعد النشر: ننزّل الأصول المنشورة فعلياً من صفحة الإصدار ونعيد
+      # التحقق منها (checksum + توقيع v2+v3) — يضمن أن ما وصل للمستخدم عبر رابط
+      # التحميل سليم بايت ببايت ويكشف أي فساد ناتج عن الرفع نفسه فوراً.
+      - name: Post-release download-back verification (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          REPO="$GITHUB_REPOSITORY"
+          DL=/tmp/download-back
+          mkdir -p "$DL" && cd "$DL"
+          echo "Downloading published assets from release $TAG ..."
+          for N in universal arm64 armv7 x64; do
+            curl -fsSL --retry 3 -H "Authorization: token $GH_TOKEN" \
+              -o "A2Z-Horizon-$RELEASE_VERSION-$N.apk" \
+              "https://github.com/$REPO/releases/download/$TAG/A2Z-Horizon-$RELEASE_VERSION-$N.apk" \
+              || { echo "::error::download-back failed for $N"; exit 1; }
+          done
+          curl -fsSL --retry 3 -H "Authorization: token $GH_TOKEN" \
+            -o CHECKSUMS.txt "https://github.com/$REPO/releases/download/$TAG/CHECKSUMS.txt"
+          # البصمات المنشورة يجب أن تطابق بصمات الملفات المنزلة بايت ببايت
+          sha256sum A2Z-Horizon-*.apk > got.txt
+          grep 'A2Z-Horizon-' CHECKSUMS.txt | sort > expected.txt
+          sort got.txt > got.sorted
+          if ! diff -u expected.txt got.sorted; then
+            echo "::error::published assets do NOT match CHECKSUMS.txt — upload corruption detected!"
+            exit 1
+          fi
+          # التوقيع يبقى سليماً بعد النشر
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          for F in A2Z-Horizon-*.apk; do
+            "$BT/apksigner" verify "$F" || { echo "::error::$F does not verify after publish"; exit 1; }
+            echo "OK: $F — checksum + signature verified after download-back"
+          done
+          echo "All published assets verified byte-for-byte after upload."
