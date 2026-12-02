@@ -309,7 +309,7 @@ class _LimitCurrencyRow extends StatelessWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  Currencies.names[cur] ?? cur,
+                  Currencies.nameOf(cur),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface),
@@ -630,7 +630,7 @@ class _AgentLimitsSheetState extends State<_AgentLimitsSheet> {
 
         // حدود كل عملة
         for (final cur in data.currencies) ...[
-          HubSectionHeader('${Currencies.names[cur] ?? cur} ($cur)'),
+          HubSectionHeader('${Currencies.nameOf(cur)} ($cur)'),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

@@ -30,6 +30,7 @@ import 'agent_request_sheets.dart';
 import 'redeem_requests_page.dart';
 // v16.7 — خدمات الهندسة العكسية للمحافظ اليمنية
 import 'customer_money_boxes_page.dart';
+import 'customer_expenses_page.dart';
 import 'customer_virtual_card_page.dart';
 import 'customer_loyalty_page.dart';
 import 'customer_airtime_advance_page.dart';
@@ -266,6 +267,15 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           label: 'حصالات الإدخار',
           sub: 'ادخر لهدفك',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MoneyBoxesPage())),
+        ),
+      // v16.8 (REQ العميل): إدارة المصروفات — تسجيل وتصنيف وموازنة شهرية
+      if (_match('مصروف expenses إدارة موازنة categories', ''))
+        ServiceGridTile(
+          icon: Icons.pie_chart_rounded,
+          tint: const Color(0xFF7C2D12),
+          label: 'إدارة المصروفات',
+          sub: 'سجّل واتبع موازنتك',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExpensesPage())),
         ),
       if (_match('بطاقة افتراضية فيزا اونلاين virtual', ''))
         ServiceGridTile(

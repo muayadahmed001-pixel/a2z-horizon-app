@@ -1578,4 +1578,180 @@ class FinanceEngine {
     final u = await eng.userById(txn, userId);
     return u.name;
   }
+
+  // ============================================================
+  // v16.8 — إدارة المصروفات (REQ العميل)
+  // تسجيل مصروف بفئة + ملاحظة وتاريخ، ملخص شهري بأعلى الفئات،
+  // موازنة شهرية بسقف كلي وسقف لكل فئة مع تقدم استهلاك الموازنة،
+  // حذف مصروف. محلي كامل (يعمل دون إنترنت) — نمط «مصروفات/دخل» جيب.
+  // ============================================================
+
+  static const String _budgetAll = '__ALL__';
+
+  /// إضافة مصروف — القيمة بوحدات 0.01 (استعمل Money.parseCur في الواجهة)
+  Future<OpResult> expenseAdd({
+    required int userId,
+    required String category,
+    required int amount,
+    String currency = 'YER',
+    String? note,
+    required String spentAt, // ISO
+  }) async {
+    final d = await db;
+    if (amount <= 0) return OpResult(false, 'أدخل مبلغاً صحيحاً');
+    try {
+      return await d.transaction((txn) async {
+        final id = await txn.insert('expenses', {
+          'userId': userId,
+          'category': category,
+          'amount': amount,
+          'currency': currency,
+          'note': note?.trim().isEmpty == true ? null : note?.trim(),
+          'spentAt': spentAt,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        return OpResult(true, 'سُجل المصروف — إجمالي الشهر محدث', data: {'id': id});
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر تسجيل المصروف');
+    }
+  }
+
+  /// قائمة المصروفات — شهر محدد (YYYYMM) أو كل الشهور، وفئة اختيارية
+  Future<List<Expense>> expenseList(int userId, {String? monthKey, String? category, int limit = 200}) async {
+    final d = await db;
+    final where = <String>['userId = ?'];
+    final args = <Object?>[userId];
+    if (monthKey != null && monthKey.isNotEmpty) {
+      where.add('substr(spentAt, 1, 7) = ?');
+      args.add('${monthKey.substring(0, 4)}-${monthKey.substring(4)}');
+    }
+    if (category != null && category.isNotEmpty) {
+      where.add('category = ?');
+      args.add(category);
+    }
+    final rows = await d.query(
+      'expenses',
+      where: where.join(' AND '),
+      whereArgs: args,
+      orderBy: 'spentAt DESC, id DESC',
+      limit: limit,
+    );
+    return rows.map((r) => Expense.fromMap(Map<String, Object?>.from(r))).toList();
+  }
+
+  /// حذف مصروف — بصلاحية المالك حصراً
+  Future<OpResult> expenseDelete({required int userId, required int expenseId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('expenses', where: 'id = ? AND userId = ?', whereArgs: [expenseId, userId]);
+        if (rows.isEmpty) throw OpFail('المصروف غير موجود');
+        await txn.delete('expenses', where: 'id = ? AND userId = ?', whereArgs: [expenseId, userId]);
+        return OpResult(true, 'حُذف المصروف وأُعيد حساب الملخص');
+      });
+    } on OpFail catch (f) {
+      return OpResult(false, f.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر حذف المصروف');
+    }
+  }
+
+  /// ملخص شهر: الإجمالي + عدد العمليات + تفصيل الفئات مرتبة تنازلياً
+  Future<Map<String, dynamic>> expenseMonthSummary(int userId, {required String monthKey}) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT category, SUM(amount) AS total, COUNT(*) AS cnt
+      FROM expenses
+      WHERE userId = ? AND substr(spentAt, 1, 7) = ?
+      GROUP BY category
+    ''', [userId, '${monthKey.substring(0, 4)}-${monthKey.substring(4)}']);
+    int total = 0;
+    int count = 0;
+    final byCategory = <Map<String, dynamic>>[];
+    for (final r in rows) {
+      final t = (r['total'] as num?)?.toInt() ?? 0;
+      final c = (r['cnt'] as num?)?.toInt() ?? 0;
+      total += t;
+      count += c;
+      byCategory.add({'category': r['category'], 'total': t, 'count': c});
+    }
+    byCategory.sort((a, b) => (b['total'] as int).compareTo(a['total'] as int));
+    final budgets = await expenseBudgets(userId, monthKey: monthKey);
+    return {
+      'monthKey': monthKey,
+      'total': total,
+      'count': count,
+      'byCategory': byCategory,
+      'budgets': budgets,
+    };
+  }
+
+  /// اتجاه آخر 6 شهور — إجمالي كل شهر (للرسم الاتجاهي في الصفحة)
+  Future<List<Map<String, dynamic>>> expenseTrend(int userId, {int months = 6}) async {
+    final d = await db;
+    final now = DateTime.now();
+    final out = <Map<String, dynamic>>[];
+    for (var i = months - 1; i >= 0; i--) {
+      final m = DateTime(now.year, now.month - i);
+      final mk = '${m.year}${m.month.toString().padLeft(2, '0')}';
+      final rows = await d.rawQuery(
+        'SELECT SUM(amount) AS total FROM expenses WHERE userId = ? AND substr(spentAt, 1, 7) = ?',
+        [userId, '${mk.substring(0, 4)}-${mk.substring(4)}'],
+      );
+      out.add({
+        'monthKey': mk,
+        'label': '${m.year}/${m.month.toString().padLeft(2, '0')}',
+        'total': (rows.first['total'] as num?)?.toInt() ?? 0,
+      });
+    }
+    return out;
+  }
+
+  /// قراءة الموازنات الشهرية (سقف كلي + سقف لكل فئة)
+  Future<Map<String, int>> expenseBudgets(int userId, {required String monthKey}) async {
+    final d = await db;
+    final rows = await d.query(
+      'expense_budgets',
+      where: 'userId = ? AND monthKey = ?',
+      whereArgs: [userId, monthKey],
+    );
+    final out = <String, int>{};
+    for (final r in rows) {
+      final cat = r['category'] as String? ?? _budgetAll;
+      out[cat] = (r['cap'] as num?)?.toInt() ?? 0;
+    }
+    return out;
+  }
+
+  /// حفظ موازنة شهرية (سقف كلي أو لكل فئة) — cap <= 0 يعني إزالة السقف
+  Future<OpResult> expenseBudgetSet({
+    required int userId,
+    required String monthKey,
+    String? category, // null = السقف الكلي
+    required int cap,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final cat = (category == null || category.isEmpty) ? _budgetAll : category;
+        if (cap <= 0) {
+          await txn.delete(
+            'expense_budgets',
+            where: 'userId = ? AND monthKey = ? AND category = ?',
+            whereArgs: [userId, monthKey, cat],
+          );
+          return OpResult(true, 'أُزيل سقف الموازنة لهذا الشهر');
+        }
+        await txn.insert(
+          'expense_budgets',
+          {'userId': userId, 'monthKey': monthKey, 'category': cat, 'cap': cap},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        return OpResult(true, 'حُفظ سقف الموازنة — سيبصرك التطبيق عند الاقتراب منه');
+      });
+    } catch (_) {
+      return OpResult(false, 'تعذر حفظ الموازنة');
+    }
+  }
 }

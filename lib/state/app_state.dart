@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 import '../core/constants.dart';
 import '../core/app_lock.dart';
+import '../core/currency_prefs.dart';
 import '../core/format.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_config.dart';
@@ -28,6 +29,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final OrderEngine orders;
   final Repo repo;
   late final FinanceEngine fin = FinanceEngine(eng);
+
+  /// v16.8 (REQ العميل): إشعار عام لإعادة بناء الواجهة بعد تغيير حالات
+  /// العرض العامة (مثل تخصيص العملة) — يغلف notifyListeners بدل استدعائه
+  /// مباشرة من خارج الـ ChangeNotifier (الذي يرفضه المحلل الثابت).
+  void notifyUiChanged() => notifyListeners();
 
   User? me;
   List<Map<String, String>> demoAccounts = [];
@@ -278,6 +284,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// استعادة الجلسة بالـ Token أو بالمعرف المحلي
   Future<void> bootstrap() async {
+    // v16.8 (REQ العميل): تخصيص العملة — تحميل الرمز/الاسم المخصص قبل أي عرض للمبالغ
+    unawaited(CurrencyPrefs.load());
+
     demoAccounts = await Seed.run(Db.instance);
 
     // P0 مطابقة الأمانة: يجعل رصيد بنوك الأمانة مطابقاً تماماً للمستحقات لكل

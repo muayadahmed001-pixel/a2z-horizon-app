@@ -26,7 +26,7 @@ class Money {
     final int m = zeroDecimal.contains(cur) ? ((minor + 50) ~/ 100) * 100 : minor;
     final d = m / 100.0;
     final s = m % 100 == 0 ? _fmt.format(d) : _fmt2.format(d);
-    return withSymbol ? '$s ${Currencies.symbols[cur] ?? cur}' : s;
+    return withSymbol ? '$s ${Currencies.symbolOf(cur)}' : s;
   }
 
   /// تحويل نص مبلغ مُدخل إلى وحدات صغرى مع تقييد الكسور حسب العملة (YER: أرقام صحيحة فقط)
@@ -113,5 +113,5 @@ class ServerAmt {
   }
 
   /// مبلغ خادم + رمز العملة
-  static String withCur(String v, String cur) => '${fmt(v, cur: cur)} ${Currencies.symbols[cur] ?? cur}';
+  static String withCur(String v, String cur) => '${fmt(v, cur: cur)} ${Currencies.symbolOf(cur)}';
 }

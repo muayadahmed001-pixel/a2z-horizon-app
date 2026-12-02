@@ -162,7 +162,7 @@ class _AccountRow extends StatelessWidget {
     final active = _acctActive(account);
     final tint = _kindTint(bank);
     final cur = (account['currency'] ?? '').toString();
-    final curName = Currencies.names[cur] ?? cur;
+    final curName = Currencies.nameOf(cur);
     final number = _acctNumber(account);
     return Opacity(
       opacity: active ? 1 : 0.62,
@@ -202,7 +202,7 @@ class _AccountRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    compact ? '${_acctKindLabel(account)} • $curName' : '${_acctKindLabel(account)} • $curName (${Currencies.symbols[cur] ?? cur})',
+                    compact ? '${_acctKindLabel(account)} • $curName' : '${_acctKindLabel(account)} • $curName (${Currencies.symbolOf(cur)})',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
@@ -635,7 +635,7 @@ class _AgentAccountsSheetState extends State<_AgentAccountsSheet> {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
           ),
           items: Currencies.all
-              .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.names[c]} ($c)', style: const TextStyle(fontSize: 12.5))))
+              .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontSize: 12.5))))
               .toList(),
           onChanged: (v) => setState(() => _currency = v ?? 'YER'),
         ),
@@ -687,7 +687,7 @@ class _ManageAccountRow extends StatelessWidget {
     final active = _acctActive(account);
     final tint = _kindTint(bank);
     final cur = (account['currency'] ?? '').toString();
-    final curName = Currencies.names[cur] ?? cur;
+    final curName = Currencies.nameOf(cur);
     final number = _acctNumber(account);
     final toggleColor = active
         ? (isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context))
@@ -733,7 +733,7 @@ class _ManageAccountRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${_acctKindLabel(account)} • $curName (${Currencies.symbols[cur] ?? cur})',
+                        '${_acctKindLabel(account)} • $curName (${Currencies.symbolOf(cur)})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant),

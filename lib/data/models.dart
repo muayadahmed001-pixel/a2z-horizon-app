@@ -2829,3 +2829,63 @@ class LoyaltyInfo {
         lifetimePoints: m['lifetimePoints'] as int,
       );
 }
+
+// ============================================================
+// v16.8: إدارة المصروفات (REQ العميل) — تسجيل وتصنيف وميزانية شهرية
+// المستوحى من «مصروفات/دخل + تصدير» في جيب وكاش ONE: تسجيل مصروف
+// بفئة، وميزانية شهرية بكل فئة، وملخص بأعلى الفئات والاتجاه الشهري.
+// ============================================================
+class Expense {
+  final int id;
+  final int userId;
+  final String category; // مفتاح الفئة (ExpenseCategories.keys)
+  final int amount; // بوحدات 0.01
+  final String currency;
+  final String? note;
+  final String spentAt; // ISO
+  final String createdAt;
+
+  Expense({
+    required this.id,
+    required this.userId,
+    required this.category,
+    required this.amount,
+    required this.currency,
+    this.note,
+    required this.spentAt,
+    required this.createdAt,
+  });
+
+  factory Expense.fromMap(Map<String, Object?> m) => Expense(
+        id: (m['id'] as num).toInt(),
+        userId: (m['userId'] as num).toInt(),
+        category: (m['category'] ?? 'OTHER') as String,
+        amount: (m['amount'] as num).toInt(),
+        currency: (m['currency'] ?? 'YER') as String,
+        note: m['note'] as String?,
+        spentAt: (m['spentAt'] ?? '') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// فئات المصروفات — أيقونة ولون ولقب عربي (سياق يمني)
+class ExpenseCategories {
+  ExpenseCategories._();
+
+  static const Map<String, ({String label, String icon, int color})> all = {
+    'FUEL_TRANSPORT': (label: 'بنزين ومواصلات', icon: '⛽', color: 0xFF2E7D32),
+    'FOOD_MARKET': (label: 'أكل ومشتريات', icon: '🛒', color: 0xFFB45309),
+    'BILLS_UTILITIES': (label: 'كهرباء ومياه', icon: '💡', color: 0xFF0E7490),
+    'TELECOM_INTERNET': (label: 'اتصالات وإنترنت', icon: '📱', color: 0xFF7C3AED),
+    'RENT_HOUSING': (label: 'أجار وسكن', icon: '🏠', color: 0xFFB26A00),
+    'EDUCATION': (label: 'مدرسة وتعليم', icon: '🎓', color: 0xFF1D4ED8),
+    'HEALTH_MEDICINE': (label: 'صحة وأدوية', icon: '💊', color: 0xFFBE123C),
+    'CHARITY_ZAKAT': (label: 'زكاة وتبرعات', icon: '🤲', color: 0xFF15803D),
+    'FAMILY_SUPPORT': (label: 'مصروف العائلة', icon: '👨‍👩‍👧', color: 0xFF9333EA),
+    'OTHER': (label: 'أخرى', icon: '📌', color: 0xFF475569),
+  };
+
+  static String labelOf(String key) => all[key]?.label ?? 'أخرى';
+  static String iconOf(String key) => all[key]?.icon ?? '📌';
+  static int colorOf(String key) => all[key]?.color ?? 0xFF475569;
+}

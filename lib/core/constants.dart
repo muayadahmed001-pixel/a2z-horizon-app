@@ -74,6 +74,40 @@ class Currencies {
     'EGP': 'جنيه مصري',
   };
   static const symbols = {'YER': 'ر.ي', 'SAR': 'ر.س', 'USD': '\$', 'AED': 'د.إ', 'EGP': 'ج.م'};
+
+  // ---------- v16.8: تخصيص العملة (REQ العميل) ----------
+  // «قفل العملة للمستخدم: يستطيع المستخدم تغيير رمز العملة إلى ما يشاء» —
+  // تجاوز وقت التشغيل للاسم والرمز يُحفظ محلياً ويُطبق على كل تنسيقات
+  // المبالغ في التطبيق كله (Money.fmt / ServerAmt.withCur / أي استخدام
+  // مباشر للخرائط أدناه) دون تغيير الوحدة المالية المخزنة إطلاقاً.
+  static final Map<String, String> _nameOverrides = {};
+  static final Map<String, String> _symbolOverrides = {};
+
+  /// الاسم المعروض: التجاوز المخصص أولاً ثم الاسم الرسمي ثم الكود
+  static String nameOf(String cur) => _nameOverrides[cur] ?? names[cur] ?? cur;
+
+  /// الرمز المعروض: التجاوز المخصص أولاً ثم الرمز الرسمي ثم الكود
+  static String symbolOf(String cur) => _symbolOverrides[cur] ?? symbols[cur] ?? cur;
+
+  /// حفظ تخصيص مستخدم (null يزيل التخصيص ويعيد الرسمي)
+  static void setCustom(String cur, {String? name, String? symbol}) {
+    if (name != null && name.trim().isNotEmpty) {
+      _nameOverrides[cur] = name.trim();
+    } else {
+      _nameOverrides.remove(cur);
+    }
+    if (symbol != null && symbol.trim().isNotEmpty) {
+      _symbolOverrides[cur] = symbol.trim();
+    } else {
+      _symbolOverrides.remove(cur);
+    }
+  }
+
+  /// خريطة الرموز المدمجة (الرسمي + التجاوز) — استعملها في كل القراءات
+  static Map<String, String> get mergedSymbols => {...symbols, ..._symbolOverrides};
+
+  static bool isCustomized(String cur) =>
+      _nameOverrides.containsKey(cur) || _symbolOverrides.containsKey(cur);
 }
 
 class Countries {

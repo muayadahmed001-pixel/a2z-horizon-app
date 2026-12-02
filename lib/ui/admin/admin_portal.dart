@@ -371,7 +371,7 @@ class _AdminRatesView extends StatelessWidget {
                     children: [
                       // سعر الريال اليمني مقابل نفسه = 1 دائماً — صف بلا معنى يُتخطى
                       ...Currencies.all.where((c) => c != 'YER').map((c) => tile(
-                            'سعر ${Currencies.names[c]} ($c)',
+                            'سعر ${Currencies.nameOf(c)} ($c)',
                             'fx_$c',
                             '1',
                             Icons.payments_rounded,

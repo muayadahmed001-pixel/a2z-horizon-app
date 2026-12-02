@@ -657,7 +657,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
               DropdownMenuItem(
                 value: c,
                 child: Text(
-                  '$c — ${Currencies.names[c] ?? ''}',
+                  '$c — ${Currencies.nameOf(c)}',
                   style: const TextStyle(
                     fontFamily: 'A2Z',
                     fontWeight: FontWeight.w800,

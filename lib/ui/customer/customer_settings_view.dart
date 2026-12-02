@@ -15,6 +15,7 @@ import '../notifications_screen.dart';
 import 'customer_account_view.dart';
 import 'customer_life_pages.dart';
 import 'customer_support_about_view.dart';
+import 'currency_customize_sheet.dart';
 import 'display_name_sheet.dart';
 
 class CustomerSettingsView extends StatelessWidget {
@@ -187,6 +188,20 @@ class CustomerSettingsView extends StatelessWidget {
                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
                 subtitle: Text(
                   'كيف يظهر اسمك للآخرين — إظهار أو إخفاء أجزاء الاسم المسجل',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              // v16.8 (REQ العميل): تخصيص العملة — تغيير اسم ورمز العملة كما يشاء
+              ListTile(
+                onTap: () => showCurrencyCustomizeSheet(context),
+                leading: Icon(Icons.currency_exchange_rounded, color: cs.primary, size: 22),
+                title: const Text('تخصيص العملة',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                  'غيّر اسم ورمز عملتك (مثال: «بيتافلكس» برمز «بف» بدل ريال) — تطبق على كل المبالغ',
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

@@ -222,6 +222,33 @@ class Db {
           repaidAt TEXT
         )''');
     } catch (_) {}
+    // v16.8: إدارة المصروفات (REQ العميل) — تسجيل وتصنيف وميزانية شهرية
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS expenses (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          category TEXT NOT NULL,
+          amount INTEGER NOT NULL,
+          currency TEXT NOT NULL DEFAULT 'YER',
+          note TEXT,
+          spentAt TEXT NOT NULL,
+          createdAt TEXT NOT NULL
+        )''');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_user_month ON expenses(userId, spentAt)');
+    } catch (_) {}
+    // v16.8: موازنة المصروفات الشهرية — سقف كلي وسقف لكل فئة (category='__ALL__' للسقف الكلي)
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS expense_budgets (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          monthKey TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT '__ALL__',
+          cap INTEGER NOT NULL,
+          UNIQUE(userId, monthKey, category)
+        )''');
+    } catch (_) {}
     await db.execute('''
       CREATE TABLE IF NOT EXISTS referral_packs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

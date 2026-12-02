@@ -558,7 +558,7 @@ class _PocketTile extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            currency.isEmpty ? '—' : (Currencies.symbols[currency] ?? currency),
+            currency.isEmpty ? '—' : (Currencies.symbolOf(currency)),
             style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 5),
@@ -1217,7 +1217,7 @@ class _PocketsDetail extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'جيب ${Currencies.names[(p['currency'] ?? '').toString()] ?? (p['currency'] ?? '')}',
+                            'جيب ${Currencies.nameOf((p['currency'] ?? '').toString())}',
                             style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 3),
@@ -1389,7 +1389,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
                   ),
                   items: Currencies.all
-                      .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.names[c]} ($c)', style: const TextStyle(fontSize: 12.5))))
+                      .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontSize: 12.5))))
                       .toList(),
                   onChanged: (v) => setState(() => _currency = v ?? 'YER'),
                 ),
@@ -1976,7 +1976,7 @@ class AgentSettingsTab extends StatelessWidget {
     return pockets
         .map((p) {
           final cur = (p['currency'] ?? '').toString();
-          return '${ServerAmt.fmt((p['cashBalance'] ?? '0').toString())} ${Currencies.symbols[cur] ?? cur}';
+          return '${ServerAmt.fmt((p['cashBalance'] ?? '0').toString())} ${Currencies.symbolOf(cur)}';
         })
         .join(' • ');
   }

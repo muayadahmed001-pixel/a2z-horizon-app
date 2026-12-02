@@ -924,7 +924,7 @@ class _FeesHoldTabState extends State<_FeesHoldTab> with AutomaticKeepAliveClien
   Widget _balanceCard(Map<String, dynamic> b, List<Map<String, dynamic>> countries) {
     final cs = Theme.of(context).colorScheme;
     final cur = _s(b['currency']);
-    final name = Currencies.names[cur] ?? '';
+    final name = Currencies.nameOf(cur);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(14),
@@ -1015,7 +1015,7 @@ class _ReleaseFeesFormState extends State<_ReleaseFeesForm> {
       return;
     }
     if (!Money.allowsDecimals(_currency) && raw.contains('.')) {
-      toast(context, '${Currencies.names[_currency] ?? _currency} يُحوَّل بأرقام صحيحة بلا كسور', error: true);
+      toast(context, '${Currencies.nameOf(_currency)} يُحوَّل بأرقام صحيحة بلا كسور', error: true);
       return;
     }
     final bal = _balance;
@@ -1052,7 +1052,7 @@ class _ReleaseFeesFormState extends State<_ReleaseFeesForm> {
       return const _EmptyCard(icon: Icons.task_alt_rounded, text: 'لا رسوم معلقة قابلة للتحويل حالياً — سيظهر النموذج فور تراكم رسوم بأي عملة');
     }
     if (!list.any((b) => _s(b['currency']) == _currency)) _currency = _s(list.first['currency']);
-    final name = Currencies.names[_currency] ?? _currency;
+    final name = Currencies.nameOf(_currency);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(

@@ -456,7 +456,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                 children: [
                   for (final c in currencies)
                     HubChoiceChip(
-                      label: '${Currencies.names[c] ?? c} ($c)',
+                      label: '${Currencies.nameOf(c)} ($c)',
                       active: c == _currency,
                       onTap: () => setState(() => _currency = c),
                     ),
