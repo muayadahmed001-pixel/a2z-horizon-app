@@ -1,0 +1,309 @@
+// ============================================================
+// A2Z HORIZON — الخصوصية والحساب (v16.9)
+// 1) الرقم البديل (Alias) — نمط كاش ONE: تحويل إليك بلا كشف رقمك
+// 2) حذف الحساب بأسباب — نمط كاش ONE: بشرط صفر الرصيد + كتالوج
+//    أسباب + تأكيد كتابي، وطلب يُراجع من الإدارة خلال 24 ساعة.
+// ============================================================
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+class CustomerPrivacyAccountPage extends StatefulWidget {
+  const CustomerPrivacyAccountPage({super.key});
+
+  @override
+  State<CustomerPrivacyAccountPage> createState() => _CustomerPrivacyAccountPageState();
+}
+
+class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage> {
+  bool _loading = true;
+  String? _alias;
+  bool _aliasEnabled = false;
+  DeletionRequest? _deletionReq;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final app = context.read<AppState>();
+      final me = await app.repo.user(app.me!.id);
+      final del = await app.wx.latestDeletionRequest(app.me!.id);
+      if (!mounted) return;
+      setState(() {
+        _alias = me.alias;
+        _aliasEnabled = me.aliasEnabled;
+        _deletionReq = del;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _toast(String msg, {bool ok = true}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
+      backgroundColor: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  Future<void> _toggleAlias(bool enable) async {
+    final app = context.read<AppState>();
+    final res = enable ? await app.wx.aliasEnable(userId: app.me!.id) : await app.wx.aliasDisable(userId: app.me!.id);
+    _toast(res.message, ok: res.ok);
+    await _load();
+  }
+
+  // ==================== حذف الحساب ====================
+
+  Future<void> _startDeletion() async {
+    final selected = <String>{};
+    final otherCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: A2Z.destructiveOf(ctx), size: 22),
+                      const SizedBox(width: 8),
+                      Text('حذف الحساب نهائياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.destructiveOf(ctx))),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'لا رجعة بعد الحذف: سجلاتك وقيودك المالية تُحفظ للمحاسبة، لكن حسابك وأرصدتك تُغلق. يجب أن يكون رصيدك صفراً.',
+                    style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx), height: 1.6),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('لماذا تحذف حسابك؟ (يساعدنا لنتحسن)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(ctx))),
+                  const SizedBox(height: 8),
+                  ...DeletionReasons.all.map((r) => CheckboxListTile(
+                        dense: true,
+                        value: selected.contains(r.$1),
+                        onChanged: (v) => setSheet(() => v == true ? selected.add(r.$1) : selected.remove(r.$1)),
+                        title: Text(DeletionReasons.labelOf(r.$1), style: TextStyle(fontSize: 12.5, color: A2Z.inkOf(ctx))),
+                      )),
+                  TextField(
+                    controller: otherCtrl,
+                    maxLines: 2,
+                    decoration: InputDecoration(labelText: 'اشرح أكثر (اختياري)', border: const OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: confirmCtrl,
+                    decoration: const InputDecoration(labelText: 'اكتب «حذف» للتأكيد', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB91C1C)),
+                      onPressed: () {
+                        if (confirmCtrl.text.trim() != 'حذف') {
+                          _toast('اكتب «حذف» بالضبط للتأكيد', ok: false);
+                          return;
+                        }
+                        Navigator.pop(ctx, true);
+                      },
+                      child: const Text('طلب الحذف النهائي', style: TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final app = context.read<AppState>();
+    final res = await app.wx.requestAccountDeletion(
+      userId: app.me!.id,
+      reasons: selected.toList(),
+      otherReason: otherCtrl.text,
+    );
+    _toast(res.message, ok: res.ok);
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      backgroundColor: cs.surface,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: SubPageHeader(
+                icon: Icons.privacy_tip_rounded,
+                title: 'الخصوصية والحساب',
+                sub: 'الرقم البديل + حذف الحساب بأسباب',
+                onBack: () => Navigator.pop(context),
+              ),
+            ),
+            Expanded(
+              child: _loading
+                  ? const LoadingView()
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                      children: [
+                        // ---------- الرقم البديل ----------
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: cs.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: A2Z.lineOf(context)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(color: const Color(0xFF0E7490).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                                    child: const Icon(Icons.shuffle_rounded, size: 18, color: Color(0xFF0E7490)),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text('الرقم البديل (Alias)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.inkOf(context))),
+                                  ),
+                                  Switch(value: _aliasEnabled, onChanged: _toggleAlias),
+                                ],
+                              ),
+                              Text(
+                                _aliasEnabled
+                                    ? 'عطّل الرقم البديل إن لم تعد تريد التحويل إليك به'
+                                    : 'فعّل الرقم البديل ليستطيع الناس تحويلك بلا كشف رقم هاتفك — نمط كاش ONE',
+                                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
+                              ),
+                              if (_aliasEnabled && _alias != null) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(10)),
+                                  child: Row(
+                                    children: [
+                                      Text(_alias!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 2, color: cs.primary)),
+                                      const Spacer(),
+                                      IconButton(
+                                        tooltip: 'نسخ',
+                                        icon: const Icon(Icons.copy_rounded, size: 18),
+                                        onPressed: () {
+                                          Clipboard.setData(ClipboardData(text: _alias!));
+                                          _toast('نُسخ الرقم البديل');
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // ---------- طلب الحذف السابق ----------
+                        if (_deletionReq != null) ...[
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: A2Z.warnSoftOf(context),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.5)),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.pending_actions_rounded, color: A2Z.warnOf(context), size: 22),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'لديك طلب حذف قيد المراجعة (${_deletionReq!.createdAt.substring(0, 10)}) — الأسباب: ${_deletionReq!.reasonList.map(DeletionReasons.labelOf).join('، ')}',
+                                    style: TextStyle(fontSize: 11.5, color: A2Z.inkOf(context), height: 1.5),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+
+                        // ---------- حذف الحساب ----------
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: cs.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.4)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.delete_forever_rounded, size: 20, color: A2Z.destructiveOf(context)),
+                                  const SizedBox(width: 10),
+                                  Text('حذف الحساب نهائياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.destructiveOf(context))),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'بشرط صفر الرصيد (نمط كاش ONE): اسحب أو حوّل كل رصيدك وبِع معادنك وأغلق حصالاتك وضماناتك أولاً. طلبك يُراجع خلال 24 ساعة.',
+                                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.6),
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: A2Z.destructiveOf(context),
+                                    side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.5)),
+                                  ),
+                                  onPressed: _startDeletion,
+                                  child: const Text('طلب حذف الحساب', style: TextStyle(fontWeight: FontWeight.w800)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -21,6 +21,7 @@ import '../common/sheets.dart';
 import 'agent_limits_sheet.dart';
 import 'agent_accounts_sheet.dart';
 import 'agent_request_chat.dart';
+import 'agent_cash_code_sheet.dart';
 import '../notifications_screen.dart';
 
 /// تسميات عربية لعمليات جليبة الوكيل — الخادم يُرجع أكواداً خامة (AGENT_FUND_USER…)
@@ -233,6 +234,12 @@ class AgentHomeTab extends StatelessWidget {
                         tint: const Color(0xFF0284C7),
                         badge: pendingCount,
                         onTap: () => onGoTab(1),
+                      ),
+                      _HomeQuickAction(
+                        icon: Icons.key_rounded,
+                        label: 'صرف كود نقدي',
+                        tint: const Color(0xFF7C3AED),
+                        onTap: () => showAgentCashCodeSheet(context),
                       ),
                       _HomeQuickAction(
                         icon: Icons.sync_alt_rounded,

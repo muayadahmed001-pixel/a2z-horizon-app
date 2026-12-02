@@ -683,12 +683,8 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
   String? _error;
   String? _successEntry;
 
-  final List<String> _greetingsPresets = [
-    'عيدية مباركة وكل عام وأنت بخير 🎉',
-    'هدية خاصة من القلب 💝',
-    'تقبل الله طاعتكم وعساكم من عواده 🌙',
-    'ألف مبروك وبالتوفيق دائماً 🎈',
-  ];
+  // v16.9: قوالب بطاقات الإهداء — الكرم بالبطاقات (نمط كاش ONE)
+  final List<GiftCardTemplate> _giftTemplates = GiftCardTemplate.all;
 
   @override
   void dispose() {
@@ -699,22 +695,32 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
   }
 
   Future<void> _lookupUser() async {
-    final phone = _phoneCtrl.text.trim();
-    if (phone.isEmpty) return;
+    final input = _phoneCtrl.text.trim();
+    if (input.isEmpty) return;
     setState(() {
       _searchingUser = true;
       _recipientUser = null;
       _error = null;
     });
     final app = context.read<AppState>();
-    final u = await app.repo.findByPhone(phone);
+    User? u;
+    if (input.toUpperCase().startsWith('A2Z-')) {
+      // v16.9: التحويل بالرقم البديل (نمط كاش ONE) — بلا كشف رقم المستلم
+      final alias = await app.wx.resolveAlias(input);
+      final aliasPhone = alias.phone;
+      if (aliasPhone != null) {
+        u = await app.repo.findByPhone(aliasPhone);
+      }
+    } else {
+      u = await app.repo.findByPhone(input);
+    }
     if (!mounted) return;
     setState(() {
       _searchingUser = false;
       if (u != null) {
         _recipientUser = u;
       } else {
-        _error = 'لم يتم العثور على مستخدم برقم الهاتف المدخل';
+        _error = 'لم يتم العثور على مستخدم برقم الهاتف أو الرقم البديل المدخل';
       }
     });
   }
@@ -997,17 +1003,25 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: _greetingsPresets.map((g) {
+                      children: _giftTemplates.map((t) {
                         return InkWell(
-                          onTap: () => setState(() => _greetingCtrl.text = g),
-                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => setState(() => _greetingCtrl.text = t.message),
+                          borderRadius: BorderRadius.circular(10),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: A2Z.softBgOf(context),
-                              borderRadius: BorderRadius.circular(8),
+                              color: Color(t.color).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Color(t.color).withValues(alpha: 0.35)),
                             ),
-                            child: Text(g, style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(t.icon, style: const TextStyle(fontSize: 12)),
+                                const SizedBox(width: 4),
+                                Text(t.title, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+                              ],
+                            ),
                           ),
                         );
                       }).toList(),

@@ -1,0 +1,10 @@
+{
+  "balance_query": 10000,
+  "transfer": 3000,
+  "topup_request": 20000,
+  "bill_payment": 3000,
+  "voucher_create": 30000,
+  "sms_offline": 60000,
+  "cash_code_create": 30000,
+  "sada_create": 20000
+}

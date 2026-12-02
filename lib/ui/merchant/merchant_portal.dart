@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
+import '../../core/emvco_qr.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/engine.dart' show hashPassword;
@@ -188,7 +189,13 @@ void showStoreQrModal(BuildContext context, Store store) {
                 border: Border.all(color: const Color(0xFF0D47A1).withValues(alpha: 0.2), width: 2),
               ),
               child: QrVisual(
-                text: 'A2Z-STORE-${store.id}',
+                // v16.9: حمولة EMVCo MPM (نمط جيب وكاش ONE) — تعمل مع أي POS
+                // مستقبلي وتحمل اسم المتجر ومدينته داخل الرمز نفسه
+                text: EmvcoQr.buildMpm(
+                  merchantName: store.name,
+                  merchantCity: 'اليمن',
+                  merchantAccount: 'STORE-${store.id}',
+                ),
                 size: 180,
               ),
             ),

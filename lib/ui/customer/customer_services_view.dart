@@ -7,6 +7,7 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/join_flow_sheet.dart';
@@ -28,6 +29,14 @@ import 'customer_split_bill_view.dart';
 import 'funding_hub.dart';
 import 'agent_request_sheets.dart';
 import 'redeem_requests_page.dart';
+// v16.9 — مكتمل تقرير المحافظ اليمنية
+import 'customer_sada_requests_page.dart';
+import 'customer_limits_hub_page.dart';
+import 'customer_devices_page.dart';
+import 'customer_tutorials_page.dart';
+import 'customer_privacy_account_page.dart';
+import 'customer_cash_code_page.dart';
+import 'customer_offline_sms_sheet.dart';
 // v16.7 — خدمات الهندسة العكسية للمحافظ اليمنية
 import 'customer_money_boxes_page.dart';
 import 'customer_expenses_page.dart';
@@ -170,6 +179,109 @@ class CustomerServicesView extends StatefulWidget {
 
 class _CustomerServicesViewState extends State<CustomerServicesView> {
   String _q = '';
+  // v16.9: ترتيب الخدمات بالسحب (نمط محفظتي) — ترتيب محفوظ محلياً
+  List<String> _order = [];
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() {
+        _order = p.getStringList('a2z_services_order') ?? [];
+      });
+    });
+  }
+
+  Future<void> _saveOrder(List<String> order) async {
+    setState(() => _order = order);
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('a2z_services_order', order);
+  }
+
+  /// إعادة ترتيب البلاطات حسب الترتيب المحفوظ (الغير مذكور يحفظ ترتيبه الأصلي)
+  List<Widget> _sortedTiles(List<Widget> tiles) {
+    if (_order.isEmpty) return tiles;
+    int rank(Widget w, int fallback) {
+      if (w is ServiceGridTile) {
+        final i = _order.indexOf(w.label);
+        if (i >= 0) return i;
+      }
+      return 100000 + fallback;
+    }
+    final indexed = tiles.asMap().entries.toList();
+    indexed.sort((a, b) => rank(a.value, a.key).compareTo(rank(b.value, b.key)));
+    return indexed.map((e) => e.value).toList();
+  }
+
+  /// ورقة ترتيب الخدمات بالسحب — ReorderableListView مع حفظ فوري
+  Future<void> _openReorderSheet(BuildContext context, List<String> labels) async {
+    if (labels.length < 2) return;
+    final items = List<String>.from(labels);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+        decoration: BoxDecoration(
+          color: Theme.of(ctx).colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.swap_vert_rounded, size: 20, color: Theme.of(ctx).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text('ترتيب الخدمات بالسحب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx))),
+                const Spacer(),
+                TextButton(
+                  onPressed: () {
+                    _saveOrder(items);
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('حُفظ ترتيب خدماتك — سيبقى ثابتاً بعد كل فتح', style: TextStyle(fontWeight: FontWeight.w700)),
+                      behavior: SnackBarBehavior.floating,
+                    ));
+                  },
+                  child: const Text('حفظ', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+            Text('اسحب أي خدمة وأفلتها في المكان الذي تريده — نمط محفظتي', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ReorderableListView.builder(
+                shrinkWrap: true,
+                itemCount: items.length,
+                onReorder: (oldIndex, newIndex) {
+                  setState(() {});
+                  if (newIndex > oldIndex) newIndex--;
+                  final moved = items.removeAt(oldIndex);
+                  items.insert(newIndex, moved);
+                },
+                itemBuilder: (ctx, i) => Container(
+                  key: ValueKey('svc_$i-${items[i]}'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                  child: Row(
+                    children: [
+                      Icon(Icons.drag_handle_rounded, size: 18, color: A2Z.ink3Of(ctx)),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(items[i], style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(ctx)))),
+                      Text('${i + 1}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   // تعريف الخدمة: تُفلتر بالبحث ثم تُرسم في شبكات حسب الأقسام
   bool _match(String label, String sub) {
@@ -276,6 +388,65 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           label: 'إدارة المصروفات',
           sub: 'سجّل واتبع موازنتك',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExpensesPage())),
+        ),
+      // ============================================================
+      // v16.9 — مكتمل تقرير المحافظ اليمنية (خدمات جديدة)
+      // ============================================================
+      if (_match('طلب سداد جمع أموال مطالبة جماعية فردية', ''))
+        ServiceGridTile(
+          icon: Icons.request_quote_rounded,
+          tint: const Color(0xFF0E7490),
+          label: 'طلب سداد',
+          sub: 'مطالبة فردية أو جماعية',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSadaRequestsPage())),
+        ),
+      if (_match('حدودي سقوف حدود limits استهلاك', ''))
+        ServiceGridTile(
+          icon: Icons.speed_rounded,
+          tint: const Color(0xFF15803D),
+          label: 'حدودي وسقوف حسابي',
+          sub: 'شاهد استهلاكك اليومي',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerLimitsHubPage())),
+        ),
+      if (_match('استرداد نقدي كود وكيل صراف cash code', ''))
+        ServiceGridTile(
+          icon: Icons.local_atm_rounded,
+          tint: const Color(0xFFB45309),
+          label: 'الاسترداد النقدي بالكود',
+          sub: 'كود آمن للوكيل — 6 ساعات',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCashCodePage())),
+        ),
+      if (_match('أجهزتي أجهزة موثوقة devices جهاز', ''))
+        ServiceGridTile(
+          icon: Icons.devices_rounded,
+          tint: const Color(0xFF334155),
+          label: 'أجهزتي الموثوقة',
+          sub: 'حد 3 أجهزة برمز تفعيل',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerDevicesPage())),
+        ),
+      if (_match('دروس فيديو تعليم tutorials شروحات', ''))
+        ServiceGridTile(
+          icon: Icons.ondemand_video_rounded,
+          tint: const Color(0xFF7C3AED),
+          label: 'الدروس بالفيديو',
+          sub: 'تعلّم كل خدمة بدقائق',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerTutorialsPage())),
+        ),
+      if (_match('خصوصية رقم بديل alias حذف حساب حسابي', ''))
+        ServiceGridTile(
+          icon: Icons.privacy_tip_rounded,
+          tint: const Color(0xFF1D4ED8),
+          label: 'الخصوصية والحساب',
+          sub: 'الرقم البديل + حذف الحساب',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerPrivacyAccountPage())),
+        ),
+      if (_match('بدون نت أوفلاين طوارئ رسالة sms offline', ''))
+        ServiceGridTile(
+          icon: Icons.portable_wifi_off_rounded,
+          tint: const Color(0xFF92400E),
+          label: 'الوضع بدون نت (SMS)',
+          sub: 'رسالة طوارئ موحدة — نمط كاش ONE',
+          onTap: () => showOfflineSmsSheet(context),
         ),
       if (_match('بطاقة افتراضية فيزا اونلاين virtual', ''))
         ServiceGridTile(
@@ -502,8 +673,15 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
         ),
     ];
 
+    final visibleLabels = <String>[];
+
     Widget grid(String title, List<Widget> tiles) {
       if (tiles.isEmpty) return const SizedBox.shrink();
+      // v16.9: تطبيق الترتيب المحفوظ + جمع التسميات لورقة الترتيب
+      final sorted = _sortedTiles(tiles);
+      for (final t in sorted) {
+        if (t is ServiceGridTile) visibleLabels.add(t.label);
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -515,7 +693,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
             childAspectRatio: 0.92,
-            children: tiles,
+            children: sorted,
           ),
         ],
       );
@@ -531,6 +709,14 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       appBar: AppBar(
         title: const Text('المزيد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
         elevation: 0,
+        actions: [
+          // v16.9: ترتيب الخدمات بالسحب — نمط محفظتي
+          IconButton(
+            tooltip: 'ترتيب الخدمات بالسحب',
+            icon: const Icon(Icons.swap_vert_rounded),
+            onPressed: () => _openReorderSheet(context, visibleLabels),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

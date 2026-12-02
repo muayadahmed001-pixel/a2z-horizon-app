@@ -27,6 +27,9 @@ class User {
   final bool provisional;
   /// v16.7: إخفاء الاسم عند التحويل (نمط جوالي وجيب) — يظهر للمستلم «مستخدم مجهول»
   final bool hideName;
+  /// v16.9: الرقم البديل (Alias) — نمط كاش ONE: تحويل بلا كشف رقم الهاتف
+  final String? alias;
+  final bool aliasEnabled;
 
   User({
     required this.id,
@@ -48,6 +51,8 @@ class User {
     this.displayName,
     this.provisional = false,
     this.hideName = false,
+    this.alias,
+    this.aliasEnabled = false,
   });
 
   /// الاسم الذي يُعرض للآخرين — اسم العرض إن اختاره المستخدم وإلا الاسم الكامل
@@ -73,6 +78,8 @@ class User {
         displayName: m['displayName']?.toString(),
         provisional: (m['provisional'] ?? 0) == 1 || m['provisional'] == true,
         hideName: (m['hideName'] ?? 0) == 1 || m['hideName'] == true,
+        alias: m['alias']?.toString(),
+        aliasEnabled: (m['aliasEnabled'] ?? 0) == 1 || m['aliasEnabled'] == true,
       );
 
   bool get isActive => status == 'ACTIVE';
@@ -2888,4 +2895,253 @@ class ExpenseCategories {
   static String labelOf(String key) => all[key]?.label ?? 'أخرى';
   static String iconOf(String key) => all[key]?.icon ?? '📌';
   static int colorOf(String key) => all[key]?.color ?? 0xFF475569;
+}
+
+// ============================================================
+// v16.9 — نماذج مكتمل تقرير المحافظ اليمنية
+// ============================================================
+
+/// طلب سداد — جمع أموال فردي أو جماعي (نمط جوالي ومحفظتي)
+class SadaRequest {
+  final int id;
+  final int creatorId;
+  final String title;
+  final int amount; // لكل عضو في الجماعي، أو المبلغ الكلي في الفردي
+  final String currency;
+  final String kind; // SINGLE / GROUP
+  final String status; // OPEN / PAID / CANCELLED / CLOSED
+  final String? note;
+  final String? dueDate;
+  final String createdAt;
+  final String? closedAt;
+
+  SadaRequest({
+    required this.id,
+    required this.creatorId,
+    required this.title,
+    required this.amount,
+    required this.currency,
+    required this.kind,
+    required this.status,
+    this.note,
+    this.dueDate,
+    required this.createdAt,
+    this.closedAt,
+  });
+
+  factory SadaRequest.fromMap(Map<String, Object?> m) => SadaRequest(
+        id: m['id'] as int,
+        creatorId: m['creatorId'] as int,
+        title: (m['title'] ?? '') as String,
+        amount: (m['amount'] as num).toInt(),
+        currency: (m['currency'] ?? 'YER') as String,
+        kind: (m['kind'] ?? 'SINGLE') as String,
+        status: (m['status'] ?? 'OPEN') as String,
+        note: m['note'] as String?,
+        dueDate: m['dueDate'] as String?,
+        createdAt: (m['createdAt'] ?? '') as String,
+        closedAt: m['closedAt'] as String?,
+      );
+}
+
+/// عضو في طلب سداد جماعي — حالته: PENDING / PAID / DECLINED
+class SadaMember {
+  final int id;
+  final int requestId;
+  final int userId;
+  final String phone;
+  final int amount;
+  final String status;
+  final String? paidAt;
+
+  SadaMember({
+    required this.id,
+    required this.requestId,
+    required this.userId,
+    required this.phone,
+    required this.amount,
+    required this.status,
+    this.paidAt,
+  });
+
+  factory SadaMember.fromMap(Map<String, Object?> m) => SadaMember(
+        id: m['id'] as int,
+        requestId: m['requestId'] as int,
+        userId: m['userId'] as int,
+        phone: (m['phone'] ?? '') as String,
+        amount: (m['amount'] as num).toInt(),
+        status: (m['status'] ?? 'PENDING') as String,
+        paidAt: m['paidAt'] as String?,
+      );
+}
+
+/// جهاز مسجل — حد 3 أجهزة مع رمز مؤقت وقفل بعد المحاولات الخاطئة (نمط ون كاش)
+class RegisteredDevice {
+  final int id;
+  final int userId;
+  final String fingerprint;
+  final String deviceName;
+  final String status; // ACTIVE / BLOCKED / REMOVED
+  final String? tempPin;
+  final String? tempPinExpiresAt;
+  final int wrongAttempts;
+  final String registeredAt;
+  final String? lastSeenAt;
+
+  RegisteredDevice({
+    required this.id,
+    required this.userId,
+    required this.fingerprint,
+    required this.deviceName,
+    required this.status,
+    this.tempPin,
+    this.tempPinExpiresAt,
+    required this.wrongAttempts,
+    required this.registeredAt,
+    this.lastSeenAt,
+  });
+
+  bool get pinValidNow {
+    final exp = DateTime.tryParse(tempPinExpiresAt ?? '');
+    return tempPin != null && exp != null && exp.isAfter(DateTime.now());
+  }
+
+  factory RegisteredDevice.fromMap(Map<String, Object?> m) => RegisteredDevice(
+        id: m['id'] as int,
+        userId: m['userId'] as int,
+        fingerprint: (m['fingerprint'] ?? '') as String,
+        deviceName: (m['deviceName'] ?? '') as String,
+        status: (m['status'] ?? 'ACTIVE') as String,
+        tempPin: m['tempPin'] as String?,
+        tempPinExpiresAt: m['tempPinExpiresAt'] as String?,
+        wrongAttempts: (m['wrongAttempts'] as num?)?.toInt() ?? 0,
+        registeredAt: (m['registeredAt'] ?? '') as String,
+        lastSeenAt: m['lastSeenAt'] as String?,
+      );
+}
+
+/// كود استرداد نقدي لدى الوكيل — نمط كاش ONE وجوالي
+class CashCode {
+  final int id;
+  final int userId;
+  final int pocketId;
+  final String code;
+  final int amount;
+  final String currency;
+  final String status; // OPEN / REDEEMED / CANCELLED / EXPIRED
+  final int? agentId;
+  final String expiresAt;
+  final String createdAt;
+  final String? redeemedAt;
+
+  CashCode({
+    required this.id,
+    required this.userId,
+    required this.pocketId,
+    required this.code,
+    required this.amount,
+    required this.currency,
+    required this.status,
+    this.agentId,
+    required this.expiresAt,
+    required this.createdAt,
+    this.redeemedAt,
+  });
+
+  bool get isOpen => status == 'OPEN';
+  bool get expiredNow => DateTime.tryParse(expiresAt)?.isBefore(DateTime.now()) ?? false;
+
+  factory CashCode.fromMap(Map<String, Object?> m) => CashCode(
+        id: m['id'] as int,
+        userId: m['userId'] as int,
+        pocketId: m['pocketId'] as int,
+        code: (m['code'] ?? '') as String,
+        amount: (m['amount'] as num).toInt(),
+        currency: (m['currency'] ?? 'YER') as String,
+        status: (m['status'] ?? 'OPEN') as String,
+        agentId: m['agentId'] as int?,
+        expiresAt: (m['expiresAt'] ?? '') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+        redeemedAt: m['redeemedAt'] as String?,
+      );
+}
+
+/// طلب حذف حساب بأسباب — بشرط صفر الرصيد (نمط كاش ONE)
+class DeletionRequest {
+  final int id;
+  final int userId;
+  final String reasons; // مفصولة بفواصل من كتالوج الأسباب
+  final String? otherReason;
+  final String status; // PENDING / APPROVED / REJECTED
+  final String createdAt;
+
+  DeletionRequest({
+    required this.id,
+    required this.userId,
+    required this.reasons,
+    this.otherReason,
+    required this.status,
+    required this.createdAt,
+  });
+
+  List<String> get reasonList => reasons.split(',').where((e) => e.trim().isNotEmpty).toList();
+
+  factory DeletionRequest.fromMap(Map<String, Object?> m) => DeletionRequest(
+        id: m['id'] as int,
+        userId: m['userId'] as int,
+        reasons: (m['reasons'] ?? '') as String,
+        otherReason: m['otherReason'] as String?,
+        status: (m['status'] ?? 'PENDING') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// كتالوج أسباب حذف الحساب — ذهب منتجي (نمط كاش ONE)
+class DeletionReasons {
+  DeletionReasons._();
+
+  static const List<(String, String)> all = [
+    ('NO_NEED', 'لم أعد أحتاج التطبيق'),
+    ('BAD_EXPERIENCE', 'تجربة استخدام سيئة'),
+    ('PRIVACY', 'مخاوف تتعلق بالخصوصية'),
+    ('FEES_HIGH', 'الرسوم مرتفعة'),
+    ('SERVICES_MISSING', 'الخدمات التي أحتاجها غير متوفرة'),
+    ('DUPLICATE_ACCOUNT', 'لدي حساب آخر'),
+    ('SWITCHED_APP', 'انتقلت لتطبيق آخر'),
+    ('OTHER', 'سبب آخر'),
+  ];
+
+  static String labelOf(String key) {
+    for (final r in all) {
+      if (r.$1 == key) return r.$2;
+    }
+    return 'سبب آخر';
+  }
+}
+
+/// قوالب بطاقات الإهداء — الكرم بالبطاقات (نمط كاش ONE: عيد/زواج/ميلاد)
+class GiftCardTemplate {
+  final String key;
+  final String title;
+  final String icon;
+  final String message;
+  final int color;
+
+  const GiftCardTemplate(this.key, this.title, this.icon, this.message, this.color);
+
+  static const List<GiftCardTemplate> all = [
+    GiftCardTemplate('EID', 'عيدية', '🌙', 'عيد مبارك — تقبل الله طاعتكم، هذه عيدية من القلب 🌙', 0xFF0E7490),
+    GiftCardTemplate('WEDDING', 'زواج', '💐', 'مبروك الزواج — رحمكما الله وبارك فيكما 💐', 0xFFB45309),
+    GiftCardTemplate('BIRTHDAY', 'عيد ميلاد', '🎂', 'كل عام وأنت بخير — عيد ميلاد سعيد 🎂', 0xFF7C3AED),
+    GiftCardTemplate('THANKS', 'شكر', '🤍', 'شكراً من القلب — عرفانك جميل 🤍', 0xFF15803D),
+    GiftCardTemplate('GRADUATION', 'تخرج', '🎓', 'مبروك التخرج — وظيفة موفقة إن شاء الله 🎓', 0xFF1D4ED8),
+    GiftCardTemplate('BABY', 'مولود جديد', '👶', 'مبروك المولود — بارك الله فيه ونمّاه على خير 👶', 0xFFBE185D),
+  ];
+
+  static GiftCardTemplate? byKey(String key) {
+    for (final t in all) {
+      if (t.key == key) return t;
+    }
+    return null;
+  }
 }

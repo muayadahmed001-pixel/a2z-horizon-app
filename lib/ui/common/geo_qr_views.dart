@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../core/emvco_qr.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme.dart';
 import 'widgets.dart';
@@ -841,6 +842,34 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
   bool _flashOn = false;
   final TextEditingController _manualCtrl = TextEditingController();
 
+  /// v16.9: فك حمولة EMVCo MPM (نمط جيب وكاش ONE) — كود التاجر داخل الرمز
+  /// يعيد كود المتجر المتوافق مع المسارات القائمة أو النص الخام إن لم يكن EMVCo
+  void _submitManual() {
+    final val = _manualCtrl.text.trim();
+    if (val.isEmpty) return;
+    String result = val;
+    final tags = EmvcoQr.parse(val);
+    if (tags != null) {
+      final info = EmvcoQr.merchantInfo(tags);
+      final acc = info.account ?? '';
+      if (acc.toUpperCase().contains('STORE-')) {
+        result = 'A2Z-$acc';
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+            'تاجر: ${info.name ?? '—'} ${info.city != null ? '• ${info.city}' : ''} ${info.amount != null ? '• المبلغ ${info.amount}' : ''}',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+          backgroundColor: const Color(0xFF15803D),
+          behavior: SnackBarBehavior.floating,
+        ));
+      }
+    }
+    widget.onScanned(result);
+    Navigator.pop(context);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -958,6 +987,7 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
                 TextField(
                   controller: _manualCtrl,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
+                  onSubmitted: (_) => _submitManual(),
                   decoration: InputDecoration(
                     hintText: 'أو أدخل الكود يدوياً هنا...',
                     hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
@@ -966,19 +996,13 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     suffixIcon: IconButton(
                       icon: const Icon(Icons.arrow_forward, color: Color(0xFF60A5FA)),
-                      onPressed: () {
-                        final val = _manualCtrl.text.trim();
-                        if (val.isNotEmpty) {
-                          widget.onScanned(val);
-                          Navigator.pop(context);
-                        }
-                      },
+                      onPressed: () => _submitManual(),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'يدعم قراءة باركود المتجر • كود الطاولة • رمز الاستلام • كود المحفظة',
+                  'يدعم قراءة باركود المتجر • كود الطاولة • رمز الاستلام • كود المحفظة • رمز EMVCo للتاجر',
                   style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                 ),
               ],

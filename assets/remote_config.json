@@ -1,0 +1,14 @@
+{
+  "season": {
+    "enabled": false,
+    "key": "",
+    "title": "",
+    "message": "",
+    "icon": "🎁"
+  },
+  "topupEnabled": true,
+  "maxDevices": 3,
+  "cashCodeValidityHours": 6,
+  "escrowExpiryDays": 5,
+  "supportWhatsApp": "+967777000000"
+}

@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/pay_pin.dart';
+import '../core/remote_config.dart';
 import '../state/app_state.dart';
 import 'admin/admin_portal.dart';
 import 'agent/agent_portal.dart';
@@ -93,7 +94,84 @@ class _ShellState extends State<Shell> {
         ],
       );
     }
+    // v16.9: لافتات الأمان والموسم أعلى أي بوابة (حارس الجهاز + التكوين المُدار)
+    final banners = _securitySeasonBanners(app);
+    if (banners != null) {
+      return Column(
+        children: [
+          banners,
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: portal,
+            ),
+          ),
+        ],
+      );
+    }
     return portal;
+  }
+}
+
+/// v16.9: لافتات أعلى البوابة — حارس الجهاز (روت/محاكي/VPN) + البانر الموسمي
+/// من التكوين المُدار من الخادم (نمط ون كاش: ramadan_config بلا تحديث متجر)
+Widget? _securitySeasonBanners(AppState app) {
+  final warnings = <Widget>[];
+  final guard = app.guardReport;
+  if (guard != null && guard.warnings.isNotEmpty) {
+    warnings.add(_ThinBanner(
+      color: const Color(0xFFB45309),
+      icon: Icons.security_rounded,
+      text: guard.warnings.first,
+    ));
+  }
+  if (RemoteConfig.seasonEnabled && RemoteConfig.seasonTitle.isNotEmpty) {
+    warnings.add(_ThinBanner(
+      color: const Color(0xFF0E7490),
+      icon: null,
+      emoji: RemoteConfig.seasonIcon,
+      text: '${RemoteConfig.seasonTitle} — ${RemoteConfig.seasonMessage}',
+    ));
+  }
+  if (warnings.isEmpty) return null;
+  return Column(mainAxisSize: MainAxisSize.min, children: warnings);
+}
+
+class _ThinBanner extends StatelessWidget {
+  final Color color;
+  final IconData? icon;
+  final String? emoji;
+  final String text;
+  const _ThinBanner({required this.color, required this.text, this.icon, this.emoji});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color.withValues(alpha: 0.14),
+      child: SafeArea(
+        bottom: false,
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Row(
+            children: [
+              if (icon != null) Icon(icon, size: 16, color: color),
+              if (emoji != null) Text(emoji!, style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: color),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -23,12 +23,22 @@ import '../data/models.dart';
 import '../data/repos.dart';
 import '../data/seed.dart';
 import '../data/engine_finance.dart';
+import '../data/engine_wallet_extra.dart';
+import '../core/device_guard.dart';
+import '../core/rate_limiter.dart';
+import '../core/remote_config.dart';
 
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final Engine eng;
   final OrderEngine orders;
   final Repo repo;
   late final FinanceEngine fin = FinanceEngine(eng);
+  late final WalletExtraEngine wx = WalletExtraEngine(eng);
+
+  // v16.9: حارس الجهاز + حالة الجهاز الحالي (نمط ون كاش: 3 أجهزة + رمز مؤقت)
+  DeviceGuardReport? guardReport;
+  bool deviceNeedsPin = false;
+  String? pendingDeviceName;
 
   /// v16.8 (REQ العميل): إشعار عام لإعادة بناء الواجهة بعد تغيير حالات
   /// العرض العامة (مثل تخصيص العملة) — يغلف notifyListeners بدل استدعائه
@@ -287,6 +297,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // v16.8 (REQ العميل): تخصيص العملة — تحميل الرمز/الاسم المخصص قبل أي عرض للمبالغ
     unawaited(CurrencyPrefs.load());
 
+    // v16.9: مكتمل تقرير المحافظ — محدد المعدل + التكوين المُدار + حارس الجهاز
+    // + مسح الاسترجاع الآلي REVERSE والأكواد المنتهية
+    unawaited(_walletExtraInit());
+
     demoAccounts = await Seed.run(Db.instance);
 
     // P0 مطابقة الأمانة: يجعل رصيد بنوك الأمانة مطابقاً تماماً للمستحقات لكل
@@ -375,6 +389,58 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     isNight = !isNight;
     SharedPreferences.getInstance().then((p) => p.setBool('a2z_night_mode', isNight));
     notifyListeners();
+  }
+
+  // ============================================================
+  // v16.9 — مكتمل تقرير المحافظ اليمنية
+  // ============================================================
+
+  /// تهيئة خدمات v16.9: محدد المعدل + التكوين المُدار من الخادم +
+  /// حارس الجهاز + مسح الاسترجاع الآلي REVERSE والأكواد المنتهية
+  Future<void> _walletExtraInit() async {
+    try {
+      await RateLimiter.load();
+      await RemoteConfig.loadBundled();
+      unawaited(RemoteConfig.refreshFromServer().then((ok) {
+        if (ok) notifyUiChanged();
+      }));
+      guardReport = await DeviceGuard.scan();
+      notifyUiChanged();
+      await wx.reverseExpiredEscrowLinks();
+      await wx.sweepExpiredCashCodes();
+    } catch (_) {}
+  }
+
+  /// تسجيل الجهاز الحالي بعد الدخول — يصدر رمزاً مؤقتاً للجهاز الجديد
+  /// (نمط ون كاش: حد 3 أجهزة، الرمز يصل كإشعار نظام محاكياً SMS)
+  Future<void> ensureDeviceRegistered() async {
+    if (me == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      var fp = prefs.getString('a2z_device_fp');
+      if (fp == null || fp.isEmpty) {
+        fp = 'FP-${DateTime.now().microsecondsSinceEpoch.toRadixString(36).toUpperCase()}';
+        await prefs.setString('a2z_device_fp', fp);
+      }
+      final name = DeviceGuard.deviceLabel();
+      pendingDeviceName = name;
+      final res = await wx.deviceRegister(userId: me!.id, fingerprint: fp, deviceName: name);
+      deviceNeedsPin = !res.ok || ((res.data['state'] ?? '') == 'NEEDS_PIN');
+      notifyUiChanged();
+    } catch (_) {}
+  }
+
+  /// تأكيد رمز تفعيل الجهاز من صفحة الأجهزة
+  Future<OpResult> confirmDevicePin(String pin) async {
+    if (me == null) return OpResult(false, 'لا جلسة نشطة');
+    final prefs = await SharedPreferences.getInstance();
+    final fp = prefs.getString('a2z_device_fp') ?? '';
+    final res = await wx.deviceConfirmPin(userId: me!.id, fingerprint: fp, pin: pin);
+    if (res.ok) {
+      deviceNeedsPin = false;
+      notifyUiChanged();
+    }
+    return res;
   }
 
   /// تسجيل الدخول عبر Next.js API مع حفظ JWT
@@ -1347,6 +1413,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// تحديث الحالة العامة
   Future<void> refresh() async {
     if (me == null) return;
+    // v16.9: تسجيل الجهاز الحالي (نمط ون كاش) — غير معيق
+    unawaited(ensureDeviceRegistered());
     try {
       // بلا توكن لا معنى لسؤال الخادم عن الجلسة (يردّ 401) — جلسة محلية صرفة
       final prefs = await SharedPreferences.getInstance();

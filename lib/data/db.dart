@@ -269,6 +269,86 @@ class Db {
         createdAt TEXT NOT NULL,
         UNIQUE(referrerId, referredUserId)
       )''');
+
+    // ============================================================
+    // v16.9 — مكتمل تقرير المحافظ اليمنية (ترحيل آمن إضافي)
+    // طلب سداد + الرقم البديل + الاسترجاع الآلي REVERSE +
+    // كود الاسترداد النقدي + الأجهزة المسجلة + حذف الحساب بأسباب
+    // ============================================================
+    try { await db.execute("ALTER TABLE users ADD COLUMN alias TEXT"); } catch (_) {}
+    try { await db.execute("ALTER TABLE users ADD COLUMN aliasEnabled INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS sada_requests (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          creatorId INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          amount INTEGER NOT NULL,
+          currency TEXT NOT NULL DEFAULT 'YER',
+          kind TEXT NOT NULL DEFAULT 'SINGLE',
+          status TEXT NOT NULL DEFAULT 'OPEN',
+          note TEXT,
+          dueDate TEXT,
+          createdAt TEXT NOT NULL,
+          closedAt TEXT
+        )''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS sada_members (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          requestId INTEGER NOT NULL,
+          userId INTEGER NOT NULL,
+          phone TEXT NOT NULL,
+          amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          paidAt TEXT,
+          UNIQUE(requestId, userId)
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS registered_devices (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          fingerprint TEXT NOT NULL,
+          deviceName TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'ACTIVE',
+          tempPin TEXT,
+          tempPinExpiresAt TEXT,
+          wrongAttempts INTEGER NOT NULL DEFAULT 0,
+          registeredAt TEXT NOT NULL,
+          lastSeenAt TEXT,
+          UNIQUE(userId, fingerprint)
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS cash_codes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          pocketId INTEGER NOT NULL,
+          code TEXT NOT NULL,
+          amount INTEGER NOT NULL,
+          currency TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'OPEN',
+          agentId INTEGER,
+          expiresAt TEXT NOT NULL,
+          createdAt TEXT NOT NULL,
+          redeemedAt TEXT
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS deletion_requests (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          reasons TEXT NOT NULL DEFAULT '',
+          otherReason TEXT,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    try { await db.execute("ALTER TABLE escrow_links ADD COLUMN expireAt TEXT"); } catch (_) {}
+    try { await db.execute("ALTER TABLE escrow_links ADD COLUMN reversedAt TEXT"); } catch (_) {}
   }
 
   static Future<void> createSchema(Database db) async {
@@ -289,6 +369,8 @@ class Db {
         familyHeadId INTEGER,
         displayName TEXT,
         provisional INTEGER NOT NULL DEFAULT 0,
+        alias TEXT,
+        aliasEnabled INTEGER NOT NULL DEFAULT 0,
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
@@ -702,7 +784,9 @@ class Db {
         desc TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL DEFAULT 'ACTIVE',
         createdAt TEXT NOT NULL,
-        completedAt TEXT
+        completedAt TEXT,
+        expireAt TEXT,
+        reversedAt TEXT
       )''');
 
     await db.execute('''

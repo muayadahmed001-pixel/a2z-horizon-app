@@ -1907,6 +1907,7 @@ class OrderEngine {
     required String currency,
     required String title,
     String desc = '',
+    int expiresInDays = 5,
     DateTime? at,
   }) async {
     if (amountMinor <= 0) return OpResult(false, 'المبلغ غير صالح');
@@ -1919,7 +1920,10 @@ class OrderEngine {
         await Ledger.movePocket(txn, pocket.id, -amountMinor);
 
         final code = 'ESC-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
-        final now = (at ?? DateTime.now()).toIso8601String();
+        final nowAt = (at ?? DateTime.now());
+        final now = nowAt.toIso8601String();
+        // الاسترجاع الآلي REVERSE (نمط جيب/محفظتي/ون كاش): صلاحية افتراضية 5 أيام
+        final expireAt = nowAt.add(Duration(days: expiresInDays.clamp(1, 30))).toIso8601String();
 
         final id = await txn.insert('escrow_links', {
           'code': code,
@@ -1931,6 +1935,7 @@ class OrderEngine {
           'desc': desc.trim(),
           'status': 'ACTIVE',
           'createdAt': now,
+          'expireAt': expireAt,
         });
 
         await Ledger.entry(txn,
