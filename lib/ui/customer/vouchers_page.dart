@@ -282,7 +282,7 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${Money.fmt(v.amount, withSymbol: true, cur: v.currency)}',
+                              Money.fmt(v.amount, withSymbol: true, cur: v.currency),
                               style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
                             ),
                             Text(

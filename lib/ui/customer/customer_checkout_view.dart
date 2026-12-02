@@ -14,7 +14,6 @@ import '../common/geo_qr_views.dart';
 import '../common/widgets.dart';
 import 'customer_order_tracking_view.dart';
 import 'payment_methods_page.dart';
-import 'gift_basket_page.dart';
 
 class CustomerCheckoutView extends StatefulWidget {
   final Store? store;

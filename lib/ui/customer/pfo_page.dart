@@ -242,7 +242,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                       }
                       final ok = await confirmMoney(ctx,
                           title: 'تأكيد الدفع عن الآخرين',
-                          amountLine: '${Money.fmt(r.amount, withSymbol: true, cur: r.currency)}',
+                          amountLine: Money.fmt(r.amount, withSymbol: true, cur: r.currency),
                           sub: 'يُحوّل المبلغ من جيبك إلى جيب الطالب فوراً');
                       if (!ok || !ctx.mounted) return;
                       final res = await app.fin.pfoPay(ownerUserId: app.me!.id, requestId: r.id, pocketId: selected!.id);
