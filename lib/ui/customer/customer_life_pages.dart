@@ -2,8 +2,10 @@
 // A2Z HORIZON — صفحات العميل الحياتية: العائلة • الفواتير
 // ============================================================
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/pay_pin.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -1243,12 +1245,16 @@ class _BillsPageState extends State<BillsPage> {
     );
   }
 
-  void _openPayBill(BuildContext context, BillProvider provider, {String? prefillAcc}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => PayBillScreen(provider: provider, prefillAcc: prefillAcc),
+  void _openPayBill(BuildContext context, BillProvider provider, {String? prefillAcc}) async {
+    // v16.6 (REQ العميل): شاشة الدفع الكاملة بنمط جيب — صفحة كاملة بـ Scaffold
+    // + SafeArea في المسارين (كانت ورقة سفلية هنا ثم استُدعيت كصفحة من مركز
+    // «الشحن والسداد» فكانت تُرسم تحت شريط الحالة بلا حماية — الآن موحّدة).
+    // وكما في مركز الشحن والسداد: رمز الدفع يُطلب قبل بدء السداد.
+    final ok = await PayPin.ensureUnlocked(context, reason: 'أدخل رمز الدفع لبدء السداد');
+    if (!ok || !context.mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => PayBillScreen(provider: provider, prefillAcc: prefillAcc)),
     );
   }
 
@@ -1277,6 +1283,17 @@ class _BillsPageState extends State<BillsPage> {
 }
 
 // ---------- شاشة دفع فاتورة متكاملة (تفاصيل ← تأكيد ← إيصال ← حفظ بالمفضلة) ----------
+// ==================== شاشة الدفع الكاملة — بنمط تطبيق جيب (Jaib) ====================
+// REQ العميل: «شحن الرصيد أريد التصميم نفس تطبيق جيب» — v16.6:
+//   • صفحة كاملة Scaffold + AppBar + SafeArea (كانت ورقة سفلية تُستدعى أحياناً
+//     كصفحة فتُرسم تحت شريط الحالة بلا حماية — الآن موحّدة كصفحة في المسارين)
+//   • بطاقة المزوّد أعلى الشاشة بشعارها وتدرّج فئتها + شارات الفئة والعملة
+//   • الأرقام المحفوظة (المفضلة) شرائح أفقية سريعة — لمسة واحدة تملأ الرقم
+//   • اختيار الجيب كبطاقات أفقية مع العلم والرصيد الظاهر
+//   • الباقات السريعة شبكة بطاقات قابلة للاختيار بعلامة صح + مبلغ مخصص
+//   • زر التأكيد ثابت أسفل الشاشة (فوق الكيبورد وشريط الإيماءات) كتطبيق جيب
+//   • ثلاث مراحل: إدخال ← معاينة وتأكيد ← إيصال برقم القيد
+//   • كل الألوان من الثيم (فاتح/ليلي) — لا ألوان صلبة تنكسر في الوضع الليلي
 class PayBillScreen extends StatefulWidget {
   final BillProvider provider;
   final String? prefillAcc;
@@ -1298,6 +1315,16 @@ class _PayBillScreenState extends State<PayBillScreen> {
   bool _busy = false;
   String? _receiptEntry;
   bool _favSaved = false;
+  int? _quickSel; // الباقة السريعة المختارة (ر.ي)
+  Future<List<BillFavorite>>? _favsFuture;
+
+  /// بادئات أرقام مشغّلي الاتصالات — تلميح تحقق ناعم كما في تطبيق جيب (startWith)
+  static const Map<String, List<String>> _prefixHints = {
+    'واي للاتصالات (Y)': ['77', '78'],
+    'يمن موبايل': ['73'],
+    'سبأفون': ['73', '71'],
+    'يو للاتصالات (YOU)': ['70', '71'],
+  };
 
   @override
   void initState() {
@@ -1305,6 +1332,11 @@ class _PayBillScreenState extends State<PayBillScreen> {
     if (widget.prefillAcc != null) {
       _accountCtrl.text = widget.prefillAcc!;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final app = context.read<AppState>();
+      setState(() => _favsFuture = app.repo.billFavorites(app.me!.id));
+    });
   }
 
   @override
@@ -1315,388 +1347,611 @@ class _PayBillScreenState extends State<PayBillScreen> {
     super.dispose();
   }
 
+  // ---------- حزم سريعة لكل فئة (بنمط جيب: مبلغ + اسم الباقة) ----------
+  List<({int amount, String name})> _quickBundles() {
+    switch (widget.provider.category) {
+      case 'اتصالات':
+        return [(amount: 1000, name: 'رصيد أساسي'), (amount: 2500, name: 'مزايا فورجي'), (amount: 4500, name: 'سوبر نت'), (amount: 9000, name: 'شهرية بلا حدود')];
+      case 'إنترنت':
+        return [(amount: 1000, name: 'كارت واي فاي'), (amount: 3000, name: 'ADSL'), (amount: 6500, name: 'باقة برونزية'), (amount: 13000, name: 'باقة فضية')];
+      case 'ألعاب وتطبيقات':
+        return [(amount: 800, name: '60 شدة ببجي'), (amount: 1500, name: '100 جوهرة'), (amount: 4000, name: '325 شدة ببجي'), (amount: 7800, name: '660 شدة'), (amount: 10000, name: 'بطاقة جوجل/آبل')];
+      default:
+        return [(amount: 1000, name: 'قيمة سريعة'), (amount: 2000, name: 'قيمة سريعة'), (amount: 5000, name: 'قيمة سريعة'), (amount: 10000, name: 'قيمة سريعة')];
+    }
+  }
+
+  int get _amountMinor => Money.parse(_amountCtrl.text);
+
+  bool get _entryValid => _accountCtrl.text.trim().length >= 3 && _amountMinor > 0;
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final me = app.me!;
+    final cur = widget.provider.currency;
+    final prefixHint = _prefixHints[widget.provider.name];
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          color: A2Z.surfaceOf(context),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الشحن والسداد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        elevation: 0,
+      ),
+      body: SafeArea(
+        // الحماية العلوية من AppBar — والسفلية تُستهلك من الحماية العامة
+        // في main.dart (SafeArea هنا عديمة التكرار واحتياطية للأمان)
+        top: false,
         child: FutureBuilder<List<Pocket>>(
           future: app.repo.pockets(me.id),
           builder: (context, snap) {
             if (snap.hasError) {
-              return SizedBox(height: 240, child: ErrorRetryCard(label: 'تعذر تحميل الجيوب', onRetry: () => app.bump()));
+              return ErrorRetryCard(label: 'تعذر تحميل الجيوب', onRetry: () => app.bump());
             }
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-              return const SizedBox(height: 220, child: LoadingView());
+              return const LoadingView(label: 'جارٍ تحميل جيوبك…');
             }
             final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
             if (_selectedPocketId == null && pockets.isNotEmpty) {
-              // افتراض جيب بنفس العملة إن وجد
-              final sameCur = pockets.firstWhere((p) => p.currency == widget.provider.currency, orElse: () => pockets.first);
+              final sameCur = pockets.firstWhere((p) => p.currency == cur, orElse: () => pockets.first);
               _selectedPocketId = sameCur.id;
             }
             final selPocket = pockets.firstWhere((p) => p.id == _selectedPocketId,
                 orElse: () => pockets.firstOrNull ?? Pocket(id: 1, userId: me.id, number: 1, currency: 'YER', balance: 0));
 
             return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // رأس المزود مع التدرج الأزرق الملكي اللامع
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF42A5F5), Color(0xFF1976D2), Color(0xFF0D47A1)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(color: const Color(0xFF0D47A1).withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 4)),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(colors: _svcGrad(widget.provider.category)),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(_svcIcon(widget.provider.category), style: const TextStyle(fontSize: 22)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(widget.provider.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.white)),
-                            Text('${widget.provider.category} • عملة السداد ${widget.provider.currency}', style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'إغلاق',
-                        icon: const Icon(Icons.close, color: Colors.white),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                    child: _receiptEntry != null
+                        ? _buildReceipt(app)
+                        : _previewMode
+                            ? _buildPreview(selPocket)
+                            : _buildEntry(pockets, selPocket, prefixHint),
                   ),
                 ),
-                const SizedBox(height: 14),
-
-                if (_receiptEntry != null) ...[
-                  // 3) الإيصال وحفظ المفضلة
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
-                    ),
-                    child: Column(
-                      children: [
-                        const Text('✅', style: TextStyle(fontSize: 36)),
-                        const SizedBox(height: 6),
-                        const Text('سُددت الفاتورة بنجاح!', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF065F46))),
-                        const SizedBox(height: 4),
-                        Text('رقم القيد: $_receiptEntry', style: const TextStyle(fontSize: 12, fontFamily: 'A2Z', color: Color(0xFF047857), fontWeight: FontWeight.bold)),
-                        const Divider(height: 18),
-                        _payRow('المزود', widget.provider.name),
-                        _payRow('رقم الحساب', _accountCtrl.text),
-                        _payRow('المبلغ', Money.fmt(Money.parse(_amountCtrl.text), withSymbol: true, cur: widget.provider.currency)),
-                      ],
+                // ===== زر التأكيد الثابت أسفل الشاشة — بنمط جيب =====
+                // فوق الكيبورد (الـ Column ينكمش مع resizeToAvoidBottomInset)
+                // وفوق شريط الإيماءات (الحماية العامة + SafeArea احتياطية)
+                Container(
+                  decoration: BoxDecoration(
+                    color: A2Z.surfaceOf(context),
+                    border: Border(top: BorderSide(color: A2Z.lineOf(context).withValues(alpha: 0.6))),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                      child: _buildFooterCta(app, selPocket),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // حفظ بالمفضلة
-                  if (!_favSaved) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text('⭐ حفظ رقم الحساب في المفضلة؟', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF92400E))),
-                          const SizedBox(height: 6),
-                          TextField(
-                            controller: _favLabelCtrl,
-                            decoration: const InputDecoration(hintText: 'اسم للتمييز: بيتنا / المحل / العداد الرئيسي'),
-                          ),
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            onPressed: _busy
-                                ? null
-                                : () async {
-                                    setState(() => _busy = true);
-                                    try {
-                                      await app.repo.addBillFavorite(me.id, widget.provider.id, _accountCtrl.text, _favLabelCtrl.text);
-                                      if (!context.mounted) return;
-                                      setState(() {
-                                        _favSaved = true;
-                                        _busy = false;
-                                      });
-                                      toast(context, 'حُفظ في المفضلة بنجاح ⭐');
-                                      app.bump();
-                                    } catch (e) {
-                                      if (!context.mounted) return;
-                                      setState(() => _busy = false);
-                                      toast(context, _friendlyError(e), error: true);
-                                    }
-                                  },
-                            icon: const Icon(Icons.star, size: 16),
-                            label: const Text('حفظ في المفضلة'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-
-                  FilledButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      app.bump();
-                    },
-                    child: const Text('تم — عودة للفواتير'),
-                  ),
-                ] else if (_previewMode) ...[
-                  // 2) شاشة التأكيد والمعاينة
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFCD34D)),
-                    ),
-                    child: Row(
-                      children: const [
-                        Text('⚠️', style: TextStyle(fontSize: 18)),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text('يرجى التحقق من البيانات كون العملية لا يمكن إلغاؤها. سيُخصم المبلغ من جيبك فوراً ويُحوَّل إلى مزود الخدمة.',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.w700)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: A2Z.softBgOf(context),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: A2Z.lineOf(context)),
-                    ),
-                    child: Column(
-                      children: [
-                        _payRow('المزود', '${_svcIcon(widget.provider.category)} ${widget.provider.name}'),
-                        _payRow('رقم الحساب / العداد', _accountCtrl.text),
-                        _payRow('من جيب', '${_flag(selPocket.currency)} جيب ${selPocket.number} — ${selPocket.currency}'),
-                        if (selPocket.currency != widget.provider.currency && _debitAmountPreview != null) ...[
-                          Container(
-                            margin: const EdgeInsets.symmetric(vertical: 4),
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(color: const Color(0xFFE3F2FD), borderRadius: BorderRadius.circular(8)),
-                            child: Row(
-                              children: [
-                                const Text('💱', style: TextStyle(fontSize: 14)),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text('سيدفع من جيب ${selPocket.currency} بتحويل تلقائي — سيُخصم ${Money.fmt(_debitAmountPreview!, withSymbol: true, cur: selPocket.currency ?? 'YER')}',
-                                      style: const TextStyle(fontSize: 10, color: Color(0xFF0D47A1), fontWeight: FontWeight.bold)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        _payRow('مبلغ الفاتورة', Money.fmt(Money.parse(_amountCtrl.text), withSymbol: true, cur: widget.provider.currency)),
-                        _payRow(
-                          'الرصيد بعد السداد',
-                          Money.fmt(selPocket.balance - (_debitAmountPreview ?? Money.parse(_amountCtrl.text)), withSymbol: true, cur: selPocket.currency ?? 'YER'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  if (_previewLines != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: A2Z.softBgOf(context),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: A2Z.lineOf(context)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('📋 ملخص العملية والقيد المزدوج:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.ink3Of(context))),
-                          const SizedBox(height: 4),
-                          ..._previewLines!.map((l) {
-                            final isDebit = l['side'] == 'DEBIT';
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Row(
-                                children: [
-                                  Text(isDebit ? '⬆️ مدين' : '⬇️ دائن',
-                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10, color: isDebit ? const Color(0xFFC62828) : const Color(0xFF2E7D32))),
-                                  const SizedBox(width: 6),
-                                  Expanded(child: Text(l['account'].toString(), style: const TextStyle(fontSize: 10.5))),
-                                  Text(l['amount'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10.5, fontFamily: 'A2Z')),
-                                ],
-                              ),
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => setState(() => _previewMode = false),
-                          child: const Text('رجوع وتعديل'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: _busy ? null : () => _executePay(app, me.id, dryRun: false),
-                          child: _busy
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Text('تأكيد السداد'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ] else ...[
-                  // 1) إدخال البيانات
-                  TextField(
-                    controller: _accountCtrl,
-                    keyboardType: TextInputType.text,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم الحساب / العداد / رقم الهاتف',
-                      hintText: '12345678',
-                      prefixIcon: Icon(Icons.numbers),
-                      helperText: 'تجده على الفاتورة الورقية أو تطبيق المزود',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  DropdownButtonFormField<int>(
-                    initialValue: _selectedPocketId,
-                    decoration: const InputDecoration(
-                      labelText: 'من جيبك',
-                      helperText: 'يمكنك الدفع من أي جيب — إذا اختلف يُحوَّل تلقائياً بسعر الصرف',
-                    ),
-                    items: pockets.map((p) {
-                      return DropdownMenuItem<int>(
-                        value: p.id,
-                        child: Text('${_flag(p.currency)} جيب ${p.number} — ${p.currency} (رصيد: ${Money.fmt(p.balance)})', style: const TextStyle(fontSize: 13)),
-                      );
-                    }).toList(),
-                    onChanged: (val) => setState(() => _selectedPocketId = val),
-                  ),
-                  const SizedBox(height: 12),
-
-                  TextField(
-                    controller: _amountCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: 'المبلغ (${widget.provider.currency})',
-                      prefixIcon: const Icon(Icons.attach_money),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (widget.provider.category == 'اتصالات') ...[
-                    Text('باقات الاتصالات والإنترنت السريعة:',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.ink3Of(context))),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _buildQuickPkg('1,000 ر.ي (رصيد)', 1000),
-                        _buildQuickPkg('2,500 ر.ي (مزايا فورجي)', 2500),
-                        _buildQuickPkg('4,500 ر.ي (سوبر نت)', 4500),
-                        _buildQuickPkg('9,000 ر.ي (شهرية بلا حدود)', 9000),
-                      ],
-                    ),
-                  ] else if (widget.provider.category == 'إنترنت') ...[
-                    Text('باقات واشتراكات الإنترنت وكروت الواي فاي:',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.ink3Of(context))),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _buildQuickPkg('1,000 ر.ي (كارت واي فاي)', 1000),
-                        _buildQuickPkg('3,000 ر.ي (ADSL)', 3000),
-                        _buildQuickPkg('6,500 ر.ي (باقة برونزية)', 6500),
-                        _buildQuickPkg('13,000 ر.ي (باقة فضية)', 13000),
-                      ],
-                    ),
-                  ] else if (widget.provider.category == 'ألعاب وتطبيقات') ...[
-                    Text('شحن الشدات والجواهر والبطاقات الرقمية:',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.ink3Of(context))),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _buildQuickPkg('800 ر.ي (60 شدة ببجي)', 800),
-                        _buildQuickPkg('1,500 ر.ي (100 جوهرة)', 1500),
-                        _buildQuickPkg('4,000 ر.ي (325 شدة ببجي)', 4000),
-                        _buildQuickPkg('7,800 ر.ي (660 شدة)', 7800),
-                        _buildQuickPkg('10,000 ر.ي (بطاقة جوجل/آبل)', 10000),
-                      ],
-                    ),
-                  ] else ...[
-                    Wrap(
-                      spacing: 8,
-                      children: [1000, 2000, 5000, 10000].map((quick) {
-                        return ActionChip(
-                          label: Text(Money.fmtInt(quick), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.bold)),
-                          onPressed: () => _amountCtrl.text = '$quick',
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-
-                  FilledButton(
-                    onPressed: _busy ? null : () => _executePay(app, me.id, dryRun: true),
-                    child: _busy
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Text('متابعة للمعاينة ←'),
-                  ),
-                ],
+                ),
               ],
             );
           },
         ),
       ),
+    );
+  }
+
+  // ==================== المرحلة 1: إدخال البيانات ====================
+  Widget _buildEntry(List<Pocket> pockets, Pocket selPocket, List<String>? prefixHint) {
+    final cur = widget.provider.currency;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ===== بطاقة المزوّد (بنمط جيب: شعار + اسم + شارات) =====
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: _svcGrad(widget.provider.category)),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [BoxShadow(color: _svcGrad(widget.provider.category).last.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 5))],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(14)),
+                alignment: Alignment.center,
+                child: Text(_svcIcon(widget.provider.category), style: const TextStyle(fontSize: 26)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.provider.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        _whiteChip('${widget.provider.category}'),
+                        _whiteChip('عملة السداد $cur'),
+                        if (widget.provider.myUsage > 0) _whiteChip('شحنته ${widget.provider.myUsage}×'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // ===== الأرقام المحفوظة (المفضلة) — شرائح سريعة كما في جيب =====
+        if (_favsFuture != null)
+          FutureBuilder<List<BillFavorite>>(
+            future: _favsFuture,
+            builder: (ctx, favSnap) {
+              final favs = (favSnap.data ?? const <BillFavorite>[]).where((f) => f.providerId == widget.provider.id).toList();
+              if (favs.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.star_rounded, size: 14, color: A2Z.warnOf(context)),
+                      const SizedBox(width: 5),
+                      Text('الأرقام المحفوظة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: favs.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) {
+                        final f = favs[i];
+                        return ActionChip(
+                          avatar: Icon(Icons.star_rounded, size: 14, color: A2Z.warnOf(context)),
+                          label: Text(
+                            '${f.label ?? f.accountNumber} • ${f.accountNumber}',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                          ),
+                          onPressed: () => setState(() => _accountCtrl.text = f.accountNumber),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              );
+            },
+          ),
+
+        // ===== رقم الحساب / الهاتف / العداد =====
+        TextField(
+          controller: _accountCtrl,
+          keyboardType: widget.provider.category == 'اتصالات' ? TextInputType.phone : TextInputType.text,
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 0.5),
+          decoration: InputDecoration(
+            labelText: 'رقم الحساب / العداد / رقم الهاتف',
+            hintText: '12345678',
+            prefixIcon: Icon(widget.provider.category == 'اتصالات' ? Icons.phone_android_rounded : Icons.numbers_rounded),
+            helperText: widget.provider.category == 'اتصالات'
+                ? 'أرقام ${widget.provider.name} تبدأ بـ ${prefixHint?.join(' أو ') ?? '—'}'
+                : 'تجده على الفاتورة الورقية أو تطبيق المزود',
+            helperMaxLines: 2,
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 12),
+
+        // ===== اختيار الجيب — بطاقات أفقية بالرصيد الظاهر (بنمط جيب) =====
+        if (pockets.isNotEmpty) ...[
+          Row(
+            children: [
+              Icon(Icons.account_balance_wallet_rounded, size: 15, color: A2Z.ink3Of(context)),
+              const SizedBox(width: 5),
+              Text('ادفع من جيبك', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 56,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: pockets.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final p = pockets[i];
+                final active = p.id == _selectedPocketId;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedPocketId = p.id),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: active ? A2Z.primaryOf(context).withValues(alpha: 0.10) : A2Z.surfaceOf(context),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: active ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: active ? 1.6 : 1),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${_flag(p.currency)} جيب ${p.number} • ${p.currency}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: active ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
+                        const SizedBox(height: 2),
+                        Text('الرصيد ${Money.fmt(p.balance)}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (selPocket.currency != cur)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                '💱 جيبك ${selPocket.currency} يختلف عن عملة السداد $cur — سيتحوّل المبلغ تلقائياً بسعر الصرف',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.warnOf(context)),
+              ),
+            ),
+          const SizedBox(height: 14),
+        ],
+
+        // ===== الباقات السريعة — شبكة بطاقات بعلامة صح (بنمط جيب) =====
+        Text('الباقات والقيم السريعة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+        const SizedBox(height: 8),
+        ..._quickBundles().map((b) {
+          final active = _quickSel == b.amount && _amountCtrl.text == '${b.amount}';
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GestureDetector(
+              onTap: () => setState(() {
+                _quickSel = b.amount;
+                _amountCtrl.text = '${b.amount}';
+              }),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: active ? A2Z.primaryOf(context).withValues(alpha: 0.10) : A2Z.surfaceOf(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: active ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: active ? 1.6 : 1),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(Money.fmtInt(b.amount), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, fontFamily: 'A2Z')),
+                          const SizedBox(height: 2),
+                          Text(b.name, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
+                        ],
+                      ),
+                    ),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: active ? A2Z.primaryOf(context) : Colors.transparent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: active ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: 1.6),
+                      ),
+                      child: active ? const Icon(Icons.check_rounded, size: 15, color: Colors.white) : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 4),
+
+        // ===== المبلغ المخصص =====
+        TextField(
+          controller: _amountCtrl,
+          textDirection: TextDirection.ltr,
+          keyboardType: cur == 'YER' ? TextInputType.number : const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(cur == 'YER' ? RegExp(r'\d') : RegExp(r'[\d.,]'))],
+          onChanged: (_) => setState(() {}),
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, fontFamily: 'A2Z'),
+          decoration: InputDecoration(
+            labelText: 'أو أدخل مبلغاً مخصصاً ($cur)',
+            prefixIcon: const Icon(Icons.payments_rounded),
+            helperText: 'سيُخصم فوراً من الجيب المختار عند التأكيد',
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+          decoration: BoxDecoration(
+            color: A2Z.primaryOf(context).withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.25)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.verified_user_rounded, size: 16, color: A2Z.primaryOf(context)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'كل عملية تُقيَّد في دفتر الأستاذ ويصلك إيصال برقم القيد — ولا يمكن إلغاؤها بعد التأكيد.',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context), height: 1.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ==================== المرحلة 2: المعاينة والتأكيد ====================
+  Widget _buildPreview(Pocket selPocket) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: A2Z.warnSoftOf(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 18, color: A2Z.warnOf(context)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'يرجى التحقق من البيانات كون العملية لا يمكن إلغاؤها. سيُخصم المبلغ من جيبك فوراً ويُحوَّل إلى مزود الخدمة.',
+                  style: TextStyle(fontSize: 11, color: A2Z.warnOf(context), fontWeight: FontWeight.w800, height: 1.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: A2Z.softBgOf(context),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: A2Z.lineOf(context)),
+          ),
+          child: Column(
+            children: [
+              _payRow('المزود', '${_svcIcon(widget.provider.category)} ${widget.provider.name}'),
+              _payRow('رقم الحساب / العداد', _accountCtrl.text),
+              _payRow('من جيب', '${_flag(selPocket.currency)} جيب ${selPocket.number} — ${selPocket.currency}'),
+              if (selPocket.currency != widget.provider.currency && _debitAmountPreview != null)
+                Container(
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: A2Z.primaryOf(context).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                  child: Row(
+                    children: [
+                      const Text('💱', style: TextStyle(fontSize: 14)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'سيدفع من جيب ${selPocket.currency} بتحويل تلقائي — سيُخصم ${Money.fmt(_debitAmountPreview!, withSymbol: true, cur: selPocket.currency ?? 'YER')}',
+                          style: TextStyle(fontSize: 10.5, color: A2Z.primaryOf(context), fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              _payRow('مبلغ الفاتورة', Money.fmt(Money.parse(_amountCtrl.text), withSymbol: true, cur: widget.provider.currency)),
+              _payRow(
+                'الرصيد بعد السداد',
+                Money.fmt(selPocket.balance - (_debitAmountPreview ?? Money.parse(_amountCtrl.text)), withSymbol: true, cur: selPocket.currency ?? 'YER'),
+              ),
+            ],
+          ),
+        ),
+        if (_previewLines != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: A2Z.lineOf(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('📋 ملخص العملية والقيد المزدوج:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.ink3Of(context))),
+                const SizedBox(height: 4),
+                ..._previewLines!.map((l) {
+                  final isDebit = l['side'] == 'DEBIT';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Text(isDebit ? '⬆️ مدين' : '⬇️ دائن',
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10, color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context))),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(l['account'].toString(), style: const TextStyle(fontSize: 10.5))),
+                        Text(l['amount'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 10.5, fontFamily: 'A2Z')),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  // ==================== المرحلة 3: الإيصال برقم القيد ====================
+  Widget _buildReceipt(AppState app) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: A2Z.okSoftOf(context),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.4)),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(color: A2Z.okOf(context).withValues(alpha: 0.15), shape: BoxShape.circle),
+                alignment: Alignment.center,
+                child: Icon(Icons.check_circle_rounded, size: 40, color: A2Z.okOf(context)),
+              ),
+              const SizedBox(height: 10),
+              Text('سُددت الفاتورة بنجاح!', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16.5, color: A2Z.okOf(context))),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35))),
+                child: Text('رقم القيد: $_receiptEntry', style: TextStyle(fontSize: 13, fontFamily: 'A2Z', color: A2Z.okOf(context), fontWeight: FontWeight.w900)),
+              ),
+              const Divider(height: 20),
+              _payRow('المزود', widget.provider.name),
+              _payRow('رقم الحساب', _accountCtrl.text),
+              _payRow('المبلغ', Money.fmt(Money.parse(_amountCtrl.text), withSymbol: true, cur: widget.provider.currency)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // حفظ بالمفضلة — لسداد أسرع في المرة القادمة (بنمط جيب)
+        if (!_favSaved)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: A2Z.warnSoftOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.star_rounded, size: 16, color: A2Z.warnOf(context)),
+                    const SizedBox(width: 6),
+                    Text('حفظ رقم الحساب في المفضلة؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.warnOf(context))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _favLabelCtrl,
+                  decoration: const InputDecoration(hintText: 'اسم للتمييز: بيتنا / المحل / العداد الرئيسي', isDense: true),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          setState(() => _busy = true);
+                          try {
+                            await app.repo.addBillFavorite(app.me!.id, widget.provider.id, _accountCtrl.text, _favLabelCtrl.text);
+                            if (!mounted) return;
+                            setState(() {
+                              _favSaved = true;
+                              _busy = false;
+                            });
+                            toast(context, 'حُفظ في المفضلة بنجاح ⭐');
+                            app.bump();
+                          } catch (e) {
+                            if (!mounted) return;
+                            setState(() => _busy = false);
+                            toast(context, _friendlyError(e), error: true);
+                          }
+                        },
+                  icon: const Icon(Icons.star_rounded, size: 16),
+                  label: const Text('حفظ في المفضلة'),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ==================== زر التأكيد الثابت حسب المرحلة ====================
+  Widget _buildFooterCta(AppState app, Pocket selPocket) {
+    if (_receiptEntry != null) {
+      return SizedBox(
+        height: 52,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+          onPressed: () {
+            Navigator.pop(context);
+            app.bump();
+          },
+          icon: const Icon(Icons.check_rounded, size: 20),
+          label: const Text('تم — عودة للفواتير', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
+        ),
+      );
+    }
+    if (_previewMode) {
+      return Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 52,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                onPressed: _busy ? null : () => setState(() => _previewMode = false),
+                child: const Text('رجوع وتعديل', style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 2,
+            child: SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                onPressed: _busy ? null : () => _executePay(app, app.me!.id, dryRun: false),
+                icon: _busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.lock_outline_rounded, size: 18),
+                label: const Text('تأكيد السداد', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    final valid = _entryValid;
+    return SizedBox(
+      height: 52,
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          backgroundColor: valid ? null : A2Z.lineOf(context).withValues(alpha: 0.4),
+          foregroundColor: valid ? null : A2Z.ink3Of(context),
+        ),
+        onPressed: valid && !_busy ? () => _executePay(app, app.me!.id, dryRun: true) : null,
+        icon: _busy
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : const Icon(Icons.arrow_forward_rounded, size: 20),
+        label: const Text('متابعة للمعاينة', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
+      ),
+    );
+  }
+
+  Widget _whiteChip(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(9)),
+      child: Text(text, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white)),
     );
   }
 
@@ -1741,18 +1996,6 @@ class _PayBillScreenState extends State<PayBillScreen> {
     }
   }
 
-  Widget _buildQuickPkg(String label, int amount) {
-    return ActionChip(
-      backgroundColor: const Color(0xFFEFF6FF),
-      label: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: Color(0xFFBFDBFE)),
-      ),
-      onPressed: () => _amountCtrl.text = '$amount',
-    );
-  }
-
   Widget _payRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1760,12 +2003,19 @@ class _PayBillScreenState extends State<PayBillScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
-          Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, fontFamily: 'A2Z', color: A2Z.inkOf(context))),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, fontFamily: 'A2Z', color: A2Z.inkOf(context)),
+            ),
+          ),
         ],
       ),
     );
   }
 }
+
 
 // ==================== تقسيم الفاتورة مع الأصدقاء (Split Bill) ====================
 class SplitBillPage extends StatefulWidget {

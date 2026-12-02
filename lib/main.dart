@@ -34,7 +34,18 @@ class A2ZApp extends StatelessWidget {
             darkTheme: A2Z.darkTheme(),
             themeMode: app.isNight ? ThemeMode.dark : ThemeMode.light,
             locale: const Locale('ar'),
-            builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+            // v16.6 (REQ العميل): صفحات الرصيد وكل الصفحات داخل SafeArea —
+            // حماية سفلية عامة فوق الـ Navigator: يرتفع كل المحتوى فوق شريط
+            // الإيماءات/النقاط في كل الصفحات والورقات السفلية دفعة واحدة.
+            // SafeArea يزيل padding.bottom من MediaQuery للأبناء تلقائياً
+            // (بدلالات removePadding) فلا تتضاعف الحشوات في A2ZSheetBody
+            // أو الصفحات التي تحمي نفسها بنفسها — الحماية عديمة التكرار.
+            // الحماية العلوية تبقى مسؤولية AppBar/SliverAppBar الموجودة في
+            // كل الصفحات (تمكين أعلى هنا كان سيضاعف فراغ الأعلى).
+            builder: (context, child) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: SafeArea(top: false, child: child!),
+            ),
             home: AnimatedSwitcher(
               duration: const Duration(milliseconds: 350),
               // v16.4.7: قفل البصمة — جلسة محفوظة + «الدخول بالبصمة» مفعّل من
