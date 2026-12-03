@@ -245,6 +245,11 @@ jobs:
           cp "$OUT/app-x86_64-release.apk"      "$OUT/A2Z-Horizon-$VER-x64.apk"
           UNI_MB=$(du -m "$OUT/A2Z-Horizon-$VER-universal.apk" | cut -f1)
           ARM64_MB=$(du -m "$OUT/A2Z-Horizon-$VER-arm64.apk" | cut -f1)
+          # الأحجام الدقيقة بالبايت — تُحسب مرة واحدة هنا وتُطبع في الدليل وملاحظات الإصدار
+          UNI_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-universal.apk")
+          A64_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-arm64.apk")
+          A7_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-armv7.apk")
+          X64_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-x64.apk")
           {
             echo "============================================================"
             echo "A2Z Horizon - دليل التثبيت الصحيح (الإصدار $VER)"
@@ -259,6 +264,14 @@ jobs:
             echo "  أندرويد 7+ حديث:        A2Z-Horizon-$VER-arm64.apk     (حجمه حوالي ${ARM64_MB} ميجابايت)"
             echo "  انتظر اكتمال التنزيل 100% (لا يظهر شريط تنزيل جارٍ)."
             echo ""
+            echo "الأحجام الصحيحة بالبايت — تحقق منها في تطبيق الملفات بعد التنزيل:"
+            echo "  universal = ${UNI_BYTES} بايت"
+            echo "  arm64     = ${A64_BYTES} بايت"
+            echo "  armv7     = ${A7_BYTES} بايت"
+            echo "  x64       = ${X64_BYTES} بايت"
+            echo "  أي اختلاف في الحجم (أصغر) = التنزيل ناقص — وهذا هو السبب الأول"
+            echo "  لرسالة «الحزمة تبدو غير صالحة». أعد التنزيل عبر Chrome فقط."
+            echo ""
             echo "تحذيرات مهمة تمنع خطأ الحزمة غير صالحة:"
             echo "  * ثبّت ملف .apk فقط. لا تنقر ملف ZIP ولا Source code (zip) في صفحة الإصدار —"
             echo "    أندرويد سيقول الحزمة تبدو غير صالحة لأنه ليس ملف تطبيق."
@@ -271,11 +284,7 @@ jobs:
             echo ""
             echo "الخطوة 3: للتحقق من سلامة الملف قارن بصمة SHA-256 مع CHECKSUMS.txt."
           } > "$OUT/INSTALL-GUIDE.txt"
-          # الأحجام الدقيقة بالبايت + ملاحظات إصدار تلقائية (تنشر كوصف الإصدار):
-          UNI_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-universal.apk")
-          A64_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-arm64.apk")
-          A7_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-armv7.apk")
-          X64_BYTES=$(stat -c%s "$OUT/A2Z-Horizon-$VER-x64.apk")
+          # ملاحظات إصدار تلقائية — تنشر كوصف الإصدار (الأحجام بالبايت حُسبت أعلاه):
           {
             echo "## طريقة التثبيت — 3 خطوات (تقنية 1-2-3)"
             echo ""
@@ -385,4 +394,28 @@ jobs:
             "$BT/apksigner" verify "$F" || { echo "::error::$F does not verify after publish"; exit 1; }
             echo "OK: $F — checksum + signature verified after download-back"
           done
+          # استمرارية التوقيع عبر الإصدارات: الشهادة في هذا الإصدار يجب أن تطابق
+          # الشهادة في الإصدار السابق المنشور — هذا هو الفحص الذي طلبه العميل
+          # يدوياً (مقارنة 16.9.8 مع 16.9.5) وأصبح الآن آلياً في كل إصدار.
+          # أي اختلاف في الشهادة = مفتاح جديد = ترقية مرفوضة على الأجهزة
+          # («App not installed» / «الحزمة تبدو غير صالحة»). شهدنا الحظر
+          # البنيوي على كتلة v1 سابقاً بنفس المنهج.
+          PREV_TAG="$(curl -fsSL -H "Authorization: token $GH_TOKEN" "https://api.github.com/repos/$REPO/releases?per_page=6" | jq -r --arg cur "$TAG" '[.[].tag_name] | map(select(. != $cur)) | .[0]')"
+          if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "null" ]; then
+            PREV_VER="${PREV_TAG#v}"
+            curl -fsSL --retry 3 -H "Authorization: token $GH_TOKEN" \
+              -o prev-arm64.apk "https://github.com/$REPO/releases/download/$PREV_TAG/A2Z-Horizon-$PREV_VER-arm64.apk" \
+              || echo "::warning::could not download previous release asset ($PREV_TAG) — continuity check skipped"
+            if [ -s prev-arm64.apk ]; then
+              "$BT/apksigner" verify prev-arm64.apk || { echo "::error::previous release $PREV_TAG does not verify"; exit 1; }
+              NEW_CERT=$("$BT/apksigner" verify --print-certs "A2Z-Horizon-$RELEASE_VERSION-arm64.apk" | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
+              PREV_CERT=$("$BT/apksigner" verify --print-certs prev-arm64.apk | grep -i "certificate SHA-256 digest" | head -1 | awk '{print $NF}')
+              echo "Signature continuity: $PREV_TAG cert=$PREV_CERT vs $TAG cert=$NEW_CERT"
+              if [ "$NEW_CERT" != "$PREV_CERT" ]; then
+                echo "::error::certificate changed between $PREV_TAG and $TAG — users cannot upgrade (App not installed)"
+                exit 1
+              fi
+              echo "OK: certificate identical to previous release $PREV_TAG — upgrade path preserved"
+            fi
+          fi
           echo "All published assets verified byte-for-byte after upload."
