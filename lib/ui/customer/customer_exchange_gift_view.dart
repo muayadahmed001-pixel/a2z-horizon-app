@@ -1,7 +1,14 @@
 // ============================================================
-// A2Z HORIZON — شاشة مصارفة العملات والإهداء والعيدية واستبدال النقاط (Screen 33)
+// A2Z HORIZON — المصارفة والإهداء واستبدال النقاط (Screen 33)
 // مطابقة دقيقة 1:1 لـ ExchangeSheet و GiftSheet و RedeemSheet في client-ops.tsx
 // ثيم أزرق ملكي فاخر، مظروف العيدية الاحتفالي، أسعار صرف معتمدة، وقيد مزدوج متوازن
+// v16.9.7 (REQ العميل): «الفصل بين كل خدمة في واجهة مختلفة» — انفصلت
+// الخدمات الثلاث في واجهات مستقلة كاملة (كل خدمة بشاشة وتطبيق خاص بها):
+//  • CustomerExchangeDeskScreen  — المصارفة: تبديل العملة
+//  • CustomerGiftEidiyaScreen    — الإهداء والعيدية
+//  • CustomerRedeemPointsScreen  — استبدال النقاط
+// v16.9.7: شاشة المصارفة تعمل بعملاتك الرئيسية المخصصة فقط (تخصيص
+// العملات) والمفعّلة منها للدفع (تفعيل العملات) — من صفحة العملات الرئيسية
 // ============================================================
 
 import 'dart:async';
@@ -9,58 +16,70 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../core/wallet_currency_prefs.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import 'customer_currency_hub_page.dart';
 
-class CustomerExchangeGiftView extends StatefulWidget {
-  final int initialTab; // 0: Exchange, 1: Gift/Eidiya, 2: Redeem Points
-
-  const CustomerExchangeGiftView({super.key, this.initialTab = 0});
-
-  @override
-  State<CustomerExchangeGiftView> createState() => _CustomerExchangeGiftViewState();
-}
-
-class _CustomerExchangeGiftViewState extends State<CustomerExchangeGiftView> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
+// ============================================================
+// واجهة 1 (مستقلة): المصارفة — تبديل العملة
+// ============================================================
+class CustomerExchangeDeskScreen extends StatelessWidget {
+  const CustomerExchangeDeskScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // v16.4: توحيد الثيم — AppBar وTabBar من الثيم الرسمي (فاتح/ليلي) بدل الكحلي الثابت
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المصارفة والإهداء والمكافآت', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        title: const Text('المصارفة — تبديل العملة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
         elevation: 0,
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(icon: Icon(Icons.currency_exchange, size: 20), text: 'تبديل عملة'),
-            Tab(icon: Icon(Icons.card_giftcard, size: 20), text: 'إهداء وعيدية'),
-            Tab(icon: Icon(Icons.stars, size: 20), text: 'استبدال النقاط'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: const [
-          _ExchangeTab(),
-          _GiftEidiyaTab(),
-          _RedeemPointsTab(),
+        // v16.9.7: إدارة العملات الرئيسية (تخصيص + تفعيل) من شاشة المصارفة مباشرة
+        actions: [
+          IconButton(
+            tooltip: 'العملات الرئيسية (تخصيص وتفعيل)',
+            icon: const Icon(Icons.tune_rounded),
+            onPressed: () => openCurrencyHubPage(context),
+          ),
         ],
       ),
+      body: const _ExchangeTab(),
+    );
+  }
+}
+
+// ============================================================
+// واجهة 2 (مستقلة): الإهداء والعيدية
+// ============================================================
+class CustomerGiftEidiyaScreen extends StatelessWidget {
+  const CustomerGiftEidiyaScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الإهداء والعيدية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        elevation: 0,
+      ),
+      body: const _GiftEidiyaTab(),
+    );
+  }
+}
+
+// ============================================================
+// واجهة 3 (مستقلة): استبدال النقاط
+// ============================================================
+class CustomerRedeemPointsScreen extends StatelessWidget {
+  const CustomerRedeemPointsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('استبدال النقاط', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        elevation: 0,
+      ),
+      body: const _RedeemPointsTab(),
     );
   }
 }
@@ -150,13 +169,58 @@ class _ExchangeTabState extends State<_ExchangeTab> {
       builder: (ctx, snap) {
         if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump());
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const Center(child: LoadingView());
-        final pockets = snap.data!.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+        // v16.9.7 (REQ العميل): العملات الرئيسية — المصارفة تعمل بعملاتك
+        // المخصصة فقط (تخصيص العملات) والمفعّلة منها أولاً (تفعيل العملات).
+        // بلا تخصيص تبقى كل الجيوب كما كانت.
+        final allCash = snap.data!.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+        final orderedCodes = WalletCurrencyPrefs.filterAssignedOrAll(
+          [for (final p in allCash) p.currency!],
+          activeFirst: true,
+        ).toSet().toList();
+        final pockets = [
+          for (final c in orderedCodes)
+            ...allCash.where((p) => p.currency == c),
+        ];
         if (pockets.isEmpty) {
-          return const Center(child: Text('لا توجد جيوب نقدية متوفرة'));
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.tune_rounded, size: 40, color: A2Z.ink3Of(context)),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'لا توجد جيوب نقدية ضمن عملاتك الرئيسية المخصصة',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'خصص عملاتك الرئيسية أو فعّل عملة من صفحة العملات الرئيسية',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.ink3Of(context)),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => openCurrencyHubPage(context),
+                    icon: const Icon(Icons.tune_rounded, size: 18),
+                    label: const Text('العملات الرئيسية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
+            ),
+          );
         }
 
-        _fromPocket ??= pockets.first;
+        // الجيب المصدر الافتراضي: أول جيب مفعّل للدفع ثم الأول بالمخصص
+        if (_fromPocket == null || !pockets.any((p) => p.id == _fromPocket!.id)) {
+          _fromPocket = pockets.firstWhere((p) => WalletCurrencyPrefs.payable(p.currency!), orElse: () => pockets.first);
+        }
         _toPocket ??= pockets.length > 1 ? pockets[1] : pockets.first;
+        if (_toPocket != null && !pockets.any((p) => p.id == _toPocket!.id)) {
+          _toPocket = pockets.length > 1 ? pockets[1] : pockets.first;
+        }
 
         if (_successEntry != null) {
           return _buildSuccessCard(
@@ -262,7 +326,8 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('من جيب (المصدر)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                    // v16.9.7: المصدر = الدفع منه — يظهر فيه المفعّلة فقط للدفع (تفعيل العملات)
+                    Text('من جيب (المصدر) — المفعّلة للدفع فقط', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
                     const SizedBox(height: 8),
                     _buildPocketSelector(
                       pockets: pockets,
@@ -647,14 +712,34 @@ class _ExchangeTabState extends State<_ExchangeTab> {
       runSpacing: 8,
       children: pockets.map((p) {
         final active = selected.id == p.id;
+        // v16.9.7 (تفعيل العملات): العملة غير المفعّلة لا تُقبل كمصدر للدفع —
+        // تظهر بقفل ويُعاد اختيار المفعّلة عند محاولة اختيارها
+        final payable = WalletCurrencyPrefs.payable(p.currency!);
         return ChoiceChip(
-          label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
+          label: Text('${p.currency} • ${Money.fmt(p.balance)}${payable ? '' : ' 🔒'}'),
           selected: active,
-          onSelected: (_) => onSelect(p),
+          onSelected: (_) {
+            if (!payable) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text('عملة ${p.currency} غير مفعّلة للدفع — فعّلها من «العملات الرئيسية» لتدفع منها',
+                    style: const TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w700)),
+                action: SnackBarAction(
+                  label: 'التفعيل',
+                  onPressed: () => openCurrencyHubPage(context),
+                ),
+              ));
+              return;
+            }
+            onSelect(p);
+          },
           selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
           labelStyle: TextStyle(
             fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-            color: active ? A2Z.brandTextOf(context) : A2Z.inkOf(context),
+            color: !payable
+                ? A2Z.ink3Of(context)
+                : active
+                    ? A2Z.brandTextOf(context)
+                    : A2Z.inkOf(context),
           ),
         );
       }).toList(),

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../core/wallet_currency_prefs.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/geo_qr_views.dart';
@@ -48,6 +49,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   int? _directPayId; // نية الدفع المباشر بعد إثبات الوصول
   String? _directPayNumber; // رقم العملية DP-xxxx للعرض
   String? _directPayCode; // رمز التأكيد الذي أدخله المستخدم
+  // v16.9.7 (REQ العميل): الدفع الفوري من محفظة مرتبطة — نجاح أمر التحويل
+  bool _instantPaid = false;
+  String? _instantPaidRef;
   List<GiftBasket> _giftBaskets = [];
   GiftBasket? _selectedGift;
 
@@ -90,12 +94,22 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
     final list = await app.orders.cartDetailed(me.id);
     final pockets = await app.repo.pockets(me.id);
-    final cash = pockets.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+    // v16.9.7 (REQ العميل): عملاتك الرئيسية المخصصة فقط — المفعّلة للدفع أولاً
+    final allCash = pockets.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+    final orderedCodes = WalletCurrencyPrefs.filterAssignedOrAll(
+      [for (final p in allCash) p.currency!],
+      activeFirst: true,
+    ).toSet().toList();
+    final cash = [
+      for (final c in orderedCodes)
+        ...allCash.where((p) => p.currency == c),
+    ];
 
     Pocket? initialPocket;
     if (cash.isNotEmpty) {
+      // الأولوية للعملة المفعّلة للدفع (ترتيب العملات المخصصة) ثم الأول
       initialPocket = cash.firstWhere(
-        (p) => p.currency == 'YER',
+        (p) => WalletCurrencyPrefs.payable(p.currency!),
         orElse: () => cash.first,
       );
     }
@@ -739,19 +753,81 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                           _directPayId = null;
                                           _directPayCode = null;
                                           _directPayNumber = null;
+                                          _instantPaid = false;
+                                          _instantPaidRef = null;
                                           _previewData = null;
                                         }),
                                       ))
                                   .toList(),
                             ),
                             const SizedBox(height: 10),
-                            if (_directPayId == null)
+                            // v16.9.7 (REQ العميل): الحساب المرتبط = الدفع الفوري بضغطة
+                            // — السيرفر يرسل أمر التحويل للمحفظة وتُصدر النقاط لحظياً
+                            if (_selectedPm?.isLinked == true) ...[
+                              if (_instantPaid)
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: A2Z.okSoftOf(context),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.45)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 18),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'تم الدفع الفوري من ${_selectedPm!.providerName}${(_instantPaidRef ?? '').isNotEmpty ? ' — أمر تحويل $_instantPaidRef' : ''} — رصيدك اكتمل، أكمل الطلب الآن',
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else ...[
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+                                  icon: _submitting
+                                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                      : const Icon(Icons.bolt_rounded, size: 18),
+                                  label: Text(
+                                    'دفع فوري من ${_selectedPm!.providerName} — أمر تحويل لحظي بضغطة',
+                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                                  ),
+                                  onPressed: _submitting ? null : _instantPayFromLinked,
+                                ),
+                                const SizedBox(height: 6),
+                                Text('حسابك مرتبط ومفعّل — ما عاد تحتاج إدخال بيانات الحساب أو انتظار تأكيد يدوي',
+                                    style: TextStyle(fontSize: 10, height: 1.5, color: A2Z.ink3Of(context))),
+                                const SizedBox(height: 8),
+                                TextButton.icon(
+                                  onPressed: _openDirectPayFlow,
+                                  icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                                  label: const Text('أو استخدم الدفع اليدوي المباشر بدلاً من ذلك', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800)),
+                                ),
+                              ],
+                            ] else if (_directPayId == null) ...[
+                              if (_selectedPm != null && _selectedPm!.kind == 'EWALLET')
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.link_rounded, size: 14, color: A2Z.ink3Of(context)),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text('اربط حسابك من «حساباتي» بكود التحقق أو عبر API — يصبح الدفع فورياً بضغطة واحدة',
+                                            style: TextStyle(fontSize: 10, height: 1.5, color: A2Z.ink3Of(context))),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               FilledButton.icon(
                                 icon: const Icon(Icons.bolt_rounded, size: 18),
                                 label: const Text('بدء الدفع المباشر — أسرع من التغذية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                                 onPressed: _openDirectPayFlow,
-                              )
-                            else
+                              ),
+                            ] else
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
@@ -1351,6 +1427,94 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         _giftBaskets = gifts;
       });
     } catch (_) {}
+  }
+
+  /// v16.9.7 (REQ العميل — «هذي اهم شي»): الدفع الفوري من محفظة مرتبطة
+  /// «مافيش معي اشتي ادفع من حسابي في ون كاش او جيب — هل بجلس ادخل بياناتي
+  ///  كل مرة؟ لا — الحسابات مفعّلة والـ API يرتبط معاهم ويدفع فوراً:
+  ///  السيرفر يرسل أمر التحويل للمحفظة فتتحول النقاط لحسابه لحظياً» —
+  /// يُصدر أمر التحويل WTX لحظياً ويُضاف المبلغ لجيب الريال ثم يكمل
+  /// الطلب طبيعياً من الجيب — بلا إدخال بيانات ولا انتظار تأكيد يدوي.
+  Future<void> _instantPayFromLinked() async {
+    final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null || _selectedPm == null) return;
+    if (!_selectedPm!.isLinked) {
+      toast(context, 'هذه الوسيلة غير مرتبطة بعد — اربطها من صفحة حساباتي بكود التحقق أو عبر API ليصبح الدفع فورياً', error: true);
+      return;
+    }
+    // المبلغ الفعلي للطلب بعد الكوبون — من المعاينة إن وجدت وإلا الحساب المباشر
+    int grandAmount = _totalYer;
+    if (_previewData != null && _previewData!['ok'] == true) {
+      final st = (_previewData!['subtotal'] as num?)?.toInt();
+      final fee = (_previewData!['deliveryFee'] as num?)?.toInt();
+      if (st != null) grandAmount = st + (fee ?? 0);
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('دفع فوري من ${_selectedPm!.providerName}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('المطلوب: ${Money.fmt(grandAmount, withSymbol: true)} — الحساب المرتبط: ${_selectedPm!.maskedNumber}',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            const Text('السيرفر يرسل أمر التحويل إلى محفظتك لحظياً — تحول المال إلى حساب المنصة وتُصدر نقاطك فوراً ثم يُكمل الطلب تلقائياً من جيبك — بلا إدخال بيانات الحساب',
+                style: TextStyle(fontSize: 12, height: 1.6)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.bolt_rounded, size: 18),
+            label: const Text('ادفع فوراً'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _submitting = true);
+    final r = await app.fin.instantPayViaLinked(
+      userId: me.id,
+      paymentMethodId: _selectedPm!.id,
+      amount: grandAmount,
+      targetCurrency: 'YER',
+      note: 'دفع فوري لطلب تسوق A2Z',
+    );
+    if (!mounted) return;
+    if (!r.ok) {
+      setState(() => _submitting = false);
+      toast(context, r.message, error: true);
+      return;
+    }
+    // نجح الأمر — أعد تحميل الجيوب واختر جيب الريال المُصدَر له ثم أكمل الطلب DIGITAL
+    final pockets = await app.repo.pockets(me.id);
+    final cash = pockets.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+    if (!mounted) return;
+    if (cash.isEmpty) {
+      setState(() => _submitting = false);
+      toast(context, r.message);
+      return;
+    }
+    final yer = cash.firstWhere((p) => p.currency == 'YER', orElse: () => cash.first);
+    setState(() {
+      _submitting = false;
+      _instantPaid = true;
+      _instantPaidRef = (r.data['wtxRef'] ?? '') as String;
+      _payMethod = 'DIGITAL';
+      _cashPockets = cash;
+      _selectedPocket = yer;
+      _directPayId = null;
+      _directPayNumber = null;
+      _directPayCode = null;
+      _error = null;
+    });
+    app.bump();
+    toast(context, 'تم الدفع الفوري من ${_selectedPm!.providerName} — اكتمل رصيدك، أكمل الطلب الآن');
   }
 
   /// تدفق الدفع المباشر (بدون تغذية) — REQ العميل 2/12:

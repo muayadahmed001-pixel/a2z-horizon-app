@@ -10,6 +10,7 @@ import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 import '../core/constants.dart';
 import '../core/app_lock.dart';
 import '../core/currency_prefs.dart';
+import '../core/wallet_currency_prefs.dart';
 import '../core/format.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_config.dart';
@@ -296,6 +297,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> bootstrap() async {
     // v16.8 (REQ العميل): تخصيص العملة — تحميل الرمز/الاسم المخصص قبل أي عرض للمبالغ
     unawaited(CurrencyPrefs.load());
+
+    // v16.9.7 (REQ العميل): العملات الرئيسية — تخصيص وتفعيل منفصلان —
+    // تحميل قائمة العملات المخصصة ومفعّلها قبل أي عرض للجيوب والدفع
+    unawaited(WalletCurrencyPrefs.load());
 
     // v16.9: مكتمل تقرير المحافظ — محدد المعدل + التكوين المُدار + حارس الجهاز
     // + مسح الاسترجاع الآلي REVERSE والأكواد المنتهية

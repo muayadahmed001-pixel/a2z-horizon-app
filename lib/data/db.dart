@@ -1362,6 +1362,9 @@ class Db {
     // ============================================================
 
     // وسائل الدفع المضافة للمستخدم: محفظة إلكترونية / حساب بنكي / بطاقة
+    // v16.9.7 (REQ العميل): ربط الحساب عبر API أو كود تحقق + الدفع الفوري:
+    //  linkStatus: SAVED (بيانات محفوظة فقط) | PENDING_CODE (بانتظار كود) | LINKED (مرتبط)
+    //  linkMethod: CODE (كود تحقق من المحفظة) | API (ربط مباشر عبر الـ API)
     await db.execute('''
       CREATE TABLE IF NOT EXISTS payment_methods (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1373,9 +1376,20 @@ class Db {
         phone TEXT,
         currency TEXT NOT NULL DEFAULT 'YER',
         isDefault INTEGER NOT NULL DEFAULT 0,
+        linkStatus TEXT NOT NULL DEFAULT 'SAVED',
+        linkMethod TEXT,
+        linkRef TEXT,
+        linkCode TEXT,
+        linkedAt TEXT,
         createdAt TEXT NOT NULL
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_pm_user ON payment_methods(userId)');
+    // ترقية التركيبات القديمة (نمط المشروع: ALTER محصور بـ try/catch)
+    try { await db.execute("ALTER TABLE payment_methods ADD COLUMN linkStatus TEXT NOT NULL DEFAULT 'SAVED'"); } catch (_) {}
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkMethod TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkRef TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkCode TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkedAt TEXT'); } catch (_) {}
 
     // القسائم: قيمة مخزنة برمز — عشوائية أو مخصصة أو تسويقية، بمدة صلاحية
     // وغير قابلة للاسترداد النقدي — تُستخدم للدفع والتسوق فقط

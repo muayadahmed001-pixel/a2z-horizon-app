@@ -10,13 +10,18 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/endpoints.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
 import '../common/sheets.dart';
+import '../common/widgets.dart';
 import 'agent_request_sheets.dart';
 import 'bank_deposit_sheet.dart';
+import 'payment_methods_page.dart';
 import 'redeem_requests_page.dart';
 
 // ============================================================
@@ -89,6 +94,16 @@ void showFundingHubSheet(BuildContext context) {
                 const SizedBox(height: 10),
               ],
 
+              // v16.9.7 (REQ العميل — «هذي اهم شي»): التغذية الفورية من حساباتك
+              // المرتبطة (كريمي • وان كاش • جيب • جوالي) — أمر تحويل لحظي بضغطة
+              HubTile(
+                hero: true,
+                icon: Icons.bolt_rounded,
+                tint: const Color(0xFF16A34A),
+                title: 'فوري من حساباتي المرتبطة',
+                sub: 'وان كاش • جيب • جوالي • كريمي — أمر تحويل لحظي بضغطة واحدة',
+                onTap: () => go(() => showInstantLinkedAccountsSheet(context)),
+              ),
               HubTile(
                 hero: true,
                 icon: Icons.storefront_rounded,
@@ -174,6 +189,244 @@ Future<Map<String, dynamic>?> _fetchOpsFlags() async {
     return null;
   }
 }
+
+// ============================================================
+// v16.9.7 (REQ العميل — «هذي اهم شي»): الورقة الفورية من الحسابات المرتبطة
+// «اول ما افعل دفع من ون كاش السيرفر يرسل امر الى هناك انه العميل حوّل من
+//  محفظته الى حساب المنصة — والسيرفر يصدر نقاط تتحول فوراً لحسابه»
+// تعرض الحسابات المرتبطة فقط (LINKED) — الضغط عليها يطلب المبلغ وينفذ
+// أمر التحويل لحظياً بلا إدخال بيانات الحساب إطلاقاً.
+// ============================================================
+Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
+  final app = context.read<AppState>();
+  List<PaymentMethod>? linked;
+  try {
+    final all = await app.fin.listPaymentMethods(app.me!.id);
+    linked = all.where((m) => m.isLinked).toList();
+  } catch (_) {}
+
+  if (!context.mounted) return;
+  await showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.55,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          builder: (ctx, scrollCtrl) => Container(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).scaffoldBackgroundColor,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.bolt_rounded, color: Color(0xFF16A34A), size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('دفع وتغذية فورية',
+                              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+                          Text('اختر حسابك المرتبط — أمر تحويل لحظي بضغطة بلا إدخال بيانات',
+                              style: TextStyle(fontFamily: 'A2Z', fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (linked == null)
+                  const Center(child: CircularProgressIndicator())
+                else if (linked.isEmpty)
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.link_off_rounded, size: 44, color: A2Z.ink3Of(ctx)),
+                        const SizedBox(height: 12),
+                        Text('ما عندك حسابات مرتبطة بعد',
+                            style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                        const SizedBox(height: 6),
+                        Text('أضف حسابك (وان كاش • جيب • جوالي • كريمي) واربطه بكود التحقق أو عبر API — ثم الدفع منه فوري',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, height: 1.6, color: A2Z.ink3Of(ctx))),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()));
+                          },
+                          icon: const Icon(Icons.add_card_rounded, size: 18),
+                          label: const Text('أضف واربط حسابك', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: ListView(
+                      controller: scrollCtrl,
+                      children: [
+                        for (final pm in linked)
+                          GestureDetector(
+                            onTap: () => _instantAmountFlow(context, ctx, pm),
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Theme.of(ctx).colorScheme.surface,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.4), width: 1.3),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF16A34A).withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      pm.kind == 'BANK' ? Icons.account_balance_rounded : Icons.account_balance_wallet_rounded,
+                                      color: const Color(0xFF16A34A),
+                                      size: 21,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(pm.providerName,
+                                            style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5)),
+                                        Text('${pm.linkMethod == 'API' ? 'ربط API مباشر' : 'ربط بكود التحقق'} • ${pm.maskedNumber} • ${pm.currency}',
+                                            style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(ctx))),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.chevron_left_rounded, size: 20),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 6),
+                HubInfoLine(
+                  icon: Icons.shield_rounded,
+                  text: 'السيرفر يرسل أمر التحويل للمحفظة — تحول المال لحظياً لحساب المنصة وتُصدر نقاطك فوراً في جيبك',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// تدخل المبلغ وتنفذ أمر التحويل الفوري من الحساب المرتبط
+Future<void> _instantAmountFlow(BuildContext pageCtx, BuildContext sheetCtx, PaymentMethod pm) async {
+  final amountCtrl = TextEditingController();
+  final noteCtrl = TextEditingController();
+  await showModalBottomSheet(
+    context: sheetCtx,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.bolt_rounded, color: Color(0xFF16A34A), size: 22),
+                const SizedBox(width: 8),
+                Text('مبلغ العملية من ${pm.providerName}',
+                    style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text('الحساب: ${pm.maskedNumber} • ${pm.currency} — مرتبط ومفعّل للدفع الفوري',
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
+            const SizedBox(height: 14),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: amountKeyboardType(pm.currency),
+              inputFormatters: amountInputFormatters(pm.currency),
+              decoration: InputDecoration(
+                labelText: 'المبلغ (${pm.currency})',
+                hintText: '0.00',
+                prefixIcon: const Icon(Icons.payments_rounded),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: noteCtrl,
+              decoration: InputDecoration(
+                labelText: 'الغرض (اختياري — تغذية / دفع / استرداد)',
+                prefixIcon: const Icon(Icons.edit_note_rounded),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+              icon: const Icon(Icons.bolt_rounded, size: 18),
+              label: const Text('أرسل أمر التحويل الفوري', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+              onPressed: () async {
+                final v = double.tryParse(amountCtrl.text.replaceAll(',', ''));
+                if (v == null || v <= 0) {
+                  toast(ctx, 'أدخل مبلغاً صحيحاً', error: true);
+                  return;
+                }
+                final app = ctx.read<AppState>();
+                final r = await app.fin.instantPayViaLinked(
+                  userId: app.me!.id,
+                  paymentMethodId: pm.id,
+                  amount: (v * 100).round(),
+                  note: noteCtrl.text,
+                );
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                if (r.ok) Navigator.pop(sheetCtx);
+                toast(pageCtx, r.message, error: !r.ok);
+                if (r.ok) pageCtx.read<AppState>().bump();
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 
 // ============================================================
 // أدوات مشتركة لمركز العمليات المالية

@@ -1,9 +1,12 @@
 // ============================================================
-// A2Z HORIZON — «حساباتي» — الحسابات المحفوظة (REQ العميل v16.9.6 — الخيار الأول)
-// «تدخل بيانات حسابك في بنك الكريمي أو وان كاش أو جيب أو جوالي وتحفظها
-// لتستخدمها في الدفع أو التغذية أو الاسترداد — العملية فورية عبر الـ API
-// بدون ما تحتاج كل مرة تدخل بيانات حسابك»
-// (الصفحة نفسها كانت «وسائل الدفع» — أعيدت تسميتها وأضيف المزودون اليمنيون)
+// A2Z HORIZON — «حساباتي» — الحسابات المحفوظة والمرتبطة (v16.9.7 — REQ العميل)
+// «هذي اهم شي»: تضيف حسابك (الكريمي • وان كاش • جيب • جوالي) وتحفظه،
+// ثم تربطه بإحدى طريقتين:
+//  1) ربط بكود التحقق: المحفظة ترسل كود والمستخدم يلصقه → الحساب مفعّل
+//  2) ربط مباشر عبر الـ API: الخادم يرتبط بالمحفظة مباشرة → الحساب مفعّل
+// بعد الربط: الدفع والتغذية والاسترداد فوري بضغطة واحدة — السيرفر يرسل
+// أمر التحويل إلى المحفظة فتحول العميل من محفظته إلى حساب المنصة وتُصدر
+// النقاط فوراً في جيبه — بدون إدخال بيانات الحساب كل مرة.
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -64,8 +67,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
         _ => const Color(0xFFB45309),
       };
 
-  /// v16.9.6 (REQ العميل): المزودون اليمنيون الأربعة — اختيار سريع يملأ
-  /// البيانات تلقائياً فلا تكتب إلا رقم حسابك واسمك
+  /// v16.9.6: المزودون اليمنيون الأربعة — اختيار سريع يملأ البيانات تلقائياً
   static const _yemeniProviders = <(String, String, String)>{
     ('كريمي', 'BANK', 'بنك الكريمي'),
     ('وان كاش', 'EWALLET', 'وان كاش ONE Cash'),
@@ -96,10 +98,10 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                 children: [
                   const Text('إضافة حساب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
-                  Text('حفظ بيانات حسابك لاستخدامها فوراً في التغذية والدفع والاسترداد',
+                  Text('حفظ بيانات حسابك ثم اربطه — ليصبح الدفع والتغذية والاسترداد فورياً منه',
                       style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
                   const SizedBox(height: 14),
-                  // v16.9.6: المزودون اليمنيون — اختيار واحد يضبط النوع والجهة تلقائياً
+                  // المزودون اليمنيون — اختيار واحد يضبط النوع والجهة تلقائياً
                   Text('حساباتك السريعة:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(ctx))),
                   const SizedBox(height: 6),
                   Wrap(
@@ -185,7 +187,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('إضافة الوسيلة'),
+                    label: const Text('إضافة الحساب'),
                     onPressed: () async {
                       final app = ctx.read<AppState>();
                       final r = await app.fin.addPaymentMethod(
@@ -200,7 +202,259 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                       if (!ctx.mounted) return;
                       Navigator.pop(ctx);
                       toast(context, r.message, error: !r.ok);
-                      if (r.ok) _load();
+                      if (r.ok) {
+                        _load();
+                        toast(context, 'الخطوة التالية: اربط الحساب ليصبح الدفع فورياً منه');
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==================== الربط — طريقة 1: كود التحقق ====================
+  Future<void> _linkWithCode(PaymentMethod pm) async {
+    final app = context.read<AppState>();
+    // طلب الكود من المحفظة
+    final r = await app.fin.requestLinkCode(userId: app.me!.id, id: pm.id);
+    if (!mounted) return;
+    if (!r.ok) {
+      toast(context, r.message, error: true);
+      return;
+    }
+    final code = (r.data['code'] ?? '').toString();
+    _load();
+    // ورقة إدخال الكود — مع عرض رسالة المحفظة (SMS في المحاكاة المحلية)
+    final codeCtrl = TextEditingController(text: code);
+    bool confirming = false;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.sms_rounded, color: Theme.of(ctx).colorScheme.primary, size: 22),
+                      const SizedBox(width: 8),
+                      Text('ربط ${pm.providerName} بكود التحقق',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // رسالة المحفظة (كما وصلت لجهازك)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(ctx).colorScheme.primary.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border(
+                        left: BorderSide(color: Theme.of(ctx).colorScheme.primary, width: 3),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${pm.providerName} • رسالة نصية الآن',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.ink3Of(ctx))),
+                        const SizedBox(height: 4),
+                        Text(
+                          'أرسلت ${pm.providerName} كود ربط حسابك بمنصة A2Z: $code — ألصقه في التطبيق ليُفعّل الحساب للدفع الفوري',
+                          style: const TextStyle(fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: codeCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 8),
+                    decoration: const InputDecoration(
+                      labelText: 'ألصق الكود المرسل من المحفظة',
+                      counterText: '',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    icon: confirming
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.verified_rounded, size: 18),
+                    label: const Text('تأكيد الربط وتفعيل الدفع الفوري'),
+                    onPressed: confirming
+                        ? null
+                        : () async {
+                            setS(() => confirming = true);
+                            final app2 = ctx.read<AppState>();
+                            final r2 = await app2.fin.confirmLinkCode(userId: app2.me!.id, id: pm.id, code: codeCtrl.text);
+                            if (!ctx.mounted) return;
+                            Navigator.pop(ctx);
+                            toast(context, r2.message, error: !r2.ok);
+                            if (r2.ok) _load();
+                          },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==================== الربط — طريقة 2: مباشر عبر API ====================
+  Future<void> _linkViaApi(PaymentMethod pm) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('ربط ${pm.providerName} مباشرة عبر API',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('كيف يعمل الربط المباشر؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+            const SizedBox(height: 8),
+            Text('• الخادم يتصل بمحفظة ${pm.providerName} عبر الـ API ويربط حسابك (${pm.maskedNumber})',
+                style: const TextStyle(fontSize: 12, height: 1.6)),
+            const Text('• بعد الربط: أي دفع أو تغذية أو استرداد يُرسل أمر تحويل لحظي من محفظتك إلى حساب المنصة وتُصدر نقاطك فوراً',
+                style: TextStyle(fontSize: 12, height: 1.6)),
+            const Text('• ما عاد تحتاج إدخال بيانات الحساب في كل عملية — بضغطة واحدة',
+                style: TextStyle(fontSize: 12, height: 1.6)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.link_rounded, size: 18),
+            label: const Text('اربط الآن'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final app = context.read<AppState>();
+    final r = await app.fin.linkViaApi(userId: app.me!.id, id: pm.id);
+    if (!mounted) return;
+    toast(context, r.message, error: !r.ok);
+    if (r.ok) _load();
+  }
+
+  Future<void> _unlink(PaymentMethod pm) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إلغاء ربط الحساب؟', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: Text('سيُلغى الربط مع ${pm.providerName} — بيانات الحساب تبقى محفوظة ويمكنك ربطه مجدداً في أي وقت.',
+            style: const TextStyle(fontSize: 13, height: 1.6)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(ctx)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('إلغاء الربط'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final app = context.read<AppState>();
+    final r = await app.fin.unlinkPaymentMethod(userId: app.me!.id, id: pm.id);
+    if (!mounted) return;
+    toast(context, r.message, error: !r.ok);
+    if (r.ok) _load();
+  }
+
+  // ==================== الدفع الفوري من حساب مرتبط ====================
+  Future<void> _instantPay(PaymentMethod pm) async {
+    final amountCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.bolt_rounded, color: const Color(0xFFB45309), size: 24),
+                      const SizedBox(width: 8),
+                      Text('دفع فوري من ${pm.providerName}',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text('السيرفر يرسل أمر التحويل إلى ${pm.providerName} لحظياً — تُصدر نقاطك في جيبك فوراً بلا إدخال بيانات',
+                      style: TextStyle(fontSize: 11, height: 1.6, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: 'المبلغ (${pm.currency})',
+                      hintText: '0.00',
+                      prefixIcon: const Icon(Icons.payments_rounded),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: noteCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      labelText: 'ملاحظة (اختياري — تغذية / دفع / استرداد)',
+                      prefixIcon: const Icon(Icons.edit_note_rounded),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+                    icon: const Icon(Icons.bolt_rounded, size: 18),
+                    label: const Text('نفّذ الدفع الفوري الآن'),
+                    onPressed: () async {
+                      final v = double.tryParse(amountCtrl.text.replaceAll(',', ''));
+                      if (v == null || v <= 0) {
+                        toast(context, 'أدخل مبلغاً صحيحاً', error: true);
+                        return;
+                      }
+                      final app = ctx.read<AppState>();
+                      final r = await app.fin.instantPayViaLinked(
+                        userId: app.me!.id,
+                        paymentMethodId: pm.id,
+                        amount: (v * 100).round(),
+                        note: noteCtrl.text,
+                      );
+                      if (!ctx.mounted) return;
+                      Navigator.pop(ctx);
+                      toast(context, r.message, error: !r.ok);
+                      if (r.ok) context.read<AppState>().bump();
                     },
                   ),
                 ],
@@ -215,11 +469,13 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final linkedCount = _items.where((m) => m.isLinked).length;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('حساباتي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
         actions: [
-          IconButton(icon: const Icon(Icons.add_rounded), tooltip: 'إضافة وسيلة', onPressed: _openAddSheet),
+          IconButton(icon: const Icon(Icons.add_rounded), tooltip: 'إضافة حساب', onPressed: _openAddSheet),
         ],
         elevation: 0,
       ),
@@ -245,16 +501,48 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
                         ),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.bolt_rounded, size: 18, color: cs.primary),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'حساباتك المحفوظة: بنك الكريمي • وان كاش • جيب • جوالي • بنوك • بطاقات — عند التغذية أو الدفع أو الاسترداد اختر «الدفع من حسابي» فتُستخدم بياناتك فوراً عبر الـ API بدون إدخالها كل مرة',
-                                style: TextStyle(fontSize: 11, height: 1.6, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700),
-                              ),
+                            Row(
+                              children: [
+                                Icon(Icons.bolt_rounded, size: 18, color: cs.primary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'حساباتك: الكريمي • وان كاش • جيب • جوالي • بنوك • بطاقات — أضف الحساب مرة واحدة واربطه، ثم كل الدفع والتغذية والاسترداد فوري بضغطة',
+                                    style: TextStyle(fontSize: 11, height: 1.6, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ],
                             ),
+                            const SizedBox(height: 8),
+                            Text('طريقتا الربط:',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: cs.primary)),
+                            const SizedBox(height: 4),
+                            Text('• ربط بكود التحقق: المحفظة ترسل كوداً وألصقه هنا',
+                                style: TextStyle(fontSize: 11, height: 1.5, color: cs.onSurfaceVariant)),
+                            Text('• ربط مباشر عبر API: الخادم يرتبط بالمحفظة مباشرة',
+                                style: TextStyle(fontSize: 11, height: 1.5, color: cs.onSurfaceVariant)),
+                            if (linkedCount > 0) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: A2Z.okSoftOf(context),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.verified_rounded, size: 15, color: A2Z.okOf(context)),
+                                    const SizedBox(width: 6),
+                                    Text('$linkedCount حساب مرتبط — الدفع منه فوري',
+                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -265,99 +553,227 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           child: EmptyState(
                             icon: Icons.credit_card_off_rounded,
                             title: 'لا توجد حسابات محفوظة بعد',
-                            sub: 'أضف حسابك في الكريمي أو وان كاش أو جيب أو جوالي للدفع الفوري',
+                            sub: 'أضف حسابك في الكريمي أو وان كاش أو جيب أو جوالي ثم اربطه للدفع الفوري',
                           ),
                         )
                       else
-                        ..._items.map((pm) => Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: cs.surface,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: _kindTint(pm.kind).withValues(alpha: 0.13),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Icon(_kindIcon(pm.kind), color: _kindTint(pm.kind), size: 22),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                pm.providerName,
-                                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                            if (pm.isDefault) ...[
-                                              const SizedBox(width: 6),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: cs.primary.withValues(alpha: 0.12),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                ),
-                                                child: Text('افتراضية', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: cs.primary)),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          '${pm.kindLabelAr} • ${pm.maskedNumber} • ${pm.currency}',
-                                          style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        Text(
-                                          'باسم ${pm.holderName}',
-                                          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (!pm.isDefault)
-                                    IconButton(
-                                      tooltip: 'تعيين افتراضية',
-                                      icon: Icon(Icons.star_outline_rounded, size: 20, color: A2Z.ink3Of(context)),
-                                      onPressed: () async {
-                                        final app = context.read<AppState>();
-                                        final r = await app.fin.setDefaultPaymentMethod(userId: app.me!.id, id: pm.id);
-                                        if (!mounted) return;
-                                        toast(context, r.message, error: !r.ok);
-                                        if (r.ok) _load();
-                                      },
-                                    ),
-                                  IconButton(
-                                    tooltip: 'حذف',
-                                    icon: Icon(Icons.delete_outline_rounded, size: 20, color: A2Z.destructiveOf(context)),
-                                    onPressed: () async {
-                                      final app = context.read<AppState>();
-                                      final r = await app.fin.deletePaymentMethod(userId: app.me!.id, id: pm.id);
-                                      if (!mounted) return;
-                                      toast(context, r.message, error: !r.ok);
-                                      if (r.ok) _load();
-                                    },
-                                  ),
-                                ],
-                              ),
-                            )),
+                        ..._items.map((pm) => _accountCard(pm)),
                     ],
                   ),
                 ),
+    );
+  }
+
+  Widget _accountCard(PaymentMethod pm) {
+    final cs = Theme.of(context).colorScheme;
+    final tint = _kindTint(pm.kind);
+    final badgeColor = pm.isLinked
+        ? A2Z.okOf(context)
+        : pm.isPendingCode
+            ? A2Z.warnOf(context)
+            : A2Z.ink3Of(context);
+    final badgeBg = pm.isLinked
+        ? A2Z.okSoftOf(context)
+        : pm.isPendingCode
+            ? A2Z.warnSoftOf(context)
+            : A2Z.softBgOf(context);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: pm.isLinked ? A2Z.okOf(context).withValues(alpha: 0.45) : cs.outline.withValues(alpha: 0.5),
+          width: pm.isLinked ? 1.4 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(_kindIcon(pm.kind), color: tint, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            pm.providerName,
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (pm.isDefault) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: cs.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text('افتراضي', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: cs.primary)),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${pm.kindLabelAr} • ${pm.maskedNumber} • ${pm.currency}',
+                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      'باسم ${pm.holderName}',
+                      style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // شارة حالة الربط
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(10)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  pm.isLinked
+                      ? Icons.verified_rounded
+                      : pm.isPendingCode
+                          ? Icons.hourglass_top_rounded
+                          : Icons.link_off_rounded,
+                  size: 14,
+                  color: badgeColor,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  pm.isLinked
+                      ? '${pm.linkStatusLabelAr}${pm.linkMethod == 'API' ? ' — ربط API' : ' — بكود التحقق'}${pm.linkRef != null ? ' • ${pm.linkRef}' : ''}'
+                      : pm.linkStatusLabelAr,
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: badgeColor),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // أزرار الحساب حسب حالته
+          if (pm.isLinked) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF16A34A),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                    onPressed: () => _instantPay(pm),
+                    icon: const Icon(Icons.bolt_rounded, size: 17),
+                    label: const Text('دفع فوري الآن', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
+                  onPressed: () => _unlink(pm),
+                  child: const Text('إلغاء الربط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+          ] else if (pm.isPendingCode) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _linkWithCode(pm),
+                    icon: const Icon(Icons.sms_rounded, size: 17),
+                    label: const Text('أدخل الكود المرسل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
+                  onPressed: () => _linkViaApi(pm),
+                  child: const Text('ربط API', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: pm.kind == 'EWALLET' ? () => _linkWithCode(pm) : null,
+                    icon: const Icon(Icons.sms_rounded, size: 17),
+                    label: const Text('ربط بكود التحقق', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _linkViaApi(pm),
+                    icon: const Icon(Icons.api_rounded, size: 17),
+                    label: const Text('ربط API مباشر', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ],
+            ),
+            if (pm.kind != 'EWALLET')
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('كود التحقق يُرسل من المحافظ الإلكترونية فقط — للحساب البنكي استخدم الربط المباشر عبر API',
+                    style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), height: 1.5)),
+              ),
+          ],
+          // الصف الثانوي: افتراضي + حذف
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (!pm.isDefault)
+                TextButton.icon(
+                  onPressed: () async {
+                    final app = context.read<AppState>();
+                    final r = await app.fin.setDefaultPaymentMethod(userId: app.me!.id, id: pm.id);
+                    if (!mounted) return;
+                    toast(context, r.message, error: !r.ok);
+                    if (r.ok) _load();
+                  },
+                  icon: Icon(Icons.star_outline_rounded, size: 16, color: A2Z.ink3Of(context)),
+                  label: Text('تعيين افتراضي', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () async {
+                  final app = context.read<AppState>();
+                  final r = await app.fin.deletePaymentMethod(userId: app.me!.id, id: pm.id);
+                  if (!mounted) return;
+                  toast(context, r.message, error: !r.ok);
+                  if (r.ok) _load();
+                },
+                icon: Icon(Icons.delete_outline_rounded, size: 16, color: A2Z.destructiveOf(context)),
+                label: Text('حذف الحساب', style: TextStyle(fontSize: 10.5, color: A2Z.destructiveOf(context))),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

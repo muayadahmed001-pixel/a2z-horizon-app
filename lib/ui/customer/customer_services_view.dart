@@ -16,6 +16,7 @@ import 'payment_methods_page.dart';
 import 'customer_life_pages.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
+import 'customer_currency_hub_page.dart';
 import 'customer_topup_hub_view.dart';
 import 'customer_family_pockets_view.dart';
 import 'funding_hub.dart';
@@ -315,7 +316,8 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           tint: const Color(0xFFB45309),
           label: 'إهداء وعيدية',
           sub: 'مظروف فوري',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 1))),
+          // v16.9.7: كل خدمة في واجهة مختلفة — الإهداء والعيدية واجهة مستقلة
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerGiftEidiyaScreen())),
         ),
       if (_match('استرداد نقدي كود وكيل صراف cash code', ''))
         ServiceGridTile(
@@ -422,24 +424,26 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
         ),
     ];
 
-    // ---------- العملات (v16.9.6 — «الي بانحتاجه عملاتي وتبديل العملات») ----------
-    // دمج «تبديل بين الجيوب» + «إضافة عملة جديدة» في بلاطة «عملاتي» واحدة
+    // ---------- العملات (v16.9.7 — «الي بانحتاجه عملاتي وتبديل العملات» + «الفصل بين كل خدمة في واجهة مختلفة») ----------
+    // بلاطة «عملاتي» = صفحة العملات الرئيسية (تخصيص وتفعيل منفصلان) —
+    // وبلاطة «تبديل العملات» = شاشة المصارفة المستقلة
     final currencies = <Widget>[
-      if (_match('عملاتي جيوب العملات إضافة عملة تبديل جزئي كلي', ''))
+      if (_match('عملاتي جيوب العملات إضافة عملة تخصيص تفعيل رئيسية', ''))
         ServiceGridTile(
           icon: Icons.account_balance_wallet_outlined,
           tint: const Color(0xFFB45309),
           label: 'عملاتي',
-          sub: 'جيوب العملات وإضافتها',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
+          sub: 'تخصيص وتفعيل العملات',
+          onTap: () => openCurrencyHubPage(context),
         ),
-      if (_match('تبديل عملات صرافة عملة', ''))
+      if (_match('تبديل عملات صرافة عملة مصارفة', ''))
         ServiceGridTile(
           icon: Icons.currency_exchange_rounded,
           tint: const Color(0xFF0E7490),
           label: 'تبديل العملات',
           sub: 'صرافة فورية',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
+          // v16.9.7: شاشة المصارفة المستقلة (انفصلت عن الإهداء والنقاط)
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeDeskScreen())),
         ),
     ];
 

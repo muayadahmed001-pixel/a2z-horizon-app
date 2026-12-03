@@ -18,6 +18,7 @@ import 'customer_life_pages.dart';
 import 'customer_privacy_account_page.dart';
 import 'customer_support_about_view.dart';
 import 'currency_customize_sheet.dart';
+import 'customer_currency_hub_page.dart';
 import 'display_name_sheet.dart';
 
 class CustomerSettingsView extends StatelessWidget {
@@ -190,6 +191,21 @@ class CustomerSettingsView extends StatelessWidget {
                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
                 subtitle: Text(
                   'كيف يظهر اسمك للآخرين — إظهار أو إخفاء أجزاء الاسم المسجل',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              // v16.9.7 (REQ العميل): العملات الرئيسية — تخصيص وتفعيل منفصلان:
+              // تخصص عملة واحدة وتترك البقية فارغة + تفعل أيها يُدفع منه
+              ListTile(
+                onTap: () => openCurrencyHubPage(context),
+                leading: Icon(Icons.account_balance_wallet_outlined, color: cs.primary, size: 22),
+                title: const Text('العملات الرئيسية',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                  'تخصيص عملات محفظتك وتفعيل أيها يُستخدم للدفع — منفصلان عن بعضهما',
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

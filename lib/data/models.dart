@@ -2129,7 +2129,11 @@ class PaymentMethod {
   final String? phone;
   final String currency;
   final bool isDefault;
-  final String createdAt;
+  // v16.9.7 (REQ العميل): ربط الحساب — كود تحقق أو مباشر عبر API
+  final String linkStatus; // SAVED | PENDING_CODE | LINKED
+  final String? linkMethod; // CODE | API
+  final String? linkRef; // مرجع الربط LNK-...
+  final String? linkedAt;
 
   PaymentMethod({
     required this.id,
@@ -2141,13 +2145,34 @@ class PaymentMethod {
     this.phone,
     required this.currency,
     required this.isDefault,
-    required this.createdAt,
+    this.linkStatus = 'SAVED',
+    this.linkMethod,
+    this.linkRef,
+    this.linkedAt,
   });
 
   String get kindLabelAr => switch (kind) {
         'BANK' => 'حساب بنكي',
         'CARD' => 'بطاقة',
         _ => 'محفظة إلكترونية',
+      };
+
+  /// الحساب مرتبط ومفعّل — الدفع منه فوري عبر الـ API بدون إدخال بيانات
+  bool get isLinked => linkStatus == 'LINKED';
+
+  /// بانتظار إدخال كود التحقق المرسل من المحفظة
+  bool get isPendingCode => linkStatus == 'PENDING_CODE';
+
+  String get linkStatusLabelAr => switch (linkStatus) {
+        'LINKED' => 'مرتبط ومفعّل',
+        'PENDING_CODE' => 'بانتظار كود التحقق',
+        _ => 'محفوظ — غير مرتبط',
+      };
+
+  String get linkMethodLabelAr => switch (linkMethod) {
+        'CODE' => 'ربط بكود تحقق',
+        'API' => 'ربط مباشر عبر API',
+        _ => '',
       };
 
   String get maskedNumber {
@@ -2166,7 +2191,10 @@ class PaymentMethod {
         phone: m['phone'] as String?,
         currency: (m['currency'] ?? 'YER') as String,
         isDefault: ((m['isDefault'] ?? 0) as int) == 1,
-        createdAt: (m['createdAt'] ?? '') as String,
+        linkStatus: (m['linkStatus'] ?? 'SAVED') as String,
+        linkMethod: m['linkMethod'] as String?,
+        linkRef: m['linkRef'] as String?,
+        linkedAt: m['linkedAt'] as String?,
       );
 }
 
