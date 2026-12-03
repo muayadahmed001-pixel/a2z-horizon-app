@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
+import '../common/premium.dart';
 import '../common/widgets.dart';
 import 'customer_checkout_view.dart';
 import 'customer_order_tracking_view.dart';
@@ -24,11 +25,9 @@ import 'customer_direct_chat_view.dart';
 import 'customer_favorites_page.dart';
 
 class MarketScreen extends StatefulWidget {
-  /// v16.9.6 (REQ العميل): الانتقال بين الواجهات الثلاث (0 رئيسية • 1 سوق •
-  /// 2 أنشطة) من مؤشر النقاط داخل الشريط السفلي للسوق نفسه
-  final ValueChanged<int>? onGoToPage;
-
-  const MarketScreen({super.key, this.onGoToPage});
+  // v16.9.11: حُذف onGoToPage مع مؤشر النقاط — التنقل بين الواجهات الثلاث
+  // بالسحب يمين/يسار مباشرة (REQ العميل) وشريط كل واجهة خاص به موحد التصميم
+  const MarketScreen({super.key});
 
   @override
   State<MarketScreen> createState() => _MarketScreenState();
@@ -912,76 +911,49 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   // ============================================================
-  // v16.5 الشريط السفلي للسوق (REQ العميل): السلة • سجل التسوق •
-  // المكافآت • الفئات — ثلاثة سجلات منفصلة: سجل التسوق هنا، والسجل
-  // المالي (تغذية/استرداد/إهداء) في الرئيسية، وسجلات المتاجر في
-  // صفحة الطلبات والمتاجر
+  // v16.9.11 (REQ العميل): «اريد جميع البتم نفجيشن بار نفس الذي في الصفحة
+  // الرئيسية» — شريط السوق أصبح بنفس تصميم شريط الرئيسية (Premium Floating
+  // Dock) حرفياً لكن بمحتوى السوق: السلة (بشارة) • سجل التسوق • المفضلة
+  // • المكافآت • الفئات — وحُذف مؤشر النقاط القديم فوقه
   // ============================================================
   Widget _buildMarketBottomBar(AppState app) {
-    Widget item({required IconData icon, required String label, int badge = 0, required VoidCallback onTap}) {
-      return InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(icon, size: 21, color: Colors.white),
-                if (badge > 0)
-                  Positioned(
-                    top: -6,
-                    left: -8,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
-                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                      child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900), textAlign: TextAlign.center),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w800)),
-          ],
+    return A2ZScreenBar(
+      items: [
+        PremiumNavDestination(
+          icon: Icons.shopping_cart_outlined,
+          activeIcon: Icons.shopping_cart_rounded,
+          label: 'السلة',
+          badge: app.cartCount,
         ),
-      );
-    }
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF0A1F44),
-        border: Border(top: BorderSide(color: Color(0xFF1976D2), width: 1)),
-      ),
-      child: SafeArea(
-        top: false,
-        // v16.9.6: مؤشر النقاط الثلاث أعلى الشريط — موضع الواجهة الحالية
-        // والنقر عليه ينقل بين الرئيسية والسوق والأنشطة (السحب يمين/يسار)
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 7),
-            if (widget.onGoToPage != null)
-              _MarketSwipeDots(onGoToPage: widget.onGoToPage!),
-            const SizedBox(height: 2),
-            SizedBox(
-              height: 52,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Expanded(child: item(icon: Icons.shopping_cart_rounded, label: 'السلة', badge: app.cartCount, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCheckoutView())))),
-                  Expanded(child: item(icon: Icons.receipt_long_rounded, label: 'سجل التسوق', onTap: () => setState(() => _view = 'orders'))),
-                  // v16.9.3 (REQ العميل): صفحة المفضلة — دخول مباشر من شريط السوق
-                  Expanded(child: item(icon: Icons.favorite_rounded, label: 'المفضلة', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFavoritesPage())))),
-                  Expanded(child: item(icon: Icons.emoji_events_rounded, label: 'المكافآت', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage())))),
-                  Expanded(child: item(icon: Icons.category_rounded, label: 'الفئات', onTap: () => _openCategoriesSheet())),
-                ],
-              ),
-            ),
-          ],
+        const PremiumNavDestination(
+          icon: Icons.receipt_long_outlined,
+          activeIcon: Icons.receipt_long_rounded,
+          label: 'سجل التسوق',
         ),
-      ),
+        const PremiumNavDestination(
+          icon: Icons.favorite_border_rounded,
+          activeIcon: Icons.favorite_rounded,
+          label: 'المفضلة',
+        ),
+        const PremiumNavDestination(
+          icon: Icons.emoji_events_outlined,
+          activeIcon: Icons.emoji_events_rounded,
+          label: 'المكافآت',
+        ),
+        const PremiumNavDestination(
+          icon: Icons.category_outlined,
+          activeIcon: Icons.category_rounded,
+          label: 'الفئات',
+        ),
+      ],
+      actions: [
+        () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCheckoutView())),
+        () => setState(() => _view = 'orders'),
+        // v16.9.3 (REQ العميل): صفحة المفضلة — دخول مباشر من شريط السوق
+        () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFavoritesPage())),
+        () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage())),
+        () => _openCategoriesSheet(),
+      ],
     );
   }
 
@@ -3141,38 +3113,4 @@ class _MapGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ============================================================
-// v16.9.6 (REQ العميل): مؤشر النقاط الثلاث داخل شريط السوق — يوضح موضع
-// الواجهة الحالية بين الواجهات الثلاث (الرئيسية • السوق • الأنشطة)
-// والنقر عليه ينقل مباشرة — نفس مواصفات الشريط الموحد في البوابة
-// ============================================================
-class _MarketSwipeDots extends StatelessWidget {
-  final ValueChanged<int> onGoToPage;
-  const _MarketSwipeDots({required this.onGoToPage});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < 3; i++)
-          GestureDetector(
-            onTap: () => onGoToPage(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: i == 1 ? 18 : 6, // السوق = الواجهة الثانية دائماً هنا
-              height: 6,
-              decoration: BoxDecoration(
-                color: i == 1 ? const Color(0xFF4FC3F7) : Colors.white24,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }

@@ -34,12 +34,17 @@ class PremiumNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final List<PremiumNavDestination> destinations;
+  /// v16.9.11 (REQ العميل): «البتم نفجيشن بار يكون كلهم نوع واحد احترافي» —
+  /// false = شريط إجراءات خاصة بواجهة معينة بنفس التصميم تماماً لكن بلا
+  /// مؤشر تحديد (كل العناصر إجراءات لا تبويبات)
+  final bool showIndicator;
 
   const PremiumNavBar({
     super.key,
     required this.currentIndex,
     required this.onTap,
     required this.destinations,
+    this.showIndicator = true,
   });
 
   @override
@@ -88,46 +93,50 @@ class PremiumNavBar extends StatelessWidget {
                   return Stack(
                     children: [
                       // المؤشر المنزلق: كبسولة متوهجة تتحرك بين العناصر
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 340),
-                        curve: Curves.fastEaseInToSlowEaseOut,
-                        left: pillLeft,
-                        top: 10,
-                        width: pillW,
-                        height: 48,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                cs.primary,
-                                isDark ? const Color(0xFF1565C0) : A2Z.gradB,
-                              ],
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                            ),
-                            borderRadius: BorderRadius.circular(17),
-                            boxShadow: [
-                              BoxShadow(
-                                color: cs.primary.withValues(alpha: 0.38),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
+                      // (يُخفى كلياً في وضع شريط الإجراءات showIndicator=false)
+                      if (showIndicator)
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 340),
+                          curve: Curves.fastEaseInToSlowEaseOut,
+                          left: pillLeft,
+                          top: 10,
+                          width: pillW,
+                          height: 48,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  cs.primary,
+                                  isDark ? const Color(0xFF1565C0) : A2Z.gradB,
+                                ],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
                               ),
-                            ],
+                              borderRadius: BorderRadius.circular(17),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: cs.primary.withValues(alpha: 0.38),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                       Row(
                         children: [
                           for (int i = 0; i < destinations.length; i++)
                             _PremiumNavItem(
                               width: itemW,
                               item: destinations[i],
-                              selected: i == currentIndex,
+                              selected: showIndicator && i == currentIndex,
                               onTap: () {
-                                if (i != currentIndex) {
+                                if (showIndicator && i != currentIndex) {
                                   HapticFeedback.selectionClick();
-                                  onTap(i);
+                                } else if (!showIndicator) {
+                                  HapticFeedback.selectionClick();
                                 }
+                                onTap(i);
                               },
                             ),
                         ],

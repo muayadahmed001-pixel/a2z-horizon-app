@@ -109,21 +109,29 @@ class _CustomerPortalState extends State<CustomerPortal> {
           _goTab(1); // ثم افتح تبويب السوق
         },
       ),
-      // v16.9.6: مؤشر النقاط داخل شريط السوق نفسه ينقل بين الواجهات الثلاث
-      MarketScreen(onGoToPage: _goTab),
+      // v16.9.11: شريط السوق الموحد داخل شاشته — التنقل بالسحب يمين/يسار
+      const MarketScreen(),
       CustomerActivitiesScreen(
         onOpenMarket: () => _goTab(1),
       ),
     ];
 
-    // v16.9.6 (REQ العميل): الشريط السفلي لكل واجهة الخاص بها والتنقل بالسحب يمين/يسار
-    //  • الرئيسية: شريط الأدوات الموحد (انضم بنشاطك/دخول نشاطك + نقطة البيع
-    //    بطلب العميل هنا فقط) + شريط التنقل العائم نفسه دون تغيير
-    //  • السوق: شريطه الخاص حصرياً — شريط الرئيسية لا يظهر تحته
-    //  • الأنشطة: شريطه الخاص (السجل المالي/المعادن/المكافآت/حسابي)
+    // v16.9.11 (REQ العميل): الشريط السفلي لكل واجهة الخاص بها وبنفس التصميم
+    // الموحد (Premium Floating Dock) والتنقل بين الواجهات بالسحب يمين/يسار:
+    //  • الرئيسية: شريط التنقل بأربعة أزرار — الرابع اختصار النشاط
+    //    (انضم بنشاطك/دخول نشاطك) وحُذف الزران اللتان كانتا فوق الشريط
+    //    (نقطة البيع + انضم بنشاطك) بطلب العميل الصريح
+    //  • السوق: شريطه الخاص داخل شاشته بنفس التصميم الموحد — شريط الرئيسية لا يظهر تحته
+    //  • الأنشطة: شريط إجراءاته بنفس التصميم الموحد (السجل المالي/المعادن/المكافآت/حسابي)
+    //  • الهيدر: عنوان الواجهة يتغير مع كل سحب (REQ العميل)
+    final hasBusinessAccess = app.availablePortals.contains('merchant') ||
+        app.availablePortals.contains('pos') ||
+        app.availablePortals.contains('driver');
     return Scaffold(
       appBar: A2ZHeader(
         unreadCount: app.unread,
+        // v16.9.11 (REQ العميل): عنوان الواجهة الحالية يتغير مع السحب
+        title: const ['الرئيسية', 'السوق', 'الأنشطة'][_currentTab],
         // v16.5: الإعدادات مكان جرس الإشعارات والإشعارات يرجع جنبه
         onSettings: _openSettings,
         onNotifications: () async {
@@ -144,21 +152,61 @@ class _CustomerPortalState extends State<CustomerPortal> {
         ],
       ),
       bottomNavigationBar: switch (_currentTab) {
-        // السوق: شريطه الداكن الخاص داخل شاشته — بلا شريط التنقل تحته
+        // السوق: شريطه الخاص داخل شاشته (بنفس التصميم الموحد) — بلا شريط تحته
         1 => null,
-        // الأنشطة: شريط أدواتها الخاص فقط — بلا شريط التنقل تحته
-        2 => _ScreenToolsStrip(tab: 2, goTab: _goTab),
-        // الرئيسية: شريط الأدوات + شريط التنقل العائم كما هو
-        _ => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ScreenToolsStrip(tab: 0, goTab: _goTab),
-              A2ZBottomNav(
-                currentIndex: _currentTab,
-                onTap: _goTab,
-              ),
-            ],
-          ),
+        // الأنشطة: شريط إجراءاتها بنفس التصميم الموحد — بلا مؤشر تحديد
+        2 => A2ZScreenBar(
+              items: const [
+                PremiumNavDestination(
+                  icon: Icons.receipt_long_outlined,
+                  activeIcon: Icons.receipt_long_rounded,
+                  label: 'السجل المالي',
+                ),
+                PremiumNavDestination(
+                  icon: Icons.toll_outlined,
+                  activeIcon: Icons.toll_rounded,
+                  label: 'المعادن',
+                ),
+                PremiumNavDestination(
+                  icon: Icons.emoji_events_outlined,
+                  activeIcon: Icons.emoji_events_rounded,
+                  label: 'المكافآت',
+                ),
+                PremiumNavDestination(
+                  icon: Icons.person_outline_rounded,
+                  activeIcon: Icons.person_rounded,
+                  label: 'حسابي',
+                ),
+              ],
+              actions: [
+                () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LedgerPage())),
+                () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage())),
+                () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage())),
+                () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage())),
+              ],
+            ),
+        // الرئيسية: شريط التنقل الموحد بأربعة أزرار — الرابع اختصار النشاط
+        // (انضم بنشاطك/دخول نشاطك) وحُذف شريط الأدوات القديم فوقه
+        _ => A2ZBottomNav(
+              currentIndex: _currentTab,
+              onTap: _goTab,
+              activityLabel: hasBusinessAccess ? 'دخول نشاطك' : 'انضم بنشاطك',
+              activityIcon: hasBusinessAccess ? Icons.store_mall_directory_outlined : Icons.storefront_outlined,
+              activityActiveIcon: hasBusinessAccess ? Icons.store_mall_directory_rounded : Icons.storefront_rounded,
+              onActivityTap: () {
+                // اختصار النشاط: مع الأدوار → دخول النشاط (تاجر/نقطة بيع/مندوب)
+                // بلا أدوار → تدفق الانضمام بنشاط تجاري
+                if (app.availablePortals.contains('merchant')) {
+                  app.setPortal('merchant');
+                } else if (app.availablePortals.contains('pos')) {
+                  app.setPortal('pos');
+                } else if (app.availablePortals.contains('driver')) {
+                  app.setPortal('driver');
+                } else {
+                  JoinFlowSheet.show(context);
+                }
+              },
+            ),
       },
     );
   }
@@ -187,146 +235,6 @@ class _KeepAlivePageState extends State<_KeepAlivePage> with AutomaticKeepAliveC
   }
 }
 
-// ============================================================
-// v16.9.6 (REQ العميل): الشريط السفلي الموحد لكل واجهة — نوع واحد
-// احترافي (نمط كحلي داكن الموحّد كما شريط السوق المعتمد) يتغير محتواه
-// حسب الواجهة، والتنقل بين الواجهات الثلاث بالسحب يمين/يسار:
-//  • الرئيسية: انضم بنشاطك/دخول نشاطك (اختصار) + نقطة البيع — بطلب العميل
-//    تظهر في الشريط السفلي للشاشة الأولى فقط
-//  • الأنشطة: السجل المالي • المعادن • المكافآت • حسابي
-//  • السوق: له شريطه الخاص داخل شاشته (السلة/سجل التسوق/المفضلة/…)
-// + مؤشر النقاط الثلاث لموضع الواجهة (REQ العميل «زي النقاط») — قابل
-//   للنقر للانتقال المباشر بين الواجهات
-// ============================================================
-class _ScreenToolsStrip extends StatelessWidget {
-  final int tab;
-  final ValueChanged<int> goTab;
-
-  const _ScreenToolsStrip({required this.tab, required this.goTab});
-
-  @override
-  Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final hasBusinessAccess = app.availablePortals.contains('merchant') ||
-        app.availablePortals.contains('pos') ||
-        app.availablePortals.contains('driver');
-
-    final List<_ToolItem> items;
-    if (tab == 0) {
-      items = [
-        // اختصار النشاط: إن كانت له أدوار → «دخول نشاطك» وإلا → «انضم بنشاطك»
-        if (hasBusinessAccess)
-          _ToolItem(Icons.store_mall_directory_rounded, 'دخول نشاطك', () {
-            if (app.availablePortals.contains('merchant')) {
-              app.setPortal('merchant');
-            } else if (app.availablePortals.contains('pos')) {
-              app.setPortal('pos');
-            } else if (app.availablePortals.contains('driver')) {
-              app.setPortal('driver');
-            }
-          })
-        else
-          _ToolItem(Icons.storefront_rounded, 'انضم بنشاطك', () => JoinFlowSheet.show(context)),
-        // نقطة البيع — في الشريط السفلي للشاشة الأولى فقط (REQ العميل)
-        _ToolItem(Icons.point_of_sale_rounded, 'نقطة البيع', () => app.setPortal('pos')),
-      ];
-    } else {
-      items = [
-        _ToolItem(Icons.receipt_long_rounded, 'السجل المالي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LedgerPage()))),
-        _ToolItem(Icons.toll_rounded, 'المعادن', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),
-        _ToolItem(Icons.emoji_events_rounded, 'المكافآت', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
-        _ToolItem(Icons.person_rounded, 'حسابي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage()))),
-      ];
-    }
-
-    return Container(
-      width: double.infinity,
-      // v16.9.8 (REQ العميل): «نمط البتم نفجيشن بار نفس الثيم الاصلي وليس لون اخر» —
-      // ألوان الثيم الرسمي (فاتح/ليلي) بدل الكحلي الثابت
-      decoration: BoxDecoration(
-        color: A2Z.surfaceOf(context),
-        border: Border(top: BorderSide(color: A2Z.lineOf(context), width: 1)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 7),
-            _SwipeDots(current: tab, goTab: goTab),
-            const SizedBox(height: 2),
-            SizedBox(
-              height: 52,
-              child: Row(
-                children: [
-                  for (final it in items)
-                    Expanded(
-                      child: InkWell(
-                        onTap: it.onTap,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(it.icon, size: 20, color: Theme.of(context).colorScheme.primary),
-                            const SizedBox(height: 3),
-                            Text(
-                              it.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 9.5, fontWeight: FontWeight.w800),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ToolItem {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  const _ToolItem(this.icon, this.label, this.onTap);
-}
-
-/// مؤشر النقاط الثلاث — موضع الواجهة الحالية بين الواجهات الثلاث
-/// (الرئيسية • السوق • الأنشطة) — قابل للنقر للانتقال المباشر
-class _SwipeDots extends StatelessWidget {
-  final int current;
-  final ValueChanged<int> goTab;
-  const _SwipeDots({required this.current, required this.goTab});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < 3; i++)
-          GestureDetector(
-            onTap: () => goTab(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: i == current ? 18 : 6,
-              height: 6,
-              decoration: BoxDecoration(
-                // v16.9.8 (REQ العميل): ألوان الثيم الأصلي بدل ألوان الكحلي الثابت
-                color: i == current ? Theme.of(context).colorScheme.primary : A2Z.lineOf(context),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 // ============================================================
 // تبويب الرئيسية للعميل (HomeTab — مطابقة Next.js 1:1)

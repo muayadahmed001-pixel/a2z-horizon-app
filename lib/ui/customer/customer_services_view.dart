@@ -21,12 +21,11 @@ import 'customer_topup_hub_view.dart';
 import 'customer_family_pockets_view.dart';
 import 'funding_hub.dart';
 // v16.9.6 (REQ العميل): تنظيف «المزيد» — بقي: حساباتي + تغذية الحساب +
-// إهداء وعيدية + الاسترداد النقدي + عملاتي + تبديل العملات + النقاط +
-// الأجهزة + التسوق — الحصالة ممنوعة والمكررات حُذفت والتجاري/التوثيق
-// انتقلا للإعدادات
+// إهداء وعيدية + الاسترداد النقدي + عملاتي + تبديل العملات + الأجهزة +
+// التسوق — النقاط والحصالة ممنوعتان (v16.9.11 REQ العميل) والمكررات
+// حُذفت والتجاري/التوثيق انتقلا للإعدادات
 import 'customer_devices_page.dart';
 import 'customer_cash_code_page.dart';
-import 'customer_loyalty_page.dart';
 
 /// بلاطة خدمة شبكية — الهوية الرسمية: أيقونة في صندوق ملوّن + عنوان + سطر فرعي
 class ServiceGridTile extends StatelessWidget {
@@ -447,17 +446,10 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
         ),
     ];
 
-    // ---------- النقاط والأجهزة (v16.9.6 — «النقاط النقاط لحالهن») ----------
-    // دمج «استبدال النقاط» + «النقاط والمستويات» في بلاطة «النقاط» واحدة
+    // ---------- الأجهزة والأمان (v16.9.11 — REQ العميل: «النقاط والحصاله
+    // مانحتاجها وممنوع» — حُذفت بلاطة النقاط نهائياً من «المزيد»؛
+    // المكافآت تبقى من شريطي السوق/الأنشطة) ----------
     final pointsDevices = <Widget>[
-      if (_match('النقاط نقاط مستويات ولاء استبدال مكافآت', ''))
-        ServiceGridTile(
-          icon: Icons.stars_rounded,
-          tint: const Color(0xFF7C3AED),
-          label: 'النقاط',
-          sub: 'رصيدك ومستوياتك واستبدالها',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoyaltyPage())),
-        ),
       if (_match('أجهزتي أجهزة موثوقة devices جهاز', ''))
         ServiceGridTile(
           icon: Icons.devices_rounded,
@@ -576,7 +568,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
                         else ...[
                           grid('حساباتي والتمويل', finance),
                           grid('العملات', currencies),
-                          grid('النقاط والأجهزة', pointsDevices),
+                          grid('الأجهزة والأمان', pointsDevices),
                           grid('التسوق والخدمات', shopping),
                           // v16.9.1: زر الترتيب بالسحب داخل تبويب الخدمات —
                           // أسفل الشبكات بدل أعلى الصفحة (REQ العميل)

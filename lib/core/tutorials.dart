@@ -59,15 +59,6 @@ class Tutorials {
       duration: '2:45',
     ),
     VideoLesson(
-      key: 'money_boxes',
-      title: 'حصالات الإدخار',
-      desc: 'أنشئ حصالة بهدف ولون، وفعّل الإدخار الآلي اليومي أو الأسبوعي',
-      url: 'https://www.youtube.com/results?search_query=%D8%AD%D8%B5%D8%A7%D9%84%D8%A9+%D8%A7%D9%84%D8%A5%D8%AF%D8%AE%D8%A7%D8%B1',
-      icon: '🏺',
-      category: 'المحفظة',
-      duration: '3:20',
-    ),
-    VideoLesson(
       key: 'shopping',
       title: 'التسوق من السوق',
       desc: 'تصفح المتاجر، أضف للسلة، وادفع برمز الدفع السري',

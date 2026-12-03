@@ -706,6 +706,9 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
   /// v16.5 (REQ العميل): الإعدادات مكان جرس الإشعارات والإشعارات يرجع جنبه —
   /// زر الترس يفتح صفحة الإعدادات كاملة (اللغة داخلها) بدل تبويب سفلي
   final VoidCallback? onSettings;
+  /// v16.9.11 (REQ العميل): «الهيدر والشريط السفلي مفروض يتغير مع السحب» —
+  /// عنوان الواجهة الحالية (الرئيسية/السوق/الأنشطة) يظهر تحت الشعار
+  final String? title;
 
   const A2ZHeader({
     super.key,
@@ -715,6 +718,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
     this.onThemeToggle,
     this.isNight = false,
     this.onSettings,
+    this.title,
   });
 
   @override
@@ -828,38 +832,76 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                 ],
               ),
 
-              // المنتصف: شعار A2Z — Expanded يمنع تجاوز الصف على الشاشات الضيقة
-              // (السبب الجذري لاختفاء زر البوابات سابقاً: صف غير مرن يتجاوز عرض الشاشة)
+              // المنتصف: شعار A2Z + عنوان الواجهة الحالية (v16.9.11 REQ العميل:
+              // «الهيدر والشريط السفلي مفروض يتغير مع السحب» — العنوان يتغير
+              // بحركة انتقالية ناعمة مع كل سحب بين الرئيسية/السوق/الأنشطة)
               Expanded(
                 child: Center(
-                  child: ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Colors.white, Color(0xFFE3F2FD), Color(0xFF90CAF9)],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ).createShader(bounds),
-                    child: const Text(
-                      'A2Z',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 27,
-                        fontWeight: FontWeight.w900,
-                        fontStyle: FontStyle.italic,
-                        letterSpacing: 3,
-                        fontFamily: 'A2Z',
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [Colors.white, Color(0xFFE3F2FD), Color(0xFF90CAF9)],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ).createShader(bounds),
+                        child: const Text(
+                          'A2Z',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 27,
+                            fontWeight: FontWeight.w900,
+                            fontStyle: FontStyle.italic,
+                            letterSpacing: 3,
+                            fontFamily: 'A2Z',
+                          ),
+                        ),
                       ),
-                    ),
+                      if (title != null)
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 280),
+                          switchInCurve: Curves.easeOutCubic,
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(anim),
+                              child: child,
+                            ),
+                          ),
+                          child: Container(
+                            // مفتاح ثابت لكل عنوان — يفعّل الانتقال عند تغيّره
+                            key: ValueKey<String>(title!),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 1),
+                            ),
+                            child: Text(
+                              title!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
 
-              // يسار في RTL: زر تبديل البوابات + الثيم
-              // (حُذف زر اللغة الوهمي — كان يضغط الصف ويسبب قصّ زر البوابات)
+              // يسار في RTL: الثيم
+              // v16.9.11 (REQ العميل): «التبديل الى فوق الى نقطه البيع مفروض
+              // ماتضهر الا بالشريط السفلي في الشاشه الاولى فقط» — حُذفت
+              // حبة تبديل البوابات من رأس بوابة العميل؛ الدخول للنشاط/نقطة
+              // البيع أصبح من الزر الرابع في الشريط السفلي للشاشة الأولى
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const PortalSwitchPill(),
-                  const SizedBox(width: 8),
                   IconButton(
                     tooltip: isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
                     onPressed: onThemeToggle,
@@ -1180,36 +1222,97 @@ class SubPageHeader extends StatelessWidget {
 class A2ZBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
+  /// v16.9.11 (REQ العميل): «شوف الشريط السفلي في الشاشة الاولى نفس ماهي الان
+  /// لكن تقدر تضيف خيار انضم بنشاطك او دخول الى نشاطك وتكون ك اختصار» +
+  /// «يكون اربعه ازرار في البتم نفجيشن بار وليس ثلاثة» — الزر الرابع
+  /// انضم بنشاطك (بلا أدوار) / دخول نشاطك (معها) داخل الشريط نفسه —
+  /// وحُذف الزران اللتان كانتا فوق الشريط (نقطة البيع + انضم بنشاطك)
+  final String? activityLabel;
+  final IconData? activityIcon;
+  final IconData? activityActiveIcon;
+  final VoidCallback? onActivityTap;
 
-  const A2ZBottomNav({super.key, required this.currentIndex, required this.onTap});
+  const A2ZBottomNav({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    this.activityLabel,
+    this.activityIcon,
+    this.activityActiveIcon,
+    this.onActivityTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     // v15.4: شريط التنقل الفاخر الموحد (Premium Floating Dock) — واعٍ بالثيم
     // نفس التصميم في كل البوابات: مؤشر منزلق متوهج + زجاجية + اهتزاز لمسي
-    // v16.5 (REQ العميل): 3 تبويبات فقط — الرئيسية • السوق • الأنشطة
-    // حُذف زرا «الخدمات» و«الإعدادات»: كل الخدمات داخل «المزيد» في بطاقة
-    // المستخدم، والإعدادات زر ترس في الرأس — مع السحب يمين/يسار للتبديل
+    // v16.5 (REQ العميل): 3 تبويبات — الرئيسية • السوق • الأنشطة
+    // v16.9.11 (REQ العميل): + الزر الرابع اختصار النشاط (انضم/دخول بنشاطك)
+    final hasActivity = onActivityTap != null;
     return PremiumNavBar(
       currentIndex: currentIndex,
-      onTap: onTap,
-      destinations: const [
-        PremiumNavDestination(
-          icon: Icons.account_balance_wallet_outlined,
-          activeIcon: Icons.account_balance_wallet_rounded,
-          label: 'الرئيسية',
-        ),
-        PremiumNavDestination(
-          icon: Icons.storefront_outlined,
-          activeIcon: Icons.storefront_rounded,
-          label: 'السوق',
-        ),
-        PremiumNavDestination(
-          icon: Icons.receipt_long_outlined,
-          activeIcon: Icons.receipt_long_rounded,
-          label: 'الأنشطة',
-        ),
+      onTap: (i) {
+        // الزر الرابع إجراء (ليس تبويباً) — يفتح النشاط أو تدفق الانضمام
+        if (i == 3 && hasActivity) {
+          onActivityTap!();
+          return;
+        }
+        onTap(i);
+      },
+      destinations: [
+        ...const [
+          PremiumNavDestination(
+            icon: Icons.account_balance_wallet_outlined,
+            activeIcon: Icons.account_balance_wallet_rounded,
+            label: 'الرئيسية',
+          ),
+          PremiumNavDestination(
+            icon: Icons.storefront_outlined,
+            activeIcon: Icons.storefront_rounded,
+            label: 'السوق',
+          ),
+          PremiumNavDestination(
+            icon: Icons.receipt_long_outlined,
+            activeIcon: Icons.receipt_long_rounded,
+            label: 'الأنشطة',
+          ),
+        ],
+        if (hasActivity)
+          PremiumNavDestination(
+            icon: activityIcon ?? Icons.storefront_outlined,
+            activeIcon: activityActiveIcon ?? activityIcon ?? Icons.storefront_rounded,
+            label: activityLabel ?? 'نشاطك',
+          ),
       ],
+    );
+  }
+}
+
+// ============================================================
+// v16.9.11 (REQ العميل): شريط الإجراءات الموحد لكل واجهة — نفس تصميم
+// شريط الرئيسية (Premium Floating Dock) تماماً لكن بمحتوى الواجهة
+// وبلا مؤشر تحديد (كل العناصر إجراءات). بهذا يكون كل البتم نفجيشن بار
+// في التطبيق نوعاً واحداً احترافياً بمحتوى مختلف لكل واجهة:
+//  • الأنشطة: السجل المالي • المعادن • المكافآت • حسابي
+//  • السوق: السلة (بشارة) • سجل التسوق • المفضلة • المكافآت • الفئات
+// ============================================================
+class A2ZScreenBar extends StatelessWidget {
+  final List<PremiumNavDestination> items;
+  final List<VoidCallback> actions;
+
+  const A2ZScreenBar({super.key, required this.items, required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    assert(items.length == actions.length);
+    return PremiumNavBar(
+      // بلا مؤشر تحديد — كل العناصر إجراءات (التصميم نفسه حرفياً)
+      currentIndex: -1,
+      showIndicator: false,
+      onTap: (i) {
+        if (i >= 0 && i < actions.length) actions[i]();
+      },
+      destinations: items,
     );
   }
 }
