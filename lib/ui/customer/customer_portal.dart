@@ -22,6 +22,9 @@ import 'customer_wallet_pages.dart';
 import 'customer_services_view.dart';
 import 'customer_settings_view.dart';
 import 'customer_topup_hub_view.dart';
+import 'funding_hub.dart';
+import 'agent_request_sheets.dart';
+import 'customer_exchange_gift_view.dart';
 
 class CustomerPortal extends StatefulWidget {
   const CustomerPortal({super.key});
@@ -238,9 +241,11 @@ class _ScreenToolsStrip extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0A1F44),
-        border: Border(top: BorderSide(color: Color(0xFF1976D2), width: 1)),
+      // v16.9.8 (REQ العميل): «نمط البتم نفجيشن بار نفس الثيم الاصلي وليس لون اخر» —
+      // ألوان الثيم الرسمي (فاتح/ليلي) بدل الكحلي الثابت
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        border: Border(top: BorderSide(color: A2Z.lineOf(context), width: 1)),
       ),
       child: SafeArea(
         top: false,
@@ -261,13 +266,13 @@ class _ScreenToolsStrip extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(it.icon, size: 20, color: Colors.white),
+                            Icon(it.icon, size: 20, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(height: 3),
                             Text(
                               it.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w800),
+                              style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 9.5, fontWeight: FontWeight.w800),
                             ),
                           ],
                         ),
@@ -312,7 +317,8 @@ class _SwipeDots extends StatelessWidget {
               width: i == current ? 18 : 6,
               height: 6,
               decoration: BoxDecoration(
-                color: i == current ? const Color(0xFF4FC3F7) : Colors.white24,
+                // v16.9.8 (REQ العميل): ألوان الثيم الأصلي بدل ألوان الكحلي الثابت
+                color: i == current ? Theme.of(context).colorScheme.primary : A2Z.lineOf(context),
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -706,6 +712,43 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       ),
                     ),
                     const SizedBox(height: 16),
+
+                    // الصف الرابع: دوائر الإجراءات الأربعة (تغذية • إهداء • استرداد • المزيد)
+                    // v16.9.8 (REQ العميل): «لا هذه اجعلها مثل ماهي لاتحذفها من
+                    // بطاقة العميل» — أعيدت الدوائر الأربع كما كانت داخل البطاقة
+                    // (المقصود بحذف 16.9.6 كان ما فوق البتم نفجيشن بار فقط)
+                    Container(
+                      padding: const EdgeInsets.only(top: 14),
+                      decoration: const BoxDecoration(
+                        border: Border(top: BorderSide(color: Color(0x386090D0))),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _ActionCircleGold(icon: '＋', label: 'تغذية الحساب', onTap: () => showFundingHubSheet(context)),
+                          _ActionCircleGold(
+                            icon: '🎁',
+                            label: 'إهداء',
+                            // v16.9.7: كل خدمة في واجهة مستقلة — الإهداء والعيدية
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const CustomerGiftEidiyaScreen()),
+                            ),
+                          ),
+                          // «استرداد» يفتح ورقة طلب الاسترداد النقدي عبر وكيل (وليس صفحة الموافقات)
+                          _ActionCircleGold(icon: '↻', label: 'استرداد', onTap: () => showAgentRefundRequestSheet(context)),
+                          _ActionCircleGold(
+                            icon: '⋯',
+                            label: 'المزيد',
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => CustomerServicesView(onOpenMarket: widget.onOpenMore),
+                              ),
+                            )),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -725,21 +768,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 ),
 
               // ============ 4) شبكة الخدمات الرئيسية ============
-              // v16.9.6 (REQ العميل): حُذفت دوائر الإجراءات الأربعة من داخل
-              // البطاقة («موجودات داخل الكرت العلوي الآن محتويات المزيد») —
-              // وزر «المزيد» انتقل لعنوان قسم الخدمات لدخول الخدمات كاملة
-              SectionHead(
-                icon: Icons.grid_view_rounded,
-                title: 'خدمات المنصة',
-                sub: 'الخدمات الأساسية السريعة',
-                action: TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => CustomerServicesView(onOpenMarket: widget.onOpenMore)),
-                  ),
-                  child: const Text('المزيد ←', style: TextStyle(fontWeight: FontWeight.w900)),
-                ),
-              ),
+              // v16.9.8: رجعت دوائر الإجراءات الأربعة لبطاقة الرصيد كما كانت —
+              // فأعيد عنوان القسم لشكله الأصلي بلا زر «المزيد» (الدوائر فيها المزيد)
+              const SectionHead(icon: Icons.grid_view_rounded, title: 'خدمات المنصة', sub: 'الخدمات الأساسية السريعة'),
               GridView.count(
                 crossAxisCount: 3,
                 shrinkWrap: true,
@@ -870,6 +901,53 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
     );
   }
 
+}
+
+// دوائر الإجراءات الذهبية — v16.9.8 (REQ العميل): أعيدت كما كانت في بطاقة الرصيد
+class _ActionCircleGold extends StatelessWidget {
+  final dynamic icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ActionCircleGold({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    IconData iconData;
+    if (icon is IconData) {
+      iconData = icon;
+    } else if (icon == '＋') {
+      iconData = Icons.add_rounded;
+    } else if (icon == '↻') {
+      iconData = Icons.replay_rounded;
+    } else if (icon == '⋯') {
+      iconData = Icons.more_horiz_rounded;
+    } else {
+      iconData = SectionHead.iconForEmoji(icon.toString());
+    }
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF90CAF9).withValues(alpha: 0.5), width: 1.2),
+            ),
+            alignment: Alignment.center,
+            child: Icon(iconData, color: const Color(0xFF90CAF9), size: 22),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
 }
 
 // صندوق الخدمات النشطة (واعٍ بالثيم: يعمل في الفاتح والليلي بتباين صحيح)
