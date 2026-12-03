@@ -1,8 +1,9 @@
 // ============================================================
-// A2Z HORIZON — وسائل الدفع المضافة (REQ العميل 2/12)
-// «اضافة حساب محفظة الكترونية للدفع السريع، اضافة حساب بنكي،
-// واضافة بطاقة» — يدير المستخدم حساباته الخارجية ويختار منها
-// عند الدفع المباشر بدون تغذية (الدفع من محفظتي/بنكي/بطاقتي).
+// A2Z HORIZON — «حساباتي» — الحسابات المحفوظة (REQ العميل v16.9.6 — الخيار الأول)
+// «تدخل بيانات حسابك في بنك الكريمي أو وان كاش أو جيب أو جوالي وتحفظها
+// لتستخدمها في الدفع أو التغذية أو الاسترداد — العملية فورية عبر الـ API
+// بدون ما تحتاج كل مرة تدخل بيانات حسابك»
+// (الصفحة نفسها كانت «وسائل الدفع» — أعيدت تسميتها وأضيف المزودون اليمنيون)
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -45,7 +46,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'تعذر تحميل وسائل الدفع';
+        _error = 'تعذر تحميل حساباتك المحفوظة';
         _loading = false;
       });
     }
@@ -62,6 +63,15 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
         'CARD' => const Color(0xFF7C3AED),
         _ => const Color(0xFFB45309),
       };
+
+  /// v16.9.6 (REQ العميل): المزودون اليمنيون الأربعة — اختيار سريع يملأ
+  /// البيانات تلقائياً فلا تكتب إلا رقم حسابك واسمك
+  static const _yemeniProviders = <(String, String, String)>{
+    ('كريمي', 'BANK', 'بنك الكريمي'),
+    ('وان كاش', 'EWALLET', 'وان كاش ONE Cash'),
+    ('جيب', 'EWALLET', 'محفظة جيب Jaib'),
+    ('جوالي', 'EWALLET', 'محفظة جوالي Jawali'),
+  };
 
   Future<void> _openAddSheet() async {
     String kind = 'EWALLET';
@@ -84,11 +94,35 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('إضافة وسيلة دفع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                  const Text('إضافة حساب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
-                  Text('تُستخدم للدفع السريع المباشر — بدون تغذية الحساب',
+                  Text('حفظ بيانات حسابك لاستخدامها فوراً في التغذية والدفع والاسترداد',
                       style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
                   const SizedBox(height: 14),
+                  // v16.9.6: المزودون اليمنيون — اختيار واحد يضبط النوع والجهة تلقائياً
+                  Text('حساباتك السريعة:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(ctx))),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final p in _yemeniProviders)
+                        ActionChip(
+                          avatar: Icon(
+                            p.$2 == 'BANK' ? Icons.account_balance_rounded : Icons.account_balance_wallet_rounded,
+                            size: 16,
+                          ),
+                          label: Text(p.$1, style: const TextStyle(fontWeight: FontWeight.w900)),
+                          onPressed: () => setS(() {
+                            kind = p.$2;
+                            provider.text = p.$3;
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text('أو نوع آخر:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(ctx))),
+                  const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -183,7 +217,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('وسائل الدفع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('حساباتي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
         actions: [
           IconButton(icon: const Icon(Icons.add_rounded), tooltip: 'إضافة وسيلة', onPressed: _openAddSheet),
         ],
@@ -193,7 +227,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
         heroTag: 'pm_add',
         onPressed: _openAddSheet,
         icon: const Icon(Icons.add_card_rounded),
-        label: const Text('إضافة', style: TextStyle(fontWeight: FontWeight.w900)),
+        label: const Text('أضف حسابك', style: TextStyle(fontWeight: FontWeight.w900)),
       ),
       body: _loading
           ? const Center(child: LoadingView())
@@ -217,7 +251,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'هذه حساباتك الخارجية (محافظ إلكترونية/بنك/بطاقات) — عند الدفع تختار «الدفع من محفظتي الإلكترونية» أو «الدفع من حسابي البنكي» فتظهر لك هنا وودَع من حسابك إلى حساب المنصة فوراً — أسرع من التغذية',
+                                'حساباتك المحفوظة: بنك الكريمي • وان كاش • جيب • جوالي • بنوك • بطاقات — عند التغذية أو الدفع أو الاسترداد اختر «الدفع من حسابي» فتُستخدم بياناتك فوراً عبر الـ API بدون إدخالها كل مرة',
                                 style: TextStyle(fontSize: 11, height: 1.6, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700),
                               ),
                             ),
@@ -230,8 +264,8 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           padding: const EdgeInsets.symmetric(vertical: 40),
                           child: EmptyState(
                             icon: Icons.credit_card_off_rounded,
-                            title: 'لا توجد وسائل دفع بعد',
-                            sub: 'أضف محفظتك الإلكترونية أو حسابك البنكي أو بطاقتك للدفع السريع',
+                            title: 'لا توجد حسابات محفوظة بعد',
+                            sub: 'أضف حسابك في الكريمي أو وان كاش أو جيب أو جوالي للدفع الفوري',
                           ),
                         )
                       else

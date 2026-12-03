@@ -1,48 +1,31 @@
 // ============================================================
-// A2Z HORIZON — تبويب «الخدمات» (v16.9.1 — REQ العميل)
-// يُفتح من زر «المزيد» في الشاشة الرئيسية — ثلاثة تبويبات:
-// الخدمات (تخصيص العملات + المالية + التسوق) • العائلة • حسابي
-// زر «ترتيب الخدمات بالسحب» داخل تبويب الخدمات أسفل الشبكات
-// (انتقل من أعلى الصفحة — أعلى الصفحة نظيفة الآن)
-// — «الاسترداد» له زر مختصر داخل بطاقة المستخدم أصلاً
+// A2Z HORIZON — تبويب «الخدمات / المزيد» (v16.9.6 — تنظيف REQ العميل)
+// يُفتح من زر «المزيد» في عنوان قسم خدمات الشاشة الرئيسية — 3 تبويبات:
+// الخدمات (حساباتي والتمويل + العملات + النقاط والأجهزة + التسوق) •
+// العائلة • حسابي — حُذفت المكررات والحصالة (ممنوعة)، وانتقل الحساب
+// التجاري وتوثيق الحساب والخصوصية إلى الإعدادات بطلب العميل
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
-import '../common/join_flow_sheet.dart';
 import '../common/picker_sheet.dart';
 import '../common/widgets.dart';
 import 'payment_methods_page.dart';
-import 'vouchers_page.dart';
-import 'gift_basket_page.dart';
-import 'pfo_page.dart';
-import '../notifications_screen.dart';
-import 'customer_account_view.dart';
 import 'customer_life_pages.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_exchange_gift_view.dart';
 import 'customer_topup_hub_view.dart';
 import 'customer_family_pockets_view.dart';
-import 'customer_ops.dart';
-import 'customer_split_bill_view.dart';
 import 'funding_hub.dart';
-import 'agent_request_sheets.dart';
-import 'redeem_requests_page.dart';
-// v16.9 — مكتمل تقرير المحافظ اليمنية
-import 'customer_sada_requests_page.dart';
-import 'customer_limits_hub_page.dart';
+// v16.9.6 (REQ العميل): تنظيف «المزيد» — بقي: حساباتي + تغذية الحساب +
+// إهداء وعيدية + الاسترداد النقدي + عملاتي + تبديل العملات + النقاط +
+// الأجهزة + التسوق — الحصالة ممنوعة والمكررات حُذفت والتجاري/التوثيق
+// انتقلا للإعدادات
 import 'customer_devices_page.dart';
-import 'customer_privacy_account_page.dart';
 import 'customer_cash_code_page.dart';
-import 'customer_offline_sms_sheet.dart';
-// v16.7 — خدمات الهندسة العكسية للمحافظ اليمنية
-import 'customer_money_boxes_page.dart';
-import 'customer_expenses_page.dart';
-import 'customer_virtual_card_page.dart';
 import 'customer_loyalty_page.dart';
-import 'customer_airtime_advance_page.dart';
 
 /// بلاطة خدمة شبكية — الهوية الرسمية: أيقونة في صندوق ملوّن + عنوان + سطر فرعي
 class ServiceGridTile extends StatelessWidget {
@@ -298,47 +281,33 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // ---------- المالية ----------
+    // ---------- المالية (v16.9.6 — تنظيف REQ العميل) ----------
+    // «بالنسبة لخيارات المزيد نضفها» — بقي هنا: حساباتي (الخيار الأول) +
+    // تغذية الحساب + إهداء وعيدية + الاسترداد النقدي (التدفق المعتمد بالكود).
+    // حُذفت المكررات: استرداد عبر وكيل/لبنك، طلباتي لدى الوكلاء، مطالباتي
+    // السابقة، طلب سداد، حدودي وسقوف، إدارة المصروفات، البطاقة الافتراضية،
+    // سلفة الشحن، تقسيم الفاتورة، رمز POS، الضمان المالي، وسائل الدفع
+    // (صارت «حساباتي»)، القسائم، إهداء سلة، الدفع عن الآخرين، بدون نت،
+    // الخصوصية والحساب (انتقلت للإعدادات) — والحصالة ممنوعة حُذفت نهائياً
     final finance = <Widget>[
+      // v16.9.6 (REQ العميل — الخيار الأول): «حساباتي» — تدخل بيانات حساباتك
+      // (بنك الكريمي • وان كاش • جيب • جوالي) وتحفظها لتستخدمها فوراً في
+      // التغذية والدفع والاسترداد عبر الـ API بلا إدخالها في كل مرة
+      if (_match('حساباتي حسابات محفوظة كريمي وان كاش جيب جوالي وسائل دفع', ''))
+        ServiceGridTile(
+          icon: Icons.account_balance_wallet_rounded,
+          tint: const Color(0xFF059669),
+          label: 'حساباتي',
+          sub: 'كريمي • وان كاش • جيب • جوالي',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage())),
+        ),
       if (_match('تغذية الحساب إيداع رصيد وكيل بنك محفظة', ''))
         ServiceGridTile(
           icon: Icons.add_card_rounded,
-          tint: const Color(0xFF059669),
-          label: 'تغذية الحساب',
-          sub: 'وكيل • بنك • محفظة',
-          onTap: () => showFundingHubSheet(context),
-        ),
-      if (_match('استرداد نقدي وكيل', ''))
-        ServiceGridTile(
-          icon: Icons.storefront_rounded,
-          tint: const Color(0xFFC2410C),
-          label: 'استرداد عبر وكيل',
-          sub: 'نقداً بيد اليد',
-          onTap: () => showAgentRefundRequestSheet(context),
-        ),
-      if (_match('استرداد بنك محفظة تحويل', ''))
-        ServiceGridTile(
-          icon: Icons.account_balance_rounded,
           tint: const Color(0xFF0F766E),
-          label: 'استرداد لبنك/محفظة',
-          sub: 'بعد اعتماد الإدارة',
-          onTap: () => showRedeemRequestSheet(context),
-        ),
-      if (_match('طلباتي الوكلاء متابعة إلغاء', ''))
-        ServiceGridTile(
-          icon: Icons.playlist_add_check_rounded,
-          tint: A2Z.primary,
-          label: 'طلباتي لدى الوكلاء',
-          sub: 'متابعة وإلغاء',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAgentRequestsPage())),
-        ),
-      if (_match('مطالبات إيداع سجل تتبع', ''))
-        ServiceGridTile(
-          icon: Icons.history_edu_rounded,
-          tint: A2Z.primary,
-          label: 'مطالباتي السابقة',
-          sub: 'تتبع الحالة',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RedeemAndDepositsPage())),
+          label: 'تغذية الحساب',
+          sub: 'وكيل • بنك • محفظة • من حساباتي',
+          onTap: () => showFundingHubSheet(context),
         ),
       if (_match('إهداء عيدية مظروف هدية', ''))
         ServiceGridTile(
@@ -348,170 +317,13 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           sub: 'مظروف فوري',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 1))),
         ),
-      if (_match('تبديل عملات صرافة عملة', ''))
-        ServiceGridTile(
-          icon: Icons.currency_exchange_rounded,
-          tint: const Color(0xFFB45309),
-          label: 'تبديل العملات',
-          sub: 'صرافة فورية',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
-        ),
-      if (_match('نقاط مكافآت استبدال ولاء', ''))
-        ServiceGridTile(
-          icon: Icons.stars_rounded,
-          tint: const Color(0xFF7C3AED),
-          label: 'استبدال النقاط',
-          sub: 'نقاط لنقد',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 2))),
-        ),
-      if (_match('نقاط مستويات ولاء برونزي فضي ذهبي', ''))
-        ServiceGridTile(
-          icon: Icons.workspace_premium_rounded,
-          tint: const Color(0xFFB45309),
-          label: 'النقاط والمستويات',
-          sub: 'برونزي ← بلاتيني',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoyaltyPage())),
-        ),
-      if (_match('حصالة ادخار هدف saving وفرات', ''))
-        ServiceGridTile(
-          icon: Icons.savings_rounded,
-          tint: const Color(0xFF0F766E),
-          label: 'حصالات الإدخار',
-          sub: 'ادخر لهدفك',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MoneyBoxesPage())),
-        ),
-      // v16.8 (REQ العميل): إدارة المصروفات — تسجيل وتصنيف وموازنة شهرية
-      if (_match('مصروف expenses إدارة موازنة categories', ''))
-        ServiceGridTile(
-          icon: Icons.pie_chart_rounded,
-          tint: const Color(0xFF7C2D12),
-          label: 'إدارة المصروفات',
-          sub: 'سجّل واتبع موازنتك',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExpensesPage())),
-        ),
-      // ============================================================
-      // v16.9 — مكتمل تقرير المحافظ اليمنية (خدمات جديدة)
-      // ============================================================
-      if (_match('طلب سداد جمع أموال مطالبة جماعية فردية', ''))
-        ServiceGridTile(
-          icon: Icons.request_quote_rounded,
-          tint: const Color(0xFF0E7490),
-          label: 'طلب سداد',
-          sub: 'مطالبة فردية أو جماعية',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSadaRequestsPage())),
-        ),
-      if (_match('حدودي سقوف حدود limits استهلاك', ''))
-        ServiceGridTile(
-          icon: Icons.speed_rounded,
-          tint: const Color(0xFF15803D),
-          label: 'حدودي وسقوف حسابي',
-          sub: 'شاهد استهلاكك اليومي',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerLimitsHubPage())),
-        ),
       if (_match('استرداد نقدي كود وكيل صراف cash code', ''))
         ServiceGridTile(
           icon: Icons.local_atm_rounded,
-          tint: const Color(0xFFB45309),
-          label: 'الاسترداد النقدي بالكود',
-          sub: 'كود آمن للوكيل — 6 ساعات',
+          tint: const Color(0xFFC2410C),
+          label: 'الاسترداد النقدي',
+          sub: 'كود آمن لدى الوكيل — 6 ساعات',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCashCodePage())),
-        ),
-      if (_match('أجهزتي أجهزة موثوقة devices جهاز', ''))
-        ServiceGridTile(
-          icon: Icons.devices_rounded,
-          tint: const Color(0xFF334155),
-          label: 'أجهزتي الموثوقة',
-          sub: 'حد 3 أجهزة برمز تفعيل',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerDevicesPage())),
-        ),
-      if (_match('خصوصية رقم بديل alias حذف حساب حسابي', ''))
-        ServiceGridTile(
-          icon: Icons.privacy_tip_rounded,
-          tint: const Color(0xFF1D4ED8),
-          label: 'الخصوصية والحساب',
-          sub: 'الرقم البديل + حذف الحساب',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerPrivacyAccountPage())),
-        ),
-      if (_match('بدون نت أوفلاين طوارئ رسالة sms offline', ''))
-        ServiceGridTile(
-          icon: Icons.portable_wifi_off_rounded,
-          tint: const Color(0xFF92400E),
-          label: 'الوضع بدون نت (SMS)',
-          sub: 'رسالة طوارئ موحدة — نمط كاش ONE',
-          onTap: () => showOfflineSmsSheet(context),
-        ),
-      if (_match('بطاقة افتراضية فيزا اونلاين virtual', ''))
-        ServiceGridTile(
-          icon: Icons.credit_card_rounded,
-          tint: const Color(0xFF334155),
-          label: 'البطاقة الافتراضية',
-          sub: 'شراء وتسوق أونلاين',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VirtualCardPage())),
-        ),
-      if (_match('سلفة شحن دفعة مقدمة advance قرض صغير', ''))
-        ServiceGridTile(
-          icon: Icons.bolt_rounded,
-          tint: const Color(0xFF92400E),
-          label: 'سلفة الشحن',
-          sub: 'اشحن الآن وسدد لاحقاً',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AirtimeAdvancePage())),
-        ),
-      if (_match('تقسيم فاتورة جماعي دفع', ''))
-        ServiceGridTile(
-          icon: Icons.call_split_rounded,
-          tint: A2Z.primary,
-          label: 'تقسيم الفاتورة',
-          sub: 'دفع جماعي',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSplitBillView())),
-        ),
-      if (_match('رمز تفويض نقطة بيع pos', ''))
-        ServiceGridTile(
-          icon: Icons.point_of_sale_rounded,
-          tint: const Color(0xFF0F766E),
-          label: 'رمز POS',
-          sub: 'دفع عند الكاشير',
-          onTap: () => showPosAuthSheet(context),
-        ),
-      if (_match('ضمان مالي معلق p2p معاملة', ''))
-        ServiceGridTile(
-          icon: Icons.shield_rounded,
-          tint: const Color(0xFF047857),
-          label: 'الضمان المالي',
-          sub: 'P2P Escrow',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EscrowPage())),
-        ),
-      // النظام المالي الموسع (REQ العميل 2/12)
-      if (_match('وسائل الدفع محفظة بنك بطاقة حسابات', ''))
-        ServiceGridTile(
-          icon: Icons.credit_card_rounded,
-          tint: const Color(0xFF7C3AED),
-          label: 'وسائل الدفع',
-          sub: 'محفظة • بنك • بطاقة',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage())),
-        ),
-      if (_match('قسائم قسيمة هدية تسويقية رمز', ''))
-        ServiceGridTile(
-          icon: Icons.local_offer_rounded,
-          tint: const Color(0xFFDC2626),
-          label: 'القسائم',
-          sub: 'إهداء ورموز دفع',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VouchersPage())),
-        ),
-      if (_match('إهداء سلة مشتريات هدية تسوق توصيل', ''))
-        ServiceGridTile(
-          icon: Icons.shopping_basket_rounded,
-          tint: const Color(0xFFB45309),
-          label: 'إهداء سلة مشتريات',
-          sub: 'هدية بقيمة محجوزة',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftBasketPage())),
-        ),
-      if (_match('الدفع عن الآخرين سقف طلب دفع', ''))
-        ServiceGridTile(
-          icon: Icons.volunteer_activism_rounded,
-          tint: const Color(0xFF059669),
-          label: 'الدفع عن الآخرين',
-          sub: 'سقف وقائمة مسموح لهم',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PayForOthersPage())),
         ),
     ];
 
@@ -595,58 +407,11 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
         ),
     ];
 
-    // ---------- حسابي ----------
+    // ---------- حسابي (v16.9.6 — تنظيف REQ العميل) ----------
+    // توثيق الهوية والحساب التجاري مكانهم الإعدادات («مكانهم في الاعدادات
+    // والان مكررين»)، سداد الفواتير مكرر مع قسم التسوق، والإشعارات لها زر
+    // في الرأس — بقي موافقاتي فقط هنا
     final account = <Widget>[
-      if (_match('توثيق هوية kyc سيلفي', ''))
-        ServiceGridTile(
-          icon: Icons.verified_user_rounded,
-          tint: const Color(0xFF047857),
-          label: 'توثيق الهوية',
-          sub: 'رفع الحدود',
-          onTap: () {
-            final appNow = context.read<AppState>();
-            final meNow = appNow.me;
-            if (meNow == null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('سجّل الدخول أولاً', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
-                  backgroundColor: const Color(0xFF0A1F44),
-                  behavior: SnackBarBehavior.floating,
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-              return;
-            }
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => CustomerKycScreen(
-                  me: meNow,
-                  onKycSubmitted: () async {
-                    await appNow.refresh();
-                  },
-                ),
-              ),
-            );
-          },
-        ),
-      if (_match('انضم نشاط تجار منشأة سجل', ''))
-        ServiceGridTile(
-          icon: Icons.store_mall_directory_rounded,
-          tint: const Color(0xFFD97706),
-          label: 'انضم بنشاطك',
-          sub: 'سجّل منشأتك',
-          onTap: () => JoinFlowSheet.show(context),
-        ),
-      // بعد حذف الدرج الجانبي: سداد الفواتير العام وموافقاتي هنا لضمان الوصول
-      if (_match('سداد فواتير كهرباء ماء اتصالات', ''))
-        ServiceGridTile(
-          icon: Icons.receipt_long_rounded,
-          tint: const Color(0xFF0E7490),
-          label: 'سداد الفواتير',
-          sub: 'كهرباء وماء واتصالات',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage())),
-        ),
       if (_match('موافقاتي إذن موافقة صلاحيات', ''))
         ServiceGridTile(
           icon: Icons.fact_check_rounded,
@@ -655,35 +420,47 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
           sub: 'الأذونات المعلّقة',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConsentsPage())),
         ),
-      if (_match('إشعارات تنبيهات', ''))
+    ];
+
+    // ---------- العملات (v16.9.6 — «الي بانحتاجه عملاتي وتبديل العملات») ----------
+    // دمج «تبديل بين الجيوب» + «إضافة عملة جديدة» في بلاطة «عملاتي» واحدة
+    final currencies = <Widget>[
+      if (_match('عملاتي جيوب العملات إضافة عملة تبديل جزئي كلي', ''))
         ServiceGridTile(
-          icon: Icons.notifications_rounded,
-          tint: A2Z.primary,
-          label: 'الإشعارات',
-          sub: '${app.unread} غير مقروءة',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          icon: Icons.account_balance_wallet_outlined,
+          tint: const Color(0xFFB45309),
+          label: 'عملاتي',
+          sub: 'جيوب العملات وإضافتها',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
+        ),
+      if (_match('تبديل عملات صرافة عملة', ''))
+        ServiceGridTile(
+          icon: Icons.currency_exchange_rounded,
+          tint: const Color(0xFF0E7490),
+          label: 'تبديل العملات',
+          sub: 'صرافة فورية',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
         ),
     ];
 
-    // ---------- تخصيص عملات الحساب (v16.5 — REQ العميل) ----------
-    // «تبديل عملات الجيوب الثلاثة تكون منفصل: جزئي أو كلي؛ وإضافة عملة
-    // جديدة تكون لحالها — وهي تغيير عملة الجيب بعملة جديدة كلياً»
-    final currencies = <Widget>[
-      if (_match('تبديل جزئي كلي جيوب عملات صرافة', ''))
+    // ---------- النقاط والأجهزة (v16.9.6 — «النقاط النقاط لحالهن») ----------
+    // دمج «استبدال النقاط» + «النقاط والمستويات» في بلاطة «النقاط» واحدة
+    final pointsDevices = <Widget>[
+      if (_match('النقاط نقاط مستويات ولاء استبدال مكافآت', ''))
         ServiceGridTile(
-          icon: Icons.swap_horiz_rounded,
-          tint: const Color(0xFFB45309),
-          label: 'تبديل بين الجيوب',
-          sub: 'جزئي أو كلي — YER/SAR/USD',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
+          icon: Icons.stars_rounded,
+          tint: const Color(0xFF7C3AED),
+          label: 'النقاط',
+          sub: 'رصيدك ومستوياتك واستبدالها',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoyaltyPage())),
         ),
-      if (_match('إضافة عملة جديدة استبدال جيب يمني جديد قديم', ''))
+      if (_match('أجهزتي أجهزة موثوقة devices جهاز', ''))
         ServiceGridTile(
-          icon: Icons.add_circle_outline_rounded,
-          tint: const Color(0xFF059669),
-          label: 'إضافة عملة جديدة',
-          sub: 'استبدال عملة جيب كلياً — يمني جديد/قديم',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 0))),
+          icon: Icons.devices_rounded,
+          tint: const Color(0xFF334155),
+          label: 'أجهزتي الموثوقة',
+          sub: 'حد 3 أجهزة برمز تفعيل',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerDevicesPage())),
         ),
     ];
 
@@ -692,10 +469,11 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
             if (t is ServiceGridTile) t.label,
         ];
 
-    // v16.9.1: تسميات خدمات تبويب «الخدمات» فقط — لورقة الترتيب بالسحب
+    // v16.9.6: تسميات خدمات تبويب «الخدمات» فقط — لورقة الترتيب بالسحب
     final servicesLabels = [
-      ...labelsOf(_sortedTiles(currencies)),
       ...labelsOf(_sortedTiles(finance)),
+      ...labelsOf(_sortedTiles(currencies)),
+      ...labelsOf(_sortedTiles(pointsDevices)),
       ...labelsOf(_sortedTiles(shopping)),
     ];
 
@@ -789,11 +567,12 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (currencies.isEmpty && finance.isEmpty && shopping.isEmpty)
+                        if (currencies.isEmpty && finance.isEmpty && pointsDevices.isEmpty && shopping.isEmpty)
                           noResults()
                         else ...[
-                          grid('تخصيص عملات الحساب', currencies),
-                          grid('المالية والتحويلات', finance),
+                          grid('حساباتي والتمويل', finance),
+                          grid('العملات', currencies),
+                          grid('النقاط والأجهزة', pointsDevices),
                           grid('التسوق والخدمات', shopping),
                           // v16.9.1: زر الترتيب بالسحب داخل تبويب الخدمات —
                           // أسفل الشبكات بدل أعلى الصفحة (REQ العميل)

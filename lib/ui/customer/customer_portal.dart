@@ -6,6 +6,7 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -18,13 +19,8 @@ import 'customer_activities.dart';
 import 'customer_life_pages.dart';
 import 'customer_market.dart';
 import 'customer_wallet_pages.dart';
-import 'customer_exchange_gift_view.dart';
 import 'customer_services_view.dart';
 import 'customer_settings_view.dart';
-import 'customer_cash_code_page.dart';
-import 'customer_ops.dart';
-import 'agent_request_sheets.dart';
-import 'funding_hub.dart';
 import 'customer_topup_hub_view.dart';
 
 class CustomerPortal extends StatefulWidget {
@@ -42,6 +38,33 @@ class _CustomerPortalState extends State<CustomerPortal> {
   // مرئي يمين/يسار (لا مجرد رصد velocity) + شريط سفلي مخصص لكل واجهة
   int _currentTab = 0;
   final PageController _pageCtrl = PageController(initialPage: 0);
+
+  @override
+  void initState() {
+    super.initState();
+    // v16.9.6 (REQ العميل): تنبيه الاكتشاف مرة واحدة فقط — «يمكنك تصفح
+    // خدمات أكثر بالتبديل بين الواجهات عبر السحب يميناً ويساراً»
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future.delayed(const Duration(milliseconds: 1100));
+      if (!mounted) return;
+      try {
+        final p = await SharedPreferences.getInstance();
+        if (p.getBool('a2z_swipe_hint_shown') == true) return;
+        if (!mounted) return;
+        await p.setBool('a2z_swipe_hint_shown', true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'يمكنك تصفح خدمات أكثر بالتبديل بين الواجهات عبر السحب يميناً ويساراً',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+            ),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 4),
+          ),
+        );
+      } catch (_) {}
+    });
+  }
 
   @override
   void dispose() {
@@ -83,18 +106,18 @@ class _CustomerPortalState extends State<CustomerPortal> {
           _goTab(1); // ثم افتح تبويب السوق
         },
       ),
-      const MarketScreen(),
+      // v16.9.6: مؤشر النقاط داخل شريط السوق نفسه ينقل بين الواجهات الثلاث
+      MarketScreen(onGoToPage: _goTab),
       CustomerActivitiesScreen(
         onOpenMarket: () => _goTab(1),
       ),
     ];
 
-    // حُذف الدرج الجانبي (A2ZSideDrawer): كانت عناصره مكررة لتبويب الخدمات + الإعدادات
-    // — زر القائمة ☰ لا يظهر لأن onMenu لم يُمرَّر لـ A2ZHeader
-    // إصلاح REQ العميل: شريط التنقل كان Positioned فوق المحتوى فيُغطي الخدمات
-    // — أصبح bottomNavigationBar رسمياً ككل البوابات فلا يغطي أي محتوى أبداً
-    // v16.5: السحب لليمين واليسار يبدّل بين الرئيسية والسوق والأنشطة (RTL:
-    // السحب لليسار = التالي، والسحب لليمين = السابق)
+    // v16.9.6 (REQ العميل): الشريط السفلي لكل واجهة الخاص بها والتنقل بالسحب يمين/يسار
+    //  • الرئيسية: شريط الأدوات الموحد (انضم بنشاطك/دخول نشاطك + نقطة البيع
+    //    بطلب العميل هنا فقط) + شريط التنقل العائم نفسه دون تغيير
+    //  • السوق: شريطه الخاص حصرياً — شريط الرئيسية لا يظهر تحته
+    //  • الأنشطة: شريطه الخاص (السجل المالي/المعادن/المكافآت/حسابي)
     return Scaffold(
       appBar: A2ZHeader(
         unreadCount: app.unread,
@@ -117,17 +140,23 @@ class _CustomerPortalState extends State<CustomerPortal> {
           for (final s in screens) _KeepAlivePage(child: s),
         ],
       ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // الشريط السفلي المخصص لكل واجهة — لكل تبويب أدواته السريعة الخاصة
-          if (_currentTab != 1) _PerInterfaceStrip(tab: _currentTab, goTab: _goTab),
-          A2ZBottomNav(
-            currentIndex: _currentTab,
-            onTap: _goTab,
+      bottomNavigationBar: switch (_currentTab) {
+        // السوق: شريطه الداكن الخاص داخل شاشته — بلا شريط التنقل تحته
+        1 => null,
+        // الأنشطة: شريط أدواتها الخاص فقط — بلا شريط التنقل تحته
+        2 => _ScreenToolsStrip(tab: 2, goTab: _goTab),
+        // الرئيسية: شريط الأدوات + شريط التنقل العائم كما هو
+        _ => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ScreenToolsStrip(tab: 0, goTab: _goTab),
+              A2ZBottomNav(
+                currentIndex: _currentTab,
+                onTap: _goTab,
+              ),
+            ],
           ),
-        ],
-      ),
+      },
     );
   }
 }
@@ -156,102 +185,141 @@ class _KeepAlivePageState extends State<_KeepAlivePage> with AutomaticKeepAliveC
 }
 
 // ============================================================
-// الشريط السفلي المخصص لكل واجهة (REQ العميل 2/12):
-// «اعدادات وشريط سفلي مخصص لكل واجهه — وكذا يكون واضح أفضل»
-// الرئيسية: أدوات المحفظة السريعة — الأنشطة: السجلات والمحفظة
-// تبويب السوق يستثنى: له شريطه الخاص (السلة/سجل التسوق/المكافآت/الفئات)
+// v16.9.6 (REQ العميل): الشريط السفلي الموحد لكل واجهة — نوع واحد
+// احترافي (نمط كحلي داكن الموحّد كما شريط السوق المعتمد) يتغير محتواه
+// حسب الواجهة، والتنقل بين الواجهات الثلاث بالسحب يمين/يسار:
+//  • الرئيسية: انضم بنشاطك/دخول نشاطك (اختصار) + نقطة البيع — بطلب العميل
+//    تظهر في الشريط السفلي للشاشة الأولى فقط
+//  • الأنشطة: السجل المالي • المعادن • المكافآت • حسابي
+//  • السوق: له شريطه الخاص داخل شاشته (السلة/سجل التسوق/المفضلة/…)
+// + مؤشر النقاط الثلاث لموضع الواجهة (REQ العميل «زي النقاط») — قابل
+//   للنقر للانتقال المباشر بين الواجهات
 // ============================================================
-class _PerInterfaceStrip extends StatelessWidget {
+class _ScreenToolsStrip extends StatelessWidget {
   final int tab;
   final ValueChanged<int> goTab;
 
-  const _PerInterfaceStrip({required this.tab, required this.goTab});
+  const _ScreenToolsStrip({required this.tab, required this.goTab});
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final app = context.watch<AppState>();
+    final hasBusinessAccess = app.availablePortals.contains('merchant') ||
+        app.availablePortals.contains('pos') ||
+        app.availablePortals.contains('driver');
 
-    final List<_StripItem> items;
-    switch (tab) {
-      case 0:
-        items = [
-          _StripItem(Icons.add_card_rounded, 'تغذية الحساب', () => showFundingHubSheet(context)),
-          // v16.9.3 (REQ العميل): حُذف «من جيب آخر» (تغذية من جيب إلى جيب —
-          // ليست جزءاً من نظامنا) و«استرداد نقدي» أصبح التدفق الحقيقي المعتمد:
-          // كود الاسترداد النقدي لدى الوكيل (تجميد + صرف موثق)
-          _StripItem(Icons.local_atm_rounded, 'استرداد نقدي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCashCodePage()))),
-          _StripItem(Icons.currency_exchange_rounded, 'تبديل عملة', () => showExchangeSheet(context)),
-        ];
-        break;
-      case 2:
-        items = [
-          _StripItem(Icons.receipt_long_rounded, 'السجل المالي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LedgerPage()))),
-          _StripItem(Icons.toll_rounded, 'المعادن', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),
-          _StripItem(Icons.emoji_events_rounded, 'المكافآت', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
-          _StripItem(Icons.person_rounded, 'حسابي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage()))),
-        ];
-        break;
-      default:
-        items = const [];
+    final List<_ToolItem> items;
+    if (tab == 0) {
+      items = [
+        // اختصار النشاط: إن كانت له أدوار → «دخول نشاطك» وإلا → «انضم بنشاطك»
+        if (hasBusinessAccess)
+          _ToolItem(Icons.store_mall_directory_rounded, 'دخول نشاطك', () {
+            if (app.availablePortals.contains('merchant')) {
+              app.setPortal('merchant');
+            } else if (app.availablePortals.contains('pos')) {
+              app.setPortal('pos');
+            } else if (app.availablePortals.contains('driver')) {
+              app.setPortal('driver');
+            }
+          })
+        else
+          _ToolItem(Icons.storefront_rounded, 'انضم بنشاطك', () => JoinFlowSheet.show(context)),
+        // نقطة البيع — في الشريط السفلي للشاشة الأولى فقط (REQ العميل)
+        _ToolItem(Icons.point_of_sale_rounded, 'نقطة البيع', () => app.setPortal('pos')),
+      ];
+    } else {
+      items = [
+        _ToolItem(Icons.receipt_long_rounded, 'السجل المالي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LedgerPage()))),
+        _ToolItem(Icons.toll_rounded, 'المعادن', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),
+        _ToolItem(Icons.emoji_events_rounded, 'المكافآت', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
+        _ToolItem(Icons.person_rounded, 'حسابي', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage()))),
+      ];
     }
 
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: cs.surface,
-        border: Border(top: BorderSide(color: cs.outline.withValues(alpha: 0.35))),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0A1F44),
+        border: Border(top: BorderSide(color: Color(0xFF1976D2), width: 1)),
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 62,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            scrollDirection: Axis.horizontal,
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 6),
-            itemBuilder: (ctx, i) {
-              final it = items[i];
-              return InkWell(
-                onTap: it.onTap,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.07),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(it.icon, size: 17, color: cs.primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        it.label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: cs.onSurface,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 7),
+            _SwipeDots(current: tab, goTab: goTab),
+            const SizedBox(height: 2),
+            SizedBox(
+              height: 52,
+              child: Row(
+                children: [
+                  for (final it in items)
+                    Expanded(
+                      child: InkWell(
+                        onTap: it.onTap,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(it.icon, size: 20, color: Colors.white),
+                            const SizedBox(height: 3),
+                            Text(
+                              it.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w800),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _StripItem {
+class _ToolItem {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  const _StripItem(this.icon, this.label, this.onTap);
+  const _ToolItem(this.icon, this.label, this.onTap);
+}
+
+/// مؤشر النقاط الثلاث — موضع الواجهة الحالية بين الواجهات الثلاث
+/// (الرئيسية • السوق • الأنشطة) — قابل للنقر للانتقال المباشر
+class _SwipeDots extends StatelessWidget {
+  final int current;
+  final ValueChanged<int> goTab;
+  const _SwipeDots({required this.current, required this.goTab});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < 3; i++)
+          GestureDetector(
+            onTap: () => goTab(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == current ? 18 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i == current ? const Color(0xFF4FC3F7) : Colors.white24,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 // ============================================================
@@ -638,39 +706,6 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
-                    // الصف الرابع: دوائر الإجراءات الأربعة (تغذية • إهداء • استرداد • المزيد)
-                    Container(
-                      padding: const EdgeInsets.only(top: 14),
-                      decoration: const BoxDecoration(
-                        border: Border(top: BorderSide(color: Color(0x386090D0))),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _ActionCircleGold(icon: '＋', label: 'تغذية الحساب', onTap: () => showFundingHubSheet(context)),
-                          _ActionCircleGold(
-                            icon: '🎁',
-                            label: 'إهداء',
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const CustomerExchangeGiftView(initialTab: 1)),
-                            ),
-                          ),
-                          // «استرداد» يفتح ورقة طلب الاسترداد النقدي عبر وكيل (وليس صفحة الموافقات)
-                          _ActionCircleGold(icon: '↻', label: 'استرداد', onTap: () => showAgentRefundRequestSheet(context)),
-                          _ActionCircleGold(
-                            icon: '⋯',
-                            label: 'المزيد',
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => CustomerServicesView(onOpenMarket: widget.onOpenMore),
-                              ),
-                            )),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -690,7 +725,21 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 ),
 
               // ============ 4) شبكة الخدمات الرئيسية ============
-              const SectionHead(icon: Icons.grid_view_rounded, title: 'خدمات المنصة', sub: 'الخدمات الأساسية السريعة'),
+              // v16.9.6 (REQ العميل): حُذفت دوائر الإجراءات الأربعة من داخل
+              // البطاقة («موجودات داخل الكرت العلوي الآن محتويات المزيد») —
+              // وزر «المزيد» انتقل لعنوان قسم الخدمات لدخول الخدمات كاملة
+              SectionHead(
+                icon: Icons.grid_view_rounded,
+                title: 'خدمات المنصة',
+                sub: 'الخدمات الأساسية السريعة',
+                action: TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => CustomerServicesView(onOpenMarket: widget.onOpenMore)),
+                  ),
+                  child: const Text('المزيد ←', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ),
               GridView.count(
                 crossAxisCount: 3,
                 shrinkWrap: true,
@@ -821,53 +870,6 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
     );
   }
 
-}
-
-// دوائر الإجراءات الذهبية
-class _ActionCircleGold extends StatelessWidget {
-  final dynamic icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ActionCircleGold({required this.icon, required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    IconData iconData;
-    if (icon is IconData) {
-      iconData = icon;
-    } else if (icon == '＋') {
-      iconData = Icons.add_rounded;
-    } else if (icon == '↻') {
-      iconData = Icons.replay_rounded;
-    } else if (icon == '⋯') {
-      iconData = Icons.more_horiz_rounded;
-    } else {
-      iconData = SectionHead.iconForEmoji(icon.toString());
-    }
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF90CAF9).withValues(alpha: 0.5), width: 1.2),
-            ),
-            alignment: Alignment.center,
-            child: Icon(iconData, color: const Color(0xFF90CAF9), size: 22),
-          ),
-          const SizedBox(height: 6),
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
-        ],
-      ),
-    );
-  }
 }
 
 // صندوق الخدمات النشطة (واعٍ بالثيم: يعمل في الفاتح والليلي بتباين صحيح)

@@ -11,9 +11,11 @@ import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/security_center.dart';
 import '../common/widgets.dart';
+import '../common/join_flow_sheet.dart';
 import '../notifications_screen.dart';
 import 'customer_account_view.dart';
 import 'customer_life_pages.dart';
+import 'customer_privacy_account_page.dart';
 import 'customer_support_about_view.dart';
 import 'currency_customize_sheet.dart';
 import 'display_name_sheet.dart';
@@ -266,6 +268,34 @@ class CustomerSettingsView extends StatelessWidget {
                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
                 subtitle: Text(
                   me.isVerified ? 'حسابك موثق — الحدود الكاملة مفعّلة' : 'بطاقة/جواز/رخصة + سيلفي لرفع الحدود',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              // v16.9.6 (REQ العميل): «الحساب التجاري وتوثيق الحساب مكانهم في
+              // الاعدادات والان مكررين» — انضم بنشاطك انتقل من المزيد إلى هنا
+              ListTile(
+                onTap: () => JoinFlowSheet.show(context),
+                leading: Icon(Icons.store_mall_directory_rounded, color: cs.primary, size: 22),
+                title: const Text('الحساب التجاري — انضم بنشاطك',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                  'سجّل منشأتك التجارية أو تابع طلب انضمامك',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              // v16.9.6: الخصوصية والحساب (الرقم البديل + حذف الحساب) انتقلت من المزيد
+              ListTile(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CustomerPrivacyAccountPage()),
+                ),
+                leading: Icon(Icons.privacy_tip_rounded, color: cs.primary, size: 22),
+                title: const Text('الخصوصية والحساب',
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
+                subtitle: Text(
+                  'الرقم البديل + حذف الحساب',
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                 ),
                 trailing: const Icon(Icons.chevron_left_rounded, size: 20),
