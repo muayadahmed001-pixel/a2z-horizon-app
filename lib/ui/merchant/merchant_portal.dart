@@ -26,7 +26,8 @@ import 'merchant_sales_analytics_view.dart';
 import 'merchant_staff_view.dart';
 import 'merchant_inventory_stock_view.dart';
 import 'merchant_products_catalog_view.dart';
-import 'merchant_categories_view.dart';
+import 'merchant_sections_view.dart';
+import 'merchant_pricing_view.dart';
 import 'merchant_delivery_management_view.dart';
 import 'merchant_coupons_management_view.dart';
 import 'merchant_promotions_offers_view.dart';
@@ -1160,9 +1161,30 @@ class _MerchantHomeState extends State<_MerchantHome> {
                       crossAxisSpacing: 12,
                       childAspectRatio: 0.96,
                       children: [
+                        // ===== الخدمات الثلاث الأولى (طلب العميل: الأقسام ثم التسعير ثم الفريق) =====
                         _buildWhiteBtn(
-                          icon: Icons.people_alt_outlined,
-                          label: 'الموظفين',
+                          icon: Icons.category_outlined,
+                          label: 'الأقسام',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MerchantSectionsView(initialStoreId: activeStore?.id),
+                            ),
+                          ),
+                        ),
+                        _buildWhiteBtn(
+                          icon: Icons.sell_outlined,
+                          label: 'التسعير',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MerchantPricingView(initialStoreId: activeStore?.id),
+                            ),
+                          ),
+                        ),
+                        _buildWhiteBtn(
+                          icon: Icons.groups_rounded,
+                          label: 'الفريق',
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -1170,16 +1192,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             ),
                           ),
                         ),
-                        _buildWhiteBtn(
-                          icon: Icons.layers_outlined,
-                          label: 'الكميات',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MerchantInventoryStockView(initialStoreId: activeStore?.id),
-                            ),
-                          ),
-                        ),
+                        // ===== بقية الخدمات (بعد الثلاث الأولى) =====
                         _buildWhiteBtn(
                           icon: Icons.inventory_2_outlined,
                           label: 'المنتجات',
@@ -1191,12 +1204,12 @@ class _MerchantHomeState extends State<_MerchantHome> {
                           ),
                         ),
                         _buildWhiteBtn(
-                          icon: Icons.category_outlined,
-                          label: 'التصنيفات',
+                          icon: Icons.layers_outlined,
+                          label: 'الكميات',
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => MerchantCategoriesView(initialStoreId: activeStore?.id),
+                              builder: (_) => MerchantInventoryStockView(initialStoreId: activeStore?.id),
                             ),
                           ),
                         ),
@@ -2361,7 +2374,12 @@ class _MerchantMenuState extends State<_MerchantMenu> {
       body: RefreshIndicator(
         onRefresh: () async => app.bump(),
         child: FutureBuilder<List<dynamic>>(
-          future: Future.wait([app.repo.myStores(app.me!.id), app.repo.allMerchantProducts(app.me!.id)]),
+          future: Future.wait([
+            app.repo.myStores(app.me!.id),
+            app.repo.allMerchantProducts(app.me!.id),
+            // خدمة الأقسام: أقسام المتجر النشط من القاعدة (ترتيب التاجر المحفوظ)
+            widget.activeStoreId != null ? app.repo.sectionsOfStore(widget.activeStoreId!) : Future.value(<StoreSection>[]),
+          ]),
           builder: (context, snap) {
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView(label: 'جارٍ تحميل القائمة…');
             if (snap.hasError) {
@@ -2369,6 +2387,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
             }
             final stores = snap.data![0] as List<Store>;
             final allProducts = snap.data![1] as List<Product>;
+            final dbSections = (snap.data!.length > 2 ? snap.data![2] as List<StoreSection> : <StoreSection>[]).where((s) => s.isActive).toList();
             final scopedProducts = widget.activeStoreId != null
                 ? allProducts.where((p) => p.storeId == widget.activeStoreId).toList()
                 : allProducts;
@@ -2378,9 +2397,12 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                 : primaryStore;
             final storeCategory = activeStore?.category ?? (stores.isNotEmpty ? stores.first.category : '');
             final availableSections = sectionsFor(storeCategory);
+            // خدمة الأقسام: اختيار قسم حقيقي من القاعدة يُصفّي المنتجات بـ sectionId
+            final selectedDbSection = _selectedCategory.startsWith('sec-') ? int.tryParse(_selectedCategory.substring(4)) : null;
 
             final filtered = scopedProducts.where((p) {
-              final matchCat = _selectedCategory == 'all' || p.category == _selectedCategory;
+              final matchCat = _selectedCategory == 'all' ||
+                  (selectedDbSection != null ? p.sectionId == selectedDbSection : p.category == _selectedCategory);
               final q = _search.trim().toLowerCase();
               final matchSearch = q.isEmpty ||
                   p.name.toLowerCase().contains(q) ||
@@ -2444,7 +2466,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                 const SizedBox(height: 12),
 
                 if (_viewMode != 'offers') ...[
-                  // 3. شريط كروت أقسام النشاط التجاري
+                  // 3. شريط كروت أقسام النشاط التجاري — أقسام المتجر الحقيقية أولاً ثم فئات النشاط
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -2457,6 +2479,15 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                             onSelected: (_) => setState(() => _selectedCategory = 'all'),
                           ),
                         ),
+                        ...dbSections.map((sec) => Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: ChoiceChip(
+                                avatar: Text(sec.emoji),
+                                label: Text(sec.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                selected: _selectedCategory == 'sec-${sec.id}',
+                                onSelected: (_) => setState(() => _selectedCategory = 'sec-${sec.id}'),
+                              ),
+                            )),
                         ...availableSections.map((sec) => Padding(
                               padding: const EdgeInsets.only(left: 6),
                               child: ChoiceChip(
@@ -3201,9 +3232,22 @@ class _MerchantMenuState extends State<_MerchantMenu> {
     );
   }
 
-  void _editProduct(BuildContext context, Product? p, List<Store> stores, String storeCategory, {int? initialStoreId}) {
+  Future<void> _editProduct(BuildContext context, Product? p, List<Store> stores, String storeCategory, {int? initialStoreId}) async {
     final availableSections = sectionsFor(storeCategory);
     int assignedStoreId = p?.storeId ?? (initialStoreId ?? (stores.isNotEmpty ? stores.first.id : 1));
+    // خدمة الأقسام: أقسام المتجر الحقيقية من القاعدة — تظهر للعميل بترتيب التاجر
+    List<StoreSection> dbSections = const <StoreSection>[];
+    Future<void> reloadDbSections() async {
+      final app = context.read<AppState>();
+      try {
+        dbSections = await app.repo.sectionsOfStore(assignedStoreId);
+      } catch (_) {
+        dbSections = const <StoreSection>[];
+      }
+    }
+    await reloadDbSections();
+    int? selectedSectionId = p?.sectionId;
+    if (selectedSectionId != null && !dbSections.any((s) => s.id == selectedSectionId)) selectedSectionId = null;
     final name = TextEditingController(text: p?.name ?? '');
     final price = TextEditingController(text: p == null ? '' : Money.fmt(p.price));
     final wholesalePrice = TextEditingController(text: (p == null || p.wholesalePrice == 0) ? '' : Money.fmt(p.wholesalePrice));
@@ -3246,11 +3290,43 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                       child: Text('${s.name} (${s.isBranch ? 'فرع' : 'المركز الرئيسي'})'),
                     )).toList(),
                     onChanged: (v) {
-                      if (v != null) setModalState(() => assignedStoreId = v);
+                      if (v != null) {
+                        setModalState(() => assignedStoreId = v);
+                        // الأقسام تتبع المتجر: إعادة التحميل وتفريغ القسم إن لم يخص المتجر الجديد
+                        reloadDbSections().then((_) {
+                          if (selectedSectionId != null && !dbSections.any((s) => s.id == selectedSectionId)) {
+                            setModalState(() => selectedSectionId = null);
+                          } else {
+                            setModalState(() {});
+                          }
+                        });
+                      }
                     },
                   ),
                   const SizedBox(height: 12),
                 ],
+
+                // خدمة الأقسام (v16.10): القسم التنظيمي الحقيقي المأخوذ من قاعدة الأقسام —
+                // يحدد مكان ظهور المنتج للعميل بترتيب التاجر (نفس القسم يظهر في لوحة الأقسام)
+                DropdownButtonFormField<int?>(
+                  key: ValueKey('product-section-$assignedStoreId'),
+                  initialValue: dbSections.any((s) => s.id == selectedSectionId) ? selectedSectionId : null,
+                  decoration: const InputDecoration(
+                    labelText: 'قسم المتجر التنظيمي (يظهر للعملاء)',
+                    prefixIcon: Icon(Icons.category_outlined),
+                    helperText: 'تُدار من خدمة «الأقسام» — إن لم تجد قسماً فأنشئه هناك أولاً',
+                    helperMaxLines: 2,
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('بلا قسم — يظهر ضمن «أخرى»')),
+                    for (final s in dbSections)
+                      DropdownMenuItem<int?>(value: s.id, child: Text('${s.emoji} ${s.name}${s.isActive ? '' : ' (مخفي)'}')),
+                  ],
+                  onChanged: (v) {
+                    setModalState(() => selectedSectionId = v);
+                  },
+                ),
+                const SizedBox(height: 12),
 
                 DropdownButtonFormField<String>(
                   initialValue: availableSections.any((s) => s.id == selectedCat) ? selectedCat : (availableSections.firstOrNull?.id ?? 'عام'),
@@ -3541,6 +3617,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                       productId: p?.id,
                       name: name.text,
                       category: selectedCat,
+                      sectionId: selectedSectionId,
                       price: Money.parse(price.text),
                       wholesalePrice: wPrice,
                       wholesaleMinQty: int.tryParse(wholesaleMinQty.text) ?? 6,
@@ -5350,9 +5427,9 @@ class _MerchantMore extends StatelessWidget {
                     ),
                     A2ZSettingsTile(
                       icon: Icons.category_outlined,
-                      title: 'التصنيفات',
-                      subtitle: 'أقسام القائمة وتصنيفات المنتجات',
-                      onTap: push(MerchantCategoriesView(initialStoreId: primaryStore.id)),
+                      title: 'الأقسام',
+                      subtitle: 'أقسام المتجر: إضافة وترتيب وإخفاء — مطعم يفتح ملابس بنقرة',
+                      onTap: push(MerchantSectionsView(initialStoreId: primaryStore.id)),
                     ),
                     A2ZSettingsTile(
                       icon: Icons.local_shipping_outlined,

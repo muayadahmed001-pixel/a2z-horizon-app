@@ -33,6 +33,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
   List<Product> _products = [];
+  List<StoreSection> _sections = []; // خدمة الأقسام: أقسام التاجر الظاهرة بترتيبه المحفوظ
   bool _loading = true;
   List<Map<String, Object?>> _cartItems = [];
 
@@ -52,6 +53,8 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     final app = context.read<AppState>();
     setState(() => _loading = true);
     final prods = await app.repo.products(widget.store.id);
+    // الأقسام الظاهرة فقط — الترتيب كما رتّبه التاجر في خدمة «الأقسام»
+    final sections = await app.repo.visibleSectionsOfStore(widget.store.id);
     List<Map<String, Object?>> cart = [];
     if (app.me != null) {
       cart = await app.orders.cartDetailed(app.me!.id);
@@ -59,6 +62,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     if (!mounted) return;
     setState(() {
       _products = prods;
+      _sections = sections;
       _cartItems = cart;
       _loading = false;
     });
@@ -248,9 +252,27 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = ['الكل', ...{for (final p in _products) p.category}];
+    // خدمة الأقسام: شرائح التصفية تبدأ بأقسام التاجر بترتيبه المحفوظ،
+    // ثم الفئات النصية القديمة للمنتجات التي لم تُسند لأقسام بعد (توافق خلفي كامل)
+    final sectionNames = _sections.map((s) => s.name).toSet();
+    final legacyCats = {
+      for (final p in _products)
+        if (p.sectionId == null && p.category.trim().isNotEmpty && !sectionNames.contains(p.category)) p.category,
+    }.toList();
+    final chips = <Map<String, Object?>>[
+      {'label': 'الكل'},
+      for (final s in _sections) {'label': s.name, 'emoji': s.emoji, 'sectionId': s.id},
+      for (final c in legacyCats) {'label': c},
+    ];
     final filtered = _products.where((p) {
-      if (_selectedCategory != 'الكل' && p.category != _selectedCategory) return false;
+      if (_selectedCategory != 'الكل') {
+        final selSection = _sections.where((s) => s.name == _selectedCategory).firstOrNull;
+        if (selSection != null) {
+          if (p.sectionId != selSection.id) return false;
+        } else if (p.category != _selectedCategory) {
+          return false;
+        }
+      }
       if (_searchQuery.trim().isNotEmpty) {
         final q = _searchQuery.trim().toLowerCase();
         final match = p.name.toLowerCase().contains(q) || (p.description ?? '').toLowerCase().contains(q);
@@ -588,7 +610,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
             ),
           ),
 
-          // شريط الفئات الأفقي
+          // شريط الفئات الأفقي — أقسام التاجر أولاً بترتيبه المحفوظ ثم الفئات القديمة
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 8),
@@ -597,10 +619,16 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: categories.length,
+                  itemCount: chips.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (ctx, i) {
-                    final cat = categories[i];
+                    final chip = chips[i];
+                    final cat = chip['label'] as String;
+                    final emoji = chip['emoji'] as String?;
+                    final isSection = chip.containsKey('sectionId');
+                    final count = isSection
+                        ? _products.where((p) => p.sectionId == chip['sectionId']).length
+                        : (cat == 'الكل' ? _products.length : _products.where((p) => p.category == cat).length);
                     final active = cat == _selectedCategory;
                     return GestureDetector(
                       onTap: () => setState(() => _selectedCategory = cat),
@@ -617,11 +645,14 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                         child: Row(
                           children: [
                             if (cat != 'الكل') ...[
-                              Icon(
-                                MediaHelpers.getCategoryIcon(cat),
-                                size: 14,
-                                color: active ? Colors.white : A2Z.ink3Of(context),
-                              ),
+                              if (emoji != null)
+                                Text(emoji, style: const TextStyle(fontSize: 13))
+                              else
+                                Icon(
+                                  MediaHelpers.getCategoryIcon(cat),
+                                  size: 14,
+                                  color: active ? Colors.white : A2Z.ink3Of(context),
+                                ),
                               const SizedBox(width: 6),
                             ],
                             Text(
@@ -637,11 +668,11 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: active ? Colors.white.withValues(alpha: 0.25) : const Color(0xFFF1F5F9),
+                                  color: active ? Colors.white.withValues(alpha: 0.25) : (isSection ? A2Z.royalBlue.withValues(alpha: 0.08) : const Color(0xFFF1F5F9)),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
-                                  '${_products.where((p) => p.category == cat).length}',
+                                  '$count',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w900,

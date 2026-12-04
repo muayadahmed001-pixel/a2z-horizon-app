@@ -688,6 +688,47 @@ class Seed {
         if (extraRoles.isNotEmpty) print('Seed: removed ${extraRoles.length} extra demo roles from khalid (770000005)');
       }
     } catch (_) {}
+
+    // ================= خدمة الأقسام (v16.10) — بذر أقسام تجريبية =================
+    // الهدف التجريبي المعلن: مطعم يفتح قسماً خارج نشاطه (ملابس وأزياء) بكل سهولة —
+    // والمنتجات تُربط بأقسامها حسب الفئة النصية الحالية (توافق خلفي كامل).
+    try {
+      Future<void> seedSections(int storeId, List<(String, String)> defs) async {
+        final existing = await d.query('store_sections', where: 'storeId = ?', whereArgs: [storeId]);
+        if (existing.isNotEmpty) return; // لا تكرار — البذر مرة واحدة
+        final now = DateTime.now().toIso8601String();
+        for (int i = 0; i < defs.length; i++) {
+          final secId = await d.insert('store_sections', {
+            'storeId': storeId, 'name': defs[i].$1, 'emoji': defs[i].$2,
+            'sortIndex': i, 'active': 1, 'createdAt': now,
+          });
+          // ربط منتجات المتجر التي تحمل نفس اسم الفئة القديمة بالقسم الجديد
+          await d.rawUpdate('UPDATE products SET sectionId = ? WHERE storeId = ? AND category = ? AND sectionId IS NULL', [secId, storeId, defs[i].$1]);
+        }
+      }
+
+      final hzRows = await d.query('stores', where: "name = 'مطعم الأفق'");
+      if (hzRows.isNotEmpty) {
+        await seedSections(hzRows.first['id'] as int, const [
+          ('وجبات رئيسية', '🍛'), ('مشاوي ولحوم', '🍢'), ('مشروبات', '🥤'),
+          ('مقبلات وسلطات', '🥗'), ('حلويات', '🍰'), ('مخبوزات', '🥖'),
+          // قسم خارج نشاط المطعم — إثبات مضمون «أي متجر يفتح أي قسم»
+          ('ملابس وأزياء', '👕'),
+        ]);
+      }
+      final wfRows = await d.query('stores', where: "name IN ('مركز الوفاء', 'سوبرماركت الوفاء')");
+      if (wfRows.isNotEmpty) {
+        await seedSections(wfRows.first['id'] as int, const [
+          ('مواد غذائية', '🛒'), ('مشروبات', '🥤'), ('عناية شخصية', '🧴'),
+        ]);
+      }
+      final khRows = await d.query('stores', where: "name = 'متجر خالد التجريبي'");
+      if (khRows.isNotEmpty) {
+        await seedSections(khRows.first['id'] as int, const [
+          ('مواد غذائية', '🛒'), ('مشروبات', '🥤'),
+        ]);
+      }
+    } catch (_) {}
   }
 
   /// قائمة الحسابات التجريبية للوصول السريع (تُعرض في شاشة الدخول)

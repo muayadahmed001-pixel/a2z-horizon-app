@@ -373,6 +373,7 @@ class Repo {
     required String emoji,
     required String desc,
     String category = '',
+    int? sectionId,
     String unit = 'قطعة',
     int unitPackQty = 1,
     String barcode = '',
@@ -390,8 +391,14 @@ class Repo {
         if (name.trim().length < 2) return OpResultX(false, 'اسم المنتج قصير جداً');
         if (price <= 0) return OpResultX(false, 'السعر غير صالح');
         if (stock < 0) return OpResultX(false, 'المخزون غير صالح');
+        // خدمة الأقسام: القسم المحدد يجب أن يخص نفس المتجر — تحقق خادمي لا يثق بالواجهة
+        if (sectionId != null) {
+          final sec = await txn.query('store_sections', where: 'id = ?', whereArgs: [sectionId]);
+          if (sec.isEmpty || (sec.first['storeId'] as int) != storeId) return OpResultX(false, 'القسم المحدد لا يخص هذا المتجر');
+        }
         final data = <String, Object?>{
           'storeId': storeId,
+          'sectionId': sectionId,
           'name': name.trim(),
           'desc': desc.trim(),
           'category': category.trim(),
@@ -421,6 +428,132 @@ class Repo {
       });
     } catch (e) {
       return OpResultX(false, 'تعذر الحفظ');
+    }
+  }
+
+  // ============================================================
+  // خدمة الأقسام (v16.10) — أقسام المتجر: كيان دائم مرتّب قابل للإخفاء
+  // الهدف: مطعم يفتح قسم ملابس بنقرة — كل الأنشطة متاحة للجميع
+  // ============================================================
+
+  /// أقسام متجر مرتّبة بترتيب التاجر (للإدارة: تشمل المخفية)
+  Future<List<StoreSection>> sectionsOfStore(int storeId) async {
+    final d = await db;
+    final rows = await d.query('store_sections', where: 'storeId = ?', whereArgs: [storeId], orderBy: 'sortIndex ASC, id ASC');
+    return rows.map(StoreSection.fromMap).toList();
+  }
+
+  /// الأقسام الظاهرة فقط لعرضها للعميل
+  Future<List<StoreSection>> visibleSectionsOfStore(int storeId) async =>
+      (await sectionsOfStore(storeId)).where((s) => s.isActive).toList();
+
+  /// أقسام كل متاجر التاجر مع عدد منتجات كل قسم — لبطاقات خدمة الأقسام
+  Future<List<Map<String, Object?>>> sectionsWithCounts(int ownerId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT ss.*, (SELECT COUNT(*) FROM products p WHERE p.sectionId = ss.id) AS productsCount
+      FROM store_sections ss JOIN stores s ON s.id = ss.storeId
+      WHERE s.ownerId = ?
+      ORDER BY ss.sortIndex ASC, ss.id ASC
+    ''', [ownerId]);
+    return rows.map((r) => Map<String, Object?>.from(r)).toList();
+  }
+
+  /// إنشاء/تحديث قسم — تحقق ملكية + منع تكرار الاسم في نفس المتجر
+  Future<OpResultX> upsertSection({
+    required int ownerId,
+    required int storeId,
+    int? sectionId,
+    required String name,
+    String emoji = '📦',
+    int? sortIndex,
+    int? active,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final trimmed = name.trim();
+        if (trimmed.length < 2) return OpResultX(false, 'اسم القسم قصير جداً — حرفان على الأقل');
+        if (trimmed.length > 40) return OpResultX(false, 'اسم القسم طويل جداً — 40 حرفاً كحد أقصى');
+        final dup = await txn.query('store_sections', where: 'storeId = ? AND name = ? AND id != ?', whereArgs: [storeId, trimmed, sectionId ?? -1]);
+        if (dup.isNotEmpty) return OpResultX(false, 'يوجد قسم بنفس الاسم في هذا المتجر');
+        if (sectionId == null) {
+          // الترتيب الافتراضي: آخر القائمة
+          final maxRow = await txn.rawQuery('SELECT COALESCE(MAX(sortIndex), -1) AS mx FROM store_sections WHERE storeId = ?', [storeId]);
+          final next = ((maxRow.first['mx'] as int?) ?? -1) + 1;
+          await txn.insert('store_sections', {
+            'storeId': storeId,
+            'name': trimmed,
+            'emoji': emoji.trim().isEmpty ? '📦' : emoji.trim(),
+            'sortIndex': sortIndex ?? next,
+            'active': active ?? 1,
+            'createdAt': DateTime.now().toIso8601String(),
+          });
+          return OpResultX(true, 'أُضيف قسم «$trimmed» — أضف إليه منتجاتك من شاشة المنتجات 📦');
+        }
+        final existing = await txn.query('store_sections', where: 'id = ?', whereArgs: [sectionId]);
+        if (existing.isEmpty || (existing.first['storeId'] as int) != storeId) return OpResultX(false, 'القسم غير موجود في هذا المتجر');
+        await txn.update('store_sections', {
+          'name': trimmed,
+          'emoji': emoji.trim().isEmpty ? (existing.first['emoji'] as String) : emoji.trim(),
+          if (sortIndex != null) 'sortIndex': sortIndex,
+          if (active != null) 'active': active,
+        }, where: 'id = ?', whereArgs: [sectionId]);
+        return OpResultX(true, 'حُفظ تعديل القسم «$trimmed» ✅');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ القسم');
+    }
+  }
+
+  /// حذف قسم — منتجاته تبقى (sectionId يفارغ) ولا يُحذف أي منتج (تعهد عدم فقد البيانات)
+  Future<OpResultX> deleteSection({required int ownerId, required int sectionId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final sec = await txn.rawQuery('SELECT ss.* FROM store_sections ss JOIN stores s ON s.id = ss.storeId WHERE ss.id = ? AND s.ownerId = ?', [sectionId, ownerId]);
+        if (sec.isEmpty) return OpResultX(false, 'القسم غير موجود أو لا يخص متاجرك');
+        final name = sec.first['name'] as String;
+        final cnt = await txn.rawQuery('SELECT COUNT(*) AS c FROM products WHERE sectionId = ?', [sectionId]);
+        final productsCount = ((cnt.first['c'] as int?) ?? 0);
+        await txn.update('products', {'sectionId': null}, where: 'sectionId = ?', whereArgs: [sectionId]);
+        await txn.delete('store_sections', where: 'id = ?', whereArgs: [sectionId]);
+        return OpResultX(
+          true,
+          productsCount > 0
+              ? 'حُذف قسم «$name» — بقي $productsCount ${productsCount == 1 ? 'منتج' : productsCount == 2 ? 'منتجان' : 'منتجات'} في المنتجات بلا قسم'
+              : 'حُذف قسم «$name»',
+        );
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حذف القسم');
+    }
+  }
+
+  /// ترتيب الأقسام بالسحب — يُحفظ في القاعدة فيبقى بعد الخروج والإعادة
+  Future<void> reorderSections(int storeId, List<int> orderedIds) async {
+    final d = await db;
+    final batch = d.batch();
+    for (int i = 0; i < orderedIds.length; i++) {
+      batch.update('store_sections', {'sortIndex': i}, where: 'id = ? AND storeId = ?', whereArgs: [orderedIds[i], storeId]);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  /// إخفاء/إظهار قسم — الإخفاء يبقي المنتجات ويعمل دون حذف
+  Future<OpResultX> setSectionActive({required int ownerId, required int sectionId, required bool active}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final sec = await txn.rawQuery('SELECT ss.* FROM store_sections ss JOIN stores s ON s.id = ss.storeId WHERE ss.id = ? AND s.ownerId = ?', [sectionId, ownerId]);
+        if (sec.isEmpty) return OpResultX(false, 'القسم غير موجود أو لا يخص متاجرك');
+        await txn.update('store_sections', {'active': active ? 1 : 0}, where: 'id = ?', whereArgs: [sectionId]);
+        return OpResultX(true, active ? 'أُظهر القسم للعملاء 👁️' : 'أُخفي القسم عن العملاء — منتجاته محفوظة 🙈');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر تغيير حالة القسم');
     }
   }
 

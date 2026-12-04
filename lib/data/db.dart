@@ -151,6 +151,22 @@ class Db {
     try { await db.execute("ALTER TABLE store_payout_requests ADD COLUMN payoutMethod TEXT NOT NULL DEFAULT 'BANK'"); } catch (_) {}
     try { await db.execute("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     try { await db.execute("ALTER TABLE products ADD COLUMN variants TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    // v16.10 خدمة الأقسام: جدول أقسام المتجر + ربط المنتج بقسمه
+    // (نمط المشروع: CREATE IF NOT EXISTS + ALTER محصور بـ try/catch — آمن على القواعد الجديدة والقديمة)
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS store_sections (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          storeId INTEGER NOT NULL,
+          name TEXT NOT NULL,
+          emoji TEXT NOT NULL DEFAULT '📦',
+          sortIndex INTEGER NOT NULL DEFAULT 0,
+          active INTEGER NOT NULL DEFAULT 1,
+          createdAt TEXT NOT NULL
+        )''');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_store_sections_store ON store_sections(storeId)');
+    } catch (_) {}
+    try { await db.execute('ALTER TABLE products ADD COLUMN sectionId INTEGER'); } catch (_) {}
     // v16.7 (هندسة عكسية للمحافظ اليمنية): حصالات الإدخار — نمط جيب
     try { await db.execute("ALTER TABLE users ADD COLUMN hideName INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     try {
@@ -681,9 +697,21 @@ class Db {
         UNIQUE(storeId, userId)
       )''');
     await db.execute('''
+      CREATE TABLE IF NOT EXISTS store_sections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        emoji TEXT NOT NULL DEFAULT '📦',
+        sortIndex INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_store_sections_store ON store_sections(storeId)');
+    await db.execute('''
       CREATE TABLE products (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         storeId INTEGER NOT NULL,
+        sectionId INTEGER,
         name TEXT NOT NULL,
         desc TEXT NOT NULL DEFAULT '',
         category TEXT NOT NULL DEFAULT '',

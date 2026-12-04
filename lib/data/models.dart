@@ -288,9 +288,46 @@ class Store {
   int get deliveryRadiusKm => 15;
 }
 
+/// قسم متجر (خدمة الأقسام v16.10) — وحدة تنظيمية دائمة باسم وأيقونة وترتيب
+/// وحالة ظهور، يحمل المنتجات ويُرتّب للعميل بترتيب التاجر المحفوظ في القاعدة.
+/// يختلف عن حقل category النصي القديم: القسم كيان مستقل يُدار بالسحب والإضافة
+/// والحذف دون المساس بالمنتجات.
+class StoreSection {
+  final int id;
+  final int storeId;
+  final String name;
+  final String emoji;
+  final int sortIndex;
+  final int active; // 1 ظاهر للعميل، 0 مخفي دون حذف منتجاته
+  final String createdAt;
+
+  StoreSection({
+    required this.id,
+    required this.storeId,
+    required this.name,
+    this.emoji = '📦',
+    this.sortIndex = 0,
+    this.active = 1,
+    required this.createdAt,
+  });
+
+  factory StoreSection.fromMap(Map<String, Object?> m) => StoreSection(
+        id: m['id'] as int,
+        storeId: m['storeId'] as int,
+        name: (m['name'] ?? '') as String,
+        emoji: (m['emoji'] ?? '📦') as String,
+        sortIndex: (m['sortIndex'] ?? 0) as int,
+        active: (m['active'] ?? 1) as int,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+
+  bool get isActive => active == 1;
+}
+
 class Product {
   final int id;
   final int storeId;
+  final int? sectionId; // قسم المتجر المانح للتنظيم (خدمة الأقسام) — قد يكون فارغاً للمنتجات القديمة
   final String name;
   final String desc;
   final String category;
@@ -316,6 +353,7 @@ class Product {
   Product({
     required this.id,
     required this.storeId,
+    this.sectionId,
     required this.name,
     required this.desc,
     this.category = '',
@@ -342,6 +380,7 @@ class Product {
   factory Product.fromMap(Map<String, Object?> m) => Product(
         id: m['id'] as int,
         storeId: m['storeId'] as int,
+        sectionId: m['sectionId'] as int?,
         name: m['name'] as String,
         desc: (m['desc'] ?? '') as String,
         category: (m['category'] ?? '') as String,
