@@ -148,7 +148,7 @@ class _TopupTab extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(13),
                               ),
                               alignment: Alignment.center,
-                              child: Text(p.emoji, style: const TextStyle(fontSize: 22)),
+                              child: Icon(SectionHead.iconForEmoji(p.emoji), size: 22, color: A2Z.primary),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -226,7 +226,7 @@ class _PaymentsTab extends StatelessWidget {
   const _PaymentsTab();
 
   static const List<({String cat, String emoji, String sub})> _cats = [
-    (cat: 'كهرباء', emoji: '⚡', sub: 'فواتير الكهرباء العامة'),
+  (cat: 'كهرباء', emoji: '', sub: 'فواتير الكهرباء العامة'),
     (cat: 'مياه', emoji: '💧', sub: 'فواتير المياه المحلية'),
     (cat: 'إنترنت', emoji: '📶', sub: 'ADSL وشركات الإنترنت'),
     (cat: 'غاز', emoji: '🔥', sub: 'أسطوانات الغاز المنزلي'),
@@ -271,7 +271,7 @@ class _PaymentsTab extends StatelessWidget {
                             borderRadius: BorderRadius.circular(13),
                           ),
                           alignment: Alignment.center,
-                          child: Text(c.emoji, style: const TextStyle(fontSize: 22)),
+                          child: Icon(SectionHead.iconForEmoji(c.emoji), size: 22, color: A2Z.primary),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

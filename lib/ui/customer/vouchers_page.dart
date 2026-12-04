@@ -77,7 +77,7 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('إرسال قسيمة 🎁', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                      const Text('إرسال قسيمة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                       const SizedBox(height: 4),
                       Text('قسيمة = قيمة مخزنة برمز — للدفع والتسوق فقط ولا تُسترد نقداً',
                           style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx), height: 1.5), textAlign: TextAlign.center),

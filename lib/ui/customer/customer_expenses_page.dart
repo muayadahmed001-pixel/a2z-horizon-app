@@ -195,7 +195,7 @@ class _CustomerExpensesPageState extends State<CustomerExpensesPage> {
 
                           // ---------- اتجاه آخر 6 شهور ----------
                           if (_trend.any((t) => (t['total'] as int) > 0)) ...[
-                            const SectionHead(icon: '📈', title: 'اتجاه المصروفات', sub: 'آخر 6 شهور — ارتفاع وهبوط الإنفاق'),
+              const SectionHead(icon: '', title: 'اتجاه المصروفات', sub: 'آخر 6 شهور — ارتفاع وهبوط الإنفاق'),
                             const SizedBox(height: 8),
                             Container(
                               padding: const EdgeInsets.all(14),
@@ -252,7 +252,7 @@ class _CustomerExpensesPageState extends State<CustomerExpensesPage> {
                           ],
 
                           // ---------- أعلى الفئات ----------
-                          const SectionHead(icon: '🏷️', title: 'الفئات', sub: 'اضغط فئة لتصفية السجل — اضغط مطولاً لسقف الموازنة'),
+             const SectionHead(icon: '', title: 'الفئات', sub: 'اضغط فئة لتصفية السجل — اضغط مطولاً لسقف الموازنة'),
                           const SizedBox(height: 8),
                           if (byCategory.isEmpty)
                             Container(
@@ -293,7 +293,7 @@ class _CustomerExpensesPageState extends State<CustomerExpensesPage> {
                           const SizedBox(height: 10),
 
                           // ---------- سجل المصروفات ----------
-                          SectionHead(icon: '🧾', title: 'سجل المصروفات', sub: _categoryFilter == '' ? 'كل الفئات — اسحب المصروف لحذفه' : 'مصفى بفئة واحدة — إلغاء التصفية من الفئة'),
+             SectionHead(icon: '', title: 'سجل المصروفات', sub: _categoryFilter == '' ? 'كل الفئات — اسحب المصروف لحذفه' : 'مصفى بفئة واحدة — إلغاء التصفية من الفئة'),
                           const SizedBox(height: 8),
                           if (_items.isEmpty)
                             const EmptyState(

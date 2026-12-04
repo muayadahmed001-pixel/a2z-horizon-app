@@ -64,7 +64,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   children: [
                     Icon(Icons.tune_rounded, color: Color(0xFF0D47A1), size: 24),
                     SizedBox(width: 8),
-                    Text('إضافة خيار تخصيص جديد 🧩', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          Text('إضافة خيار تخصيص جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                   ],
                 ),
                 const SizedBox(height: 6),

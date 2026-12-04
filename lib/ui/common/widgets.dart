@@ -695,7 +695,7 @@ class PortalSwitchPill extends StatelessWidget {
 
 // ============================================================
 // الرأس الفاخر الذهبي (Next.js Header)
-// [إشعارات + قائمة ☰] | شعار A2Z الذهبي | [تبديل البوابة + الثيم ☀️/🌙]
+// [إشعارات + قائمة ☰] | شعار A2Z الذهبي | [الإعدادات + الثيم ☀️/🌙]
 // ============================================================
 class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onMenu;
@@ -706,9 +706,6 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
   /// v16.5 (REQ العميل): الإعدادات مكان جرس الإشعارات والإشعارات يرجع جنبه —
   /// زر الترس يفتح صفحة الإعدادات كاملة (اللغة داخلها) بدل تبويب سفلي
   final VoidCallback? onSettings;
-  /// v16.9.11 (REQ العميل): «الهيدر والشريط السفلي مفروض يتغير مع السحب» —
-  /// عنوان الواجهة الحالية (الرئيسية/السوق/الأنشطة) يظهر تحت الشعار
-  final String? title;
 
   const A2ZHeader({
     super.key,
@@ -718,7 +715,6 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
     this.onThemeToggle,
     this.isNight = false,
     this.onSettings,
-    this.title,
   });
 
   @override
@@ -832,64 +828,29 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                 ],
               ),
 
-              // المنتصف: شعار A2Z + عنوان الواجهة الحالية (v16.9.11 REQ العميل:
-              // «الهيدر والشريط السفلي مفروض يتغير مع السحب» — العنوان يتغير
-              // بحركة انتقالية ناعمة مع كل سحب بين الرئيسية/السوق/الأنشطة)
+              // المنتصف: شعار A2Z فقط — v16.9.12 (REQ العميل):
+              // «النص الذي يظهر تحت الاب بار الرئيسية وعندما ننتقل للأنشطة
+              // يظهر الأنشطة وفي السوق يظهر السوق احذفه» — حُذفت شريحة
+              // العنوان المتغيرة نهائياً، الشعار وحده في المنتصف
               Expanded(
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Colors.white, Color(0xFFE3F2FD), Color(0xFF90CAF9)],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ).createShader(bounds),
-                        child: const Text(
-                          'A2Z',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 27,
-                            fontWeight: FontWeight.w900,
-                            fontStyle: FontStyle.italic,
-                            letterSpacing: 3,
-                            fontFamily: 'A2Z',
-                          ),
-                        ),
+                  child: ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [Colors.white, Color(0xFFE3F2FD), Color(0xFF90CAF9)],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ).createShader(bounds),
+                    child: const Text(
+                      'A2Z',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w900,
+                        fontStyle: FontStyle.italic,
+                        letterSpacing: 3,
+                        fontFamily: 'A2Z',
                       ),
-                      if (title != null)
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 280),
-                          switchInCurve: Curves.easeOutCubic,
-                          transitionBuilder: (child, anim) => FadeTransition(
-                            opacity: anim,
-                            child: SlideTransition(
-                              position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(anim),
-                              child: child,
-                            ),
-                          ),
-                          child: Container(
-                            // مفتاح ثابت لكل عنوان — يفعّل الانتقال عند تغيّره
-                            key: ValueKey<String>(title!),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 1),
-                            ),
-                            child: Text(
-                              title!,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1020,7 +981,14 @@ class A2ZSideDrawer extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Text('📍 YE', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11)),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.location_on_rounded, size: 11, color: Colors.white.withValues(alpha: 0.7)),
+                                const SizedBox(width: 2),
+                                Text('YE', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11)),
+                              ],
+                            ),
                           ],
                         ),
                       ],

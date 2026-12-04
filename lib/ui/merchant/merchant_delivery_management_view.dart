@@ -231,21 +231,21 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       children: [
                         FilterChip(
                           selected: _allowDelivery,
-                          label: const Text('توصيل لموقع العميل 🛵'),
+             label: const Text('توصيل لموقع العميل '),
                           selectedColor: const Color(0xFFDBEAFE),
                           checkmarkColor: const Color(0xFF0D47A1),
                           onSelected: (v) => setState(() => _allowDelivery = v),
                         ),
                         FilterChip(
                           selected: _allowPickup,
-                          label: const Text('استلام سفري من المحل 🛍️'),
+                          label: const Text('استلام سفري من المحل'),
                           selectedColor: const Color(0xFFDBEAFE),
                           checkmarkColor: const Color(0xFF0D47A1),
                           onSelected: (v) => setState(() => _allowPickup = v),
                         ),
                         FilterChip(
                           selected: _allowDineIn,
-                          label: const Text('حجز طاولة ومحلي 🍽️'),
+             label: const Text('حجز طاولة ومحلي '),
                           selectedColor: const Color(0xFFDBEAFE),
                           checkmarkColor: const Color(0xFF0D47A1),
                           onSelected: (v) => setState(() => _allowDineIn = v),

@@ -79,7 +79,7 @@ class _FamilyPageState extends State<FamilyPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مركز العائلة 👨‍👩‍👧'),
+        title: const Text('مركز العائلة'),
         actions: [
           IconButton(
             tooltip: 'تحديث',
@@ -132,7 +132,7 @@ class _FamilyPageState extends State<FamilyPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SectionHead(icon: '✨', title: 'مجموعة عائلية جديدة', sub: 'أنشئ مجموعتك وأضف أفراد عائلتك في أي دولة'),
+          const SectionHead(icon: '', title: 'مجموعة عائلية جديدة', sub: 'أنشئ مجموعتك وأضف أفراد عائلتك في أي دولة'),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _groupNameCtrl,
@@ -161,7 +161,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                   _groupNameCtrl.clear();
                                   _busy = false;
                                 });
-                                toast(context, 'أُنشئت المجموعة العائلية بنجاح ✅');
+                                toast(context, 'أُنشئت المجموعة العائلية بنجاح');
                                 app.bump();
                               } catch (e) {
                                 if (!context.mounted) return;
@@ -202,7 +202,7 @@ class _FamilyPageState extends State<FamilyPage> {
                     ),
                     child: Column(
                       children: [
-                        const Text('👨‍👩‍👧‍👦', style: TextStyle(fontSize: 48)),
+                        Icon(Icons.family_restroom_rounded, size: 48, color: A2Z.primaryOf(context)),
                         const SizedBox(height: 10),
                         const Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                         const SizedBox(height: 6),
@@ -255,7 +255,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                   ],
                                 ),
                                 alignment: Alignment.center,
-                                child: const Text('👨‍👩‍👧', style: TextStyle(fontSize: 22)),
+                                child: const Icon(Icons.family_restroom_rounded, size: 22, color: Colors.white),
                               ),
                               const SizedBox(width: 12),
                               Column(
@@ -329,7 +329,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                                 _memberPhoneCtrl.clear();
                                                 _busy = false;
                                               });
-                                              toast(context, 'أُضيف العضو لمجموعتك العائلية بنجاح ✅');
+                                              toast(context, 'أُضيف العضو لمجموعتك العائلية بنجاح');
                                               app.bump();
                                             } catch (e) {
                                               if (!context.mounted) return;
@@ -630,7 +630,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     Flexible(
                       child: Row(
                         children: [
-                          const Text('💸', style: TextStyle(fontSize: 24)),
+                          Icon(Icons.savings_rounded, size: 24, color: A2Z.primaryOf(context)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -670,11 +670,11 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     ),
                     child: Column(
                       children: [
-                        const Text('✅', style: TextStyle(fontSize: 36)),
+                        Icon(Icons.check_circle_rounded, size: 36, color: A2Z.okOf(context)),
                         const SizedBox(height: 8),
-                        const Text('وصلت التغذية بنجاح!', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF065F46))),
+                        Text('وصلت التغذية بنجاح!', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.okOf(context))),
                         const SizedBox(height: 4),
-                        Text('رقم القيد المحاسبي: $_receiptEntry', style: const TextStyle(fontSize: 12, fontFamily: 'A2Z', color: Color(0xFF047857), fontWeight: FontWeight.bold)),
+                        Text('رقم القيد المحاسبي: $_receiptEntry', style: TextStyle(fontSize: 12, fontFamily: 'A2Z', color: A2Z.okOf(context), fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -698,7 +698,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('🌍', style: TextStyle(fontSize: 20)),
+                        Icon(Icons.public_rounded, size: 20, color: A2Z.brandTextOf(context)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
@@ -723,7 +723,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
 
                   // جدول خطوط القيد المحاسبي
                   if (_previewLines != null) ...[
-                    Text('📋 ملخص القيد المزدوج:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: A2Z.ink3Of(context))),
+                    Text('ملخص القيد المزدوج:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: A2Z.ink3Of(context))),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.all(10),
@@ -739,8 +739,16 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                             padding: const EdgeInsets.symmetric(vertical: 3),
                             child: Row(
                               children: [
-                                Text(isDebit ? '⬆️ مدين' : '⬇️ دائن',
-                                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10.5, color: isDebit ? const Color(0xFFC62828) : const Color(0xFF2E7D32))),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(isDebit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 11,
+                                        color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context)),
+                                    const SizedBox(width: 3),
+                                    Text(isDebit ? 'مدين' : 'دائن',
+                                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10.5, color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context))),
+                                  ],
+                                ),
                                 const SizedBox(width: 6),
                                 Expanded(child: Text(l['account'].toString(), style: const TextStyle(fontSize: 11))),
                                 Text(l['amount'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'A2Z')),
@@ -888,7 +896,7 @@ class _BillsPageState extends State<BillsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('سداد الفواتير 🧾'),
+        title: const Text('سداد الفواتير'),
         actions: [
           IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: () => app.bump()),
         ],
@@ -928,7 +936,7 @@ class _BillsPageState extends State<BillsPage> {
               padding: const EdgeInsets.all(16),
               children: [
                 // ترويسة الصفحة
-                const SectionHead(icon: '🧾', title: 'سداد الفواتير', sub: 'كهرباء ومياه وإنترنت واتصالات وغاز — فوراً وبأمان'),
+        const SectionHead(icon: '', title: 'سداد الفواتير', sub: 'كهرباء ومياه وإنترنت واتصالات وغاز — فوراً وبأمان'),
                 const SizedBox(height: 12),
 
                 // حقل البحث
@@ -984,7 +992,7 @@ class _BillsPageState extends State<BillsPage> {
                 if (mostUsed.isNotEmpty && query.isEmpty) ...[
                   Row(
                     children: [
-                      Text('🔥 الأكثر استخداماً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                      Text('الأكثر استخداماً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                       SizedBox(width: 6),
                       Text('حسب سجل سدادك', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                     ],
@@ -1043,7 +1051,7 @@ class _BillsPageState extends State<BillsPage> {
                 // 2) المفضلة (أرقام الحسابات المحفوظة)
                 Row(
                   children: [
-                    Text('⭐ المفضلة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                    Text('المفضلة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                     SizedBox(width: 6),
                     Text('أرقامك وحساباتك المحفوظة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                   ],
@@ -1104,13 +1112,13 @@ class _BillsPageState extends State<BillsPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('🧾 كافة الخدمات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                    Text('كافة الخدمات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                     Text('${filtered.length} من ${providers.length}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontFamily: 'A2Z')),
                   ],
                 ),
                 const SizedBox(height: 8),
                 if (filtered.isEmpty)
-                  const EmptyState(icon: '🔍', title: 'لا نتائج مطابقة', sub: 'جرب كلمة أخرى أو أزل الفلترة')
+         const EmptyState(icon: '', title: 'لا نتائج مطابقة', sub: 'جرب كلمة أخرى أو أزل الفلترة')
                 else
                   GridView.builder(
                     shrinkWrap: true,
@@ -1154,7 +1162,7 @@ class _BillsPageState extends State<BillsPage> {
                               Text(p.category, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                               if (p.myUsage > 0) ...[
                                 const SizedBox(height: 2),
-                                Text('🔥 ${p.myUsage} سداد', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF1976D2), fontFamily: 'A2Z')),
+                                Text('${p.myUsage} سداد', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF1976D2), fontFamily: 'A2Z')),
                               ],
                             ],
                           ),
@@ -1169,7 +1177,7 @@ class _BillsPageState extends State<BillsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('📚 فواتيري', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                      Text('فواتيري', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
                       Text('${bills.length} فاتورة — آخرها أولاً', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                     ],
                   ),
@@ -1227,7 +1235,7 @@ class _BillsPageState extends State<BillsPage> {
                                         orElse: () => BillProvider(id: pid, name: (b['providerName'] ?? '') as String, category: bCategory, emoji: _svcIcon(bCategory)));
                                     _openPayBill(context, p, prefillAcc: (b['accountNo'] as String?) ?? '');
                                   },
-                                  child: const Text('إعادة السداد ↻', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1976D2))),
+                                  child: const Text('إعادة السداد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1976D2))),
                                 ),
                               ],
                             ),
@@ -1733,7 +1741,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                   decoration: BoxDecoration(color: A2Z.primaryOf(context).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
                   child: Row(
                     children: [
-                      const Text('💱', style: TextStyle(fontSize: 14)),
+                      Icon(Icons.currency_exchange_rounded, size: 14, color: A2Z.primaryOf(context)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -1764,7 +1772,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('📋 ملخص العملية والقيد المزدوج:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.ink3Of(context))),
+                Text('ملخص العملية والقيد المزدوج:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.ink3Of(context))),
                 const SizedBox(height: 4),
                 ..._previewLines!.map((l) {
                   final isDebit = l['side'] == 'DEBIT';
@@ -1772,8 +1780,16 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Row(
                       children: [
-                        Text(isDebit ? '⬆️ مدين' : '⬇️ دائن',
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10, color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context))),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(isDebit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 10,
+                                color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context)),
+                            const SizedBox(width: 3),
+                            Text(isDebit ? 'مدين' : 'دائن',
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10, color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context))),
+                          ],
+                        ),
                         const SizedBox(width: 6),
                         Expanded(child: Text(l['account'].toString(), style: const TextStyle(fontSize: 10.5))),
                         Text(l['amount'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 10.5, fontFamily: 'A2Z')),
@@ -1864,7 +1880,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                               _favSaved = true;
                               _busy = false;
                             });
-                            toast(context, 'حُفظ في المفضلة بنجاح ⭐');
+                            toast(context, 'حُفظ في المفضلة بنجاح');
                             app.bump();
                           } catch (e) {
                             if (!mounted) return;
@@ -2033,7 +2049,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
 
     return Scaffold(
       appBar: A2ZAppBar(
-        title: 'تقسيم الفاتورة 👥',
+        title: 'تقسيم الفاتورة',
         actions: [
           IconButton(
             icon: const Icon(Icons.add_circle_outline),
@@ -2051,9 +2067,9 @@ class _SplitBillPageState extends State<SplitBillPage> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(16)),
-              child: const Row(
+              child: Row(
                 children: [
-                  Text('🧾', style: TextStyle(fontSize: 32)),
+                  Icon(Icons.receipt_long_rounded, size: 32, color: A2Z.primaryOf(context)),
                   SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -2085,7 +2101,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SectionHead(icon: '🔔', title: 'حصص بانتظار سدادك', sub: 'فواتير شاركت بها مع الأصدقاء'),
+          const SectionHead(icon: '', title: 'حصص بانتظار سدادك', sub: 'فواتير شاركت بها مع الأصدقاء'),
                     ...pendingShares.map((p) => Card(
                           margin: const EdgeInsets.only(bottom: 10),
                           color: const Color(0xFFFFF8E1),
@@ -2097,7 +2113,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
                             padding: const EdgeInsets.all(14),
                             child: Row(
                               children: [
-                                const Text('🍽️', style: TextStyle(fontSize: 24)),
+                                Icon(Icons.restaurant_rounded, size: 24, color: A2Z.primaryOf(context)),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
@@ -2137,7 +2153,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
             ),
 
             // الفواتير التي أنشأها المستخدم
-            const SectionHead(icon: '📑', title: 'فواتيري المقسمة', sub: 'سجل الفواتير التي قمت بتقسيمها'),
+      const SectionHead(icon: '', title: 'فواتيري المقسمة', sub: 'سجل الفواتير التي قمت بتقسيمها'),
             FutureBuilder<List<SplitBill>>(
               future: app.repo.splitBills(userId: me.id),
               builder: (ctx, snap) {
@@ -2149,7 +2165,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
                 }
                 final bills = snap.data ?? [];
                 if (bills.isEmpty) {
-                  return const EmptyState(icon: '👥', title: 'لا توجد فواتير مقسمة', sub: 'انقر على "تقسيم جديد" لتقسيم أي فاتورة مع الأصدقاء');
+         return const EmptyState(icon: '', title: 'لا توجد فواتير مقسمة', sub: 'انقر على "تقسيم جديد" لتقسيم أي فاتورة مع الأصدقاء');
                 }
                 return Column(
                   children: bills.map((b) => _SplitBillCard(bill: b)).toList(),
@@ -2186,7 +2202,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('تقسيم فاتورة جديدة 👥', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text('تقسيم فاتورة جديدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
               const SizedBox(height: 14),
               TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'عنوان الفاتورة أو المناسبة')),
               const SizedBox(height: 10),
@@ -2238,7 +2254,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
                   toast(context, r.message, error: !r.ok);
                   if (r.ok) app.bump();
                 },
-                child: const Text('إنشاء تقسيم الفاتورة وإرسال الدعوات 🚀'),
+                child: const Text('إنشاء تقسيم الفاتورة وإرسال الدعوات'),
               ),
             ],
           ),
@@ -2293,7 +2309,7 @@ class _SplitBillCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
-                      Text(p.status == 'PAID' ? '🟢' : '⚪', style: const TextStyle(fontSize: 10)),
+                      Icon(p.status == 'PAID' ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 12, color: p.status == 'PAID' ? A2Z.okOf(context) : A2Z.mutedOf(context)),
                       const SizedBox(width: 6),
                       Text(p.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                       const Spacer(),
@@ -2326,7 +2342,7 @@ class _EscrowPageState extends State<EscrowPage> {
 
     return Scaffold(
       appBar: A2ZAppBar(
-        title: 'الضمان المالي (P2P Escrow) 🛡️',
+        title: 'الضمان المالي (P2P Escrow)',
         actions: [
           IconButton(
             icon: const Icon(Icons.add_moderator),
@@ -2349,9 +2365,9 @@ class _EscrowPageState extends State<EscrowPage> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(16)),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Text('🛡️', style: TextStyle(fontSize: 32)),
+                      Icon(Icons.shield_rounded, size: 32, color: A2Z.brandTextOf(context)),
                       SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -2367,9 +2383,9 @@ class _EscrowPageState extends State<EscrowPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const SectionHead(icon: '🔒', title: 'عمليات الضمان المالي النشطة', sub: 'المبالغ المحجوزة بحساب الأمانة 2101'),
+        const SectionHead(icon: '', title: 'عمليات الضمان المالي النشطة', sub: 'المبالغ المحجوزة بحساب الأمانة 2101'),
                 if (links.isEmpty)
-                  const EmptyState(icon: '🛡️', title: 'لا توجد ضمانات مالية', sub: 'أنشئ رابط ضمان مالي آمن لمعاملاتك التجارية وبيوعك الشخصية')
+         const EmptyState(icon: '', title: 'لا توجد ضمانات مالية', sub: 'أنشئ رابط ضمان مالي آمن لمعاملاتك التجارية وبيوعك الشخصية')
                 else
                   ...links.map((esc) => _EscrowCard(esc: esc)),
               ],
@@ -2380,7 +2396,7 @@ class _EscrowPageState extends State<EscrowPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openCreateEscrowSheet(context, app),
         icon: const Icon(Icons.add_moderator),
-        label: const Text('إنشاء رابط ضمان 🛡️'),
+        label: const Text('إنشاء رابط ضمان'),
       ),
     );
   }
@@ -2403,7 +2419,7 @@ class _EscrowPageState extends State<EscrowPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('إنشاء ضمان مالي معلق 🛡️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text('إنشاء ضمان مالي معلق', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
               const SizedBox(height: 14),
               TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'موضوع المعاملة')),
               const SizedBox(height: 10),
@@ -2478,7 +2494,7 @@ class _EscrowPageState extends State<EscrowPage> {
                   toast(context, r.message, error: !r.ok);
                   if (r.ok) app.bump();
                 },
-                child: const Text('حجز المبلغ وتوليد كود الضمان 🔐'),
+                child: const Text('حجز المبلغ وتوليد كود الضمان'),
               ),
             ],
           ),
@@ -2590,7 +2606,7 @@ class _EscrowCard extends StatelessWidget {
                         if (r.ok) app.bump();
                       },
                       icon: const Icon(Icons.lock_open, size: 16),
-                      label: const Text('تحرير للبائع ✅'),
+                      label: const Text('تحرير للبائع'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -2611,7 +2627,7 @@ class _EscrowCard extends StatelessWidget {
                       if (r.ok) app.bump();
                     },
                     icon: const Icon(Icons.cancel_outlined, size: 16),
-                    label: const Text('إلغاء ↩️'),
+                    label: const Text('إلغاء'),
                   ),
                 ],
               ),
@@ -2639,7 +2655,7 @@ class _RecurringPageState extends State<RecurringPage> {
 
     return Scaffold(
       appBar: A2ZAppBar(
-        title: 'الحوالات الدورية 🔄',
+        title: 'الحوالات الدورية',
         actions: [
           IconButton(
             icon: const Icon(Icons.schedule),
@@ -2662,9 +2678,9 @@ class _RecurringPageState extends State<RecurringPage> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(16)),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Text('🔄', style: TextStyle(fontSize: 32)),
+                      Icon(Icons.currency_exchange_rounded, size: 32, color: A2Z.primaryOf(context)),
                       SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -2680,14 +2696,14 @@ class _RecurringPageState extends State<RecurringPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const SectionHead(icon: '🗓️', title: 'حوالاتي المجدولة', sub: 'تُنفذ آلياً وفق التوقيت المحدد'),
+        const SectionHead(icon: '', title: 'حوالاتي المجدولة', sub: 'تُنفذ آلياً وفق التوقيت المحدد'),
                 if (list.isEmpty)
-                  const EmptyState(icon: '🔄', title: 'لا توجد حوالات دورية مجدولة', sub: 'انقر على الزر بالأسفل لجدولة حوالة شهرية أو أسبوعية')
+         const EmptyState(icon: '', title: 'لا توجد حوالات دورية مجدولة', sub: 'انقر على الزر بالأسفل لجدولة حوالة شهرية أو أسبوعية')
                 else
                   ...list.map((rec) => Card(
                         margin: const EdgeInsets.only(bottom: 10),
                         child: ListTile(
-                          leading: const Text('🔁', style: TextStyle(fontSize: 24)),
+                          leading: Icon(Icons.autorenew_rounded, size: 24, color: A2Z.primaryOf(context)),
                           title: Text(rec.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                           subtitle: Text('إلى: ${rec.recipientPhone} • ${rec.frequency == "MONTHLY" ? "شهرياً" : "أسبوعياً"}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                           trailing: Row(
@@ -2716,7 +2732,7 @@ class _RecurringPageState extends State<RecurringPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openCreateRecurringSheet(context, app),
         icon: const Icon(Icons.add_alarm),
-        label: const Text('جدولة حوالة جديدة 🔄'),
+        label: const Text('جدولة حوالة جديدة'),
       ),
     );
   }
@@ -2739,7 +2755,7 @@ class _RecurringPageState extends State<RecurringPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('جدولة حوالة دورية 🔄', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+                const Text('جدولة حوالة دورية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
                 const SizedBox(height: 14),
                 TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'مسمى الحوالة (مثال: إيجار، مصروف)')),
                 const SizedBox(height: 10),
@@ -2753,8 +2769,8 @@ class _RecurringPageState extends State<RecurringPage> {
                 const SizedBox(height: 10),
                 SegmentedButton<String>(
                   segments: const [
-                    ButtonSegment(value: 'MONTHLY', label: Text('شهرياً 📅')),
-                    ButtonSegment(value: 'WEEKLY', label: Text('أسبوعياً 🗓️')),
+                    ButtonSegment(value: 'MONTHLY', label: Text('شهرياً')),
+                    ButtonSegment(value: 'WEEKLY', label: Text('أسبوعياً')),
                   ],
                   selected: {freq},
                   onSelectionChanged: (s) => setSheetState(() => freq = s.first),
@@ -2781,7 +2797,7 @@ class _RecurringPageState extends State<RecurringPage> {
                     toast(context, r.message, error: !r.ok);
                     if (r.ok) app.bump();
                   },
-                  child: const Text('حفظ وجدولة الحوالة 🔄'),
+                  child: const Text('حفظ وجدولة الحوالة'),
                 ),
               ],
             ),
@@ -2808,7 +2824,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
 
     return Scaffold(
       appBar: A2ZAppBar(
-        title: 'عناويني المحفوظة 📍',
+        title: 'عناويني المحفوظة',
         actions: [
           IconButton(
             icon: const Icon(Icons.add_location_alt_outlined),
@@ -2828,9 +2844,9 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const SectionHead(icon: '📍', title: 'عناوين التوصيل', sub: 'اختر العنوان الافتراضي لتسريع إتمام الطلبات'),
+        const SectionHead(icon: '', title: 'عناوين التوصيل', sub: 'اختر العنوان الافتراضي لتسريع إتمام الطلبات'),
                 if (list.isEmpty)
-                  const EmptyState(icon: '🏠', title: 'لا توجد عناوين محفوظة', sub: 'أضف عنوان منزلك أو عملك لتوصيل سريع ودقيق')
+         const EmptyState(icon: '', title: 'لا توجد عناوين محفوظة', sub: 'أضف عنوان منزلك أو عملك لتوصيل سريع ودقيق')
                 else
                   ...list.map((addr) => Card(
                         margin: const EdgeInsets.only(bottom: 10),
@@ -2888,7 +2904,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openAddAddressSheet(context, app),
         icon: const Icon(Icons.add_location_alt),
-        label: const Text('إضافة عنوان جديد 📍'),
+        label: const Text('إضافة عنوان جديد'),
       ),
     );
   }
@@ -2910,7 +2926,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('إضافة عنوان توصيل جديد 📍', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text('إضافة عنوان توصيل جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
               const SizedBox(height: 14),
               TextField(controller: labelCtrl, decoration: const InputDecoration(labelText: 'مسمى العنوان (مثال: المنزل، المكتب)')),
               const SizedBox(height: 10),
@@ -2937,7 +2953,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                   toast(context, r.message, error: !r.ok);
                   if (r.ok) app.bump();
                 },
-                child: const Text('حفظ العنوان 📍'),
+                child: const Text('حفظ العنوان'),
               ),
             ],
           ),

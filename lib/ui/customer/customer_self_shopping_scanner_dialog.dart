@@ -154,7 +154,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                                 color: cs.primary.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text('تسوق ذاتي 🛒',
+                              child: Text('تسوق ذاتي',
                                   style: TextStyle(color: cs.primary, fontSize: 10, fontWeight: FontWeight.bold)),
                             ),
                           ],
@@ -287,7 +287,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                 runSpacing: 6,
                 children: widget.availableProducts.take(8).map((p) {
                   return ActionChip(
-                    avatar: Text(p.emoji.isNotEmpty ? p.emoji : '📦', style: const TextStyle(fontSize: 14)),
+                    avatar: Icon(SectionHead.iconForEmoji(p.emoji.isNotEmpty ? p.emoji : '📦'), size: 16, color: A2Z.primaryOf(context)),
                     label: Text('${p.name} (${Money.fmt(p.price)} ر.ي)'),
                     backgroundColor: A2Z.softBgOf(context),
                     labelStyle: TextStyle(color: A2Z.inkOf(context), fontSize: 11, fontWeight: FontWeight.w700),
@@ -352,7 +352,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        child: const Text('دفع فوري ⚡', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                        child: const Text('دفع فوري', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                       ),
                     ],
                   ),

@@ -173,19 +173,6 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
     if (res.ok && mounted) toast(context, 'غُيّرت كلمة المرور بنجاح ✓');
   }
 
-  Future<void> _logout() async {
-    final ok = await A2ZDialogs.confirm(
-      context,
-      title: 'تسجيل الخروج',
-      message: 'هل تريد تسجيل الخروج من حسابك؟',
-      subMessage: 'ستبقى بيانات هذا الجهاز محفوظة ويمكنك الدخول مجدداً في أي وقت.',
-      confirmLabel: 'تسجيل الخروج',
-      danger: true,
-      icon: Icons.logout_rounded,
-    );
-    if (ok && context.mounted) await context.read<AppState>().logout();
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -208,7 +195,7 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
             name: me.shownName,
             phone: me.phone,
             roleLabel: a2zRoleLabel(me.role),
-            avatar: '🔐',
+            avatar: Icons.lock_person_rounded,
             kyc: me.kyc,
             onTap: null,
           ),
@@ -281,7 +268,7 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
 
           if (_pwDone) ...[
             A2ZBanner(
-              icon: '✅',
+              icon: Icons.check_circle_rounded,
               title: 'غُيّرت كلمة المرور',
               text: 'تم تحديث كلمة المرور لحسابك بنجاح — استخدم الكلمة الجديدة في الدخول القادم.',
               tone: 'ok',
@@ -344,19 +331,16 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
                 title: 'هذا الجهاز',
                 subtitle: 'جلستك الحالية نشطة — بيانات الجهاز مشفرة محلياً ورمز الدفع لا يُرسل للخادم أبداً',
               ),
-              A2ZSettingsTile(
-                icon: Icons.logout_rounded,
-                title: 'تسجيل الخروج',
-                subtitle: 'إنهاء الجلسة مع بقاء بيانات الجهاز للدخول لاحقاً',
-                danger: true,
-                onTap: _logout,
-              ),
+              // v16.9.12 (REQ العميل): «عند الضغط على الامان وكلمه المرور في
+              // الاعدادات يفتح صفحة وفيها زر تسجيل الخروج هذا غير صحيح» —
+              // حُذف زر الخروج من مركز الأمان نهائياً؛ الخروج مكانه صفحة
+              // الإعدادات الرئيسية فقط
             ],
           ),
 
           // ---------- نصائح ----------
-          const A2ZBanner(
-            icon: '🛡️',
+          A2ZBanner(
+            icon: Icons.shield_rounded,
             title: 'نصائح الأمان',
             text: 'لا تشارك رمز التحقق أو رمز الدفع مع أحد • موظفو A2Z لا يطلبون كلمة مرورك أبداً • تصلك إشعارات عند أي تغيير أمني.',
             tone: 'info',

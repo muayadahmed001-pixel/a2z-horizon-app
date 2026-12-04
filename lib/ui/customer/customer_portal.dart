@@ -123,15 +123,14 @@ class _CustomerPortalState extends State<CustomerPortal> {
     //    (نقطة البيع + انضم بنشاطك) بطلب العميل الصريح
     //  • السوق: شريطه الخاص داخل شاشته بنفس التصميم الموحد — شريط الرئيسية لا يظهر تحته
     //  • الأنشطة: شريط إجراءاته بنفس التصميم الموحد (السجل المالي/المعادن/المكافآت/حسابي)
-    //  • الهيدر: عنوان الواجهة يتغير مع كل سحب (REQ العميل)
     final hasBusinessAccess = app.availablePortals.contains('merchant') ||
         app.availablePortals.contains('pos') ||
         app.availablePortals.contains('driver');
     return Scaffold(
       appBar: A2ZHeader(
         unreadCount: app.unread,
-        // v16.9.11 (REQ العميل): عنوان الواجهة الحالية يتغير مع السحب
-        title: const ['الرئيسية', 'السوق', 'الأنشطة'][_currentTab],
+        // v16.9.12 (REQ العميل): حُذف النص المتغير تحت الشعار نهائياً —
+        // الشعار وحده في المنتصف بلا شريحة العنوان
         // v16.5: الإعدادات مكان جرس الإشعارات والإشعارات يرجع جنبه
         onSettings: _openSettings,
         onNotifications: () async {
@@ -553,7 +552,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                 border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
                               ),
                               child: const Text(
-                                '💵 لا توجد جيوب نقدية نشطة',
+                                'لا توجد جيوب نقدية نشطة',
                                 style: TextStyle(color: Colors.white60, fontSize: 11.5, fontWeight: FontWeight.w800),
                               ),
                             )
@@ -562,8 +561,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                             final idx = entry.key;
                             final p = entry.value;
                             final sel = idx == _activePocketIdx;
-                            final flag = p.currency == 'YER' ? '🇾🇪' : (p.currency == 'SAR' ? '🇸🇦' : (p.currency == 'USD' ? '🇺🇸' : '💵'));
-                            final label = '$flag ${p.currency == 'YER' ? 'YER-N' : p.currency!}';
+                            // v16.9.12 (REQ العميل): أيقونات فلاتر بدل إيموجي الأعلام —
+                            // رمز العملة النصي يكفي دون أي إيموجي
+                            final label = p.currency == 'YER' ? 'YER-N' : p.currency!;
                             return GestureDetector(
                               onTap: () {
                                 setState(() => _activePocketIdx = idx);
@@ -606,7 +606,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text('🥇', style: TextStyle(fontSize: 13)),
+                                  // v16.9.12: أيقونة فلاتر بدل إيموجي الميدالية النصية
+                                  const Icon(Icons.workspace_premium_rounded, size: 14, color: Color(0xFFFFD54F)),
                                   const SizedBox(width: 4),
                                   Text(
                                     metals.isNotEmpty ? '${Grams.fmt(metals.first.milliGrams)} غ' : 'خزنة الذهب',
@@ -755,7 +756,11 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           alignment: Alignment.center,
-                          child: Text(isDeposit ? '⬇️' : '⬆️', style: const TextStyle(fontSize: 16)),
+                          child: Icon(
+                            isDeposit ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                            size: 18,
+                            color: isDeposit ? A2Z.okOf(context) : A2Z.destructiveOf(context),
+                          ),
                         ),
                         title: Text(Ops.labels[e.opType] ?? e.opType, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                         subtitle: Text(e.note.isEmpty ? e.code : e.note, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), maxLines: 1),
@@ -784,7 +789,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
               // ============ 7) آخر التنبيهات ============
               if (notifs.isNotEmpty) ...[
                 SectionHead(
-                  icon: '🔔',
+                  icon: Icons.notifications_rounded,
                   title: 'آخر التنبيهات',
                   action: TextButton(
                     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
@@ -795,7 +800,16 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         dense: true,
-                        leading: const Text('🔔', style: TextStyle(fontSize: 18)),
+                        leading: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: A2Z.primaryOf(context).withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(Icons.notifications_rounded, size: 18, color: A2Z.primaryOf(context)),
+                        ),
                         title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                         subtitle: Text(n.body, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)), maxLines: 2),
                         trailing: Text(Dates.ago(n.createdAt), style: TextStyle(fontSize: 10, color: A2Z.mutedOf(context))),

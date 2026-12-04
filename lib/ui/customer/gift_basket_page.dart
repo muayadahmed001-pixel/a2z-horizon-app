@@ -77,7 +77,7 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('إهداء سلة مشتريات 🛒', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                      const Text('إهداء سلة مشتريات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
                       const SizedBox(height: 4),
                       Text('يحجز الرصيد باسم المستلم — يتسوق ويدفع من السلة',
                           style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),

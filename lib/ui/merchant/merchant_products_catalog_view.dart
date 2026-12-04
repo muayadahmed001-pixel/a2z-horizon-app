@@ -200,7 +200,7 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('شرائح البيع المتدرج (الجملة وجملة الجملة) 📦', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1E40AF))),
+            const Text('شرائح البيع المتدرج (الجملة وجملة الجملة) ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1E40AF))),
                         const SizedBox(height: 10),
                         Row(
                           children: [

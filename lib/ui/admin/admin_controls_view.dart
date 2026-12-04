@@ -121,9 +121,9 @@ class _LimitsTabState extends State<_LimitsTab> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
-                  children: const [
-                    Text('🎚️', style: TextStyle(fontSize: 26)),
-                    SizedBox(width: 12),
+                  children: [
+                    Icon(Icons.tune_rounded, size: 26, color: A2Z.primaryOf(context)),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -424,8 +424,8 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
-                  children: const [
-                    Text('🚫', style: TextStyle(fontSize: 26)),
+                  children: [
+                    Icon(SectionHead.iconForEmoji('🚫'), size: 26, color: A2Z.destructiveOf(context)),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -485,7 +485,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
               const SizedBox(height: 16),
 
               // قائمة المعاقبين
-              const SectionHead(icon: '📋', title: 'الأسماء المحظورة حالياً', sub: 'تُفحص الأسماء والأرقام تلقائياً عند تنفيذ القيود'),
+       const SectionHead(icon: '', title: 'الأسماء المحظورة حالياً', sub: 'تُفحص الأسماء والأرقام تلقائياً عند تنفيذ القيود'),
               if (list.isEmpty)
                 Card(
                   child: Padding(
@@ -493,7 +493,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                     child: Center(
                       child: Column(
                         children: [
-                          const Text('🛡️', style: TextStyle(fontSize: 32)),
+                          Icon(SectionHead.iconForEmoji('🛡️'), size: 32, color: A2Z.okOf(context)),
                           const SizedBox(height: 8),
                           const Text('القائمة نظيفة — لا أسماء محظورة حالياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                           const SizedBox(height: 2),
@@ -510,7 +510,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                     color: const Color(0xFFFFF1F2),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFFECDD3))),
                     child: ListTile(
-                      leading: const CircleAvatar(backgroundColor: Color(0xFFFFE4E6), child: Text('🚫', style: TextStyle(fontSize: 16))),
+                      leading: CircleAvatar(backgroundColor: Color(0xFFFFE4E6), child: Icon(SectionHead.iconForEmoji('🚫'), size: 16, color: A2Z.destructiveOf(context))),
                       title: Text(s.fullName.isNotEmpty ? s.fullName : s.phone, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                       subtitle: Text('${s.country} • السبب: ${s.reason}', style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
                       trailing: TextButton(
@@ -651,8 +651,8 @@ class _RatesTabState extends State<_RatesTab> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
-                        children: const [
-                          Text('💱', style: TextStyle(fontSize: 20)),
+                        children: [
+                          Icon(SectionHead.iconForEmoji('💱'), size: 20, color: A2Z.primaryOf(context)),
                           SizedBox(width: 8),
                           Text('تحديث أسعار الصرف (FX)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                         ],
@@ -733,8 +733,8 @@ class _RatesTabState extends State<_RatesTab> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
-                        children: const [
-                          Text('🪙', style: TextStyle(fontSize: 20)),
+                        children: [
+                          Icon(SectionHead.iconForEmoji('🪙'), size: 20, color: A2Z.primaryOf(context)),
                           SizedBox(width: 8),
                           Text('تحديث سعر غرام المعدن الرسمي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                         ],
@@ -806,7 +806,7 @@ class _RatesTabState extends State<_RatesTab> {
               const SizedBox(height: 16),
 
               // ملخص الأسعار المعمول بها الآن
-              const SectionHead(icon: '📋', title: 'الأسعار السارية الآن في النظام', sub: 'تُسعَّر بها كل عمليات التبادل والشراء'),
+       const SectionHead(icon: '', title: 'الأسعار السارية الآن في النظام', sub: 'تُسعَّر بها كل عمليات التبادل والشراء'),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -898,8 +898,8 @@ class _HaltsTab extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
-                  children: const [
-                    Text('🛑', style: TextStyle(fontSize: 26)),
+                  children: [
+                    Icon(SectionHead.iconForEmoji('🛑'), size: 26, color: A2Z.destructiveOf(context)),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -925,7 +925,7 @@ class _HaltsTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
                     child: Column(
                       children: [
-                        const Text('🟢', style: TextStyle(fontSize: 38)),
+                        Icon(SectionHead.iconForEmoji('🟢'), size: 38, color: A2Z.okOf(context)),
                         const SizedBox(height: 12),
                         const Text('لا حالات توقف — قاطع الدائرة سليم والنظام يعمل بنجاح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                         const SizedBox(height: 4),
@@ -956,7 +956,7 @@ class _HaltsTab extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Text(isResolved ? '✔' : '🛑', style: const TextStyle(fontSize: 18)),
+               Text(isResolved ? '✔' : '', style: const TextStyle(fontSize: 18)),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(checkName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),

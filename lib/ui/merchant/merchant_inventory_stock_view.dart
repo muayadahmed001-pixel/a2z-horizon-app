@@ -211,7 +211,7 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 alignment: Alignment.center,
-                                child: Text(p.emoji.isNotEmpty ? p.emoji : '📦', style: const TextStyle(fontSize: 22)),
+                child: Text(p.emoji.isNotEmpty ? p.emoji : '', style: const TextStyle(fontSize: 22)),
                               ),
                               const SizedBox(width: 12),
                               Expanded(

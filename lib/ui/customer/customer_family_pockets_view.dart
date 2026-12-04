@@ -112,7 +112,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('تم إنشاء المجموعة العائلية بنجاح 🎉'),
+            content: Text('تم إنشاء المجموعة العائلية بنجاح'),
             backgroundColor: Color(0xFF0F9D58),
           ),
         );
@@ -392,7 +392,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: _createGroup,
-            child: const Text('إنشاء المجموعة 👨‍👩‍👧', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('إنشاء المجموعة', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -448,7 +448,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                             decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(6)),
-                            child: const Text('أنت رب العائلة 👑', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+                            child: Text('أنت رب العائلة', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: A2Z.brandTextOf(context))),
                           ),
                         ],
                       ],
@@ -503,7 +503,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: ChoiceChip(
-                          label: const Text('حساب تابع مقيد 🔒', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          label: const Text('حساب تابع مقيد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                           selected: _isManagedMemberMode,
                           onSelected: (v) => setState(() => _isManagedMemberMode = v),
                           selectedColor: const Color(0xFF7C3AED),
@@ -728,7 +728,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                     elevation: 0,
                   ),
                   onPressed: () => _showFundMemberModal(m),
-                  child: const Text('⚡ تغذية', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
+                  child: const Text('تغذية', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
                 ),
                 if (m.isFamilyRestricted || !m.isVerified) ...[
                   const SizedBox(width: 4),
@@ -853,7 +853,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                       child: const Icon(Icons.check_circle_rounded, color: Color(0xFF0F9D58), size: 40),
                     ),
                     const SizedBox(height: 14),
-                    Text('وصلت التغذية العائلية بنجاح 🎉', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: A2Z.inkOf(ctx))),
+                    Text('وصلت التغذية العائلية بنجاح', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: A2Z.inkOf(ctx))),
                     const SizedBox(height: 6),
                     Text('رقم القيد الرسمي: $receiptCode', style: const TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'A2Z')),
                     const SizedBox(height: 16),
@@ -1049,7 +1049,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                           );
                         }
                       },
-                      child: const Text('تأكيد التغذية الفورية 💸', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      child: const Text('تأكيد التغذية الفورية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     ),
                   ],
                 ),

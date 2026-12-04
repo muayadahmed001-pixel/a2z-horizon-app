@@ -410,10 +410,10 @@ class AdminOverviewView extends StatelessWidget {
           Row(
             children: [
               // العنوان Expanded بلفّ آمن — كان الصف يتجاوز العرض على الشاشات الضيقة
-              const Expanded(
+              Expanded(
                 child: Row(
                   children: [
-                    Text('🧪', style: TextStyle(fontSize: 18)),
+                    Icon(SectionHead.iconForEmoji('🧪'), size: 18, color: A2Z.primaryOf(context)),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -483,7 +483,7 @@ class AdminOverviewView extends StatelessWidget {
                         Expanded(
                           child: Row(
                             children: [
-                              Text(iconMap[c.id] ?? '🧪', style: const TextStyle(fontSize: 13)),
+               Text(iconMap[c.id] ?? '', style: const TextStyle(fontSize: 13)),
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
@@ -552,12 +552,12 @@ class AdminOverviewView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            children: const [
+            children: [
               // عنوان Expanded بلفّ آمن + شارة العدد ثابتة
               Expanded(
                 child: Row(
                   children: [
-                    Text('📒', style: TextStyle(fontSize: 18)),
+                    Icon(Icons.menu_book_rounded, size: 18, color: A2Z.primaryOf(context)),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -677,9 +677,9 @@ class AdminOverviewView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              Text('🧭', style: TextStyle(fontSize: 18)),
+              Icon(SectionHead.iconForEmoji('🧭'), size: 18, color: A2Z.primaryOf(context)),
               SizedBox(width: 8),
               // عنوان Expanded بلفّ آمن بدل صف غير مرن
               Expanded(

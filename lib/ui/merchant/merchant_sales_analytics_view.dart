@@ -353,7 +353,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                                   height: 36,
                                   decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(8)),
                                   alignment: Alignment.center,
-                                  child: Text(p.emoji.isNotEmpty ? p.emoji : '📦', style: const TextStyle(fontSize: 18)),
+                 child: Text(p.emoji.isNotEmpty ? p.emoji : '', style: const TextStyle(fontSize: 18)),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(

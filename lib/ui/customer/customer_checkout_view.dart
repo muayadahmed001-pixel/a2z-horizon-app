@@ -294,7 +294,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         directPayCode: _directPayCode,
         giftBasketId: _selectedGift?.id,
         voucherCode: _voucherCtrl.text.trim().isNotEmpty ? _voucherCtrl.text.trim() : null,
-        note: '${_fulfillmentType == "PICKUP" ? "[استلام سفري من المحل 🛍️] " : _fulfillmentType == "DINE_IN" ? "[حجز محلي / طاولة 🍽️] " : "[توصيل 🛵] "}${_payMethod == "OTHER" ? "الدافع: ${_payerNameCtrl.text.trim()}" : ""}'.trim(),
+        note: '${_fulfillmentType == "PICKUP" ? "[استلام سفري من المحل] " : _fulfillmentType == "DINE_IN" ? "[حجز محلي / طاولة] " : "[توصيل] "}${_payMethod == "OTHER" ? "الدافع: ${_payerNameCtrl.text.trim()}" : ""}'.trim(),
       );
 
       if (!mounted) return;
@@ -361,11 +361,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
 
     return Scaffold(
+      // v16.9.12 (REQ العميل): صفحة السلة كانت بثيم قديم (شريط كحلي ثابت
+      // وألوان فاتحة ثابتة تنكسر بالوضع الليلي) — الآن كل الألوان من الثيم
       appBar: AppBar(
-        title: const Text('إتمام الطلب والدفع', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
-        backgroundColor: A2Z.navyDark,
-        foregroundColor: Colors.white,
-        centerTitle: true,
+        title: const Text('إتمام الطلب والدفع', style: TextStyle(fontWeight: FontWeight.w900)),
       ),
       body: _items.isEmpty
           ? Center(
@@ -374,7 +373,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.shopping_cart_outlined, size: 72, color: Color(0xFFCBD5E1)),
+                    Icon(Icons.shopping_cart_outlined, size: 72, color: A2Z.mutedOf(context)),
                     const SizedBox(height: 16),
                     Text('سلة التسوق فارغة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
                     const SizedBox(height: 8),
@@ -478,7 +477,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           children: [
                             const Text('أجرة التوصيل', style: TextStyle(fontSize: 13, color: A2Z.ink2)),
                             _deliveryFeeYer == 0
-                                ? const Text('مجاني ✓', style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w900, fontSize: 13))
+                                ? Text('مجاني ✓', style: TextStyle(color: A2Z.okOf(context), fontWeight: FontWeight.w900, fontSize: 13))
                                 : Text('${Money.fmt(_deliveryFeeYer)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                           ],
                         ),
@@ -540,21 +539,21 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             _buildFulfillmentOption(
                               id: 'DELIVERY',
                               title: 'توصيل للموقع',
-                              sub: 'عبر الكابتن 🛵',
+                              sub: 'عبر الكابتن',
                               icon: Icons.delivery_dining_rounded,
                             ),
                             const SizedBox(width: 8),
                             _buildFulfillmentOption(
                               id: 'PICKUP',
                               title: 'استلام سفري',
-                              sub: 'بدون رسوم 🛍️',
+                              sub: 'بدون رسوم',
                               icon: Icons.shopping_bag_outlined,
                             ),
                             const SizedBox(width: 8),
                             _buildFulfillmentOption(
                               id: 'DINE_IN',
                               title: 'حجز محلي',
-                              sub: 'طاولة بالمتجر 🍽️',
+                              sub: 'طاولة بالمتجر',
                               icon: Icons.table_restaurant_rounded,
                             ),
                           ],
@@ -602,20 +601,20 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDF4),
+                              color: A2Z.okSoftOf(context),
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFFBBF7D0)),
+                              border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(Icons.pin_drop, color: Color(0xFF16A34A), size: 20),
+                                    Icon(Icons.pin_drop, color: A2Z.okOf(context), size: 20),
                                     const SizedBox(width: 8),
                                     Text(
                                       _deliveryLat != null ? 'موقعك محدد بدقة على الخريطة' : 'حدد موقعك على الخريطة',
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF166534)),
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
                                     ),
                                   ],
                                 ),
@@ -787,7 +786,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 )
                               else ...[
                                 FilledButton.icon(
-                                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+                                  style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                                   icon: _submitting
                                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                       : const Icon(Icons.bolt_rounded, size: 18),
@@ -1014,16 +1013,16 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
+                        color: A2Z.badSoftOf(context),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFFECACA)),
+                        border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.4)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
+                          Icon(Icons.error_outline, color: A2Z.destructiveOf(context), size: 20),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(_error!, style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C), fontWeight: FontWeight.w700)),
+                            child: Text(_error!, style: TextStyle(fontSize: 12, color: A2Z.destructiveOf(context), fontWeight: FontWeight.w700)),
                           ),
                         ],
                       ),
@@ -1036,9 +1035,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: A2Z.softBgOf(context),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1062,8 +1061,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text('الخصم المطبق:', style: TextStyle(fontSize: 12, color: Color(0xFF16A34A))),
-                                Text('-${Money.fmt(_previewData!['discount'])} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF16A34A))),
+                                const Text('الخصم المطبق:', style: TextStyle(fontSize: 12)),
+                                Text('-${Money.fmt(_previewData!['discount'])} ر.ي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.okOf(context))),
                               ],
                             ),
                           Row(
@@ -1093,12 +1092,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                       const Flexible(
                                         child: Text(
                                           'سعر الصرف المعتمد للمقاصة:',
-                                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF)),
+                                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      Text('1 ${_previewData!['pocketCurrency']} = ${(_previewData!['exchangeRate'] as num?)?.toStringAsFixed(2) ?? '—'} ر.ي', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF1E40AF))),
+                                      Text('1 ${_previewData!['pocketCurrency']} = ${(_previewData!['exchangeRate'] as num?)?.toStringAsFixed(2) ?? '—'} ر.ي', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
                                     ],
                                   ),
                                   const SizedBox(height: 4),
@@ -1109,16 +1108,16 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                       Flexible(
                                         child: Text(
                                           'المبلغ المعادل المخصوم من جيب ${_previewData!['pocketCurrency']}:',
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF)),
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      Text('${Money.fmt(_previewData!['debitAmount'])} ${_previewData!['pocketCurrency']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF1E40AF))),
+                                      Text('${Money.fmt(_previewData!['debitAmount'])} ${_previewData!['pocketCurrency']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
                                     ],
                                   ),
                                   const SizedBox(height: 2),
-                                  Text('الرصيد بعد الخصم: ${Money.fmt(_previewData!['balanceAfter'])} ${_previewData!['pocketCurrency']}', style: TextStyle(fontSize: 11, color: Colors.blue.shade900)),
+                                  Text('الرصيد بعد الخصم: ${Money.fmt(_previewData!['balanceAfter'])} ${_previewData!['pocketCurrency']}', style: TextStyle(fontSize: 11, color: A2Z.brandTextOf(context))),
                                 ],
                               ),
                             ),
@@ -1169,7 +1168,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           child: ElevatedButton(
                             onPressed: _submitting ? null : _submitOrder,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF16A34A),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1468,7 +1467,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.bolt_rounded, size: 18),
             label: const Text('ادفع فوراً'),
@@ -1672,17 +1671,17 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
+                          color: A2Z.okSoftOf(ctx),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                          border: Border.all(color: A2Z.okOf(ctx).withValues(alpha: 0.35)),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.sms_rounded, color: Color(0xFF16A34A), size: 18),
-                            SizedBox(width: 8),
+                            Icon(Icons.sms_rounded, color: A2Z.okOf(ctx), size: 18),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text('وصل الدفع ✓ — رمز التأكيد (6 خانات) أُرسل إلى هاتفك، أدخله هنا:',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF166534))),
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.okOf(ctx))),
                             ),
                           ],
                         ),
@@ -1744,7 +1743,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                   if (flowError != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
-                      child: Text(flowError!, style: const TextStyle(fontSize: 11, color: Color(0xFFDC2626), fontWeight: FontWeight.w800), textAlign: TextAlign.center),
+                      child: Text(flowError!, style: TextStyle(fontSize: 11, color: A2Z.destructiveOf(ctx), fontWeight: FontWeight.w800), textAlign: TextAlign.center),
                     ),
                 ],
               ),
@@ -1757,10 +1756,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
   Widget _buildSuccessScreen() {
     return Scaffold(
+      // v16.9.12 (REQ العميل): شريط كحلي ثابت قديم → شريط الثيم الرسمي
       appBar: AppBar(
-        title: const Text('إيصال الطلب', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
-        backgroundColor: A2Z.navyDark,
-        foregroundColor: Colors.white,
+        title: const Text('إيصال الطلب', style: TextStyle(fontWeight: FontWeight.w900)),
         automaticallyImplyLeading: false,
       ),
       body: SingleChildScrollView(
@@ -1770,11 +1768,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
+                color: A2Z.okSoftOf(context),
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFBBF7D0), width: 3),
+                border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.5), width: 3),
               ),
-              child: const Icon(Icons.check_rounded, color: Color(0xFF16A34A), size: 54),
+              child: Icon(Icons.check_rounded, color: A2Z.okOf(context), size: 54),
             ),
             const SizedBox(height: 16),
             Text('تم إتمام الطلب بنجاح!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
@@ -1866,7 +1864,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
             OutlinedButton(
               onPressed: () => Navigator.pop(context),
               style: OutlinedButton.styleFrom(
-                foregroundColor: A2Z.navyDark,
+                foregroundColor: A2Z.inkSoftOf(context),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 minimumSize: const Size.fromHeight(48),

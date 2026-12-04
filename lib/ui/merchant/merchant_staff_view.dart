@@ -132,12 +132,12 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text('👔 مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
-                      DropdownMenuItem(value: 'SUPERVISOR', child: Text('📋 مشرف الفرع (متابعة وتشغيل)')),
-                      DropdownMenuItem(value: 'TREASURER', child: Text('💰 أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
-                      DropdownMenuItem(value: 'CASHIER', child: Text('🖥️ كاشير النشاط (نقطة البيع والطلبات)')),
-                      DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text('🛵 كابتن توصيل النشاط (توصيل الطلبات)')),
-                      DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text('📦 مسؤول مخازن ومشتريات (المخزون والموردين)')),
+           DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text(' مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
+           DropdownMenuItem(value: 'SUPERVISOR', child: Text(' مشرف الفرع (متابعة وتشغيل)')),
+           DropdownMenuItem(value: 'TREASURER', child: Text(' أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
+           DropdownMenuItem(value: 'CASHIER', child: Text(' كاشير النشاط (نقطة البيع والطلبات)')),
+           DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text(' كابتن توصيل النشاط (توصيل الطلبات)')),
+           DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text(' مسؤول مخازن ومشتريات (المخزون والموردين)')),
                     ],
                     onChanged: (val) {
                       if (val != null) {
@@ -281,12 +281,12 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
 
     // نفس قائمة الأدوار/الملصقات المستخدمة في نافذة الإضافة — ونضيف كود الدور الحالي إن كان قديماً خارج القائمة
     final roleItems = <DropdownMenuItem<String>>[
-      const DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text('👔 مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
-      const DropdownMenuItem(value: 'SUPERVISOR', child: Text('📋 مشرف الفرع (متابعة وتشغيل)')),
-      const DropdownMenuItem(value: 'TREASURER', child: Text('💰 أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
-      const DropdownMenuItem(value: 'CASHIER', child: Text('🖥️ كاشير النشاط (نقطة البيع والطلبات)')),
-      const DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text('🛵 كابتن توصيل النشاط (توصيل الطلبات)')),
-      const DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text('📦 مسؤول مخازن ومشتريات (المخزون والموردين)')),
+   const DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text(' مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
+   const DropdownMenuItem(value: 'SUPERVISOR', child: Text(' مشرف الفرع (متابعة وتشغيل)')),
+   const DropdownMenuItem(value: 'TREASURER', child: Text(' أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
+   const DropdownMenuItem(value: 'CASHIER', child: Text(' كاشير النشاط (نقطة البيع والطلبات)')),
+   const DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text(' كابتن توصيل النشاط (توصيل الطلبات)')),
+   const DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text(' مسؤول مخازن ومشتريات (المخزون والموردين)')),
     ];
     if (!roleItems.any((it) => it.value == roleType)) {
       roleItems.insert(0, DropdownMenuItem(value: roleType, child: Text('${_roleIcon(roleType)} ${_roleLabel(roleType)} — الدور الحالي')));

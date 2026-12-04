@@ -236,7 +236,7 @@ class _CardBlock extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Icon(Icons.nfc_rounded, color: Colors.white70, size: 20),
-                  Text(card.isFrozen ? 'مجمّدة ❄️' : 'A2Z VIRTUAL',
+                  Text(card.isFrozen ? 'مجمّدة' : 'A2Z VIRTUAL',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.5)),
                 ],
               ),

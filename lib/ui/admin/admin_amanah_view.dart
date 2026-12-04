@@ -507,8 +507,8 @@ class AdminAmanahView extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
-                    children: const [
-                      Text('🪙', style: TextStyle(fontSize: 18)),
+                    children: [
+                      Icon(SectionHead.iconForEmoji('🪙'), size: 18, color: A2Z.primaryOf(context)),
                       SizedBox(width: 8),
                       Text('ذهب الناس وفضتهم عندنا بالخزائن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
                     ],
@@ -569,7 +569,7 @@ class AdminAmanahView extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Text('✨', style: TextStyle(fontSize: 18)),
+                  Icon(SectionHead.iconForEmoji('✨'), size: 18, color: A2Z.primaryOf(context)),
                   const SizedBox(width: 8),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -605,7 +605,7 @@ class AdminAmanahView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: const [
-          Text('💡 كيف تقرأ هذه الشاشة؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1D4ED8))),
+     Text(' كيف تقرأ هذه الشاشة؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1D4ED8))),
           SizedBox(height: 6),
           Text('• التغذية اليوم: كل الأموال التي شحنها العملاء اليوم عبر البنوك والمحافظ للدخول في النظام.', style: TextStyle(fontSize: 11, color: Color(0xFF1E3A8A), height: 1.4)),
           Text('• قاعد قبل التسوية: أرباح ومستحقات التجار الجالسة بأمان حتى يطلبوا سحبها كفلوس حقيقية.', style: TextStyle(fontSize: 11, color: Color(0xFF1E3A8A), height: 1.4)),

@@ -64,7 +64,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   children: [
                     Icon(Icons.confirmation_number_rounded, color: Color(0xFF0D47A1), size: 24),
                     SizedBox(width: 8),
-                    Text('إنشاء قسيمة تخفيض جديدة 🎟️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          Text('إنشاء قسيمة تخفيض جديدة ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -192,7 +192,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     }
                   },
                   icon: const Icon(Icons.check_circle_rounded),
-                  label: const Text('اعتماد وطرح القسيمة الآن 🚀', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+         label: const Text('اعتماد وطرح القسيمة الآن ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF0D47A1),
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -435,7 +435,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     InkWell(
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: c.code));
-                        toast(context, 'تم نسخ كود القسيمة: ${c.code} 📋');
+            toast(context, 'تم نسخ كود القسيمة: ${c.code} ');
                       },
                       child: const Icon(Icons.copy_rounded, size: 15, color: Color(0xFF64748B)),
                     ),

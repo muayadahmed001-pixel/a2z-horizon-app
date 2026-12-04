@@ -394,7 +394,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('🥇 ذهب العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF92400E), fontSize: 12)),
+              const Text(' ذهب العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF92400E), fontSize: 12)),
                             Text('${goldGrams.toStringAsFixed(3)} غ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF92400E), fontFamily: 'monospace')),
                           ],
                         ),
@@ -425,7 +425,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('🥈 فضة العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF475569), fontSize: 12)),
+              const Text(' فضة العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF475569), fontSize: 12)),
                             Text('${silverGrams.toStringAsFixed(3)} غ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF475569), fontFamily: 'monospace')),
                           ],
                         ),
@@ -457,7 +457,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Text('💠', style: TextStyle(fontSize: 16)),
+                    Icon(SectionHead.iconForEmoji('💠'), size: 16, color: A2Z.primaryOf(context)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -553,7 +553,7 @@ class _BanksRegistryTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: const [
-                  Text('🏛️ الحسابات البنكية بالأغراض المعتمدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+         Text(' الحسابات البنكية بالأغراض المعتمدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
                   SizedBox(height: 4),
                   Text('أمانة العملاء / تسوية محلي / تسوية عابر للحدود / تشغيل المنصة — أرقام مقنعة فقط', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                 ],
@@ -756,8 +756,8 @@ class _SettlementsTabState extends State<_SettlementsTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                children: const [
-                  Text('📤', style: TextStyle(fontSize: 18)),
+                children: [
+                  Icon(SectionHead.iconForEmoji('📤'), size: 18, color: A2Z.primaryOf(context)),
                   SizedBox(width: 8),
                   Text('بناء دفعة تسوية تجار', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
                 ],
@@ -824,7 +824,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
         const SizedBox(height: 16),
 
         // سجل دفعات التسوية
-        const SectionHead(icon: '🧾', title: 'سجل دفعات التسوية', sub: 'دورة الحياة: انتظار ➔ تقديم ➔ إقرار البنك ➔ تنفيذ نهائي وحرق الرصيد'),
+    const SectionHead(icon: '', title: 'سجل دفعات التسوية', sub: 'دورة الحياة: انتظار ➔ تقديم ➔ إقرار البنك ➔ تنفيذ نهائي وحرق الرصيد'),
         FutureBuilder<List<SettlementBatch>>(
           future: app.repo.settlementBatches(),
           builder: (context, snap) {
@@ -950,7 +950,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                         app.bump();
                       },
                       icon: const Icon(Icons.flash_on, size: 16),
-                      label: const Text('تنفيذ التسوية وحرق الرصيد ⚡'),
+           label: const Text('تنفيذ التسوية وحرق الرصيد '),
                     ),
                   ),
                 if (b.status == 'SETTLED')
@@ -1002,8 +1002,8 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                children: const [
-                  Text('🔍', style: TextStyle(fontSize: 18)),
+                children: [
+                  Icon(SectionHead.iconForEmoji('🔍'), size: 18, color: A2Z.primaryOf(context)),
                   SizedBox(width: 8),
                   Text('تشغيل مطابقة بنكية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
                 ],
@@ -1069,7 +1069,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
         const SizedBox(height: 16),
 
         // سجل التشغيلات السابقة
-        const SectionHead(icon: '📋', title: 'سجل تشغيلات المطابقة', sub: 'لا تصفير لفروقات بلا مستند وموافقة وسجل تدقيق'),
+    const SectionHead(icon: '', title: 'سجل تشغيلات المطابقة', sub: 'لا تصفير لفروقات بلا مستند وموافقة وسجل تدقيق'),
         FutureBuilder<List<ReconciliationRun>>(
           future: app.repo.reconciliationRuns(),
           builder: (context, snap) {
@@ -1241,8 +1241,8 @@ class _PayoutsAndClearingTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                children: const [
-                  Text('⚡', style: TextStyle(fontSize: 26)),
+                children: [
+                  Icon(SectionHead.iconForEmoji('⚡'), size: 26, color: A2Z.primaryOf(context)),
                   SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1276,7 +1276,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                   if (r.ok) app.bump();
                 },
                 icon: const Icon(Icons.flash_on),
-                label: const Text('تشغيل دورة المقاصة ACH الآن ⚡', style: TextStyle(fontWeight: FontWeight.w900)),
+        label: const Text('تشغيل دورة المقاصة ACH الآن ', style: TextStyle(fontWeight: FontWeight.w900)),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -1291,7 +1291,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.currency_exchange_rounded, size: 18),
-                label: const Text('فتح مركز المقاصة الشامل وشهادة النزاهة 💱', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+        label: const Text('فتح مركز المقاصة الشامل وشهادة النزاهة ', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
               ),
             ],
           ),
@@ -1370,7 +1370,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                                 if (r.ok) app.bump();
                               },
                               icon: const Icon(Icons.close, size: 16),
-                              label: const Text('رفض ❌'),
+               label: const Text('رفض '),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -1391,7 +1391,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                                 if (r.ok) app.bump();
                               },
                               icon: const Icon(Icons.check, size: 16),
-                              label: const Text('اعتماد وصرف ✅'),
+               label: const Text('اعتماد وصرف '),
                             ),
                           ),
                         ],

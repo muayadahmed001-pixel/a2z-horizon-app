@@ -161,7 +161,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                   ),
                   child: Column(
                     children: [
-                      const Text('⚖️', style: TextStyle(fontSize: 38)),
+                      Icon(SectionHead.iconForEmoji('⚖️'), size: 38, color: A2Z.primaryOf(context)),
                       const SizedBox(height: 8),
                       Text('لا توجد نزاعات في هذا التبويب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                       const SizedBox(height: 4),
@@ -553,7 +553,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                   children: [
                     Row(
                       children: [
-                        const Text('📊', style: TextStyle(fontSize: 18)),
+                        Icon(SectionHead.iconForEmoji('📊'), size: 18, color: A2Z.primaryOf(context)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text('العمليات الكبيرة — من آخر 50 قيداً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),

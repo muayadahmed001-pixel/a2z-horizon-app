@@ -1002,7 +1002,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
       if (uRows != null) {
         await app.repo.sendNotification(
           userId: uRows.id,
-          title: 'تذكير بسداد فاتورة 🔔',
+          title: 'تذكير بسداد فاتورة',
           body: 'تذكير لطيف بسداد حصتك (${Money.fmt(p.amount)} ${bill.currency}) من فاتورة [${bill.title}].',
           type: 'split',
         );

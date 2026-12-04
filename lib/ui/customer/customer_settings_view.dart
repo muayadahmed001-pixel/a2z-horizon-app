@@ -17,7 +17,6 @@ import 'customer_account_view.dart';
 import 'customer_life_pages.dart';
 import 'customer_privacy_account_page.dart';
 import 'customer_support_about_view.dart';
-import 'currency_customize_sheet.dart';
 import 'customer_currency_hub_page.dart';
 import 'display_name_sheet.dart';
 
@@ -212,20 +211,9 @@ class CustomerSettingsView extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.chevron_left_rounded, size: 20),
               ),
-              // v16.8 (REQ العميل): تخصيص العملة — تغيير اسم ورمز العملة كما يشاء
-              ListTile(
-                onTap: () => showCurrencyCustomizeSheet(context),
-                leading: Icon(Icons.currency_exchange_rounded, color: cs.primary, size: 22),
-                title: const Text('تخصيص العملة',
-                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 13.5)),
-                subtitle: Text(
-                  'غيّر اسم ورمز عملتك (مثال: «بيتافلكس» برمز «بف» بدل ريال) — تطبق على كل المبالغ',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const Icon(Icons.chevron_left_rounded, size: 20),
-              ),
+              // v16.9.12 (REQ العميل): فحص المنطق — بند «تخصيص العملة» المنفصل
+              // حُذف لأن تخصيص الاسم والرمز لكل عملة موجود داخل صفحة
+              // «العملات الرئيسية» نفسها (القسم الأول: تخصيص) — لا مكررات
               // v16.7 — إخفاء الاسم عند التحويل (نمط جوالي وجيب)
               SwitchListTile(
                 onChanged: (v) async {
@@ -483,13 +471,14 @@ class CustomerSettingsView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Text('🇾🇪', style: TextStyle(fontSize: 20)),
+              // v16.9.12 (REQ العميل): أيقونات فلاتر بدل إيموجي الأعلام النصية
+              leading: Icon(Icons.translate_rounded, color: csNow.primary, size: 22),
               title: const Text('العربية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
               trailing: Icon(Icons.check_circle_rounded, color: csNow.primary, size: 20),
               onTap: () => Navigator.pop(ctx),
             ),
             ListTile(
-              leading: const Text('🇬🇧', style: TextStyle(fontSize: 20)),
+              leading: Icon(Icons.language_rounded, color: csNow.onSurfaceVariant, size: 22),
               title: const Text('English', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               subtitle: const Text('قيد التجهيز — تُتاح في تحديث قادم', style: TextStyle(fontSize: 10.5)),
               enabled: false,

@@ -224,7 +224,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                     ),
                     child: Column(
                       children: [
-                        const Text('📦', style: TextStyle(fontSize: 40)),
+                        Icon(SectionHead.iconForEmoji('📦'), size: 40, color: A2Z.primaryOf(context)),
                         const SizedBox(height: 10),
                         Text('لا توجد طلبات مطابقة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
                         const SizedBox(height: 4),
@@ -343,7 +343,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       color: const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Text('${order.itemsCount} أصناف 🧾', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+          child: Text('${order.itemsCount} أصناف ', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
                   ),
                 ],
               ),
@@ -471,7 +471,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: const Color(0xFF90CAF9)),
                     ),
-                    child: const Center(child: Text('🏪', style: TextStyle(fontSize: 22))),
+                    child: Center(child: Icon(SectionHead.iconForEmoji('🏪'), size: 22, color: A2Z.primaryOf(context))),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -600,7 +600,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
               const SizedBox(height: 14),
 
               // جدول الأصناف
-              Text('🧾 الأصناف (${order.items.length})', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(ctx))),
+       Text(' الأصناف (${order.items.length})', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(ctx))),
               const SizedBox(height: 8),
               Container(
                 decoration: BoxDecoration(
@@ -695,12 +695,12 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       _showReassignDriverModal(context, app, order.id);
                     },
                     icon: const Icon(Icons.swap_horiz, color: Color(0xFF1976D2)),
-                    label: const Text('إعادة إسناد السائق اللوجستي 🛵', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1976D2))),
+          label: const Text('إعادة إسناد السائق اللوجستي ', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1976D2))),
                   ),
                 ),
 
               const Center(
-                child: Text('🔒 قراءة فقط — القيد المحاسبي خالد في سجل التدقيق', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
+        child: Text(' قراءة فقط — القيد المحاسبي خالد في سجل التدقيق', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
               ),
               const SizedBox(height: 12),
               FilledButton(
@@ -745,7 +745,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                   )
                 else
                   ...riders.map((r) => ListTile(
-                        leading: const Text('🛵', style: TextStyle(fontSize: 22)),
+                        leading: Icon(SectionHead.iconForEmoji('🛵'), size: 22, color: A2Z.primaryOf(context)),
                         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: Text(r.phone),
                         onTap: () async {

@@ -98,11 +98,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: A2Z.primaryOf(context).withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,
-                      child: const Text('☎️', style: TextStyle(fontSize: 18)),
+                      child: Icon(Icons.support_agent_rounded, size: 18, color: A2Z.primaryOf(context)),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -153,11 +153,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: A2Z.primaryOf(context).withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           alignment: Alignment.center,
-                          child: const Text('📞', style: TextStyle(fontSize: 18)),
+                          child: Icon(Icons.phone_in_talk_rounded, size: 18, color: A2Z.primaryOf(context)),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -227,11 +227,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFECFDF5),
+                            color: A2Z.okSoftOf(context),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           alignment: Alignment.center,
-                          child: const Text('💬', style: TextStyle(fontSize: 18)),
+                          child: Icon(Icons.chat_rounded, size: 18, color: A2Z.okOf(context)),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -305,11 +305,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: A2Z.primaryOf(context).withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,
-                      child: const Text('❓', style: TextStyle(fontSize: 18)),
+                      child: Icon(Icons.help_outline_rounded, size: 18, color: A2Z.primaryOf(context)),
                     ),
                     const SizedBox(width: 12),
                     Text(
@@ -502,11 +502,11 @@ class CustomerAboutView extends StatelessWidget {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: A2Z.gold.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,
-                      child: const Text('⚖️', style: TextStyle(fontSize: 18)),
+                      child: Icon(Icons.balance_rounded, size: 18, color: A2Z.goldDark),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

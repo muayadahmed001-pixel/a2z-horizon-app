@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
@@ -261,7 +262,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: const Text('تتبع السند مباشرة ⚡', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('تتبع السند مباشرة', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -324,7 +325,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                             color: const Color(0xFF0369A1),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text('محطة وقود ⛽',
+                          child: const Text('محطة وقود',
                               style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 9.5, fontWeight: FontWeight.bold)),
                         ),
                       ],
@@ -360,7 +361,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text('⛽', style: TextStyle(fontSize: 16)),
+                        Icon(Icons.local_gas_station_rounded, size: 16, color: A2Z.primaryOf(context)),
                         const SizedBox(width: 6),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,7 +395,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text('🛢️', style: TextStyle(fontSize: 16)),
+                        Icon(Icons.oil_barrel_rounded, size: 16, color: A2Z.primaryOf(context)),
                         const SizedBox(width: 6),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

@@ -439,7 +439,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                               icon: _busy
                                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                   : const Icon(Icons.check_circle_outline),
-                              label: const Text('تأكيد السداد المباشر للمورد 🚀', style: TextStyle(fontWeight: FontWeight.w900)),
+               label: const Text('تأكيد السداد المباشر للمورد ', style: TextStyle(fontWeight: FontWeight.w900)),
                             ),
                           ),
                         ],
@@ -584,7 +584,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('طلب توريد جديد ✍️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+          const Text('طلب توريد جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     const SizedBox(height: 4),
                     Text('اختر الفرع وحدد المبلغ المراد توريده لصندوق المركز', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                     const SizedBox(height: 14),
@@ -671,7 +671,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
             const SizedBox(height: 16),
 
             // سجل طلبات التوريد السابقة
-            const SectionHead(icon: '🧾', title: 'سجل طلبات التوريد', sub: 'متابعة كافة طلبات التوريد بين المركز وفروعه'),
+      const SectionHead(icon: '', title: 'سجل طلبات التوريد', sub: 'متابعة كافة طلبات التوريد بين المركز وفروعه'),
             const SizedBox(height: 8),
 
             if (reqs.isEmpty)
@@ -771,7 +771,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                                   toast(context, res.message);
                                   app.bump();
                                 },
-                                child: const Text('موافقة وتنفيذ القيد ✅'),
+                child: const Text('موافقة وتنفيذ القيد '),
                               ),
                             ],
                           ),
@@ -874,7 +874,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
         final availableBal = mainPocket?.balance ?? 0;
 
         if (primaryStore == null) {
-          return const Center(child: EmptyState(icon: '🏪', title: 'لا يوجد متجر مرتبط بحسابك'));
+     return const Center(child: EmptyState(icon: '', title: 'لا يوجد متجر مرتبط بحسابك'));
         }
 
         return ListView(
@@ -927,7 +927,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('طلب سحب أرباح لحساب بنكي 🏦', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                    const Text('طلب سحب أرباح لحساب بنكي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     const SizedBox(height: 4),
                     Text('يتم حجز المبلغ مؤقتاً في الأمانات حتى اعتماد التحويل من البنك الخارجي', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                     const SizedBox(height: 14),
@@ -1006,7 +1006,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
             const SizedBox(height: 16),
 
             // طلبات السحب السابقة
-            const SectionHead(icon: '📋', title: 'سجل طلبات السحب البنكي', sub: 'حالة المطالبات والتحويلات لحسابك'),
+      const SectionHead(icon: '', title: 'سجل طلبات السحب البنكي', sub: 'حالة المطالبات والتحويلات لحسابك'),
             const SizedBox(height: 8),
 
             if (payouts.isEmpty)

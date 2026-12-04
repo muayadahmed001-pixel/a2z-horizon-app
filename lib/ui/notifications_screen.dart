@@ -85,7 +85,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             );
           }
           final list = snap.data ?? [];
-          if (list.isEmpty) return const EmptyState(icon: '🔔', title: 'لا إشعارات بعد', sub: 'كل حركة مالية أو طلب ستصلك هنا فوراً');
+     if (list.isEmpty) return const EmptyState(icon: '', title: 'لا إشعارات بعد', sub: 'كل حركة مالية أو طلب ستصلك هنا فوراً');
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(

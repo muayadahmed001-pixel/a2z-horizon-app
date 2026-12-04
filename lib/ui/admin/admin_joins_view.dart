@@ -115,7 +115,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                 ),
                 child: Row(
                   children: [
-                    const Text('🏪', style: TextStyle(fontSize: 26)),
+                    Icon(SectionHead.iconForEmoji('🏪'), size: 26, color: A2Z.primaryOf(context)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -144,7 +144,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                     padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
                     child: Column(
                       children: [
-                        const Text('🏪', style: TextStyle(fontSize: 40)),
+                        Icon(SectionHead.iconForEmoji('🏪'), size: 40, color: A2Z.primaryOf(context)),
                         const SizedBox(height: 12),
                         const Text('لا طلبات انضمام بانتظار المراجعة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                         const SizedBox(height: 4),
@@ -185,7 +185,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   alignment: Alignment.center,
-                  child: const Text('🏬', style: TextStyle(fontSize: 22)),
+                  child: Icon(SectionHead.iconForEmoji('🏬'), size: 22, color: A2Z.primaryOf(context)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -257,7 +257,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
               ),
               onPressed: () => _showLicensePreview(context, r),
               icon: const Icon(Icons.attachment, size: 16),
-              label: const Text('📎 عرض صورة السجل التجاري والترخيص', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+       label: const Text(' عرض صورة السجل التجاري والترخيص', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
             ),
             const SizedBox(height: 12),
 
@@ -773,7 +773,7 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
           ],
           if (decided.isNotEmpty) ...[
             const SizedBox(height: 10),
-            SectionHead(icon: '✅', title: 'المعالجة', sub: '${decided.length} تسجيل مُعتمد أو مرفوض'),
+      SectionHead(icon: '', title: 'المعالجة', sub: '${decided.length} تسجيل مُعتمد أو مرفوض'),
             ...decided.map((r) => _regCard(r, decided: true)),
           ],
         ],

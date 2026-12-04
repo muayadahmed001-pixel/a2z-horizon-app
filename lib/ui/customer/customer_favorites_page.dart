@@ -136,7 +136,7 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
               children: [
                 Row(
                   children: [
-                    const Text('♥', style: TextStyle(fontSize: 16, color: Color(0xFFEF4444))),
+                    Icon(Icons.favorite_rounded, size: 16, color: A2Z.destructiveOf(context)),
                     const SizedBox(width: 6),
                     Text(
                       '${favProducts.length} عنصر محفوظ',
@@ -199,7 +199,7 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                                         shape: BoxShape.circle,
                                       ),
                                       child: const Center(
-                                        child: Text('♥', style: TextStyle(color: Color(0xFFEF4444), fontSize: 15, fontWeight: FontWeight.bold)),
+                                        child: Icon(Icons.favorite_rounded, size: 15, color: const Color(0xFFEF4444)),
                                       ),
                                     ),
                                   ),

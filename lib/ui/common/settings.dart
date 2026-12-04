@@ -21,7 +21,9 @@ class A2ZProfileHeader extends StatelessWidget {
   final String name;
   final String phone;
   final String roleLabel;
-  final String avatar;
+  // v16.9.12 (REQ العميل): أيقونة فلاتر بدل الإيموجي النصية — يقبل IconData
+  // مباشرة أو إيموجي تُحوَّل تلقائياً عبر SectionHead.iconForEmoji
+  final dynamic avatar;
   final String? kyc;
   final String? balanceLine;
   final VoidCallback? onTap;
@@ -31,7 +33,7 @@ class A2ZProfileHeader extends StatelessWidget {
     required this.name,
     required this.phone,
     required this.roleLabel,
-    this.avatar = '👤',
+    this.avatar = Icons.person_rounded,
     this.kyc,
     this.balanceLine,
     this.onTap,
@@ -65,7 +67,11 @@ class A2ZProfileHeader extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
                 ),
-                child: Text(avatar, style: const TextStyle(fontSize: 28)),
+                child: Icon(
+                  avatar is IconData ? (avatar as IconData) : SectionHead.iconForEmoji(avatar.toString()),
+                  size: 28,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(

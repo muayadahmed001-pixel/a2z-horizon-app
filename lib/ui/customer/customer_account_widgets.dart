@@ -4,6 +4,7 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
+import '../common/widgets.dart' show SectionHead;
 
 
 const Map<String, String> kCountryAr = {
@@ -114,7 +115,10 @@ class A2ZMiniScreen extends StatelessWidget {
 
 /// سطر إعدادات تفاعلي (مطابق لـ SettingRow في Next.js)
 class A2ZSettingRow extends StatelessWidget {
-  final String icon;
+  // v16.9.12 (REQ العميل): «الايقونات استخدم ايقونات فلاتر وليس ايقونات نصية»
+  // — يقبل IconData مباشرة أو إيموجي تُحوَّل تلقائياً لأيقونة فلاتر عبر
+  // SectionHead.iconForEmoji — لا يبقى أي إيموجي نصي معروض في الصفوف
+  final dynamic icon;
   final String label;
   final String? sub;
   final VoidCallback? onClick;
@@ -135,6 +139,8 @@ class A2ZSettingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final IconData iconData = icon is IconData ? (icon as IconData) : SectionHead.iconForEmoji(icon.toString());
+    final rowColor = danger ? A2Z.destructiveOf(context) : A2Z.primaryOf(context);
     return InkWell(
       onTap: onClick,
       borderRadius: BorderRadius.circular(16),
@@ -150,7 +156,7 @@ class A2ZSettingRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               alignment: Alignment.center,
-              child: Text(icon, style: const TextStyle(fontSize: 18)),
+              child: Icon(iconData, size: 20, color: rowColor),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -203,7 +209,9 @@ class A2ZSettingRow extends StatelessWidget {
 
 /// شريط تنبيه دلالي (مطابق لـ a2z-banner في Next.js)
 class A2ZBanner extends StatelessWidget {
-  final String icon;
+  // v16.9.12 (REQ العميل): أيقونات فلاتر بدل الإيموجي النصية + ألوان الثيم
+  // المتكيفة بدل الألوان الفاتحة الثابتة التي تنكسر في الوضع الليلي
+  final dynamic icon;
   final String title;
   final String text;
   final String tone; // 'info', 'warn', 'bad', 'ok'
@@ -225,31 +233,33 @@ class A2ZBanner extends StatelessWidget {
 
     switch (tone) {
       case 'bad':
-        bg = const Color(0xFFFEF2F2);
-        border = const Color(0xFFFECACA);
-        titleColor = const Color(0xFF991B1B);
-        textColor = const Color(0xFFB91C1C);
+        bg = A2Z.badSoftOf(context);
+        border = A2Z.destructiveOf(context).withValues(alpha: 0.35);
+        titleColor = A2Z.destructiveOf(context);
+        textColor = A2Z.destructiveOf(context);
         break;
       case 'warn':
-        bg = const Color(0xFFFFFBEB);
-        border = const Color(0xFFFDE68A);
-        titleColor = const Color(0xFF92400E);
-        textColor = const Color(0xFFB45309);
+        bg = A2Z.warnSoftOf(context);
+        border = A2Z.warnOf(context).withValues(alpha: 0.35);
+        titleColor = A2Z.warnOf(context);
+        textColor = A2Z.warnOf(context);
         break;
       case 'ok':
-        bg = const Color(0xFFF0FDF4);
-        border = const Color(0xFFBBF7D0);
-        titleColor = const Color(0xFF166534);
-        textColor = const Color(0xFF15803D);
+        bg = A2Z.okSoftOf(context);
+        border = A2Z.okOf(context).withValues(alpha: 0.35);
+        titleColor = A2Z.okOf(context);
+        textColor = A2Z.okOf(context);
         break;
       case 'info':
       default:
-        bg = const Color(0xFFEFF6FF);
-        border = const Color(0xFFBFDBFE);
-        titleColor = const Color(0xFF1E40AF);
-        textColor = const Color(0xFF1D4ED8);
+        bg = A2Z.primaryOf(context).withValues(alpha: 0.07);
+        border = A2Z.primaryOf(context).withValues(alpha: 0.25);
+        titleColor = A2Z.brandTextOf(context);
+        textColor = A2Z.brandTextOf(context);
         break;
     }
+
+    final IconData iconData = icon is IconData ? (icon as IconData) : SectionHead.iconForEmoji(icon.toString());
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -261,7 +271,7 @@ class A2ZBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(icon, style: const TextStyle(fontSize: 20)),
+          Icon(iconData, size: 20, color: titleColor),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

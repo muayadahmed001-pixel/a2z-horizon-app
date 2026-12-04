@@ -191,7 +191,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTick
                       top: 110 + (_pulseController.value * 6),
                       left: 140,
                       child: _buildPin(
-                        title: 'الكابتن قيد التوصيل 🛵',
+                        title: 'الكابتن قيد التوصيل',
                         icon: Icons.delivery_dining,
                         gradient: const [Color(0xFF00B0FF), Color(0xFF00838F)],
                         badgeColor: const Color(0xFFE0F7FA),
@@ -254,7 +254,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTick
                           final lat = widget.customerLat ?? kYemenDefaultLat;
                           final lng = widget.customerLng ?? kYemenDefaultLng;
                           Clipboard.setData(ClipboardData(text: googleMapsLink(lat, lng)));
-                          toast(context, 'تم نسخ رابط الموقع في خرائط Google 🗺️');
+                          toast(context, 'تم نسخ رابط الموقع في خرائط Google');
                         },
                         child: const Icon(Icons.map_outlined, size: 18),
                       ),
@@ -682,7 +682,7 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('رمز وتأكيد الاستلام الآمن 🔐', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              const Text('رمز وتأكيد الاستلام الآمن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
               IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
             ],
           ),

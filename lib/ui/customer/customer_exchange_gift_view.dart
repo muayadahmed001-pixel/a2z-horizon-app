@@ -225,7 +225,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
         if (_successEntry != null) {
           return _buildSuccessCard(
             context: context,
-            title: 'تم تبديل العملة بنجاح 💱',
+            title: 'تم تبديل العملة بنجاح',
             sub: 'تم قيد العملية في دفتر الأستاذ العام وتحديث أرصدة جيوبك فوراً بدون أي عمولة.',
             entry: _successEntry!,
             onReset: () => setState(() {
@@ -716,7 +716,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
         // تظهر بقفل ويُعاد اختيار المفعّلة عند محاولة اختيارها
         final payable = WalletCurrencyPrefs.payable(p.currency!);
         return ChoiceChip(
-          label: Text('${p.currency} • ${Money.fmt(p.balance)}${payable ? '' : ' 🔒'}'),
+          label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
           selected: active,
           onSelected: (_) {
             if (!payable) {
@@ -828,7 +828,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
         if (_successEntry != null) {
           return _buildSuccessCard(
             context: context,
-            title: 'وصلت هديتك وعيديتك بنجاح 🎁',
+            title: 'وصلت هديتك وعيديتك بنجاح',
             sub: 'تم إرسال العيدية إلى ${_recipientUser?.name ?? 'المستلم'} مع بطاقة التهنئة وإشعار فوري على جهازه.',
             entry: _successEntry!,
             onReset: () => setState(() {
@@ -1156,7 +1156,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                 icon: const Icon(Icons.send_rounded, size: 20),
                 label: _loading
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('إرسال العيدية والمظروف الآن 🎁', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    : const Text('إرسال العيدية والمظروف الآن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
               ),
             ],
           ),
@@ -1211,7 +1211,7 @@ class _RedeemPointsTabState extends State<_RedeemPointsTab> {
         if (_successEntry != null) {
           return _buildSuccessCard(
             context: context,
-            title: 'تم استبدال النقاط بنجاح ⭐',
+            title: 'تم استبدال النقاط بنجاح',
             sub: 'تم تحويل نقاط المكافآت إلى رصيد نقدي حقيقي في جيبك مباشرة بالقيد المزدوج.',
             entry: _successEntry!,
             onReset: () => setState(() {
@@ -1416,7 +1416,7 @@ class _RedeemPointsTabState extends State<_RedeemPointsTab> {
                 ),
                 child: _loading
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('استبدال النقاط برصيد نقدي الآن ⭐', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    : const Text('استبدال النقاط برصيد نقدي الآن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
               ),
             ],
           ),

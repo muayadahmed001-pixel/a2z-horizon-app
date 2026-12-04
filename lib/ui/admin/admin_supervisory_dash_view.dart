@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../common/widgets.dart' show SectionHead;
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 
@@ -90,8 +91,8 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
-                      children: const [
-                        Text('⚖️', style: TextStyle(fontSize: 20)),
+                      children: [
+                        Icon(SectionHead.iconForEmoji('⚖️'), size: 20, color: A2Z.primaryOf(context)),
                         SizedBox(width: 8),
                         Text('المعادلة الرقابية لفروع المتاجر والكاشير', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44))),
                       ],
@@ -132,8 +133,8 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
-                    children: const [
-                      Text('🏪', style: TextStyle(fontSize: 38)),
+                    children: [
+                      Icon(SectionHead.iconForEmoji('🏪'), size: 38, color: A2Z.primaryOf(context)),
                       SizedBox(height: 8),
                       Text('لا توجد فروع تجارية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
                       SizedBox(height: 4),
@@ -146,7 +147,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
 
               const SizedBox(height: 8),
               const Center(
-                child: Text('🔒 قراءة فقط — التعديل يتم عبر أقسام التشغيل وبوابات الكاشير', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
+        child: Text(' قراءة فقط — التعديل يتم عبر أقسام التشغيل وبوابات الكاشير', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -178,7 +179,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0xFF90CAF9)),
                   ),
-                  child: const Center(child: Text('🏪', style: TextStyle(fontSize: 20))),
+                  child: Center(child: Icon(SectionHead.iconForEmoji('🏪'), size: 20, color: A2Z.primaryOf(context))),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -339,8 +340,8 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
-                  children: const [
-                    Text('👨‍👩‍👧', style: TextStyle(fontSize: 24)),
+                  children: [
+                    Icon(SectionHead.iconForEmoji('👨‍👩‍👧'), size: 24, color: A2Z.primaryOf(context)),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -366,8 +367,8 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
-                    children: const [
-                      Text('👨‍👩‍👧', style: TextStyle(fontSize: 38)),
+                    children: [
+                      Icon(SectionHead.iconForEmoji('👨‍👩‍👧'), size: 38, color: A2Z.primaryOf(context)),
                       SizedBox(height: 8),
                       Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
                       SizedBox(height: 4),
@@ -380,7 +381,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
 
               const SizedBox(height: 8),
               const Center(
-                child: Text('🔒 قراءة فقط — الرقابة على التحويلات العائلية للامتثال المالي الدولي', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
+        child: Text(' قراءة فقط — الرقابة على التحويلات العائلية للامتثال المالي الدولي', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -417,7 +418,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     children: [
                       Text(r.member, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
                       const SizedBox(height: 2),
-                      Text('👥 ${r.group} • ${r.phone}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+           Text(' ${r.group} • ${r.phone}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                     ],
                   ),
                 ),

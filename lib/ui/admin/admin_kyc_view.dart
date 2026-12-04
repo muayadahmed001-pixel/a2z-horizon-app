@@ -123,8 +123,8 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
-                  children: const [
-                    Text('🪪', style: TextStyle(fontSize: 26)),
+                  children: [
+                    Icon(SectionHead.iconForEmoji('🪪'), size: 26, color: A2Z.primaryOf(context)),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -153,7 +153,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                     padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
                     child: Column(
                       children: [
-                        const Text('✅', style: TextStyle(fontSize: 40)),
+                        Icon(SectionHead.iconForEmoji('✅'), size: 40, color: A2Z.okOf(context)),
                         const SizedBox(height: 12),
                         const Text('لا طلبات توثيق بانتظار المراجعة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                         const SizedBox(height: 4),
@@ -347,7 +347,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                   CircleAvatar(
                     radius: 20,
                     backgroundColor: approve ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
-                    child: Text(approve ? '✅' : '⛔', style: const TextStyle(fontSize: 18)),
+     child: Text(approve ? '' : '', style: const TextStyle(fontSize: 18)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -916,7 +916,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                         child: Column(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            const Text('خزنة المعادن 🥇🥈', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
+           const Text('خزنة المعادن ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
                                             Text('${g.toStringAsFixed(2)}g ذهب • ${s.toStringAsFixed(2)}g فضة', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
                                           ],
                                         ),
@@ -946,7 +946,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
 
                       // الأدوار التجارية إن وجدت
                       if (d.merchantRoles.isNotEmpty) ...[
-                        const SectionHead(icon: '🏪', title: 'الأدوار التجارية', sub: 'الربط بمراكز وفروع المتاجر'),
+            const SectionHead(icon: '', title: 'الأدوار التجارية', sub: 'الربط بمراكز وفروع المتاجر'),
                         ...d.merchantRoles.map((mr) => Card(
                               margin: const EdgeInsets.only(top: 6),
                               child: ListTile(

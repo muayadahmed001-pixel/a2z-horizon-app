@@ -81,7 +81,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                     children: [
                       Icon(Icons.local_offer_rounded, color: Color(0xFF0D47A1), size: 24),
                       SizedBox(width: 8),
-                      Text('إضافة عرض ترويجي جديد 🏷️', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+           Text('إضافة عرض ترويجي جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -225,7 +225,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                       }
                     },
                     icon: const Icon(Icons.check_circle_rounded),
-                    label: const Text('نشر العرض الترويجي الآن 🚀', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+          label: const Text('نشر العرض الترويجي الآن ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF0D47A1),
                       padding: const EdgeInsets.symmetric(vertical: 14),

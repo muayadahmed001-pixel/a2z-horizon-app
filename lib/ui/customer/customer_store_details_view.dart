@@ -1238,7 +1238,7 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
                                     child: Row(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        const Text('↩️ ', style: TextStyle(fontSize: 12)),
+                                        Icon(Icons.storefront_rounded, size: 12, color: A2Z.okOf(context)),
                                         Expanded(
                                           child: Text(
                                             inq.reply!,

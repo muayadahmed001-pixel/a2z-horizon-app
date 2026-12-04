@@ -293,7 +293,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
               ),
               onPressed: _showOpenShiftModal,
               icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-              label: const Text('فتح وردية جديدة بعهدة نقدية ➕', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+       label: const Text('فتح وردية جديدة بعهدة نقدية ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
             ),
           ],
         ],
@@ -414,7 +414,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
               textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
             ),
             onPressed: _showBankDepositDialog,
-            child: const Text('إيداع الآن 🏦'),
+            child: const Text('إيداع الآن'),
           ),
         ],
       ),
@@ -641,7 +641,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   );
                   _loadData();
                 },
-                child: const Text('تأكيد وبدء تشغيل الوردية 🚀', style: TextStyle(fontWeight: FontWeight.bold)),
+        child: const Text('تأكيد وبدء تشغيل الوردية ', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -840,7 +840,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                         _loadData();
                       },
                       icon: const Icon(Icons.lock_rounded, size: 18),
-                      label: const Text('إغلاق واعتماد التقرير المالي Z-Report ✅', style: TextStyle(fontWeight: FontWeight.bold)),
+           label: const Text('إغلاق واعتماد التقرير المالي Z-Report ', style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -951,7 +951,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   );
                   _loadData();
                 },
-                child: const Text('تأكيد الإيداع في بنك الأمانة 🏦', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: const Text('تأكيد الإيداع في بنك الأمانة', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),
