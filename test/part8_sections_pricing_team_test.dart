@@ -119,7 +119,7 @@ void main() {
     });
 
     test('حذف القسم يفارغ منتجاته دون حذفها — لا فقد بيانات أبداً', () async {
-      final sec = await repo.upsertSection(ownerId: merchantId, storeId: storeId, name: 'مشاوي');
+      await repo.upsertSection(ownerId: merchantId, storeId: storeId, name: 'مشاوي');
       final secs = await repo.sectionsOfStore(storeId);
       await repo.upsertProduct(
         ownerId: merchantId, storeId: storeId, name: 'كباب لحم',
@@ -133,7 +133,7 @@ void main() {
       expect(prods.first.name, 'كباب لحم');
       expect(prods.first.sectionId, isNull, reason: 'قرن القسم فارغ بعد حذف القسم');
       expect((await repo.sectionsOfStore(storeId)), isEmpty);
-      expect(del.message, contains('كباب لحم'.length > 0 ? 'منتج' : 'منتج'), reason: 'الرسالة تخبر بعدد المنتجات المحفوظة');
+      expect(del.message, contains('منتج'), reason: 'الرسالة تخبر بعدد المنتجات المحفوظة');
     });
 
     test('منتج لا يقبل قسماً من متجر آخر — حتى لو كان للتاجر نفسه', () async {
