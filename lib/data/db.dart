@@ -390,6 +390,38 @@ class Db {
     try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkCode TEXT'); } catch (_) {}
     try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkedAt TEXT'); } catch (_) {}
 
+    // ============================================================
+    // v16.9.14 (REQ العميل «تأكد من بقية الخدمات الجديدة انه كل يتم تخزينه
+    // في قاعدة البيانات MySQL»): أعمدة المزامنة الخادمية — remoteId يربط كل
+    // صف محلي بصفه في MySQL وownerUserId يحدد صاحب القائمة المحلية لصفوف
+    // الخادم المدمجة، وجدول finance_pending_ops يأجل العمليات المنفذة
+    // أوفلاين (حذف حساب/إلغاء قسيمة...) حتى عودة الاتصال — تُدفَع تلقائياً.
+    // ============================================================
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE vouchers ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE vouchers ADD COLUMN ownerUserId INTEGER'); } catch (_) {}
+    try { await db.execute('ALTER TABLE gift_baskets ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE gift_baskets ADD COLUMN ownerUserId INTEGER'); } catch (_) {}
+    try { await db.execute('ALTER TABLE merchant_pending ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE merchant_pending ADD COLUMN ownerUserId INTEGER'); } catch (_) {}
+    try { await db.execute('ALTER TABLE direct_pay_intents ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_allowees ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_allowees ADD COLUMN allowedName TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_allowees ADD COLUMN allowedPhone TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_requests ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_requests ADD COLUMN peerName TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE chat_messages ADD COLUMN remoteId TEXT'); } catch (_) {}
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS finance_pending_ops (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        op TEXT NOT NULL,
+        remoteId TEXT,
+        payload TEXT,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_fpo_user ON finance_pending_ops(userId)');
+
     // القسائم
     await db.execute('''
       CREATE TABLE IF NOT EXISTS vouchers (
@@ -1580,6 +1612,32 @@ class Db {
     try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkRef TEXT'); } catch (_) {}
     try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkCode TEXT'); } catch (_) {}
     try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkedAt TEXT'); } catch (_) {}
+
+    // v16.9.14: أعمدة المزامنة الخادمية + طابور العمليات المؤجلة (انظر الكتلة الأولى)
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE vouchers ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE vouchers ADD COLUMN ownerUserId INTEGER'); } catch (_) {}
+    try { await db.execute('ALTER TABLE gift_baskets ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE gift_baskets ADD COLUMN ownerUserId INTEGER'); } catch (_) {}
+    try { await db.execute('ALTER TABLE merchant_pending ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE merchant_pending ADD COLUMN ownerUserId INTEGER'); } catch (_) {}
+    try { await db.execute('ALTER TABLE direct_pay_intents ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_allowees ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_allowees ADD COLUMN allowedName TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_allowees ADD COLUMN allowedPhone TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_requests ADD COLUMN remoteId TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE pfo_requests ADD COLUMN peerName TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE chat_messages ADD COLUMN remoteId TEXT'); } catch (_) {}
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS finance_pending_ops (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        op TEXT NOT NULL,
+        remoteId TEXT,
+        payload TEXT,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_fpo_user ON finance_pending_ops(userId)');
 
     // القسائم: قيمة مخزنة برمز — عشوائية أو مخصصة أو تسويقية، بمدة صلاحية
     // وغير قابلة للاسترداد النقدي — تُستخدم للدفع والتسوق فقط

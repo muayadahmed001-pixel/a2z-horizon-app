@@ -2134,6 +2134,9 @@ class PaymentMethod {
   final String? linkMethod; // CODE | API
   final String? linkRef; // مرجع الربط LNK-...
   final String? linkedAt;
+  // v16.9.14 (REQ العميل «كل الخدمات الجديدة تُخزن في قاعدة بيانات MySQL»):
+  // معرف الصف على الخادم — الحسابات تُخزَّن في MySQL وتتزامن على كل الأجهزة.
+  final String? remoteId;
 
   PaymentMethod({
     required this.id,
@@ -2149,6 +2152,7 @@ class PaymentMethod {
     this.linkMethod,
     this.linkRef,
     this.linkedAt,
+    this.remoteId,
   });
 
   String get kindLabelAr => switch (kind) {
@@ -2177,6 +2181,8 @@ class PaymentMethod {
 
   String get maskedNumber {
     final n = accountNumber.trim();
+    // v16.9.14: صفوف الخادم تصل مقنّعة أصلاً (تحوي •) — لا تُقنَّع مرة ثانية
+    if (n.contains('•')) return n;
     if (n.length <= 4) return n;
     return '${n.substring(0, 3)}••••${n.substring(n.length - 3)}';
   }
@@ -2195,6 +2201,7 @@ class PaymentMethod {
         linkMethod: m['linkMethod'] as String?,
         linkRef: m['linkRef'] as String?,
         linkedAt: m['linkedAt'] as String?,
+        remoteId: m['remoteId'] as String?,
       );
 }
 
@@ -2217,6 +2224,9 @@ class Voucher {
   final int? redeemedUserId;
   final int? redeemedOrderId;
   final String createdAt;
+  // v16.9.14: مزامنة الخادم — remoteId معرف الصف في MySQL وownerUserId صاحب القائمة محلياً
+  final String? remoteId;
+  final int? ownerUserId;
 
   Voucher({
     required this.id,
@@ -2236,6 +2246,8 @@ class Voucher {
     this.redeemedUserId,
     this.redeemedOrderId,
     required this.createdAt,
+    this.remoteId,
+    this.ownerUserId,
   });
 
   bool get isExpired {
@@ -2277,6 +2289,8 @@ class Voucher {
         redeemedUserId: m['redeemedUserId'] as int?,
         redeemedOrderId: m['redeemedOrderId'] as int?,
         createdAt: (m['createdAt'] ?? '') as String,
+        remoteId: m['remoteId'] as String?,
+        ownerUserId: m['ownerUserId'] as int?,
       );
 }
 
@@ -2300,6 +2314,9 @@ class GiftBasket {
   final String? note;
   final String expiresAt;
   final String createdAt;
+  // v16.9.14: مزامنة الخادم — remoteId معرف الصف في MySQL وownerUserId صاحب القائمة محلياً
+  final String? remoteId;
+  final int? ownerUserId;
 
   GiftBasket({
     required this.id,
@@ -2320,6 +2337,8 @@ class GiftBasket {
     this.note,
     required this.expiresAt,
     required this.createdAt,
+    this.remoteId,
+    this.ownerUserId,
   });
 
   int get remaining => amount - spentAmount;
@@ -2362,6 +2381,8 @@ class GiftBasket {
         note: m['note'] as String?,
         expiresAt: (m['expiresAt'] ?? '') as String,
         createdAt: (m['createdAt'] ?? '') as String,
+        remoteId: m['remoteId'] as String?,
+        ownerUserId: m['ownerUserId'] as int?,
       );
 }
 
@@ -2379,6 +2400,9 @@ class MerchantPendingItem {
   final String status; // PENDING | SETTLED
   final String? settledAt;
   final String createdAt;
+  // v16.9.14: مزامنة الخادم
+  final String? remoteId;
+  final int? ownerUserId;
 
   MerchantPendingItem({
     required this.id,
@@ -2393,6 +2417,8 @@ class MerchantPendingItem {
     required this.status,
     this.settledAt,
     required this.createdAt,
+    this.remoteId,
+    this.ownerUserId,
   });
 
   factory MerchantPendingItem.fromMap(Map<String, Object?> m) => MerchantPendingItem(
@@ -2408,6 +2434,8 @@ class MerchantPendingItem {
         status: (m['status'] ?? 'PENDING') as String,
         settledAt: m['settledAt'] as String?,
         createdAt: (m['createdAt'] ?? '') as String,
+        remoteId: m['remoteId'] as String?,
+        ownerUserId: m['ownerUserId'] as int?,
       );
 }
 
@@ -2430,6 +2458,8 @@ class DirectPayIntent {
   final String? orderCode;
   final int? storeId;
   final String createdAt;
+  // v16.9.14: مزامنة الخادم
+  final String? remoteId;
 
   DirectPayIntent({
     required this.id,
@@ -2449,6 +2479,7 @@ class DirectPayIntent {
     this.orderCode,
     this.storeId,
     required this.createdAt,
+    this.remoteId,
   });
 
   String get statusLabelAr => switch (status) {
@@ -2479,6 +2510,7 @@ class DirectPayIntent {
         orderCode: m['orderCode'] as String?,
         storeId: m['storeId'] as int?,
         createdAt: (m['createdAt'] ?? '') as String,
+        remoteId: m['remoteId'] as String?,
       );
 }
 
@@ -2490,6 +2522,10 @@ class PfoAllowee {
   final int capPerRequest;
   final int capDaily;
   final String createdAt;
+  // v16.9.14: مزامنة الخادم — اسم وهاتف المسموح له يأتيان من الخادم مباشرة
+  final String? remoteId;
+  final String? allowedName;
+  final String? allowedPhone;
 
   PfoAllowee({
     required this.id,
@@ -2498,6 +2534,9 @@ class PfoAllowee {
     required this.capPerRequest,
     required this.capDaily,
     required this.createdAt,
+    this.remoteId,
+    this.allowedName,
+    this.allowedPhone,
   });
 
   factory PfoAllowee.fromMap(Map<String, Object?> m) => PfoAllowee(
@@ -2507,6 +2546,9 @@ class PfoAllowee {
         capPerRequest: ((m['capPerRequest'] ?? 0) as num).toInt(),
         capDaily: ((m['capDaily'] ?? 0) as num).toInt(),
         createdAt: (m['createdAt'] ?? '') as String,
+        remoteId: m['remoteId'] as String?,
+        allowedName: m['allowedName'] as String?,
+        allowedPhone: m['allowedPhone'] as String?,
       );
 }
 
@@ -2524,6 +2566,9 @@ class PfoRequest {
   final String? paidAt;
   final int? paidOrderId;
   final String createdAt;
+  // v16.9.14: مزامنة الخادم — اسم الطرف الآخر يأتي من الخادم مباشرة
+  final String? remoteId;
+  final String? peerName;
 
   PfoRequest({
     required this.id,
@@ -2538,6 +2583,8 @@ class PfoRequest {
     this.paidAt,
     this.paidOrderId,
     required this.createdAt,
+    this.remoteId,
+    this.peerName,
   });
 
   String get statusLabelAr => switch (status) {
@@ -2562,6 +2609,8 @@ class PfoRequest {
         paidAt: m['paidAt'] as String?,
         paidOrderId: m['paidOrderId'] as int?,
         createdAt: (m['createdAt'] ?? '') as String,
+        remoteId: m['remoteId'] as String?,
+        peerName: m['peerName'] as String?,
       );
 }
 
@@ -2575,6 +2624,8 @@ class ChatMessage {
   final String body;
   final String createdAt;
   final String expiresAt;
+  // v16.9.14: مزامنة الخادم
+  final String? remoteId;
 
   ChatMessage({
     required this.id,
@@ -2585,6 +2636,7 @@ class ChatMessage {
     required this.body,
     required this.createdAt,
     required this.expiresAt,
+    this.remoteId,
   });
 
   factory ChatMessage.fromMap(Map<String, Object?> m) => ChatMessage(
@@ -2596,6 +2648,7 @@ class ChatMessage {
         body: (m['body'] ?? '') as String,
         createdAt: (m['createdAt'] ?? '') as String,
         expiresAt: (m['expiresAt'] ?? '') as String,
+        remoteId: m['remoteId'] as String?,
       );
 }
 

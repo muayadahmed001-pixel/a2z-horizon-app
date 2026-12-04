@@ -13,14 +13,36 @@
 // 5) الدفع عن الآخرين: قائمة مسموح لهم بطلب الدفع + سقف لكل طلب ويومي
 // 6) الدردشة المحفوظة: احتفاظ لمدة (أسبوع افتراضياً) أو بحد رسائل
 // 7) الرصيد المستحق للتاجر: تسوية جزئية أو كلية في أي وقت
+//
+// v16.9.14 (REQ العميل «اضاف حساب ولا يتم حفظه وعرضه — لازم يخزن في
+// قاعدة البيانات MySQL + تأكد من بقية الخدمات الجديدة»):
+// كل الخدمات أعلاه صارت «الخادم أولاً» — تُخزَّن في MySQL عبر
+// /api/finance/* وتُكتب نسخة مرآة في قاعدة الجهاز للعرض الأوفلاين،
+// وعند الانقطاع تُنفَّذ محلياً وتُدفَع تلقائياً عند عودة الاتصال
+// (طابور finance_pending_ops). جلسة الضيف (بلا توكن) تبقى محلية كما هي.
 // ============================================================
 import 'dart:math';
 import 'package:sqflite/sqflite.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'ledger.dart';
 import 'engine.dart';
 import 'models.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
+import '../core/network/api_client.dart';
+import '../core/network/api_config.dart';
+import '../core/network/api_exception.dart';
+import '../core/network/endpoints.dart';
+import '../core/server_meta.dart';
+
+/// رسالة أعمال عربية من الخادم يجب عرضها للمستخدم كما هي —
+/// توقف التنفيذ المحلي (الخادم رفض العملية لسبب منطقي: رصيد/سقف/صلاحيات)
+class _ServerBizError implements Exception {
+  final String message;
+  const _ServerBizError(this.message);
+  @override
+  String toString() => message;
+}
 
 class FinanceEngine {
   final Engine eng;
@@ -28,13 +50,256 @@ class FinanceEngine {
 
   Future<Database> get db async => eng.db;
 
+  // ============================================================
+  // v16.9.14 — طبقة المزامنة الخادمية المشتركة
+  // ============================================================
+  static bool? _hasAuthToken;
+  static String? _myServerId;
+  static DateTime _srvFailUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  Future<bool> _loggedIn() async {
+    if (_hasAuthToken != null) return _hasAuthToken!;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _hasAuthToken = (prefs.getString(ApiConfig.tokenKey) ?? '').isNotEmpty;
+    } catch (_) {
+      _hasAuthToken = false;
+    }
+    return _hasAuthToken!;
+  }
+
+  /// معرف المستخدم على الخادم (UUID) — يُجلب مرة واحدة لكل جلسة من GET /api/auth/me
+  Future<String?> _serverUserId() async {
+    if (_myServerId != null) return _myServerId;
+    try {
+      final res = await ApiClient.instance.get(Endpoints.me);
+      final u = res['user'];
+      final id = (u is Map ? u['id'] : null)?.toString();
+      if (id != null && id.isNotEmpty) _myServerId = id;
+    } catch (_) {}
+    return _myServerId;
+  }
+
+  /// تحويل المبلغ العشري من الخادم (وحدات كبرى كسلسلة decimal(20,8))
+  /// إلى وحدات الجهاز الصغرى (0.01) المستخدمة في المحرك المحلي
+  static int _minor(String dec) {
+    final v = double.tryParse(dec.trim()) ?? 0;
+    return (v * 100).round();
+  }
+
+  /// تحويل وحدات الجهاز الصغرى إلى سلسلة عشرية للخادم
+  static String _majorStr(int minor) {
+    final v = minor / 100.0;
+    return v.toStringAsFixed(2);
+  }
+
+  /// معرف جيب الخادم بعملة معينة — لعمليات الخادم التي تتطلب pocketId (UUID)
+  Future<String?> _serverPocketIdByCurrency(String currency) async {
+    try {
+      final res = await ApiClient.instance.get(Endpoints.walletPockets);
+      const keys = ['pockets', 'items', 'list', 'data', 'results'];
+      var raw = ServerResponse.list(res['wallet'], keys: keys, fromJson: ServerResponse.mapItem);
+      if (raw.isEmpty) raw = ServerResponse.list(res, keys: keys, fromJson: ServerResponse.mapItem);
+      for (final p in raw) {
+        final cur = ServerResponse.str(p['currency'] ?? p['cur'] ?? p['code']).toUpperCase();
+        if (cur == currency.toUpperCase()) {
+          final id = ServerResponse.str(p['id']);
+          if (id.isNotEmpty) return id;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// استدعاء خادمي موحّد: يعيد الجسم عند ok=true، null عند الانقطاع أو جلسة
+  /// الضيف، ويرمي _ServerBizError عند رسالة أعمال عربية يجب عرضها للمستخدم.
+  /// بعد فشل اتصال حقيقي تُفشَل المحاولات فوراً لمدة 30 ثانية (نمط قاطع
+  /// الدائرة نفسه المطبق في ApiClient) حتى لا تتجمد الأزرار على الشبكات الضعيفة.
+  Future<Map<String, dynamic>?> _srv(String path, {String method = 'GET', Map<String, dynamic>? data}) async {
+    if (!await _loggedIn()) return null;
+    if (ApiClient.isServerSuspectedOffline || DateTime.now().isBefore(_srvFailUntil)) return null;
+    try {
+      final res = method == 'GET'
+          ? await ApiClient.instance.get(path)
+          : await ApiClient.instance.post(path, data: data);
+      if (res['ok'] == true) return res;
+      throw _ServerBizError((res['error'] ?? 'فشل الطلب على الخادم').toString());
+    } on _ServerBizError {
+      rethrow;
+    } on ApiException catch (e) {
+      // انقطاع اتصال حقيقي (بلا كود استجابة) → نافذة إجفال قصيرة + أوفلاين
+      if (e.statusCode == null) {
+        _srvFailUntil = DateTime.now().add(const Duration(seconds: 30));
+        return null;
+      }
+      // 401/403: جلسة منتهية أو غير مصرح → سلوك محلي كالضيف
+      if (e.statusCode == 401 || e.statusCode == 403) return null;
+      // رسالة أعمال من الخادم (جسم يحمل error) → اعرضها للمستخدم
+      final raw = e.rawData;
+      if (raw is Map && raw['error'] != null) throw _ServerBizError(e.message);
+      // 404 لمسار غير موجود (خادم أقدم من التطبيق) → أوفلاين
+      return null;
+    } catch (_) {
+      _srvFailUntil = DateTime.now().add(const Duration(seconds: 30));
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _srvPost(String path, Map<String, dynamic> data) =>
+      _srv(path, method: 'POST', data: data);
+
+  /// تسجيل عملية مؤجلة في طابور المزامنة (تُدفَع عند أول قائمة ناجحة)
+  Future<void> _queueOp(int userId, String op, {String? remoteId, String? payload}) async {
+    try {
+      final d = await db;
+      await d.insert('finance_pending_ops', {
+        'userId': userId,
+        'op': op,
+        'remoteId': remoteId,
+        'payload': payload,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {}
+  }
+
+  /// دفع العمليات المؤجلة لأنواع محددة — يعيد true إن لم يبق عمليات معلقة
+  /// من هذه الأنواع (أو أن الطابور كان فارغاً)، وfalse إن ما زلنا أوفلاين
+  Future<bool> _flushOps(int userId, List<String> ops) async {
+    final d = await db;
+    final marks = List.filled(ops.length, '?').join(', ');
+    final rows = await d.query('finance_pending_ops',
+        where: 'userId = ? AND op IN ($marks)', whereArgs: [userId, ...ops]);
+    if (rows.isEmpty) return true;
+    for (final row in rows) {
+      final op = row['op'] as String;
+      final rid = row['remoteId'] as String?;
+      final payload = row['payload'] as String?;
+      try {
+        Map<String, dynamic>? res;
+        switch (op) {
+          case 'PM_DELETE':
+            res = rid == null ? null : await _srvPost(Endpoints.financePmDelete, {'id': rid});
+            break;
+          case 'PM_DEFAULT':
+            res = rid == null ? null : await _srvPost(Endpoints.financePmDefault, {'id': rid});
+            break;
+          case 'VOUCHER_CANCEL':
+            res = rid == null ? null : await _srvPost(Endpoints.financeVoucherCancel, {'id': rid});
+            break;
+          case 'GIFT_CANCEL':
+            res = rid == null ? null : await _srvPost(Endpoints.financeGiftCancel, {'id': rid});
+            break;
+          case 'DP_CANCEL':
+            res = rid == null ? null : await _srvPost(Endpoints.financeDpCancel, {'id': rid});
+            break;
+          case 'PFO_REMOVE':
+            // الخادم يقبل allowedUserId (هاتف/معرف) — نحمله في payload
+            res = payload == null ? null : await _srvPost(Endpoints.financePfoRemoveAllowee, {'allowedUserId': payload});
+            break;
+          default:
+            res = null;
+        }
+        if (res == null) return false; // أوفلاين — أجّل البقية
+        // نجح الدفع — احذف العملية من الطابور + الأثر الجانبي المحلي حيث يلزم
+        await d.delete('finance_pending_ops', where: 'id = ?', whereArgs: [row['id']]);
+        if (op == 'PM_DELETE' && rid != null) {
+          await d.delete('payment_methods', where: 'remoteId = ? AND userId = ?', whereArgs: [rid, userId]);
+        }
+      } on _ServerBizError {
+        // الخادم رفض العملية المؤجلة (حُذفت من جهاز آخر مثلاً) — أسقطها من الطابور
+        await d.delete('finance_pending_ops', where: 'id = ?', whereArgs: [row['id']]);
+        if (op == 'PM_DELETE' && rid != null) {
+          await d.delete('payment_methods', where: 'remoteId = ? AND userId = ?', whereArgs: [rid, userId]);
+        }
+      } catch (_) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   // ==================== وسائل الدفع المضافة ====================
+  // v16.9.14 (REQ العميل): الحسابات تُخزَّن في MySQL على الخادم — تظهر على
+  // كل الأجهزة، والقائمة تدمج صفوف الخادم في الكاش المحلي وتدفع ما أُضيف أوفلاين.
+
+  /// مزامنة حساباتي مع الخادم: طابور مؤجل → دفع الإضافات الأوفلاين →
+  /// جلب ودمج قائمة MySQL → حذف المحذوف على الخادم. أي فشل لا يكسر القراءة.
+  Future<void> _syncPaymentMethods(int userId) async {
+    try {
+      if (!await _flushOps(userId, const ['PM_DELETE', 'PM_DEFAULT'])) return;
+      final d = await db;
+      // دفع الحسابات المضافة أوفلاين (بلا معرف خادم)
+      final pending = await d.query('payment_methods', where: 'userId = ? AND remoteId IS NULL', whereArgs: [userId]);
+      for (final row in pending) {
+        try {
+          final res = await _srvPost(Endpoints.financePmAdd, {
+            'kind': row['kind'],
+            'providerName': row['providerName'],
+            'holderName': row['holderName'],
+            'accountNumber': row['accountNumber'],
+            if (row['phone'] != null) 'phone': row['phone'],
+            'currency': row['currency'],
+          });
+          final rid = res?['id']?.toString();
+          if (res != null && rid != null && rid.isNotEmpty) {
+            await d.update('payment_methods', {'remoteId': rid}, where: 'id = ?', whereArgs: [row['id']]);
+          } else if (res == null) {
+            return; // أوفلاين — البقية في الجولة القادمة
+          }
+        } on _ServerBizError {
+          // الخادم رفض صفًا محلياً قديماً — ابقه محلياً وانتقل للقائمة
+        } catch (_) {
+          return;
+        }
+      }
+      // جلب ودمج قائمة الخادم
+      final res = await _srv(Endpoints.financePmList);
+      if (res == null || res['items'] is! List) return;
+      final serverIds = <String>{};
+      for (final item in (res['items'] as List)) {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final rid = (m['id'] ?? '').toString();
+        if (rid.isEmpty) continue;
+        serverIds.add(rid);
+        final data = <String, Object?>{
+          'userId': userId,
+          'kind': (m['kind'] ?? 'EWALLET').toString(),
+          'providerName': (m['providerName'] ?? '').toString(),
+          'holderName': (m['holderName'] ?? '').toString(),
+          // الخادم يعيد الرقم مقنّعاً فقط — الأرقام الكاملة لا تخرج من MySQL
+          'accountNumber': (m['maskedNumber'] ?? '').toString(),
+          'phone': m['phone']?.toString(),
+          'currency': (m['currency'] ?? 'YER').toString(),
+          'isDefault': (m['isDefault'] == true || m['isDefault'] == 1) ? 1 : 0,
+          'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+        };
+        final existing = await d.query('payment_methods', where: 'remoteId = ? AND userId = ?', whereArgs: [rid, userId]);
+        if (existing.isEmpty) {
+          await d.insert('payment_methods', {...data, 'remoteId': rid});
+        } else {
+          // حدّث بيانات الخادم مع الحفاظ على حقول الربط المحلية (linkStatus...)
+          await d.update('payment_methods', data, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+      // حذف المحذوف على الخادم — مزامنة عبر الأجهزة
+      final locals = await d.query('payment_methods', where: 'userId = ? AND remoteId IS NOT NULL', whereArgs: [userId]);
+      for (final r in locals) {
+        if (!serverIds.contains(r['remoteId'])) {
+          await d.delete('payment_methods', where: 'id = ?', whereArgs: [r['id']]);
+        }
+      }
+    } catch (_) {
+      // المزامنة تحسين — أي فشل لا يكسر القراءة المحلية
+    }
+  }
 
   Future<List<PaymentMethod>> listPaymentMethods(int userId) async {
+    // v16.9.14: الخادم أولاً — ثم القراءة من الكاش المحلي (يعمل أوفلاين أيضاً)
+    await _syncPaymentMethods(userId);
     final d = await db;
-    // v16.9.13 (إصلاح P0): جدول payment_methods قد يكون ناقصاً على قواعد
-    // الجهاز القديمة (أُنشئت قبل إضافة النظام المالي) — نُنشئه آلياً عند
-    // أول قراءة بدل رمي استثناء يظهر «تعذر تحميل حساباتك المحفوظة»
+    // جدول payment_methods قد يكون ناقصاً على قواعد الجهاز القديمة —
+    // نُنشئه آلياً عند أول قراءة بدل رمي استثناء يظهر «تعذر تحميل حساباتك»
     try {
       final rows = await d.query('payment_methods', where: 'userId = ?', orderBy: 'isDefault DESC, id ASC');
       return rows.map(PaymentMethod.fromMap).toList();
@@ -58,6 +323,7 @@ class FinanceEngine {
           linkRef TEXT,
           linkCode TEXT,
           linkedAt TEXT,
+          remoteId TEXT,
           createdAt TEXT NOT NULL
         )''');
       await dbObj.execute('CREATE INDEX IF NOT EXISTS idx_pm_user ON payment_methods(userId)');
@@ -83,8 +349,47 @@ class FinanceEngine {
     if (holderName.trim().isEmpty) return OpResult(false, 'اكتب اسم صاحب الحساب');
     if (accountNumber.trim().length < 4) return OpResult(false, 'رقم الحساب/المحفظة/البطاقة قصير جداً');
     final d = await db;
-    // v16.9.13 (إصلاح P0 «لا يتم انشاء اي شي»): فشل الكتابة كان يستثنى بصمت
-    // فيبدو الزر معطلاً — الآن كل فشل يعيد رسالة عربية واضحة تُعرض للعميل
+    // v16.9.14 (الإصلاح الجذري لعطل «اضاف حساب ولا يتم حفظه وعرضه»):
+    // الحساب يُخزَّن أولاً في قاعدة بيانات MySQL على الخادم — ثم نسخة
+    // مرآة على الجهاز للعرض الأوفلاين. عند الانقطاع يُحفظ محلياً ويتزامن تلقائياً.
+    try {
+      final res = await _srvPost(Endpoints.financePmAdd, {
+        'kind': kind.toUpperCase(),
+        'providerName': providerName.trim(),
+        'holderName': holderName.trim(),
+        'accountNumber': accountNumber.trim(),
+        if (phone?.trim().isNotEmpty == true) 'phone': phone!.trim(),
+        'currency': currency,
+      });
+      final rid = res?['id']?.toString();
+      if (res != null && rid != null && rid.isNotEmpty) {
+        await d.transaction((txn) async {
+          final count = await txn.query('payment_methods', where: 'userId = ?', whereArgs: [userId]);
+          final makeDefault = isDefault || count.isEmpty;
+          if (makeDefault) {
+            await txn.rawUpdate('UPDATE payment_methods SET isDefault = 0 WHERE userId = ?', [userId]);
+          }
+          await txn.insert('payment_methods', {
+            'userId': userId,
+            'kind': kind.toUpperCase(),
+            'providerName': providerName.trim(),
+            'holderName': holderName.trim(),
+            'accountNumber': accountNumber.trim(),
+            'phone': phone?.trim(),
+            'currency': currency,
+            'isDefault': makeDefault ? 1 : 0,
+            'remoteId': rid,
+            'createdAt': DateTime.now().toIso8601String(),
+          });
+        });
+        return OpResult(true, 'أُضيف الحساب وحُفظ في قاعدة بيانات المنصة — يظهر على كل أجهزتك');
+      }
+    } on _ServerBizError catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      // انقطاع أو جلسة ضيف — التنفيذ المحلي بالأسفل
+    }
+    // أوفلاين/ضيف: حفظ محلي كامل مع مزامنة تلقائية لاحقاً
     try {
       return await d.transaction((txn) async {
         final count = await txn.query('payment_methods', where: 'userId = ?', whereArgs: [userId]);
@@ -103,7 +408,7 @@ class FinanceEngine {
           'isDefault': makeDefault ? 1 : 0,
           'createdAt': DateTime.now().toIso8601String(),
         });
-        return OpResult(true, 'أُضيفت وسيلة الدفع بنجاح');
+        return OpResult(true, 'أُضيف الحساب على الجهاز — سيتزامن مع الخادم تلقائياً عند توفر الاتصال');
       });
     } catch (_) {
       return OpResult(false, 'تعذر حفظ الحساب — تحقق من البيانات وأعد المحاولة');
@@ -112,20 +417,55 @@ class FinanceEngine {
 
   Future<OpResult> deletePaymentMethod({required int userId, required int id}) async {
     final d = await db;
-    return d.transaction((txn) async {
-      final n = await txn.delete('payment_methods', where: 'id = ? AND userId = ?', whereArgs: [id, userId]);
-      if (n != 1) return OpResult(false, 'وسيلة الدفع غير موجودة');
-      return OpResult(true, 'حُذفت وسيلة الدفع');
-    });
+    final rows = await d.query('payment_methods', where: 'id = ? AND userId = ?', whereArgs: [id, userId]);
+    if (rows.isEmpty) return OpResult(false, 'وسيلة الدفع غير موجودة');
+    final rid = rows.first['remoteId'] as String?;
+    if (rid != null && rid.isNotEmpty) {
+      // صف خادمي — احذفه من MySQL أولاً
+      try {
+        final res = await _srvPost(Endpoints.financePmDelete, {'id': rid});
+        if (res != null) {
+          await d.delete('payment_methods', where: 'id = ?', whereArgs: [id]);
+          return OpResult(true, 'حُذف الحساب من قاعدة بيانات المنصة');
+        }
+      } on _ServerBizError catch (e) {
+        // حُذف من جهاز آخر أو غير موجود — نظّف الكاش المحلي
+        await d.delete('payment_methods', where: 'id = ?', whereArgs: [id]);
+        return OpResult(true, 'حُذف الحساب');
+      } catch (_) {}
+      // أوفلاين — احذف محلياً وأجّل حذف الخادم في الطابور
+      await d.delete('payment_methods', where: 'id = ?', whereArgs: [id]);
+      await _queueOp(userId, 'PM_DELETE', remoteId: rid);
+      return OpResult(true, 'حُذف الحساب — سيُحذف من الخادم تلقائياً عند توفر الاتصال');
+    }
+    // صف محلي (أُضيف أوفلاين أو جلسة ضيف)
+    final n = await d.delete('payment_methods', where: 'id = ? AND userId = ?', whereArgs: [id, userId]);
+    if (n != 1) return OpResult(false, 'وسيلة الدفع غير موجودة');
+    return OpResult(true, 'حُذفت وسيلة الدفع');
   }
 
   Future<OpResult> setDefaultPaymentMethod({required int userId, required int id}) async {
     final d = await db;
+    final rows = await d.query('payment_methods', where: 'id = ? AND userId = ?', whereArgs: [id, userId]);
+    if (rows.isEmpty) return OpResult(false, 'وسيلة الدفع غير موجودة');
+    final rid = rows.first['remoteId'] as String?;
+    String msg = 'صارت وسيلة الدفع الافتراضية';
+    if (rid != null && rid.isNotEmpty) {
+      try {
+        final res = await _srvPost(Endpoints.financePmDefault, {'id': rid});
+        if (res != null) msg = 'صارت الافتراضية — محفوظة في الخادم';
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {
+        await _queueOp(userId, 'PM_DEFAULT', remoteId: rid);
+        msg = 'صارت الافتراضية — ستتزامن مع الخادم عند توفر الاتصال';
+      }
+    }
     return d.transaction((txn) async {
       final n = await txn.rawUpdate('UPDATE payment_methods SET isDefault = 1 WHERE id = ? AND userId = ?', [id, userId]);
       if (n != 1) return OpResult(false, 'وسيلة الدفع غير موجودة');
       await txn.rawUpdate('UPDATE payment_methods SET isDefault = 0 WHERE userId = ? AND id != ?', [userId, id]);
-      return OpResult(true, 'صارت وسيلة الدفع الافتراضية');
+      return OpResult(true, msg);
     });
   }
 
@@ -282,6 +622,8 @@ class FinanceEngine {
   }
 
   // ==================== الدفع المباشر (بدون تغذية) ====================
+  // v16.9.14: نِيَات الدفع المباشر تُخزَّن في MySQL — تُنشأ على الخادم أولاً
+  // وتُكتب نسخة مرآة محلية، والقائمة تُدمج من الخادم في كل قراءة.
 
   /// بدء دفعة مباشرة: يعرض حساب المنصة المناسب وينشئ نية دفع بانتظار الإيداع
   Future<OpResult> directPayStart({
@@ -292,6 +634,51 @@ class FinanceEngine {
     String currency = 'YER',
   }) async {
     if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
+    // الخادم أولاً — مع وسيلة الدفع الخادمية إن كانت مرتبطة بصف MySQL
+    String? serverPmId;
+    if (paymentMethodId != null) {
+      final d0 = await db;
+      final pmRows = await d0.query('payment_methods', where: 'id = ? AND userId = ?', whereArgs: [paymentMethodId, userId]);
+      if (pmRows.isEmpty) return OpResult(false, 'وسيلة الدفع المختارة غير موجودة');
+      serverPmId = pmRows.first['remoteId'] as String?;
+    }
+    try {
+      final res = await _srvPost(Endpoints.financeDpStart, {
+        'kind': kind.toUpperCase(),
+        'amount': _majorStr(amount),
+        'currency': currency,
+        if (serverPmId != null && serverPmId.isNotEmpty) 'paymentMethodId': serverPmId,
+      });
+      if (res != null) {
+        final dpNumber = (res['dpNumber'] ?? '').toString();
+        final rid = (res['id'] ?? '').toString();
+        final label = (res['platformAccountLabel'] ?? '').toString();
+        final d = await db;
+        final localId = await d.insert('direct_pay_intents', {
+          'dpNumber': dpNumber,
+          'userId': userId,
+          'paymentMethodId': paymentMethodId,
+          'kind': kind.toUpperCase(),
+          'platformAccountLabel': label,
+          'amount': amount,
+          'currency': currency,
+          'status': 'WAITING_DEPOSIT',
+          if (rid.isNotEmpty) 'remoteId': rid,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        return OpResult(true, 'أُنشئت عملية الدفع المباشر $dpNumber — محفوظة في الخادم', data: {
+          'dpId': localId,
+          'dpNumber': dpNumber,
+          'platformAccountLabel': label,
+          'amount': amount,
+          'currency': currency,
+        });
+      }
+    } on _ServerBizError catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      // انقطاع/ضيف — التنفيذ المحلي
+    }
     final d = await db;
     return d.transaction((txn) async {
       String? providerName;
@@ -316,7 +703,7 @@ class FinanceEngine {
         'status': 'WAITING_DEPOSIT',
         'createdAt': DateTime.now().toIso8601String(),
       });
-      return OpResult(true, 'أُنشئت عملية الدفع المباشر $dpNumber', data: {
+      return OpResult(true, 'أُنشئت عملية الدفع المباشر $dpNumber — ستتزامن مع الخادم عند الاتصال', data: {
         'dpId': id,
         'dpNumber': dpNumber,
         'platformAccountLabel': label,
@@ -334,12 +721,33 @@ class FinanceEngine {
   }) async {
     if (claimRef.trim().length < 4) return OpResult(false, 'أدخل رقم العملية من إشعار المحفظة/البنك');
     final d = await db;
+    final rows = await d.query('direct_pay_intents', where: 'id = ? AND userId = ?', whereArgs: [dpId, userId]);
+    if (rows.isEmpty) return OpResult(false, 'عملية الدفع غير موجودة');
+    final local = rows.first;
+    final st = local['status'] as String;
+    if (st != 'WAITING_DEPOSIT') return OpResult(false, 'هذه العملية ليست بانتظار الإيداع');
+    final rid = local['remoteId'] as String?;
+    if (rid != null && rid.isNotEmpty) {
+      // صف خادمي — الخادم يصدر الرمز ويرسله SMS + إشعاراً
+      try {
+        final res = await _srvPost(Endpoints.financeDpArrived, {'id': rid, 'claimRef': claimRef.trim()});
+        if (res != null) {
+          await d.update('direct_pay_intents', {
+            'status': 'CODE_ISSUED',
+            'claimRef': claimRef.trim(),
+          }, where: 'id = ?', whereArgs: [dpId]);
+          final sentTo = (res['sentTo'] ?? '').toString();
+          return OpResult(true, sentTo.isNotEmpty
+              ? 'وصل الدفع — أُرسل رمز التأكيد إلى هاتف $sentTo (تحقق من الرسائل والإشعارات)'
+              : 'وصل الدفع — أُرسل رمز التأكيد إلى هاتفك (تحقق من الرسائل والإشعارات)',
+              data: {'dpId': dpId, 'sentTo': sentTo});
+        }
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {}
+      // أوفلاين — التنفيذ المحلي بالأسفل (الرمز يصل عبر إشعار التطبيق)
+    }
     return d.transaction((txn) async {
-      final rows = await txn.query('direct_pay_intents', where: 'id = ? AND userId = ?', whereArgs: [dpId, userId]);
-      if (rows.isEmpty) return OpResult(false, 'عملية الدفع غير موجودة');
-      final st = rows.first['status'] as String;
-      if (st != 'WAITING_DEPOSIT') return OpResult(false, 'هذه العملية ليست بانتظار الإيداع');
-
       // المطابقة: المودع يطابق صاحب النية (بالاسم الرباعي) — في المحاكاة المحلية
       // نطابق المرجع فقط؛ الربط الفعلي بالمحافظ/البنوك يجري على الخادم لاحقاً
       final code = (100000 + Random().nextInt(900000)).toString();
@@ -349,7 +757,7 @@ class FinanceEngine {
         'claimRef': claimRef.trim(),
         'confirmCode': code,
         'codeExpiresAt': codeExp,
-      });
+      }, where: 'id = ?', whereArgs: [dpId]);
       // الرمز يصل إلى الهاتف (إشعار النظام يمثل رسالة SMS في المحاكاة المحلية)
       await Ledger.notify(txn, userId, 'رمز تأكيد الدفع 🔐',
           'وصل دفعك برقم العملية ${claimRef.trim()}. رمز التأكيد: $code — صالح 15 دقيقة لاستعمال واحد',
@@ -361,17 +769,71 @@ class FinanceEngine {
 
   Future<OpResult> directPayCancel({required int userId, required int dpId}) async {
     final d = await db;
-    return d.transaction((txn) async {
-      final rows = await txn.query('direct_pay_intents', where: 'id = ? AND userId = ?', whereArgs: [dpId, userId]);
-      if (rows.isEmpty) return OpResult(false, 'عملية الدفع غير موجودة');
-      final st = rows.first['status'] as String;
-      if (st == 'CONFIRMED') return OpResult(false, 'لا يمكن إلغاء عملية مؤكدة');
-      await txn.update('direct_pay_intents', {'status': 'CANCELLED'}, where: 'id = ?', whereArgs: [dpId]);
-      return OpResult(true, 'أُلغيت عملية الدفع المباشر');
-    });
+    final rows = await d.query('direct_pay_intents', where: 'id = ? AND userId = ?', whereArgs: [dpId, userId]);
+    if (rows.isEmpty) return OpResult(false, 'عملية الدفع غير موجودة');
+    final st = rows.first['status'] as String;
+    if (st == 'CONFIRMED') return OpResult(false, 'لا يمكن إلغاء عملية مؤكدة');
+    final rid = rows.first['remoteId'] as String?;
+    if (rid != null && rid.isNotEmpty) {
+      try {
+        final res = await _srvPost(Endpoints.financeDpCancel, {'id': rid});
+        if (res != null) {
+          await d.update('direct_pay_intents', {'status': 'CANCELLED'}, where: 'id = ?', whereArgs: [dpId]);
+          return OpResult(true, 'أُلغيت عملية الدفع المباشر — محفوظة في الخادم');
+        }
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {}
+      await d.update('direct_pay_intents', {'status': 'CANCELLED'}, where: 'id = ?', whereArgs: [dpId]);
+      await _queueOp(userId, 'DP_CANCEL', remoteId: rid);
+      return OpResult(true, 'أُلغيت العملية — سيُلغى نظيرها في الخادم تلقائياً عند الاتصال');
+    }
+    await d.update('direct_pay_intents', {'status': 'CANCELLED'}, where: 'id = ?', whereArgs: [dpId]);
+    return OpResult(true, 'أُلغيت عملية الدفع المباشر');
+  }
+
+  /// مزامنة نِيَات الدفع المباشر من الخادم إلى الكاش المحلي
+  Future<void> _syncDirectPays(int userId) async {
+    try {
+      if (!await _flushOps(userId, const ['DP_CANCEL'])) return;
+      final d = await db;
+      final res = await _srv(Endpoints.financeDpList);
+      if (res == null || res['items'] is! List) return;
+      final serverIds = <String>{};
+      for (final item in (res['items'] as List)) {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final rid = (m['id'] ?? '').toString();
+        if (rid.isEmpty) continue;
+        serverIds.add(rid);
+        final data = <String, Object?>{
+          'dpNumber': (m['dpNumber'] ?? '').toString(),
+          'userId': userId,
+          'kind': (m['kind'] ?? 'EWALLET').toString(),
+          'amount': _minor((m['amount'] ?? '0').toString()),
+          'currency': (m['currency'] ?? 'YER').toString(),
+          'status': (m['status'] ?? 'WAITING_DEPOSIT').toString(),
+          'claimRef': m['claimRef']?.toString(),
+          'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+        };
+        final existing = await d.query('direct_pay_intents', where: 'remoteId = ? AND userId = ?', whereArgs: [rid, userId]);
+        if (existing.isEmpty) {
+          await d.insert('direct_pay_intents', {...data, 'remoteId': rid});
+        } else {
+          await d.update('direct_pay_intents', data, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+      final locals = await d.query('direct_pay_intents', where: 'userId = ? AND remoteId IS NOT NULL', whereArgs: [userId]);
+      for (final r in locals) {
+        if (!serverIds.contains(r['remoteId'])) {
+          await d.delete('direct_pay_intents', where: 'id = ?', whereArgs: [r['id']]);
+        }
+      }
+    } catch (_) {}
   }
 
   Future<List<DirectPayIntent>> myDirectPays(int userId) async {
+    await _syncDirectPays(userId);
     final d = await db;
     final rows = await d.query('direct_pay_intents', where: 'userId = ?', orderBy: 'id DESC', limit: 30);
     return rows.map(DirectPayIntent.fromMap).toList();
@@ -463,12 +925,95 @@ class FinanceEngine {
   }
 
   // ==================== القسائم ====================
+  // v16.9.14: القسائم تُخزَّن في MySQL — الإصدار يجري على الخادم أولاً
+  // (قيد مزدوج حقيقي من جيب المُصدر إلى أمانة القسائم) ثم نسخة مرآة محلية.
 
   String _genVoucherCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final r = Random();
     final body = List.generate(8, (_) => chars[r.nextInt(chars.length)]).join();
     return 'A2Z-$body';
+  }
+
+  /// مزامنة القسائم: دفع إصدارات الأوفلاين → دفع إلغاءات الأوفلاين →
+  /// جلب ودمج قائمة الخادم (بالمفتاح code الفريد) → حذف المحذوف خادمياً
+  Future<void> _syncVouchers(int userId) async {
+    try {
+      if (!await _flushOps(userId, const ['VOUCHER_CANCEL'])) return;
+      final d = await db;
+      // دفع القسائم المصدرة أوفلاين (مصدري أنا وبلا معرف خادم)
+      final pending = await d.query('vouchers',
+          where: 'remoteId IS NULL AND senderUserId = ? AND status = ?', whereArgs: [userId, 'ACTIVE']);
+      for (final row in pending) {
+        try {
+          final cur = (row['currency'] ?? 'YER').toString();
+          final spid = await _serverPocketIdByCurrency(cur);
+          if (spid == null) return; // أوفلاين — لاحقاً
+          final res = await _srvPost(Endpoints.financeVoucherSend, {
+            'mode': row['kind'],
+            'amount': _majorStr(((row['amount'] ?? 0) as num).toInt()),
+            'pocketId': spid,
+            'currency': cur,
+            if (row['recipientPhone'] != null) 'recipientPhone': row['recipientPhone'],
+            if (row['note'] != null) 'note': row['note'],
+          });
+          final rid = ((res?['voucher'] as Map?)?['id'] ?? '').toString();
+          if (res != null && rid.isNotEmpty) {
+            await d.update('vouchers', {'remoteId': rid, 'ownerUserId': userId}, where: 'id = ?', whereArgs: [row['id']]);
+          } else if (res == null) {
+            return;
+          }
+        } on _ServerBizError {
+          // الخادم رفض قسيمة أوفلاين قديمة (رصيد/عملة) — ابقها محلية
+        } catch (_) {
+          return;
+        }
+      }
+      final res = await _srv(Endpoints.financeVoucherList);
+      if (res == null || res['items'] is! List) return;
+      final serverIds = <String>{};
+      final mySid = await _serverUserId();
+      for (final item in (res['items'] as List)) {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final rid = (m['id'] ?? '').toString();
+        if (rid.isEmpty) continue;
+        serverIds.add(rid);
+        // تحديد دوري: مُصدر أو مستلم — بالمقارنة مع معرفي الخادمي أو الهاتف
+        final senderIsMe = mySid != null && (m['issuerUserId'] ?? '').toString() == mySid;
+        final recipientIsMe = mySid != null && (m['recipientUserId'] ?? '').toString() == mySid;
+        final data = <String, Object?>{
+          'code': (m['code'] ?? '').toString(),
+          'kind': (m['kind'] ?? 'CUSTOM').toString(),
+          'senderUserId': senderIsMe ? userId : null,
+          'recipientUserId': recipientIsMe ? userId : null,
+          'recipientPhone': m['recipientPhone']?.toString(),
+          'amount': _minor((m['amount'] ?? '0').toString()),
+          'currency': (m['currency'] ?? 'YER').toString(),
+          'storeId': null, // قفل المتجر الخادمي بمعرف UUID — لا يُحوَّل لمفاتيح الجهاز
+          'sourceLabel': m['sourceLabel']?.toString(),
+          'note': m['note']?.toString(),
+          'status': (m['status'] ?? 'ACTIVE').toString(),
+          'expiresAt': (m['expiresAt'] ?? '').toString(),
+          'redeemedAt': m['redeemedAt']?.toString(),
+          'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+          'ownerUserId': userId,
+        };
+        final existing = await d.query('vouchers', where: 'code = ?', whereArgs: [data['code']]);
+        if (existing.isEmpty) {
+          await d.insert('vouchers', {...data, 'remoteId': rid});
+        } else {
+          // حافظ على redeemedOrderId المحلي إن وجد — حدّث بقية الحقول
+          await d.update('vouchers', data, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+      final locals = await d.query('vouchers', where: 'remoteId IS NOT NULL');
+      for (final r in locals) {
+        if (!serverIds.contains(r['remoteId'])) {
+          await d.delete('vouchers', where: 'id = ?', whereArgs: [r['id']]);
+        }
+      }
+    } catch (_) {}
   }
 
   /// إصدار قسيمة:
@@ -494,18 +1039,82 @@ class FinanceEngine {
       return OpResult(false, 'نوع القسيمة غير صالح');
     }
     final d = await db;
-    return d.transaction((txn) async {
-      final issuer = await eng.userById(txn, issuerUserId);
-      final pocket = await eng.pocketById(txn, pocketId);
-      if (pocket.currency == null) return OpResult(false, 'اختر جيباً نقدياً لإصدار القسيمة');
-      if (pocket.balance < amount) {
-        return OpResult(false, 'الرصيد غير كافٍ — المتاح ${Money.fmt(pocket.balance, withSymbol: true, cur: pocket.currency!)}');
-      }
-      // القسيمة المرتبطة بمتجر تكون للمتاجر نفسها (قسيمة تسويقية للمتجر) أو هدية قابلة للاستخدام في متجر محدد
-      int? boundStore = storeId;
-      int? recipient = recipientUserId;
-      String? rPhone = recipientPhone?.trim();
+    final issuer = await eng.userById(d, issuerUserId);
+    final pocket = await eng.pocketById(d, pocketId);
+    if (pocket.currency == null) return OpResult(false, 'اختر جيباً نقدياً لإصدار القسيمة');
+    if (pocket.balance < amount) {
+      return OpResult(false, 'الرصيد غير كافٍ — المتاح ${Money.fmt(pocket.balance, withSymbol: true, cur: pocket.currency!)}');
+    }
+    // القسيمة المرتبطة بمتجر تكون للمتاجر نفسها (قسيمة تسويقية للمتجر) أو هدية قابلة للاستخدام في متجر محدد
+    final cur = pocket.currency!;
+    String? rPhone = recipientPhone?.trim();
 
+    // v16.9.14: الخادم أولاً — إصدار حقيقي في MySQL بقيد مزدوج من جيب المُصدر
+    try {
+      final spid = await _serverPocketIdByCurrency(cur);
+      if (spid != null) {
+        final res = await _srvPost(Endpoints.financeVoucherSend, {
+          'mode': mode.toUpperCase(),
+          'amount': _majorStr(amount),
+          'pocketId': spid,
+          'currency': cur,
+          'expiresInDays': expiresInDays,
+          if (rPhone != null && rPhone.isNotEmpty) 'recipientPhone': rPhone,
+          if (note?.trim().isNotEmpty == true) 'note': note!.trim(),
+        });
+        if (res != null) {
+          final v = (res['voucher'] ?? {}) as Map;
+          final code = (v['code'] ?? '').toString();
+          final rid = (v['id'] ?? '').toString();
+          final exp = (v['expiresAt'] ?? DateTime.now().add(Duration(days: expiresInDays)).toIso8601String()).toString();
+          await d.transaction((txn) async {
+            await Ledger.movePocket(txn, pocket.id, -amount);
+            await Ledger.entry(txn,
+                opType: Ops.voucherIssue,
+                note: 'إصدار قسيمة $code (${mode == 'MARKETING' ? 'تسويقية' : mode == 'RANDOM' ? 'عشوائية' : 'مخصصة'}) بقيمة ${Money.fmt(amount, withSymbol: true, cur: cur)} — محفوظة في الخادم (${res['entryNumber'] ?? ''})',
+                currency: cur,
+                amount: amount,
+                actorId: issuerUserId,
+                refType: 'VOUCHER',
+                lines: [
+                  (Acct.clientCash, 'DEBIT', amount),
+                  (Acct.vouchersEscrow, 'CREDIT', amount),
+                ]);
+            await txn.insert('vouchers', {
+              'code': code,
+              'kind': mode.toUpperCase(),
+              'senderUserId': issuerUserId,
+              'recipientUserId': null,
+              'recipientPhone': rPhone,
+              'amount': amount,
+              'currency': cur,
+              'storeId': storeId,
+              'sourceLabel': issuer.name,
+              'note': note?.trim(),
+              'status': 'ACTIVE',
+              'expiresAt': exp,
+              'createdAt': DateTime.now().toIso8601String(),
+              'remoteId': rid.isEmpty ? null : rid,
+              'ownerUserId': issuerUserId,
+            });
+          });
+          return OpResult(true, 'أُصدرت القسيمة $code بنجاح — محفوظة في قاعدة بيانات المنصة', data: {
+            'voucherId': null,
+            'code': code,
+            'amount': amount,
+            'currency': cur,
+            'recipientUserId': null,
+          });
+        }
+      }
+    } on _ServerBizError catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      // انقطاع — التنفيذ المحلي
+    }
+
+    return d.transaction((txn) async {
+      int? recipient = recipientUserId;
       if (recipient == null && rPhone != null && rPhone.isNotEmpty) {
         try {
           final u = await eng.userByPhone(txn, rPhone);
@@ -525,8 +1134,8 @@ class FinanceEngine {
       await Ledger.movePocket(txn, pocket.id, -amount);
       await Ledger.entry(txn,
           opType: Ops.voucherIssue,
-          note: 'إصدار قسيمة $code (${mode == 'MARKETING' ? 'تسويقية' : mode == 'RANDOM' ? 'عشوائية' : 'مخصصة'}) بقيمة ${Money.fmt(amount, withSymbol: true, cur: pocket.currency!)}${boundStore != null ? ' — مقفلة على متجر #$boundStore' : ''}',
-          currency: pocket.currency!,
+          note: 'إصدار قسيمة $code (${mode == 'MARKETING' ? 'تسويقية' : mode == 'RANDOM' ? 'عشوائية' : 'مخصصة'}) بقيمة ${Money.fmt(amount, withSymbol: true, cur: cur)}${storeId != null ? ' — مقفلة على متجر #$storeId' : ''}',
+          currency: cur,
           amount: amount,
           actorId: issuerUserId,
           refType: 'VOUCHER',
@@ -543,24 +1152,25 @@ class FinanceEngine {
         'recipientUserId': recipient,
         'recipientPhone': rPhone,
         'amount': amount,
-        'currency': pocket.currency,
-        'storeId': boundStore,
+        'currency': cur,
+        'storeId': storeId,
         'sourceLabel': issuer.name,
         'note': note?.trim(),
         'status': 'ACTIVE',
         'expiresAt': exp,
         'createdAt': DateTime.now().toIso8601String(),
+        'ownerUserId': issuerUserId,
       });
       if (recipient != null) {
         await Ledger.notify(txn, recipient, 'استلمت قسيمة 🎁',
-            'قسيمة بقيمة ${Money.fmt(amount, withSymbol: true, cur: pocket.currency!)} — الرمز: $code — صالحة حتى ${Dates.dayKey(DateTime.parse(exp))} — تُستخدم للدفع والتسوق ولا تُسترد نقداً',
+            'قسيمة بقيمة ${Money.fmt(amount, withSymbol: true, cur: cur)} — الرمز: $code — صالحة حتى ${Dates.dayKey(DateTime.parse(exp))} — تُستخدم للدفع والتسوق ولا تُسترد نقداً',
             type: 'finance');
       }
-      return OpResult(true, 'أُصدرت القسيمة $code بنجاح', data: {
+      return OpResult(true, 'أُصدرت القسيمة $code بنجاح — ستتزامن مع الخادم عند توفر الاتصال', data: {
         'voucherId': id,
         'code': code,
         'amount': amount,
-        'currency': pocket.currency,
+        'currency': cur,
         'recipientUserId': recipient,
       });
     });
@@ -573,12 +1183,14 @@ class FinanceEngine {
   }
 
   Future<List<Voucher>> myVouchers(int userId) async {
+    // v16.9.14: القائمة تُدمج من MySQL (قسائمي + ما استلمته بأي جهاز)
+    await _syncVouchers(userId);
     final d = await db;
     return d.transaction((txn) async {
       await _expireVouchers(txn);
       final rows = await txn.query('vouchers',
-          where: 'recipientUserId = ? OR senderUserId = ? OR (recipientPhone IS NOT NULL AND recipientPhone = (SELECT phone FROM users WHERE id = ?))',
-          whereArgs: [userId, userId, userId],
+          where: 'recipientUserId = ? OR senderUserId = ? OR (recipientPhone IS NOT NULL AND recipientPhone = (SELECT phone FROM users WHERE id = ?)) OR ownerUserId = ?',
+          whereArgs: [userId, userId, userId, userId],
           orderBy: 'id DESC',
           limit: 100);
       return rows.map(Voucher.fromMap).toList();
@@ -588,10 +1200,28 @@ class FinanceEngine {
   /// إلغاء قسيمة قبل استعمالها — يرجع المبلغ لجيب المُصدر
   Future<OpResult> cancelVoucher({required int userId, required int voucherId}) async {
     final d = await db;
+    final rows = await d.query('vouchers', where: 'id = ?', whereArgs: [voucherId]);
+    if (rows.isEmpty) return OpResult(false, 'القسيمة غير موجودة');
+    final v = Voucher.fromMap(rows.first);
+    final rid = v.remoteId;
+    if (rid != null && rid.isNotEmpty) {
+      // صف خادمي — ألغه في MySQL أولاً ثم النسخة المرآة
+      try {
+        final res = await _srvPost(Endpoints.financeVoucherCancel, {'id': rid});
+        if (res != null) {
+          await _mirrorVoucherCancel(d, userId, voucherId, v, serverEntry: (res['entryNumber'] ?? '').toString());
+          return OpResult(true, 'أُلغيت القسيمة وعاد المبلغ لجيبك — محفوظة في الخادم');
+        }
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {}
+      // أوفلاين — ألغِ محلياً وأجّل إلغاء الخادم
+      await _mirrorVoucherCancel(d, userId, voucherId, v);
+      await _queueOp(userId, 'VOUCHER_CANCEL', remoteId: rid);
+      return OpResult(true, 'أُلغيت القسيمة — سيُلغى نظيرها في الخادم تلقائياً عند الاتصال');
+    }
+    // قسيمة محلية (أوفلاين أو ضيف)
     return d.transaction((txn) async {
-      final rows = await txn.query('vouchers', where: 'id = ?', whereArgs: [voucherId]);
-      if (rows.isEmpty) return OpResult(false, 'القسيمة غير موجودة');
-      final v = Voucher.fromMap(rows.first);
       if (v.senderUserId != userId) return OpResult(false, 'الإلغاء متاح لمُصدر القسيمة فقط');
       if (v.status != 'ACTIVE') return OpResult(false, 'لا يمكن إلغاء قسيمة مستعملة أو منتهية');
       final sender = await eng.userById(txn, userId);
@@ -615,6 +1245,31 @@ class FinanceEngine {
       await txn.update('vouchers', {'status': 'CANCELLED'}, where: 'id = ?', whereArgs: [voucherId]);
       return OpResult(true, 'أُلغيت القسيمة وعاد المبلغ لجيبك');
     });
+  }
+
+  /// المرآة المحلية لإلغاء قسيمة خادمية — عودة القيمة للجيب بنفس العملة
+  Future<void> _mirrorVoucherCancel(Database d, int userId, int voucherId, Voucher v, {String serverEntry = ''}) async {
+    try {
+      await d.transaction((txn) async {
+        final pocket = await eng.mainPocket(txn, userId);
+        final amountYer = v.currency == 'YER' ? v.amount : await eng.convert(txn, v.amount, v.currency, 'YER');
+        if (pocket.currency == v.currency) {
+          await Ledger.movePocket(txn, pocket.id, v.amount);
+        }
+        await Ledger.entry(txn,
+            opType: Ops.voucherIssue,
+            note: 'إلغاء قسيمة ${v.code}${serverEntry.isNotEmpty ? ' — قيد الخادم $serverEntry' : ''}',
+            currency: v.currency,
+            amount: v.amount,
+            actorId: userId,
+            refType: 'VOUCHER',
+            lines: [
+              (Acct.vouchersEscrow, 'DEBIT', amountYer),
+              (Acct.clientCash, 'CREDIT', amountYer),
+            ]);
+        await txn.update('vouchers', {'status': 'CANCELLED'}, where: 'id = ?', whereArgs: [voucherId]);
+      });
+    } catch (_) {}
   }
 
   /// فحص قسيمة للدفع في طلب — يستدعى من محرك الطلبات
@@ -686,6 +1341,62 @@ class FinanceEngine {
   }
 
   // ==================== إهداء سلة مشتريات ====================
+  // v16.9.14: سلات الإهداء تُخزَّن في MySQL — الإنشاء على الخادم أولاً
+  // (حجز رصيد حقيقي في أمانة إهداء السلات) ثم نسخة مرآة محلية.
+
+  /// مزامنة سلات الإهداء: دفع إلغاءات الأوفلاين → جلب ودمج قائمة الخادم
+  /// (بالمفتاح giftNumber الفريد) → حذف المحذوف خادمياً
+  Future<void> _syncGifts(int userId) async {
+    try {
+      if (!await _flushOps(userId, const ['GIFT_CANCEL'])) return;
+      final d = await db;
+      final res = await _srv(Endpoints.financeGiftList);
+      if (res == null || res['items'] is! List) return;
+      final serverIds = <String>{};
+      final mySid = await _serverUserId();
+      for (final item in (res['items'] as List)) {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final rid = (m['id'] ?? '').toString();
+        if (rid.isEmpty) continue;
+        serverIds.add(rid);
+        final senderIsMe = mySid != null && (m['senderUserId'] ?? '').toString() == mySid;
+        final recipientIsMe = mySid != null && (m['recipientUserId'] ?? '').toString() == mySid;
+        final data = <String, Object?>{
+          'giftNumber': (m['giftNumber'] ?? '').toString(),
+          'senderUserId': senderIsMe ? userId : 0, // 0 = مُرسل من جهاز آخر
+          'recipientUserId': recipientIsMe ? userId : null,
+          'recipientName': (m['recipientName'] ?? '').toString(),
+          'recipientPhone': (m['recipientPhone'] ?? '').toString(),
+          'recipientAddress': (m['recipientAddress'] ?? '').toString(),
+          'recipientLat': double.tryParse((m['recipientLat'] ?? '').toString()),
+          'recipientLng': double.tryParse((m['recipientLng'] ?? '').toString()),
+          'pocketId': 0, // جيب الخادم بمعرف UUID — العودة عند الإلغاء عبر الخادم
+          'amount': _minor((m['amount'] ?? '0').toString()),
+          'currency': (m['currency'] ?? 'YER').toString(),
+          'deliveryMode': (m['deliveryMode'] ?? 'SINGLE_STORE').toString(),
+          'status': (m['status'] ?? 'ACTIVE').toString(),
+          'spentAmount': _minor((m['spentAmount'] ?? '0').toString()),
+          'note': m['note']?.toString(),
+          'expiresAt': (m['expiresAt'] ?? '').toString(),
+          'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+          'ownerUserId': userId,
+        };
+        final existing = await d.query('gift_baskets', where: 'giftNumber = ?', whereArgs: [data['giftNumber']]);
+        if (existing.isEmpty) {
+          await d.insert('gift_baskets', {...data, 'remoteId': rid});
+        } else {
+          await d.update('gift_baskets', data, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+      final locals = await d.query('gift_baskets', where: 'remoteId IS NOT NULL');
+      for (final r in locals) {
+        if (!serverIds.contains(r['remoteId'])) {
+          await d.delete('gift_baskets', where: 'id = ?', whereArgs: [r['id']]);
+        }
+      }
+    } catch (_) {}
+  }
 
   Future<OpResult> createGiftBasket({
     required int senderUserId,
@@ -706,13 +1417,86 @@ class FinanceEngine {
     if (recipientAddress.trim().length < 6) return OpResult(false, 'اكتب عنوان المستلم بالتفصيل');
     if (!['SINGLE_STORE', 'PLATFORM'].contains(deliveryMode)) return OpResult(false, 'نمط التوصيل غير صالح');
     final d = await db;
-    return d.transaction((txn) async {
-      final sender = await eng.userById(txn, senderUserId);
-      final pocket = await eng.pocketById(txn, pocketId);
-      if (pocket.currency == null) return OpResult(false, 'اختر جيباً نقدياً لسلة الإهداء');
-      if (pocket.balance < amount) {
-        return OpResult(false, 'الرصيد غير كافٍ — المتاح ${Money.fmt(pocket.balance, withSymbol: true, cur: pocket.currency!)}');
+    final sender = await eng.userById(d, senderUserId);
+    final pocket = await eng.pocketById(d, pocketId);
+    if (pocket.currency == null) return OpResult(false, 'اختر جيباً نقدياً لسلة الإهداء');
+    if (pocket.balance < amount) {
+      return OpResult(false, 'الرصيد غير كافٍ — المتاح ${Money.fmt(pocket.balance, withSymbol: true, cur: pocket.currency!)}');
+    }
+    final cur = pocket.currency!;
+
+    // v16.9.14: الخادم أولاً — حجز حقيقي في MySQL
+    try {
+      final spid = await _serverPocketIdByCurrency(cur);
+      if (spid != null) {
+        final res = await _srvPost(Endpoints.financeGiftCreate, {
+          'pocketId': spid,
+          'amount': _majorStr(amount),
+          'recipientName': recipientName.trim(),
+          'recipientPhone': recipientPhone.trim(),
+          'recipientAddress': recipientAddress.trim(),
+          if (recipientLat != null) 'recipientLat': recipientLat.toString(),
+          if (recipientLng != null) 'recipientLng': recipientLng.toString(),
+          'deliveryMode': deliveryMode,
+          'expiresInDays': expiresInDays,
+          if (note?.trim().isNotEmpty == true) 'note': note!.trim(),
+        });
+        if (res != null) {
+          final g = (res['gift'] ?? {}) as Map;
+          final giftNumber = (g['giftNumber'] ?? '').toString();
+          final rid = (g['id'] ?? '').toString();
+          final exp = (g['expiresAt'] ?? DateTime.now().add(Duration(days: expiresInDays)).toIso8601String()).toString();
+          await d.transaction((txn) async {
+            await Ledger.movePocket(txn, pocket.id, -amount);
+            await Ledger.entry(txn,
+                opType: Ops.giftBasket,
+                note: 'حجز سلة إهداء $giftNumber لـ${recipientName.trim()} — ${Money.fmt(amount, withSymbol: true, cur: cur)} — محفوظة في الخادم (${res['entryNumber'] ?? ''})',
+                currency: cur,
+                amount: amount,
+                actorId: senderUserId,
+                refType: 'GIFT_BASKET',
+                lines: [
+                  (Acct.clientCash, 'DEBIT', amount),
+                  (Acct.giftEscrow, 'CREDIT', amount),
+                ]);
+            await txn.insert('gift_baskets', {
+              'giftNumber': giftNumber,
+              'senderUserId': senderUserId,
+              'recipientUserId': null,
+              'recipientName': recipientName.trim(),
+              'recipientPhone': recipientPhone.trim(),
+              'recipientAddress': recipientAddress.trim(),
+              'recipientLat': recipientLat,
+              'recipientLng': recipientLng,
+              'pocketId': pocket.id,
+              'amount': amount,
+              'currency': cur,
+              'deliveryMode': deliveryMode,
+              'status': 'ACTIVE',
+              'spentAmount': 0,
+              'note': note?.trim(),
+              'expiresAt': exp,
+              'createdAt': DateTime.now().toIso8601String(),
+              'remoteId': rid.isEmpty ? null : rid,
+              'ownerUserId': senderUserId,
+            });
+          });
+          return OpResult(true, 'أُنشئت سلة الإهداء $giftNumber — محفوظة في قاعدة بيانات المنصة', data: {
+            'giftId': null,
+            'giftNumber': giftNumber,
+            'amount': amount,
+            'currency': cur,
+            'recipientBound': false,
+          });
+        }
       }
+    } on _ServerBizError catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      // انقطاع — التنفيذ المحلي
+    }
+
+    return d.transaction((txn) async {
       int? recipient;
       try {
         final u = await eng.userByPhone(txn, recipientPhone.trim());
@@ -728,8 +1512,8 @@ class FinanceEngine {
       await Ledger.movePocket(txn, pocket.id, -amount);
       await Ledger.entry(txn,
           opType: Ops.giftBasket,
-          note: 'حجز سلة إهداء $giftNumber لـ${recipientName.trim()} — ${Money.fmt(amount, withSymbol: true, cur: pocket.currency!)}',
-          currency: pocket.currency!,
+          note: 'حجز سلة إهداء $giftNumber لـ${recipientName.trim()} — ${Money.fmt(amount, withSymbol: true, cur: cur)}',
+          currency: cur,
           amount: amount,
           actorId: senderUserId,
           refType: 'GIFT_BASKET',
@@ -749,43 +1533,62 @@ class FinanceEngine {
         'recipientLng': recipientLng,
         'pocketId': pocket.id,
         'amount': amount,
-        'currency': pocket.currency,
+        'currency': cur,
         'deliveryMode': deliveryMode,
         'status': 'ACTIVE',
         'spentAmount': 0,
         'note': note?.trim(),
         'expiresAt': exp,
         'createdAt': DateTime.now().toIso8601String(),
+        'ownerUserId': senderUserId,
       });
       if (recipient != null) {
         await Ledger.notify(txn, recipient, 'أهداك سلة مشتريات 🛒',
-            '${sender.name} أهداك سلة بقيمة ${Money.fmt(amount, withSymbol: true, cur: pocket.currency!)} ($giftNumber) — اتسوق وادفع من السلة. عنوانك: ${recipientAddress.trim()}',
+            '${sender.name} أهداك سلة بقيمة ${Money.fmt(amount, withSymbol: true, cur: cur)} ($giftNumber) — اتسوق وادفع من السلة. عنوانك: ${recipientAddress.trim()}',
             type: 'finance');
       }
-      return OpResult(true, 'أُنشئت سلة الإهداء $giftNumber', data: {
+      return OpResult(true, 'أُنشئت سلة الإهداء $giftNumber — ستتزامن مع الخادم عند توفر الاتصال', data: {
         'giftId': id,
         'giftNumber': giftNumber,
         'amount': amount,
-        'currency': pocket.currency,
+        'currency': cur,
         'recipientBound': recipient != null,
       });
     });
   }
 
   Future<List<GiftBasket>> myGiftBaskets(int userId) async {
+    await _syncGifts(userId);
     final d = await db;
     final rows = await d.query('gift_baskets',
-        where: 'senderUserId = ? OR recipientUserId = ?', whereArgs: [userId, userId],
+        where: 'senderUserId = ? OR recipientUserId = ? OR ownerUserId = ?', whereArgs: [userId, userId, userId],
         orderBy: 'id DESC', limit: 50);
     return rows.map(GiftBasket.fromMap).toList();
   }
 
   Future<OpResult> cancelGiftBasket({required int userId, required int giftId}) async {
     final d = await db;
+    final rows = await d.query('gift_baskets', where: 'id = ?', whereArgs: [giftId]);
+    if (rows.isEmpty) return OpResult(false, 'سلة الإهداء غير موجودة');
+    final g = GiftBasket.fromMap(rows.first);
+    final rid = g.remoteId;
+    if (rid != null && rid.isNotEmpty) {
+      // صف خادمي — ألغه في MySQL أولاً
+      try {
+        final res = await _srvPost(Endpoints.financeGiftCancel, {'id': rid});
+        if (res != null) {
+          await _mirrorGiftCancel(d, userId, giftId, g, serverEntry: (res['entryNumber'] ?? '').toString());
+          return OpResult(true, 'أُلغيت السلة وعاد المبلغ لجيبك — محفوظة في الخادم');
+        }
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {}
+      await _mirrorGiftCancel(d, userId, giftId, g);
+      await _queueOp(userId, 'GIFT_CANCEL', remoteId: rid);
+      return OpResult(true, 'أُلغيت السلة — سيُلغى نظيرها في الخادم تلقائياً عند الاتصال');
+    }
+    // سلة محلية (أوفلاين أو ضيف)
     return d.transaction((txn) async {
-      final rows = await txn.query('gift_baskets', where: 'id = ?', whereArgs: [giftId]);
-      if (rows.isEmpty) return OpResult(false, 'سلة الإهداء غير موجودة');
-      final g = GiftBasket.fromMap(rows.first);
       if (g.senderUserId != userId) return OpResult(false, 'الإلغاء متاح للمرسل فقط');
       if (g.status != 'ACTIVE' || g.spentAmount > 0) return OpResult(false, 'لا يمكن إلغاء سلة استُخدمت جزئياً');
       await Ledger.movePocket(txn, g.pocketId, g.amount);
@@ -803,6 +1606,30 @@ class FinanceEngine {
       await txn.update('gift_baskets', {'status': 'CANCELLED'}, where: 'id = ?', whereArgs: [giftId]);
       return OpResult(true, 'أُلغيت السلة وعاد المبلغ لجيبك');
     });
+  }
+
+  /// المرآة المحلية لإلغاء سلة خادمية — عودة المبلغ لجيب بنفس العملة إن وجد
+  Future<void> _mirrorGiftCancel(Database d, int userId, int giftId, GiftBasket g, {String serverEntry = ''}) async {
+    try {
+      await d.transaction((txn) async {
+        final pocket = await eng.mainPocket(txn, userId);
+        if (pocket.currency == g.currency) {
+          await Ledger.movePocket(txn, pocket.id, g.amount);
+        }
+        await Ledger.entry(txn,
+            opType: Ops.giftBasket,
+            note: 'إلغاء سلة إهداء ${g.giftNumber}${serverEntry.isNotEmpty ? ' — قيد الخادم $serverEntry' : ''}',
+            currency: g.currency,
+            amount: g.amount,
+            actorId: userId,
+            refType: 'GIFT_BASKET',
+            lines: [
+              (Acct.giftEscrow, 'DEBIT', g.amount),
+              (Acct.clientCash, 'CREDIT', g.amount),
+            ]);
+        await txn.update('gift_baskets', {'status': 'CANCELLED'}, where: 'id = ?', whereArgs: [giftId]);
+      });
+    } catch (_) {}
   }
 
   /// دفع طلب من سلة إهداء — يستدعى من محرك الطلبات
@@ -892,6 +1719,50 @@ class FinanceEngine {
   }
 
   // ==================== الدفع عن الآخرين ====================
+  // v16.9.14: القوائم والطلبات تُخزَّن في MySQL — التحديد بالهاتف (سرية
+  // مصرفية: الخادم لا يكشف معرفات المستخدمين) والاسم يأتي من الخادم مباشرة.
+
+  /// مزامنة قائمة المسموح لهم — تُختم الصفوف المحلية القديمة بمعرفات الخادم
+  /// عبر مطابقة الهاتف ثم تُدمج صفوف الخادم الجديدة
+  Future<void> _syncPfoAllowees(int ownerUserId) async {
+    try {
+      final d = await db;
+      final res = await _srv(Endpoints.financePfoAllowees);
+      if (res == null || res['items'] is! List) return;
+      for (final item in (res['items'] as List)) {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final rid = (m['id'] ?? '').toString();
+        if (rid.isEmpty) continue;
+        final allowedName = (m['allowedName'] ?? '').toString();
+        final allowedPhone = (m['allowedPhone'] ?? '').toString();
+        final data = <String, Object?>{
+          'ownerUserId': ownerUserId,
+          'allowedUserId': 0, // معرف خادمي — الاسم والهاتف يكفيان للعرض
+          'capPerRequest': _minor((m['capPerRequest'] ?? '0').toString()),
+          'capDaily': _minor((m['capDaily'] ?? '0').toString()),
+          'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+          'remoteId': rid,
+          'allowedName': allowedName,
+          'allowedPhone': allowedPhone,
+        };
+        // مطابقة صف محلي قديم بنفس الهاتف → ختمه بمعرف الخادم بدل تكراره
+        var matched = rid.isNotEmpty
+            ? await d.query('pfo_allowees', where: 'remoteId = ? AND ownerUserId = ?', whereArgs: [rid, ownerUserId])
+            : <Map<String, Object?>>[];
+        if (matched.isEmpty && allowedPhone.isNotEmpty) {
+          matched = await d.query('pfo_allowees',
+              where: 'ownerUserId = ? AND remoteId IS NULL AND allowedPhone = ?',
+              whereArgs: [ownerUserId, allowedPhone]);
+        }
+        if (matched.isEmpty) {
+          await d.insert('pfo_allowees', data);
+        } else {
+          await d.update('pfo_allowees', data, where: 'id = ?', whereArgs: [matched.first['id']]);
+        }
+      }
+    } catch (_) {}
+  }
 
   Future<OpResult> pfoSetAllowee({
     required int ownerUserId,
@@ -902,6 +1773,40 @@ class FinanceEngine {
     if (allowedUserId == ownerUserId) return OpResult(false, 'لا يمكنك إضافة نفسك');
     if (capPerRequest < 0 || capDaily < 0) return OpResult(false, 'السقف لا يمكن أن يكون سالباً');
     final d = await db;
+    // v16.9.14: الخادم أولاً — بالهاتف (سرية مصرفية: لا معرفات UUID بين المستخدمين)
+    try {
+      final target = await eng.userById(d, allowedUserId);
+      final res = await _srvPost(Endpoints.financePfoSetAllowee, {
+        'allowedPhone': target.phone,
+        'capPerRequest': _majorStr(capPerRequest),
+        'capDaily': _majorStr(capDaily),
+      });
+      if (res != null) {
+        await d.transaction((txn) async {
+          final existing = await txn.query('pfo_allowees',
+              where: 'ownerUserId = ? AND allowedUserId = ?', whereArgs: [ownerUserId, allowedUserId]);
+          if (existing.isEmpty) {
+            await txn.insert('pfo_allowees', {
+              'ownerUserId': ownerUserId,
+              'allowedUserId': allowedUserId,
+              'capPerRequest': capPerRequest,
+              'capDaily': capDaily,
+              'createdAt': DateTime.now().toIso8601String(),
+              'allowedName': target.name,
+              'allowedPhone': target.phone,
+            });
+          } else {
+            await txn.update('pfo_allowees', {'capPerRequest': capPerRequest, 'capDaily': capDaily},
+                where: 'id = ?', whereArgs: [existing.first['id']]);
+          }
+        });
+        return OpResult(true, 'حُفظت الصلاحية والسقوف — محفوظة في قاعدة بيانات المنصة');
+      }
+    } on _ServerBizError catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      // انقطاع — التنفيذ المحلي
+    }
     return d.transaction((txn) async {
       final u = await eng.userById(txn, allowedUserId);
       if (u.role != Roles.client) return OpResult(false, 'المستلم يجب أن يكون محفظة فردية');
@@ -914,31 +1819,115 @@ class FinanceEngine {
           'capPerRequest': capPerRequest,
           'capDaily': capDaily,
           'createdAt': DateTime.now().toIso8601String(),
+          'allowedName': u.name,
+          'allowedPhone': u.phone,
         });
       } else {
         await txn.update('pfo_allowees', {'capPerRequest': capPerRequest, 'capDaily': capDaily},
-            where: 'ownerUserId = ? AND allowedUserId = ?', whereArgs: [ownerUserId, allowedUserId]);
+            where: 'id = ?', whereArgs: [existing.first['id']]);
       }
       await Ledger.notify(txn, allowedUserId, 'سُمح لك بطلب الدفع ✅',
           'صار بإمكانك طلب الدفع عنك بسقف ${Money.fmt(capPerRequest, withSymbol: true)} لكل طلب${capDaily > 0 ? ' و${Money.fmt(capDaily, withSymbol: true)} يومياً' : ''}',
           type: 'finance');
-      return OpResult(true, 'حُفظت الصلاحية والسقوف');
+      return OpResult(true, 'حُفظت الصلاحية والسقوف — ستتزامن مع الخادم عند توفر الاتصال');
     });
   }
 
-  Future<OpResult> pfoRemoveAllowee({required int ownerUserId, required int allowedUserId}) async {
+  Future<OpResult> pfoRemoveAllowee({required int ownerUserId, required int rowId}) async {
     final d = await db;
-    final n = await d.delete('pfo_allowees', where: 'ownerUserId = ? AND allowedUserId = ?', whereArgs: [ownerUserId, allowedUserId]);
+    // v16.9.14: تحديد الصف بدقة بمعرفه المحلي — صفوف الخادم تُحذف من MySQL أولاً
+    final rows = await d.query('pfo_allowees', where: 'id = ? AND ownerUserId = ?', whereArgs: [rowId, ownerUserId]);
+    if (rows.isEmpty) return OpResult(false, 'غير موجود في القائمة');
+    final row = rows.first;
+    final rid = row['remoteId'] as String?;
+    if (rid != null && rid.isNotEmpty) {
+      try {
+        final res = await _srvPost(Endpoints.financePfoRemoveAllowee, {'id': rid});
+        if (res != null) {
+          await d.delete('pfo_allowees', where: 'id = ?', whereArgs: [rowId]);
+          return OpResult(true, 'أُزيل من قائمة الدفع عنك — محفوظ في الخادم');
+        }
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {}
+    }
+    final n = await d.delete('pfo_allowees', where: 'id = ? AND ownerUserId = ?', whereArgs: [rowId, ownerUserId]);
     return n > 0 ? OpResult(true, 'أُزيل من قائمة الدفع عنك') : OpResult(false, 'غير موجود في القائمة');
   }
 
   Future<List<PfoAllowee>> pfoMyAllowees(int ownerUserId) async {
+    await _syncPfoAllowees(ownerUserId);
     final d = await db;
     final rows = await d.query('pfo_allowees', where: 'ownerUserId = ?', orderBy: 'id DESC');
     return rows.map(PfoAllowee.fromMap).toList();
   }
 
+  /// مزامنة طلبات الدفع عن الآخرين — الجانبين: الواردة عليّ وصادرة مني
+  Future<void> _syncPfoRequests(int userId) async {
+    try {
+      final d = await db;
+      // الواردة — أنا صاحب المحفظة المطلوب الدفع عنها
+      final inc = await _srv(Endpoints.financePfoIncoming);
+      if (inc != null && inc['items'] is List) {
+        for (final item in (inc['items'] as List)) {
+          if (item is! Map) continue;
+          final m = Map<String, dynamic>.from(item);
+          final rid = (m['id'] ?? '').toString();
+          if (rid.isEmpty) continue;
+          final data = <String, Object?>{
+            'requestNumber': (m['requestNumber'] ?? '').toString(),
+            'requesterUserId': 0, // طالب من جهاز آخر — الاسم من الخادم
+            'ownerUserId': userId,
+            'amount': _minor((m['amount'] ?? '0').toString()),
+            'currency': (m['currency'] ?? 'YER').toString(),
+            'purpose': m['purpose']?.toString(),
+            'status': (m['status'] ?? 'PENDING').toString(),
+            'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+            'remoteId': rid,
+            'peerName': (m['requesterName'] ?? '').toString(),
+          };
+          final existing = await d.query('pfo_requests', where: 'remoteId = ?', whereArgs: [rid]);
+          if (existing.isEmpty) {
+            await d.insert('pfo_requests', data);
+          } else {
+            await d.update('pfo_requests', data, where: 'id = ?', whereArgs: [existing.first['id']]);
+          }
+        }
+      }
+      // الصادرة مني — طالب الدفع
+      final mine = await _srv(Endpoints.financePfoMyRequests);
+      if (mine != null && mine['items'] is List) {
+        for (final item in (mine['items'] as List)) {
+          if (item is! Map) continue;
+          final m = Map<String, dynamic>.from(item);
+          final rid = (m['id'] ?? '').toString();
+          if (rid.isEmpty) continue;
+          final data = <String, Object?>{
+            'requestNumber': (m['requestNumber'] ?? '').toString(),
+            'requesterUserId': userId,
+            'ownerUserId': 0, // صاحب المحفظة من جهاز آخر
+            'amount': _minor((m['amount'] ?? '0').toString()),
+            'currency': (m['currency'] ?? 'YER').toString(),
+            'purpose': m['purpose']?.toString(),
+            'status': (m['status'] ?? 'PENDING').toString(),
+            'decidedAt': m['decidedAt']?.toString(),
+            'paidAt': m['paidAt']?.toString(),
+            'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+            'remoteId': rid,
+          };
+          final existing = await d.query('pfo_requests', where: 'remoteId = ?', whereArgs: [rid]);
+          if (existing.isEmpty) {
+            await d.insert('pfo_requests', data);
+          } else {
+            await d.update('pfo_requests', data, where: 'id = ?', whereArgs: [existing.first['id']]);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<List<PfoRequest>> pfoIncomingRequests(int ownerUserId, {String? status}) async {
+    await _syncPfoRequests(ownerUserId);
     final d = await db;
     final rows = await d.query('pfo_requests',
         where: status != null ? 'ownerUserId = ? AND status = ?' : 'ownerUserId = ?',
@@ -948,6 +1937,7 @@ class FinanceEngine {
   }
 
   Future<List<PfoRequest>> pfoMyRequests(int requesterUserId) async {
+    await _syncPfoRequests(requesterUserId);
     final d = await db;
     final rows = await d.query('pfo_requests', where: 'requesterUserId = ?', orderBy: 'id DESC', limit: 50);
     return rows.map(PfoRequest.fromMap).toList();
@@ -963,6 +1953,42 @@ class FinanceEngine {
   }) async {
     if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
     final d = await db;
+    // v16.9.14: الخادم أولاً — بالهاتف (سرية مصرفية)
+    try {
+      final owner = await eng.userById(d, ownerUserId);
+      final res = await _srvPost(Endpoints.financePfoRequest, {
+        'ownerPhone': owner.phone,
+        'amount': _majorStr(amount),
+        'currency': currency,
+        if (purpose?.trim().isNotEmpty == true) 'purpose': purpose!.trim(),
+      });
+      if (res != null) {
+        final srvReq = (res['request'] ?? {}) as Map;
+        final rid = (srvReq['id'] ?? '').toString();
+        final reqNum = (srvReq['requestNumber'] ?? '').toString();
+        await d.transaction((txn) async {
+          await txn.insert('pfo_requests', {
+            'requestNumber': reqNum,
+            'requesterUserId': requesterUserId,
+            'ownerUserId': ownerUserId,
+            'amount': amount,
+            'currency': currency,
+            'purpose': purpose?.trim(),
+            'status': 'PENDING',
+            'createdAt': DateTime.now().toIso8601String(),
+            'remoteId': rid.isEmpty ? null : rid,
+          });
+          await Ledger.notify(txn, ownerUserId, 'طلب دفع عنك 🙏',
+              '${(await eng.userById(txn, requesterUserId)).name} يطلب دفع ${Money.fmt(amount, withSymbol: true, cur: currency)}${purpose != null && purpose.trim().isNotEmpty ? ' — ${purpose.trim()}' : ''} ($reqNum)',
+              type: 'finance');
+        });
+        return OpResult(true, 'أُرسل طلب الدفع $reqNum إلى ${owner.name} — محفوظ في قاعدة بيانات المنصة');
+      }
+    } on _ServerBizError catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      // انقطاع — التنفيذ المحلي
+    }
     return d.transaction((txn) async {
       final allowees = await txn.query('pfo_allowees',
           where: 'ownerUserId = ? AND allowedUserId = ?', whereArgs: [ownerUserId, requesterUserId]);
@@ -999,7 +2025,7 @@ class FinanceEngine {
       await Ledger.notify(txn, ownerUserId, 'طلب دفع عنك 🙏',
           '${requester.name} يطلب دفع ${Money.fmt(amount, withSymbol: true, cur: currency)}${purpose != null && purpose.trim().isNotEmpty ? ' — ${purpose.trim()}' : ''} ($reqNum)',
           type: 'finance');
-      return OpResult(true, 'أُرسل طلب الدفع $reqNum إلى ${owner.name}');
+      return OpResult(true, 'أُرسل طلب الدفع $reqNum إلى ${owner.name} — ستتزامن مع الخادم عند توفر الاتصال');
     });
   }
 
@@ -1009,12 +2035,32 @@ class FinanceEngine {
     required bool approve,
   }) async {
     final d = await db;
+    final rows = await d.query('pfo_requests', where: 'id = ?', whereArgs: [requestId]);
+    if (rows.isEmpty) return OpResult(false, 'الطلب غير موجود');
+    final r = PfoRequest.fromMap(rows.first);
+    if (r.ownerUserId != ownerUserId) return OpResult(false, 'هذا الطلب موجه لمستخدم آخر');
+    if (r.status != 'PENDING') return OpResult(false, 'الطلب حُسم مسبقاً');
+    final rid = r.remoteId;
+    if (rid != null && rid.isNotEmpty) {
+      // صف خادمي — الحسم في MySQL أولاً
+      try {
+        final res = await _srvPost(Endpoints.financePfoRespond, {'id': rid, 'approve': approve});
+        if (res != null) {
+          await d.update('pfo_requests', {
+            'status': approve ? 'APPROVED' : 'REJECTED',
+            'decidedAt': DateTime.now().toIso8601String(),
+          }, where: 'id = ?', whereArgs: [requestId]);
+          return OpResult(true, approve ? 'وُافق على الطلب — اضغط «ادفع الآن» لإتمامه' : 'رُفض الطلب');
+        }
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {
+        return OpResult(false, 'حسم الطلب يتطلب الاتصال بالخادم — تحقق من الشبكة وأعد المحاولة');
+      }
+      // الخادم غير متاح — لا حسم محلي لصف خادمي (طلب من جهاز آخر)
+      return OpResult(false, 'حسم الطلب يتطلب الاتصال بالخادم — تحقق من الشبكة وأعد المحاولة');
+    }
     return d.transaction((txn) async {
-      final rows = await txn.query('pfo_requests', where: 'id = ?', whereArgs: [requestId]);
-      if (rows.isEmpty) return OpResult(false, 'الطلب غير موجود');
-      final r = PfoRequest.fromMap(rows.first);
-      if (r.ownerUserId != ownerUserId) return OpResult(false, 'هذا الطلب موجه لمستخدم آخر');
-      if (r.status != 'PENDING') return OpResult(false, 'الطلب حُسم مسبقاً');
       await txn.update('pfo_requests', {
         'status': approve ? 'APPROVED' : 'REJECTED',
         'decidedAt': DateTime.now().toIso8601String(),
@@ -1033,13 +2079,33 @@ class FinanceEngine {
     required int pocketId,
   }) async {
     final d = await db;
+    final rows = await d.query('pfo_requests', where: 'id = ?', whereArgs: [requestId]);
+    if (rows.isEmpty) return OpResult(false, 'الطلب غير موجود');
+    final r = PfoRequest.fromMap(rows.first);
+    if (r.ownerUserId != ownerUserId) return OpResult(false, 'هذا الطلب موجه لمستخدم آخر');
+    if (r.status != 'APPROVED') return OpResult(false, 'المطلوب موافق عليه أولاً');
+    final rid = r.remoteId;
+    if (rid != null && rid.isNotEmpty) {
+      // صف خادمي — الدفع في MySQL أولاً من جيب الخادم بنفس عملة الجهاز المختار
+      final pocket0 = await eng.pocketById(d, pocketId);
+      try {
+        final spid = await _serverPocketIdByCurrency(pocket0.currency ?? 'YER');
+        if (spid != null) {
+          final res = await _srvPost(Endpoints.financePfoPay, {'id': rid, 'pocketId': spid});
+          if (res != null) {
+            await _mirrorPfoPay(d, ownerUserId, requestId, pocketId, r, serverEntry: (res['entryNumber'] ?? '').toString());
+            return OpResult(true, 'دُفع ${Money.fmt(r.amount, withSymbol: true, cur: r.currency)} عن الطالب — محفوظ في قاعدة بيانات المنصة');
+          }
+        }
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {
+        return OpResult(false, 'الدفع من حساب خادمي يتطلب الاتصال بالخادم — تحقق من الشبكة وأعد المحاولة');
+      }
+      // الخادم غير متاح — لا دفع محلي لصف خادمي (المال الحقيقي على الخادم)
+      return OpResult(false, 'الدفع من حساب خادمي يتطلب الاتصال بالخادم — تحقق من الشبكة وأعد المحاولة');
+    }
     return d.transaction((txn) async {
-      final rows = await txn.query('pfo_requests', where: 'id = ?', whereArgs: [requestId]);
-      if (rows.isEmpty) return OpResult(false, 'الطلب غير موجود');
-      final r = PfoRequest.fromMap(rows.first);
-      if (r.ownerUserId != ownerUserId) return OpResult(false, 'هذا الطلب موجه لمستخدم آخر');
-      if (r.status != 'APPROVED') return OpResult(false, 'المطلوب موافق عليه أولاً');
-
       final pocket = await eng.pocketById(txn, pocketId);
       if (pocket.currency == null) return OpResult(false, 'اختر جيباً نقدياً');
       // السقف يُفحص مرة أخيرة قبل الدفع
@@ -1087,7 +2153,45 @@ class FinanceEngine {
     });
   }
 
+  /// المرآة المحلية لدفع طلب خادمي — حركة بين الجيوب المحلية بنفس المنطق
+  Future<void> _mirrorPfoPay(Database d, int ownerUserId, int requestId, int pocketId, PfoRequest r, {String serverEntry = ''}) async {
+    try {
+      await d.transaction((txn) async {
+        final pocket = await eng.pocketById(txn, pocketId);
+        if (pocket.currency == null) return;
+        int debit = r.amount;
+        if (pocket.currency != r.currency) {
+          debit = await eng.convert(txn, r.amount, r.currency, pocket.currency!);
+        }
+        if (pocket.balance < debit) return; // المرآة لا تفرض — الخادم دفع فعلاً وسيُزامن الرصيد
+        final owner = await eng.userById(txn, ownerUserId);
+        final toPocket = await eng.ensurePocket(txn, r.requesterUserId, pocket.currency!);
+        await Ledger.movePocket(txn, pocket.id, -debit);
+        await Ledger.movePocket(txn, toPocket.id, debit);
+        await Ledger.entry(txn,
+            opType: Ops.pfoPay,
+            note: 'دفع عن الآخرين ${r.requestNumber} — ${owner.name}${serverEntry.isNotEmpty ? ' — قيد الخادم $serverEntry' : ''}',
+            currency: pocket.currency!,
+            amount: debit,
+            actorId: ownerUserId,
+            refType: 'PFO',
+            refId: requestId,
+            lines: [
+              (Acct.clientCash, 'DEBIT', debit),
+              (Acct.clientCash, 'CREDIT', debit),
+            ]);
+        await txn.update('pfo_requests', {
+          'status': 'PAID',
+          'paidAt': DateTime.now().toIso8601String(),
+        }, where: 'id = ?', whereArgs: [requestId]);
+      });
+    } catch (_) {}
+  }
+
   // ==================== الدردشة المحفوظة ====================
+  // v16.9.14: الرسائل بين المستخدمين تُخزَّن في MySQL — التحديد برقم الهاتف
+  // (سرية مصرفية) والمفتاح المحلي يبقى كما هو مع ختم remoteId لكل رسالة خادمية.
+  // دردشة المتاجر تبقى محلية إلى حين ربط معرفات المتاجر الخادمية بالسوق.
 
   static String threadKeyUsers(int a, int b) {
     final lo = min(a, b), hi = max(a, b);
@@ -1095,6 +2199,12 @@ class FinanceEngine {
   }
 
   static String threadKeyStore(int userId, int storeId) => 'u$userId:s$storeId';
+
+  /// هل المفتاح خيط مستخدمين (وليس متجراً)؟
+  static bool isUserThread(String key) {
+    final parts = key.split(':');
+    return parts.length == 2 && parts[0].startsWith('u') && parts[1].startsWith('u');
+  }
 
   Future<OpResult> chatSend({
     required int fromUserId,
@@ -1107,6 +2217,33 @@ class FinanceEngine {
     if (text.length > 1000) return OpResult(false, 'الرسالة طويلة جداً (الحد 1000 حرف)');
     if (toUserId == null && storeId == null) return OpResult(false, 'مستلم الدردشة غير محدد');
     final d = await db;
+    // v16.9.14: رسالة مستخدم→مستخدم تُخزَّن في MySQL أولاً (بالبريد الهاتفي — سرية مصرفية)
+    if (toUserId != null) {
+      try {
+        final peer = await eng.userById(d, toUserId);
+        final res = await _srvPost(Endpoints.financeChatSend, {'toPhone': peer.phone, 'body': text});
+        if (res != null) {
+          final rid = (res['id'] ?? '').toString();
+          final now = DateTime.now();
+          final key = threadKeyUsers(fromUserId, toUserId);
+          await d.insert('chat_messages', {
+            'threadKey': key,
+            'fromUserId': fromUserId,
+            'toUserId': toUserId,
+            'storeId': null,
+            'body': text,
+            'createdAt': now.toIso8601String(),
+            'expiresAt': now.add(const Duration(days: 7)).toIso8601String(),
+            'remoteId': rid.isEmpty ? null : rid,
+          });
+          return OpResult(true, 'أُرسلت الرسالة — محفوظة في قاعدة بيانات المنصة');
+        }
+      } on _ServerBizError catch (e) {
+        return OpResult(false, e.message);
+      } catch (_) {
+        // انقطاع — التنفيذ المحلي
+      }
+    }
     return d.transaction((txn) async {
       final s = await eng.settings(txn);
       final retentionDays = int.tryParse(s['chat.retentionDays'] ?? '') ?? 7;
@@ -1134,11 +2271,54 @@ class FinanceEngine {
         await Ledger.notify(txn, toUserId, 'رسالة جديدة 💬',
             '${from.name}: ${text.length > 60 ? '${text.substring(0, 60)}…' : text}', type: 'chat');
       }
-      return OpResult(true, 'أُرسلت الرسالة');
+      return OpResult(true, 'أُرسلت الرسالة — ستتزامن مع الخادم عند توفر الاتصال');
     });
   }
 
-  Future<List<ChatMessage>> chatThread(String threadKey) async {
+  Future<List<ChatMessage>> chatThread(String threadKey, {int? meId}) async {
+    // v16.9.14: خيوط المستخدمين تُدمج من MySQL (رسائل الجهاز الآخر تظهر الآن)
+    if (isUserThread(threadKey) && meId != null) {
+      try {
+        final parts = threadKey.split(':');
+        final a = int.tryParse(parts[0].substring(1));
+        final b = int.tryParse(parts[1].substring(1));
+        final me = meId;
+        if (a != null && b != null && me != null) {
+          final peer = a == me ? b : a;
+          if (peer > 0) {
+            final d = await db;
+            final peerRows = await d.query('users', where: 'id = ?', whereArgs: [peer]);
+            final peerPhone = peerRows.isNotEmpty ? peerRows.first['phone'] as String? : null;
+            if (peerPhone != null && peerPhone.isNotEmpty) {
+              final res = await _srv('${Endpoints.financeChatThread}?peerPhone=$peerPhone');
+              if (res != null && res['items'] is List) {
+                final mySid = await _serverUserId();
+                for (final item in (res['items'] as List)) {
+                  if (item is! Map) continue;
+                  final m = Map<String, dynamic>.from(item);
+                  final rid = (m['id'] ?? '').toString();
+                  if (rid.isEmpty) continue;
+                  final fromIsMe = mySid != null && (m['fromUserId'] ?? '').toString() == mySid;
+                  final data = <String, Object?>{
+                    'threadKey': threadKey,
+                    'fromUserId': fromIsMe ? me : peer,
+                    'toUserId': fromIsMe ? peer : me,
+                    'storeId': null,
+                    'body': (m['body'] ?? '').toString(),
+                    'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+                    'expiresAt': (m['expiresAt'] ?? DateTime.now().add(const Duration(days: 7)).toIso8601String()).toString(),
+                  };
+                  final existing = await d.query('chat_messages', where: 'remoteId = ?', whereArgs: [rid]);
+                  if (existing.isEmpty) {
+                    await d.insert('chat_messages', {...data, 'remoteId': rid});
+                  }
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
     final d = await db;
     return d.transaction((txn) async {
       await txn.rawUpdate('DELETE FROM chat_messages WHERE expiresAt < ?', [DateTime.now().toIso8601String()]);
@@ -1149,37 +2329,71 @@ class FinanceEngine {
   }
 
   // ==================== الرصيد المستحق للتاجر ====================
+  // v16.9.14: الملخص والبنود والتسوية تُجلب من MySQL — الخادم مصدر الحقيقة
+  // للرصيد المستحق، والبنود تُدمج في الكاش المحلي للعرض الأوفلاين.
 
   Future<Map<String, Object?>> merchantPendingSummary(int merchantUserId) async {
+    try {
+      final res = await _srv(Endpoints.financePendingSummary);
+      if (res != null && res['totals'] is Map) {
+        final t = <String, int>{};
+        for (final e in ((res['totals'] as Map).entries)) {
+          t[e.key.toString()] = _minor(e.value.toString());
+        }
+        await _syncPendingItems(merchantUserId);
+        return {
+          'totals': t,
+          'itemsCount': ((res['itemsCount'] ?? 0) as num).toInt(),
+        };
+      }
+    } catch (_) {}
+    return d_summaryLocal(merchantUserId);
+  }
+
+  /// القراءة المحلية (أوفلاين/ضيف) — مفصولة لتجنب تداخل المعاملات
+  Future<Map<String, Object?>> d_summaryLocal(int merchantUserId) async {
     final d = await db;
     return d.transaction((txn) => pendingSummaryInTx(txn, merchantUserId));
   }
 
-  /// نسخة داخل المعاملة — تُستعمل من التسوية لتجنب المعاملات المتداخلة
-  Future<Map<String, Object?>> pendingSummaryInTx(DatabaseExecutor txn, int merchantUserId) async {
-    final rows = await txn.rawQuery('''
-      SELECT currency,
-             SUM(CASE WHEN kind = 'CREDIT' THEN amount ELSE 0 END) AS credited,
-             SUM(CASE WHEN kind = 'DEBIT' THEN amount ELSE 0 END) AS debited,
-             COUNT(*) AS items
-      FROM merchant_pending
-      WHERE merchantUserId = ? AND status = 'PENDING'
-      GROUP BY currency
-    ''', [merchantUserId]);
-    final totals = <String, int>{};
-    for (final r in rows) {
-      final c = r['currency'] as String;
-      final credited = ((r['credited'] ?? 0) as num).toInt();
-      final debited = ((r['debited'] ?? 0) as num).toInt();
-      totals[c] = credited - debited;
-    }
-    return {
-      'totals': totals,
-      'itemsCount': rows.fold<int>(0, (acc, r) => acc + ((r['items'] ?? 0) as num).toInt()),
-    };
+  /// مزامنة بنود الرصيد المستحق من الخادم إلى الكاش المحلي
+  Future<void> _syncPendingItems(int merchantUserId) async {
+    try {
+      final d = await db;
+      final res = await _srv(Endpoints.financePendingItems);
+      if (res == null || res['items'] is! List) return;
+      for (final item in (res['items'] as List)) {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final rid = (m['id'] ?? '').toString();
+        if (rid.isEmpty) continue;
+        final data = <String, Object?>{
+          'merchantUserId': merchantUserId,
+          'storeId': 0, // معرف متجر خادمي — العرض بالوصف فقط
+          'orderId': null,
+          'orderCode': (m['orderRef'] ?? '').toString(),
+          'amount': _minor((m['amount'] ?? '0').toString()),
+          'currency': (m['currency'] ?? 'YER').toString(),
+          'kind': (m['kind'] ?? 'CREDIT').toString(),
+          'sourceLabel': (m['sourceLabel'] ?? '').toString(),
+          'status': (m['status'] ?? 'PENDING').toString(),
+          'settledAt': m['settledAt']?.toString(),
+          'createdAt': (m['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+          'remoteId': rid,
+          'ownerUserId': merchantUserId,
+        };
+        final existing = await d.query('merchant_pending', where: 'remoteId = ? AND merchantUserId = ?', whereArgs: [rid, merchantUserId]);
+        if (existing.isEmpty) {
+          await d.insert('merchant_pending', data);
+        } else {
+          await d.update('merchant_pending', data, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+    } catch (_) {}
   }
 
   Future<List<MerchantPendingItem>> merchantPendingItems(int merchantUserId, {int limit = 60}) async {
+    await _syncPendingItems(merchantUserId);
     final d = await db;
     final rows = await d.query('merchant_pending',
         where: 'merchantUserId = ?', whereArgs: [merchantUserId],
@@ -1194,14 +2408,69 @@ class FinanceEngine {
     int? amount,
   }) async {
     final d = await db;
-    return d.transaction((txn) async {
-      final summary = await pendingSummaryInTx(txn, merchantUserId);
-      final totals = (summary['totals'] as Map<String, int>);
-      final available = totals[currency] ?? 0;
-      if (available <= 0) return OpResult(false, 'لا يوجد رصيد مستحق بعملة $currency');
-      final settleAmount = amount == null || amount <= 0 || amount >= available ? available : amount;
-      if (settleAmount > available) return OpResult(false, 'المطلوب أكبر من المستحق — المتاح ${Money.fmt(available, withSymbol: true, cur: currency)}');
+    final summary = await merchantPendingSummary(merchantUserId);
+    final totals = Map<String, int>.from((summary['totals'] ?? {}) as Map);
+    final available = totals[currency] ?? 0;
+    if (available <= 0) return OpResult(false, 'لا يوجد رصيد مستحق بعملة $currency');
+    final settleAmount = amount == null || amount <= 0 || amount >= available ? available : amount;
+    if (settleAmount > available) return OpResult(false, 'المطلوب أكبر من المستحق — المتاح ${Money.fmt(available, withSymbol: true, cur: currency)}');
 
+    // v16.9.14: الخادم أولاً — التسوية قيد مزدوج حقيقي في MySQL من 2110 إلى جيب التاجر
+    try {
+      final spid = await _serverPocketIdByCurrency(currency);
+      if (spid != null) {
+        final res = await _srvPost(Endpoints.financePendingSettle, {
+          'currency': currency,
+          'pocketId': spid,
+          if (settleAmount != available) 'amount': _majorStr(settleAmount),
+        });
+        if (res != null) {
+          // المرآة المحلية — إيداع في الجيب المحلي بنفس العملة إن وجد
+          await d.transaction((txn) async {
+            final pocket = await eng.mainPocket(txn, merchantUserId);
+            if (pocket.currency == currency) {
+              await Ledger.movePocket(txn, pocket.id, settleAmount);
+              await Ledger.entry(txn,
+                  opType: Ops.merchantPendingSettle,
+                  note: 'تسوية الرصيد المستحق — ${Money.fmt(settleAmount, withSymbol: true, cur: currency)} إلى جيبك — قيد الخادم ${res['entryNumber'] ?? ''}',
+                  currency: currency,
+                  amount: settleAmount,
+                  actorId: merchantUserId,
+                  refType: 'MERCHANT_PENDING',
+                  lines: [
+                    (Acct.merchantPending, 'DEBIT', settleAmount),
+                    (Acct.clientCash, 'CREDIT', settleAmount),
+                  ]);
+            }
+            // علامة SETTLED على البنود الأقدم حتى تغطية المبلغ
+            final pending = await txn.query('merchant_pending',
+                where: "merchantUserId = ? AND status = 'PENDING' AND kind = 'CREDIT' AND currency = ?",
+                whereArgs: [merchantUserId, currency],
+                orderBy: 'id ASC');
+            int remaining = settleAmount;
+            final now = DateTime.now().toIso8601String();
+            for (final r in pending) {
+              if (remaining <= 0) break;
+              final amt = ((r['amount'] ?? 0) as num).toInt();
+              if (amt <= remaining) {
+                await txn.update('merchant_pending', {'status': 'SETTLED', 'settledAt': now}, where: 'id = ?', whereArgs: [r['id']]);
+                remaining -= amt;
+              }
+            }
+          });
+          return OpResult(true, 'سُوّي ${Money.fmt(settleAmount, withSymbol: true, cur: currency)} وأُودعت في جيبك — محفوظ في قاعدة بيانات المنصة', data: {
+            'settled': settleAmount,
+            'currency': currency,
+          });
+        }
+      }
+    } on _ServerBizError catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      // انقطاع — التنفيذ المحلي
+    }
+
+    return d.transaction((txn) async {
       final pocket = await eng.mainPocket(txn, merchantUserId);
       final pocketCur = pocket.currency ?? 'YER';
       final creditInPocketCur = pocketCur == currency ? settleAmount : await eng.convert(txn, settleAmount, currency, pocketCur);
@@ -1242,6 +2511,30 @@ class FinanceEngine {
         'currency': currency,
       });
     });
+  }
+
+  /// نسخة داخل المعاملة — تُستعمل من التسوية لتجنب المعاملات المتداخلة
+  Future<Map<String, Object?>> pendingSummaryInTx(DatabaseExecutor txn, int merchantUserId) async {
+    final rows = await txn.rawQuery('''
+      SELECT currency,
+             SUM(CASE WHEN kind = 'CREDIT' THEN amount ELSE 0 END) AS credited,
+             SUM(CASE WHEN kind = 'DEBIT' THEN amount ELSE 0 END) AS debited,
+             COUNT(*) AS items
+      FROM merchant_pending
+      WHERE merchantUserId = ? AND status = 'PENDING'
+      GROUP BY currency
+    ''', [merchantUserId]);
+    final totals = <String, int>{};
+    for (final r in rows) {
+      final c = r['currency'] as String;
+      final credited = ((r['credited'] ?? 0) as num).toInt();
+      final debited = ((r['debited'] ?? 0) as num).toInt();
+      totals[c] = credited - debited;
+    }
+    return {
+      'totals': totals,
+      'itemsCount': rows.fold<int>(0, (acc, r) => acc + ((r['items'] ?? 0) as num).toInt()),
+    };
   }
 
   // ============================================================

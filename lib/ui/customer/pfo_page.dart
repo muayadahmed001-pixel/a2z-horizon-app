@@ -315,7 +315,10 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                               )
                             else
                               ..._allowees.map((a) => FutureBuilder<String?>(
-                                    future: _userNameById(a.allowedUserId),
+                                    // v16.9.14: اسم الخادم مباشرة عند توفره — صفوف MySQL لا تحمل معرفاً محلياً
+                                    future: a.allowedName != null && a.allowedName!.isNotEmpty
+                                        ? Future<String?>.value(a.allowedName)
+                                        : _userNameById(a.allowedUserId),
                                     builder: (ctx, snap) {
                                       final name = snap.data ?? '...';
                                       return Container(
@@ -350,7 +353,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                                               icon: Icon(Icons.delete_outline_rounded, size: 19, color: A2Z.destructiveOf(context)),
                                               onPressed: () async {
                                                 final app = context.read<AppState>();
-                                                final r = await app.fin.pfoRemoveAllowee(ownerUserId: app.me!.id, allowedUserId: a.allowedUserId);
+                                                final r = await app.fin.pfoRemoveAllowee(ownerUserId: app.me!.id, rowId: a.id);
                                                 if (!mounted) return;
                                                 toast(context, r.message, error: !r.ok);
                                                 if (r.ok) _load();
@@ -370,7 +373,10 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                               )
                             else
                               ..._incoming.map((r) => FutureBuilder<String?>(
-                                    future: _userNameById(r.requesterUserId),
+                                    // v16.9.14: اسم الطالب من الخادم مباشرة عند توفره
+                                    future: r.peerName != null && r.peerName!.isNotEmpty
+                                        ? Future<String?>.value(r.peerName)
+                                        : _userNameById(r.requesterUserId),
                                     builder: (ctx, snap) {
                                       return Container(
                                         margin: const EdgeInsets.only(bottom: 8),

@@ -58,7 +58,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
   Future<void> _load() async {
     try {
       final app = context.read<AppState>();
-      final msgs = await app.fin.chatThread(_threadKey!);
+      final msgs = await app.fin.chatThread(_threadKey!, meId: app.me?.id);
       if (!mounted) return;
       setState(() {
         _msgs = msgs;
