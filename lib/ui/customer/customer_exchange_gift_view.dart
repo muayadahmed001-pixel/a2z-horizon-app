@@ -15,6 +15,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/network/api_client.dart';
+import '../../core/network/api_exception.dart';
+import '../../core/network/endpoints.dart';
 import '../../core/theme.dart';
 import '../../core/wallet_currency_prefs.dart';
 import '../../data/models.dart';
@@ -779,6 +782,14 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
     super.dispose();
   }
 
+  // v16.9.19 (إصلاح P0 تدقيق الويب): هوية المستلم تُحل من الخادم أولاً —
+  // كانت repo.findByPhone تقرأ بذرة الجهاز فقط فيظهر «متجر الأفق» المحلي
+  // بدل المستخدم الحقيقي على الخادم (أحمد اليماني) وينفّذ التحويل محلياً.
+  // الآن: POST /auth/lookup يعيد الاسم الرباعي + جيوب الاستلام بمعرفات
+  // الخادم (بلا أرصدة — سرية مصرفية). عند الانقطاع فقط يسقط للبحث المحلي.
+  String? _toPocketServerId;
+  bool _recipientFromServer = false;
+
   Future<void> _lookupUser() async {
     final input = _phoneCtrl.text.trim();
     if (input.isEmpty) return;
@@ -786,9 +797,77 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
       _searchingUser = true;
       _recipientUser = null;
       _error = null;
+      _toPocketServerId = null;
+      _recipientFromServer = false;
     });
     final app = context.read<AppState>();
     User? u;
+
+    // ===== الخادم أولاً (عند توفر الاتصال) =====
+    try {
+      final res = await ApiClient.instance.post(Endpoints.lookup, data: {'phone': input});
+      final fullName = (((res['user'] ?? const {}) as Map)['fullName'] ?? '').toString();
+      final wallet = res['wallet'] as Map?;
+      if (wallet == null) {
+        // لا محفظة فردية للمستلم (تاجر/وكيل) — نفس رسالة المنطق المحلي
+        setState(() {
+          _searchingUser = false;
+          _error = 'التحويل متاح بين المحافظ الفردية فقط';
+        });
+        return;
+      }
+      final pockets = (wallet['pockets'] as List? ?? const []).cast<Map>();
+      if (pockets.isEmpty) {
+        setState(() {
+          _searchingUser = false;
+          _error = 'المستلم لا يملك جيب استلام نقدياً على الخادم';
+        });
+        return;
+      }
+      // جيب الاستلام بنفس عملة الإرسال إن وُجد وإلا أول جيب متاح
+      final sendCur = _selectedPocket?.currency;
+      Map serverPocket = pockets.first;
+      for (final p in pockets) {
+        if ((p['currency'] ?? '').toString() == sendCur) {
+          serverPocket = p;
+          break;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _searchingUser = false;
+        _recipientFromServer = true;
+        _toPocketServerId = serverPocket['id']?.toString();
+        _recipientUser = User(
+          id: -1,
+          username: '',
+          phone: input,
+          name: fullName.isEmpty ? input : fullName,
+          role: 'CLIENT',
+          status: 'ACTIVE',
+          kyc: 'VERIFIED',
+          country: '',
+          avatar: '👤',
+          createdAt: '',
+        );
+      });
+      return;
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode != null) {
+        // خطأ خادم فعلي (404 = لا مستخدم) — لا سقوط محلي ليوهم بهوية مزيفة
+        setState(() {
+          _searchingUser = false;
+          _error = e.statusCode == 404
+              ? 'لم يتم العثور على مستخدم برقم الهاتف أو الرقم البديل المدخل'
+              : e.message;
+        });
+        return;
+      }
+      // statusCode == null → انقطاع اتصال حقيقي: سقوط للبحث المحلي أدناه
+    }
+
+    // ===== السقوط المحلي (وضع عدم الاتصال فقط) =====
     if (input.toUpperCase().startsWith('A2Z-')) {
       // v16.9: التحويل بالرقم البديل (نمط كاش ONE) — بلا كشف رقم المستلم
       final alias = await app.wx.resolveAlias(input);
@@ -1039,6 +1118,9 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: _amountCtrl,
+                      // v16.9.19 (إصلاح P2): إعادة بناء عند الكتابة اليدوية —
+                      // كانت حالة زر الإرسال والمبالغ تتجمد حتى تفاعل آخر
+                      onChanged: (_) => setState(() {}),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         hintText: '0.00',
@@ -1125,6 +1207,82 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                 onPressed: (amount > 0 && _recipientUser != null && !_loading)
                     ? () async {
                         setState(() => _loading = true);
+
+                        // ===== v16.9.19 (إصلاح P0): الخادم أولاً عند استلام
+                        // هوية المستلم من الخادم — القيد المالي الحقيقي في
+                        // MySQL عبر /tx/gift مع Idempotency، ثم مزامنة الجيوب.
+                        // لا سقوط محلي بعد بدء مسار الخادم (خطر تنفيذ مزدوج).
+                        if (_recipientFromServer && _toPocketServerId != null) {
+                          try {
+                            final pk = await ApiClient.instance.get(Endpoints.walletPockets);
+                            final myPockets = (pk['wallet']?['pockets'] ?? pk['pockets'] ?? const []);
+                            String? fromId;
+                            for (final p in (myPockets as List).cast<Map>()) {
+                              if (((p['pocketNumber'] ?? '')).toString() == 'POCKET_4') continue;
+                              if (((p['currency'] ?? '')).toString() == _selectedPocket!.currency) {
+                                fromId = p['id']?.toString();
+                                break;
+                              }
+                            }
+                            if (fromId == null) {
+                              if (!mounted) return;
+                              setState(() {
+                                _loading = false;
+                                _error = 'لا يوجد جيب إرسال على الخادم لعملة ${_selectedPocket!.currency}';
+                              });
+                              return;
+                            }
+                            final res = await ApiClient.instance.post(
+                              Endpoints.txGift,
+                              data: {
+                                'fromPocketId': fromId,
+                                'toPocketId': _toPocketServerId,
+                                // v16.9.19: وحدات الخادم كبرى عشرية (Decimal) بينما
+                                // المحرك المحلي بوحدات صغرى ×100 — التحويل إلزامي
+                                // وإلا رفض الخادم «الرصيد غير كافٍ» لضخامة المبلغ
+                                'amount': amount / 100,
+                                if (_greetingCtrl.text.trim().isNotEmpty)
+                                  'note': _greetingCtrl.text.trim(),
+                              },
+                              idempotencyKey:
+                                  'gift:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}',
+                            );
+                            if (!mounted) return;
+                            String entryNo = '';
+                            try {
+                              final entry = res['entry'] ?? res['snapshot']?['entry'];
+                              entryNo = (entry?['entryNumber'] ?? entry?['id'] ?? '').toString();
+                            } catch (_) {}
+                            setState(() {
+                              _loading = false;
+                              _successEntry = entryNo.isNotEmpty ? entryNo : 'SRV-OK';
+                            });
+                            app.bump();
+                            unawaited(app.syncPocketsFromServer());
+                            return;
+                          } on ApiException catch (e) {
+                            if (!mounted) return;
+                            setState(() {
+                              _loading = false;
+                              if (e.statusCode == null) {
+                                // انقطاع أثناء التنفيذ — لا ننفذ محلياً خشية التكرار
+                                _error = 'تعذر الاتصال بالخادم أثناء التنفيذ — لم يتم خصم أي مبلغ. تحقق من الاتصال وأعد المحاولة.';
+                              } else {
+                                _error = e.message;
+                              }
+                            });
+                            return;
+                          } catch (e) {
+                            if (!mounted) return;
+                            setState(() {
+                              _loading = false;
+                              _error = 'تعذر تنفيذ الإهداء على الخادم — أعد المحاولة';
+                            });
+                            return;
+                          }
+                        }
+
+                        // ===== المسار المحلي (وضع عدم الاتصال — مستلم من البذرة المحلية) =====
                         final r = await app.eng.sendMoney(
                           fromUserId: app.me!.id,
                           fromPocketId: _selectedPocket!.id,

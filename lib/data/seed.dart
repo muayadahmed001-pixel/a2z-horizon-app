@@ -540,7 +540,10 @@ class Seed {
     }
 
     // 4. إشعارات حية لزياد
-    final existingNotifs = await d.query('notifications', where: 'userId = ? AND title LIKE ?', whereArgs: [ziadId, '%الكابتن%']);
+    // v16.9.19 (إصلاح P2 تدقيق الويب): كان الحارس يبحث عن «%الكابتن%» بأداة
+    // التعريف بينما العنوان المزروع «كابتن سامي في الطريق» بلا «ال» — فلا يطابق
+    // أبداً وتُزرع 3 إشعارات مكررة عند كل إقلاع. الحارس الآن على العنوان الفعلي.
+    final existingNotifs = await d.query('notifications', where: 'userId = ? AND title LIKE ?', whereArgs: [ziadId, '%كابتن سامي في الطريق%']);
     if (existingNotifs.isEmpty) {
       await d.insert('notifications', {
         'userId': ziadId,

@@ -16,6 +16,7 @@ import '../core/network/api_client.dart';
 import '../core/network/api_config.dart';
 import '../core/network/api_exception.dart';
 import '../core/network/endpoints.dart';
+import '../core/platform_web.dart';
 import '../core/server_meta.dart';
 import '../data/db.dart';
 import '../data/engine.dart';
@@ -692,6 +693,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // المستخدم الموثق من العودة بالبصمة أو رمز الدفع بدون كلمة المرور.
     // حذفه الكامل يحدث فقط عند تسجيل الدخول بحساب آخر (forgetRemembered).
     _handleUnauthorized();
+    // v16.9.19 (إصلاح P1 تدقيق الويب): انتقال الخروج داخل الجلسة كان يفسد طبقة
+    // رسم CanvasKit — شاشة الدخول تعود بشجرة دلالية سليمة لكنها لا تُرسم
+    // (إطار يتيم بدوّار). إعادة تحميل الصفحة بعد تنظيف الحالة والتوكن أعلاه
+    // تعيد الإقلاع نظيفة مع شاشة دخول كاملة. على أندرويد/iOS بلا أي أثر.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    webReloadPage();
   }
 
   /// حذف الجلسة المُتذكّرة نهائياً (تسجيل الدخول بحساب آخر)

@@ -37,6 +37,8 @@ dependencies:
   esc_pos_utils_plus: ^2.0.4
   # تحويل صورة الفاتورة (PNG) إلى raster ESC/POS — نفس الحزمة التي تعتمدها esc_pos_utils_plus
   image: ^4.2.0
+  # v16.9.19: واجهة DOM الآمنة للويب (استيراد شرطي — إعادة تحميل الصفحة عند الخروج)
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

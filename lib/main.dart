@@ -1,6 +1,7 @@
 // ============================================================
 // A2Z HORIZON — نقطة الإطلاق
 // ============================================================
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -42,10 +43,45 @@ class A2ZApp extends StatelessWidget {
             // أو الصفحات التي تحمي نفسها بنفسها — الحماية عديمة التكرار.
             // الحماية العلوية تبقى مسؤولية AppBar/SliverAppBar الموجودة في
             // كل الصفحات (تمكين أعلى هنا كان سيضاعف فراغ الأعلى).
-            builder: (context, child) => Directionality(
-              textDirection: TextDirection.rtl,
-              child: SafeArea(top: false, child: child!),
-            ),
+            //
+            // v16.9.19 (إصلاح P1 تدقيق الويب): على Flutter Web بعرض دسكتوب
+            // (> 640px) كانت خلايا شبكات الخدمات تتمدد إلى ~409×445px ويسقط
+            // محرك CanvasKit في رسم محتواها (أيقونات/نصوص) بينما تُرسم الخلفية —
+            // كما أن تمديد واجهة الهاتف بكامل عرض الشاشة تصميم سيئ للدسكتوب.
+            // الحل: عمود مركزي بسقف 560px على الويب فقط، يغطي كل المسارات
+            // والحوارات والورقات لأن البناء هنا يلتف حول Navigator بالكامل.
+            // الهاتف (< 641px) وأندرويد/iOS بلا أي تغيير (kIsWeb بوابة صريحة).
+            builder: (context, child) {
+              final size = MediaQuery.of(context).size;
+              const double maxContentWidth = 560.0;
+              final bool wideWeb = kIsWeb && size.width > maxContentWidth + 80;
+              if (!wideWeb) {
+                return Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: SafeArea(top: false, child: child!),
+                );
+              }
+              return Directionality(
+                textDirection: TextDirection.rtl,
+                child: SafeArea(
+                  top: false,
+                  child: ColoredBox(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: Center(
+                      child: MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          size: Size(maxContentWidth, size.height),
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: maxContentWidth),
+                          child: child!,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
             home: AnimatedSwitcher(
               duration: const Duration(milliseconds: 350),
               // v16.4.7: قفل البصمة — جلسة محفوظة + «الدخول بالبصمة» مفعّل من
