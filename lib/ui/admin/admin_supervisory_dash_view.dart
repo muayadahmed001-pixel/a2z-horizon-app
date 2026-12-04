@@ -4,6 +4,7 @@
 // المعادلة الرقابية: الداخل = الرصيد + الخارج • سقوف التحويلات العائلية
 // ============================================================
 import 'package:flutter/material.dart';
+import '../../core/theme.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../common/widgets.dart' show SectionHead;
