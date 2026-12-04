@@ -300,7 +300,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
     // v16.9.7 (REQ العميل): العملات الرئيسية — تخصيص وتفعيل منفصلان —
     // تحميل قائمة العملات المخصصة ومفعّلها قبل أي عرض للجيوب والدفع
-    unawaited(WalletCurrencyPrefs.load());
+    // v16.9.13: بعد اكتمال التحميل نُبلغ الواجهة — وإلا ظهرت شرائح بطاقة
+    // الرئيسية بالقائمة الافتراضية لوهلة قبل تطبيق تخصيص المستخدم المحفوظ
+    unawaited(WalletCurrencyPrefs.load().then((_) {
+      if (WalletCurrencyPrefs.isLoaded) notifyUiChanged();
+    }));
 
     // v16.9: مكتمل تقرير المحافظ — محدد المعدل + التكوين المُدار + حارس الجهاز
     // + مسح الاسترجاع الآلي REVERSE والأكواد المنتهية

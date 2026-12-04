@@ -189,22 +189,40 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('إضافة الحساب'),
                     onPressed: () async {
-                      final app = ctx.read<AppState>();
-                      final r = await app.fin.addPaymentMethod(
-                        userId: app.me!.id,
-                        kind: kind,
-                        providerName: provider.text,
-                        holderName: holder.text,
-                        accountNumber: number.text,
-                        phone: phone.text.trim().isEmpty ? null : phone.text.trim(),
-                        currency: currency,
-                      );
-                      if (!ctx.mounted) return;
-                      Navigator.pop(ctx);
-                      toast(context, r.message, error: !r.ok);
-                      if (r.ok) {
-                        _load();
-                        toast(context, 'الخطوة التالية: اربط الحساب ليصبح الدفع فورياً منه');
+                      // v16.9.13 (إصلاح P0 «اضاف وافعل انشاء لا يتم انشاء اي شي»):
+                      // تحقق فوري قبل الإرسال — الورقة لا تُغلق عند نقص البيانات
+                      // ليستطيع العميل إكمالها، وأي فشل حفظ يظهر برسالة عربية
+                      if (provider.text.trim().isEmpty) {
+                        toast(ctx, 'اكتب اسم المحفظة/البنك أولاً', error: true);
+                        return;
+                      }
+                      if (holder.text.trim().isEmpty) {
+                        toast(ctx, 'اكتب اسم صاحب الحساب (الاسم الرباعي)', error: true);
+                        return;
+                      }
+                      if (number.text.trim().length < 4) {
+                        toast(ctx, 'رقم المحفظة/الحساب قصير جداً (4 خانات على الأقل)', error: true);
+                        return;
+                      }
+                      try {
+                        final app = ctx.read<AppState>();
+                        final r = await app.fin.addPaymentMethod(
+                          userId: app.me!.id,
+                          kind: kind,
+                          providerName: provider.text,
+                          holderName: holder.text,
+                          accountNumber: number.text,
+                          phone: phone.text.trim().isEmpty ? null : phone.text.trim(),
+                          currency: currency,
+                        );
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        toast(context, r.message, error: !r.ok);
+                        if (r.ok) _load();
+                      } catch (_) {
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        toast(context, 'تعذر إضافة الحساب — أعد المحاولة', error: true);
                       }
                     },
                   ),

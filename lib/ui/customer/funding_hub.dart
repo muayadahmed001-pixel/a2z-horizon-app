@@ -199,11 +199,17 @@ Future<Map<String, dynamic>?> _fetchOpsFlags() async {
 // ============================================================
 Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
   final app = context.read<AppState>();
-  List<PaymentMethod>? linked;
+  // v16.9.13 (إصلاح P0 — «يظل يدور»): فشل القراءة لم يعد يترك linked=null
+  // فيبقى السبينر للأبد — نُميّز الحالة: فشل تحميل ← بطاقة خطأ مع إعادة
+  // محاولة، لا حسابات مرتبطة ← الحالة الفارغة الموجهة، وفيها ← القائمة
+  List<PaymentMethod> linked = const [];
+  bool loadFailed = false;
   try {
     final all = await app.fin.listPaymentMethods(app.me!.id);
     linked = all.where((m) => m.isLinked).toList();
-  } catch (_) {}
+  } catch (_) {
+    loadFailed = true;
+  }
 
   if (!context.mounted) return;
   await showModalBottomSheet(
@@ -254,8 +260,32 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (linked == null)
-                  const Center(child: CircularProgressIndicator())
+                if (loadFailed)
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.cloud_off_rounded, size: 44, color: A2Z.destructiveOf(ctx)),
+                        const SizedBox(height: 12),
+                        Text('تعذر قراءة حساباتك المحفوظة',
+                            style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                        const SizedBox(height: 6),
+                        Text('حدث خطأ أثناء قراءة قاعدة الحسابات على الجهاز — أعد المحاولة أو افتح «حساباتي» للتأكد',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, height: 1.6, color: A2Z.ink3Of(ctx))),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            if (!context.mounted) return;
+                            showInstantLinkedAccountsSheet(context); // إعادة المحاولة فوراً
+                          },
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('إعادة المحاولة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                        ),
+                      ],
+                    ),
+                  )
                 else if (linked.isEmpty)
                   Expanded(
                     child: Column(

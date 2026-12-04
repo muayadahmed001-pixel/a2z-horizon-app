@@ -349,6 +349,196 @@ class Db {
     } catch (_) {}
     try { await db.execute("ALTER TABLE escrow_links ADD COLUMN expireAt TEXT"); } catch (_) {}
     try { await db.execute("ALTER TABLE escrow_links ADD COLUMN reversedAt TEXT"); } catch (_) {}
+
+    // ============================================================
+    // v16.9.13 (إصلاح P0 — REQ العميل «اضاف وافعل انشاء لا يتم انشاء اي شي
+    // وايضا لا يعرض شي وايضا يظل يدور»): جداول النظام المالي الموسع كانت
+    // تُنشأ داخل createSchema فقط (تعمل مرة واحدة عند أول إنشاء للقاعدة)
+    // ولم تكن في هذا الترحيل الآمن — فجهاز العميل بقاعدته القديمة (أُنشئت
+    // قبل وجود هذه الجداول) كان يرفض «حساباتي» بالكامل:
+    //   • التحميل → «تعذر تحميل حساباتك المحفوظة» (no such table: payment_methods)
+    //   • الإضافة → لا يُنشأ أي شيء (فشل صامت)
+    //   • شيت الدفع الفوري → يدور للأبد (linked == null بسبب الاستثناء)
+    // الإصلاح: إنشاء آمن IF NOT EXISTS عند كل فتح — يعمل على القواعد
+    // القديمة والجديدة على حد سواء بلا أي خسارة بيانات.
+    // ============================================================
+
+    // وسائل الدفع المضافة (حساباتي: كريمي • وان كاش • جيب • جوالي • بنوك • بطاقات)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS payment_methods (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'EWALLET',
+        providerName TEXT NOT NULL,
+        holderName TEXT NOT NULL,
+        accountNumber TEXT NOT NULL,
+        phone TEXT,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        isDefault INTEGER NOT NULL DEFAULT 0,
+        linkStatus TEXT NOT NULL DEFAULT 'SAVED',
+        linkMethod TEXT,
+        linkRef TEXT,
+        linkCode TEXT,
+        linkedAt TEXT,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_pm_user ON payment_methods(userId)');
+    // ترقية تركيبات أقدم (جدول قديم بلا أعمدة الربط)
+    try { await db.execute("ALTER TABLE payment_methods ADD COLUMN linkStatus TEXT NOT NULL DEFAULT 'SAVED'"); } catch (_) {}
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkMethod TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkRef TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkCode TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE payment_methods ADD COLUMN linkedAt TEXT'); } catch (_) {}
+
+    // القسائم
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS vouchers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'CUSTOM',
+        senderUserId INTEGER,
+        recipientUserId INTEGER,
+        recipientPhone TEXT,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        storeId INTEGER,
+        sourceLabel TEXT,
+        note TEXT,
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        expiresAt TEXT NOT NULL,
+        redeemedAt TEXT,
+        redeemedUserId INTEGER,
+        redeemedOrderId INTEGER,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_voucher_recipient ON vouchers(recipientUserId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_voucher_sender ON vouchers(senderUserId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_voucher_status ON vouchers(status)');
+
+    // إهداء سلة مشتريات
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS gift_baskets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        giftNumber TEXT UNIQUE NOT NULL,
+        senderUserId INTEGER NOT NULL,
+        recipientUserId INTEGER,
+        recipientName TEXT NOT NULL,
+        recipientPhone TEXT NOT NULL,
+        recipientAddress TEXT NOT NULL DEFAULT '',
+        recipientLat REAL,
+        recipientLng REAL,
+        pocketId INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        deliveryMode TEXT NOT NULL DEFAULT 'SINGLE_STORE',
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        spentAmount INTEGER NOT NULL DEFAULT 0,
+        note TEXT,
+        expiresAt TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_gift_sender ON gift_baskets(senderUserId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_gift_recipient ON gift_baskets(recipientUserId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_gift_status ON gift_baskets(status)');
+
+    // الرصيد المستحق للتاجر
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS merchant_pending (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        merchantUserId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        orderId INTEGER,
+        orderCode TEXT,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        kind TEXT NOT NULL DEFAULT 'CREDIT',
+        sourceLabel TEXT,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        settledAt TEXT,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_mp_merchant ON merchant_pending(merchantUserId, status)');
+
+    // الدفع المباشر (بدون تغذية)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS direct_pay_intents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        dpNumber TEXT UNIQUE NOT NULL,
+        userId INTEGER NOT NULL,
+        paymentMethodId INTEGER,
+        kind TEXT NOT NULL DEFAULT 'EWALLET',
+        providerName TEXT,
+        platformAccountLabel TEXT,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        status TEXT NOT NULL DEFAULT 'WAITING_DEPOSIT',
+        claimRef TEXT,
+        confirmCode TEXT,
+        codeExpiresAt TEXT,
+        orderId INTEGER,
+        orderCode TEXT,
+        storeId INTEGER,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_dpi_user ON direct_pay_intents(userId, status)');
+
+    // الدفع عن الآخرين
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pfo_allowees (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ownerUserId INTEGER NOT NULL,
+        allowedUserId INTEGER NOT NULL,
+        capPerRequest INTEGER NOT NULL DEFAULT 0,
+        capDaily INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL,
+        UNIQUE(ownerUserId, allowedUserId)
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pfo_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        requestNumber TEXT UNIQUE NOT NULL,
+        requesterUserId INTEGER NOT NULL,
+        ownerUserId INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'YER',
+        purpose TEXT,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        decidedAt TEXT,
+        paidAt TEXT,
+        paidOrderId INTEGER,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_pfo_owner ON pfo_requests(ownerUserId, status)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_pfo_requester ON pfo_requests(requesterUserId, status)');
+
+    // الدردشة المحفوظة
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        threadKey TEXT NOT NULL,
+        fromUserId INTEGER NOT NULL,
+        toUserId INTEGER,
+        storeId INTEGER,
+        body TEXT NOT NULL,
+        createdAt TEXT NOT NULL,
+        expiresAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_chat_thread ON chat_messages(threadKey, createdAt)');
+
+    // إعدادات النظام المالي (الاحتفاظ بالدردشة وسقف الدفع عن الآخرين)
+    try {
+      final finSettings = <String, String>{
+        'chat.retentionDays': '7',
+        'chat.maxMessages': '200',
+        'payforothers.capDefault': '500000',
+      };
+      for (final e in finSettings.entries) {
+        final sRows = await db.query('settings', where: 'key = ?', whereArgs: [e.key]);
+        if (sRows.isEmpty) {
+          await db.insert('settings', {'key': e.key, 'value': e.value});
+        }
+      }
+    } catch (_) {}
   }
 
   static Future<void> createSchema(Database db) async {

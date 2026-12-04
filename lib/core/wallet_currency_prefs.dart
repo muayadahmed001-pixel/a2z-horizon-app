@@ -133,9 +133,24 @@ class WalletCurrencyPrefs {
   }
 
   /// (تخصيص) إضافة عملة رئيسية جديدة — تُفعّل للدفع افتراضياً
-  static Future<void> assign(String code, {bool activeForPayment = true}) async {
+  /// v16.9.13 (REQ العميل «يجب ان استطيع اضافة اي عمله اكتبها مثلا»):
+  /// تدعم عملة مخصصة بالكامل — كود حر + اسم ورمز مكتوبان من المستخدم
+  static Future<void> assign(
+    String code, {
+    bool activeForPayment = true,
+    String? customName,
+    String? customSymbol,
+  }) async {
     if (isAssigned(code)) return;
-    _items = [..._items, MainCurrency(code: code, activeForPayment: activeForPayment)];
+    _items = [
+      ..._items,
+      MainCurrency(
+        code: code,
+        customName: customName,
+        customSymbol: customSymbol,
+        activeForPayment: activeForPayment,
+      ),
+    ];
     await _persist();
   }
 

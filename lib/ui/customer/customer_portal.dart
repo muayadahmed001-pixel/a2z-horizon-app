@@ -25,6 +25,8 @@ import 'customer_topup_hub_view.dart';
 import 'funding_hub.dart';
 import 'agent_request_sheets.dart';
 import 'customer_exchange_gift_view.dart';
+// v16.9.13 (REQ العميل): العملة المطفاة من «تفعيل العملات الرئيسية» لا تظهر في بطاقة الرئيسية
+import '../../core/wallet_currency_prefs.dart';
 
 class CustomerPortal extends StatefulWidget {
   const CustomerPortal({super.key});
@@ -294,6 +296,12 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
           const order = {'YER': 1, 'SAR': 2, 'USD': 3};
           return (order[a.currency] ?? 99).compareTo(order[b.currency] ?? 99);
         });
+
+        // v16.9.13 (REQ العميل «عندما اطفئها لا تظهر في البطاقة في الشاشة الرئيسية»):
+        // العملة المطفأة (غير مفعّلة للدفع من «تفعيل العملات الرئيسية») تُخفى
+        // من شرائح البطاقة — ومع وجود تخصيص تظهر المفعّلة فقط.
+        // payable تعيد true للكل إذا لم يوجد أي تخصيص — فالسلوك الافتراضي محفوظ.
+        cashPockets.removeWhere((p) => !WalletCurrencyPrefs.payable(p.currency!));
 
         final activePocket = cashPockets.isNotEmpty
             ? cashPockets[_activePocketIdx.clamp(0, cashPockets.length - 1)]

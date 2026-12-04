@@ -58,14 +58,61 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
   }
 
   // ================= (تخصيص 1) إضافة عملة رئيسية =================
+  // v16.9.13 (REQ العميل «يجب ان استطيع اضافة اي عمله اكتبها مثلا»):
+  // besides الكتالوج الجاهز — نموذج عملة مخصصة يكتبها المستخدم بنفسه
+  // (كود + اسم + رمز) فتصبح عملة رئيسية كاملة الصلاحيات في محفظته
   Future<void> _openAddSheet() async {
     final unassigned = [for (final e in MainCurrencyCatalog.entries) if (!WalletCurrencyPrefs.isAssigned(e.code)) e];
+    final codeCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    final symbolCtrl = TextEditingController();
+    String? customError;
+    bool adding = false;
+
+    Future<bool> addCustom(StateSetter setS) async {
+      final code = codeCtrl.text.trim().toUpperCase();
+      final name = nameCtrl.text.trim();
+      final symbol = symbolCtrl.text.trim();
+      // تحقق فوري — رسائل عربية واضحة بلا إغلاق الورقة
+      if (name.isEmpty) {
+        setS(() => customError = 'اكتب اسم العملة (مثال: ريال يمني جديد أو دينار عراقي)');
+        return false;
+      }
+      if (code.isNotEmpty && !RegExp(r'^[A-Z0-9\-]{2,8}$').hasMatch(code)) {
+        setS(() => customError = 'الرمز اللاتيني: حروف إنجليزية/أرقام من 2 إلى 8 خانات (مثال: IQD أو YER-N)');
+        return false;
+      }
+      setS(() {
+        adding = true;
+        customError = null;
+      });
+      // رمز تلقائي فريد إذا تُرك فارغاً — CUR1 / CUR2 …
+      String finalCode = code;
+      var n = 1;
+      while (finalCode.isEmpty || WalletCurrencyPrefs.isAssigned(finalCode)) {
+        finalCode = 'CUR$n';
+        n++;
+      }
+      await WalletCurrencyPrefs.assign(
+        finalCode,
+        customName: name,
+        customSymbol: symbol.isEmpty ? null : symbol,
+        activeForPayment: true,
+      );
+      // مزامنة الاسم/الرمز المعروض على كل مبالغ التطبيق
+      await CurrencyPrefs.save(finalCode, name: name, symbol: symbol.isEmpty ? null : symbol);
+      if (mounted) context.read<AppState>().notifyUiChanged();
+      if (mounted) setState(() {});
+      return true;
+    }
+
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => SafeArea(
         child: Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
           child: SingleChildScrollView(
@@ -153,9 +200,113 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                           ],
                         ),
                       )),
+                // ---------- عملة مخصصة يكتبها المستخدم بنفسه (v16.9.13) ----------
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Theme.of(ctx).colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.edit_note_rounded, size: 18, color: Theme.of(ctx).colorScheme.primary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'أو أضف أي عملة تكتبها بنفسك — اسم ورمز حسب رغبتك',
+                              style: const TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: nameCtrl,
+                        maxLength: 24,
+                        decoration: InputDecoration(
+                          labelText: 'اسم العملة (اكتبه كما تريد — مثال: دينار عراقي)',
+                          counterText: '',
+                          prefixIcon: const Icon(Icons.label_outline_rounded, size: 20),
+                          isDense: true,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: codeCtrl,
+                              maxLength: 8,
+                              textDirection: TextDirection.ltr,
+                              decoration: InputDecoration(
+                                labelText: 'الرمز اللاتيني (اختياري)',
+                                hintText: 'IQD',
+                                counterText: '',
+                                prefixIcon: const Icon(Icons.sell_outlined, size: 20),
+                                isDense: true,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: symbolCtrl,
+                              maxLength: 6,
+                              decoration: InputDecoration(
+                                labelText: 'رمز العرض (اختياري)',
+                                hintText: 'د.ع',
+                                counterText: '',
+                                isDense: true,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (customError != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: A2Z.badSoftOf(ctx), borderRadius: BorderRadius.circular(10)),
+                          child: Row(
+                            children: [
+                              Icon(Icons.error_outline_rounded, size: 16, color: A2Z.destructiveOf(ctx)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(customError!,
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(ctx))),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: adding
+                            ? null
+                            : () async {
+                                final ok = await addCustom(setS);
+                                if (ok && ctx.mounted) Navigator.pop(ctx);
+                              },
+                        icon: adding
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('أضف هذه العملة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
+        ),
         ),
       ),
     );

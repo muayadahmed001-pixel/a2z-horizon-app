@@ -32,8 +32,38 @@ class FinanceEngine {
 
   Future<List<PaymentMethod>> listPaymentMethods(int userId) async {
     final d = await db;
-    final rows = await d.query('payment_methods', where: 'userId = ?', orderBy: 'isDefault DESC, id ASC');
-    return rows.map(PaymentMethod.fromMap).toList();
+    // v16.9.13 (إصلاح P0): جدول payment_methods قد يكون ناقصاً على قواعد
+    // الجهاز القديمة (أُنشئت قبل إضافة النظام المالي) — نُنشئه آلياً عند
+    // أول قراءة بدل رمي استثناء يظهر «تعذر تحميل حساباتك المحفوظة»
+    try {
+      final rows = await d.query('payment_methods', where: 'userId = ?', orderBy: 'isDefault DESC, id ASC');
+      return rows.map(PaymentMethod.fromMap).toList();
+    } catch (tableErr) {
+      final dbObj = d;
+      final isMissing = tableErr.toString().contains('no such table');
+      if (!isMissing) rethrow;
+      await dbObj.execute('''
+        CREATE TABLE IF NOT EXISTS payment_methods (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          kind TEXT NOT NULL DEFAULT 'EWALLET',
+          providerName TEXT NOT NULL,
+          holderName TEXT NOT NULL,
+          accountNumber TEXT NOT NULL,
+          phone TEXT,
+          currency TEXT NOT NULL DEFAULT 'YER',
+          isDefault INTEGER NOT NULL DEFAULT 0,
+          linkStatus TEXT NOT NULL DEFAULT 'SAVED',
+          linkMethod TEXT,
+          linkRef TEXT,
+          linkCode TEXT,
+          linkedAt TEXT,
+          createdAt TEXT NOT NULL
+        )''');
+      await dbObj.execute('CREATE INDEX IF NOT EXISTS idx_pm_user ON payment_methods(userId)');
+      final rows = await d.query('payment_methods', where: 'userId = ?', orderBy: 'isDefault DESC, id ASC');
+      return rows.map(PaymentMethod.fromMap).toList();
+    }
   }
 
   Future<OpResult> addPaymentMethod({
@@ -53,25 +83,31 @@ class FinanceEngine {
     if (holderName.trim().isEmpty) return OpResult(false, 'اكتب اسم صاحب الحساب');
     if (accountNumber.trim().length < 4) return OpResult(false, 'رقم الحساب/المحفظة/البطاقة قصير جداً');
     final d = await db;
-    return d.transaction((txn) async {
-      final count = await txn.query('payment_methods', where: 'userId = ?', whereArgs: [userId]);
-      final makeDefault = isDefault || count.isEmpty;
-      if (makeDefault) {
-        await txn.rawUpdate('UPDATE payment_methods SET isDefault = 0 WHERE userId = ?', [userId]);
-      }
-      await txn.insert('payment_methods', {
-        'userId': userId,
-        'kind': kind.toUpperCase(),
-        'providerName': providerName.trim(),
-        'holderName': holderName.trim(),
-        'accountNumber': accountNumber.trim(),
-        'phone': phone?.trim(),
-        'currency': currency,
-        'isDefault': makeDefault ? 1 : 0,
-        'createdAt': DateTime.now().toIso8601String(),
+    // v16.9.13 (إصلاح P0 «لا يتم انشاء اي شي»): فشل الكتابة كان يستثنى بصمت
+    // فيبدو الزر معطلاً — الآن كل فشل يعيد رسالة عربية واضحة تُعرض للعميل
+    try {
+      return await d.transaction((txn) async {
+        final count = await txn.query('payment_methods', where: 'userId = ?', whereArgs: [userId]);
+        final makeDefault = isDefault || count.isEmpty;
+        if (makeDefault) {
+          await txn.rawUpdate('UPDATE payment_methods SET isDefault = 0 WHERE userId = ?', [userId]);
+        }
+        await txn.insert('payment_methods', {
+          'userId': userId,
+          'kind': kind.toUpperCase(),
+          'providerName': providerName.trim(),
+          'holderName': holderName.trim(),
+          'accountNumber': accountNumber.trim(),
+          'phone': phone?.trim(),
+          'currency': currency,
+          'isDefault': makeDefault ? 1 : 0,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        return OpResult(true, 'أُضيفت وسيلة الدفع بنجاح');
       });
-      return OpResult(true, 'أُضيفت وسيلة الدفع بنجاح');
-    });
+    } catch (_) {
+      return OpResult(false, 'تعذر حفظ الحساب — تحقق من البيانات وأعد المحاولة');
+    }
   }
 
   Future<OpResult> deletePaymentMethod({required int userId, required int id}) async {
