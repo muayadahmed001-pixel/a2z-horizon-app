@@ -428,7 +428,7 @@ class FinanceEngine {
           await d.delete('payment_methods', where: 'id = ?', whereArgs: [id]);
           return OpResult(true, 'حُذف الحساب من قاعدة بيانات المنصة');
         }
-      } on _ServerBizError catch (e) {
+      } on _ServerBizError {
         // حُذف من جهاز آخر أو غير موجود — نظّف الكاش المحلي
         await d.delete('payment_methods', where: 'id = ?', whereArgs: [id]);
         return OpResult(true, 'حُذف الحساب');
@@ -2283,7 +2283,7 @@ class FinanceEngine {
         final a = int.tryParse(parts[0].substring(1));
         final b = int.tryParse(parts[1].substring(1));
         final me = meId;
-        if (a != null && b != null && me != null) {
+        if (a != null && b != null) {
           final peer = a == me ? b : a;
           if (peer > 0) {
             final d = await db;
@@ -2347,11 +2347,11 @@ class FinanceEngine {
         };
       }
     } catch (_) {}
-    return d_summaryLocal(merchantUserId);
+    return _pendingSummaryLocal(merchantUserId);
   }
 
   /// القراءة المحلية (أوفلاين/ضيف) — مفصولة لتجنب تداخل المعاملات
-  Future<Map<String, Object?>> d_summaryLocal(int merchantUserId) async {
+  Future<Map<String, Object?>> _pendingSummaryLocal(int merchantUserId) async {
     final d = await db;
     return d.transaction((txn) => pendingSummaryInTx(txn, merchantUserId));
   }
