@@ -150,6 +150,13 @@ class _LoginScreenState extends State<LoginScreen> {
         _otpCtrl.clear();
         // رسالة إرشادية محايدة — ليست خطأ
         _info = 'يرجى إدخال رمز التحقق المرسل إلى رقم هاتفك';
+        // تدقيق 04/12: الخادم في وضع بلا مزوّد SMS يعيد devCode — نعرضه
+        // للمستخدم بدل انتظار SMS لن يصل أبداً (نفس سلوك مسار التسجيل)
+        final devCode = (r.data as Map?)?['devCode']?.toString();
+        if (devCode != null && devCode.isNotEmpty) {
+          _offlineOtp = devCode;
+          _info = 'وضع التطوير — رمز التحقق: $devCode';
+        }
       });
     } else if (!app.serverOnline) {
       toast(context, 'تم الدخول بالوضع المحلي (دون اتصال بالخادم)');
@@ -376,7 +383,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   border: Border.all(color: const Color(0xFFF59E0B)),
                                 ),
                                 child: Text(
-                                  'وضع محلي (بلا خادم): رمز التحقق هو $_offlineOtp',
+                                  'وضع التطوير (بلا مزوّد SMS): رمز التحقق هو $_offlineOtp',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
                                 ),

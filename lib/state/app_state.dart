@@ -633,7 +633,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         },
       );
       if (res['ok'] == true) {
-        return OpResult(true, 'تم إرسال رمز التحقق بنجاح', data: res);
+        // تدقيق 04/12: الخادم بلا مزوّد SMS يعيد devCode — الرسالة تصف الحقيقة
+        // (الرمز معروض في التطبيق) بدل «أُرسل» رسالة زائفة
+        final hasDevCode = res['devCode'] != null &&
+            (res['devCode']?.toString().isNotEmpty == true);
+        return OpResult(true,
+            hasDevCode ? 'تم إنشاء الحساب — أدخل رمز التحقق المعروض أدناه' : 'تم إرسال رمز التحقق بنجاح',
+            data: res);
       }
       return OpResult(false, res['error']?.toString() ?? 'فشل إنشاء الحساب');
     } on ApiException catch (e) {
