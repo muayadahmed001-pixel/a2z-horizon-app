@@ -348,11 +348,17 @@ Future<bool> confirmMoney(
   return PayPin.ensureUnlocked(context, reason: '$title\n$amountLine');
 }
 
-void toast(BuildContext context, String msg, {bool error = false}) {
+void toast(BuildContext context, String msg, {bool error = false, bool warning = false}) {
+  // v16.9.16 (REQ العميل «ليس انه يقول تم الحفظ ولم يحفظ»): التحذير ينوع الرسالة —
+  // نجاح كامل (أخضر) / حُفظ محلياً فقط بانتظار الخادم (برتقالي) / فشل (أحمر)
   A2ZToast.show(
     context,
     msg,
-    type: error ? ToastType.error : ToastType.success,
+    type: error
+        ? ToastType.error
+        : warning
+            ? ToastType.warning
+            : ToastType.success,
   );
 }
 

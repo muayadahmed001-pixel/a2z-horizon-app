@@ -349,9 +349,15 @@ class FinanceEngine {
     if (holderName.trim().isEmpty) return OpResult(false, 'اكتب اسم صاحب الحساب');
     if (accountNumber.trim().length < 4) return OpResult(false, 'رقم الحساب/المحفظة/البطاقة قصير جداً');
     final d = await db;
-    // v16.9.14 (الإصلاح الجذري لعطل «اضاف حساب ولا يتم حفظه وعرضه»):
-    // الحساب يُخزَّن أولاً في قاعدة بيانات MySQL على الخادم — ثم نسخة
-    // مرآة على الجهاز للعرض الأوفلاين. عند الانقطاع يُحفظ محلياً ويتزامن تلقائياً.
+    // v16.9.16 (REQ العميل «اريد ان يحفظ بالسيرفر اي قاعدة البيانات mysql بشكل صحيح
+    // وليس انه يقول تم الحفظ ولم يحفظ»): ممنوع النجاح الزائف — ثلاث حالات صادقة فقط:
+    // 1) نجح حفظ الخادم → «حُفظ في قاعدة بيانات المنصة (MySQL)» (success)
+    // 2) الخادم رفض منطقياً → رسالة الخادم العربية كما هي (فشل)
+    // 3) تعذر الوصول للخادم (انقطاع/جلسة ضيف/خادم متوقف) → حفظ محلي + تحذير
+    //    برتقالي صريح في الرسالة والبطاقة بأن الصف «ليس على الخادم بعد»
+    final bool authed = await _loggedIn();
+    final bool srvDown =
+        ApiClient.isServerSuspectedOffline || DateTime.now().isBefore(_srvFailUntil);
     try {
       final res = await _srvPost(Endpoints.financePmAdd, {
         'kind': kind.toUpperCase(),
@@ -382,14 +388,23 @@ class FinanceEngine {
             'createdAt': DateTime.now().toIso8601String(),
           });
         });
-        return OpResult(true, 'أُضيف الحساب وحُفظ في قاعدة بيانات المنصة — يظهر على كل أجهزتك');
+        return OpResult(true, 'أُضيف الحساب وحُفظ في قاعدة بيانات المنصة (MySQL) — يظهر على كل أجهزتك',
+            data: {'serverSaved': true});
       }
     } on _ServerBizError catch (e) {
       return OpResult(false, e.message);
     } catch (_) {
-      // انقطاع أو جلسة ضيف — التنفيذ المحلي بالأسفل
+      // انقطاع أو جلسة ضيف — التنفيذ المحلي بالأسفل مع تحذير صادق
     }
-    // أوفلاين/ضيف: حفظ محلي كامل مع مزامنة تلقائية لاحقاً
+    // الحفظ المحلي مع تحذير صريح: الصف لم يصل قاعدة بيانات المنصة بعد
+    final String warnMsg;
+    if (!authed) {
+      warnMsg = 'حُفظ الحساب على هذا الجهاز فقط — ليُخزَّن في قاعدة بيانات المنصة (MySQL) سجّل الدخول بنفس الحساب وسيُرفع تلقائياً';
+    } else if (srvDown) {
+      warnMsg = 'الخادم غير متصل حالياً — حُفظ الحساب على الجهاز وسيُرفع تلقائياً إلى قاعدة بيانات المنصة عند عودة الاتصال';
+    } else {
+      warnMsg = 'تعذر الوصول إلى خادم المنصة الآن — حُفظ الحساب على الجهاز وسيُرفع تلقائياً إلى قاعدة بيانات المنصة عند توفر الاتصال';
+    }
     try {
       return await d.transaction((txn) async {
         final count = await txn.query('payment_methods', where: 'userId = ?', whereArgs: [userId]);
@@ -408,7 +423,7 @@ class FinanceEngine {
           'isDefault': makeDefault ? 1 : 0,
           'createdAt': DateTime.now().toIso8601String(),
         });
-        return OpResult(true, 'أُضيف الحساب على الجهاز — سيتزامن مع الخادم تلقائياً عند توفر الاتصال');
+        return OpResult(true, warnMsg, data: {'serverSaved': false});
       });
     } catch (_) {
       return OpResult(false, 'تعذر حفظ الحساب — تحقق من البيانات وأعد المحاولة');

@@ -217,7 +217,10 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                         );
                         if (!ctx.mounted) return;
                         Navigator.pop(ctx);
-                        toast(context, r.message, error: !r.ok);
+                        // v16.9.16: التحذير البرتقالي عند الحفظ المحلي — لا نجاح زائف أبداً:
+                        // الصف لم يُسجّل في قاعدة بيانات المنصة بعد فيُخبر العميل بذلك صراحةً
+                        final serverSaved = r.data['serverSaved'] != false;
+                        toast(context, r.message, error: !r.ok, warning: r.ok && !serverSaved);
                         if (r.ok) _load();
                       } catch (_) {
                         if (!ctx.mounted) return;
@@ -585,6 +588,8 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
   Widget _accountCard(PaymentMethod pm) {
     final cs = Theme.of(context).colorScheme;
     final tint = _kindTint(pm.kind);
+    // v16.9.16: حالة التخزين الحقيقية — remoteId موجود = الصف في MySQL على الخادم
+    final bool onServer = pm.remoteId != null && pm.remoteId!.isNotEmpty;
     final badgeColor = pm.isLinked
         ? A2Z.okOf(context)
         : pm.isPendingCode
@@ -663,6 +668,38 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                 ),
               ),
             ],
+          ),
+          // v16.9.16 (REQ العميل «ليس انه يقول تم الحفظ ولم يحفظ»): شارة حالة
+          // التخزين بصدق — على خادم المنصة (MySQL) أم على الجهاز فقط بانتظار الرفع
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: onServer ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  onServer ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                  size: 14,
+                  color: onServer ? A2Z.okOf(context) : A2Z.warnOf(context),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    onServer
+                        ? 'محفوظ في قاعدة بيانات المنصة (MySQL) — متزامن على كل الأجهزة'
+                        : 'محفوظ على هذا الجهاز فقط — لم يصل خادم المنصة بعد (يلزم اتصال وجلسة دخول صالحة ليُرفع تلقائياً)',
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        color: onServer ? A2Z.okOf(context) : A2Z.warnOf(context)),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           // شارة حالة الربط
