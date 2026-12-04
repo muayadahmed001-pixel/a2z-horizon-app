@@ -4,6 +4,7 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../core/network/api_client.dart';
 import '../core/pay_pin.dart';
 import '../core/remote_config.dart';
 import '../state/app_state.dart';
@@ -82,7 +83,14 @@ class _ShellState extends State<Shell> {
     if (!app.serverOnline) {
       return Column(
         children: [
-          _OfflineBanner(onRetry: () => context.read<AppState>().bump()),
+          _OfflineBanner(
+            onRetry: () {
+              // إعادة المحاولة الحقيقية: تصفير نافذة الأوفلاين قبل التحديث
+              // حتى لا يفشل الطلب فوراً برسالة «تعذر الاتصال» دون محاولة فعلية
+              ApiClient.markServerOnline();
+              context.read<AppState>().bump();
+            },
+          ),
           // الشريط استهلك حشوة شريط الحالة بالفعل — لا تُطبَّق مرة أخرى داخل البوابة
           Expanded(
             child: MediaQuery.removePadding(
@@ -194,11 +202,28 @@ class _OfflineBanner extends StatelessWidget {
               Icon(Icons.cloud_off_rounded, size: 18, color: cs.onSecondaryContainer),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  'وضع عدم الاتصال — تعمل الآن على بيانات الجهاز',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSecondaryContainer),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'وضع عدم الاتصال — تعمل الآن على بيانات الجهاز',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSecondaryContainer),
+                    ),
+                    // سبب الفشل الفعلي (انقطاع/مهلة/حماية استضافة) — تشخيص فوري بدون أدوات
+                    if (ApiClient.lastServerFailureReason?.isNotEmpty ?? false)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          ApiClient.lastServerFailureReason!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, height: 1.25, fontWeight: FontWeight.w600, color: cs.onSecondaryContainer),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               IconButton(

@@ -22,10 +22,16 @@ class ApiClient {
   /// true عندما نعتقد أن الخادم غير متاح (خلال نافذة ما بعد فشل اتصال)
   static bool get isServerSuspectedOffline => DateTime.now().isBefore(_offlineUntil);
 
+  /// سبب آخر فشل للخادم — يعرضه شريط «وضع عدم الاتصال» ليخبر المستخدم
+  /// «لماذا» نعمل على بيانات الجهاز (انقطاع شبكة؟ حماية استضافة؟ مهلة؟)
+  /// تشخيص 04/12: التطبيق كان يسقط للأوفلاين بصمت بلا أي تفسير للسبب.
+  static String? lastServerFailureReason;
+
   /// خادم متاح؟ (للعرض في الواجهة — راقب هذا المتغير)
   static final ValueNotifier<bool> serverOnline = ValueNotifier<bool>(true);
 
-  static void markServerOffline() {
+  static void markServerOffline({String? reason}) {
+    if (reason != null && reason.isNotEmpty) lastServerFailureReason = reason;
     _offlineUntil = DateTime.now().add(_offlineWindow);
     if (serverOnline.value) serverOnline.value = false;
   }
@@ -48,12 +54,46 @@ class ApiClient {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
+        markServerOffline(reason: 'انتهت مهلة الاتصال بالخادم — الخادم أو الشبكة لا تستجيب');
+        break;
       case DioExceptionType.connectionError:
-        markServerOffline();
+        markServerOffline(reason: 'تعذر فتح اتصال بالخادم — تحقق من الإنترنت أو من حجب الوصول للدومين');
         break;
       default:
         break;
     }
+  }
+
+  /// كشف صفحة «فحص المتصفح» التي تُلجبها حماية الاستضافة (DDoS/Web Shield) —
+  /// هي صفحة HTML تتطلب JavaScript، والتطبيق ليس متصفحاً فلا يمكنه اجتيازها،
+  /// فيصل كل طلب بصفحة فحص بدل JSON وتُتفسر كفشل اتصال صامت.
+  /// التشخيص 04/12 على a2z.durra-abhar.com: النقاط المالية تعيد هذه الصفحة.
+  static const String _hostingShieldHint =
+      'حماية الاستضافة تحجب التطبيق (صفحة «فحص المتصفح» بدل الـ API) — '
+      'عطّل «التحقق من المتصفح / Web Shield / DDoS Protection» على الدومين '
+      'من لوحة الاستضافة أو اسمح بمسار /api/*';
+
+  ApiException? _htmlBlockError(dynamic data) {
+    if (data is! String) return null;
+    final s = data.toLowerCase();
+    if (s.contains('checking your browser') ||
+        s.contains('checking if the site connection') ||
+        (s.contains('enable javascript') && s.contains('<!doctype html')) ||
+        s.contains('just a moment')) {
+      // الخادم يستجيب فعلاً لكن الحماية تحجب الـ API — أوفلاين بسبب محدد
+      markServerOffline(reason: _hostingShieldHint);
+      return ApiException(_hostingShieldHint, statusCode: 503);
+    }
+    return null;
+  }
+
+  /// إثراء خطأ Dio: صفحة الفحص قد تصل مع كود غير 2xx (503/429) فتُرفض
+  /// بـ validateStatus الافتراضي وتصل هنا كـ DioException.badResponse
+  /// بدل الوصول إلى _unwrapResponse — نكشفها هنا أيضاً قبل التعميم.
+  ApiException _enhanceDioError(DioException e) {
+    final block = _htmlBlockError(e.response?.data);
+    if (block != null) return block;
+    return ApiException.fromDio(e);
   }
 
   /// تهيئة العميل الوحيد بخيارات مخصصة قبل أول استخدام.
@@ -120,7 +160,7 @@ class ApiClient {
   }) async {
     _assertServerReachable();
     try {
-      final res = await _dio.get<Map<String, dynamic>>(
+      final res = await _dio.get<dynamic>(
         _normalizePath(path),
         queryParameters: queryParameters,
         options: options,
@@ -128,7 +168,7 @@ class ApiClient {
       return _unwrapResponse(res);
     } on DioException catch (e) {
       _recordNetworkOutcome(e);
-      throw ApiException.fromDio(e);
+      throw _enhanceDioError(e);
     }
   }
 
@@ -152,7 +192,7 @@ class ApiClient {
         );
       }
 
-      final res = await _dio.post<Map<String, dynamic>>(
+      final res = await _dio.post<dynamic>(
         _normalizePath(path),
         data: data,
         queryParameters: queryParameters,
@@ -161,7 +201,7 @@ class ApiClient {
       return _unwrapResponse(res);
     } on DioException catch (e) {
       _recordNetworkOutcome(e);
-      throw ApiException.fromDio(e);
+      throw _enhanceDioError(e);
     }
   }
 
@@ -185,7 +225,7 @@ class ApiClient {
         );
       }
 
-      final res = await _dio.put<Map<String, dynamic>>(
+      final res = await _dio.put<dynamic>(
         _normalizePath(path),
         data: data,
         queryParameters: queryParameters,
@@ -194,7 +234,7 @@ class ApiClient {
       return _unwrapResponse(res);
     } on DioException catch (e) {
       _recordNetworkOutcome(e);
-      throw ApiException.fromDio(e);
+      throw _enhanceDioError(e);
     }
   }
 
@@ -207,7 +247,7 @@ class ApiClient {
   }) async {
     _assertServerReachable();
     try {
-      final res = await _dio.delete<Map<String, dynamic>>(
+      final res = await _dio.delete<dynamic>(
         _normalizePath(path),
         data: data,
         queryParameters: queryParameters,
@@ -216,17 +256,27 @@ class ApiClient {
       return _unwrapResponse(res);
     } on DioException catch (e) {
       _recordNetworkOutcome(e);
-      throw ApiException.fromDio(e);
+      throw _enhanceDioError(e);
     }
   }
 
   /// فك تغليف الاستجابة والتحقق من صحتها ({ "ok": true })
-  Map<String, dynamic> _unwrapResponse(Response<Map<String, dynamic>> response) {
+  Map<String, dynamic> _unwrapResponse(Response<dynamic> response) {
     // أي استجابة فعلية من الخادم تعني أنه متاح — أعد تفعيل المسار السحابي
     if (isServerSuspectedOffline) markServerOnline();
     final body = response.data;
     if (body == null) {
       throw ApiException('استجابة فارغة من الخادم', statusCode: response.statusCode);
+    }
+
+    // جسم غير خرائطية = HTML/نص خام: صفحة فحص المتصفح أو استجابة تالفة
+    if (body is! Map) {
+      final block = _htmlBlockError(body);
+      if (block != null) throw block;
+      throw ApiException(
+        'استجابة غير متوقعة من الخادم (${body.runtimeType} بدل JSON)',
+        statusCode: response.statusCode,
+      );
     }
 
     if (body['ok'] == false) {
@@ -236,6 +286,6 @@ class ApiClient {
       throw ApiException(errorMsg, statusCode: response.statusCode, rawData: body);
     }
 
-    return body;
+    return Map<String, dynamic>.from(body);
   }
 }
