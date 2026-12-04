@@ -199,7 +199,7 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                                         shape: BoxShape.circle,
                                       ),
                                       child: const Center(
-                                        child: Icon(Icons.favorite_rounded, size: 15, color: const Color(0xFFEF4444)),
+                                        child: Icon(Icons.favorite_rounded, size: 15, color: Color(0xFFEF4444)),
                                       ),
                                     ),
                                   ),
