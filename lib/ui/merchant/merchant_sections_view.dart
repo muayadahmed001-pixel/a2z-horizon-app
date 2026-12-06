@@ -735,7 +735,7 @@ class _SectionProductCard extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text('${Money.fmt(p.advertisedUnitPrice)} ر.ي', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
-                  if (p.hasWholesale) Text('جملة ≥${p.wholesaleMinQty}', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+                  if (p.hasWholesale) Text('جملة ≥${p.minWholesaleUnitsText}', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
                   if (p.hasSpecialPrice) Text('سعر خاص ✓', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: A2Z.warnOf(context))),
                   if (p.isOutOfStock) Text('انتهت الكمية - غير متوفر اليوم', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context))),
                 ],

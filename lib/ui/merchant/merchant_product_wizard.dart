@@ -214,9 +214,10 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       _unitPriceCtrl.text = p.unitPrice > 0 ? (p.unitPrice ~/ 100).toString() : '';
       _groups = decodeOptionGroups(p.optionsJson);
       _wholesalePriceCtrl.text = p.wholesalePrice > 0 ? (p.wholesalePrice ~/ 100).toString() : '';
-      _wholesaleMinCtrl.text = p.wholesaleMinQty.toString();
+      // أدنى الكميات تُخزن بالخطوات — تُعرض للتعديل بوحدات التاجر
+      _wholesaleMinCtrl.text = p.unitsNumText(p.stepsToUnits(p.wholesaleMinQty));
       _bulkPriceCtrl.text = p.bulkPrice > 0 ? (p.bulkPrice ~/ 100).toString() : '';
-      _bulkMinCtrl.text = p.bulkMinQty.toString();
+      _bulkMinCtrl.text = p.unitsNumText(p.stepsToUnits(p.bulkMinQty));
       _specialOn = p.hasSpecialPrice;
       _stockType = p.stockType;
       _qtyCtrl.text = p.tracksQuantity ? _fmtStep(p.stepsToUnits(p.stock)) : '';
@@ -405,9 +406,11 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       category: catName.isNotEmpty ? catName : (widget.product?.category ?? ''),
       price: retailMinor <= 0 ? 1 : retailMinor,
       wholesalePrice: Money.parse(_wholesalePriceCtrl.text) < 0 ? 0 : Money.parse(_wholesalePriceCtrl.text),
-      wholesaleMinQty: int.tryParse(_wholesaleMinCtrl.text.trim()) ?? 6,
+      // أدنى كمية الجملة يدخلها التاجر بوحدة البيع (من 12 وحدة فأكثر) —
+      // تُخزن بالخطوات لتتطابق مع عداد السلة: 12 نفر × خطوة 0.5 = 24 خطوة
+      wholesaleMinQty: _minUnitsToSteps(_wholesaleMinCtrl.text),
       bulkPrice: Money.parse(_bulkPriceCtrl.text) < 0 ? 0 : Money.parse(_bulkPriceCtrl.text),
-      bulkMinQty: int.tryParse(_bulkMinCtrl.text.trim()) ?? 24,
+      bulkMinQty: _minUnitsToSteps(_bulkMinCtrl.text),
       stock: stockSteps,
       emoji: _emoji,
       sectionId: _sectionId,
@@ -433,6 +436,14 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
   }
 
   double get unitStep0 => double.tryParse(_unitStepCtrl.text.trim()) ?? 1.0;
+
+  /// تحويل أدنى كمية الجملة من وحدات التاجر إلى خطوات العداد
+  int _minUnitsToSteps(String text) {
+    final units = double.tryParse(text.trim());
+    if (units == null || units <= 0) return 1;
+    final s = (units / unitStep0).round();
+    return s < 1 ? 1 : s;
+  }
 
   // ============================================================
   // الواجهة

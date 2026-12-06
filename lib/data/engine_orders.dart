@@ -63,7 +63,7 @@ class OrderEngine {
   Future<List<Map<String, Object?>>> cartDetailed(int userId) async {
     final d = await db;
     return d.rawQuery('''
-      SELECT c.id AS cartId, c.qty, p.id AS productId, p.name, p.price, p.emoji, p.stock, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji
+      SELECT c.id AS cartId, c.qty, p.id AS productId, p.name, p.price, p.emoji, p.stock, p.unit, p.unitStep, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji
       FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
       WHERE c.userId = ? ORDER BY c.id''', [userId]);
   }

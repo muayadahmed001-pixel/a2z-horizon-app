@@ -408,8 +408,8 @@ class _MerchantPricingViewState extends State<MerchantPricingView> {
                                   children: [
                                     Text(p.pricingTypeLabel, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.primaryOf(ctx))),
                                     _TierPill(label: 'تجزئة', value: p.price, highlight: true),
-                                    if (p.wholesalePrice > 0) _TierPill(label: 'جملة ≥${p.wholesaleMinQty}', value: p.wholesalePrice),
-                                    if (p.bulkPrice > 0) _TierPill(label: 'جملة الجملة ≥${p.bulkMinQty}', value: p.bulkPrice),
+                                    if (p.wholesalePrice > 0) _TierPill(label: 'جملة ≥${p.minWholesaleUnitsText}', value: p.wholesalePrice),
+                                    if (p.bulkPrice > 0) _TierPill(label: 'جملة الجملة ≥${p.minBulkUnitsText}', value: p.bulkPrice),
                                     if (p.hasSpecialPrice) _TierPill(label: 'سعر خاص', value: p.price),
                                     if (sec != null) Text('${sec.emoji} ${sec.name}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.primaryOf(ctx))),
                                     if (marginPct != null)

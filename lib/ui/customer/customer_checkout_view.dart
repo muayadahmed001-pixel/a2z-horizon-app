@@ -433,6 +433,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                         ..._items.map((it) {
                           final p = (it['price'] as int?) ?? 0;
                           final q = (it['qty'] as int?) ?? 0;
+                          // v16.11: المنتجات بخطوة زيادة (نص نفر) تُعرض بوحدتها الحقيقية
+                          final step = ((it['unitStep'] ?? 1) as num?)?.toDouble() ?? 1.0;
+                          final unit = (it['unit'] as String?) ?? '';
+                          final qtyText = step > 0 && step != 1.0 && unit.isNotEmpty
+                              ? '$q (${"${q * step}".endsWith(".0") ? (q * step).round() : q * step} $unit)'
+                              : '$q';
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: Row(
@@ -447,7 +453,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                         style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context)),
                                       ),
                                       Text(
-                                        '${Money.fmt(p)} ر.ي × $q',
+                                        '${Money.fmt(p)} ر.ي × $qtyText',
                                         style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                                       ),
                                     ],

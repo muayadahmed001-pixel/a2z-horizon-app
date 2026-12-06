@@ -465,6 +465,15 @@ class Product {
     return '$txt $unit';
   }
 
+  /// نص رقم بلا وحدة: 12 أو 1.5 — لشارات «من 12 فأكثر»
+  String unitsNumText(num u) => u == u.roundToDouble() ? u.round().toString() : u.toString();
+
+  /// أدنى كمية الجملة بوحدة البيع (المخزن خطوات — العرض بوحدات التاجر)
+  String get minWholesaleUnitsText => unitsNumText(stepsToUnits(wholesaleMinQty));
+
+  /// أدنى كمية جملة الجملة بوحدة البيع
+  String get minBulkUnitsText => unitsNumText(stepsToUnits(bulkMinQty));
+
   /// سعر الوحدة المعلن للعرض: للوزن سعر الكيلو، وغيره سعر الخطوة
   int get advertisedUnitPrice => pricingType == 'WEIGHT' && unitPrice > 0 ? unitPrice : price;
 

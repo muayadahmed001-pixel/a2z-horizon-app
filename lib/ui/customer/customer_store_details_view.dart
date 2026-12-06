@@ -942,13 +942,13 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                     Container(
                                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                                       decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFBBF7D0))),
-                                                      child: Text('جملة: ${Money.fmt(p.wholesalePrice)} (+${p.wholesaleMinQty})', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF166534))),
+                                                      child: Text('جملة: ${Money.fmt(p.wholesalePrice)} (+${p.minWholesaleUnitsText})', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF166534))),
                                                     ),
                                                   if (p.hasBulk)
                                                     Container(
                                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                                       decoration: BoxDecoration(color: const Color(0xFFFAF5FF), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFE9D5FF))),
-                                                      child: Text('جملة الجملة: ${Money.fmt(p.bulkPrice)} (+${p.bulkMinQty})', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF7E22CE))),
+                                                      child: Text('جملة الجملة: ${Money.fmt(p.bulkPrice)} (+${p.minBulkUnitsText})', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF7E22CE))),
                                                     ),
                                                 ],
                                               ),
@@ -1684,11 +1684,11 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        _tierChip('تجزئة', p.price, p.hasWholesale ? '1-${p.wholesaleMinQty - 1}' : 'أي كمية', _qty < (p.hasWholesale ? p.wholesaleMinQty : 1 << 30)),
+                        _tierChip('تجزئة', p.price, p.hasWholesale ? '1-${p.unitsNumText(p.stepsToUnits(p.wholesaleMinQty - 1))}' : 'أي كمية', _qty < (p.hasWholesale ? p.wholesaleMinQty : 1 << 30)),
                         if (p.hasWholesale)
-                          _tierChip('جملة', p.wholesalePrice, 'من ${p.wholesaleMinQty}', _qty >= p.wholesaleMinQty && (!p.hasBulk || _qty < p.bulkMinQty)),
+                          _tierChip('جملة', p.wholesalePrice, 'من ${p.minWholesaleUnitsText}', _qty >= p.wholesaleMinQty && (!p.hasBulk || _qty < p.bulkMinQty)),
                         if (p.hasBulk)
-                          _tierChip('جملة الجملة', p.bulkPrice, 'من ${p.bulkMinQty}', _qty >= p.bulkMinQty),
+                          _tierChip('جملة الجملة', p.bulkPrice, 'من ${p.minBulkUnitsText}', _qty >= p.bulkMinQty),
                       ],
                     ),
                   ],

@@ -344,7 +344,7 @@ class _CatalogProductCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                       decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(4)),
-                      child: Text('جملة ≥${p.wholesaleMinQty}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF166534))),
+                      child: Text('جملة ≥${p.minWholesaleUnitsText}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF166534))),
                     ),
                   ],
                   if (p.hasBulk) ...[
@@ -352,7 +352,7 @@ class _CatalogProductCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                       decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(4)),
-                      child: Text('جملة الجملة ≥${p.bulkMinQty}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF))),
+                      child: Text('جملة الجملة ≥${p.minBulkUnitsText}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF))),
                     ),
                   ],
                   if (p.hasSpecialPrice) ...[
