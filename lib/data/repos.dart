@@ -1416,6 +1416,7 @@ class Repo {
             'name': (it['name'] ?? 'منتج').toString(),
             'price': priceMinor < 0 ? 0 : priceMinor,
             'qty': int.tryParse('${it['qty'] ?? it['quantity'] ?? 1}') ?? 1,
+            'note': (it['note'] ?? '').toString(),
           });
         }
       }

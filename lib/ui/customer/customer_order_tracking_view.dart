@@ -618,14 +618,33 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                     ProductMediaImage(category: '', name: item.name, size: 40, borderRadius: 10),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        '${item.name} × ${item.qty}',
-                        style: TextStyle(
-                          fontFamily: 'A2Z',
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: A2Z.inkOf(context),
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item.name} × ${item.qty}',
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: A2Z.inkOf(context),
+                            ),
+                          ),
+                          // v16.12: أمر الزبون على البند — «بالفين سمك»
+                          if (item.note.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                '🗨 ${item.note}',
+                                style: TextStyle(
+                                  fontFamily: 'A2Z',
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: A2Z.ink3Of(context),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     Text(

@@ -5,7 +5,9 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
   local_auth_windows
+  permission_handler_windows
   print_bluetooth_thermal
+  speech_to_text_windows
   url_launcher_windows
 )
 

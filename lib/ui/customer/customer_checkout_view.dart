@@ -439,6 +439,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           final qtyText = step > 0 && step != 1.0 && unit.isNotEmpty
                               ? '$q (${"${q * step}".endsWith(".0") ? (q * step).round() : q * step} $unit)'
                               : '$q';
+                          // v16.12: أمر الزبون الكتابي/الصوتي يظهر مع بند السلة
+                          final itemNote = ((it['note'] ?? '') as String?) ?? '';
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: Row(
@@ -456,6 +458,14 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                         '${Money.fmt(p)} ر.ي × $qtyText',
                                         style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                                       ),
+                                      if (itemNote.isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 2),
+                                          child: Text(
+                                            '🗨 $itemNote',
+                                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.warnOf(context)),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),

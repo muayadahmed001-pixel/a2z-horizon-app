@@ -3,13 +3,15 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- v16.4.7: تسجيل الدخول بالبصمة (local_auth / BiometricPrompt) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-    <!-- قديم: للأجهزة API 24-27 (بصمة القراءة المباشرة) -->
+    <!-- قديم: للأجهزة API 24-27 (بصمة القراءة المباشرة) -->
     <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
     <!-- v16.5.1: الطابعة الحرارية بلوتوث (فواتير نقطة البيع) -->
     <uses-permission android:name="android.permission.BLUETOOTH"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <!-- v16.12: الأوامر الصوتية في سلة المنتجات بالكيلو (تعرّف الكلام + المايك) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
     <application
         android:label="A2Z Super App"

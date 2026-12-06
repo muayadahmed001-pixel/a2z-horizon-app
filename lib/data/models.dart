@@ -954,8 +954,9 @@ class OrderItem {
   final String name;
   final int price;
   final int qty;
+  final String note; // v16.12 أمر الزبون الكتابي/الصوتي على المنتج (بالفين سمك…)
 
-  OrderItem({required this.id, required this.orderId, required this.productId, required this.name, required this.price, required this.qty});
+  OrderItem({required this.id, required this.orderId, required this.productId, required this.name, required this.price, required this.qty, this.note = ''});
 
   factory OrderItem.fromMap(Map<String, Object?> m) => OrderItem(
         id: m['id'] as int,
@@ -964,6 +965,7 @@ class OrderItem {
         name: m['name'] as String,
         price: (m['price'] ?? 0) as int,
         qty: (m['qty'] ?? 1) as int,
+        note: (m['note'] ?? '') as String,
       );
 }
 

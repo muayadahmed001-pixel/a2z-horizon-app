@@ -809,8 +809,8 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: A2Z.primaryOf(context).withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
             child: Text(
-              'أقل كمية يبيعها = ${_unitStepCtrl.text} ${_unitCtrl.text} (خطوة الزيادة من شاشة البيانات) — السعر يحسب تلقائياً: الكمية × سعر الوحدة',
-              style: TextStyle(fontSize: 11.5, height: 1.5, color: A2Z.inkSoftOf(context)),
+              'أقل كمية يبيعها = ${_unitStepCtrl.text} ${_unitCtrl.text} (خطوة الزيادة من شاشة البيانات) — السعر يحسب تلقائياً: الكمية × سعر الوحدة.\nنصيحة: الزبون يستطيع الشراء بالمبلغ («بالفين سمك» يحسبها النظام كمية) — اختر خطوة صغيرة مثل 0.1 لبيع دقيق بالجرام للسمك والفواكه',
+              style: TextStyle(fontSize: 11.5, height: 1.6, color: A2Z.inkSoftOf(context)),
             ),
           ),
         ],

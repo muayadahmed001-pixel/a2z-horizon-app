@@ -4,9 +4,13 @@
 // صور منتقاة عالية الدقة بدلاً من الإيموجي وأيقونات فلاتر أصلية راقية
 // ============================================================
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import '../../core/arabic_command_parser.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -96,11 +100,12 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     return total;
   }
 
-  Future<void> _updateQty(int productId, int newQty) async {
+  // v16.12: الملاحظة (أمر كتابي/صوتي) ترافق المنتج في السلة حتى بند الطلب
+  Future<void> _updateQty(int productId, int newQty, {String note = ''}) async {
     final app = context.read<AppState>();
     if (app.me == null) return;
     try {
-      await app.orders.setCartQty(app.me!.id, productId, newQty);
+      await app.orders.setCartQty(app.me!.id, productId, newQty, note: note);
       final updatedCart = await app.orders.cartDetailed(app.me!.id);
       if (!mounted) return;
       setState(() => _cartItems = updatedCart);
@@ -111,14 +116,14 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     }
   }
 
-  Future<void> _addToCart(int productId) async {
+  Future<void> _addToCart(int productId, {String note = ''}) async {
     final app = context.read<AppState>();
     if (app.me == null) {
       toast(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة', error: true);
       return;
     }
     try {
-      await app.orders.addToCart(app.me!.id, productId, 1);
+      await app.orders.addToCart(app.me!.id, productId, 1, note: note);
       final updatedCart = await app.orders.cartDetailed(app.me!.id);
       if (!mounted) return;
       setState(() => _cartItems = updatedCart);
@@ -239,13 +244,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
         product: p,
         store: widget.store,
         initialQty: _getCartQty(p.id),
-        onAdd: () {
+        onUpdateQty: (q, note) {
           Navigator.pop(ctx);
-          _addToCart(p.id);
-        },
-        onUpdateQty: (q) {
-          Navigator.pop(ctx);
-          _updateQty(p.id, q);
+          _updateQty(p.id, q, note: note);
         },
         onSpecialRequest: (q) {
           Navigator.pop(ctx);
@@ -1414,8 +1415,7 @@ class _ProductDetailSheet extends StatefulWidget {
   final Product product;
   final Store store;
   final int initialQty;
-  final VoidCallback onAdd;
-  final ValueChanged<int> onUpdateQty;
+  final void Function(int qty, String note) onUpdateQty; // إضافة/تحديث السلة مع أمر الزبون
   final ValueChanged<int> onSpecialRequest; // طلب سعر خاص بالكمية المختارة
   final VoidCallback onBook; // حجز موعد خدمة
 
@@ -1423,7 +1423,6 @@ class _ProductDetailSheet extends StatefulWidget {
     required this.product,
     required this.store,
     required this.initialQty,
-    required this.onAdd,
     required this.onUpdateQty,
     required this.onSpecialRequest,
     required this.onBook,
@@ -1437,10 +1436,143 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   late int _qty;
   final Map<int, int> _selectedOptions = {}; // groupIndex → optionIndex
 
+  // ============================================================
+  // v16.12 البيع بالسعر (نمط الوقود) + أوامر المنتجات الكتابية/الصوتية
+  // للمنتجات بالوزن: الزبون إما يحدد الكمية بخطوة الوحدة، أو يكتب
+  // المبلغ الذي يدفعه (مثال: 2000) فيحسب النظام الكمية المساوية
+  // بالجرام فوراً — والأمر يدخل مكتوباً أو صوتياً بالمايك، والنص
+  // «بالفين سمك» يُكتشف منه المبلغ تلقائياً ويُسبق للكمية.
+  // ============================================================
+  String _orderMode = 'qty'; // qty بالكمية / price بالسعر — للمنتجات بالوزن
+  final _amountCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+  SpeechToText? _speech;
+  bool _speechReady = false;
+  bool _listening = false;
+  int? _detectedAmount; // المبلغ المكتشف من الأمر الكتابي/الصوتي
+
+  bool get _isWeightProduct => widget.product.pricingType == 'WEIGHT';
+
   @override
   void initState() {
     super.initState();
     _qty = widget.initialQty > 0 ? widget.initialQty : 1;
+    if (!kIsWeb && _isWeightProduct) {
+      _speech = SpeechToText();
+      _speech!
+          .initialize(onError: (_) {
+            if (mounted) setState(() => _listening = false);
+          }, onStatus: (status) {
+            if (mounted && (status == 'done' || status == 'notListening' || status == 'doneNotListening')) {
+              setState(() => _listening = false);
+            }
+          })
+          .then((ok) {
+            if (mounted) setState(() => _speechReady = ok);
+          })
+          .catchError((_) {
+            if (mounted) setState(() => _speechReady = false);
+          });
+    }
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _noteCtrl.dispose();
+    try {
+      _speech?.stop();
+    } catch (_) {}
+    super.dispose();
+  }
+
+  /// المبلغ المدخل أو المكتشف من الأمر → خطوات الكمية
+  int? get _priceModeSteps {
+    if (!_isWeightProduct || widget.product.unitPrice <= 0) return null;
+    final amountMinor = Money.parse(_amountCtrl.text);
+    if (amountMinor <= 0) return null;
+    final units = amountMinor / widget.product.unitPrice;
+    return widget.product.unitsToSteps(units);
+  }
+
+  /// المبلغ الفعلي الذي سيُحصّل في وضع السعر (الكمية تُقرّب لخطوة الوحدة)
+  int? get _priceModeActualTotal {
+    final steps = _priceModeSteps;
+    if (steps == null) return null;
+    return widget.product.effectivePriceForQty(steps) * steps;
+  }
+
+  /// اكتشاف المبلغ من الأمر الكتابي/الصوتي — «بالفين سمك» → 2000
+  void _detectAmountFromCommand() {
+    final amount = ArabicCommandParser.parseAmount(_noteCtrl.text);
+    setState(() {
+      _detectedAmount = amount;
+      if (amount != null && _isWeightProduct && widget.product.unitPrice > 0) {
+        final amountMinor = amount * 100;
+        if (amountMinor >= widget.product.unitPrice) {
+          _orderMode = 'price';
+          _amountCtrl.text = amount.toString();
+        }
+      }
+    });
+  }
+
+  /// تشغيل/إيقاف المايك — التعرف على الكلام بالعربية
+  Future<void> _toggleMic() async {
+    if (kIsWeb || _speech == null) {
+      toast(context, 'الأوامر الصوتية تعمل على تطبيق الجوال — اكتب أمرك نصياً', warning: true);
+      return;
+    }
+    if (_listening) {
+      await _speech!.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    // صلاحية المايك أثناء التشغيل — متطلب أندرويد
+    try {
+      var status = await Permission.microphone.status;
+      if (!status.isGranted) {
+        status = await Permission.microphone.request();
+      }
+      if (!status.isGranted) {
+        if (mounted) toast(context, 'صلاحية المايك مطلوبة للأوامر الصوتية — فعّلها من إعدادات التطبيق', error: true);
+        return;
+      }
+    } catch (_) {}
+    if (!_speechReady) {
+      try {
+        _speechReady = await _speech!.initialize(onError: (_) {
+          if (mounted) setState(() => _listening = false);
+        }, onStatus: (status) {
+          if (mounted && (status == 'done' || status == 'notListening' || status == 'doneNotListening')) {
+            setState(() => _listening = false);
+          }
+        });
+      } catch (_) {
+        _speechReady = false;
+      }
+      if (!_speechReady) {
+        if (mounted) toast(context, 'خدمة التعرف على الكلام غير متاحة على هذا الجهاز — اكتب أمرك نصياً', error: true);
+        return;
+      }
+    }
+    await _speech!.listen(
+      onResult: (result) {
+        if (!mounted) return;
+        setState(() => _noteCtrl.text = result.recognizedWords);
+        if (result.finalResult == true) {
+          _detectAmountFromCommand();
+        }
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: 'ar',
+        listenFor: const Duration(seconds: 15),
+        pauseFor: const Duration(seconds: 4),
+        cancelOnError: true,
+        partialResults: true,
+      ),
+    );
+    if (mounted) setState(() => _listening = true);
   }
 
   List<PricingOptionGroup> get _groups => decodeOptionGroups(widget.product.optionsJson);
@@ -1550,6 +1682,14 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     final saved = _qty > 1 && p.tierLabelForQty(_qty) != p.tierLabelForQty(_qty - 1);
     final groups = _groups;
     final maxSteps = p.tracksQuantity ? p.stock : 1 << 30;
+
+    // ---------- v16.12 وضع «بالسعر» للمنتجات بالوزن (نمط الوقود) ----------
+    final priceSteps = _priceModeSteps;
+    final priceActual = _priceModeActualTotal;
+    final priceMode = _isWeightProduct && _orderMode == 'price';
+    // الكمية النهائية المضافة: من المبلغ في وضع السعر وإلا من العداد
+    final effectiveSteps = priceMode ? (priceSteps ?? _qty) : _qty;
+    final effectiveTotal = priceMode ? (priceActual ?? perStep * _qty) : total;
 
     return Container(
       decoration: BoxDecoration(
@@ -1839,9 +1979,142 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               const SizedBox(height: 10),
               _priceTable(p),
             ],
+
+            // ---------- v16.12: البيع بالسعر (نمط الوقود) + أوامر المنتجات ----------
+            // للمنتجات بالكيلو: الزبون إما بالكمية، أو يكتب المبلغ الذي يدفعه
+            // (مثل حق الوقود) فيحسب النظام الكمية المساوية بالجرام فوراً،
+            // مع خيار كتابة الأمر أو إدخاله صوتياً بالمايك — «بالفين سمك».
+            if (_isWeightProduct && !p.isOutOfStock && !p.isTimeBased) ...[
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'qty', label: Text('بالكمية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900))),
+                  ButtonSegment(value: 'price', label: Text('بالسعر — كم تدفع؟', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900))),
+                ],
+                selected: {_orderMode},
+                onSelectionChanged: (sel) => setState(() => _orderMode = sel.first),
+                style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor: const Color(0xFFEFF6FF),
+                  selectedForegroundColor: A2Z.royalBlue,
+                ),
+              ),
+              if (priceMode) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _amountCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'المبلغ الذي تدفعه (ر.ي)',
+                    hintText: 'مثال: 2000 — يحسب لك النظام الكمية فوراً',
+                    prefixIcon: const Icon(Icons.payments_outlined, size: 19),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (priceSteps != null && priceActual != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.scale_rounded, size: 15, color: Color(0xFF166534)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'تحصل على: ${p.stepsLabel(priceSteps)}${p.unit.contains('كيلو') || p.unit.contains('كجم') ? ' (${(priceSteps * p.stepUnits * 1000).round()} جرام)' : ''}',
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          priceActual != Money.parse(_amountCtrl.text)
+                              ? 'القيمة الفعلية: ${Money.fmt(priceActual)} ر.ي — تقريب لأقرب ${p.stepsLabel(1)}${p.effectivePriceForQty(priceSteps) != p.price ? ' • ${p.tierLabelForQty(priceSteps)}' : ''}'
+                              : p.tierLabelForQty(priceSteps),
+                          style: const TextStyle(fontSize: 10.5, color: Color(0xFF166534)),
+                        ),
+                        if (p.tracksQuantity && priceSteps > maxSteps)
+                          Text('تتجاوز المتاح حالياً: ${p.stepsLabel(p.stock)}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context))),
+                      ],
+                    ),
+                  ),
+                ] else
+                  Text(
+                    'أقل قيمة ممكنة: ${Money.fmt(p.effectivePriceForQty(1))} ر.ي = ${p.stepsLabel(1)} — اكتب أمرك صوتياً بالمايك أو نصياً',
+                    style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                  ),
+              ],
+
+              // أمر الزبون: كتابة أو صوت — ينتقل مع المنتج إلى التاجر
+              const SizedBox(height: 10),
+              TextField(
+                controller: _noteCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'أمرك للتاجر — كتابة أو صوت',
+                  hintText: 'مثال: بالفين سمك أو فواكه…',
+                  prefixIcon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  suffixIcon: IconButton(
+                    tooltip: _listening ? 'إيقاف التسجيل' : 'تحدث الآن — أمر صوتي',
+                    icon: _listening
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFB91C1C)),
+                          )
+                        : Icon(
+                            Icons.mic_rounded,
+                            size: 22,
+                            color: _speechReady ? const Color(0xFFB91C1C) : A2Z.ink3Of(context),
+                          ),
+                    onPressed: _toggleMic,
+                  ),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              if (_listening)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('🎙️ اسمعك الآن… تحدث بوضوح: «بالفين سمك» أو «خمس ألف فواكه»', style: TextStyle(fontSize: 10.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w800)),
+                ),
+              if (_detectedAmount != null && _noteCtrl.text.trim().isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Text('🤖', style: TextStyle(fontSize: 13)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'اكتُشف المبلغ «$_detectedAmount ر.ي» من أمرك${_orderMode == 'price' && priceSteps != null ? ' — الكمية المحسوبة: ${p.stepsLabel(priceSteps)}' : ''}',
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF1E40AF)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
             const SizedBox(height: 16),
 
-            // ---------- شريط الكمية والإضافة — قواعد v16.11 ----------
+            // ---------- شريط الكمية والإضافة — قواعد v16.11 + v16.12 ----------
             if (p.isOutOfStock) ...[
               // منتج المطعم المنتهي: شريط أحمر + زر مقفل + رسالة إشعار
               Container(
@@ -1941,34 +2214,54 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
             ] else ...[
               Row(
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                  if (priceMode && priceSteps != null)
+                    // وضع بالسعر: الكمية حُسبت من المبلغ — نمط الوقود
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                      ),
+                      child: Column(
+                        children: [
+                          Text('الكمية المحسوبة', style: TextStyle(fontSize: 9, color: A2Z.ink3Of(context))),
+                          Text(p.stepsLabel(priceSteps), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: const Color(0xFF166534))),
+                          Text('${Money.fmt(p.effectivePriceForQty(priceSteps))} ر.ي / ${p.unit}', style: TextStyle(fontSize: 9, color: A2Z.inkSoftOf(context))),
+                        ],
+                      ),
+                    )
+                  else
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'تقليل الكمية — لا ينزل أقل من ${p.stepsLabel(1)}',
+                            icon: const Icon(Icons.remove),
+                            onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
+                          ),
+                          Text(p.stepsLabel(_qty), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                          IconButton(
+                            tooltip: 'زيادة الكمية بخطوة ${p.stepUnits}',
+                            icon: const Icon(Icons.add),
+                            onPressed: _qty < maxSteps ? () => setState(() => _qty++) : null,
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'تقليل الكمية — لا ينزل أقل من ${p.stepsLabel(1)}',
-                          icon: const Icon(Icons.remove),
-                          onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
-                        ),
-                        Text(p.stepsLabel(_qty), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
-                        IconButton(
-                          tooltip: 'زيادة الكمية بخطوة ${p.stepUnits}',
-                          icon: const Icon(Icons.add),
-                          onPressed: _qty < maxSteps ? () => setState(() => _qty++) : null,
-                        ),
-                      ],
-                    ),
-                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _requiredMissing ? null : () {
-                        widget.onUpdateQty(_qty);
-                      },
+                      onPressed: (_requiredMissing || (priceMode && priceSteps == null))
+                          ? null
+                          : () {
+                              widget.onUpdateQty(effectiveSteps, _noteCtrl.text.trim());
+                            },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: A2Z.royalBlue,
                         foregroundColor: Colors.white,
@@ -1977,13 +2270,26 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                       ),
                       icon: const Icon(Icons.shopping_bag_outlined, size: 20),
                       label: Text(
-                        _requiredMissing ? 'اختر الخيارات الإجبارية أولاً' : 'أضف للسلة • ${Money.fmt(total)} ر.ي ($tierLabel)',
+                        _requiredMissing
+                            ? 'اختر الخيارات الإجبارية أولاً'
+                            : (priceMode && priceSteps == null)
+                                ? 'اكتب المبلغ الذي تدفعه'
+                                : 'أضف للسلة • ${Money.fmt(effectiveTotal)} ر.ي (${p.stepsLabel(effectiveSteps)})',
                         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
                       ),
                     ),
                   ),
                 ],
               ),
+              if (priceMode && priceSteps != null && _noteCtrl.text.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'أمرك «${_noteCtrl.text.trim()}» سيصل للتاجر مع بند الطلب',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context)),
+                  ),
+                ),
             ],
           ],
         ),

@@ -204,6 +204,14 @@ class Db {
     try { await db.execute("ALTER TABLE products ADD COLUMN availableTimesJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     try { await db.execute('ALTER TABLE products ADD COLUMN isSpecialPrice INTEGER NOT NULL DEFAULT 0'); } catch (_) {}
     try { await db.execute("ALTER TABLE products ADD COLUMN imagesJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    // ============================================================
+    // v16.12 البيع بالسعر (نمط الوقود) + أوامر المنتجات الكتابية/الصوتية
+    // طلب العميل 6/12: للمنتجات بالكيلو يكتب الزبون المبلغ (بالفين سمك)
+    // والنظام يحسب الكمية المساوية فوراً، والملاحظة (نص أو صوت) ترافق
+    // المنتج في السلة حتى بند الطلب الذي يراه التاجر.
+    // ============================================================
+    try { await db.execute("ALTER TABLE cart_items ADD COLUMN note TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute("ALTER TABLE order_items ADD COLUMN note TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     // v16.7 (هندسة عكسية للمحافظ اليمنية): حصالات الإدخار — نمط جيب
     try { await db.execute("ALTER TABLE users ADD COLUMN hideName INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     try {
@@ -801,6 +809,7 @@ class Db {
         userId INTEGER NOT NULL,
         productId INTEGER NOT NULL,
         qty INTEGER NOT NULL DEFAULT 1,
+        note TEXT NOT NULL DEFAULT '',
         UNIQUE(userId, productId)
       )''');
     await db.execute('''
@@ -838,7 +847,8 @@ class Db {
         productId INTEGER NOT NULL,
         name TEXT NOT NULL,
         price INTEGER NOT NULL,
-        qty INTEGER NOT NULL
+        qty INTEGER NOT NULL,
+        note TEXT NOT NULL DEFAULT ''
       )''');
     await db.execute('''
       CREATE TABLE bill_providers (

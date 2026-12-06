@@ -4119,9 +4119,24 @@ class _FullOrderCard extends StatelessWidget {
               future: app.repo.orderItems(order.id),
               builder: (context, snap) {
                 final items = snap.data ?? [];
-                return Text(
-                  items.map((i) => '${i.name} ×${i.qty}').join(' • '),
-                  style: TextStyle(fontSize: 12, color: A2Z.inkOf(context)),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      items.map((i) => '${i.name} ×${i.qty}').join(' • '),
+                      style: TextStyle(fontSize: 12, color: A2Z.inkOf(context)),
+                    ),
+                    // v16.12: أوامر الزبون الكتابية/الصوتية على بنود الطلب
+                    for (final i in items)
+                      if (i.note.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            '🗨 ${i.name}: ${i.note}',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
+                          ),
+                        ),
+                  ],
                 );
               },
             ),
@@ -4310,6 +4325,13 @@ class _KitchenCardState extends State<_KitchenCard> {
                           color: checked ? A2Z.inkSoftOf(context) : A2Z.inkOf(context),
                         ),
                       ),
+                      // v16.12: أمر الزبون على هذا البند (كتابة أو صوت)
+                      subtitle: it.note.isNotEmpty
+                          ? Text(
+                              '🗨 ${it.note}',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
+                            )
+                          : null,
                     );
                   }).toList(),
                 );

@@ -27,26 +27,36 @@ class OrderEngine {
   Future<Database> get db => eng.db;
 
   // ==================== السلة ====================
-  Future<int> addToCart(int userId, int productId, int qty) async {
+  // v16.12: الملاحظة (أمر الزبون الكتابي/الصوتي) ترافق المنتج في السلة،
+  // وقفل المخزون ينطبق على المحضّر والمخزون فقط — الخدمات وعند الطلب
+  // لا عداد كمية لها فلا تُقفل بإعدادات العداد.
+  bool _tracksStock(Map<String, Object?> p) {
+    final st = (p['stockType'] ?? 'STOCK') as String;
+    return st == 'PREPARED' || st == 'STOCK';
+  }
+
+  Future<int> addToCart(int userId, int productId, int qty, {String note = ''}) async {
     final d = await db;
     return d.transaction((txn) async {
       final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
       if (p.isEmpty) throw OpFail('المنتج غير موجود');
-      if ((p.first['stock'] as int?)! < 1) throw OpFail('نفد مخزون المنتج');
-      if ((p.first['active'] as int?) != 1) throw OpFail('المنتج غير متاح');
+      final product = p.first;
+      if (_tracksStock(product) && ((product['stock'] as int?)! < 1)) throw OpFail('نفد مخزون المنتج');
+      if ((product['active'] as int?) != 1) throw OpFail('المنتج غير متاح');
       final ex = await txn.query('cart_items', where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
       if (ex.isNotEmpty) {
         final newQty = ((ex.first['qty'] as int?) ?? 0) + qty;
-        if (newQty > (p.first['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
-        await txn.update('cart_items', {'qty': newQty}, where: 'id = ?', whereArgs: [ex.first['id']]);
+        if (_tracksStock(product) && newQty > (product['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${product['stock']})');
+        // الملاحظة الجديدة تُكتب فقط إن قُدمت — وإلا تبقى الملاحظة السابقة
+        await txn.update('cart_items', {'qty': newQty, if (note.isNotEmpty) 'note': note.trim()}, where: 'id = ?', whereArgs: [ex.first['id']]);
         return newQty;
       }
-      await txn.insert('cart_items', {'userId': userId, 'productId': productId, 'qty': qty});
+      await txn.insert('cart_items', {'userId': userId, 'productId': productId, 'qty': qty, 'note': note.trim()});
       return qty;
     });
   }
 
-  Future<void> setCartQty(int userId, int productId, int qty) async {
+  Future<void> setCartQty(int userId, int productId, int qty, {String? note}) async {
     final d = await db;
     await d.transaction((txn) async {
       if (qty <= 0) {
@@ -54,8 +64,8 @@ class OrderEngine {
       } else {
         final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
         if (p.isEmpty) throw OpFail('المنتج غير موجود');
-        if (qty > (p.first['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
-        await txn.update('cart_items', {'qty': qty}, where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
+        if (_tracksStock(p.first) && qty > (p.first['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
+        await txn.update('cart_items', {'qty': qty, if (note != null) 'note': note.trim()}, where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
       }
     });
   }
@@ -63,7 +73,7 @@ class OrderEngine {
   Future<List<Map<String, Object?>>> cartDetailed(int userId) async {
     final d = await db;
     return d.rawQuery('''
-      SELECT c.id AS cartId, c.qty, p.id AS productId, p.name, p.price, p.emoji, p.stock, p.unit, p.unitStep, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji
+      SELECT c.id AS cartId, c.qty, c.note, p.id AS productId, p.name, p.price, p.emoji, p.stock, p.unit, p.unitStep, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji
       FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
       WHERE c.userId = ? ORDER BY c.id''', [userId]);
   }
@@ -200,7 +210,7 @@ class OrderEngine {
         if (!customer.isActive) throw OpFail('حسابك غير نشط');
 
         final items = await txn.rawQuery('''
-          SELECT c.qty, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery
+          SELECT c.qty, c.note, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.stockType, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery
           FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
           WHERE c.userId = ?''', [userId]);
         if (items.isEmpty) throw OpFail('السلة فارغة');
@@ -259,7 +269,10 @@ class OrderEngine {
         final commission = calculateTieredPlatformCommission(finalTotal);
 
         // خصم مخزون شرطي ذري (مطابق لإصلاح P-09 في الويب)
+        // v16.12: الخدمات (TIME) وعند الطلب (ON_DEMAND) بلا عداد — لا خصم ولا قفل
         for (final it in items) {
+          final st = (it['stockType'] ?? 'STOCK') as String;
+          if (st != 'PREPARED' && st != 'STOCK') continue;
           final n = await txn.rawUpdate('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ? AND active = 1',
               [it['qty'], it['productId'], it['qty']]);
           if (n != 1) throw OpFail('نفد مخزون «${it['name']}» أثناء المراجعة — حدّث السلة');
@@ -288,7 +301,8 @@ class OrderEngine {
         for (final it in items) {
           final pId = it['productId'] as int;
           final appliedPrice = itemPrices[pId] ?? (it['price'] as int? ?? 0);
-          await txn.insert('order_items', {'orderId': orderId, 'productId': pId, 'name': it['name'], 'price': appliedPrice, 'qty': it['qty']});
+          // v16.12: أمر الزبون (الكتابي/الصوتي) ينتقل مع البند إلى الطلب
+          await txn.insert('order_items', {'orderId': orderId, 'productId': pId, 'name': it['name'], 'price': appliedPrice, 'qty': it['qty'], 'note': (it['note'] ?? '') as String});
         }
         await txn.delete('cart_items', where: 'userId = ?', whereArgs: [userId]);
 
