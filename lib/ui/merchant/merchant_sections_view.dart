@@ -406,59 +406,103 @@ class _MerchantSectionsViewState extends State<MerchantSectionsView> {
                               border: Border.all(color: s.isActive ? A2Z.lineOf(ctx) : A2Z.warnOf(ctx).withValues(alpha: 0.45)),
                               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
                             ),
-                            // الضغط على القسم يفتح منتجاته — الإدخال يبدأ من القسم نفسه
-                            child: ListTile(
+                            // إصلاح عرض الصف (لقطة العميل 6/12): ListTile كان يضغط
+                            // العنوان لحرف واحد عمودي عند اتساع أزرار trailing على
+                            // الشاشات الضيقة — تخطيط صريح: النص داخل Expanded مضمون،
+                            // والأزرار الأربعة مضغوطة 34px بلا اختناق للنص
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              // الضغط على القسم يفتح منتجاته — الإدخال يبدأ من القسم نفسه
                               onTap: () => _openSectionProducts(ctx, s),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              leading: ReorderableDragStartListener(
-                                index: i,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 child: Row(
-                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.drag_indicator_rounded, size: 20, color: A2Z.ink3Of(ctx)),
-                                    const SizedBox(width: 4),
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: A2Z.primaryOf(ctx).withValues(alpha: 0.08),
-                                        borderRadius: BorderRadius.circular(12),
+                                    ReorderableDragStartListener(
+                                      index: i,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.drag_indicator_rounded, size: 20, color: A2Z.ink3Of(ctx)),
+                                          const SizedBox(width: 4),
+                                          Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              color: A2Z.primaryOf(ctx).withValues(alpha: 0.08),
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(s.emoji, style: const TextStyle(fontSize: 20)),
+                                          ),
+                                        ],
                                       ),
-                                      alignment: Alignment.center,
-                                      child: Text(s.emoji, style: const TextStyle(fontSize: 22)),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            s.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: s.isActive ? A2Z.inkOf(ctx) : A2Z.ink3Of(ctx)),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            s.isActive ? '$count ${count == 1 ? 'منتج' : count == 2 ? 'منتجان' : 'منتجات'} • اضغط لإضافة منتجات القسم' : 'مخفي عن العملاء — $count ${count == 1 ? 'منتج' : 'منتجات'} محفوظة',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 10.5, color: s.isActive ? A2Z.inkSoftOf(ctx) : A2Z.warnOf(ctx)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    // أزرار القسم الأربعة — قيود مضغوطة ثابتة (34px) حتى
+                                    // لا تسرق عرض العنوان على الشاشات الضيقة
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _sectionActionIcon(
+                                          ctx,
+                                          icon: Icons.add_shopping_cart_outlined,
+                                          color: A2Z.primaryOf(ctx),
+                                          tooltip: 'إضافة منتج في هذا القسم',
+                                          onPressed: () => _openSectionProducts(ctx, s, addNew: true),
+                                        ),
+                                        _sectionActionIcon(
+                                          ctx,
+                                          icon: s.isActive ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+                                          color: s.isActive ? A2Z.okOf(ctx) : A2Z.warnOf(ctx),
+                                          tooltip: s.isActive ? 'إخفاء عن العملاء' : 'إظهار للعملاء',
+                                          onPressed: () async {
+                                            final r = await app.repo.setSectionActive(ownerId: app.me!.id, sectionId: s.id, active: !s.isActive);
+                                            if (!ctx.mounted) return;
+                                            toast(ctx, r.message, error: !r.ok);
+                                            await _reload();
+                                          },
+                                        ),
+                                        _sectionActionIcon(
+                                          ctx,
+                                          icon: Icons.edit_outlined,
+                                          color: A2Z.primaryOf(ctx),
+                                          tooltip: 'تعديل الاسم والأيقونة',
+                                          onPressed: () => _showEditSectionSheet(ctx, s),
+                                        ),
+                                        _sectionActionIcon(
+                                          ctx,
+                                          icon: Icons.delete_outline_rounded,
+                                          color: A2Z.destructiveOf(ctx),
+                                          tooltip: 'حذف القسم',
+                                          onPressed: () => _confirmDelete(ctx, s, count),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
-                              ),
-                              title: Text(
-                                s.name,
-                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: s.isActive ? A2Z.inkOf(ctx) : A2Z.ink3Of(ctx)),
-                              ),
-                              subtitle: Text(
-                                s.isActive ? '$count ${count == 1 ? 'منتج' : count == 2 ? 'منتجان' : 'منتجات'} • اضغط لإضافة منتجات القسم' : 'مخفي عن العملاء — $count ${count == 1 ? 'منتج' : 'منتجات'} محفوظة',
-                                style: TextStyle(fontSize: 11.5, color: s.isActive ? A2Z.inkSoftOf(ctx) : A2Z.warnOf(ctx)),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: Icon(Icons.add_shopping_cart_outlined, size: 20, color: A2Z.primaryOf(ctx)),
-                                    tooltip: 'إضافة منتج في هذا القسم',
-                                    onPressed: () => _openSectionProducts(ctx, s, addNew: true),
-                                  ),
-                                  IconButton(
-                                    icon: Icon(s.isActive ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 20, color: s.isActive ? A2Z.okOf(ctx) : A2Z.warnOf(ctx)),
-                                    tooltip: s.isActive ? 'إخفاء عن العملاء' : 'إظهار للعملاء',
-                                    onPressed: () async {
-                                      final r = await app.repo.setSectionActive(ownerId: app.me!.id, sectionId: s.id, active: !s.isActive);
-                                      if (!ctx.mounted) return;
-                                      toast(ctx, r.message, error: !r.ok);
-                                      await _reload();
-                                    },
-                                  ),
-                                  IconButton(icon: Icon(Icons.edit_outlined, size: 19, color: A2Z.primaryOf(ctx)), tooltip: 'تعديل الاسم والأيقونة', onPressed: () => _showEditSectionSheet(ctx, s)),
-                                  IconButton(icon: Icon(Icons.delete_outline_rounded, size: 19, color: A2Z.destructiveOf(ctx)), tooltip: 'حذف القسم', onPressed: () => _confirmDelete(ctx, s, count)),
-                                ],
                               ),
                             ),
                           );
@@ -469,6 +513,18 @@ class _MerchantSectionsViewState extends State<MerchantSectionsView> {
           );
         },
       ),
+    );
+  }
+
+  // ---------- زر قسم مضغوط ثابت العرض — لا يسرق عرض العنوان ----------
+  Widget _sectionActionIcon(BuildContext ctx, {required IconData icon, required Color color, required String tooltip, required VoidCallback onPressed}) {
+    return IconButton(
+      icon: Icon(icon, size: 18, color: color),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+      visualDensity: VisualDensity.compact,
     );
   }
 
