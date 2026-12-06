@@ -1,14 +1,15 @@
 // ============================================================
-// A2Z HORIZON — واجهة إدارة التصنيفات والفئات
-// شاشة مستقلة مخصصة لزر "التصنيفات" في لوحة إدارة التاجر
+// A2Z HORIZON — واجهة إدارة فئات المنتجات (v16.11)
+// طلب العميل 6/12: القسم طريقة إدخال تناسب النشاط (مثل: الملابس)،
+// والفئة تقسيم دقيق لمنتجات القسم (فنايل/قمصان/أكوات/ملابس أطفال).
+// الفئة كيان مستقل: إضافة وتعديل وتفعيل/إلغاء وحذف آمن — الإلغاء
+// يخفيها من شاشة الإدخال ويبقي منتجاتها كما هي.
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
-import '../common/media_helpers.dart';
 import '../common/widgets.dart';
 
 class MerchantCategoriesView extends StatefulWidget {
@@ -20,359 +21,348 @@ class MerchantCategoriesView extends StatefulWidget {
 }
 
 class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
-  // التصنيفات مشتقة من منتجات المتجر — مستقبل مخزن يُعاد تشغيله بعد أي إضافة
+  int? _storeId;
+  int? _sectionFilter; // null = كل الأقسام
+
   late Future<List<dynamic>> _future = _load();
 
   Future<List<dynamic>> _load() {
     final app = context.read<AppState>();
+    final storeId = _storeId ?? widget.initialStoreId;
     return Future.wait([
       app.repo.myStores(app.me!.id),
-      app.repo.allMerchantProducts(app.me!.id),
+      if (storeId != null) app.repo.sectionsOfStore(storeId) else Future.value(<StoreSection>[]),
+      if (storeId != null) app.repo.categoriesOfStore(storeId) else Future.value(<ProductCategory>[]),
+      if (storeId != null) app.repo.products(storeId, onlyActive: false) else Future.value(<Product>[]),
     ]);
   }
 
-  void _showAddCategoryModal(BuildContext context, List<Store> stores) {
-    final app = context.read<AppState>();
-    final nameCtrl = TextEditingController();
-    // التصنيف لا وجود له بدون منتج — لذا يُطلب أول صنف حقيقي يملأه التاجر بنفسه
-    final firstItemCtrl = TextEditingController();
-    final priceCtrl = TextEditingController();
-    final stockCtrl = TextEditingController(text: '0');
-    int? selectedStoreId = widget.initialStoreId ?? (stores.isNotEmpty ? stores.first.id : null);
+  void _reload() => setState(() => _future = _load());
 
-    if (stores.isEmpty) {
-      toast(context, 'لا يوجد متجر مسجل باسمك بعد — وافق الإدارة على نشاطك أولاً', error: true);
+  // ---------- إضافة/تعديل فئة ----------
+  void _showCategorySheet(BuildContext context, {ProductCategory? category, List<StoreSection> sections = const []}) {
+    final app = context.read<AppState>();
+    final storeId = _storeId ?? widget.initialStoreId;
+    if (storeId == null) {
+      toast(context, 'اختر المتجر أولاً', error: true);
       return;
     }
-
+    final nameCtrl = TextEditingController(text: category?.name ?? '');
+    String emoji = category?.emoji ?? '🏷️';
+    int? sectionId = category?.sectionId;
+    final emojis = ['🏷️', '👔', '👕', '🥼', '👗', '👖', '🧥', '🧦', '🍱', '🥤', '🍰', '🧺', '💊', '📱', '🛋️', '🎁'];
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.category_rounded, color: A2Z.royalBlue),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text('إضافة تصنيف جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Icon(category == null ? Icons.add_circle_outline_rounded : Icons.edit_outlined, color: A2Z.primaryOf(ctx), size: 22),
+              const SizedBox(width: 8),
+              Expanded(child: Text(category == null ? 'إضافة فئة منتجات' : 'تعديل الفئة', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  category == null
+                      ? 'الفئة تقسيم دقيق لمنتجات القسم — مثال: قسم «ملابس وأزياء» فئاته: فنايل، قمصان، أكوات، ملابس أطفال'
+                      : 'التعديل لا يمس منتجات الفئة — تعديل الاسم والأيقونة والقسم فقط',
+                  style: TextStyle(fontSize: 11.5, height: 1.5, color: A2Z.ink3Of(ctx)),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameCtrl,
+                  maxLength: 40,
+                  decoration: const InputDecoration(labelText: 'اسم الفئة *', hintText: 'مثال: فنايل', border: OutlineInputBorder(), counterText: ''),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<int>(
+                  initialValue: sectionId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'القسم المنتمية له (اختياري)', border: OutlineInputBorder(), isDense: true),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('عامة — تظهر في كل الأقسام', style: TextStyle(fontSize: 12.5))),
+                    for (final s in sections) DropdownMenuItem(value: s.id, child: Text('${s.emoji} ${s.name}', style: const TextStyle(fontSize: 12.5))),
+                  ],
+                  onChanged: (v) => setDialog(() => sectionId = v),
+                ),
+                const SizedBox(height: 10),
+                Text('أيقونة الفئة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(ctx))),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final e in emojis)
+                      InkWell(
+                        onTap: () => setDialog(() => emoji = e),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: emoji == e ? A2Z.primaryOf(ctx).withValues(alpha: 0.12) : Colors.transparent,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: emoji == e ? A2Z.primaryOf(ctx) : A2Z.lineOf(ctx)),
+                          ),
+                          child: Text(e, style: const TextStyle(fontSize: 16)),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تراجع')),
+            FilledButton.icon(
+              icon: const Icon(Icons.save_rounded, size: 17),
+              label: Text(category == null ? 'إضافة الفئة' : 'حفظ التعديل'),
+              onPressed: () async {
+                final r = await app.repo.upsertCategory(
+                  ownerId: app.me!.id,
+                  storeId: storeId,
+                  categoryId: category?.id,
+                  sectionId: sectionId,
+                  name: nameCtrl.text,
+                  emoji: emoji,
+                );
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                toast(ctx, r.message, error: !r.ok);
+                if (r.ok) _reload();
+              },
             ),
           ],
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'التصنيف يظهر في القائمة بإضافة أول صنف حقيقي فيه — لن يُنشر أي صنف وهمي. أكمل بيانات أول منتج في هذا التصنيف:',
-                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
-              ),
-              const SizedBox(height: 12),
-              if (stores.length > 1) ...[
-                const Text('اختر الفرع / المتجر:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<int>(
-                  initialValue: selectedStoreId,
-                  isExpanded: true,
-                  items: stores.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))).toList(),
-                  onChanged: (id) => selectedStoreId = id,
-                ),
-                const SizedBox(height: 12),
-              ],
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(
-                  labelText: 'اسم التصنيف / القسم *',
-                  hintText: 'مثال: مشروبات ساخنة، حلويات، لحوم…',
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: firstItemCtrl,
-                decoration: InputDecoration(
-                  labelText: 'اسم أول صنف في التصنيف *',
-                  hintText: 'مثال: شاي أخضر بالنعناع',
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: priceCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: 'السعر (ر.ي) *',
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: stockCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'المخزون',
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          ElevatedButton(
-            onPressed: () async {
-              final cat = nameCtrl.text.trim();
-              if (cat.isEmpty) {
-                toast(context, 'يرجى كتابة اسم التصنيف', error: true);
-                return;
-              }
-              final itemName = firstItemCtrl.text.trim();
-              final price = Money.parse(priceCtrl.text);
-              if (itemName.length < 2 || price <= 0) {
-                toast(context, 'أدخل اسم الصنف الأول وسعره الصحيح', error: true);
-                return;
-              }
-              // إنشاء منتج حقيقي يملأه التاجر (لا يُنشر أي صنف تجريبي وهمي)
-              final r = await app.repo.upsertProduct(
-                ownerId: app.me!.id,
-                storeId: selectedStoreId ?? stores.first.id,
-                name: itemName,
-                category: cat,
-                price: price,
-                stock: int.tryParse(stockCtrl.text.trim()) ?? 0,
-                emoji: '📦',
-                desc: '',
-              );
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              toast(context, r.ok ? 'أُضيف التصنيف «$cat» مع أول صنف فيه ✓' : r.message, error: !r.ok);
-              if (r.ok) setState(() => _future = _load());
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: A2Z.royalBlue, foregroundColor: Colors.white),
-            child: const Text('إضافة التصنيف'),
-          ),
-        ],
       ),
     );
   }
 
-  void _showCategoryProducts(BuildContext context, String category, List<Product> products) {
-    final catProducts = products.where((p) => p.category == category).toList();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        height: MediaQuery.of(ctx).size.height * 0.70,
-        decoration: BoxDecoration(
-          color: A2Z.surfaceOf(ctx),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(MediaHelpers.getCategoryIcon(category), color: A2Z.royalBlue, size: 22),
-                    const SizedBox(width: 8),
-                    Text('منتجات قسم «$category»', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                  ],
-                ),
-                IconButton(icon: const Icon(Icons.close), tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx)),
-              ],
-            ),
-            Text('${catProducts.length} منتجات في هذا التصنيف', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
-            const Divider(height: 20),
-            Expanded(
-              child: catProducts.isEmpty
-                  ? const Center(child: Text('لا توجد منتجات مسجلة في هذا القسم'))
-                  : ListView.builder(
-                      itemCount: catProducts.length,
-                      itemBuilder: (ctx, i) {
-                        final p = catProducts[i];
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: ProductMediaImage(category: p.category, name: p.name, size: 45),
-                          ),
-                          title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                          subtitle: Text('المخزون: ${p.stock} ${p.unit}', style: const TextStyle(fontSize: 11)),
-                          trailing: Text('${Money.fmt(p.price)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
+  // ---------- حذف فئة مع تأكيد صريح ----------
+  Future<void> _confirmDelete(BuildContext context, ProductCategory c, int productsCount) async {
+    final ok = await A2ZDialogs.confirm(
+      context,
+      title: 'حذف الفئة «${c.name}»؟',
+      message: productsCount > 0
+          ? 'تحتوي هذه الفئة على $productsCount منتجات. ستُحفظ المنتجات كلها وتصبح بلا فئة — لا يُحذف أي منتج.'
+          : 'الفئة لا تحتوي منتجات — حذفها لا يمس شيئاً.',
+      confirmLabel: 'حذف الفئة',
+      cancelLabel: 'تراجع',
+      danger: true,
+      icon: Icons.delete_outline_rounded,
     );
+    if (!ok) return;
+    final app = context.read<AppState>();
+    final r = await app.repo.deleteCategory(ownerId: app.me!.id, categoryId: c.id);
+    if (!context.mounted) return;
+    toast(context, r.message, error: !r.ok);
+    if (r.ok) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
-    // إعادة البناء عند تحديث الحالة العامة (bump)
-    context.watch<AppState>();
-
+    final effectiveStoreId = _storeId ?? widget.initialStoreId;
     return Scaffold(
-      appBar: A2ZAppBar(title: 'إدارة التصنيفات والفئات'),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          final next = _load();
-          setState(() => _future = next);
-          try {
-            await next;
-          } catch (_) {
-            // الخطأ يعرضه FutureBuilder عبر ErrorRetryCard
-          }
-        },
-        child: FutureBuilder<List<dynamic>>(
+      appBar: A2ZAppBar(
+        title: 'فئات المنتجات',
+        subtitle: 'الفئة تقسيم دقيق داخل القسم: فنايل، قمصان، أكوات…',
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            tooltip: 'إضافة فئة',
+            onPressed: () async {
+              final app = context.read<AppState>();
+              final sections = effectiveStoreId != null ? await app.repo.sectionsOfStore(effectiveStoreId) : <StoreSection>[];
+              if (!context.mounted) return;
+              _showCategorySheet(context, sections: sections);
+            },
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<dynamic>>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const LoadingView(label: 'جارٍ تحميل التصنيفات…');
+            return const LoadingView(label: 'جارٍ تحميل الفئات…');
           }
           if (snap.hasError) {
-            return ErrorRetryCard(label: 'تعذر تحميل التصنيفات', onRetry: () => setState(() => _future = _load()));
-          }
-          if (snap.data == null) {
-            return const LoadingView(label: 'جارٍ تحميل التصنيفات…');
+            return ErrorRetryCard(label: 'تعذر تحميل الفئات', onRetry: _reload);
           }
           final stores = snap.data![0] as List<Store>;
-          final allProducts = snap.data![1] as List<Product>;
-
-          // تجميع التصنيفات مع عدد المنتجات
-          final Map<String, int> categoryCounts = {};
-          for (final p in allProducts) {
-            final cat = p.category.trim().isNotEmpty ? p.category.trim() : 'عام';
-            categoryCounts[cat] = (categoryCounts[cat] ?? 0) + 1;
+          if (stores.isEmpty) {
+            return const EmptyState(icon: '🏪', title: 'لا يوجد متجر بعد', sub: 'سجّل منشأتك التجارية أولاً ثم أنشئ فئاتك');
           }
+          final sections = snap.data![1] as List<StoreSection>;
+          final categories = snap.data![2] as List<ProductCategory>;
+          final products = snap.data![3] as List<Product>;
 
-          final categories = categoryCounts.keys.toList();
+          // عدد منتجات كل فئة + المنتجات بلا فئة
+          final productsInCategory = <int?, int>{};
+          for (final p in products) {
+            productsInCategory[p.categoryId] = (productsInCategory[p.categoryId] ?? 0) + 1;
+          }
+          final noCategoryCount = productsInCategory[null] ?? 0;
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
+          // الفلترة بالقسم: تعرض فئات القسم + الفئات العامة
+          final visible = categories.where((c) => _sectionFilter == null || c.sectionId == _sectionFilter || c.sectionId == null).toList();
+
+          return Column(
             children: [
-              // كارت ترويسة
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0F2038), Color(0xFF153A60)],
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
+              // ---------- محدد المتجر ----------
+              if (stores.length > 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: DropdownButtonFormField<int>(
+                    key: ValueKey('categories-store-$effectiveStoreId'),
+                    initialValue: effectiveStoreId,
+                    decoration: const InputDecoration(labelText: 'المتجر / الفرع', border: OutlineInputBorder(), isDense: true, prefixIcon: Icon(Icons.storefront_rounded)),
+                    items: [for (final s in stores) DropdownMenuItem(value: s.id, child: Text('${s.emoji} ${s.name}', style: const TextStyle(fontSize: 13)))],
+                    onChanged: (v) => setState(() {
+                      _storeId = v!;
+                      _sectionFilter = null;
+                      _future = _load();
+                    }),
                   ),
-                  borderRadius: BorderRadius.circular(18),
                 ),
+              // ---------- شرائح تصفية بالأقسام ----------
+              if (sections.isNotEmpty)
+                SizedBox(
+                  height: 46,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: ChoiceChip(
+                          label: const Text('كل الأقسام', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                          selected: _sectionFilter == null,
+                          onSelected: (_) => setState(() => _sectionFilter = null),
+                        ),
+                      ),
+                      for (final s in sections)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: ChoiceChip(
+                            avatar: Text(s.emoji, style: const TextStyle(fontSize: 12)),
+                            label: Text(s.name, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            selected: _sectionFilter == s.id,
+                            onSelected: (_) => setState(() => _sectionFilter = s.id),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), shape: BoxShape.circle),
-                      child: const Icon(Icons.category_rounded, color: Colors.white, size: 28),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('أقسام وتصنيفات المتجر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
-                          const SizedBox(height: 2),
-                          Text('${categories.length} تصنيفات نشطة في القائمة', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () => _showAddCategoryModal(context, stores),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: A2Z.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('تصنيف جديد +', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
-                    ),
+                    Text('فئات المتجر', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                    const Spacer(),
+                    if (noCategoryCount > 0)
+                      Text('منتجات بلا فئة: $noCategoryCount', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.warnOf(context))),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-
-              // قائمة التصنيفات
-              if (categories.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.category_outlined, size: 54, color: Colors.grey),
-                      const SizedBox(height: 12),
-                      const Text('لا توجد تصنيفات مسجلة بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                      const SizedBox(height: 6),
-                      const Text('أضف تصنيفات لترتيب منتجاتك وتسهيل تصفح الزبائن', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    ],
-                  ),
-                )
-              else
-                ...categories.map((cat) {
-                  final count = categoryCounts[cat] ?? 0;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: ListTile(
-                      onTap: () => _showCategoryProducts(context, cat, allProducts),
-                      leading: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12)),
-                        alignment: Alignment.center,
-                        child: Icon(MediaHelpers.getCategoryIcon(cat), color: A2Z.royalBlue, size: 22),
-                      ),
-                      title: Text(cat, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                      subtitle: Text('$count منتجات متوفرة', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
-                      trailing: const Row(
-                        mainAxisSize: MainAxisSize.min,
+              // ---------- قائمة الفئات ----------
+              Expanded(
+                child: visible.isEmpty
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('عرض الأصناف', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.royalBlue)),
-                          SizedBox(width: 4),
-                          Icon(Icons.arrow_forward_ios, size: 12, color: A2Z.royalBlue),
+                          const Expanded(
+                            child: EmptyState(
+                              icon: '🏷️',
+                              title: 'لا توجد فئات بعد',
+                              sub: 'الفئة تقسيم منتجات القسم — مثال: قسم الملابس فئاته فنايل وقمصان وأكوات',
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 28),
+                            child: FilledButton.icon(
+                              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                              label: const Text('إضافة فئة'),
+                              onPressed: () async {
+                                final app = context.read<AppState>();
+                                final sections2 = effectiveStoreId != null ? await app.repo.sectionsOfStore(effectiveStoreId) : <StoreSection>[];
+                                if (!context.mounted) return;
+                                _showCategorySheet(context, sections: sections2);
+                              },
+                            ),
+                          ),
                         ],
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        itemCount: visible.length,
+                        itemBuilder: (ctx, i) {
+                          final c = visible[i];
+                          final count = productsInCategory[c.id] ?? 0;
+                          final sectionName = c.sectionId != null ? sections.where((s) => s.id == c.sectionId).firstOrNull?.name : null;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: A2Z.surfaceOf(ctx),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: c.isActive ? A2Z.lineOf(ctx) : A2Z.warnOf(ctx).withValues(alpha: 0.45)),
+                            ),
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              leading: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(color: A2Z.primaryOf(ctx).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+                                alignment: Alignment.center,
+                                child: Text(c.emoji, style: const TextStyle(fontSize: 20)),
+                              ),
+                              title: Text(
+                                c.name,
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: c.isActive ? A2Z.inkOf(ctx) : A2Z.ink3Of(ctx)),
+                              ),
+                              subtitle: Text(
+                                '${count == 0 ? 'بلا منتجات' : '$count ${count == 1 ? 'منتج' : 'منتجات'}'}'
+                                '${sectionName != null ? ' • $sectionName' : ' • عامة'}'
+                                ' • ${c.isActive ? 'مفعّلة في الإدخال' : 'ملغاة — مخفية عن الإدخال'}',
+                                style: TextStyle(fontSize: 11, color: c.isActive ? A2Z.inkSoftOf(ctx) : A2Z.warnOf(ctx)),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: Icon(c.isActive ? Icons.toggle_on_rounded : Icons.toggle_off_rounded, size: 24, color: c.isActive ? A2Z.okOf(ctx) : A2Z.ink3Of(ctx)),
+                                    tooltip: c.isActive ? 'إلغاء التفعيل — تختفي من شاشة الإدخال' : 'تفعيل — تظهر في شاشة الإدخال',
+                                    onPressed: () async {
+                                      final app = ctx.read<AppState>();
+                                      final r = await app.repo.setCategoryActive(ownerId: app.me!.id, categoryId: c.id, active: !c.isActive);
+                                      if (!ctx.mounted) return;
+                                      toast(ctx, r.message, error: !r.ok);
+                                      if (r.ok) _reload();
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: Icon(Icons.edit_outlined, size: 19, color: A2Z.primaryOf(ctx)),
+                                    tooltip: 'تعديل الفئة',
+                                    onPressed: () => _showCategorySheet(ctx, category: c, sections: sections),
+                                  ),
+                                  IconButton(
+                                    icon: Icon(Icons.delete_outline_rounded, size: 19, color: A2Z.destructiveOf(ctx)),
+                                    tooltip: 'حذف الفئة',
+                                    onPressed: () => _confirmDelete(ctx, c, count),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
-                  );
-                }),
+              ),
             ],
           );
         },
-        ),
       ),
     );
   }

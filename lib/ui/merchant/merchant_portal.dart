@@ -27,6 +27,7 @@ import 'merchant_staff_view.dart';
 import 'merchant_inventory_stock_view.dart';
 import 'merchant_products_catalog_view.dart';
 import 'merchant_sections_view.dart';
+import 'merchant_categories_view.dart';
 import 'merchant_pricing_view.dart';
 import 'merchant_delivery_management_view.dart';
 import 'merchant_coupons_management_view.dart';
@@ -1164,11 +1165,21 @@ class _MerchantHomeState extends State<_MerchantHome> {
                         // ===== الخدمات الثلاث الأولى (طلب العميل: الأقسام ثم التسعير ثم الفريق) =====
                         _buildWhiteBtn(
                           icon: Icons.category_outlined,
-                          label: 'الأقسام',
+                          label: 'أقسام الإدخال',
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (_) => MerchantSectionsView(initialStoreId: activeStore?.id),
+                            ),
+                          ),
+                        ),
+                        _buildWhiteBtn(
+                          icon: Icons.label_outline,
+                          label: 'فئات المنتجات',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MerchantCategoriesView(initialStoreId: activeStore?.id),
                             ),
                           ),
                         ),
@@ -5427,9 +5438,15 @@ class _MerchantMore extends StatelessWidget {
                     ),
                     A2ZSettingsTile(
                       icon: Icons.category_outlined,
-                      title: 'الأقسام',
-                      subtitle: 'أقسام المتجر: إضافة وترتيب وإخفاء — مطعم يفتح ملابس بنقرة',
+                      title: 'أقسام إدخال المنتجات',
+                      subtitle: 'القسم طريقة إدخال تناسب نشاطك — اضغط القسم وأضف منتجاته مباشرة',
                       onTap: push(MerchantSectionsView(initialStoreId: primaryStore.id)),
+                    ),
+                    A2ZSettingsTile(
+                      icon: Icons.label_outline,
+                      title: 'فئات المنتجات',
+                      subtitle: 'الفئة تقسيم دقيق داخل القسم — فنايل، قمصان، أكوات، ملابس أطفال',
+                      onTap: push(MerchantCategoriesView(initialStoreId: primaryStore.id)),
                     ),
                     A2ZSettingsTile(
                       icon: Icons.local_shipping_outlined,

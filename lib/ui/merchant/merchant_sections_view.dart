@@ -1,16 +1,18 @@
 // ============================================================
-// A2Z HORIZON — خدمة «الأقسام» (v16.10)
-// إدارة أقسام المتجر: إضافة من كتالوج جاهز أو قسم مخصص، ترتيب بالسحب
-// محفوظ في القاعدة، إخفاء دون حذف المنتجات، وحذف آمن.
-// الهدف التصريحي للعميل: مطعم يفتح قسم ملابس بكل سهولة —
-// لذا الكتالوج يعرض أنشطة الجميع للجميع بلا تصفية بحسب النشاط.
+// A2Z HORIZON — خدمة «أقسام إدخال المنتجات» (v16.11)
+// طلب العميل 6/12: القسم = طريقة إدخال المنتجات التي تناسب كل الأنشطة،
+// والضغط على القسم يفتح منتجاته لإضافتها مباشرة (اسم، صور، فئة، تسعير،
+// كمية) — إضافة من كتالوج جاهز أو قسم مخصص، ترتيب بالسحب محفوظ بالقاعدة،
+// إخفاء دون حذف المنتجات، وحذف آمن.
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import 'merchant_product_wizard.dart';
 
 /// كتالوج أنواع الأقسام الجاهزة — مجموعات من كل الأنشطة.
 /// تُعرض كاملة لأي متجر بغضّ النظر عن نشاطه: هذا هو مضمون «قسم ملابس داخل مطعم».
@@ -280,8 +282,8 @@ class _MerchantSectionsViewState extends State<MerchantSectionsView> {
     final effectiveStoreId = _storeId ?? widget.initialStoreId;
     return Scaffold(
       appBar: A2ZAppBar(
-        title: 'الأقسام',
-        subtitle: 'نظّم متجرك بأقسام — أضف أي قسم لأي نشاط بنقرة',
+        title: 'أقسام إدخال المنتجات',
+        subtitle: 'القسم طريقة إدخال تناسب نشاطك — اضغط القسم وأضف منتجاته',
         actions: [
           IconButton(icon: const Icon(Icons.add_circle_outline_rounded), tooltip: 'إضافة قسم', onPressed: () async {
             final stores = await app.repo.myStores(app.me!.id);
@@ -395,20 +397,22 @@ class _MerchantSectionsViewState extends State<MerchantSectionsView> {
                         itemBuilder: (ctx, i) {
                           final s = sections[i];
                           final count = productsInSection[s.id] ?? 0;
-                          return ReorderableDragStartListener(
+                          return Container(
                             key: ValueKey('section-${s.id}'),
-                            index: i,
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              decoration: BoxDecoration(
-                                color: A2Z.surfaceOf(ctx),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: s.isActive ? A2Z.lineOf(ctx) : A2Z.warnOf(ctx).withValues(alpha: 0.45)),
-                                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
-                              ),
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                                leading: Row(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: A2Z.surfaceOf(ctx),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: s.isActive ? A2Z.lineOf(ctx) : A2Z.warnOf(ctx).withValues(alpha: 0.45)),
+                              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
+                            ),
+                            // الضغط على القسم يفتح منتجاته — الإدخال يبدأ من القسم نفسه
+                            child: ListTile(
+                              onTap: () => _openSectionProducts(ctx, s),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              leading: ReorderableDragStartListener(
+                                index: i,
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(Icons.drag_indicator_rounded, size: 20, color: A2Z.ink3Of(ctx)),
@@ -425,31 +429,36 @@ class _MerchantSectionsViewState extends State<MerchantSectionsView> {
                                     ),
                                   ],
                                 ),
-                                title: Text(
-                                  s.name,
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: s.isActive ? A2Z.inkOf(ctx) : A2Z.ink3Of(ctx)),
-                                ),
-                                subtitle: Text(
-                                  s.isActive ? '$count ${count == 1 ? 'منتج' : count == 2 ? 'منتجان' : 'منتجات'} • ظاهر للعملاء' : 'مخفي عن العملاء — $count ${count == 1 ? 'منتج' : 'منتجات'} محفوظة',
-                                  style: TextStyle(fontSize: 11.5, color: s.isActive ? A2Z.inkSoftOf(ctx) : A2Z.warnOf(ctx)),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: Icon(s.isActive ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 20, color: s.isActive ? A2Z.okOf(ctx) : A2Z.warnOf(ctx)),
-                                      tooltip: s.isActive ? 'إخفاء عن العملاء' : 'إظهار للعملاء',
-                                      onPressed: () async {
-                                        final r = await app.repo.setSectionActive(ownerId: app.me!.id, sectionId: s.id, active: !s.isActive);
-                                        if (!ctx.mounted) return;
-                                        toast(ctx, r.message, error: !r.ok);
-                                        await _reload();
-                                      },
-                                    ),
-                                    IconButton(icon: Icon(Icons.edit_outlined, size: 19, color: A2Z.primaryOf(ctx)), tooltip: 'تعديل الاسم والأيقونة', onPressed: () => _showEditSectionSheet(ctx, s)),
-                                    IconButton(icon: Icon(Icons.delete_outline_rounded, size: 19, color: A2Z.destructiveOf(ctx)), tooltip: 'حذف القسم', onPressed: () => _confirmDelete(ctx, s, count)),
-                                  ],
-                                ),
+                              ),
+                              title: Text(
+                                s.name,
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: s.isActive ? A2Z.inkOf(ctx) : A2Z.ink3Of(ctx)),
+                              ),
+                              subtitle: Text(
+                                s.isActive ? '$count ${count == 1 ? 'منتج' : count == 2 ? 'منتجان' : 'منتجات'} • اضغط لإضافة منتجات القسم' : 'مخفي عن العملاء — $count ${count == 1 ? 'منتج' : 'منتجات'} محفوظة',
+                                style: TextStyle(fontSize: 11.5, color: s.isActive ? A2Z.inkSoftOf(ctx) : A2Z.warnOf(ctx)),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: Icon(Icons.add_shopping_cart_outlined, size: 20, color: A2Z.primaryOf(ctx)),
+                                    tooltip: 'إضافة منتج في هذا القسم',
+                                    onPressed: () => _openSectionProducts(ctx, s, addNew: true),
+                                  ),
+                                  IconButton(
+                                    icon: Icon(s.isActive ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 20, color: s.isActive ? A2Z.okOf(ctx) : A2Z.warnOf(ctx)),
+                                    tooltip: s.isActive ? 'إخفاء عن العملاء' : 'إظهار للعملاء',
+                                    onPressed: () async {
+                                      final r = await app.repo.setSectionActive(ownerId: app.me!.id, sectionId: s.id, active: !s.isActive);
+                                      if (!ctx.mounted) return;
+                                      toast(ctx, r.message, error: !r.ok);
+                                      await _reload();
+                                    },
+                                  ),
+                                  IconButton(icon: Icon(Icons.edit_outlined, size: 19, color: A2Z.primaryOf(ctx)), tooltip: 'تعديل الاسم والأيقونة', onPressed: () => _showEditSectionSheet(ctx, s)),
+                                  IconButton(icon: Icon(Icons.delete_outline_rounded, size: 19, color: A2Z.destructiveOf(ctx)), tooltip: 'حذف القسم', onPressed: () => _confirmDelete(ctx, s, count)),
+                                ],
                               ),
                             ),
                           );
@@ -460,6 +469,14 @@ class _MerchantSectionsViewState extends State<MerchantSectionsView> {
           );
         },
       ),
+    );
+  }
+
+  // ---------- فتح منتجات القسم: عرض + إضافة منتج في القسم مباشرة ----------
+  void _openSectionProducts(BuildContext context, StoreSection s, {bool addNew = false}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SectionProductsPage(section: s, openAddOnStart: addNew)),
     );
   }
 }
@@ -527,6 +544,210 @@ class _CustomSectionCardState extends State<_CustomSectionCard> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// صفحة منتجات القسم — طلب العميل: «مفروض أضغط على القسم وأضيف منتجات
+// القسم: اسم المنتج، صورة أو صور، المقاسات، الرقم التسلسلي، سعر
+// التكلفة والكمية المتاحة» — من هنا يبدأ معالج الإدخال المخصص للقسم.
+// ============================================================
+class SectionProductsPage extends StatefulWidget {
+  final StoreSection section;
+  final bool openAddOnStart;
+  const SectionProductsPage({super.key, required this.section, this.openAddOnStart = false});
+
+  @override
+  State<SectionProductsPage> createState() => _SectionProductsPageState();
+}
+
+class _SectionProductsPageState extends State<SectionProductsPage> {
+  String _search = '';
+  bool _handledStartAdd = false;
+
+  Future<List<Product>> _load() async {
+    final app = context.read<AppState>();
+    return app.repo.productsBySection(widget.section.storeId, widget.section.id);
+  }
+
+  void _openWizard({Product? product, int initialStep = 0}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MerchantProductWizard(storeId: widget.section.storeId, presetSectionId: widget.section.id, product: product, initialStep: initialStep),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.openAddOnStart && !_handledStartAdd && mounted) {
+      // إضافة منتج مباشرة عند فتح الصفحة من زر «+» داخل القسم — مرة واحدة فقط
+      _handledStartAdd = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openWizard();
+      });
+    }
+    final app = context.watch<AppState>();
+    return Scaffold(
+      appBar: A2ZAppBar(
+        title: '${widget.section.emoji} منتجات ${widget.section.name}',
+        subtitle: 'القسم = طريقة إدخال — أضف منتجات هذا القسم بمعالج 4 خطوات',
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            tooltip: 'إضافة منتج في هذا القسم',
+            onPressed: () => _openWizard(),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'section-products-fab-${widget.section.id}',
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('إضافة منتج في هذا القسم', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+        onPressed: () => _openWizard(),
+      ),
+      body: FutureBuilder<List<Product>>(
+        future: _load(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ تحميل منتجات القسم…');
+          }
+          final products = (snap.data ?? <Product>[]).where((p) {
+            if (_search.trim().isEmpty) return true;
+            final q = _search.trim().toLowerCase();
+            return p.displayName.toLowerCase().contains(q) || p.barcode.contains(q);
+          }).toList();
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: TextField(
+                  onChanged: (v) => setState(() => _search = v),
+                  decoration: const InputDecoration(
+                    labelText: 'بحث بالاسم أو الرقم التسلسلي',
+                    prefixIcon: Icon(Icons.search_rounded),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text('${products.length} ${products.length == 1 ? 'منتج' : 'منتجات'} في «${widget.section.name}»', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                ),
+              ),
+              Expanded(
+                child: products.isEmpty
+                    ? EmptyState(
+                        icon: '🛒',
+                        title: 'لا توجد منتجات في هذا القسم بعد',
+                        sub: 'اضغط «إضافة منتج في هذا القسم» — أدخل الاسم والصور ثم التسعير ثم الكمية',
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+                        itemCount: products.length,
+                        itemBuilder: (ctx, i) {
+                          final p = products[i];
+                          return _SectionProductCard(
+                            product: p,
+                            onOpen: () => _openWizard(product: p, initialStep: 0),
+                            onActions: () async {
+                              await showProductActionsSheet(context, p, onChanged: () {
+                                if (mounted) setState(() {});
+                                app.bump();
+                              });
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// بطاقة منتج داخل القسم — صورة ملتقطة أو رمز، الاسم مع الحجم، التسعير، والتوفر
+class _SectionProductCard extends StatelessWidget {
+  final Product product;
+  final VoidCallback onOpen;
+  final VoidCallback onActions;
+  const _SectionProductCard({required this.product, required this.onOpen, required this.onActions});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    final hasImg = p.displayImage.startsWith('data:') || p.displayImage.startsWith('http');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.active == 1 ? A2Z.lineOf(context) : A2Z.warnOf(context).withValues(alpha: 0.4)),
+      ),
+      child: ListTile(
+        onTap: onOpen,
+        onLongPress: onActions,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        leading: hasImg
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(width: 48, height: 48, child: ProductImage.memory(p.displayImage)),
+              )
+            : Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: A2Z.primaryOf(context).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+                alignment: Alignment.center,
+                child: Text(p.emoji, style: const TextStyle(fontSize: 22)),
+              ),
+        title: Text(
+          p.displayName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: p.active == 1 ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                p.isTimeBased
+                    ? 'خدمة — حجز موعد بالوقت'
+                    : p.isOnDemand
+                        ? 'متوفر عند الطلب'
+                        : '${p.stockTypeLabel}: ${p.stepsLabel(p.stock)}',
+                style: TextStyle(fontSize: 10.5, color: p.isOutOfStock ? A2Z.destructiveOf(context) : A2Z.inkSoftOf(context)),
+              ),
+              const SizedBox(height: 3),
+              Wrap(
+                spacing: 6,
+                runSpacing: 3,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('${Money.fmt(p.advertisedUnitPrice)} ر.ي', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
+                  if (p.hasWholesale) Text('جملة ≥${p.wholesaleMinQty}', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+                  if (p.hasSpecialPrice) Text('سعر خاص ✓', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: A2Z.warnOf(context))),
+                  if (p.isOutOfStock) Text('انتهت الكمية - غير متوفر اليوم', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context))),
+                ],
+              ),
+            ],
+          ),
+        ),
+        trailing: IconButton(
+          icon: Icon(Icons.more_vert_rounded, size: 20, color: A2Z.ink3Of(context)),
+          tooltip: 'أزرار التعديل الثلاثة',
+          onPressed: onActions,
+        ),
       ),
     );
   }

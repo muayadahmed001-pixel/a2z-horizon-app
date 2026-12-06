@@ -1,6 +1,9 @@
 // ============================================================
-// A2Z HORIZON — واجهة كتالوج المنتجات والتسعير
-// شاشة مستقلة مخصصة لزر "المنتجات" في لوحة إدارة التاجر
+// A2Z HORIZON — واجهة كتالوج المنتجات والتسعير (v16.11)
+// طلب العميل 6/12: بدل رمز المنتج التاجر يضيف صورته، والمنتج يظهر
+// باسمه مع الحجم وطريقة تسعيره ونوع توفره. الإضافة عبر معالج 4 خطوات
+// (بيانات ← تسعير ← مستويات بيع ← كمية/وقت)، والتعديل من 3 أزرار
+// منفصلة داخل شريط إجراءات المنتج — بدون حذف وإعادة إدخال.
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +13,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import 'merchant_product_wizard.dart';
 
 class MerchantProductsCatalogView extends StatefulWidget {
   final int? initialStoreId;
@@ -20,7 +24,9 @@ class MerchantProductsCatalogView extends StatefulWidget {
 }
 
 class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogView> {
-  String _selectedCategory = 'الكل';
+  int? _storeId;
+  int? _sectionFilter;
+  int? _categoryFilter;
   String _searchQ = '';
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -30,430 +36,80 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
     super.dispose();
   }
 
-  void _showAddProductModal(BuildContext context, List<Store> stores) {
-    final app = context.read<AppState>();
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final catCtrl = TextEditingController();
-    final priceCtrl = TextEditingController();
-    final wholesalePriceCtrl = TextEditingController();
-    final wholesaleMinCtrl = TextEditingController(text: '6');
-    final bulkPriceCtrl = TextEditingController();
-    final bulkMinCtrl = TextEditingController(text: '24');
-    final stockCtrl = TextEditingController(text: '20');
-    final unitCtrl = TextEditingController(text: 'حبة');
-    final barcodeCtrl = TextEditingController();
-    final selectedSizes = <String>{};
-    final selectedColors = <String>{};
-    String selectedPhotoEmoji = '📦';
-    int? selectedStoreId = widget.initialStoreId ?? (stores.isNotEmpty ? stores.first.id : null);
+  void _openWizard(BuildContext context, {required Product product}) {
+    showProductActionsSheet(context, product, onChanged: () => context.read<AppState>().bump());
+  }
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setMState) {
-          return Container(
-            height: MediaQuery.of(ctx).size.height * 0.90,
-            decoration: BoxDecoration(
-              color: A2Z.surfaceOf(ctx),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.add_box_rounded, color: A2Z.royalBlue, size: 24),
-                          SizedBox(width: 8),
-                          Text('إضافة منتج جديد وتخصيص التسعير', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                        ],
-                      ),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                    ],
-                  ),
-                  const Divider(height: 20),
-
-                  // المتجر / الفرع
-                  if (stores.length > 1) ...[
-                    const Text('إضافة للمتجر / الفرع:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedStoreId,
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                      ),
-                      items: stores.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
-                      onChanged: (id) => setMState(() => selectedStoreId = id),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-
-                  // الاسم
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'اسم المنتج',
-                      prefixIcon: const Icon(Icons.shopping_bag_outlined),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // الوصف والمواصفات (تعديلات زياد صورة 3 و 4)
-                  TextField(
-                    controller: descCtrl,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      labelText: 'وصف ومواصفات المنتج (الماركة، الخامة، الاستخدام)',
-                      hintText: 'مثال: فستان سهرة تركي فاخر، قماش حرير طبيعي…',
-                      prefixIcon: const Icon(Icons.description_outlined),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // التصنيف والوحدة
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: catCtrl,
-                          decoration: InputDecoration(
-                            labelText: 'التصنيف / الفئة',
-                            hintText: 'مثال: مواد غذائية',
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: unitCtrl,
-                          decoration: InputDecoration(
-                            labelText: 'وحدة البيع',
-                            hintText: 'حبة / كجم / كرتون',
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // سعر التجزئة والمخزون
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: priceCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: 'سعر التجزئة (ر.ي)',
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: stockCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: 'الكمية الافتتاحية',
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // شرائح أسعار الجملة وجملة الجملة (الجزء 3)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFBFDBFE)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-            const Text('شرائح البيع المتدرج (الجملة وجملة الجملة) ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1E40AF))),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: wholesalePriceCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(labelText: 'سعر الجملة (ر.ي)', isDense: true),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextField(
-                                controller: wholesaleMinCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(labelText: 'الحد الأدنى للجملة', isDense: true),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: bulkPriceCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(labelText: 'سعر جملة الجملة (ر.ي)', isDense: true),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextField(
-                                controller: bulkMinCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(labelText: 'حد أدنى جملة الجملة', isDense: true),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // الباركود
-                  // خيارات المقاسات والألوان بحسب نوع البضاعة (ملابس، أحذية، مستحضرات، مفروشات، منزلية)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.style_outlined, size: 18, color: Color(0xFF0D47A1)),
-                            SizedBox(width: 6),
-                            Text('خيارات السلعة (المقاسات، الألوان، والأيقونة):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text('المقاسات المتاحة (اختر ما يناسب بضاعتك):', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: ['S', 'M', 'L', 'XL', 'XXL', '38', '39', '40', '41', '42', '43', '44', 'وسط', 'كبير'].map((sz) {
-                            final isSel = selectedSizes.contains(sz);
-                            return FilterChip(
-                              label: Text(sz, style: TextStyle(fontSize: 11, color: isSel ? Colors.white : Colors.black87, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
-                              selected: isSel,
-                              selectedColor: const Color(0xFF0D47A1),
-                              onSelected: (val) {
-                                setMState(() {
-                                  if (val) {
-                                    selectedSizes.add(sz);
-                                  } else {
-                                    selectedSizes.remove(sz);
-                                  }
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 10),
-                        Text('الألوان المتاحة:', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: ['أسود', 'أبيض', 'كحلي', 'بيج', 'بني', 'رمادي', 'أحمر', 'أزرق', 'ذهبي', 'وردي'].map((col) {
-                            final isSel = selectedColors.contains(col);
-                            return FilterChip(
-                              label: Text(col, style: TextStyle(fontSize: 11, color: isSel ? Colors.white : Colors.black87, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
-                              selected: isSel,
-                              selectedColor: const Color(0xFF0D47A1),
-                              onSelected: (val) {
-                                setMState(() {
-                                  if (val) {
-                                    selectedColors.add(col);
-                                  } else {
-                                    selectedColors.remove(col);
-                                  }
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 10),
-                        Text('أيقونة السلعة المرئية:', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 8,
-                          children: ['👕', '👟', '👗', '👠', '💄', '🧴', '🛋️', '📱', '🥘', '📦'].map((em) {
-                            final isSel = selectedPhotoEmoji == em;
-                            return InkWell(
-                              onTap: () => setMState(() => selectedPhotoEmoji = em),
-                              child: Container(
-                                padding: const EdgeInsets.all(7),
-                                decoration: BoxDecoration(
-                                  color: isSel ? const Color(0xFFDBEAFE) : Colors.white,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: isSel ? const Color(0xFF0D47A1) : Colors.black12, width: isSel ? 2 : 1),
-                                ),
-                                child: Text(em, style: const TextStyle(fontSize: 18)),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: barcodeCtrl,
-                          decoration: InputDecoration(
-                            labelText: 'الباركود (اختياري)',
-                            prefixIcon: const Icon(Icons.qr_code_scanner),
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton.icon(
-                        onPressed: () {
-                          barcodeCtrl.text = '629${DateTime.now().millisecondsSinceEpoch.toString().substring(4)}';
-                        },
-                        icon: const Icon(Icons.auto_fix_high, size: 16),
-                        label: const Text('توليد آلي'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  ElevatedButton(
-                    onPressed: () async {
-                      final name = nameCtrl.text.trim();
-                      final price = int.tryParse(priceCtrl.text.trim());
-                      if (name.isEmpty || price == null || price <= 0) {
-                        toast(context, 'يرجى إدخال اسم وسعر المنتج بشكل صحيح', error: true);
-                        return;
-                      }
-                      if (selectedStoreId == null) {
-                        toast(context, 'يرجى تحديد المتجر/الفرع', error: true);
-                        return;
-                      }
-                      final db = await app.repo.db;
-                      await db.insert('products', {
-                        'storeId': selectedStoreId!,
-                        'name': name,
-                        'desc': descCtrl.text.trim(),
-                        'category': catCtrl.text.trim().isNotEmpty ? catCtrl.text.trim() : 'عام',
-                        'price': price * 100, // تحويل للفلوس
-                        'wholesalePrice': (int.tryParse(wholesalePriceCtrl.text.trim()) ?? 0) * 100,
-                        'wholesaleMinQty': int.tryParse(wholesaleMinCtrl.text.trim()) ?? 6,
-                        'bulkPrice': (int.tryParse(bulkPriceCtrl.text.trim()) ?? 0) * 100,
-                        'bulkMinQty': int.tryParse(bulkMinCtrl.text.trim()) ?? 24,
-                        'stock': int.tryParse(stockCtrl.text.trim()) ?? 20,
-                        'unit': unitCtrl.text.trim().isNotEmpty ? unitCtrl.text.trim() : 'حبة',
-                        'barcode': barcodeCtrl.text.trim(),
-                        'emoji': selectedPhotoEmoji,
-                        'variants': (selectedSizes.isNotEmpty || selectedColors.isNotEmpty)
-                            ? 'المقاسات: ${selectedSizes.join(", ")} | الألوان: ${selectedColors.join(", ")}'
-                            : '',
-                        'active': 1,
-                      });
-                      if (!ctx.mounted) return;
-                      Navigator.pop(ctx);
-                      toast(context, 'تمت إضافة المنتج بنجاح ✓');
-                      setState(() {});
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: A2Z.royalBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: const Text('حفظ المنتج الجديد ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
+  void _openAddWizard(BuildContext context, int storeId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => MerchantProductWizard(storeId: storeId, presetSectionId: _sectionFilter)),
+    ).then((_) => context.read<AppState>().bump());
   }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final me = app.me!;
+    final effectiveStoreId = _storeId ?? widget.initialStoreId;
 
     return Scaffold(
-      appBar: A2ZAppBar(title: 'كتالوج المنتجات والتسعير'),
+      appBar: A2ZAppBar(
+        title: 'المنتجات',
+        subtitle: 'الاسم مع الحجم، الصور، التسعير والتوفر — في مكان واحد',
+      ),
+      floatingActionButton: effectiveStoreId != null
+          ? FloatingActionButton.extended(
+              heroTag: 'catalog-add-fab',
+              backgroundColor: A2Z.royalBlue,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('منتج جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+              onPressed: () => _openAddWizard(context, effectiveStoreId),
+            )
+          : null,
       body: FutureBuilder<List<dynamic>>(
         future: Future.wait([
           app.repo.myStores(me.id),
-          app.repo.allMerchantProducts(me.id),
+          if (effectiveStoreId != null) app.repo.products(effectiveStoreId, onlyActive: false) else Future.value(<Product>[]),
+          if (effectiveStoreId != null) app.repo.sectionsOfStore(effectiveStoreId) else Future.value(<StoreSection>[]),
+          if (effectiveStoreId != null) app.repo.categoriesOfStore(effectiveStoreId) else Future.value(<ProductCategory>[]),
         ]),
         builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            return const LoadingView(label: 'جارٍ تحميل المنتجات…');
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل المنتجات', onRetry: () => context.read<AppState>().bump());
+          }
           final stores = snap.data![0] as List<Store>;
-          final allProducts = snap.data![1] as List<Product>;
+          if (stores.isEmpty) {
+            return const EmptyState(icon: '🏪', title: 'لا يوجد متجر بعد', sub: 'سجّل منشأتك التجارية أولاً ثم أضف منتجاتك');
+          }
+          final products = snap.data![1] as List<Product>;
+          final sections = snap.data![2] as List<StoreSection>;
+          final categories = snap.data![3] as List<ProductCategory>;
 
-          final categories = ['الكل', ...allProducts.map((p) => p.category).where((c) => c.isNotEmpty).toSet()];
-
-          final filtered = allProducts.where((p) {
-            if (_selectedCategory != 'الكل' && p.category != _selectedCategory) return false;
+          final filtered = products.where((p) {
+            if (_sectionFilter != null && p.sectionId != _sectionFilter) return false;
+            if (_categoryFilter != null && p.categoryId != _categoryFilter) return false;
             if (_searchQ.isNotEmpty) {
               final q = _searchQ.trim().toLowerCase();
-              final match = p.name.toLowerCase().contains(q) || p.barcode.contains(q);
+              final match = p.displayName.toLowerCase().contains(q) || p.barcode.contains(q) || p.desc.toLowerCase().contains(q);
               if (!match) return false;
             }
             return true;
           }).toList();
 
+          // فئات الفلترة: فئات القسم المحدد + العامة
+          final filterCategories = categories.where((c) => _sectionFilter == null || c.sectionId == _sectionFilter || c.sectionId == null).toList();
+
           return Column(
             children: [
-              // 1. شريط البحث والأزرار العلوية
+              // ---------- البحث والمتجر ----------
               Container(
                 color: Colors.white,
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
                 child: Column(
                   children: [
                     Row(
@@ -462,7 +118,7 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
                           child: TextField(
                             controller: _searchCtrl,
                             decoration: InputDecoration(
-                              hintText: 'ابحث بالاسم أو الباركود…',
+                              hintText: 'ابحث بالاسم أو الرقم التسلسلي أو الوصف…',
                               prefixIcon: const Icon(Icons.search, size: 20),
                               filled: true,
                               fillColor: const Color(0xFFF1F5F9),
@@ -472,147 +128,262 @@ class _MerchantProductsCatalogViewState extends State<MerchantProductsCatalogVie
                             onChanged: (v) => setState(() => _searchQ = v),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        ElevatedButton.icon(
-                          onPressed: () => _showAddProductModal(context, stores),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: A2Z.royalBlue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('منتج جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-                        ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    // شريط الفئات
+                    if (stores.length > 1) ...[
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<int>(
+                        key: ValueKey('catalog-store-$effectiveStoreId'),
+                        initialValue: effectiveStoreId,
+                        isDense: true,
+                        decoration: const InputDecoration(labelText: 'المتجر / الفرع', border: OutlineInputBorder(), prefixIcon: Icon(Icons.storefront_rounded, size: 18)),
+                        items: [for (final s in stores) DropdownMenuItem(value: s.id, child: Text('${s.emoji} ${s.name}', style: const TextStyle(fontSize: 12.5)))],
+                        onChanged: (v) => setState(() {
+                          _storeId = v!;
+                          _sectionFilter = null;
+                          _categoryFilter = null;
+                        }),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    // ---------- تصفية الأقسام ----------
                     SizedBox(
-                      height: 36,
-                      child: ListView.separated(
+                      height: 34,
+                      child: ListView(
                         scrollDirection: Axis.horizontal,
-                        itemCount: categories.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 6),
-                        itemBuilder: (ctx, i) {
-                          final c = categories[i];
-                          final active = _selectedCategory == c;
-                          return InkWell(
-                            onTap: () => setState(() => _selectedCategory = c),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: active ? A2Z.royalBlue : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                c,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                                  color: active ? Colors.white : const Color(0xFF475569),
-                                ),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: ChoiceChip(
+                              label: const Text('كل الأقسام', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                              selected: _sectionFilter == null,
+                              onSelected: (_) => setState(() {
+                                _sectionFilter = null;
+                                _categoryFilter = null;
+                              }),
+                            ),
+                          ),
+                          for (final s in sections)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: ChoiceChip(
+                                avatar: Text(s.emoji, style: const TextStyle(fontSize: 11)),
+                                label: Text(s.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                selected: _sectionFilter == s.id,
+                                onSelected: (_) => setState(() {
+                                  _sectionFilter = s.id;
+                                  _categoryFilter = null;
+                                }),
                               ),
                             ),
-                          );
-                        },
+                        ],
                       ),
                     ),
+                    // ---------- تصفية الفئات ----------
+                    if (filterCategories.isNotEmpty)
+                      SizedBox(
+                        height: 34,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: ChoiceChip(
+                                label: const Text('كل الفئات', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                selected: _categoryFilter == null,
+                                onSelected: (_) => setState(() => _categoryFilter = null),
+                              ),
+                            ),
+                            for (final c in filterCategories)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: ChoiceChip(
+                                  avatar: Text(c.emoji, style: const TextStyle(fontSize: 11)),
+                                  label: Text(c.name, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                  selected: _categoryFilter == c.id,
+                                  onSelected: (_) => setState(() => _categoryFilter = c.id),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
-
-              // 2. قائمة المنتجات
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text('${filtered.length} ${filtered.length == 1 ? 'منتج' : 'منتجات'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                ),
+              ),
+              // ---------- قائمة المنتجات ----------
               Expanded(
                 child: filtered.isEmpty
-                  ? Center(
-                      child: Column(
+                    ? Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.inventory_2_outlined, size: 54, color: Colors.grey),
-                          const SizedBox(height: 12),
-                          const Text('لا توجد منتجات مسجلة في هذا التصنيف', style: TextStyle(fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 8),
-                          ElevatedButton(
-                            onPressed: () => _showAddProductModal(context, stores),
-                            child: const Text('إضافة منتج الآن +'),
+                          const Expanded(
+                            child: EmptyState(
+                              icon: '🛒',
+                              title: 'لا توجد منتجات مطابقة',
+                              sub: 'أضف أول منتج بمعالج 4 خطوات: بيانات ← تسعير ← مستويات بيع ← كمية وتوفر',
+                            ),
                           ),
+                          if (effectiveStoreId != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 28),
+                              child: FilledButton.icon(
+                                icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                                label: const Text('إضافة منتج الآن'),
+                                onPressed: () => _openAddWizard(context, effectiveStoreId),
+                              ),
+                            ),
                         ],
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                        itemCount: filtered.length,
+                        itemBuilder: (ctx, i) {
+                          final p = filtered[i];
+                          return _CatalogProductCard(
+                            product: p,
+                            sections: sections,
+                            categories: categories,
+                            onActions: () => _openWizard(context, product: p),
+                            onToggle: (v) async {
+                              final db = await app.repo.db;
+                              await db.rawUpdate('UPDATE products SET active = ? WHERE id = ?', [v ? 1 : 0, p.id]);
+                              app.bump();
+                            },
+                          );
+                        },
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: filtered.length,
-                      itemBuilder: (ctx, i) {
-                        final p = filtered[i];
-                        final isAvail = p.active == 1;
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: ProductMediaImage(category: p.category, name: p.name, size: 65),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Expanded(
-                                          child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
-                                        ),
-                                        Switch(
-                                          value: isAvail,
-                                          activeThumbColor: A2Z.royalBlue,
-                                          onChanged: (v) async {
-                                            final db = await app.repo.db;
-                                            await db.rawUpdate('UPDATE products SET active = ? WHERE id = ?', [v ? 1 : 0, p.id]);
-                                            setState(() {});
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                    Text('${p.category} • المخزون: ${p.stock} ${p.unit}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
-                                    const SizedBox(height: 6),
-                                    Row(
-                                      children: [
-                                        Text('${Money.fmt(p.price)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0D47A1))),
-                                        if (p.hasWholesale) ...[
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                            decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(4)),
-                                            child: Text('جملة: ${Money.fmt(p.wholesalePrice)} (+${p.wholesaleMinQty})', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF166534))),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// بطاقة منتج الكتالوج — صورة ملتقطة أو رمز، الاسم مع الحجم، الفئة، التسعير، التوفر
+class _CatalogProductCard extends StatelessWidget {
+  final Product product;
+  final List<StoreSection> sections;
+  final List<ProductCategory> categories;
+  final VoidCallback onActions;
+  final ValueChanged<bool> onToggle;
+  const _CatalogProductCard({required this.product, required this.sections, required this.categories, required this.onActions, required this.onToggle});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    final hasImg = p.displayImage.startsWith('data:') || p.displayImage.startsWith('http');
+    final sec = p.sectionId != null ? sections.where((s) => s.id == p.sectionId).firstOrNull : null;
+    final cat = p.categoryId != null ? categories.where((c) => c.id == p.categoryId).firstOrNull : null;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.active == 1 ? const Color(0xFFE2E8F0) : A2Z.warnOf(context).withValues(alpha: 0.4)),
+      ),
+      child: ListTile(
+        onTap: onActions,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        leading: hasImg
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(width: 56, height: 56, child: ProductImage.memory(p.displayImage)),
+              )
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: ProductMediaImage(category: p.category, name: p.name, size: 56, borderRadius: 12),
+                ),
+              ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                p.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+              ),
+            ),
+            Switch(value: p.active == 1, activeThumbColor: A2Z.royalBlue, onChanged: onToggle),
+          ],
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 3,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (sec != null) Text('${sec.emoji} ${sec.name}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context))),
+                  if (cat != null) Text('${cat.emoji} ${cat.name}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+                  Text(p.productTypeLabel, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  Text('${Money.fmt(p.advertisedUnitPrice)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF0D47A1))),
+                  if (p.hasWholesale) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(4)),
+                      child: Text('جملة ≥${p.wholesaleMinQty}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF166534))),
+                    ),
+                  ],
+                  if (p.hasBulk) ...[
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(4)),
+                      child: Text('جملة الجملة ≥${p.bulkMinQty}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF))),
+                    ),
+                  ],
+                  if (p.hasSpecialPrice) ...[
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(4)),
+                      child: const Text('سعر خاص', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFB45309))),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                p.isTimeBased
+                    ? '🕒 خدمة — حجز موعد بالوقت'
+                    : p.isOnDemand
+                        ? '🔄 متوفر عند الطلب'
+                        : p.isOutOfStock
+                            ? '⛔ انتهت الكمية - غير متوفر اليوم'
+                            : '${p.stockTypeLabel}: ${p.stepsLabel(p.stock)}',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: p.isOutOfStock ? FontWeight.w900 : FontWeight.w600,
+                  color: p.isOutOfStock ? A2Z.destructiveOf(context) : (p.isTimeBased || p.isOnDemand ? A2Z.okOf(context) : A2Z.ink3Of(context)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        trailing: Icon(Icons.more_vert_rounded, size: 20, color: A2Z.ink3Of(context)),
       ),
     );
   }

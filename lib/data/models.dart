@@ -1,6 +1,7 @@
 // ============================================================
 // A2Z HORIZON — نماذج البيانات (مرآة لمخطط Prisma)
 // ============================================================
+import 'dart:convert' as dart_convert;
 
 class User {
   final int id;
@@ -328,16 +329,26 @@ class Product {
   final int id;
   final int storeId;
   final int? sectionId; // قسم المتجر المانح للتنظيم (خدمة الأقسام) — قد يكون فارغاً للمنتجات القديمة
+  final int? categoryId; // v16.11 الفئة: تقسيم دقيق داخل القسم (فنايل/قمصان/أكوات…) — كيان مستقل
   final String name;
+  final String sizeName; // v16.11 الحجم جزء من اسم المنتج: رز بشاور - نص نفر
   final String desc;
   final String category;
-  final int price;
+  final String productType; // v16.11: READY جاهز / CUSTOMIZABLE قابل للتخصيص / WEIGHT بالوزن / SERVICE خدمة
+  final int price; // سعر الخطوة الواحدة (خطوة الزيادة) بالفلس
   final int wholesalePrice;
-  final int wholesaleMinQty;
+  final int wholesaleMinQty; // أدنى كمية بالخطوات
   final int bulkPrice;
   final int bulkMinQty;
-  final int stock;
-  final String unit;
+  final int stock; // بالخطوات (خطوة الزيادة) — للمحضّر والمخزون
+  final String unit; // وحدة البيع: نفر / كيلو / قطعة / كوب
+  final double unitStep; // v16.11 خطوة الزيادة: 0.5 نفر → 1 نفر → 1.5 نفر
+  final String pricingType; // v16.11: FIXED ثابت / OPTIONS حسب الخيارات / WEIGHT حسب الوحدة/الوزن
+  final String optionsJson; // v16.11 مجموعات الخيارات للنوع OPTIONS
+  final int unitPrice; // v16.11 سعر الوحدة المعلن للنوع WEIGHT (فلس/وحدة)
+  final String stockType; // v16.11: PREPARED محضّرة / STOCK مخزون / TIME وقت خدمة / ON_DEMAND عند الطلب
+  final String availableTimesJson; // v16.11 أوقات توفر الخدمة
+  final int isSpecialPrice; // v16.11 طلب سعر خاص — مقفل حتى سعرين مفعّلين
   final int unitPackQty;
   final String barcode;
   final int minStockAlert;
@@ -348,15 +359,19 @@ class Product {
   final String emoji;
   final int active;
   final String image;
+  final String imagesJson; // v16.11 صور المنتج الملتقطة (JSON — الأولى رئيسية)
   final String variants;
 
   Product({
     required this.id,
     required this.storeId,
     this.sectionId,
+    this.categoryId,
     required this.name,
+    this.sizeName = '',
     required this.desc,
     this.category = '',
+    this.productType = 'READY',
     required this.price,
     this.wholesalePrice = 0,
     this.wholesaleMinQty = 6,
@@ -364,6 +379,13 @@ class Product {
     this.bulkMinQty = 24,
     required this.stock,
     this.unit = 'قطعة',
+    this.unitStep = 1,
+    this.pricingType = 'FIXED',
+    this.optionsJson = '',
+    this.unitPrice = 0,
+    this.stockType = 'STOCK',
+    this.availableTimesJson = '',
+    this.isSpecialPrice = 0,
     this.unitPackQty = 1,
     this.barcode = '',
     this.minStockAlert = 5,
@@ -374,6 +396,7 @@ class Product {
     required this.emoji,
     required this.active,
     this.image = '',
+    this.imagesJson = '',
     this.variants = '',
   });
 
@@ -381,9 +404,12 @@ class Product {
         id: m['id'] as int,
         storeId: m['storeId'] as int,
         sectionId: m['sectionId'] as int?,
+        categoryId: m['categoryId'] as int?,
         name: m['name'] as String,
+        sizeName: (m['sizeName'] ?? '') as String,
         desc: (m['desc'] ?? '') as String,
         category: (m['category'] ?? '') as String,
+        productType: (m['productType'] ?? 'READY') as String,
         price: (m['price'] ?? 0) as int,
         wholesalePrice: (m['wholesalePrice'] ?? 0) as int,
         wholesaleMinQty: (m['wholesaleMinQty'] ?? 6) as int,
@@ -391,6 +417,13 @@ class Product {
         bulkMinQty: (m['bulkMinQty'] ?? 24) as int,
         stock: (m['stock'] ?? 0) as int,
         unit: (m['unit'] ?? 'قطعة') as String,
+        unitStep: ((m['unitStep'] ?? 1) as num).toDouble(),
+        pricingType: (m['pricingType'] ?? 'FIXED') as String,
+        optionsJson: (m['optionsJson'] ?? '') as String,
+        unitPrice: (m['unitPrice'] ?? 0) as int,
+        stockType: (m['stockType'] ?? 'STOCK') as String,
+        availableTimesJson: (m['availableTimesJson'] ?? '') as String,
+        isSpecialPrice: (m['isSpecialPrice'] ?? 0) as int,
         unitPackQty: (m['unitPackQty'] ?? 1) as int,
         barcode: (m['barcode'] ?? '') as String,
         minStockAlert: (m['minStockAlert'] ?? 5) as int,
@@ -401,15 +434,125 @@ class Product {
         emoji: (m['emoji'] ?? '📦') as String,
         active: (m['active'] ?? 1) as int,
         image: (m['image'] ?? '') as String,
+        imagesJson: (m['imagesJson'] ?? '') as String,
         variants: (m['variants'] ?? '') as String,
       );
 
-  bool get isLowStock => stock <= minStockAlert;
-  bool get needsReorder => stock <= reorderLevel;
+  // ============================================================
+  // v16.11 مساعدات نظام إدخال المنتجات الجديد
+  // ============================================================
+
+  /// اسم المنتج مع الحجم — كما يراه الزبون: «رز بشاور - نص نفر»
+  String get displayName => sizeName.trim().isEmpty ? name : '$name - ${sizeName.trim()}';
+
+  /// خطوة الزيادة الفعلية — حماية من صفر وقيم سالبة
+  double get stepUnits => unitStep <= 0 ? 1 : unitStep;
+
+  /// تحويل خطوات السلة/المخزون إلى كمية بوحدة البيع: خطوتان × 0.5 = 1 نفر
+  double stepsToUnits(int steps) => steps * stepUnits;
+
+  /// تحويل كمية بوحدة البيع إلى خطوات صحيحة (أقل خطوة واحدة)
+  int unitsToSteps(num units) {
+    if (stepUnits <= 0) return units.round().clamp(1, 1 << 31);
+    final s = (units / stepUnits).round();
+    return s < 1 ? 1 : s;
+  }
+
+  /// نص الكمية بوحدة البيع: «نص نفر» / «1.5 كيلو» / «3 قطع»
+  String stepsLabel(int steps) {
+    final u = stepsToUnits(steps);
+    final txt = u == u.roundToDouble() ? u.round().toString() : u.toString();
+    return '$txt $unit';
+  }
+
+  /// سعر الوحدة المعلن للعرض: للوزن سعر الكيلو، وغيره سعر الخطوة
+  int get advertisedUnitPrice => pricingType == 'WEIGHT' && unitPrice > 0 ? unitPrice : price;
+
   bool get hasWholesale => wholesalePrice > 0;
   bool get hasBulk => bulkPrice > 0;
+
+  /// عدد مستويات البيع المفعّلة (القاعدة: السعر الخاص يحتاج سعرين على الأقل)
+  int get enabledTierCount => (price > 0 ? 1 : 0) + (wholesalePrice > 0 ? 1 : 0) + (bulkPrice > 0 ? 1 : 0);
+
+  /// قاعدة قفل «طلب سعر خاص»: مقفل إلا إذا فعّل التاجر سعرين على الأقل
+  bool get canUseSpecialPrice => enabledTierCount >= 2;
+  bool get hasSpecialPrice => isSpecialPrice == 1 && canUseSpecialPrice;
+
+  /// نوع التوفر
+  bool get isPreparedStock => stockType == 'PREPARED';
+  bool get isStockManaged => stockType == 'STOCK';
+  bool get isTimeBased => stockType == 'TIME';
+  bool get isOnDemand => stockType == 'ON_DEMAND';
+
+  /// المنتجات المعدّة مسبقاً (المطاعم) والمخزون تعتمد عدّاد كمية؛ الخدمات وعند الطلب لا
+  bool get tracksQuantity => isPreparedStock || isStockManaged;
+
+  /// انتهت الكمية؟ (للمحضّر: «انتهت الكمية - غير متوفر اليوم»، للمخزون: نفد المخزون)
+  bool get isOutOfStock => tracksQuantity && stock <= 0;
+
+  /// شارة نوع التوفر للعرض
+  String get stockTypeLabel {
+    switch (stockType) {
+      case 'PREPARED':
+        return 'كمية محضّرة';
+      case 'TIME':
+        return 'حسب وقت الخدمة';
+      case 'ON_DEMAND':
+        return 'متوفر عند الطلب';
+      default:
+        return 'مخزون';
+    }
+  }
+
+  /// شارة طريقة التسعير للعرض
+  String get pricingTypeLabel {
+    switch (pricingType) {
+      case 'OPTIONS':
+        return 'سعر حسب الخيارات';
+      case 'WEIGHT':
+        return 'سعر حسب الوحدة/الوزن';
+      default:
+        return 'سعر ثابت';
+    }
+  }
+
+  /// شارة نوع المنتج للعرض
+  String get productTypeLabel {
+    switch (productType) {
+      case 'CUSTOMIZABLE':
+        return 'قابل للتخصيص';
+      case 'WEIGHT':
+        return 'بالوزن';
+      case 'SERVICE':
+        return 'خدمة حسب الطلب';
+      default:
+        return 'منتج جاهز';
+    }
+  }
+
+  /// الصور الملتقطة — الأولى رئيسية
+  List<String> get images {
+    if (imagesJson.trim().isEmpty) return const [];
+    try {
+      final list = (dart_convert.jsonDecode(imagesJson) as List).cast<String>();
+      return list;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// الصورة المعروضة: الملتقطة إن وجدت وإلا فارغة (تُستكمل بالرمز في الواجهة)
+  String get displayImage {
+    final imgs = images;
+    if (imgs.isNotEmpty) return imgs.first;
+    return image;
+  }
+
+  bool get isLowStock => tracksQuantity && stock <= minStockAlert;
+  bool get needsReorder => tracksQuantity && stock <= reorderLevel;
   String? get description => desc.isNotEmpty ? desc : null;
 
+  /// سعر الخطوة الفعّال حسب كمية الخطوات — تحويل الجملة تلقائي: الزبون لا يختار المستوى، الكمية هي التي تختاره
   int effectivePriceForQty(int qty) {
     if (bulkPrice > 0 && bulkMinQty > 0 && qty >= bulkMinQty) {
       return bulkPrice;
@@ -429,6 +572,44 @@ class Product {
     }
     return 'تجزئة';
   }
+}
+
+/// فئة المنتجات (v16.11) — كيان مستقل: تقسيم دقيق لمنتجات القسم
+/// مثل: قسم «ملابس وأزياء» فئاته فنايل/قمصان/أكوات/ملابس أطفال.
+/// التفعيل/الإلغاء يتحكم بظهورها في شاشة الإدخال دون حذف منتجاتها.
+class ProductCategory {
+  final int id;
+  final int storeId;
+  final int? sectionId; // مرتبطة بقسم إدخال — قد تكون عامة بلا قسم
+  final String name;
+  final String emoji;
+  final int sortIndex;
+  final int active;
+  final String createdAt;
+
+  ProductCategory({
+    required this.id,
+    required this.storeId,
+    this.sectionId,
+    required this.name,
+    this.emoji = '🏷️',
+    this.sortIndex = 0,
+    this.active = 1,
+    required this.createdAt,
+  });
+
+  factory ProductCategory.fromMap(Map<String, Object?> m) => ProductCategory(
+        id: m['id'] as int,
+        storeId: m['storeId'] as int,
+        sectionId: m['sectionId'] as int?,
+        name: (m['name'] ?? '') as String,
+        emoji: (m['emoji'] ?? '🏷️') as String,
+        sortIndex: (m['sortIndex'] ?? 0) as int,
+        active: (m['active'] ?? 1) as int,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+
+  bool get isActive => active == 1;
 }
 
 class CartItem {

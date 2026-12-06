@@ -167,6 +167,43 @@ class Db {
       await db.execute('CREATE INDEX IF NOT EXISTS idx_store_sections_store ON store_sections(storeId)');
     } catch (_) {}
     try { await db.execute('ALTER TABLE products ADD COLUMN sectionId INTEGER'); } catch (_) {}
+    // ============================================================
+    // v16.11 نظام إدخال المنتجات الجديد (طلب العميل 6/12):
+    // الفئة (product_categories) كيان مستقل عن القسم — القسم = طريقة إدخال
+    // تناسب النشاط، والفئة = تقسيم دقيق لمنتجات القسم (فنايل/قمصان/أكوات…).
+    // البيانات مفصولة عن التسعير والتسعير عن الكمية: nameWithSize، وحدة البيع
+    // بخطوة زيادة (نص نفر)، طريقة تسعير واحدة (ثابت/خيارات/وزن)، 3 مستويات
+    // بيع + قاعدة قفل «طلب سعر خاص» حتى سعرين، ونوع التوفر (محضّرة/مخزون/
+    // وقت/عند الطلب). الصور تُلتقط بالكاميرا بدل رمز المنتج.
+    // (نمط المشروع: CREATE IF NOT EXISTS + ALTER محصور بـ try/catch — آمن
+    // على القواعد الجديدة والقديمة على حد سواء)
+    // ============================================================
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS product_categories (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          storeId INTEGER NOT NULL,
+          sectionId INTEGER,
+          name TEXT NOT NULL,
+          emoji TEXT NOT NULL DEFAULT '🏷️',
+          sortIndex INTEGER NOT NULL DEFAULT 0,
+          active INTEGER NOT NULL DEFAULT 1,
+          createdAt TEXT NOT NULL
+        )''');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_product_categories_store ON product_categories(storeId)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_product_categories_section ON product_categories(sectionId)');
+    } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN sizeName TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute('ALTER TABLE products ADD COLUMN categoryId INTEGER'); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN productType TEXT NOT NULL DEFAULT 'READY'"); } catch (_) {}
+    try { await db.execute('ALTER TABLE products ADD COLUMN unitStep REAL NOT NULL DEFAULT 1'); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN pricingType TEXT NOT NULL DEFAULT 'FIXED'"); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN optionsJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute('ALTER TABLE products ADD COLUMN unitPrice INTEGER NOT NULL DEFAULT 0'); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN stockType TEXT NOT NULL DEFAULT 'STOCK'"); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN availableTimesJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute('ALTER TABLE products ADD COLUMN isSpecialPrice INTEGER NOT NULL DEFAULT 0'); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN imagesJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     // v16.7 (هندسة عكسية للمحافظ اليمنية): حصالات الإدخار — نمط جيب
     try { await db.execute("ALTER TABLE users ADD COLUMN hideName INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     try {
@@ -712,9 +749,12 @@ class Db {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         storeId INTEGER NOT NULL,
         sectionId INTEGER,
+        categoryId INTEGER,
         name TEXT NOT NULL,
+        sizeName TEXT NOT NULL DEFAULT '',
         desc TEXT NOT NULL DEFAULT '',
         category TEXT NOT NULL DEFAULT '',
+        productType TEXT NOT NULL DEFAULT 'READY',
         price INTEGER NOT NULL DEFAULT 0,
         wholesalePrice INTEGER NOT NULL DEFAULT 0,
         wholesaleMinQty INTEGER NOT NULL DEFAULT 6,
@@ -722,6 +762,16 @@ class Db {
         bulkMinQty INTEGER NOT NULL DEFAULT 24,
         stock INTEGER NOT NULL DEFAULT 0,
         unit TEXT NOT NULL DEFAULT 'قطعة',
+        unitStep REAL NOT NULL DEFAULT 1,
+        pricingType TEXT NOT NULL DEFAULT 'FIXED',
+        optionsJson TEXT NOT NULL DEFAULT '',
+        unitPrice INTEGER NOT NULL DEFAULT 0,
+        stockType TEXT NOT NULL DEFAULT 'STOCK',
+        availableTimesJson TEXT NOT NULL DEFAULT '',
+        isSpecialPrice INTEGER NOT NULL DEFAULT 0,
+        imagesJson TEXT NOT NULL DEFAULT '',
+        image TEXT NOT NULL DEFAULT '',
+        variants TEXT NOT NULL DEFAULT '',
         unitPackQty INTEGER NOT NULL DEFAULT 1,
         barcode TEXT NOT NULL DEFAULT '',
         minStockAlert INTEGER NOT NULL DEFAULT 5,
@@ -732,6 +782,19 @@ class Db {
         emoji TEXT NOT NULL DEFAULT '📦',
         active INTEGER NOT NULL DEFAULT 1
       )''');
+    // v16.11 فئات المنتجات — كيان مستقل عن القسم (تقسيم دقيق لمنتجات القسم)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS product_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        sectionId INTEGER,
+        name TEXT NOT NULL,
+        emoji TEXT NOT NULL DEFAULT '🏷️',
+        sortIndex INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_product_categories_store ON product_categories(storeId)');
     await db.execute('''
       CREATE TABLE cart_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

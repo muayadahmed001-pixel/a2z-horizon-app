@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../common/geo_qr_views.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../merchant/merchant_product_wizard.dart' show decodeOptionGroups, ServiceAvailability, PricingOptionGroup;
 import 'customer_checkout_view.dart';
 import 'customer_self_shopping_scanner_dialog.dart';
 import 'store_chat_page.dart';
@@ -246,8 +247,92 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
           Navigator.pop(ctx);
           _updateQty(p.id, q);
         },
+        onSpecialRequest: (q) {
+          Navigator.pop(ctx);
+          _sendProductQtyInquiry(p, 'special', q);
+        },
+        onBook: () {
+          Navigator.pop(ctx);
+          _openProductInquiry(p, 'book');
+        },
       ),
     );
+  }
+
+  // ============================================================
+  // v16.11 — طلب السعر الخاص وحجز موعد الخدمة عبر استفسارات المتجر
+  // الزبون يرسل الكمية/الوقت المقترح والتاجر يرد عليه بسعرك/موعدك
+  // ============================================================
+  Future<void> _sendProductQtyInquiry(Product p, String kind, int qtySteps) async {
+    final app = context.read<AppState>();
+    if (app.me == null) {
+      toast(context, 'يرجى تسجيل الدخول أولاً', error: true);
+      return;
+    }
+    final msg = kind == 'special'
+        ? 'طلب سعر خاص للمنتج «${p.displayName}» — الكمية المطلوبة: ${p.stepsLabel(qtySteps)}. يرجى الرد بسعر خاص.'
+        : 'طلب حجز موعد لخدمة «${p.displayName}» — الكمية: ${p.stepsLabel(qtySteps)}. يرجى الرد بالموعد المتاح.';
+    final r = await app.repo.createInquiry(storeId: widget.store.id, userId: app.me!.id, message: msg);
+    if (!mounted) return;
+    toast(context, r.message, error: !r.ok);
+  }
+
+  Future<void> _openProductInquiry(Product p, String kind) async {
+    final app = context.read<AppState>();
+    if (app.me == null) {
+      toast(context, 'يرجى تسجيل الدخول أولاً', error: true);
+      return;
+    }
+    final noteCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(kind == 'special' ? Icons.local_offer_rounded : Icons.event_available_rounded, color: A2Z.royalBlue, size: 22),
+            const SizedBox(width: 8),
+            Expanded(child: Text(kind == 'special' ? 'طلب سعر خاص' : 'حجز موعد', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              kind == 'special'
+                  ? 'أرسل طلبك للتاجر «${widget.store.name}» على «${p.displayName}» وسيُرد عليك بسعر خاص.'
+                  : 'اختر الوقت المقترح لخدمة «${p.displayName}» وسيُرد عليك بالتأكيد.',
+              style: TextStyle(fontSize: 12, height: 1.6, color: A2Z.inkSoftOf(ctx)),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: noteCtrl,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: kind == 'special' ? 'الكمية والتفاصيل' : 'الوقت المقترح (اليوم والساعة)',
+                hintText: kind == 'special' ? 'مثال: أريد 50 ${p.unit}' : 'مثال: السبت الساعة 10 صباحاً',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('إرسال الطلب'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final msg = kind == 'special'
+        ? 'طلب سعر خاص للمنتج «${p.displayName}»${noteCtrl.text.trim().isNotEmpty ? ' — ${noteCtrl.text.trim()}' : ''}. يرجى الرد بسعر خاص.'
+        : 'طلب حجز موعد لخدمة «${p.displayName}»${noteCtrl.text.trim().isNotEmpty ? ' — الوقت المقترح: ${noteCtrl.text.trim()}' : ''}.';
+    final r = await app.repo.createInquiry(storeId: widget.store.id, userId: app.me!.id, message: msg);
+    if (!mounted) return;
+    toast(context, r.message, error: !r.ok);
   }
 
   @override
@@ -757,7 +842,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                           padding: const EdgeInsets.all(12),
                           child: Row(
                             children: [
-                              // صورة المنتج
+                              // صورة المنتج — الصورة الملتقطة أولاً ثم الاحتياطي (v16.11)
                               Stack(
                                 children: [
                                   ProductMediaImage(
@@ -765,8 +850,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                     name: p.name,
                                     size: 80,
                                     borderRadius: 14,
+                                    dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
                                   ),
-                                  if (p.stock <= 5 && p.stock > 0)
+                                  if (p.tracksQuantity && p.stock > 0 && p.stock <= 5)
                                     Positioned(
                                       top: 4,
                                       right: 4,
@@ -777,12 +863,12 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Text(
-                                          'آخر ${p.stock}!',
+                                          'آخر ${p.stepsLabel(p.stock)}!',
                                           style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
                                         ),
                                       ),
                                     ),
-                                  if (p.stock <= 0)
+                                  if (p.isOutOfStock)
                                     Positioned.fill(
                                       child: Container(
                                         decoration: BoxDecoration(
@@ -791,8 +877,21 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                         ),
                                         alignment: Alignment.center,
                                         child: const Text(
-                                          'نفد المخزون',
+                                          'انتهت الكمية',
                                           style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+                                        ),
+                                      ),
+                                    ),
+                                  if (p.hasSpecialPrice)
+                                    Positioned(
+                                      bottom: 4,
+                                      right: 4,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                        decoration: BoxDecoration(color: const Color(0xFFB45309), borderRadius: BorderRadius.circular(6)),
+                                        child: const Text(
+                                          'سعر خاص',
+                                          style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
                                         ),
                                       ),
                                     ),
@@ -806,7 +905,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      p.name,
+                                      p.displayName,
                                       style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -827,7 +926,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              '${Money.fmt(p.price)} ر.ي',
+                                              '${Money.fmt(p.advertisedUnitPrice)} ر.ي${p.stepUnits != 1 ? ' / ${p.stepUnits == p.stepUnits.roundToDouble() ? p.stepUnits.round() : p.stepUnits} ${p.unit}' : ''}',
                                               style: const TextStyle(
                                                 color: A2Z.royalBlue,
                                                 fontWeight: FontWeight.w900,
@@ -858,16 +957,28 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                         ),
                                         if (qty == 0)
                                           ElevatedButton(
-                                            onPressed: p.stock > 0 ? () => _addToCart(p.id) : null,
+                                            onPressed: p.isOutOfStock
+                                                ? null
+                                                : p.hasSpecialPrice
+                                                    ? () => _openProductInquiry(p, 'special')
+                                                    : p.isTimeBased
+                                                        ? () => _openProductInquiry(p, 'book')
+                                                        : () => _addToCart(p.id),
                                             style: ElevatedButton.styleFrom(
-                                              backgroundColor: A2Z.royalBlue,
+                                              backgroundColor: p.isOutOfStock ? Colors.grey : (p.hasSpecialPrice ? const Color(0xFFB45309) : A2Z.royalBlue),
                                               foregroundColor: Colors.white,
                                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                               elevation: 0,
                                             ),
                                             child: Text(
-                                              p.stock > 0 ? '+ أضف' : 'نفد',
+                                              p.isOutOfStock
+                                                  ? 'انتهت الكمية'
+                                                  : p.hasSpecialPrice
+                                                      ? 'اطلب سعر خاص'
+                                                      : p.isTimeBased
+                                                          ? 'احجز موعد'
+                                                          : '+ أضف',
                                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                                             ),
                                           )
@@ -889,13 +1000,13 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                   padding: EdgeInsets.zero,
                                                 ),
                                                 Text(
-                                                  '$qty',
-                                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(ctx)),
+                                                  p.stepsLabel(qty),
+                                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(ctx)),
                                                 ),
                                                 IconButton(
                                                   tooltip: 'زيادة الكمية',
                                                   icon: const Icon(Icons.add, size: 16, color: A2Z.royalBlue),
-                                                  onPressed: qty < p.stock ? () => _addToCart(p.id) : null,
+                                                  onPressed: (!p.tracksQuantity || qty < p.stock) ? () => _addToCart(p.id) : null,
                                                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                                   padding: EdgeInsets.zero,
                                                 ),
@@ -1292,13 +1403,21 @@ class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
   }
 }
 
-/// ورقة تفاصيل المنتج المنبثقة (Product Detail Sheet)
+
+/// ورقة تفاصيل المنتج المنبثقة (Product Detail Sheet) — v16.11
+/// عداد الكمية يبدأ من أقل وحدة بيع حددها التاجر (نص نفر) ولا ينزل
+/// أقل منها، والزيادة بخطوة الوحدة، والسعر يحسب تلقائياً ويتحول
+/// للجملة تلقائياً مع رسالة «وفرت»، وخيارات المنتج إجبارية قبل الإضافة،
+/// ومنتج المطعم المنتهي مقفل بلا طلب، والخدمة بحجز موعد، والسعر
+/// الخاص بزر «اطلب سعر خاص» يرسل الكمية ويرد التاجر بسعره.
 class _ProductDetailSheet extends StatefulWidget {
   final Product product;
   final Store store;
   final int initialQty;
   final VoidCallback onAdd;
   final ValueChanged<int> onUpdateQty;
+  final ValueChanged<int> onSpecialRequest; // طلب سعر خاص بالكمية المختارة
+  final VoidCallback onBook; // حجز موعد خدمة
 
   const _ProductDetailSheet({
     required this.product,
@@ -1306,6 +1425,8 @@ class _ProductDetailSheet extends StatefulWidget {
     required this.initialQty,
     required this.onAdd,
     required this.onUpdateQty,
+    required this.onSpecialRequest,
+    required this.onBook,
   });
 
   @override
@@ -1314,11 +1435,35 @@ class _ProductDetailSheet extends StatefulWidget {
 
 class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   late int _qty;
+  final Map<int, int> _selectedOptions = {}; // groupIndex → optionIndex
 
   @override
   void initState() {
     super.initState();
     _qty = widget.initialQty > 0 ? widget.initialQty : 1;
+  }
+
+  List<PricingOptionGroup> get _groups => decodeOptionGroups(widget.product.optionsJson);
+
+  /// مجموع فروق الخيارات المختارة (للوحدة الواحدة)
+  int get _extrasTotal {
+    int sum = 0;
+    final groups = _groups;
+    for (final entry in _selectedOptions.entries) {
+      if (entry.key < groups.length && entry.value < groups[entry.key].options.length) {
+        sum += groups[entry.key].options[entry.value].extraMinor;
+      }
+    }
+    return sum;
+  }
+
+  /// هل بقيت مجموعة إجبارية بلا اختيار؟ الزبون لا يضيف للسلة قبل اختيارها
+  bool get _requiredMissing {
+    final groups = _groups;
+    for (int i = 0; i < groups.length; i++) {
+      if (groups[i].requiredGroup && !_selectedOptions.containsKey(i)) return true;
+    }
+    return false;
   }
 
   Widget _tierChip(String label, int price, String minQty, bool isActive) {
@@ -1340,202 +1485,508 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     );
   }
 
+  /// جدول الحسبة الأمامي — 3 خطوات قادمة كي يرى الزبون السعر قبل الإضافة
+  Widget _priceTable(Product p) {
+    final rows = <Widget>[];
+    for (int i = 0; i < 3; i++) {
+      final q = _qty + i;
+      final perStep = p.effectivePriceForQty(q) + _extrasTotal;
+      final active = i == 0;
+      rows.add(Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: Text(
+                p.stepsLabel(q),
+                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.royalBlue : A2Z.ink2),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Text(
+                '${Money.fmt(perStep)} ر.ي / ${p.unit}',
+                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.royalBlue : A2Z.ink2),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Text(
+                '${Money.fmt(perStep * q)} ر.ي',
+                textAlign: TextAlign.left,
+                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.royalBlue : A2Z.ink2),
+              ),
+            ),
+          ],
+        ),
+      ));
+    }
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('جدول الحسبة — السعر يتغير مع الكمية تلقائياً:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF1E40AF))),
+          const SizedBox(height: 4),
+          ...rows,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final effectivePrice = widget.product.effectivePriceForQty(_qty);
-    final tierLabel = widget.product.tierLabelForQty(_qty);
-    final total = effectivePrice * _qty;
+    final p = widget.product;
+    final perStep = p.effectivePriceForQty(_qty) + _extrasTotal;
+    final total = perStep * _qty;
+    final tierLabel = p.tierLabelForQty(_qty);
+    // تحويل الجملة تلقائي: الزبون لا يختار المستوى — الكمية هي التي تختاره
+    final saved = _qty > 1 && p.tierLabelForQty(_qty) != p.tierLabelForQty(_qty - 1);
+    final groups = _groups;
+    final maxSteps = p.tracksQuantity ? p.stock : 1 << 30;
+
     return Container(
       decoration: BoxDecoration(
         color: A2Z.surfaceOf(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // صورة المنتج الكبيرة
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: SizedBox(
-              height: 200,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ProductMediaImage(
-                    category: widget.product.category,
-                    name: widget.product.name,
-                    size: 200,
-                    borderRadius: 0,
-                  ),
-                  Positioned(
-                    top: 10,
-                    right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: widget.product.stock > 5
-                            ? const Color(0xFFDCFCE7)
-                            : widget.product.stock > 0
-                                ? const Color(0xFFFEF3C7)
-                                : const Color(0xFFFEE2E2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        widget.product.stock > 5
-                            ? 'متوفر (${widget.product.stock})'
-                            : widget.product.stock > 0
-                                ? 'آخر ${widget.product.stock} قطع!'
-                                : 'نفد المخزون',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: widget.product.stock > 5
-                              ? const Color(0xFF166534)
-                              : widget.product.stock > 0
-                                  ? const Color(0xFFB45309)
-                                  : const Color(0xFF991B1B),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // صورة المنتج الكبيرة — الصورة الملتقطة أولاً (v16.11)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: SizedBox(
+                height: 200,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ProductMediaImage(
+                      category: p.category,
+                      name: p.name,
+                      size: 200,
+                      borderRadius: 0,
+                      dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
+                    ),
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: p.isOutOfStock
+                              ? const Color(0xFFFEE2E2)
+                              : p.tracksQuantity && p.stock <= 5
+                                  ? const Color(0xFFFEF3C7)
+                                  : const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          p.isOutOfStock
+                              ? 'انتهت الكمية - غير متوفر اليوم'
+                              : p.isTimeBased
+                                  ? 'خدمة — حجز موعد'
+                                  : p.isOnDemand
+                                      ? 'متوفر عند الطلب'
+                                      : p.tracksQuantity && p.stock <= 5
+                                          ? 'آخر ${p.stepsLabel(p.stock)}!'
+                                          : 'متوفر (${p.stepsLabel(p.stock)})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: p.isOutOfStock
+                                ? const Color(0xFF991B1B)
+                                : p.tracksQuantity && p.stock <= 5
+                                    ? const Color(0xFFB45309)
+                                    : const Color(0xFF166534),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  widget.product.name,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
-                ),
-              ),
-              Text(
-                '${Money.fmt(widget.product.price)} ر.ي',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.royalBlue),
-              ),
-            ],
-          ),
-          if (widget.product.hasWholesale || widget.product.hasBulk) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.auto_graph, size: 14, color: A2Z.royalBlue),
-                      const SizedBox(width: 6),
-                      Text(
-                        'شرائح خصم الكميات (ينخفض السعر آلياً حسب الكمية):',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: Colors.grey.shade800),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      _tierChip('تجزئة', widget.product.price, '1-${widget.product.hasWholesale ? widget.product.wholesaleMinQty - 1 : 0}', _qty < widget.product.wholesaleMinQty),
-                      if (widget.product.hasWholesale)
-                        _tierChip('جملة', widget.product.wholesalePrice, 'من ${widget.product.wholesaleMinQty}', _qty >= widget.product.wholesaleMinQty && (!widget.product.hasBulk || _qty < widget.product.bulkMinQty)),
-                      if (widget.product.hasBulk)
-                        _tierChip('جملة الجملة', widget.product.bulkPrice, 'من ${widget.product.bulkMinQty}', _qty >= widget.product.bulkMinQty),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Icon(MediaHelpers.getCategoryIcon(widget.product.category), size: 14, color: A2Z.ink3Of(context)),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  '${widget.product.category} • ${widget.store.name}',
-                  style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'الوحدة: ${widget.product.unit} ${widget.product.unitPackQty > 1 ? "(العبوة ${widget.product.unitPackQty} حبة)" : ""}',
-                style: const TextStyle(fontSize: 11.5, color: A2Z.ink2, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            widget.product.description ?? 'منتج فاخر طازج ومعد بأعلى معايير الجودة في مطابخ ومتاجر ${widget.store.name}.',
-            style: const TextStyle(fontSize: 13, color: A2Z.ink2, height: 1.5),
-          ),
-          const SizedBox(height: 20),
-
-          // شريط الكمية والإضافة
-          Row(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'تقليل الكمية',
-                      icon: const Icon(Icons.remove),
-                      onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
-                    ),
-                    Text('$_qty', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
-                    IconButton(
-                      tooltip: 'زيادة الكمية',
-                      icon: const Icon(Icons.add),
-                      onPressed: _qty < widget.product.stock ? () => setState(() => _qty++) : null,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: widget.product.stock > 0
-                      ? () {
-                          widget.onUpdateQty(_qty);
-                        }
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: A2Z.royalBlue,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            const SizedBox(height: 16),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    p.displayName,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
                   ),
-                  icon: const Icon(Icons.shopping_bag_outlined, size: 20),
-                  label: Text(
-                    'أضف $_qty للسلة • ${Money.fmt(total)} ر.ي ($tierLabel)',
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-                  ),
+                ),
+                Text(
+                  '${Money.fmt(p.advertisedUnitPrice)} ر.ي',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.royalBlue),
+                ),
+              ],
+            ),
+            if (saved) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: Row(
+                  children: [
+                    const Text('🎉', style: TextStyle(fontSize: 14)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'وفرت لأنك طلبت $tierLabel — انخفض السعر تلقائياً إلى ${Money.fmt(p.effectivePriceForQty(_qty))} ر.ي للـ${p.unit}',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
-          ),
-        ],
+            if ((p.hasWholesale || p.hasBulk) && !p.hasSpecialPrice) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.auto_graph, size: 14, color: A2Z.royalBlue),
+                        const SizedBox(width: 6),
+                        Text(
+                          'شرائح خصم الكميات (ينخفض السعر آلياً حسب الكمية):',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: Colors.grey.shade800),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        _tierChip('تجزئة', p.price, p.hasWholesale ? '1-${p.wholesaleMinQty - 1}' : 'أي كمية', _qty < (p.hasWholesale ? p.wholesaleMinQty : 1 << 30)),
+                        if (p.hasWholesale)
+                          _tierChip('جملة', p.wholesalePrice, 'من ${p.wholesaleMinQty}', _qty >= p.wholesaleMinQty && (!p.hasBulk || _qty < p.bulkMinQty)),
+                        if (p.hasBulk)
+                          _tierChip('جملة الجملة', p.bulkPrice, 'من ${p.bulkMinQty}', _qty >= p.bulkMinQty),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // ---------- خيارات المنتج — طريقة التسعير حسب الخيارات ----------
+            if (groups.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (int gi = 0; gi < groups.length; gi++)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _selectedOptions.containsKey(gi) ? A2Z.royalBlue : const Color(0xFFE2E8F0), width: _selectedOptions.containsKey(gi) ? 1.4 : 1),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            groups[gi].title,
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(width: 6),
+                          if (groups[gi].requiredGroup)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(4)),
+                              child: const Text('إجباري', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFF991B1B))),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (int oi = 0; oi < groups[gi].options.length; oi++)
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => setState(() {
+                                if (_selectedOptions[gi] == oi) {
+                                  _selectedOptions.remove(gi);
+                                } else {
+                                  _selectedOptions[gi] = oi;
+                                }
+                              }),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: _selectedOptions[gi] == oi ? const Color(0xFFEFF6FF) : Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: _selectedOptions[gi] == oi ? A2Z.royalBlue : const Color(0xFFCBD5E1), width: _selectedOptions[gi] == oi ? 1.5 : 1),
+                                ),
+                                child: Text(
+                                  '${groups[gi].options[oi].name}${groups[gi].options[oi].extraMinor > 0 ? ' +${Money.fmt(groups[gi].options[oi].extraMinor)}' : ''}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: _selectedOptions[gi] == oi ? FontWeight.w900 : FontWeight.w600,
+                                    color: _selectedOptions[gi] == oi ? A2Z.royalBlue : A2Z.ink2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              if (_requiredMissing)
+                Text(
+                  'اختر ${groups.where((g) => g.requiredGroup).length} خيار إجباري قبل الإضافة للسلة — السعر النهائي = الأساسي + مجموع الخيارات',
+                  style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context)),
+                ),
+            ],
+
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(MediaHelpers.getCategoryIcon(p.category), size: 14, color: A2Z.ink3Of(context)),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    '${p.category} • ${widget.store.name}',
+                    style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  p.pricingType == 'WEIGHT'
+                      ? 'السعر: ${Money.fmt(p.unitPrice)} ر.ي / ${p.unit}'
+                      : 'الوحدة: ${p.unit}',
+                  style: const TextStyle(fontSize: 11.5, color: A2Z.ink2, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              p.description ?? 'منتج فاخر طازج ومعد بأعلى معايير الجودة في متاجر ${widget.store.name}.',
+              style: const TextStyle(fontSize: 13, color: A2Z.ink2, height: 1.5),
+            ),
+            if (p.isTimeBased) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded, size: 15, color: Color(0xFF1E40AF)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        ServiceAvailability.parse(p.availableTimesJson)?.humanLabel() ?? 'أوقات التوفر تُحدد بالاتفاق مع التاجر عبر الحجز',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF1E40AF)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (p.isOnDemand) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: const Text(
+                  '🔄 متوفر عند الطلب — نموذج A2Z: يُجهّز المنتج عند طلبك، اطلب وسيتم التوفير',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF1E40AF)),
+                ),
+              ),
+            ],
+            if (p.stepUnits != 1 && !p.isOutOfStock && !p.isTimeBased) ...[
+              const SizedBox(height: 10),
+              _priceTable(p),
+            ],
+            const SizedBox(height: 16),
+
+            // ---------- شريط الكمية والإضافة — قواعد v16.11 ----------
+            if (p.isOutOfStock) ...[
+              // منتج المطعم المنتهي: شريط أحمر + زر مقفل + رسالة إشعار
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.error_outline_rounded, color: Color(0xFF991B1B)),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'انتهت الكمية - غير متوفر اليوم\nهذا المنتج غير متوفر حالياً — سيتم إشعارك عند توفره، والطلب لا يعود إلا عندما يضيف التاجر كمية جديدة',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF991B1B), height: 1.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                onPressed: null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.grey.shade300,
+                  foregroundColor: Colors.grey.shade600,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  disabledBackgroundColor: Colors.grey.shade300,
+                ),
+                icon: const Icon(Icons.lock_outline_rounded, size: 20),
+                label: const Text('الطلب مقفل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+              ),
+            ] else if (p.hasSpecialPrice) ...[
+              // السعر الخاص: زر طلب بدل الإضافة — التاجر يرد بسعره
+              Row(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'تقليل الكمية',
+                          icon: const Icon(Icons.remove),
+                          onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
+                        ),
+                        Text(p.stepsLabel(_qty), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                        IconButton(
+                          tooltip: 'زيادة الكمية',
+                          icon: const Icon(Icons.add),
+                          onPressed: _qty < maxSteps ? () => setState(() => _qty++) : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => widget.onSpecialRequest(_qty),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFB45309),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      icon: const Icon(Icons.local_offer_outlined, size: 20),
+                      label: const Text('اطلب سعر خاص', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'أرسل الكمية والتاجر يرد عليك بسعر خاص — التفاوض مباشر بينكما',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 10.5, color: Color(0xFFB45309)),
+              ),
+            ] else if (p.isTimeBased) ...[
+              // الخدمة: حجز موعد — لا عداد كمية
+              ElevatedButton.icon(
+                onPressed: widget.onBook,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1E40AF),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                icon: const Icon(Icons.event_available_rounded, size: 20),
+                label: const Text('احجز موعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+              ),
+            ] else ...[
+              Row(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'تقليل الكمية — لا ينزل أقل من ${p.stepsLabel(1)}',
+                          icon: const Icon(Icons.remove),
+                          onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
+                        ),
+                        Text(p.stepsLabel(_qty), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                        IconButton(
+                          tooltip: 'زيادة الكمية بخطوة ${p.stepUnits}',
+                          icon: const Icon(Icons.add),
+                          onPressed: _qty < maxSteps ? () => setState(() => _qty++) : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _requiredMissing ? null : () {
+                        widget.onUpdateQty(_qty);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: A2Z.royalBlue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      icon: const Icon(Icons.shopping_bag_outlined, size: 20),
+                      label: Text(
+                        _requiredMissing ? 'اختر الخيارات الإجبارية أولاً' : 'أضف للسلة • ${Money.fmt(total)} ر.ي ($tierLabel)',
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

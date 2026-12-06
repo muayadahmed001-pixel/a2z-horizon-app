@@ -1,0 +1,1484 @@
+// ============================================================
+// A2Z HORIZON — معالج إدخال المنتجات (v16.11)
+// طلب العميل 6/12: التاجر يدخل المنتج مرة واحدة فقط، والبيانات مفصولة
+// عن التسعير والتسعير عن الكمية — بدون حذف وإعادة إدخال.
+// الخطوة 1: بيانات فقط (الاسم مع الحجم، صور المنتج، الوصف، القسم والفئة،
+//           نوع المنتج، الرقم التسلسلي اختياري، وحدة البيع وخطوة الزيادة)
+// الخطوة 2: طريقة التسعير — واحدة فقط (ثابت / خيارات / وزن)
+// الخطوة 3: مستويات البيع (تجزئة/جملة/جملة الجملة) + قاعدة قفل السعر الخاص
+// الخطوة 4: الكمية والتوفر (محضّرة/مخزون/وقت خدمة/عند الطلب)
+// نفس المعالج يخدم أزرار التعديل الثلاثة: تعديل المنتج (خطوة 1)،
+// تعديل التسعير (خطوتا 2 و3)، تعديل الكمية/الوقت (خطوة 4) — كلها محفوظة
+// بلا حذف، والحقل التسلسلي اختياري لا يجبر التاجر.
+// ============================================================
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+
+/// مجموعات خيارات التسعير (نوع OPTIONS): الحجم/الإضافات مع فرق السعر
+class PricingOption {
+  String name;
+  int extraMinor; // فرق السعر بالوحدات الصغرى
+  PricingOption({required this.name, this.extraMinor = 0});
+}
+
+class PricingOptionGroup {
+  String title;
+  bool requiredGroup;
+  List<PricingOption> options;
+  PricingOptionGroup({required this.title, this.requiredGroup = true, List<PricingOption>? options}) : options = options ?? [];
+  Map<String, Object?> toMap() => {
+        'title': title,
+        'required': requiredGroup,
+        'options': [for (final o in options) {'name': o.name, 'extra': o.extraMinor}],
+      };
+  static PricingOptionGroup fromMap(Map<String, Object?> m) => PricingOptionGroup(
+        title: (m['title'] ?? '') as String,
+        requiredGroup: (m['required'] ?? true) == true,
+        options: [
+          for (final o in ((m['options'] ?? []) as List))
+            PricingOption(name: (o['name'] ?? '') as String, extraMinor: ((o['extra'] ?? 0) as num).toInt()),
+        ],
+      );
+}
+
+String encodeOptionGroups(List<PricingOptionGroup> groups) => jsonEncode([for (final g in groups) g.toMap()]);
+
+List<PricingOptionGroup> decodeOptionGroups(String json) {
+  if (json.trim().isEmpty) return [];
+  try {
+    final list = jsonDecode(json) as List;
+    return [for (final g in list) PricingOptionGroup.fromMap((g as Map).cast<String, Object?>())];
+  } catch (_) {
+    return [];
+  }
+}
+
+/// أوقات توفر الخدمة — نافذة واحدة بسيطة: أيام + من/إلى
+class ServiceAvailability {
+  Set<String> days;
+  String from;
+  String to;
+  ServiceAvailability({Set<String>? days, this.from = '09:00', this.to = '21:00'}) : days = days ?? {};
+
+  static ServiceAvailability? parse(String json) {
+    if (json.trim().isEmpty) return null;
+    try {
+      final m = jsonDecode(json) as Map;
+      return ServiceAvailability(
+        days: Set<String>.from(((m['days'] ?? []) as List).cast<String>()),
+        from: (m['from'] ?? '09:00') as String,
+        to: (m['to'] ?? '21:00') as String,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String encode() => jsonEncode({'days': days.toList(), 'from': from, 'to': to});
+
+  /// نص مقروء: «متوفر من السبت إلى الخميس — 9:00 صباحاً حتى 9:00 مساءً»
+  String humanLabel() {
+    if (days.isEmpty) return 'أوقات التوفر غير محددة بعد';
+    final order = kServiceDays;
+    final chosen = order.where(days.contains).toList();
+    if (chosen.length == 7) return 'متوفر كل الأيام — من $from إلى $to';
+    return 'متوفر: ${chosen.join('، ')} — من $from إلى $to';
+  }
+}
+
+const List<String> kServiceDays = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+
+const List<String> kProductTypeKeys = ['READY', 'CUSTOMIZABLE', 'WEIGHT', 'SERVICE'];
+
+String productTypeLabel(String t) {
+  switch (t) {
+    case 'CUSTOMIZABLE':
+      return 'منتج قابل للتخصيص';
+    case 'WEIGHT':
+      return 'منتج بالوزن';
+    case 'SERVICE':
+      return 'خدمة حسب الطلب';
+    default:
+      return 'منتج جاهز';
+  }
+}
+
+String productTypeHint(String t) {
+  switch (t) {
+    case 'CUSTOMIZABLE':
+      return 'مطاعم وكافيهات — الزبون يختار الحجم والإضافات';
+    case 'WEIGHT':
+      return 'خضار ولحوم وعطارة — التسعير بالكيلو والوزن يحدد السعر';
+    case 'SERVICE':
+      return 'خياطة وصيانة وحجز — التوفر بالوقت وليس بالكمية';
+    default:
+      return 'بقالة وصيدلية وإلكترونيات — سعر ثابت وكمية مخزون';
+  }
+}
+
+/// أيقونات مقترحة للمنتج (احتياط إن لم يلتقط التاجر صورة)
+const List<String> kProductEmojiOptions = ['📦', '👕', '👟', '👗', '👠', '💄', '🧴', '🛋️', '📱', '🥘', '🍰', '🥤', '🍎', '💊', '🧺', '🍗'];
+
+class MerchantProductWizard extends StatefulWidget {
+  final int storeId;
+  final Product? product; // وضع التعديل — تُعبأ كل الحقول منه
+  final int initialStep; // 0 بيانات / 1 تسعير / 2 مستويات / 3 كمية ووقت
+  final int? presetSectionId; // الإضافة من داخل قسم
+  const MerchantProductWizard({super.key, required this.storeId, this.product, this.initialStep = 0, this.presetSectionId});
+
+  @override
+  State<MerchantProductWizard> createState() => _MerchantProductWizardState();
+}
+
+class _MerchantProductWizardState extends State<MerchantProductWizard> {
+  static const List<String> _stepTitles = ['بيانات المنتج', 'طريقة التسعير', 'مستويات البيع', 'الكمية والتوفر'];
+
+  late int _step = widget.initialStep.clamp(0, 3);
+
+  // ---------- الخطوة 1: بيانات ----------
+  final _nameCtrl = TextEditingController();
+  final _sizeCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  final _serialCtrl = TextEditingController();
+  final _unitCtrl = TextEditingController(text: 'قطعة');
+  final _unitStepCtrl = TextEditingController(text: '1');
+  final _costCtrl = TextEditingController();
+  final List<String> _images = [];
+  String _emoji = '📦';
+  final Set<String> _sizes = {};
+  final Set<String> _colors = {};
+  int? _sectionId;
+  int? _categoryId;
+  String _productType = 'READY';
+  bool _imgBusy = false;
+
+  // ---------- الخطوة 2: تسعير ----------
+  String _pricingType = 'FIXED';
+  final _basePriceCtrl = TextEditingController();
+  final _unitPriceCtrl = TextEditingController();
+  List<PricingOptionGroup> _groups = [];
+
+  // ---------- الخطوة 3: مستويات البيع ----------
+  final _wholesalePriceCtrl = TextEditingController();
+  final _wholesaleMinCtrl = TextEditingController();
+  final _bulkPriceCtrl = TextEditingController();
+  final _bulkMinCtrl = TextEditingController();
+  bool _specialOn = false;
+
+  // ---------- الخطوة 4: كمية وتوفر ----------
+  String _stockType = 'STOCK';
+  final _qtyCtrl = TextEditingController();
+  final Set<String> _days = {};
+  String _fromTime = '09:00';
+  String _toTime = '21:00';
+
+  bool _saving = false;
+  List<StoreSection> _sections = [];
+  List<ProductCategory> _categories = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.product;
+    if (p != null) {
+      _nameCtrl.text = p.name;
+      _sizeCtrl.text = p.sizeName;
+      _descCtrl.text = p.desc;
+      _serialCtrl.text = p.barcode;
+      _unitCtrl.text = p.unit;
+      _unitStepCtrl.text = _fmtStep(p.unitStep);
+      _costCtrl.text = p.costPrice > 0 ? (p.costPrice ~/ 100).toString() : '';
+      _images.addAll(p.images);
+      if (_images.isEmpty && p.image.startsWith('data:')) _images.add(p.image);
+      _emoji = p.emoji;
+      for (final part in p.variants.split('|')) {
+        final seg = part.trim();
+        if (seg.startsWith('المقاسات:')) _sizes.addAll(seg.substring('المقاسات:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
+        if (seg.startsWith('الألوان:')) _colors.addAll(seg.substring('الألوان:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
+      }
+      _sectionId = p.sectionId ?? widget.presetSectionId;
+      _categoryId = p.categoryId;
+      _productType = p.productType;
+      _pricingType = p.pricingType;
+      _basePriceCtrl.text = p.price > 0 ? (p.price ~/ 100).toString() : '';
+      _unitPriceCtrl.text = p.unitPrice > 0 ? (p.unitPrice ~/ 100).toString() : '';
+      _groups = decodeOptionGroups(p.optionsJson);
+      _wholesalePriceCtrl.text = p.wholesalePrice > 0 ? (p.wholesalePrice ~/ 100).toString() : '';
+      _wholesaleMinCtrl.text = p.wholesaleMinQty.toString();
+      _bulkPriceCtrl.text = p.bulkPrice > 0 ? (p.bulkPrice ~/ 100).toString() : '';
+      _bulkMinCtrl.text = p.bulkMinQty.toString();
+      _specialOn = p.hasSpecialPrice;
+      _stockType = p.stockType;
+      _qtyCtrl.text = p.tracksQuantity ? _fmtStep(p.stepsToUnits(p.stock)) : '';
+      final av = ServiceAvailability.parse(p.availableTimesJson);
+      if (av != null) {
+        _days.addAll(av.days);
+        _fromTime = av.from;
+        _toTime = av.to;
+      }
+    } else {
+      _sectionId = widget.presetSectionId;
+      if (widget.presetSectionId == null) _stockType = 'STOCK';
+    }
+    _loadMeta();
+  }
+
+  String _fmtStep(double v) => v == v.roundToDouble() ? v.round().toString() : v.toString();
+
+  Future<void> _loadMeta() async {
+    final app = context.read<AppState>();
+    final secs = await app.repo.sectionsOfStore(widget.storeId);
+    final cats = await app.repo.categoriesOfStore(widget.storeId);
+    if (!mounted) return;
+    setState(() {
+      _sections = secs;
+      _categories = cats;
+      // القسم المحدد مسبقاً إن كان موجوداً — وإلا أول قسم ظاهر
+      if (_sectionId != null && !secs.any((s) => s.id == _sectionId)) _sectionId = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_nameCtrl, _sizeCtrl, _descCtrl, _serialCtrl, _unitCtrl, _unitStepCtrl, _costCtrl, _basePriceCtrl, _unitPriceCtrl, _wholesalePriceCtrl, _wholesaleMinCtrl, _bulkPriceCtrl, _bulkMinCtrl, _qtyCtrl]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  // ---------- التقاط صور المنتج: كاميرا على الجوال، معرض على الويب — ≤ 3 صور ----------
+  Future<void> _pickImage() async {
+    if (_imgBusy || _images.length >= 3) {
+      if (_images.length >= 3) toast(context, 'الحد الأقصى 3 صور للمنتج', warning: true);
+      return;
+    }
+    setState(() => _imgBusy = true);
+    try {
+      final picker = ImagePicker();
+      final f = kIsWeb
+          ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65)
+          : await picker
+              .pickImage(source: ImageSource.camera, maxWidth: 800, imageQuality: 65)
+              .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65));
+      if (f == null) {
+        if (mounted) setState(() => _imgBusy = false);
+        return;
+      }
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 220 * 1024) {
+        if (mounted) {
+          setState(() => _imgBusy = false);
+          toast(context, 'حجم الصورة كبير — اختر صورة أصغر أو صوّر بإضاءة أفضل', error: true);
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _images.add('data:image/jpeg;base64,${base64Encode(bytes)}');
+          _imgBusy = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _imgBusy = false);
+    }
+  }
+
+  // ---------- التحقق لكل خطوة ----------
+  String? _validateStep(int s) {
+    switch (s) {
+      case 0:
+        if (_nameCtrl.text.trim().length < 2) return 'اكتب اسم المنتج (حرفان على الأقل)';
+        if (_unitCtrl.text.trim().isEmpty) return 'وحدة البيع مطلوبة — مثال: نفر، كيلو، قطعة';
+        final step = double.tryParse(_unitStepCtrl.text.trim());
+        if (step == null || step <= 0) return 'خطوة الزيادة يجب أن تكون رقماً أكبر من صفر — مثال: 0.5';
+        return null;
+      case 1:
+        if (_pricingType == 'FIXED') {
+          if (Money.parse(_basePriceCtrl.text) <= 0) return 'أدخل السعر الثابت — مثال: علبة حليب = 2000';
+        } else if (_pricingType == 'OPTIONS') {
+          if (Money.parse(_basePriceCtrl.text) <= 0) return 'أدخل السعر الأساسي — مثال: برجر = 3000';
+          if (_groups.isEmpty) return 'أضف مجموعة خيارات واحدة على الأقل — مثل: الحجم أو الإضافات';
+          for (final g in _groups) {
+            if (g.title.trim().isEmpty) return 'اكتب عنوان كل مجموعة خيارات';
+            if (g.options.isEmpty) return 'المجموعة «${g.title}» بلا خيارات — أضف خياراً واحداً على الأقل';
+            for (final o in g.options) {
+              if (o.name.trim().isEmpty) return 'اكتب اسم كل خيار داخل «${g.title}»';
+            }
+          }
+        } else {
+          if (Money.parse(_unitPriceCtrl.text) <= 0) return 'أدخل سعر الوحدة — مثال: الكيلو = 1500';
+          final st = double.tryParse(_unitStepCtrl.text.trim());
+          if (st == null || st <= 0) return 'خطوة الزيادة مطلوبة للتسعير بالوزن — مثال: 0.5 كيلو';
+        }
+        return null;
+      case 2:
+        if (Money.parse(_basePriceCtrl.text) <= 0 && _pricingType != 'WEIGHT') return 'سعر التجزئة مطلوب — عد لخطوة التسعير';
+        if (_pricingType == 'WEIGHT' && Money.parse(_unitPriceCtrl.text) <= 0) return 'سعر الوحدة مطلوب — عد لخطوة التسعير';
+        final wsOn = _wholesalePriceCtrl.text.trim().isNotEmpty || Money.parse(_wholesalePriceCtrl.text) > 0;
+        final bkOn = _bulkPriceCtrl.text.trim().isNotEmpty || Money.parse(_bulkPriceCtrl.text) > 0;
+        if (Money.parse(_wholesalePriceCtrl.text) > 0) {
+          final minQty = int.tryParse(_wholesaleMinCtrl.text.trim());
+          if (minQty == null || minQty < 1) return 'أدنى كمية للجملة يجب أن تكون 1 على الأقل — مثال: من 12 فأكثر';
+        }
+        if (Money.parse(_bulkPriceCtrl.text) > 0) {
+          final minQty = int.tryParse(_bulkMinCtrl.text.trim());
+          if (minQty == null || minQty < 1) return 'أدنى كمية جملة الجملة يجب أن تكون 1 على الأقل — مثال: من 100 فأكثر';
+          if (wsOn && minQty < (int.tryParse(_wholesaleMinCtrl.text.trim()) ?? 1)) {
+            return 'أدنى كمية جملة الجملة يجب أن تكون ≥ أدنى كمية الجملة';
+          }
+        }
+        if (_specialOn) {
+          final tiers = (_pricingType == 'WEIGHT' && Money.parse(_unitPriceCtrl.text) > 0 ? 1 : Money.parse(_basePriceCtrl.text) > 0 ? 1 : 0) + (wsOn ? 1 : 0) + (bkOn ? 1 : 0);
+          if (tiers < 2) return 'فعّل سعراً ثانياً لتتمكن من تفعيل السعر الخاص — قاعدة المنصة';
+        }
+        return null;
+      case 3:
+        if (_productType == 'SERVICE' || _stockType == 'TIME') {
+          if (_days.isEmpty) return 'اختر أيام توفر الخدمة — مثال: من السبت إلى الخميس';
+          return null;
+        }
+        if (_stockType == 'ON_DEMAND') return null;
+        final units = double.tryParse(_qtyCtrl.text.trim());
+        if (units == null || units <= 0) {
+          return _stockType == 'PREPARED' ? 'الكمية المحضّرة إجبارية — مثال: كبسة لحم حضّرت 20 صحن' : 'الكمية إجبارية — مثال: علبة حليب = 50 علبة';
+        }
+        return null;
+    }
+    return null;
+  }
+
+  Future<void> _next() async {
+    final err = _validateStep(_step);
+    if (err != null) {
+      toast(context, err, error: true);
+      return;
+    }
+    if (_step < 3) {
+      setState(() => _step += 1);
+    } else {
+      await _save();
+    }
+  }
+
+  // ---------- الحفظ النهائي: كل المجموعات تُكتب معاً بلا حذف ----------
+  Future<void> _save() async {
+    for (int s = 0; s <= 3; s++) {
+      final err = _validateStep(s);
+      if (err != null) {
+        setState(() => _step = s);
+        toast(context, err, error: true);
+        return;
+      }
+    }
+    final app = context.read<AppState>();
+    setState(() => _saving = true);
+    final step = double.tryParse(_unitStepCtrl.text.trim()) ?? 1.0;
+    final units = double.tryParse(_qtyCtrl.text.trim()) ?? 0;
+    final isServiceTime = _productType == 'SERVICE' || _stockType == 'TIME';
+    final tracksQty = (_stockType == 'PREPARED' || _stockType == 'STOCK') && !isServiceTime;
+    final retailMinor = _pricingType == 'WEIGHT' ? 1 : Money.parse(_basePriceCtrl.text);
+    final unitPriceMinor = _pricingType == 'WEIGHT' ? Money.parse(_unitPriceCtrl.text) : 0;
+    // stock بالخطوات: خطوات = الكمية ÷ خطوة الزيادة
+    final stockSteps = tracksQty ? (unitStep0 <= 0 ? units.round().clamp(1, 1 << 30) : (units / step).round().clamp(1, 1 << 30)) : 0;
+    final variantsText = _sizes.isNotEmpty || _colors.isNotEmpty
+        ? '${_sizes.isNotEmpty ? 'المقاسات: ${_sizes.join(", ")}' : ''}${_sizes.isNotEmpty && _colors.isNotEmpty ? ' | ' : ''}${_colors.isNotEmpty ? 'الألوان: ${_colors.join(", ")}' : ''}'
+        : '';
+    // اسم الفئة النصي للتوافق مع الفلاتر القديمة
+    final catName = _categoryId != null ? _categories.where((c) => c.id == _categoryId).firstOrNull?.name ?? '' : '';
+    final r = await app.repo.upsertProduct(
+      ownerId: app.me!.id,
+      storeId: widget.storeId,
+      productId: widget.product?.id,
+      name: _nameCtrl.text,
+      sizeName: _sizeCtrl.text,
+      desc: _descCtrl.text,
+      category: catName.isNotEmpty ? catName : (widget.product?.category ?? ''),
+      price: retailMinor <= 0 ? 1 : retailMinor,
+      wholesalePrice: Money.parse(_wholesalePriceCtrl.text) < 0 ? 0 : Money.parse(_wholesalePriceCtrl.text),
+      wholesaleMinQty: int.tryParse(_wholesaleMinCtrl.text.trim()) ?? 6,
+      bulkPrice: Money.parse(_bulkPriceCtrl.text) < 0 ? 0 : Money.parse(_bulkPriceCtrl.text),
+      bulkMinQty: int.tryParse(_bulkMinCtrl.text.trim()) ?? 24,
+      stock: stockSteps,
+      emoji: _emoji,
+      sectionId: _sectionId,
+      unit: _unitCtrl.text,
+      unitStep: step,
+      barcode: _serialCtrl.text,
+      costPrice: Money.parse(_costCtrl.text) < 0 ? 0 : Money.parse(_costCtrl.text),
+      categoryId: _categoryId,
+      productType: _productType,
+      pricingType: _pricingType,
+      optionsJson: _pricingType == 'OPTIONS' ? encodeOptionGroups(_groups) : '',
+      unitPrice: unitPriceMinor,
+      stockType: isServiceTime ? 'TIME' : _stockType,
+      availableTimesJson: isServiceTime ? ServiceAvailability(days: _days, from: _fromTime, to: _toTime).encode() : '',
+      isSpecialPrice: _specialOn ? 1 : 0,
+      imagesJson: _images.isNotEmpty ? jsonEncode(_images) : '',
+      variants: variantsText,
+    );
+    setState(() => _saving = false);
+    if (!mounted) return;
+    toast(context, r.message, error: !r.ok);
+    if (r.ok) Navigator.pop(context);
+  }
+
+  double get unitStep0 => double.tryParse(_unitStepCtrl.text.trim()) ?? 1.0;
+
+  // ============================================================
+  // الواجهة
+  // ============================================================
+  @override
+  Widget build(BuildContext context) {
+    final isEdit = widget.product != null;
+    return Scaffold(
+      appBar: A2ZAppBar(
+        title: isEdit ? 'تعديل: ${widget.product!.name}' : 'إضافة منتج جديد',
+        subtitle: isEdit ? 'عدّل ما تريد واحفظ — لا حاجة لإعادة إدخال المنتج' : '4 خطوات: بيانات ← تسعير ← مستويات بيع ← كمية وتوفر',
+      ),
+      body: Column(
+        children: [
+          _buildStepHeader(context),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                if (_step == 0) _buildStepData(context),
+                if (_step == 1) _buildStepPricing(context),
+                if (_step == 2) _buildStepLevels(context),
+                if (_step == 3) _buildStepStock(context),
+              ],
+            ),
+          ),
+          _buildBottomBar(context),
+        ],
+      ),
+    );
+  }
+
+  // ---------- ترويسة الخطوات ----------
+  Widget _buildStepHeader(BuildContext context) {
+    final icons = [Icons.info_outline_rounded, Icons.sell_outlined, Icons.layers_outlined, Icons.inventory_2_outlined];
+    return Container(
+      color: A2Z.primaryOf(context).withValues(alpha: 0.05),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          for (int i = 0; i < 4; i++) ...[
+            Expanded(
+              child: InkWell(
+                onTap: i <= _step ? () => setState(() => _step = i) : null,
+                borderRadius: BorderRadius.circular(12),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 15,
+                      backgroundColor: i == _step ? A2Z.primaryOf(context) : (i < _step ? A2Z.okOf(context).withValues(alpha: 0.2) : A2Z.lineOf(context)),
+                      child: i < _step
+                          ? Icon(Icons.check_rounded, size: 15, color: A2Z.okOf(context))
+                          : Icon(icons[i], size: 15, color: i == _step ? Colors.white : A2Z.ink3Of(context)),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _stepTitles[i],
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: i == _step ? FontWeight.w900 : FontWeight.w600,
+                        color: i == _step ? A2Z.primaryOf(context) : A2Z.ink3Of(context),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (i < 3) Container(width: 16, height: 2, color: i < _step ? A2Z.okOf(context) : A2Z.lineOf(context)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------- الخطوة 1: بيانات المنتج — بدون سعر وبدون كمية ----------
+  Widget _buildStepData(BuildContext context) {
+    // فئات القسم المحدد + الفئات العامة — التاجر يختار أقرب فئة لمنتجه
+    final catsForSection = _categories.where((c) => c.sectionId == _sectionId || c.sectionId == null).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _infoCard(context, 'الخطوة الأولى: بيانات فقط — السعر والكمية في الخطوات التالية', 'اسم المنتج مع الحجم حتى يعرف الزبون ماذا سيشتري بالضبط: «رز بشاور - نص نفر»'),
+        const SizedBox(height: 12),
+        _labeledField('اسم المنتج *', _nameCtrl, hint: 'مثال: رز بشاور', icon: Icons.shopping_bag_outlined),
+        const SizedBox(height: 10),
+        _labeledField('الحجم / المقاس', _sizeCtrl, hint: 'مثال: نص نفر، نفر، كبير، 1 لتر — يظهر مع الاسم للزبون'),
+        const SizedBox(height: 10),
+        _labeledField('وصف ومواصفات المنتج', _descCtrl, hint: 'الماركة، الخامة، الاستخدام…', maxLines: 2),
+        const SizedBox(height: 12),
+
+        // ---------- صور المنتج (بدل رمز المنتج — طلب العميل) ----------
+        _sectionCard(
+          context,
+          title: 'صور المنتج (حتى 3 صور — الأولى رئيسية)',
+          icon: Icons.add_a_photo_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  for (int i = 0; i < _images.length; i++)
+                    Stack(
+                      children: [
+                        Container(
+                          width: 74,
+                          height: 74,
+                          margin: const EdgeInsets.only(left: 8),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.lineOf(context))),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: ProductImage.memory(_images[i], fit: BoxFit.cover),
+                          ),
+                        ),
+                        if (i == 0)
+                          Positioned(
+                            bottom: 2,
+                            right: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                              child: const Text('رئيسية', style: TextStyle(fontSize: 8, color: Colors.white)),
+                            ),
+                          ),
+                        Positioned(
+                          top: -6,
+                          left: 2,
+                          child: InkWell(
+                            onTap: () => setState(() => _images.removeAt(i)),
+                            child: const CircleAvatar(radius: 10, backgroundColor: Colors.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (_images.length < 3)
+                    InkWell(
+                      onTap: _imgBusy ? null : _pickImage,
+                      child: Container(
+                        width: 74,
+                        height: 74,
+                        decoration: BoxDecoration(
+                          color: A2Z.primaryOf(context).withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.4), width: 1.2),
+                        ),
+                        child: _imgBusy
+                            ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                            : Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.camera_alt_outlined, color: A2Z.primaryOf(context)),
+                                  const SizedBox(height: 2),
+                                  Text('التقاط/اختيار', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: A2Z.primaryOf(context))),
+                                ],
+                              ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text('إن لم تلتقط صورة يُستخدم الرمز أدناه — الصور لا تظهر في فاتورة الكاشير المطبوعة', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _sectionCard(
+          context,
+          title: 'رمز احتياطي للمنتج',
+          icon: Icons.emoji_emotions_outlined,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final e in kProductEmojiOptions)
+                InkWell(
+                  onTap: () => setState(() => _emoji = e),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: _emoji == e ? A2Z.primaryOf(context).withValues(alpha: 0.12) : Colors.transparent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: _emoji == e ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
+                    ),
+                    child: Text(e, style: const TextStyle(fontSize: 17)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // ---------- القسم والفئة ----------
+        _sectionCard(
+          context,
+          title: 'القسم (طريقة الإدخال) والفئة (تقسيم المنتجات)',
+          icon: Icons.category_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<int>(
+                initialValue: _sectionId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'القسم — أقسام إدخال المنتجات', border: OutlineInputBorder(), isDense: true),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('بلا قسم (يظهر في عام)', style: TextStyle(fontSize: 13))),
+                  for (final s in _sections) DropdownMenuItem(value: s.id, child: Text('${s.emoji} ${s.name}', style: const TextStyle(fontSize: 13))),
+                ],
+                onChanged: (v) => setState(() {
+                  _sectionId = v;
+                  // الفئة مرتبطة بالقسم — تُصفَّر عند تغييره
+                  if (_categoryId != null && !_categories.any((c) => c.id == _categoryId && c.sectionId == v)) _categoryId = null;
+                }),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                initialValue: _categoryId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'فئة المنتج — مثل: فنايل، قمصان، أكوات', border: OutlineInputBorder(), isDense: true),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('بلا فئة', style: TextStyle(fontSize: 13))),
+                  for (final c in catsForSection.where((c) => c.isActive)) DropdownMenuItem(value: c.id, child: Text('${c.emoji} ${c.name}', style: const TextStyle(fontSize: 13))),
+                ],
+                onChanged: (v) => setState(() => _categoryId = v),
+              ),
+              if (catsForSection.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('لا توجد فئات لهذا القسم بعد — أضفها من شاشة «فئات المنتجات» أو اتركه بلا فئة', style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context))),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // ---------- نوع المنتج ----------
+        _sectionCard(
+          context,
+          title: 'نوع المنتج — يحدد طريقة الإدخال والتوفر',
+          icon: Icons.widgets_outlined,
+          child: Column(
+            children: [
+              for (final t in kProductTypeKeys)
+                ListTile(
+                  onTap: () => setState(() {
+                    _productType = t;
+                    if (t == 'SERVICE') {
+                      _stockType = 'TIME';
+                    } else if (_stockType == 'TIME') {
+                      _stockType = 'STOCK';
+                    }
+                  }),
+                  leading: Icon(
+                    _productType == t ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                    color: _productType == t ? A2Z.primaryOf(context) : A2Z.ink3Of(context),
+                    size: 20,
+                  ),
+                  title: Text(productTypeLabel(t), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  subtitle: Text(productTypeHint(t), style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // ---------- الرقم التسلسلي + الوحدة + التكلفة ----------
+        _labeledField('الرقم التسلسلي / الباركود — إن وجد (اختياري)', _serialCtrl, hint: 'جوال، سماعة، دواء، علبة حليب… اتركه فارغاً لمن لا رقم له — التكرار يُرفض تلقائياً', icon: Icons.qr_code_scanner),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _labeledField('وحدة البيع *', _unitCtrl, hint: 'نفر / كيلو / قطعة / كوب')),
+            const SizedBox(width: 10),
+            Expanded(child: _labeledField('خطوة الزيادة *', _unitStepCtrl, hint: 'مثال: 0.5 (نص نفر)')),
+          ],
+        ),
+        const SizedBox(height: 6),
+        _infoCard(
+          context,
+          'وحدة البيع ثابتة عند الإضافة ويمكن تغييرها عند التعديل',
+          'مثال رز بشاور: وحدة «نفر» وخطوة 0.5 → الزبون يبدأ من نص نفر ويزيد: نص نفر ← 1 نفر ← 1.5 نفر، والسعر يزيد تلقائياً',
+          small: true,
+        ),
+        const SizedBox(height: 10),
+        _labeledField('سعر التكلفة (اختياري — لحساب هامش الربح)', _costCtrl, hint: 'مثال: 1200', icon: Icons.payments_outlined),
+        const SizedBox(height: 12),
+
+        // ---------- المقاسات والألوان للملابس ----------
+        _sectionCard(
+          context,
+          title: 'المقاسات والألوان المتاحة (اختياري — للملابس والأحذية)',
+          icon: Icons.style_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: ['S', 'M', 'L', 'XL', 'XXL', '38', '39', '40', '41', '42', '43', '44', 'وسط', 'كبير'].map((sz) {
+                  final sel = _sizes.contains(sz);
+                  return FilterChip(
+                    label: Text(sz, style: TextStyle(fontSize: 11, color: sel ? Colors.white : null, fontWeight: sel ? FontWeight.bold : FontWeight.normal)),
+                    selected: sel,
+                    onSelected: (v) => setState(() => v ? _sizes.add(sz) : _sizes.remove(sz)),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: ['أسود', 'أبيض', 'كحلي', 'بيج', 'بني', 'رمادي', 'أحمر', 'أزرق', 'ذهبي', 'وردي'].map((col) {
+                  final sel = _colors.contains(col);
+                  return FilterChip(
+                    label: Text(col, style: TextStyle(fontSize: 11, color: sel ? Colors.white : null, fontWeight: sel ? FontWeight.bold : FontWeight.normal)),
+                    selected: sel,
+                    onSelected: (v) => setState(() => v ? _colors.add(col) : _colors.remove(col)),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------- الخطوة 2: طريقة التسعير — واحدة فقط ----------
+  Widget _buildStepPricing(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _infoCard(context, 'كيف تريد تسعير هذا المنتج؟ — فعّل طريقة واحدة فقط', 'عند تفعيل طريقة تنطفئ الطريقتان الأخريان تلقائياً'),
+        const SizedBox(height: 12),
+        _pricingCard(context, 'FIXED', 'سعر ثابت', 'للبقالة والصيدلية والملابس الجاهزة', 'علبة حليب = 2000', Icons.sell_outlined),
+        _pricingCard(context, 'OPTIONS', 'سعر حسب الخيارات', 'للمطاعم والكافيهات', 'برجر أساسي 3000 + وسط 1000 + جبن 500', Icons.tune_outlined),
+        _pricingCard(context, 'WEIGHT', 'سعر حسب الوحدة / الوزن', 'للخضار واللحوم والعطارة', 'طماطم: الكيلو 1500 — السعر = الكمية × سعر الوحدة', Icons.scale_outlined),
+        const SizedBox(height: 12),
+        if (_pricingType == 'FIXED') ...[
+          _labeledField('السعر الثابت للخطوة (${_unitCtrl.text}) *', _basePriceCtrl, hint: 'مثال: 2000', icon: Icons.sell_outlined),
+          const SizedBox(height: 8),
+          Text('سعر «${_unitStepCtrl.text} ${_unitCtrl.text}» — مستويات البيع (جملة/جملة الجملة) تُضاف في الخطوة التالية', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+        ],
+        if (_pricingType == 'OPTIONS') ...[
+          _labeledField('السعر الأساسي *', _basePriceCtrl, hint: 'مثال: 3000', icon: Icons.sell_outlined),
+          const SizedBox(height: 6),
+          Text('السعر النهائي للزبون = الأساسي + مجموع الخيارات المختارة', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+          const SizedBox(height: 12),
+          for (int gi = 0; gi < _groups.length; gi++) _groupEditor(context, gi),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('إضافة مجموعة خيارات (الحجم، الإضافات…)'),
+            onPressed: () => setState(() => _groups.add(PricingOptionGroup(title: ''))),
+          ),
+        ],
+        if (_pricingType == 'WEIGHT') ...[
+          _labeledField('سعر الوحدة *', _unitPriceCtrl, hint: 'مثال: الكيلو = 1500', icon: Icons.scale_outlined),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: A2Z.primaryOf(context).withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
+            child: Text(
+              'أقل كمية يبيعها = ${_unitStepCtrl.text} ${_unitCtrl.text} (خطوة الزيادة من شاشة البيانات) — السعر يحسب تلقائياً: الكمية × سعر الوحدة',
+              style: TextStyle(fontSize: 11.5, height: 1.5, color: A2Z.inkSoftOf(context)),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _pricingCard(BuildContext context, String key, String title, String audience, String example, IconData icon) {
+    final sel = _pricingType == key;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _pricingType = key),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: sel ? A2Z.primaryOf(context).withValues(alpha: 0.07) : A2Z.surfaceOf(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: sel ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: sel ? 1.6 : 1),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                sel ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                color: sel ? A2Z.primaryOf(context) : A2Z.ink3Of(context),
+                size: 22,
+              ),
+              Icon(icon, color: sel ? A2Z.primaryOf(context) : A2Z.ink3Of(context)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: sel ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
+                    Text(audience, style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
+                    Text(example, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _groupEditor(BuildContext context, int gi) {
+    final g = _groups[gi];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: TextEditingController(text: g.title),
+                  onChanged: (v) => g.title = v,
+                  decoration: const InputDecoration(labelText: 'عنوان المجموعة * (مثال: الحجم، الإضافات)', border: OutlineInputBorder(), isDense: true),
+                ),
+              ),
+              IconButton(icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20), tooltip: 'حذف المجموعة', onPressed: () => setState(() => _groups.removeAt(gi))),
+            ],
+          ),
+          SwitchListTile(
+            value: g.requiredGroup,
+            onChanged: (v) => setState(() => g.requiredGroup = v),
+            title: Text('خيار إجباري — الزبون لا يضيف للسلة قبل اختياره', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
+          for (int oi = 0; oi < g.options.length; oi++)
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: TextEditingController(text: g.options[oi].name),
+                    onChanged: (v) => g.options[oi].name = v,
+                    decoration: InputDecoration(labelText: 'الخيار ${oi + 1} (وسط، جبن…)', border: const OutlineInputBorder(), isDense: true),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: TextEditingController(text: g.options[oi].extraMinor > 0 ? (g.options[oi].extraMinor ~/ 100).toString() : ''),
+                    onChanged: (v) => g.options[oi].extraMinor = Money.parse(v) < 0 ? 0 : Money.parse(v),
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'فرق السعر', border: OutlineInputBorder(), isDense: true),
+                  ),
+                ),
+                IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => setState(() => g.options.removeAt(oi))),
+              ],
+            ),
+          TextButton.icon(
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('إضافة خيار', style: TextStyle(fontSize: 12)),
+            onPressed: () => setState(() => g.options.add(PricingOption(name: ''))),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- الخطوة 3: مستويات البيع ----------
+  Widget _buildStepLevels(BuildContext context) {
+    final enabledTiers = (_pricingType == 'WEIGHT' ? (Money.parse(_unitPriceCtrl.text) > 0 ? 1 : 0) : (Money.parse(_basePriceCtrl.text) > 0 ? 1 : 0)) +
+        (Money.parse(_wholesalePriceCtrl.text) > 0 ? 1 : 0) +
+        (Money.parse(_bulkPriceCtrl.text) > 0 ? 1 : 0);
+    final specialUnlocked = enabledTiers >= 2;
+    final unitName = _unitCtrl.text.trim().isEmpty ? 'وحدة' : _unitCtrl.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _infoCard(context, 'كل طريقة تسعير تحتوي على 3 مستويات بيع — ولكل مستوى سعره وأقل كمية', 'الزبون لا يختار المستوى — الكمية هي التي تختاره: يطلب 1 بسعر التجزئة، ويزيد إلى 12 فيتحول تلقائياً لسعر الجملة'),
+        const SizedBox(height: 12),
+        _levelCard(
+          context,
+          title: 'تجزئة',
+          icon: Icons.person_outline,
+          requiredLevel: true,
+          locked: true,
+          priceCtrl: _pricingType == 'WEIGHT' ? _unitPriceCtrl : _basePriceCtrl,
+          priceLabel: _pricingType == 'WEIGHT' ? 'سعر الوحدة (الكيلو) *' : 'سعر التجزئة *',
+          minCtrl: null,
+          note: 'أقل كمية: 1 ${unitStep0 == 1 ? unitName : '$unitStep0 $unitName'} — مفعّل دائماً (يُدخل في خطوة التسعير)',
+        ),
+        _levelCard(
+          context,
+          title: 'جملة',
+          icon: Icons.storefront_outlined,
+          priceCtrl: _wholesalePriceCtrl,
+          priceLabel: 'سعر الجملة (أرخص من التجزئة)',
+          minCtrl: _wholesaleMinCtrl,
+          minLabel: 'أقل كمية — مثال: من 12 $unitName فأكثر',
+          note: 'اترك السعر فارغاً لتعطيل المستوى',
+        ),
+        _levelCard(
+          context,
+          title: 'جملة الجملة',
+          icon: Icons.local_shipping_outlined,
+          priceCtrl: _bulkPriceCtrl,
+          priceLabel: 'سعر جملة الجملة (أرخص سعر)',
+          minCtrl: _bulkMinCtrl,
+          minLabel: 'أقل كمية — مثال: من 100 $unitName فأكثر',
+          note: 'اترك السعر فارغاً لتعطيل المستوى',
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: specialUnlocked ? A2Z.okOf(context).withValues(alpha: 0.06) : A2Z.warnOf(context).withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: specialUnlocked ? A2Z.okOf(context).withValues(alpha: 0.4) : A2Z.warnOf(context).withValues(alpha: 0.4)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(specialUnlocked ? Icons.lock_open_rounded : Icons.lock_rounded, size: 18, color: specialUnlocked ? A2Z.okOf(context) : A2Z.warnOf(context)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'طلب سعر خاص حسب الطلب — للتفاوض مع تجار الجملة الكبار',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+                    ),
+                  ),
+                  Switch(
+                    value: _specialOn && specialUnlocked,
+                    onChanged: specialUnlocked ? (v) => setState(() => _specialOn = v) : null,
+                  ),
+                ],
+              ),
+              Text(
+                specialUnlocked
+                    ? 'مفتوح — فعّلت $enabledTiers أسعار. الزبون يرى زر «اطلب سعر خاص» ويرسل الكمية والتاجر يرد بسعره'
+                    : 'فعّل سعراً ثانياً لتتمكن من تفعيل السعر الخاص — التاجر الذي عنده سعر واحد فقط لا يحتاج تفاوضاً',
+                style: TextStyle(fontSize: 10.5, height: 1.5, color: specialUnlocked ? A2Z.okOf(context) : A2Z.warnOf(context)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _levelCard(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required TextEditingController priceCtrl,
+    required String priceLabel,
+    TextEditingController? minCtrl,
+    String? minLabel,
+    String? note,
+    bool requiredLevel = false,
+    bool locked = false,
+  }) {
+    final enabled = requiredLevel || priceCtrl.text.trim().isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: enabled ? A2Z.primaryOf(context).withValues(alpha: 0.5) : A2Z.lineOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: enabled ? A2Z.primaryOf(context) : A2Z.ink3Of(context)),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+              if (locked) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.lock_rounded, size: 13, color: A2Z.ink3Of(context)),
+              ],
+              const Spacer(),
+              if (note != null)
+                Flexible(child: Text(note, textAlign: TextAlign.left, style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context)))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: priceCtrl,
+            readOnly: locked,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: priceLabel, border: const OutlineInputBorder(), isDense: true, suffixIcon: locked ? const Icon(Icons.lock_outline, size: 16) : null),
+          ),
+          if (minCtrl != null) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: minCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: minLabel, border: const OutlineInputBorder(), isDense: true, hintText: 'مثال: 12'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------- الخطوة 4: الكمية والتوفر ----------
+  Widget _buildStepStock(BuildContext context) {
+    final unitName = _unitCtrl.text.trim().isEmpty ? 'وحدة' : _unitCtrl.text.trim();
+    if (_productType == 'SERVICE') {
+      return _buildServiceTimeEditor(context);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _infoCard(context, 'اختر نموذج التوفر المناسب لنشاطك — النظام يجبرك على الإدخال الصحيح', 'لا يوجد «متوفر دائماً» للمطاعم: الكمية المحضّرة إجبارية وعند 0 يتوقف الطلب تلقائياً'),
+        const SizedBox(height: 12),
+        _stockTypeCard(context, 'PREPARED', 'كمية محضّرة — إجباري', 'للمطاعم والكافيهات', 'مثال: كبسة لحم حضّرت اليوم 20 صحن — تنقص مع كل طلب وعند 0 يظهر: انتهت الكمية - غير متوفر اليوم، ولا تعود إلا بإضافة كمية جديدة', Icons.restaurant_outlined),
+        _stockTypeCard(context, 'STOCK', 'كمية مخزون — إجباري', 'للبقالة والصيدلية والملابس', 'مثال: علبة حليب = 50 علبة — تنقص مع كل طلب وعند 0 تتوقف، وتضيف جديداً عند شراء بضاعة', Icons.inventory_2_outlined),
+        _stockTypeCard(context, 'ON_DEMAND', 'متوفر عند الطلب — نموذج A2Z', 'للوسيط الذي لا يملك بضاعة', 'لا عداد ولا وقت — يظهر للزبون: متوفر عند الطلب', Icons.autorenew_outlined),
+        const SizedBox(height: 12),
+        if (_stockType != 'ON_DEMAND')
+          _labeledField(
+            _stockType == 'PREPARED' ? 'الكمية المحضّرة * (تستبدل السابقة عند التعديل)' : 'الكمية المتاحة للبيع *',
+            _qtyCtrl,
+            hint: 'مثال: 20',
+            icon: Icons.format_list_numbered,
+          ),
+        if (_stockType != 'ON_DEMAND')
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'بالوحدة: $unitName — الزبون يطلب بخطوة الزيادة (${_unitStepCtrl.text} $unitName) والعداد ينقص تلقائياً مع كل طلب',
+              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildServiceTimeEditor(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _infoCard(context, 'الخدمات تعتمد على الوقت — وليست على الكمية', 'لا عداد كمية للخدمات: الزبون يرى «احجز موعد» ويختار من أوقات التوفر فقط، وعند انتهاء الوقت يختفي الحجز'),
+        const SizedBox(height: 12),
+        _sectionCard(
+          context,
+          title: 'أيام التوفر',
+          icon: Icons.event_outlined,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final d in kServiceDays)
+                FilterChip(
+                  label: Text(d, style: TextStyle(fontSize: 11.5, color: _days.contains(d) ? Colors.white : null, fontWeight: _days.contains(d) ? FontWeight.w900 : FontWeight.w600)),
+                  selected: _days.contains(d),
+                  onSelected: (v) => setState(() => v ? _days.add(d) : _days.remove(d)),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _sectionCard(
+          context,
+          title: 'ساعات العمل',
+          icon: Icons.schedule_outlined,
+          child: Row(
+            children: [
+              Expanded(child: _timeDropdown('من', _fromTime, (v) => setState(() => _fromTime = v!))),
+              const SizedBox(width: 10),
+              Expanded(child: _timeDropdown('إلى', _toTime, (v) => setState(() => _toTime = v!))),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        _infoCard(
+          context,
+          'مثال: خياط متوفر من السبت إلى الخميس 9 صباحاً – 9 مساءً',
+          'الزبون يختار اليوم والساعة المتاحة فقط — لا يستطيع الحجز في وقت منتهٍ',
+          small: true,
+        ),
+      ],
+    );
+  }
+
+  List<String> _timeSlots() {
+    final out = <String>[];
+    for (int h = 0; h < 24; h++) {
+      out.add('${h.toString().padLeft(2, '0')}:00');
+      out.add('${h.toString().padLeft(2, '0')}:30');
+    }
+    return out;
+  }
+
+  Widget _timeDropdown(String label, String value, ValueChanged<String?> onChanged) {
+    final slots = _timeSlots();
+    if (!slots.contains(value)) slots.add(value);
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+      items: [for (final s in slots) DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12)))],
+      onChanged: onChanged,
+    );
+  }
+
+  Widget _stockTypeCard(BuildContext context, String key, String title, String audience, String example, IconData icon) {
+    final sel = _stockType == key;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _stockType = key),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: sel ? A2Z.primaryOf(context).withValues(alpha: 0.07) : A2Z.surfaceOf(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: sel ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: sel ? 1.6 : 1),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                sel ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                color: sel ? A2Z.primaryOf(context) : A2Z.ink3Of(context),
+                size: 22,
+              ),
+              Icon(icon, color: sel ? A2Z.primaryOf(context) : A2Z.ink3Of(context)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: sel ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
+                    Text(audience, style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
+                    const SizedBox(height: 2),
+                    Text(example, style: TextStyle(fontSize: 10, height: 1.4, color: A2Z.ink3Of(context))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------- الشريط السفلي ----------
+  Widget _buildBottomBar(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16 + 8),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        border: Border(top: BorderSide(color: A2Z.lineOf(context))),
+      ),
+      child: Row(
+        children: [
+          if (_step > 0)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text('السابق'),
+              onPressed: _saving ? null : () => setState(() => _step -= 1),
+            ),
+          const Spacer(),
+          FilledButton.icon(
+            icon: _saving
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : Icon(_step == 3 ? Icons.save_rounded : Icons.arrow_back_rounded, size: 18),
+            label: Text(_step == 3 ? (widget.product != null ? 'حفظ التعديلات' : 'حفظ المنتج ونشره') : 'التالي'),
+            onPressed: _saving ? null : _next,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- عناصر مشتركة ----------
+  Widget _infoCard(BuildContext context, String title, String sub, {bool small = false}) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: A2Z.primaryOf(context).withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: TextStyle(fontSize: small ? 11.5 : 12.5, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
+          if (sub.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(sub, style: TextStyle(fontSize: small ? 10 : 11, height: 1.5, color: A2Z.inkSoftOf(context))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionCard(BuildContext context, {required String title, required IconData icon, required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 17, color: A2Z.primaryOf(context)),
+              const SizedBox(width: 6),
+              Expanded(child: Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _labeledField(String label, TextEditingController ctrl, {String hint = '', IconData? icon, int maxLines = 1}) {
+    return TextField(
+      controller: ctrl,
+      maxLines: maxLines,
+      keyboardType: label.contains('سعر') || label.contains('الكمية') || label.contains('خطوة') || label.contains('التكلفة')
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : TextInputType.text,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: icon != null ? Icon(icon, size: 19) : null,
+        border: const OutlineInputBorder(),
+        isDense: true,
+      ),
+    );
+  }
+}
+
+/// عرض صورة المنتج من Data URI (Base64) مع احتياط شبكة
+class ProductImage extends StatelessWidget {
+  final String src;
+  final BoxFit fit;
+  const ProductImage.memory(this.src, {super.key, this.fit = BoxFit.cover});
+
+  @override
+  Widget build(BuildContext context) {
+    try {
+      if (src.startsWith('data:')) {
+        final b64 = src.substring(src.indexOf(',') + 1);
+        return Image.memory(base64Decode(b64), fit: fit, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+      }
+      return Image.network(src, fit: fit, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    } catch (_) {
+      return const SizedBox.shrink();
+    }
+  }
+}
+
+// ============================================================
+// شريط إجراءات المنتج — طلب العميل: 3 أزرار تعديل منفصلة
+// [تعديل المنتج] البيانات والصور والوحدة — [تعديل التسعير] الطريقة
+// والمستويات والسعر الخاص — [تعديل الكمية/الوقت] المحضّر/المخزون/الأوقات
+// ============================================================
+Future<void> showProductActionsSheet(BuildContext context, Product p, {required VoidCallback onChanged}) async {
+  final app = context.read<AppState>();
+  await showModalBottomSheet(
+    context: context,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 48, height: 5, margin: const EdgeInsets.only(bottom: 12), alignment: Alignment.center, decoration: BoxDecoration(color: A2Z.lineOf(ctx), borderRadius: BorderRadius.circular(10))),
+            Row(
+              children: [
+                if (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http'))
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(width: 44, height: 44, child: ProductImage.memory(p.displayImage)),
+                  )
+                else
+                  Text(p.emoji, style: const TextStyle(fontSize: 26)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx))),
+                      Text('${p.pricingTypeLabel} • ${p.stockTypeLabel}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _ActionTile(
+              icon: Icons.edit_outlined,
+              color: A2Z.primaryOf(ctx),
+              title: 'تعديل المنتج',
+              sub: 'الاسم مع الحجم، الصور، الوصف، القسم والفئة، الرقم التسلسلي، وحدة البيع',
+              onTap: () async {
+                Navigator.pop(ctx);
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => MerchantProductWizard(storeId: p.storeId, product: p, initialStep: 0)),
+                );
+                onChanged();
+              },
+            ),
+            _ActionTile(
+              icon: Icons.sell_outlined,
+              color: A2Z.royalBlue,
+              title: 'تعديل التسعير',
+              sub: 'طريقة التسعير، مستويات البيع الثلاثة، السعر الخاص',
+              onTap: () async {
+                Navigator.pop(ctx);
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => MerchantProductWizard(storeId: p.storeId, product: p, initialStep: 1)),
+                );
+                onChanged();
+              },
+            ),
+            _ActionTile(
+              icon: Icons.inventory_2_outlined,
+              color: A2Z.okOf(ctx),
+              title: p.isTimeBased ? 'تعديل أوقات التوفر' : 'تعديل الكمية / الوقت',
+              sub: p.isPreparedStock
+                  ? 'إضافة كمية محضّرة جديدة — تعيد المنتج للبيع فوراً'
+                  : p.isStockManaged
+                      ? 'إضافة مخزون جديد أو تعديل الكمية'
+                      : p.isTimeBased
+                          ? 'أيام وساعات توفر الخدمة'
+                          : 'نموذج التوفر عند الطلب',
+              onTap: () async {
+                Navigator.pop(ctx);
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => MerchantProductWizard(storeId: p.storeId, product: p, initialStep: 3)),
+                );
+                onChanged();
+              },
+            ),
+            const Divider(height: 18),
+            _ActionTile(
+              icon: p.active == 1 ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+              color: A2Z.warnOf(ctx),
+              title: p.active == 1 ? 'إخفاء المنتج عن العملاء' : 'إظهار المنتج للعملاء',
+              sub: 'الإخفاء يحفظ بيانات وأسعار المنتج دون حذف',
+              onTap: () async {
+                Navigator.pop(ctx);
+                final db = await app.repo.db;
+                await db.rawUpdate('UPDATE products SET active = ? WHERE id = ?', [p.active == 1 ? 0 : 1, p.id]);
+                toast(context, p.active == 1 ? 'أُخفي المنتج عن العملاء 🙈' : 'أُظهر المنتج للعملاء 👁️');
+                onChanged();
+              },
+            ),
+            _ActionTile(
+              icon: Icons.delete_outline_rounded,
+              color: A2Z.destructiveOf(ctx),
+              title: 'حذف المنتج نهائياً',
+              sub: 'سجل الطلبات يحتفظ باسم المنتج وسعره لحظة البيع',
+              onTap: () async {
+                Navigator.pop(ctx);
+                final ok = await A2ZDialogs.confirm(
+                  context,
+                  title: 'حذف «${p.displayName}»؟',
+                  message: 'سيُحذف المنتج من القائمة والسلة نهائياً — سجل الطلبات القديمة يبقى محفوظاً.',
+                  confirmLabel: 'حذف المنتج',
+                  cancelLabel: 'تراجع',
+                  danger: true,
+                  icon: Icons.delete_outline_rounded,
+                );
+                if (!ok || !context.mounted) return;
+                final r = await app.repo.deleteProduct(ownerId: app.me!.id, productId: p.id);
+                toast(context, r.message, error: !r.ok);
+                onChanged();
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _ActionTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+  const _ActionTile({required this.icon, required this.color, required this.title, required this.sub, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        margin: const EdgeInsets.only(bottom: 6),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.lineOf(context))),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: color)),
+                  Text(sub, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_left_rounded, size: 18, color: A2Z.ink3Of(context)),
+          ],
+        ),
+      ),
+    );
+  }
+}

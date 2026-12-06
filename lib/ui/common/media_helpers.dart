@@ -2,6 +2,8 @@
 // A2Z HORIZON — مساعدات الصور والأيقونات الأصلية للفلاتر والمتاجر والمنتجات
 // دعم كامل لتضمين الصور المحلية المباشرة (Offline First) مع أيقونات FontAwesome فاخرة
 // ============================================================
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 
@@ -282,6 +284,7 @@ class ProductMediaImage extends StatelessWidget {
   final String category;
   final String name;
   final String? imageUrl;
+  final String? dataImage; // v16.11 صورة المنتج الملتقطة (Data URI أو رابط) — تعرض قبل الاحتياطي
   final double size;
   final double borderRadius;
   final BoxFit fit;
@@ -291,6 +294,7 @@ class ProductMediaImage extends StatelessWidget {
     required this.category,
     required this.name,
     this.imageUrl,
+    this.dataImage,
     this.size = 52,
     this.borderRadius = 14,
     this.fit = BoxFit.cover,
@@ -300,6 +304,41 @@ class ProductMediaImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final assetPath = MediaHelpers.getProductAssetPath(name, category);
     final icon = MediaHelpers.getCategoryFaIcon(category);
+    final data = dataImage?.trim() ?? '';
+
+    // أولوية العرض: الصورة الملتقطة (Base64) ← رابط الشبكة ← صورة الأصل المحلية
+    Widget inner;
+    if (data.startsWith('data:')) {
+      try {
+        final b64 = data.substring(data.indexOf(',') + 1);
+        inner = Image.memory(
+          base64Decode(b64),
+          width: size,
+          height: size,
+          fit: fit,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon)),
+        );
+      } catch (_) {
+        inner = Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon));
+      }
+    } else if (data.startsWith('http')) {
+      inner = Image.network(
+        data,
+        width: size,
+        height: size,
+        fit: fit,
+        errorBuilder: (_, __, ___) => Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon)),
+      );
+    } else {
+      inner = Image.asset(
+        assetPath,
+        width: size,
+        height: size,
+        fit: fit,
+        errorBuilder: (_, __, ___) => _buildFallback(icon),
+      );
+    }
 
     return Container(
       width: size,
@@ -317,13 +356,7 @@ class ProductMediaImage extends StatelessWidget {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Image.asset(
-        assetPath,
-        width: size,
-        height: size,
-        fit: fit,
-        errorBuilder: (_, __, ___) => _buildFallback(icon),
-      ),
+      child: inner,
     );
   }
 

@@ -29,62 +29,120 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
     super.dispose();
   }
 
+  // ---------- إضافة كمية — واعية بنوع التوفر (v16.11) ----------
+  // المطعم: «إضافة كمية محضّرة جديدة» تستبدل العداد وتعيد البيع فوراً.
+  // البقالة: إضافة مخزون تُجمع على الحالي. الخدمات: بالوقت لا بالكمية.
   void _showAdjustStockDialog(BuildContext context, Product p) {
     final app = context.read<AppState>();
-    final qtyCtrl = TextEditingController(text: '${p.stock}');
+    if (p.isTimeBased || p.isOnDemand) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Icon(Icons.schedule_rounded, color: A2Z.royalBlue),
+              const SizedBox(width: 8),
+              Expanded(child: Text(p.isTimeBased ? 'خدمة — التوفر بالوقت' : 'متوفر عند الطلب', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900))),
+            ],
+          ),
+          content: Text(
+            p.isTimeBased
+                ? 'الخدمات لا تعتمد على الكمية — عدّل أوقات التوفر من صفحة المنتج عبر زر «تعديل الكمية / الوقت».'
+                : 'هذا المنتج بنموذج A2Z للوسيط: لا عداد كمية ولا وقت — يظهر للزبون «متوفر عند الطلب».',
+            style: const TextStyle(fontSize: 12.5, height: 1.6),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('فهمت'))],
+        ),
+      );
+      return;
+    }
+    final isPrepared = p.isPreparedStock;
+    final qtyCtrl = TextEditingController(text: isPrepared ? '' : _unitsText(p));
+    bool replace = isPrepared;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            const Icon(Icons.edit_note_rounded, color: A2Z.royalBlue),
-            const SizedBox(width: 8),
-            Text('تعديل كمية «${p.name}»', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('المخزون الحالي: ${p.stock} ${p.unit}', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
-            const SizedBox(height: 12),
-            TextField(
-              controller: qtyCtrl,
-              keyboardType: TextInputType.number,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'الكمية الفعلية الجديدة',
-                suffixText: p.unit,
-                filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Icon(Icons.edit_note_rounded, color: A2Z.royalBlue),
+              const SizedBox(width: 8),
+              Expanded(child: Text(isPrepared ? 'إضافة كمية محضّرة جديدة' : 'إضافة مخزون', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900))),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'الحالي: ${p.stepsLabel(p.stock)} • وحدة البيع: ${p.unit} • خطوة الزيادة: ${p.stepUnits}',
+                style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: qtyCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: isPrepared ? 'كمية اليوم المحضّرة (تستبدل السابقة)' : 'الكمية المضافة',
+                  suffixText: p.unit,
+                  hintText: isPrepared ? 'مثال: 20' : 'مثال: 10',
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              if (!isPrepared) ...[
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  value: replace,
+                  onChanged: (v) => setDialog(() => replace = v),
+                  title: Text('استبدال بدل الإضافة على الحالي', style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ],
+              if (isPrepared)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'عند الحفظ يعود المنتج للبيع فوراً — وعندما تصل الكمية لصفر يتوقف الطلب تلقائياً ويظهر للزبون: انتهت الكمية - غير متوفر اليوم',
+                    style: TextStyle(fontSize: 10.5, height: 1.5, color: A2Z.warnOf(context)),
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            ElevatedButton(
+              onPressed: () async {
+                final units = double.tryParse(qtyCtrl.text.trim());
+                if (units == null || units <= 0) {
+                  toast(context, 'الكمية غير صالحة — أدخل رقماً أكبر من صفر', error: true);
+                  return;
+                }
+                final r = isPrepared
+                    ? await app.repo.addPreparedQuantity(ownerId: app.me!.id, productId: p.id, quantityUnits: units)
+                    : await app.repo.addStockQuantity(ownerId: app.me!.id, productId: p.id, quantityUnits: units, replace: replace);
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                toast(context, r.message, error: !r.ok);
+                setState(() {});
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: A2Z.royalBlue, foregroundColor: Colors.white),
+              child: const Text('حفظ'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          ElevatedButton(
-            onPressed: () async {
-              final newStock = int.tryParse(qtyCtrl.text.trim());
-              if (newStock == null || newStock < 0) {
-                toast(context, 'الكمية غير صالحة', error: true);
-                return;
-              }
-              final db = await app.repo.db;
-              await db.rawUpdate('UPDATE products SET stock = ? WHERE id = ?', [newStock, p.id]);
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              toast(context, 'تم تحديث كمية المخزون إلى $newStock ${p.unit} بنجاح ✓');
-              setState(() {});
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: A2Z.royalBlue, foregroundColor: Colors.white),
-            child: const Text('حفظ التعديل'),
-          ),
-        ],
       ),
     );
+  }
+
+  String _unitsText(Product p) {
+    final u = p.stepsToUnits(p.stock);
+    return u == u.roundToDouble() ? u.round().toString() : u.toString();
   }
 
   @override
@@ -110,18 +168,19 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
           final filtered = allProducts.where((p) {
             if (_searchQ.isNotEmpty) {
               final q = _searchQ.trim().toLowerCase();
-              final match = p.name.toLowerCase().contains(q) || p.barcode.contains(q) || p.category.toLowerCase().contains(q);
+              final match = p.displayName.toLowerCase().contains(q) || p.barcode.contains(q) || p.category.toLowerCase().contains(q);
               if (!match) return false;
             }
-            if (_filter == 'out') return p.stock <= 0;
-            if (_filter == 'low') return p.stock > 0 && p.stock <= p.minStockAlert;
-            if (_filter == 'good') return p.stock > p.minStockAlert;
+            // الخدمات وعند الطلب بلا عداد — تصنف «وافر» دائماً لا «نفد»
+            if (_filter == 'out') return p.tracksQuantity && p.stock <= 0;
+            if (_filter == 'low') return p.tracksQuantity && p.stock > 0 && p.stock <= p.minStockAlert;
+            if (_filter == 'good') return !p.tracksQuantity || p.stock > p.minStockAlert;
             return true;
           }).toList();
 
-          final outCount = allProducts.where((p) => p.stock <= 0).length;
-          final lowCount = allProducts.where((p) => p.stock > 0 && p.stock <= p.minStockAlert).length;
-          final goodCount = allProducts.where((p) => p.stock > p.minStockAlert).length;
+          final outCount = allProducts.where((p) => p.tracksQuantity && p.stock <= 0).length;
+          final lowCount = allProducts.where((p) => p.tracksQuantity && p.stock > 0 && p.stock <= p.minStockAlert).length;
+          final goodCount = allProducts.where((p) => !p.tracksQuantity || p.stock > p.minStockAlert).length;
 
           return Column(
             children: [
@@ -187,8 +246,9 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
                       itemCount: filtered.length,
                       itemBuilder: (ctx, i) {
                         final p = filtered[i];
-                        final isOut = p.stock <= 0;
-                        final isLow = p.stock > 0 && p.stock <= p.minStockAlert;
+                        // الخدمات وعند الطلب بلا عداد كمية — لا تلوين نفاد لها
+                        final isOut = p.tracksQuantity && p.stock <= 0;
+                        final isLow = p.tracksQuantity && p.stock > 0 && p.stock <= p.minStockAlert;
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),
@@ -214,20 +274,21 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
                 child: Text(p.emoji.isNotEmpty ? p.emoji : '', style: const TextStyle(fontSize: 22)),
                               ),
                               const SizedBox(width: 12),
-                              Expanded(
+                                  Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(p.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                                    Text(p.displayName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
                                     const SizedBox(height: 2),
-                                    Text('${p.category} • سعر البيع: ${Money.fmt(p.price)} ر.ي', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                                    Text('${p.category} • سعر البيع: ${Money.fmt(p.advertisedUnitPrice)} ر.ي • ${p.stockTypeLabel}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                     if (p.barcode.isNotEmpty)
                                       Text('الباركود: ${p.barcode}', style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Colors.grey)),
                                   ],
                                 ),
                               ),
 
-                              // عداد الكمية والتعديل
+                              // عداد الكمية والتعديل — الخدمات وعند الطلب بلا عداد
+                              if (!p.isTimeBased && !p.isOnDemand)
                               Row(
                                 children: [
                                   IconButton(
@@ -251,7 +312,7 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
                                       child: Column(
                                         children: [
                                           Text(
-                                            '${p.stock}',
+                                            _unitsText(p),
                                             style: TextStyle(
                                               fontWeight: FontWeight.w900,
                                               fontSize: 16,
@@ -273,6 +334,8 @@ class _MerchantInventoryStockViewState extends State<MerchantInventoryStockView>
                                   ),
                                 ],
                               ),
+                              if (p.isTimeBased || p.isOnDemand)
+                                Text(p.isTimeBased ? '🕒 حسب الوقت' : '🔄 عند الطلب', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
                             ],
                           ),
                         );

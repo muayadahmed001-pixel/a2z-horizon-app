@@ -50,13 +50,19 @@ class _MerchantPricingViewState extends State<MerchantPricingView> {
     final wholesaleMinCtrl = TextEditingController(text: p.wholesaleMinQty.toString());
     final bulkCtrl = TextEditingController(text: p.bulkPrice > 0 ? (p.bulkPrice ~/ 100).toString() : '');
     final bulkMinCtrl = TextEditingController(text: p.bulkMinQty.toString());
+    bool specialOn = p.hasSpecialPrice;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => Padding(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          // ---------- قاعدة قفل «طلب سعر خاص»: سعران مفعّلان على الأقل ----------
+          final tierCount = (p.price > 0 ? 1 : 0) + (Money.parse(wholesaleCtrl.text) > 0 ? 1 : 0) + (Money.parse(bulkCtrl.text) > 0 ? 1 : 0);
+          final specialUnlocked = tierCount >= 2;
+          return Padding(
         padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -67,13 +73,13 @@ class _MerchantPricingViewState extends State<MerchantPricingView> {
               children: [
                 Text(p.emoji, style: const TextStyle(fontSize: 20)),
                 const SizedBox(width: 8),
-                Expanded(child: Text('تسعير: ${p.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx)))),
+                Expanded(child: Text('تسعير: ${p.displayName}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx)))),
               ],
             ),
             const SizedBox(height: 4),
-            Text('شرائح التسعير تتغير حسب كمية طلب الزبون — اتركها فارغة لتعطيل الشريحة', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
+            Text('${p.pricingTypeLabel} • شرائح التسعير تتغير حسب كمية طلب الزبون — اتركها فارغة لتعطيل الشريحة', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
             const SizedBox(height: 14),
-            _PriceField(ctrl: priceCtrl, label: 'سعر التجزئة (للوحدة) *', hint: 'مثال: 2500', requiredField: true),
+            _PriceField(ctrl: priceCtrl, label: p.pricingType == 'WEIGHT' ? 'سعر الوحدة (الكيلو) *' : 'سعر التجزئة (للوحدة) *', hint: 'مثال: 2500', requiredField: true),
             const Divider(height: 22),
             _PriceField(ctrl: wholesaleCtrl, label: 'سعر الجملة', hint: 'اختياري'),
             const SizedBox(height: 8),
@@ -82,7 +88,38 @@ class _MerchantPricingViewState extends State<MerchantPricingView> {
             _PriceField(ctrl: bulkCtrl, label: 'سعر جملة الجملة', hint: 'اختياري'),
             const SizedBox(height: 8),
             _PriceField(ctrl: bulkMinCtrl, label: 'أدنى كمية لجملة الجملة', hint: 'مثال: 24'),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            // ---------- طلب سعر خاص — مقفل حتى سعرين مفعّلين ----------
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: specialUnlocked ? A2Z.okOf(ctx).withValues(alpha: 0.06) : A2Z.warnOf(ctx).withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: specialUnlocked ? A2Z.okOf(ctx).withValues(alpha: 0.4) : A2Z.warnOf(ctx).withValues(alpha: 0.4)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Icon(specialUnlocked ? Icons.lock_open_rounded : Icons.lock_rounded, size: 17, color: specialUnlocked ? A2Z.okOf(ctx) : A2Z.warnOf(ctx)),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('طلب سعر خاص حسب الطلب', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(ctx)))),
+                      Switch(
+                        value: specialOn && specialUnlocked,
+                        onChanged: specialUnlocked ? (v) => setSheet(() => specialOn = v) : null,
+                      ),
+                    ],
+                  ),
+                  Text(
+                    specialUnlocked
+                        ? 'مفتوح — فعّلت سعرين على الأقل، الزبون يرسل طلب السعر وترد عليه بسعرك'
+                        : 'فعّل سعراً ثانياً (جملة أو جملة الجملة) لتتمكن من تفعيل السعر الخاص',
+                    style: TextStyle(fontSize: 10, color: specialUnlocked ? A2Z.okOf(ctx) : A2Z.warnOf(ctx)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
             FilledButton.icon(
               icon: const Icon(Icons.save_rounded, size: 18),
               label: const Text('حفظ التسعير'),
@@ -120,6 +157,7 @@ class _MerchantPricingViewState extends State<MerchantPricingView> {
                   supplierName: p.supplierName,
                   costPrice: p.costPrice,
                   reorderLevel: p.reorderLevel,
+                  isSpecialPrice: specialOn ? 1 : 0,
                 );
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
@@ -129,6 +167,8 @@ class _MerchantPricingViewState extends State<MerchantPricingView> {
             ),
           ],
         ),
+          );
+        },
       ),
     );
   }
@@ -358,7 +398,7 @@ class _MerchantPricingViewState extends State<MerchantPricingView> {
                                 alignment: Alignment.center,
                                 child: Text(p.emoji, style: const TextStyle(fontSize: 20)),
                               ),
-                              title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(ctx))),
+                              title: Text(p.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(ctx))),
                               subtitle: Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Wrap(
@@ -366,9 +406,11 @@ class _MerchantPricingViewState extends State<MerchantPricingView> {
                                   runSpacing: 4,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
+                                    Text(p.pricingTypeLabel, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.primaryOf(ctx))),
                                     _TierPill(label: 'تجزئة', value: p.price, highlight: true),
                                     if (p.wholesalePrice > 0) _TierPill(label: 'جملة ≥${p.wholesaleMinQty}', value: p.wholesalePrice),
                                     if (p.bulkPrice > 0) _TierPill(label: 'جملة الجملة ≥${p.bulkMinQty}', value: p.bulkPrice),
+                                    if (p.hasSpecialPrice) _TierPill(label: 'سعر خاص', value: p.price),
                                     if (sec != null) Text('${sec.emoji} ${sec.name}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.primaryOf(ctx))),
                                     if (marginPct != null)
                                       Text('هامش $marginPct%', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: marginPct >= 20 ? A2Z.okOf(ctx) : A2Z.warnOf(ctx))),

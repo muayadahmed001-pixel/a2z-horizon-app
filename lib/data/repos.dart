@@ -365,10 +365,10 @@ class Repo {
     int? productId,
     required String name,
     required int price,
-    int wholesalePrice = 0,
-    int wholesaleMinQty = 6,
-    int bulkPrice = 0,
-    int bulkMinQty = 24,
+    int? wholesalePrice,
+    int? wholesaleMinQty,
+    int? bulkPrice,
+    int? bulkMinQty,
     required int stock,
     required String emoji,
     required String desc,
@@ -382,6 +382,19 @@ class Repo {
     String supplierName = '',
     int costPrice = 0,
     int reorderLevel = 10,
+    // v16.11 الحقول الجديدة — null عند التعديل تعني «احتفظ بقيمة المنتج الحالي»
+    String? sizeName,
+    int? categoryId,
+    String? productType,
+    double? unitStep,
+    String? pricingType,
+    String? optionsJson,
+    int? unitPrice,
+    String? stockType,
+    String? availableTimesJson,
+    int? isSpecialPrice,
+    String? imagesJson,
+    String? variants,
   }) async {
     final d = await db;
     try {
@@ -389,46 +402,331 @@ class Repo {
         final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
         if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
         if (name.trim().length < 2) return OpResultX(false, 'اسم المنتج قصير جداً');
-        if (price <= 0) return OpResultX(false, 'السعر غير صالح');
-        if (stock < 0) return OpResultX(false, 'المخزون غير صالح');
         // خدمة الأقسام: القسم المحدد يجب أن يخص نفس المتجر — تحقق خادمي لا يثق بالواجهة
         if (sectionId != null) {
           final sec = await txn.query('store_sections', where: 'id = ?', whereArgs: [sectionId]);
           if (sec.isEmpty || (sec.first['storeId'] as int) != storeId) return OpResultX(false, 'القسم المحدد لا يخص هذا المتجر');
         }
+        // الفئة كيان مستقل: يجب أن تخص نفس المتجر (وبنفس القسم إن حدّد)
+        if (categoryId != null) {
+          final cat = await txn.query('product_categories', where: 'id = ?', whereArgs: [categoryId]);
+          if (cat.isEmpty || (cat.first['storeId'] as int) != storeId) return OpResultX(false, 'الفئة المحددة لا تخص هذا المتجر');
+        }
+
+        // ---------- الدمج مع القيم الحالية عند التعديل ----------
+        Map<String, Object?>? existing;
+        if (productId != null) {
+          final rows = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
+          if (rows.isEmpty || (rows.first['storeId'] as int) != storeId) return OpResultX(false, 'المنتج غير موجود في هذا المتجر');
+          existing = rows.first;
+        }
+        Object? existingValue(String key) => existing?[key];
+
+        final effPrice = price;
+        final effWholesale = (wholesalePrice ?? (existingValue('wholesalePrice') as int?) ?? 0);
+        final effWholesaleMin = (wholesaleMinQty ?? (existingValue('wholesaleMinQty') as int?) ?? 6);
+        final effBulk = (bulkPrice ?? (existingValue('bulkPrice') as int?) ?? 0);
+        final effBulkMin = (bulkMinQty ?? (existingValue('bulkMinQty') as int?) ?? 24);
+        final effUnit = unit.trim().isEmpty ? 'قطعة' : unit.trim();
+        final effUnitStepRaw = unitStep ?? ((existingValue('unitStep') as num?)?.toDouble() ?? 1.0);
+        final effUnitStep = effUnitStepRaw <= 0 ? 1.0 : effUnitStepRaw;
+        final effPricingType = (pricingType ?? (existingValue('pricingType') as String?) ?? 'FIXED');
+        final effUnitPrice = unitPrice ?? (existingValue('unitPrice') as int?) ?? 0;
+        final effProductType = (productType ?? (existingValue('productType') as String?) ?? 'READY');
+        var effStockType = (stockType ?? (existingValue('stockType') as String?) ?? (effProductType == 'SERVICE' ? 'TIME' : 'STOCK'));
+        var effStock = stock;
+        // الخدمات وعند الطلب لا عدّاد كمية لها — الصفر يُفرض دائماً
+        if (effStockType == 'TIME' || effStockType == 'ON_DEMAND') effStock = 0;
+        if (effStock < 0) return OpResultX(false, 'الكمية غير صالحة');
+
+        // ---------- التحقق من طريقة التسعير ----------
+        var effPriceFinal = effPrice;
+        if (effPricingType == 'WEIGHT') {
+          // سعر الوحدة × خطوة الزيادة = سعر الخطوة (نصف كيلو × سعر الكيلو)
+          if (effUnitPrice <= 0) return OpResultX(false, 'سعر الوحدة (الكيلو) مطلوب للتسعير بالوزن');
+          effPriceFinal = (effUnitPrice * effUnitStep).round();
+          if (effPriceFinal <= 0) return OpResultX(false, 'سعر الوحدة غير صالح');
+        } else if (effPricingType == 'OPTIONS') {
+          if (effPriceFinal <= 0) return OpResultX(false, 'السعر الأساسي مطلوب للتسعير حسب الخيارات');
+          final effOptions = optionsJson ?? (existingValue('optionsJson') as String?) ?? '';
+          if (effOptions.trim().isEmpty) return OpResultX(false, 'أضف مجموعات الخيارات والإضافات — طريقة التسعير المختارة تتطلبها');
+        } else {
+          if (effPriceFinal <= 0) return OpResultX(false, 'السعر غير صالح');
+        }
+
+        // ---------- قاعدة قفل «طلب سعر خاص» ----------
+        // لا تفعيل إلا بسعرين على الأقل (تجزئة + جملة، أو جملة + جملة الجملة…)
+        final tierCount = (effPriceFinal > 0 ? 1 : 0) + (effWholesale > 0 ? 1 : 0) + (effBulk > 0 ? 1 : 0);
+        var effSpecial = isSpecialPrice ?? (existingValue('isSpecialPrice') as int?) ?? 0;
+        String specialNote = '';
+        if (effSpecial == 1 && tierCount < 2) {
+          effSpecial = 0;
+          specialNote = ' — أُلغي «طلب السعر الخاص» تلقائياً لأنك ألغيت أحد السعرين ولم يتبقَّ سوى سعر واحد';
+        }
+        // تسلسل مستويات البيع منطقي: أدنى كمية جملة الجملة ≥ أدنى كمية الجملة
+        if (effBulk > 0 && effWholesale > 0 && effBulkMin < effWholesaleMin) {
+          return OpResultX(false, 'أدنى كمية جملة الجملة يجب أن تكون ≥ أدنى كمية الجملة');
+        }
+
+        // ---------- منع تكرار الرقم التسلسلي / الباركود ----------
+        final effBarcode = barcode.trim();
+        if (effBarcode.isNotEmpty) {
+          final dup = await txn.query('products',
+              where: 'storeId = ? AND barcode = ? AND id != ?',
+              whereArgs: [storeId, effBarcode, productId ?? -1]);
+          if (dup.isNotEmpty) return OpResultX(false, 'هذا المنتج موجود — الرقم التسلسلي/الباركود مستخدم لمنتج آخر');
+        }
+
+        final effImages = imagesJson ?? (existingValue('imagesJson') as String?) ?? '';
+        var effImage = emoji.isEmpty ? '📦' : emoji;
+        // الصورة الرئيسية من الصور الملتقطة إن وجدت — الرمز يبقى احتياطاً في الواجهة
+        if (effImages.trim().isNotEmpty) {
+          try {
+            final list = (jsonDecode(effImages) as List).cast<String>();
+            if (list.isNotEmpty) effImage = list.first;
+          } catch (_) {}
+        }
+
         final data = <String, Object?>{
           'storeId': storeId,
-          'sectionId': sectionId,
+          'sectionId': sectionId ?? (existingValue('sectionId') as int?),
+          'categoryId': categoryId ?? (existingValue('categoryId') as int?),
           'name': name.trim(),
+          'sizeName': (sizeName ?? (existingValue('sizeName') as String?) ?? '').trim(),
           'desc': desc.trim(),
           'category': category.trim(),
-          'price': price,
-          'wholesalePrice': wholesalePrice,
-          'wholesaleMinQty': wholesaleMinQty,
-          'bulkPrice': bulkPrice,
-          'bulkMinQty': bulkMinQty,
-          'stock': stock,
-          'unit': unit.trim(),
+          'productType': effProductType,
+          'price': effPriceFinal,
+          'wholesalePrice': effWholesale,
+          'wholesaleMinQty': effWholesaleMin,
+          'bulkPrice': effBulk,
+          'bulkMinQty': effBulkMin,
+          'stock': effStock,
+          'unit': effUnit,
+          'unitStep': effUnitStep,
+          'pricingType': effPricingType,
+          'optionsJson': optionsJson ?? (existingValue('optionsJson') as String?) ?? '',
+          'unitPrice': effUnitPrice,
+          'stockType': effStockType,
+          'availableTimesJson': availableTimesJson ?? (existingValue('availableTimesJson') as String?) ?? '',
+          'isSpecialPrice': effSpecial,
           'unitPackQty': unitPackQty,
-          'barcode': barcode.trim(),
+          'barcode': effBarcode,
           'minStockAlert': minStockAlert,
-          'supplierId': supplierId,
+          'supplierId': supplierId ?? (existingValue('supplierId') as int?),
           'supplierName': supplierName.trim(),
           'costPrice': costPrice,
           'reorderLevel': reorderLevel,
           'emoji': emoji.isEmpty ? '📦' : emoji,
+          'imagesJson': effImages,
+          'image': effImage,
+          'variants': variants ?? (existingValue('variants') as String?) ?? '',
         };
         if (productId == null) {
           data['active'] = 1;
           await txn.insert('products', data);
-          return OpResultX(true, 'أُضيف المنتج بنجاح وتحددت شرائح التسعير 📦');
+          final kind = effStockType == 'PREPARED'
+              ? 'كمية محضّرة تنقص مع كل طلب'
+              : effStockType == 'TIME'
+                  ? 'خدمة بحجز وقت'
+                  : effStockType == 'ON_DEMAND'
+                      ? 'متوفر عند الطلب'
+                      : 'مخزون يُخصم تلقائياً';
+          return OpResultX(true, 'أُضيف «${name.trim()}» بنجاح — $kind${specialNote.isEmpty ? '' : specialNote}');
         }
         await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
-        return OpResultX(true, 'حُفظت بيانات وتعديلات المنتج بنجاح ✅');
+        return OpResultX(true, 'حُفظت بيانات وتعديلات المنتج بنجاح ✅${specialNote.isEmpty ? '' : specialNote}');
       });
     } catch (e) {
       return OpResultX(false, 'تعذر الحفظ');
     }
+  }
+
+  // ============================================================
+  // v16.11 إدارة الكمية بعد النشر — 3 أزرار تعديل منفصلة
+  // للمطعم: «إضافة كمية جديدة» تستبدل الكمية المحضّرة (لا يعود البيع
+  // إلا بها). للبقالة: إضافة مخزون تُجمع على الحالي. للخدمة: أوقات.
+  // ============================================================
+
+  /// إضافة كمية محضّرة جديدة (المطعم) — تستبدل العداد الحالي بالكامل
+  Future<OpResultX> addPreparedQuantity({required int ownerId, required int productId, required num quantityUnits}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery('''
+          SELECT p.*, s.ownerId AS ownerId FROM products p JOIN stores s ON s.id = p.storeId WHERE p.id = ?''', [productId]);
+        if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) return OpResultX(false, 'المنتج غير موجود أو لا يخص متاجرك');
+        final p = rows.first;
+        if ((p['stockType'] as String) != 'PREPARED') return OpResultX(false, 'هذا المنتج ليس بنظام الكمية المحضّرة');
+        final step = ((p['unitStep'] ?? 1) as num).toDouble();
+        final st = step <= 0 ? 1.0 : step;
+        final steps = (quantityUnits / st).round();
+        if (steps < 1) return OpResultX(false, 'الكمية يجب أن تكون خطوة واحدة على الأقل');
+        await txn.update('products', {'stock': steps, 'active': 1}, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, 'أُضيفت كمية محضّرة جديدة (${(quantityUnits * 10).round() / 10} ${p['unit']}) — المنتج عاد للبيع فوراً ✅');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر إضافة الكمية');
+    }
+  }
+
+  /// إضافة مخزون جديد (البقالة) — يُجمع على الكمية الحالية
+  Future<OpResultX> addStockQuantity({required int ownerId, required int productId, required num quantityUnits, bool replace = false}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery('''
+          SELECT p.*, s.ownerId AS ownerId FROM products p JOIN stores s ON s.id = p.storeId WHERE p.id = ?''', [productId]);
+        if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) return OpResultX(false, 'المنتج غير موجود أو لا يخص متاجرك');
+        final p = rows.first;
+        if ((p['stockType'] as String) != 'STOCK') return OpResultX(false, 'هذا المنتج ليس بنظام المخزون الدائم');
+        final step = ((p['unitStep'] ?? 1) as num).toDouble();
+        final st = step <= 0 ? 1.0 : step;
+        final steps = (quantityUnits / st).round();
+        if (steps < 1) return OpResultX(false, 'الكمية يجب أن تكون خطوة واحدة على الأقل');
+        final current = (p['stock'] ?? 0) as int;
+        await txn.update('products', {'stock': replace ? steps : current + steps, 'active': 1}, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, replace ? 'حُدّث المخزون إلى $steps خطوة ✅' : 'أُضيف المخزون الجديد — أصبح ${current + steps} خطوة ✅');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر إضافة المخزون');
+    }
+  }
+
+  /// حذف منتج — سجل الطلبات يحتفظ باسم المنتج وسعره لحظة البيع
+  Future<OpResultX> deleteProduct({required int ownerId, required int productId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery('SELECT p.id, p.name FROM products p JOIN stores s ON s.id = p.storeId WHERE p.id = ? AND s.ownerId = ?', [productId, ownerId]);
+        if (rows.isEmpty) return OpResultX(false, 'المنتج غير موجود أو لا يخص متاجرك');
+        final name = rows.first['name'] as String;
+        await txn.delete('cart_items', where: 'productId = ?', whereArgs: [productId]);
+        await txn.delete('products', where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, 'حُذف المنتج «$name» نهائياً 🗑️');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حذف المنتج');
+    }
+  }
+
+  // ============================================================
+  // v16.11 فئات المنتجات — كيان مستقل عن القسم:
+  // القسم = طريقة إدخال تناسب النشاط، الفئة = تقسيم دقيق لمنتجاته
+  // (قسم الملابس → فنايل / قمصان / أكوات / ملابس أطفال)
+  // ============================================================
+
+  /// فئات المتجر — مع فلترة اختيارية بالقسم والظهور
+  Future<List<ProductCategory>> categoriesOfStore(int storeId, {int? sectionId, bool onlyActive = false}) async {
+    final d = await db;
+    final rows = await d.query('product_categories',
+        where: sectionId != null ? 'storeId = ? AND sectionId = ?' : 'storeId = ?',
+        whereArgs: sectionId != null ? [storeId, sectionId] : [storeId],
+        orderBy: 'sortIndex ASC, id ASC');
+    var cats = rows.map(ProductCategory.fromMap).toList();
+    if (onlyActive) cats = cats.where((c) => c.isActive).toList();
+    return cats;
+  }
+
+  /// إنشاء/تحديث فئة — تحقق ملكية + منع تكرار الاسم في نفس النطاق
+  Future<OpResultX> upsertCategory({
+    required int ownerId,
+    required int storeId,
+    int? categoryId,
+    int? sectionId,
+    required String name,
+    String emoji = '🏷️',
+    int? sortIndex,
+    int? active,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final trimmed = name.trim();
+        if (trimmed.length < 2) return OpResultX(false, 'اسم الفئة قصير جداً — حرفان على الأقل');
+        if (trimmed.length > 40) return OpResultX(false, 'اسم الفئة طويل جداً — 40 حرفاً كحد أقصى');
+        if (sectionId != null) {
+          final sec = await txn.query('store_sections', where: 'id = ?', whereArgs: [sectionId]);
+          if (sec.isEmpty || (sec.first['storeId'] as int) != storeId) return OpResultX(false, 'القسم المحدد لا يخص هذا المتجر');
+        }
+        final dup = await txn.rawQuery(
+            'SELECT id FROM product_categories WHERE storeId = ? AND name = ? AND COALESCE(sectionId,-1) = ? AND id != ?',
+            [storeId, trimmed, sectionId ?? -1, categoryId ?? -1]);
+        if (dup.isNotEmpty) return OpResultX(false, 'يوجد فئة بنفس الاسم في هذا النطاق');
+        if (categoryId == null) {
+          final maxRow = await txn.rawQuery('SELECT COALESCE(MAX(sortIndex), -1) AS mx FROM product_categories WHERE storeId = ?', [storeId]);
+          final next = ((maxRow.first['mx'] as int?) ?? -1) + 1;
+          await txn.insert('product_categories', {
+            'storeId': storeId,
+            'sectionId': sectionId,
+            'name': trimmed,
+            'emoji': emoji.trim().isEmpty ? '🏷️' : emoji.trim(),
+            'sortIndex': sortIndex ?? next,
+            'active': active ?? 1,
+            'createdAt': DateTime.now().toIso8601String(),
+          });
+          return OpResultX(true, 'أُضيفت فئة «$trimmed» — ستظهر عند إدخال المنتجات 🏷️');
+        }
+        final existing = await txn.query('product_categories', where: 'id = ?', whereArgs: [categoryId]);
+        if (existing.isEmpty || (existing.first['storeId'] as int) != storeId) return OpResultX(false, 'الفئة غير موجودة في هذا المتجر');
+        await txn.update('product_categories', {
+          'name': trimmed,
+          'emoji': emoji.trim().isEmpty ? (existing.first['emoji'] as String) : emoji.trim(),
+          if (sectionId != null) 'sectionId': sectionId,
+          if (sortIndex != null) 'sortIndex': sortIndex,
+          if (active != null) 'active': active,
+        }, where: 'id = ?', whereArgs: [categoryId]);
+        return OpResultX(true, 'حُفظ تعديل الفئة «$trimmed» ✅');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ الفئة');
+    }
+  }
+
+  /// تفعيل/إلغاء فئة — الإلغاء يخفيها من الإدخال ويبقي منتجاتها
+  Future<OpResultX> setCategoryActive({required int ownerId, required int categoryId, required bool active}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery('SELECT pc.id FROM product_categories pc JOIN stores s ON s.id = pc.storeId WHERE pc.id = ? AND s.ownerId = ?', [categoryId, ownerId]);
+        if (rows.isEmpty) return OpResultX(false, 'الفئة غير موجودة أو لا تخص متاجرك');
+        await txn.update('product_categories', {'active': active ? 1 : 0}, where: 'id = ?', whereArgs: [categoryId]);
+        return OpResultX(true, active ? 'أُفعّلت الفئة — ستظهر في شاشة الإدخال 👁️' : 'أُلغيت الفئة — مخفية عن الإدخال ومنتجاتها محفوظة 🙈');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر تغيير حالة الفئة');
+    }
+  }
+
+  /// حذف فئة — منتجاتها تبقى (categoryId يفارغ) ولا يُحذف أي منتج
+  Future<OpResultX> deleteCategory({required int ownerId, required int categoryId}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery('SELECT pc.name FROM product_categories pc JOIN stores s ON s.id = pc.storeId WHERE pc.id = ? AND s.ownerId = ?', [categoryId, ownerId]);
+        if (rows.isEmpty) return OpResultX(false, 'الفئة غير موجودة أو لا تخص متاجرك');
+        final name = rows.first['name'] as String;
+        final cnt = await txn.rawQuery('SELECT COUNT(*) AS c FROM products WHERE categoryId = ?', [categoryId]);
+        final n = ((cnt.first['c'] as int?) ?? 0);
+        await txn.update('products', {'categoryId': null}, where: 'categoryId = ?', whereArgs: [categoryId]);
+        await txn.delete('product_categories', where: 'id = ?', whereArgs: [categoryId]);
+        return OpResultX(true, n > 0 ? 'حُذفت فئة «$name» — بقي $n منتجاتها بلا فئة' : 'حُذفت فئة «$name»');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حذف الفئة');
+    }
+  }
+
+  /// منتجات قسم معين — لصفحة «منتجات القسم» داخل شاشة الأقسام
+  Future<List<Product>> productsBySection(int storeId, int sectionId, {bool onlyActive = false}) async {
+    final d = await db;
+    final rows = await d.query('products',
+        where: 'storeId = ? AND sectionId = ?${onlyActive ? ' AND active = 1' : ''}',
+        whereArgs: [storeId, sectionId],
+        orderBy: 'id DESC');
+    return rows.map(Product.fromMap).toList();
   }
 
   // ============================================================
