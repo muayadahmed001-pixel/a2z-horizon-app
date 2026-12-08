@@ -4,12 +4,14 @@
 // صور منتقاة عالية الدقة بدلاً من الإيموجي وأيقونات فلاتر أصلية راقية
 // ============================================================
 
+import 'dart:convert' show base64Decode;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/arabic_command_parser.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -22,6 +24,7 @@ import '../merchant/merchant_product_wizard.dart' show decodeOptionGroups, Servi
 import 'customer_checkout_view.dart';
 import 'customer_self_shopping_scanner_dialog.dart';
 import 'store_chat_page.dart';
+import 'store_reviews_card.dart';
 import 'gas_station_fuel_fill_card.dart';
 
 class CustomerStoreDetailsView extends StatefulWidget {
@@ -448,12 +451,38 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  StoreBannerImage(
-                    category: widget.store.category,
-                    name: widget.store.name,
-                    height: 250,
-                    borderRadius: 0,
-                  ),
+                  // v16.13: صورة خلفية المتجر — يرفعها التاجر من إعدادات المتجر
+                  if (widget.store.backgroundImage.isNotEmpty)
+                    Builder(
+                      builder: (ctx) {
+                        try {
+                          return Image.memory(
+                            base64Decode(widget.store.backgroundImage.split(',').last),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => StoreBannerImage(
+                              category: widget.store.category,
+                              name: widget.store.name,
+                              height: 250,
+                              borderRadius: 0,
+                            ),
+                          );
+                        } catch (_) {
+                          return StoreBannerImage(
+                            category: widget.store.category,
+                            name: widget.store.name,
+                            height: 250,
+                            borderRadius: 0,
+                          );
+                        }
+                      },
+                    )
+                  else
+                    StoreBannerImage(
+                      category: widget.store.category,
+                      name: widget.store.name,
+                      height: 250,
+                      borderRadius: 0,
+                    ),
                   Positioned(
                     bottom: 16,
                     right: 16,
@@ -503,6 +532,21 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                       style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
                                     ),
                                   ],
+                                  // v16.13: شارة الدوام — مفتوح الآن حسب أوقات المتجر
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: widget.store.openByHours ? Colors.green.withValues(alpha: 0.85) : Colors.red.withValues(alpha: 0.85),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        widget.store.openByHours ? 'مفتوح الآن' : 'مغلق الآن',
+                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ],
@@ -573,6 +617,63 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                           'نطاق التغطية: حتى ${widget.store.deliveryRadiusKm} كم • وقت التجهيز المتوقع 20-35 دقيقة',
                           style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                         ),
+                        // v16.13: أوقات الدوام + رقم الهاتف (طلب العميل 8/12)
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Icon(
+                              widget.store.openByHours ? Icons.schedule_rounded : Icons.schedule_outlined,
+                              size: 15,
+                              color: widget.store.openByHours ? Color(0xFF166534) : A2Z.destructiveOf(context),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                '${widget.store.openByHours ? "مفتوح الآن" : "مغلق الآن"} — الدوام ${widget.store.hours.label}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: widget.store.openByHours ? Color(0xFF166534) : A2Z.destructiveOf(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (widget.store.phone.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.phone_rounded, size: 15, color: A2Z.royalBlue),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text('هاتف المتجر: ${widget.store.phone}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                                ),
+                                // الاتصال المباشر بالمتج
+                                InkWell(
+                                  onTap: () async {
+                                    final uri = Uri(scheme: 'tel', path: widget.store.phone);
+                                    if (await canLaunchUrl(uri)) {
+                                      await launchUrl(uri);
+                                    } else if (context.mounted) {
+                                      toast(context, 'تعذر فتح الاتصال — الرقم: ${widget.store.phone}', warning: true);
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(8), border: Border.all(color: A2Z.okOf(context), width: 1)),
+                                    child: Row(
+                                      children: const [
+                                        Icon(Icons.call_rounded, size: 13, color: Color(0xFF166534)),
+                                        SizedBox(width: 4),
+                                        Text('اتصال', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF166534))),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -590,6 +691,11 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                 ],
               ),
             ),
+          ),
+
+          // v16.13: تقييمات ومراجعات المتجر + بلاغ عن متجر نصاب (طلب العميل)
+          SliverToBoxAdapter(
+            child: StoreReviewsCard(store: widget.store),
           ),
 
           // حاسبة تعبئة الوقود الذكية لمحطات البترول أو شريط التسوق الذاتي للسلع والمتاجر
@@ -1435,6 +1541,8 @@ class _ProductDetailSheet extends StatefulWidget {
 class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   late int _qty;
   final Map<int, int> _selectedOptions = {}; // groupIndex → optionIndex
+  // v16.13 صورة التشكيلة المختارة — تُستبدل مؤقتاً بالصورة الرئيسية
+  String? _pickedVariantImage;
 
   // ============================================================
   // v16.12 البيع بالسعر (نمط الوقود) + أوامر المنتجات الكتابية/الصوتية
@@ -1672,6 +1780,47 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     );
   }
 
+  // v16.13: صورة مصغرة لتشكيلة المنتج (لون + صورة)
+  Widget _variantThumb(BuildContext context, {required String image, required String label, required bool selected, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 64,
+        margin: const EdgeInsets.only(left: 6),
+        child: Column(
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: selected ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: selected ? 2 : 1),
+              ),
+              child: Builder(
+                builder: (ctx) {
+                  try {
+                    return Image.memory(base64Decode(image.split(',').last), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, size: 18)));
+                  } catch (_) {
+                    return const Center(child: Icon(Icons.broken_image_outlined, size: 18));
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label.isEmpty ? 'تشكيلة' : label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: selected ? A2Z.primaryOf(context) : A2Z.ink3Of(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
@@ -1702,7 +1851,8 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // صورة المنتج الكبيرة — الصورة الملتقطة أولاً (v16.11)
+            // صورة المنتج الكبيرة — الصورة الملتقطة أولاً (v16.11) — أو صورة
+            // التشكيلة المختارة من الزبون (v16.13)
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: SizedBox(
@@ -1716,7 +1866,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                       name: p.name,
                       size: 200,
                       borderRadius: 0,
-                      dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
+                      dataImage: _pickedVariantImage ?? ((p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null),
                     ),
                     Positioned(
                       top: 10,
@@ -1758,6 +1908,35 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               ),
             ),
             const SizedBox(height: 16),
+
+            // v16.13: صور التشكيلات والألوان الأخرى — الضغط يستبدل الصورة الرئيسية
+            if (p.variantPhotos.isNotEmpty)
+              SizedBox(
+                height: 74,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  children: [
+                    if (_pickedVariantImage != null)
+                      _variantThumb(
+                        context,
+                        image: _pickedVariantImage!,
+                        label: 'المختار',
+                        selected: true,
+                        onTap: () => setState(() => _pickedVariantImage = null),
+                      ),
+                    for (final vp in p.variantPhotos)
+                      _variantThumb(
+                        context,
+                        image: vp.image,
+                        label: vp.color,
+                        selected: _pickedVariantImage == vp.image,
+                        onTap: () => setState(() => _pickedVariantImage = vp.image),
+                      ),
+                  ],
+                ),
+              ),
+            if (p.variantPhotos.isNotEmpty) const SizedBox(height: 12),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
