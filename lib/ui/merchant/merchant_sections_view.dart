@@ -20,12 +20,14 @@ class SectionType {
   final String name;
   final String emoji;
   final String group; // المجموعة العرضية في ورقة الاختيار
-  const SectionType(this.name, this.emoji, this.group);
+  final String kind; // v16.13 نوع نشاط القسم — يحدد سمات الإدخال وحدود الصور
+  const SectionType(this.name, this.emoji, this.group, [this.kind = 'GENERIC']);
 }
 
 const List<String> kSectionGroups = [
   'مطاعم وكافيهات',
   'بقالة وسوبرماركت',
+  'وقود ومحروقات',
   'صيدليات',
   'ملابس وأزياء',
   'جمال وعطور',
@@ -36,36 +38,54 @@ const List<String> kSectionGroups = [
 
 const List<SectionType> kSectionCatalog = [
   // ---------- مطاعم وكافيهات ----------
-  SectionType('مشروبات', '🥤', 'مطاعم وكافيهات'),
-  SectionType('مقبلات وسلطات', '🥗', 'مطاعم وكافيهات'),
-  SectionType('مشاوي ولحوم', '🍢', 'مطاعم وكافيهات'),
-  SectionType('وجبات رئيسية', '🍛', 'مطاعم وكافيهات'),
-  SectionType('حلويات', '🍰', 'مطاعم وكافيهات'),
-  SectionType('مخبوزات ومعجنات', '🥖', 'مطاعم وكافيهات'),
+  SectionType('مشروبات', '🥤', 'مطاعم وكافيهات', kSectionFood),
+  SectionType('مقبلات وسلطات', '🥗', 'مطاعم وكافيهات', kSectionFood),
+  SectionType('مشاوي ولحوم', '🍢', 'مطاعم وكافيهات', kSectionFood),
+  SectionType('وجبات رئيسية', '🍛', 'مطاعم وكافيهات', kSectionFood),
+  SectionType('حلويات', '🍰', 'مطاعم وكافيهات', kSectionFood),
+  SectionType('مخبوزات ومعجنات', '🥖', 'مطاعم وكافيهات', kSectionFood),
   // ---------- بقالة وسوبرماركت ----------
-  SectionType('مواد غذائية', '🛒', 'بقالة وسوبرماركت'),
-  SectionType('فواكه وخضار', '🍎', 'بقالة وسوبرماركت'),
-  SectionType('ألبان وأجبان', '🥛', 'بقالة وسوبرماركت'),
-  SectionType('بقالة ومواد غذائية', '🧺', 'بقالة وسوبرماركت'),
+  SectionType('مواد غذائية', '🛒', 'بقالة وسوبرماركت', kSectionGrocery),
+  SectionType('فواكه وخضار', '🍎', 'بقالة وسوبرماركت', kSectionGrocery),
+  SectionType('ألبان وأجبان', '🥛', 'بقالة وسوبرماركت', kSectionGrocery),
+  SectionType('بقالة ومواد غذائية', '🧺', 'بقالة وسوبرماركت', kSectionGrocery),
+  // ---------- وقود ومحروقات (v16.13 — طلب العميل: قسم إدخال وقود) ----------
+  SectionType('بنزين 90', '⛽', 'وقود ومحروقات', kSectionFuel),
+  SectionType('بنزين 95', '⛽', 'وقود ومحروقات', kSectionFuel),
+  SectionType('ديزل وسولار', '🛢️', 'وقود ومحروقات', kSectionFuel),
+  SectionType('غاز منزلي', '🔥', 'وقود ومحروقات', kSectionFuel),
   // ---------- صيدليات ----------
-  SectionType('أدوية', '💊', 'صيدليات'),
-  SectionType('عناية شخصية', '🧴', 'صيدليات'),
-  SectionType('مستلزمات طبية', '🩹', 'صيدليات'),
+  SectionType('أدوية', '💊', 'صيدليات', kSectionPharmacy),
+  SectionType('عناية شخصية', '🧴', 'صيدليات', kSectionPharmacy),
+  SectionType('مستلزمات طبية', '🩹', 'صيدليات', kSectionPharmacy),
   // ---------- ملابس وأزياء ----------
-  SectionType('ملابس وأزياء', '👕', 'ملابس وأزياء'),
-  SectionType('أحذية وحقائب', '👟', 'ملابس وأزياء'),
-  SectionType('إكسسوارات', '💎', 'ملابس وأزياء'),
+  SectionType('ملابس وأزياء', '👕', 'ملابس وأزياء', kSectionClothes),
+  SectionType('أحذية وحقائب', '👟', 'ملابس وأزياء', kSectionShoes),
+  SectionType('إكسسوارات', '💎', 'ملابس وأزياء', kSectionClothes),
   // ---------- جمال وعطور ----------
   SectionType('عطور', '🌸', 'جمال وعطور'),
   SectionType('مستحضرات تجميل', '💄', 'جمال وعطور'),
   // ---------- إلكترونيات وأجهزة ----------
   SectionType('إلكترونيات', '📱', 'إلكترونيات وأجهزة'),
-  SectionType('أجهزة وإكسسوارات', '🎧', 'إلكترونيات وأجهزة'),
+  SectionType('أجهزة وإكسسوارات', '🎧', 'إلكترونيات وأجهزة', kSectionAppliances),
   // ---------- منزل ومكتب ----------
   SectionType('مستلزمات منزلية', '🏠', 'منزل ومكتب'),
-  SectionType('أثاث ومفروشات', '🛋️', 'منزل ومكتب'),
+  SectionType('أثاث ومفروشات', '🛋️', 'منزل ومكتب', kSectionFurniture),
   // ---------- عام ----------
   SectionType('عام', '📦', 'عام'),
+];
+
+/// v16.13 أنواع النشاط المتاحة للقسم المخصص — الاسم بالعربية لكل نوع
+const List<(String, String)> kSectionKindChoices = [
+  ('عام', kSectionGeneric),
+  ('ملابس وأزياء', kSectionClothes),
+  ('أحذية وحقائب', kSectionShoes),
+  ('أثاث ومفروشات', kSectionFurniture),
+  ('أجهزة منزلية', kSectionAppliances),
+  ('وقود ومحروقات', kSectionFuel),
+  ('مطاعم وكافيهات', kSectionFood),
+  ('بقالة وسوبرماركت', kSectionGrocery),
+  ('صيدلية', kSectionPharmacy),
 ];
 
 /// أيقونات مقترحة للقسم المخصص
@@ -151,7 +171,8 @@ class _MerchantSectionsViewState extends State<MerchantSectionsView> {
                               label: Text(t.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.inkOf(ctx))),
                               onPressed: () async {
                                 Navigator.pop(ctx);
-                                final r = await app.repo.upsertSection(ownerId: app.me!.id, storeId: selectedStoreId, name: t.name, emoji: t.emoji);
+                                // v16.13: نوع النشاط يُحفظ مع القسم — يحدد السمات وحدود الصور
+                                final r = await app.repo.upsertSection(ownerId: app.me!.id, storeId: selectedStoreId, name: t.name, emoji: t.emoji, kind: t.kind);
                                 if (!ctx.mounted) return;
                                 toast(ctx, r.message, error: !r.ok);
                                 await _reload();
@@ -550,6 +571,7 @@ class _CustomSectionCard extends StatefulWidget {
 class _CustomSectionCardState extends State<_CustomSectionCard> {
   final _nameCtrl = TextEditingController();
   String _emoji = '🛍️';
+  String _kind = 'GENERIC'; // v16.13 نوع نشاط القسم المخصص
 
   @override
   void dispose() {
@@ -578,6 +600,22 @@ class _CustomSectionCardState extends State<_CustomSectionCard> {
             decoration: const InputDecoration(labelText: 'اسم القسم المخصص', border: OutlineInputBorder(), isDense: true, counterText: '', hintText: 'مثال: قسم العطور الفاخرة'),
           ),
           const SizedBox(height: 8),
+          // v16.13: نوع النشاط — يحدد سمات الإدخال وحدود الصور تلقائياً
+          Text('نوع النشاط — يحدد السمات (مقاسات/أبعاد/قدرة) وحدود الصور تلقائياً', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (label, kind) in kSectionKindChoices)
+                ChoiceChip(
+                  label: Text(label, style: TextStyle(fontSize: 11, fontWeight: _kind == kind ? FontWeight.w900 : FontWeight.w600)),
+                  selected: _kind == kind,
+                  onSelected: (_) => setState(() => _kind = kind),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -595,7 +633,7 @@ class _CustomSectionCardState extends State<_CustomSectionCard> {
             icon: const Icon(Icons.add_rounded, size: 18),
             label: const Text('إنشاء القسم المخصص'),
             onPressed: () async {
-              final r = await app.repo.upsertSection(ownerId: app.me!.id, storeId: widget.storeId, name: _nameCtrl.text, emoji: _emoji);
+              final r = await app.repo.upsertSection(ownerId: app.me!.id, storeId: widget.storeId, name: _nameCtrl.text, emoji: _emoji, kind: _kind);
               widget.onDone(r.message, r.ok);
             },
           ),

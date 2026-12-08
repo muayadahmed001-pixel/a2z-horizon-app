@@ -4,6 +4,9 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart';
+import 'dart:convert' show base64Encode;
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/emvco_qr.dart';
@@ -1905,7 +1908,208 @@ class _MerchantHomeState extends State<_MerchantHome> {
                 }
               },
             ),
+            // v16.13 (طلب العميل 8/12): المزيد = تعديل الاسم + صورة الخلفية +
+            // أوقات الدوام + رقم الهاتف — الزبون يرى المتاجر المفتوحة فقط حسب الدوام
+            ListTile(
+              leading: const Icon(Icons.settings_rounded, color: Color(0xFF6A1B9A)),
+              title: const Text('إعدادات المتجر (الاسم، الهاتف، الدوام، الخلفية)', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('اسم المتجر، رقم الهاتف، أوقات الفتح والإغلاق، صورة الخلفية', style: TextStyle(fontSize: 11)),
+              onTap: () {
+                Navigator.pop(ctx);
+                if (store != null) _showStoreSettingsSheet(context, app, store);
+              },
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // v16.13 إعدادات المتجر — الاسم + الهاتف + أوقات الدوام + صورة الخلفية
+  // الدوام يتحكم بظهور المتجر للزبون في السوق: المغلق لا يظهر في البحث
+  // ============================================================
+  Future<void> _showStoreSettingsSheet(BuildContext context, AppState app, Store store) async {
+    final nameCtrl = TextEditingController(text: store.name);
+    final phoneCtrl = TextEditingController(text: store.phone);
+    final fromCtrl = TextEditingController(text: store.hours.from);
+    final toCtrl = TextEditingController(text: store.hours.to);
+    bool alwaysOpen = store.hours.alwaysOpen;
+    String backgroundImage = store.backgroundImage;
+    bool bgBusy = false;
+    bool saving = false;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => A2ZSheetBody(
+          scrollPaddingHorizontal: 22,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('إعدادات المتجر ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const SizedBox(height: 14),
+              TextField(
+                controller: nameCtrl,
+                maxLength: 40,
+                decoration: const InputDecoration(labelText: 'اسم المتجر', border: OutlineInputBorder(), isDense: true, counterText: '', prefixIcon: Icon(Icons.storefront_rounded)),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'رقم هاتف المتجر — يظهر للزبائن للاتصال والواتساب', border: OutlineInputBorder(), isDense: true, prefixIcon: Icon(Icons.phone_rounded)),
+              ),
+              const SizedBox(height: 12),
+              Text('أوقات الدوام — خارج الدوام يختفي المتجر من بحث وسوق الزبائن', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Switch(
+                    value: alwaysOpen,
+                    onChanged: (v) => setSheet(() => alwaysOpen = v),
+                    activeColor: A2Z.primaryOf(context),
+                  ),
+                  const SizedBox(width: 4),
+                  const Expanded(child: Text('دوام متواصل 24 ساعة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
+                ],
+              ),
+              if (!alwaysOpen)
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: fromCtrl,
+                        keyboardType: TextInputType.datetime,
+                        decoration: const InputDecoration(labelText: 'الفتح — مثال: 08:00', border: OutlineInputBorder(), isDense: true, prefixIcon: Icon(Icons.wb_sunny_outlined, size: 18)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: toCtrl,
+                        keyboardType: TextInputType.datetime,
+                        decoration: const InputDecoration(labelText: 'الإغلاق — مثال: 22:00', border: OutlineInputBorder(), isDense: true, prefixIcon: Icon(Icons.nightlight_round, size: 18)),
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 12),
+              Text('صورة خلفية المتجر — تظهر في أعلى صفحة المتجر للزبون', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Container(
+                    width: 92,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: A2Z.lineOf(context)),
+                      color: A2Z.softBgOf(context),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: backgroundImage.isNotEmpty
+                        ? Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.memory(
+                                base64Decode(backgroundImage.split(',').last),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, size: 20)),
+                              ),
+                              Positioned(
+                                top: 2,
+                                left: 2,
+                                child: InkWell(
+                                  onTap: () => setSheet(() => backgroundImage = ''),
+                                  child: const CircleAvatar(radius: 9, backgroundColor: Colors.red, child: Icon(Icons.close, size: 11, color: Colors.white)),
+                                ),
+                              ),
+                            ],
+                          )
+                        : const Center(child: Icon(Icons.image_outlined, size: 22, color: Colors.grey)),
+                  ),
+                  const SizedBox(width: 10),
+                  TextButton.icon(
+                    onPressed: bgBusy
+                        ? null
+                        : () async {
+                            setSheet(() => bgBusy = true);
+                            try {
+                              final picker = ImagePicker();
+                              final f = kIsWeb
+                                  ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 60)
+                                  : await picker
+                                      .pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 60)
+                                      .catchError((_) async => await picker.pickImage(source: ImageSource.camera, maxWidth: 1200, imageQuality: 60));
+                              if (f == null) {
+                                setSheet(() => bgBusy = false);
+                                return;
+                              }
+                              final bytes = await f.readAsBytes();
+                              if (bytes.length > 300 * 1024) {
+                                if (ctx.mounted) {
+                                  setSheet(() => bgBusy = false);
+                                  toast(ctx, 'حجم الصورة كبير — اختر صورة أخف', error: true);
+                                }
+                                return;
+                              }
+                              setSheet(() {
+                                backgroundImage = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+                                bgBusy = false;
+                              });
+                            } catch (_) {
+                              setSheet(() => bgBusy = false);
+                            }
+                          },
+                    icon: bgBusy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.upload_rounded, size: 17),
+                    label: const Text('اختيار الخلفية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                icon: saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_rounded, size: 18),
+                label: const Text('حفظ الإعدادات', style: TextStyle(fontWeight: FontWeight.w900)),
+                onPressed: saving
+                    ? null
+                    : () async {
+                        final name = nameCtrl.text.trim();
+                        if (name.length < 2) {
+                          toast(ctx, 'اسم المتجر قصير جداً', error: true);
+                          return;
+                        }
+                        String hours = '';
+                        if (alwaysOpen) {
+                          hours = const StoreHours(alwaysOpen: true).encode();
+                        } else {
+                          final f = fromCtrl.text.trim();
+                          final t = toCtrl.text.trim();
+                          final valid = RegExp(r'^\d{1,2}:\d{2}$').hasMatch(f) && RegExp(r'^\d{1,2}:\d{2}$').hasMatch(t);
+                          if (valid) hours = StoreHours(from: f, to: t).encode();
+                        }
+                        setSheet(() => saving = true);
+                        final r = await app.repo.updateStoreProfile(
+                          ownerId: app.me!.id,
+                          storeId: store.id,
+                          name: name,
+                          phone: phoneCtrl.text.trim(),
+                          backgroundImage: backgroundImage,
+                          hoursJson: hours,
+                        );
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        toast(context, r.message, error: !r.ok);
+                        app.bump();
+                      },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );

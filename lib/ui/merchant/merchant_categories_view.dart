@@ -75,6 +75,24 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
                   style: TextStyle(fontSize: 11.5, height: 1.5, color: A2Z.ink3Of(ctx)),
                 ),
                 const SizedBox(height: 12),
+                // v16.13 فئات سريعة جاهزة — من ضمنها «عروض اليوم» (طلب العميل)
+                if (category == null)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final (name, e) in [('عروض اليوم', '⚡'), ('عروض', '🔥'), ('الأكثر مبيعاً', '⭐'), ('وصل حديثاً', '🆕')])
+                        ActionChip(
+                          avatar: Text(e, style: const TextStyle(fontSize: 13)),
+                          label: Text(name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                          onPressed: () => setDialog(() {
+                            nameCtrl.text = name;
+                            emoji = e;
+                          }),
+                        ),
+                    ],
+                  ),
+                if (category == null) const SizedBox(height: 10),
                 TextField(
                   controller: nameCtrl,
                   maxLength: 40,
