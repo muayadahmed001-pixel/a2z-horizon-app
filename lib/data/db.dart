@@ -1313,6 +1313,55 @@ class Db {
         resolvedAt TEXT
       )''');
 
+    // v16.14 جداول محرك المنتجات متعدد الأنشطة — تُبنى أيضاً في التثبيت الجديد
+    // (والترقية في _migrateSafe تغطي القواعد القديمة)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS system_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL DEFAULT ''
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS product_variants (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        productId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        optionsJson TEXT NOT NULL DEFAULT '',
+        label TEXT NOT NULL DEFAULT '',
+        price INTEGER,
+        priceDelta INTEGER NOT NULL DEFAULT 0,
+        stockSteps INTEGER NOT NULL DEFAULT 0,
+        barcode TEXT NOT NULL DEFAULT '',
+        image TEXT NOT NULL DEFAULT '',
+        active INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL,
+        UNIQUE(productId, optionsJson)
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_product_variants_product ON product_variants(productId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_product_variants_barcode ON product_variants(barcode)');
+    // v16.13 جداول التقييمات والبلاغات — أيضاً في التثبيت الجديد
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS store_reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        userId INTEGER NOT NULL,
+        userName TEXT NOT NULL DEFAULT '',
+        rating INTEGER NOT NULL DEFAULT 5,
+        comment TEXT NOT NULL DEFAULT '',
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_store_reviews_store ON store_reviews(storeId)');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS store_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        userId INTEGER NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_store_reports_store ON store_reports(storeId)');
+
     await db.execute('''
       CREATE TABLE IF NOT EXISTS referral_packs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

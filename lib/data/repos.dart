@@ -1031,10 +1031,14 @@ class Repo {
         for (final v in variants) {
           final key = jsonEncode(v.options);
           newKeys.add(key);
-          // تحقق الباركود: لا يتكرر بين تشكيلات المنتج أو مع منتج آخر بنفس المتجر
+          // v16.14 تحقق الباركود: فريد عبر كل تشكيلات المتجر (يستثنى الصف
+          // المحدَّث نفسه) — القارئ يجب أن يحل إلى تشكيلة واحدة بالضبط
           if (v.barcode.trim().isNotEmpty) {
-            final dup = await txn.query('product_variants', where: 'storeId = ? AND barcode = ? AND productId != ?', whereArgs: [storeId, v.barcode.trim(), productId]);
-            if (dup.isNotEmpty) return OpResultX(false, 'الباركود «${v.barcode.trim()}» مستخدم لتشكيلة منتج آخر');
+            final exRow = existingByKey[key];
+            final dup = await txn.query('product_variants',
+                where: exRow != null ? 'storeId = ? AND barcode = ? AND id != ?' : 'storeId = ? AND barcode = ?',
+                whereArgs: exRow != null ? [storeId, v.barcode.trim(), exRow['id']] : [storeId, v.barcode.trim()]);
+            if (dup.isNotEmpty) return OpResultX(false, 'الباركود «${v.barcode.trim()}» مستخدم لتشكيلة أخرى');
           }
           final data = {
             'productId': productId,
