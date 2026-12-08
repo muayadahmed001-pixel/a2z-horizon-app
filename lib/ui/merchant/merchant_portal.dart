@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-import 'dart:convert' show base64Encode;
+import 'dart:convert' show base64Encode, base64Decode;
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/emvco_qr.dart';
