@@ -162,10 +162,12 @@ class Db {
           emoji TEXT NOT NULL DEFAULT '📦',
           sortIndex INTEGER NOT NULL DEFAULT 0,
           active INTEGER NOT NULL DEFAULT 1,
+          kind TEXT NOT NULL DEFAULT 'GENERIC',
           createdAt TEXT NOT NULL
         )''');
       await db.execute('CREATE INDEX IF NOT EXISTS idx_store_sections_store ON store_sections(storeId)');
     } catch (_) {}
+    try { await db.execute('ALTER TABLE store_sections ADD COLUMN kind TEXT NOT NULL DEFAULT ''GENERIC'''); } catch (_) {}
     try { await db.execute('ALTER TABLE products ADD COLUMN sectionId INTEGER'); } catch (_) {}
     // ============================================================
     // v16.11 نظام إدخال المنتجات الجديد (طلب العميل 6/12):
@@ -204,6 +206,48 @@ class Db {
     try { await db.execute("ALTER TABLE products ADD COLUMN availableTimesJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     try { await db.execute('ALTER TABLE products ADD COLUMN isSpecialPrice INTEGER NOT NULL DEFAULT 0'); } catch (_) {}
     try { await db.execute("ALTER TABLE products ADD COLUMN imagesJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    // ============================================================
+    // v16.13 طلب العميل 8/12 — خمسة ملفات:
+    // 1) إعدادات المتجر: رقم الهاتف + صورة الخلفية + أوقات الدوام
+    //    (الزبون يرى المتاجر المفتوحة فقط حسب الدوام، والمغلق يختفي)
+    // 2) نوع نشاط القسم kind: ملابس/أحذية/أثاث/أجهزة/وقود… يحدد سمات
+    //    الإدخال (مقاسات، أبعاد الطول/العرض/الارتفاع، قوة السحب) وحدود
+    //    عدد الصور (ملابس 6، أحذية 4، أثاث متعدد/360°، الباقي 1-2)
+    // 3) صور التشكيلات variantsJson: لون + صورة لكل تشكيلة
+    // 4) تقييمات المتجر store_reviews: نجوم + تعليق
+    // 5) بلاغ عن متجر نصاب store_reports: مع تنبيه الزبائن عند التكرار
+    // ============================================================
+    try { await db.execute("ALTER TABLE stores ADD COLUMN phone TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute("ALTER TABLE stores ADD COLUMN backgroundImage TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute("ALTER TABLE stores ADD COLUMN hoursJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute("ALTER TABLE store_sections ADD COLUMN kind TEXT NOT NULL DEFAULT 'GENERIC'"); } catch (_) {}
+    try { await db.execute("ALTER TABLE products ADD COLUMN variantsJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS store_reviews (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          storeId INTEGER NOT NULL,
+          userId INTEGER NOT NULL,
+          userName TEXT NOT NULL DEFAULT '',
+          rating INTEGER NOT NULL DEFAULT 5,
+          comment TEXT NOT NULL DEFAULT '',
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    try { await db.execute('CREATE INDEX IF NOT EXISTS idx_store_reviews_store ON store_reviews(storeId)'); } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS store_reports (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          storeId INTEGER NOT NULL,
+          userId INTEGER NOT NULL,
+          reason TEXT NOT NULL DEFAULT '',
+          note TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'OPEN',
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    try { await db.execute('CREATE INDEX IF NOT EXISTS idx_store_reports_store ON store_reports(storeId)'); } catch (_) {}
     // ============================================================
     // v16.12 البيع بالسعر (نمط الوقود) + أوامر المنتجات الكتابية/الصوتية
     // طلب العميل 6/12: للمنتجات بالكيلو يكتب الزبون المبلغ (بالفين سمك)
@@ -727,6 +771,9 @@ class Db {
         minFreeDelivery INTEGER NOT NULL DEFAULT 0,
         rating REAL NOT NULL DEFAULT 4.5,
         balance INTEGER NOT NULL DEFAULT 0,
+        phone TEXT NOT NULL DEFAULT '',
+        backgroundImage TEXT NOT NULL DEFAULT '',
+        hoursJson TEXT NOT NULL DEFAULT '',
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
@@ -749,6 +796,7 @@ class Db {
         emoji TEXT NOT NULL DEFAULT '📦',
         sortIndex INTEGER NOT NULL DEFAULT 0,
         active INTEGER NOT NULL DEFAULT 1,
+        kind TEXT NOT NULL DEFAULT 'GENERIC',
         createdAt TEXT NOT NULL
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_store_sections_store ON store_sections(storeId)');
@@ -780,6 +828,7 @@ class Db {
         imagesJson TEXT NOT NULL DEFAULT '',
         image TEXT NOT NULL DEFAULT '',
         variants TEXT NOT NULL DEFAULT '',
+        variantsJson TEXT NOT NULL DEFAULT '',
         unitPackQty INTEGER NOT NULL DEFAULT 1,
         barcode TEXT NOT NULL DEFAULT '',
         minStockAlert INTEGER NOT NULL DEFAULT 5,

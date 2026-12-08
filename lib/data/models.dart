@@ -247,6 +247,10 @@ class Store {
   final double rating;
   final int balance;
   final String createdAt;
+  // v16.13 إعدادات المتجر (طلب العميل 8/12): الهاتف + صورة الخلفية + الدوام
+  final String phone;
+  final String backgroundImage;
+  final String hoursJson;
 
   Store({
     required this.id,
@@ -261,6 +265,9 @@ class Store {
     required this.minFreeDelivery,
     required this.rating,
     this.balance = 0,
+    this.phone = '',
+    this.backgroundImage = '',
+    this.hoursJson = '',
     required this.createdAt,
   });
 
@@ -277,6 +284,9 @@ class Store {
         minFreeDelivery: (m['minFreeDelivery'] ?? 0) as int,
         rating: ((m['rating'] ?? 4.5) as num).toDouble(),
         balance: (m['balance'] ?? 0) as int,
+        phone: (m['phone'] ?? '') as String,
+        backgroundImage: (m['backgroundImage'] ?? '') as String,
+        hoursJson: (m['hoursJson'] ?? '') as String,
         createdAt: (m['createdAt'] ?? '') as String,
       );
 
@@ -287,6 +297,149 @@ class Store {
   double? get lat => 15.3694;
   double? get lng => 44.1910;
   int get deliveryRadiusKm => 15;
+
+  /// v16.13 هل المتجر مفتوح الآن حسب أوقات الدوام؟
+  /// بلا دوام محفوظ = مفتوح دائماً. الإغلاق المؤقت (isOpen=0) منفصل عنه.
+  bool get openByHours => StoreHours.parse(hoursJson).isOpenNow(DateTime.now());
+  StoreHours get hours => StoreHours.parse(hoursJson);
+}
+
+/// v16.13 أوقات دوام المتجر — من/إلى + دوام متواصل ليلاً + أيام الأسبوع.
+/// hoursJson: '' بلا دوام (مفتوح دائماً) أو
+/// {"always":true} أو {"from":"08:00","to":"22:00","days":[0,1,2,3,4,6]}
+/// الأيام 0=السبت … 6=الجمعة (تقويم Dart: DateTime.saturday=6? لا —
+/// نستخدم ترتيب اليمن: [سبت، أحد، اثنين، ثلاثاء، أربعاء، خميس، جمعة] ←
+/// index = (weekday % 7) حيث weekday: السبت=6، الجمعة=7 → %7 = 6, 0؟
+/// للتبسيط: نُخزن أيام Dart الرسمية 1=الاثنين…7=الأحد ونعرضها عربياً.
+class StoreHours {
+  final bool alwaysOpen; // دوام متواصل 24 ساعة
+  final String from; // '08:00'
+  final String to; // '22:00' — إذا أقل من from يعني دوام يعبر منتصف الليل
+  final Set<int> days; // أيام Dart: 1=الاثنين … 6=السبت، 7=الأحد — فارغ = كل الأيام
+
+  const StoreHours({this.alwaysOpen = false, this.from = '08:00', this.to = '22:00', Set<int>? days}) : days = days ?? const {};
+
+  factory StoreHours.parse(String json) {
+    if (json.trim().isEmpty) return const StoreHours();
+    try {
+      final m = (dart_convert.jsonDecode(json) as Map).cast<String, Object?>();
+      return StoreHours(
+        alwaysOpen: (m['always'] ?? false) as bool,
+        from: (m['from'] ?? '08:00') as String,
+        to: (m['to'] ?? '22:00') as String,
+        days: ((m['days'] as List?) ?? const []).map((e) => (e as num).toInt()).toSet(),
+      );
+    } catch (_) {
+      return const StoreHours();
+    }
+  }
+
+  String encode() => dart_convert.jsonEncode({'always': alwaysOpen, 'from': from, 'to': to, 'days': days.toList()});
+
+  bool get hasSchedule => alwaysOpen || (from.isNotEmpty && to.isNotEmpty && from != to);
+
+  bool isOpenNow(DateTime now) {
+    if (!hasSchedule) return true; // بلا دوام محفوظ = مفتوح
+    if (days.isNotEmpty && !days.contains(now.weekday)) return false;
+    if (alwaysOpen) return true;
+    final cur = now.hour * 60 + now.minute;
+    final f = _minutes(from);
+    final t = _minutes(to);
+    if (f == null || t == null) return true;
+    if (t >= f) return cur >= f && cur < t; // دوام نهاري
+    return cur >= f || cur < t; // يعبر منتصف الليل
+  }
+
+  /// نص مقروء: «يومياً 8:00 ص — 10:00 م» أو «دوام متواصل»
+  String get label {
+    if (alwaysOpen) return 'دوام متواصل 24 ساعة';
+    if (!hasSchedule) return 'يومياً';
+    return 'يومياً ${_arTime(from)} — ${_arTime(to)}';
+  }
+
+  static int? _minutes(String s) {
+    final p = s.split(':');
+    if (p.length != 2) return null;
+    final h = int.tryParse(p[0].trim());
+    final m = int.tryParse(p[1].trim());
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return h * 60 + m;
+  }
+
+  static String _arTime(String s) {
+    final m = _minutes(s);
+    if (m == null) return s;
+    final h24 = m ~/ 60;
+    final mm = (m % 60).toString().padLeft(2, '0');
+    final period = h24 < 12 ? 'ص' : 'م';
+    var h12 = h24 % 12;
+    if (h12 == 0) h12 = 12;
+    return '$h12:$mm $period';
+  }
+}
+
+/// v16.13 تقييم ومراجعة متجر — نجوم 1-5 + تعليق (طلب العميل: «أشتي أعمل
+/// تقييم وتعليق أو مراجعة»)
+class StoreReview {
+  final int id;
+  final int storeId;
+  final int userId;
+  final String userName;
+  final int rating; // 1..5
+  final String comment;
+  final String createdAt;
+
+  const StoreReview({
+    required this.id,
+    required this.storeId,
+    required this.userId,
+    required this.userName,
+    required this.rating,
+    required this.comment,
+    required this.createdAt,
+  });
+
+  factory StoreReview.fromMap(Map<String, Object?> m) => StoreReview(
+        id: m['id'] as int,
+        storeId: m['storeId'] as int,
+        userId: m['userId'] as int,
+        userName: (m['userName'] ?? '') as String,
+        rating: (m['rating'] ?? 5) as int,
+        comment: (m['comment'] ?? '') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+/// v16.13 بلاغ عن متجر نصاب — الزبائن يبلّغون ويظهر للبقية تحذير عند
+/// تكرار البلاغات من مستخدمين مختلفين
+class StoreReport {
+  final int id;
+  final int storeId;
+  final int userId;
+  final String reason; // نصاب / لا يرد على الطلبات / منتج مختلف عن الصورة / أخرى
+  final String note;
+  final String status; // OPEN / RESOLVED
+  final String createdAt;
+
+  const StoreReport({
+    required this.id,
+    required this.storeId,
+    required this.userId,
+    required this.reason,
+    required this.note,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory StoreReport.fromMap(Map<String, Object?> m) => StoreReport(
+        id: m['id'] as int,
+        storeId: m['storeId'] as int,
+        userId: m['userId'] as int,
+        reason: (m['reason'] ?? '') as String,
+        note: (m['note'] ?? '') as String,
+        status: (m['status'] ?? 'OPEN') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
 }
 
 /// قسم متجر (خدمة الأقسام v16.10) — وحدة تنظيمية دائمة باسم وأيقونة وترتيب
@@ -301,6 +454,10 @@ class StoreSection {
   final int sortIndex;
   final int active; // 1 ظاهر للعميل، 0 مخفي دون حذف منتجاته
   final String createdAt;
+  // v16.13 نوع نشاط القسم — يحدد سمات الإدخال وحدود الصور تلقائياً
+  // (ملابس→مقاسات و6 صور، أحذية→مقاسات و4 صور، أثاث→أبعاد وصور متعددة/360°،
+  //  أجهزة→قوة/قدرة، وقود→لتر وبالقدر المالي، الباقي عام)
+  final String kind;
 
   StoreSection({
     required this.id,
@@ -309,6 +466,7 @@ class StoreSection {
     this.emoji = '📦',
     this.sortIndex = 0,
     this.active = 1,
+    this.kind = 'GENERIC',
     required this.createdAt,
   });
 
@@ -319,10 +477,90 @@ class StoreSection {
         emoji: (m['emoji'] ?? '📦') as String,
         sortIndex: (m['sortIndex'] ?? 0) as int,
         active: (m['active'] ?? 1) as int,
+        kind: (m['kind'] ?? 'GENERIC') as String,
         createdAt: (m['createdAt'] ?? '') as String,
       );
 
   bool get isActive => active == 1;
+}
+
+// ============================================================
+// v16.13 أنواع نشاط الأقسام — السمات وحدود الصور تتبع النشاط (طلب العميل:
+// «الحجم في الملابس تظهر مقاسات، في الأثاث الطول والعرض والارتفاع،
+// الأجهزة المنزلية قوة السحب» + ملابس 6 صور، أحذية 4، أثاث متعدد/360°)
+// ============================================================
+const String kSectionGeneric = 'GENERIC';
+const String kSectionClothes = 'CLOTHES';
+const String kSectionShoes = 'SHOES';
+const String kSectionFurniture = 'FURNITURE';
+const String kSectionAppliances = 'APPLIANCES';
+const String kSectionFuel = 'FUEL';
+const String kSectionFood = 'FOOD';
+const String kSectionGrocery = 'GROCERY';
+const String kSectionPharmacy = 'PHARMACY';
+
+/// حد عدد صور المنتج حسب نشاط القسم (الحد المتاح للملابس 6، الأحذية 4…)
+int sectionPhotoLimit(String kind) {
+  switch (kind) {
+    case kSectionClothes:
+      return 6;
+    case kSectionShoes:
+      return 4;
+    case kSectionFurniture:
+      return 8; // أثاث ومراتب: صور متعددة أو صورة 360°
+    default:
+      return 3; // المنتجات العادية: صورة أو صورتان (الحد 3 للراحة)
+  }
+}
+
+/// عنوان بطاقة الصور حسب النشاط
+String sectionPhotosTitle(String kind) {
+  final max = sectionPhotoLimit(kind);
+  if (kind == kSectionFurniture) return 'صور المنتج ($max صور — الأثاث يقبل صوراً متعددة أو صورة 360°)';
+  if (kind == kSectionClothes) return 'صور المنتج ($max صور — الحد المتاح للملابس)';
+  if (kind == kSectionShoes) return 'صور المنتج ($max صور — الحد المتاح للأحذية)';
+  return 'صور المنتج (حتى $max صور — الأولى رئيسية)';
+}
+
+/// حقول السمات الإضافية حسب النشاط — تُحفظ في سطر السمات مع المقاسات والألوان
+List<String> sectionExtraAttributeKeys(String kind) {
+  switch (kind) {
+    case kSectionFurniture:
+      return ['الطول سم', 'العرض سم', 'الارتفاع سم'];
+    case kSectionAppliances:
+      return ['القدرة/قوة السحب'];
+    case kSectionFuel:
+      return const []; // الوقود يُسعّر بالوحدة (لتر) — لا سمات إضافية
+    default:
+      return const [];
+  }
+}
+
+/// هل النشاط يظهر بطاقة المقاسات (ملابس وأحذية)?
+bool sectionShowsSizes(String kind) => kind == kSectionClothes || kind == kSectionShoes;
+
+/// اسم نشاط القسم بالعربية
+String sectionKindLabel(String kind) {
+  switch (kind) {
+    case kSectionClothes:
+      return 'ملابس وأزياء';
+    case kSectionShoes:
+      return 'أحذية وحقائب';
+    case kSectionFurniture:
+      return 'أثاث ومفروشات';
+    case kSectionAppliances:
+      return 'أجهزة منزلية';
+    case kSectionFuel:
+      return 'وقود ومحروقات';
+    case kSectionFood:
+      return 'مطاعم وكافيهات';
+    case kSectionGrocery:
+      return 'بقالة وسوبرماركت';
+    case kSectionPharmacy:
+      return 'صيدلية';
+    default:
+      return 'عام';
+  }
 }
 
 class Product {
@@ -361,6 +599,7 @@ class Product {
   final String image;
   final String imagesJson; // v16.11 صور المنتج الملتقطة (JSON — الأولى رئيسية)
   final String variants;
+  final String variantsJson; // v16.13 صور التشكيلات والألوان الأخرى: [{"c":"أسود","i":"data:…"}]
 
   Product({
     required this.id,
@@ -398,6 +637,7 @@ class Product {
     this.image = '',
     this.imagesJson = '',
     this.variants = '',
+    this.variantsJson = '',
   });
 
   factory Product.fromMap(Map<String, Object?> m) => Product(
@@ -436,7 +676,37 @@ class Product {
         image: (m['image'] ?? '') as String,
         imagesJson: (m['imagesJson'] ?? '') as String,
         variants: (m['variants'] ?? '') as String,
+        variantsJson: (m['variantsJson'] ?? '') as String,
       );
+
+  /// v16.13 صور التشكيلات (لون + صورة) — تُعرض كصور مصغرة في صفحة المنتج،
+  /// والضغط على تشكيلة يستبدل الصورة الرئيسية المؤقتة للعرض.
+  List<({String color, String image})> get variantPhotos {
+    if (variantsJson.trim().isEmpty) return const [];
+    try {
+      final list = (dart_convert.jsonDecode(variantsJson) as List).cast<Map>();
+      return list
+          .map((e) => (color: (e['c'] ?? '') as String, image: (e['i'] ?? '') as String))
+          .where((e) => e.image.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// سطور السمات من نص variants القديم: المقاسات/الألوان/الأبعاد/القدرة
+  Map<String, String> get attributeSegments {
+    final out = <String, String>{};
+    for (final part in variants.split('|')) {
+      final seg = part.trim();
+      final i = seg.indexOf(':');
+      if (i <= 0) continue;
+      final k = seg.substring(0, i).trim();
+      final v = seg.substring(i + 1).trim();
+      if (k.isNotEmpty && v.isNotEmpty) out[k] = v;
+    }
+    return out;
+  }
 
   // ============================================================
   // v16.11 مساعدات نظام إدخال المنتجات الجديد

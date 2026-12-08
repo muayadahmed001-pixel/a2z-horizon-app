@@ -395,6 +395,7 @@ class Repo {
     int? isSpecialPrice,
     String? imagesJson,
     String? variants,
+    String? variantsJson, // v16.13 صور التشكيلات والألوان الأخرى
   }) async {
     final d = await db;
     try {
@@ -521,6 +522,7 @@ class Repo {
           'imagesJson': effImages,
           'image': effImage,
           'variants': variants ?? (existingValue('variants') as String?) ?? '',
+          'variantsJson': variantsJson ?? (existingValue('variantsJson') as String?) ?? '',
         };
         if (productId == null) {
           data['active'] = 1;
@@ -766,6 +768,7 @@ class Repo {
     String emoji = '📦',
     int? sortIndex,
     int? active,
+    String? kind, // v16.13 نوع نشاط القسم — يحدد سمات الإدخال وحدود الصور
   }) async {
     final d = await db;
     try {
@@ -787,6 +790,7 @@ class Repo {
             'emoji': emoji.trim().isEmpty ? '📦' : emoji.trim(),
             'sortIndex': sortIndex ?? next,
             'active': active ?? 1,
+            'kind': kind ?? 'GENERIC',
             'createdAt': DateTime.now().toIso8601String(),
           });
           return OpResultX(true, 'أُضيف قسم «$trimmed» — أضف إليه منتجاتك من شاشة المنتجات 📦');
@@ -798,6 +802,7 @@ class Repo {
           'emoji': emoji.trim().isEmpty ? (existing.first['emoji'] as String) : emoji.trim(),
           if (sortIndex != null) 'sortIndex': sortIndex,
           if (active != null) 'active': active,
+          if (kind != null) 'kind': kind,
         }, where: 'id = ?', whereArgs: [sectionId]);
         return OpResultX(true, 'حُفظ تعديل القسم «$trimmed» ✅');
       });
@@ -853,6 +858,139 @@ class Repo {
     } catch (e) {
       return OpResultX(false, 'تعذر تغيير حالة القسم');
     }
+  }
+
+  // ============================================================
+  // v16.13 طلب العميل 8/12 — إعدادات المتجر + التقييمات والبلاغات + الباركود
+  // ============================================================
+
+  /// حفظ إعدادات المتجر: الاسم، الهاتف، صورة الخلفية، أوقات الدوام
+  /// (null = احتفظ بالقيمة الحالية — نفس نمط upsertProduct)
+  Future<OpResultX> updateStoreProfile({
+    required int ownerId,
+    required int storeId,
+    String? name,
+    String? phone,
+    String? backgroundImage,
+    String? hoursJson,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final data = <String, Object?>{
+          if (name != null && name.trim().length >= 2) 'name': name.trim(),
+          if (phone != null) 'phone': phone.trim(),
+          if (backgroundImage != null) 'backgroundImage': backgroundImage,
+          if (hoursJson != null) 'hoursJson': hoursJson,
+        };
+        if (data.isEmpty) return OpResultX(true, 'لا تغييرات لحفظها');
+        await txn.update('stores', data, where: 'id = ?', whereArgs: [storeId]);
+        return OpResultX(true, 'حُفظت إعدادات المتجر بنجاح ✅');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ إعدادات المتجر');
+    }
+  }
+
+  /// تقييم ومراجعة متجر — تقييم واحد لكل مستخدم لكل متجر (يُحدَّث إن أعاد)
+  Future<OpResultX> addStoreReview({
+    required int userId,
+    required int storeId,
+    required int rating,
+    required String comment,
+  }) async {
+    if (rating < 1 || rating > 5) return OpResultX(false, 'التقييم من نجمة إلى خمس نجوم');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final existing = await txn.query('store_reviews', where: 'storeId = ? AND userId = ?', whereArgs: [storeId, userId]);
+        if (existing.isNotEmpty) {
+          await txn.update('store_reviews', {'rating': rating, 'comment': comment.trim(), 'createdAt': DateTime.now().toIso8601String()},
+              where: 'id = ?', whereArgs: [existing.first['id']]);
+        } else {
+          String name = 'زبون A2Z';
+          final u = await txn.query('users', where: 'id = ?', whereArgs: [userId]);
+          if (u.isNotEmpty) {
+            final dn = (u.first['displayName'] ?? '') as String;
+            name = dn.trim().isNotEmpty ? dn.trim() : (u.first['username'] ?? 'زبون A2Z') as String;
+          }
+          await txn.insert('store_reviews', {
+            'storeId': storeId,
+            'userId': userId,
+            'userName': name,
+            'rating': rating,
+            'comment': comment.trim(),
+            'createdAt': DateTime.now().toIso8601String(),
+          });
+        }
+        // تحديث متوسط تقييم المتجر على بطاقته في السوق
+        final avg = await txn.rawQuery('SELECT AVG(rating) AS a, COUNT(*) AS c FROM store_reviews WHERE storeId = ?', [storeId]);
+        final a = ((avg.first['a'] as num?) ?? 0).toDouble();
+        final c = ((avg.first['c'] as int?) ?? 0);
+        if (c > 0) await txn.update('stores', {'rating': a}, where: 'id = ?', whereArgs: [storeId]);
+        return OpResultX(true, existing.isNotEmpty ? 'حُدّث تقييمك للمتجر — شكراً لك ⭐' : 'شكراً لتقييمك ⭐');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ التقييم');
+    }
+  }
+
+  Future<List<StoreReview>> storeReviews(int storeId, {int limit = 30}) async {
+    final d = await db;
+    final rows = await d.query('store_reviews', where: 'storeId = ?', whereArgs: [storeId], orderBy: 'id DESC', limit: limit);
+    return rows.map(StoreReview.fromMap).toList();
+  }
+
+  /// بلاغ عن متجر نصاب أو مشكلة — بلاغ واحد لكل مستخدم لكل متجر
+  Future<OpResultX> addStoreReport({
+    required int userId,
+    required int storeId,
+    required String reason,
+    String note = '',
+  }) async {
+    if (reason.trim().isEmpty) return OpResultX(false, 'اختر سبب البلاغ');
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final dup = await txn.query('store_reports', where: 'storeId = ? AND userId = ? AND status = ?', whereArgs: [storeId, userId, 'OPEN']);
+        if (dup.isNotEmpty) return OpResultX(false, 'لديك بلاغ مفتوح عن هذا المتجر — يجري المراجعة');
+        await txn.insert('store_reports', {
+          'storeId': storeId,
+          'userId': userId,
+          'reason': reason.trim(),
+          'note': note.trim(),
+          'status': 'OPEN',
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        return OpResultX(true, 'أُرسل البلاغ — سيُراجع من إدارة المنصة، وشكراً لحمايتك المجتمع 🛡️');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر إرسال البلاغ');
+    }
+  }
+
+  /// عدد البلاغات المفتوحة من مستخدمين مختلفين — ≥2 يظهر تحذير للزبائن
+  Future<int> storeOpenReportCount(int storeId) async {
+    final d = await db;
+    final rows = await d.rawQuery('SELECT COUNT(DISTINCT userId) AS c FROM store_reports WHERE storeId = ? AND status = ?', [storeId, 'OPEN']);
+    return ((rows.first['c'] as int?) ?? 0);
+  }
+
+  /// البحث عن منتج بالباركود: في متجر محدد (الكاشير) أو كل السوق (الزبون)
+  Future<Product?> productByBarcode(String barcode, {int? storeId}) async {
+    final code = barcode.trim();
+    if (code.isEmpty) return null;
+    final d = await db;
+    final rows = await d.query(
+      'products',
+      where: storeId != null ? 'barcode = ? AND storeId = ?' : 'barcode = ?',
+      whereArgs: storeId != null ? [code, storeId] : [code],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return Product.fromMap(rows.first);
   }
 
   // ---------- العروض والقسائم التجارية (Part 3) ----------
