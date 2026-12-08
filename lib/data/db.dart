@@ -285,6 +285,8 @@ class Db {
       await db.execute('CREATE INDEX IF NOT EXISTS idx_product_variants_product ON product_variants(productId)');
       await db.execute('CREATE INDEX IF NOT EXISTS idx_product_variants_barcode ON product_variants(barcode)');
     } catch (_) {}
+    // v16.15: عارض 360 درجة للمنتجات متعددة الصور (أثاث/أرائك) — علم يفعله التاجر
+    try { await db.execute('ALTER TABLE products ADD COLUMN spin360 INTEGER NOT NULL DEFAULT 0'); } catch (_) {}
     // السلة: فك قيد UNIQUE(userId,productId) القديم وإعادة البناء بفهرس
     // يشمل التشكيلة — كي يستطيع الزبون إضافة أكثر من تشكيلة لنفس المنتج
     try {
@@ -888,6 +890,7 @@ class Db {
         variants TEXT NOT NULL DEFAULT '',
         variantsJson TEXT NOT NULL DEFAULT '',
         attributesJson TEXT NOT NULL DEFAULT '',
+        spin360 INTEGER NOT NULL DEFAULT 0,
         unitPackQty INTEGER NOT NULL DEFAULT 1,
         barcode TEXT NOT NULL DEFAULT '',
         minStockAlert INTEGER NOT NULL DEFAULT 5,

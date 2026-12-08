@@ -30,6 +30,35 @@ class OrderEngine {
   // v16.12: الملاحظة (أمر الزبون الكتابي/الصوتي) ترافق المنتج في السلة،
   // وقفل المخزون ينطبق على المحضّر والمخزون فقط — الخدمات وعند الطلب
   // لا عداد كمية لها فلا تُقفل بإعدادات العداد.
+  /// v16.15 العروض النشطة الآن — الخريطة: productId → سعر العرض (أصغر وحدات)
+  /// قاعدة السعر قبل/بعد الخصم: سعر العرض الصريح، وإلا خصم النسبة من السعر الأساسي
+  Future<Map<int, int>> _activeOfferPrices(Transaction txn, List<int> productIds) async {
+    final nowIso = DateTime.now().toIso8601String();
+    final out = <int, int>{};
+    if (productIds.isEmpty) return out;
+    final rows = await txn.query(
+      'merchant_offers',
+      where: 'active = 1 AND productId IN (${productIds.map((_) => '?').join(',')}) AND startsAt <= ? AND expiresAt >= ?',
+      whereArgs: [...productIds, nowIso, nowIso],
+    );
+    for (final r in rows) {
+      final pid = r['productId'] as int?;
+      if (pid == null || out.containsKey(pid)) continue;
+      final explicit = r['offerPrice'] as int?;
+      if (explicit != null && explicit > 0) {
+        out[pid] = explicit;
+      } else {
+        final pct = (r['discountPercent'] as int?) ?? 0;
+        if (pct <= 0) continue;
+        final pRow = await txn.query('products', where: 'id = ?', whereArgs: [pid], limit: 1);
+        final base = (pRow.isNotEmpty ? (pRow.first['price'] as int?) : null) ?? 0;
+        if (base <= 0) continue;
+        out[pid] = base - (base * pct ~/ 100);
+      }
+    }
+    return out;
+  }
+
   bool _tracksStock(Map<String, Object?> p) {
     final st = (p['stockType'] ?? 'STOCK') as String;
     return st == 'PREPARED' || st == 'STOCK';
@@ -93,12 +122,34 @@ class OrderEngine {
 
   Future<List<Map<String, Object?>>> cartDetailed(int userId) async {
     final d = await db;
-    return d.rawQuery('''
+    final rows = await d.rawQuery('''
       SELECT c.id AS cartId, c.qty, c.note, c.variantId, p.id AS productId, p.name, p.price, p.emoji, p.stock, p.unit, p.unitStep, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji,
-             pv.label AS variantLabel, pv.image AS variantImage
+             pv.label AS variantLabel, pv.image AS variantImage,
+             mo.offerPrice AS offerPrice, mo.discountPercent AS offerDiscount, mo.title AS offerTitle, mo.badgeText AS offerBadge, mo.expiresAt AS offerEndsAt
       FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
       LEFT JOIN product_variants pv ON pv.id = c.variantId
-      WHERE c.userId = ? ORDER BY c.id''', [userId]);
+      LEFT JOIN merchant_offers mo ON mo.productId = p.id AND mo.active = 1 AND mo.startsAt <= ? AND mo.expiresAt >= ?
+      WHERE c.userId = ? ORDER BY c.id''', [DateTime.now().toIso8601String(), DateTime.now().toIso8601String(), userId]);
+    // v16.15: السعر الفعلي بعد العرض — عرضه للمتسوق في السلة نفسها
+    return [for (final r in rows) {...r, 'effPrice': offerEffectivePrice(r)}];
+  }
+
+  /// v16.15 السعر الفعلي لصف سلة بعد العرض — سعر العرض يجب أن يكون أقل من الأساس
+  static int? offerEffectivePrice(Map<String, Object?> row) {
+    final base = (row['price'] as int?) ?? 0;
+    if (base <= 0) return null;
+    final explicit = row['offerPrice'] as int?;
+    final pct = (row['offerDiscount'] as int?) ?? 0;
+    int offerPrice;
+    if (explicit != null && explicit > 0) {
+      offerPrice = explicit;
+    } else if (pct > 0) {
+      offerPrice = base - (base * pct ~/ 100);
+    } else {
+      return null;
+    }
+    if (offerPrice <= 0 || offerPrice >= base) return null;
+    return offerPrice;
   }
 
   // ==================== معاينة الشراء المزدوج (مطابقة Next.js) ====================
@@ -116,6 +167,9 @@ class OrderEngine {
         WHERE c.userId = ?''', [userId]);
       if (items.isEmpty) return {'ok': false, 'message': 'السلة فارغة'};
 
+      // v16.15: العروض النشطة في المعاينة — نفس ما سيدفع فعلاً
+      final offerPrices = await _activeOfferPrices(txn, items.map((it) => it['productId'] as int).toSet().toList());
+
       // v16.14: تسعير التشكيلات في المعاينة — سعر صريح أو الأساس + الفرق
       final variantIdsInCart = items.map((it) => (it['variantId'] as int?) ?? 0).where((v) => v > 0).toSet();
       final variantById = <int, Map<String, Object?>>{};
@@ -126,6 +180,7 @@ class OrderEngine {
 
       int total = 0;
       for (final it in items) {
+        final pId = it['productId'] as int;
         final qty = (it['qty'] as int?) ?? 1;
         final retail = (it['price'] as int?) ?? 0;
         final vid = (it['variantId'] as int?) ?? 0;
@@ -146,6 +201,8 @@ class OrderEngine {
             unitPrice = bulk;
           } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
             unitPrice = wholesale;
+          } else if (offerPrices.containsKey(pId)) {
+            unitPrice = offerPrices[pId]!; // v16.15 عرض نشط على المنتج
           }
         }
         total += unitPrice * qty;
@@ -261,6 +318,9 @@ class OrderEngine {
         final storeName = items.first['storeName'] as String;
         if ((items.first['isOpen'] as int? ?? 0) != 1) throw OpFail('المتجر مغلق حالياً — لا يستقبل طلبات');
 
+        // v16.15: العروض النشطة الآن — السعر قبل/بعد الخصم يُطبق في الطلب نفسه
+        final offerPrices = await _activeOfferPrices(txn, items.map((it) => it['productId'] as int).toSet().toList());
+
         // v16.14: تسميات وبيانات التشكيلات الموجودة في السلة
         final variantIdsInCart = items.map((it) => (it['variantId'] as int?) ?? 0).where((v) => v > 0).toSet();
         final variantById = <int, Map<String, Object?>>{};
@@ -273,6 +333,7 @@ class OrderEngine {
         final itemPrices = <int, int>{}; // المفتاح: cartId (الصف) وليس productId — التشكيلات تتعدد لنفس المنتج
         for (final it in items) {
           final cartId = (it['cartId'] as int?) ?? 0;
+          final pId = it['productId'] as int;
           final qty = (it['qty'] as int?) ?? 1;
           final retail = (it['price'] as int?) ?? 0;
           final vid = (it['variantId'] as int?) ?? 0;
@@ -294,6 +355,8 @@ class OrderEngine {
               unitPrice = bulk;
             } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
               unitPrice = wholesale;
+            } else if (offerPrices.containsKey(pId)) {
+              unitPrice = offerPrices[pId]!; // v16.15 عرض نشط على المنتج
             }
           }
           itemPrices[cartId] = unitPrice;

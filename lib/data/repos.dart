@@ -397,6 +397,7 @@ class Repo {
     String? variants,
     String? variantsJson, // v16.13 صور التشكيلات والألوان الأخرى
     String? attributesJson, // v16.14 سمات القالب (خامة/ماركة/ضمان/أبعاد…)
+    int? spin360, // v16.15 عارض 360 درجة (أثاث/أرائك)
   }) async {
     final d = await db;
     try {
@@ -525,6 +526,7 @@ class Repo {
           'variants': variants ?? (existingValue('variants') as String?) ?? '',
           'variantsJson': variantsJson ?? (existingValue('variantsJson') as String?) ?? '',
           'attributesJson': attributesJson ?? (existingValue('attributesJson') as String?) ?? '',
+          'spin360': spin360 ?? (existingValue('spin360') as int?) ?? 0,
         };
         if (productId == null) {
           data['active'] = 1;
@@ -1122,6 +1124,81 @@ class Repo {
     final d = await db;
     final rows = await d.query('merchant_offers', where: 'storeId = ?', whereArgs: [storeId], orderBy: 'id DESC');
     return rows.map(MerchantOffer.fromMap).toList();
+  }
+
+  /// v16.15 العروض المرتبطة بالمنتج عند الإدخال — السعر قبل/بعد الخصم
+  /// وتاريخ بداية العرض ونهايته (طلب العميل رقم 6). إن أُنشئ عرض جديد
+  /// لمنتج له عرض سابق فالسابق يُلغى (عرض واحد حي لكل منتج).
+  Future<OpResultX> upsertProductOffer({
+    required int ownerId,
+    required int storeId,
+    required int productId,
+    required int offerPrice,
+    required String startsAt,
+    required String expiresAt,
+    String? title,
+    String desc = '',
+    String badgeText = 'عرض خاص 🔥',
+    bool remove = false,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final product = await txn.query('products', where: 'id = ? AND storeId = ?', whereArgs: [productId, storeId]);
+        if (product.isEmpty) return OpResultX(false, 'المنتج غير موجود في هذا المتجر');
+        final pName = (product.first['name'] ?? '') as String;
+        final pPrice = (product.first['price'] as int?) ?? 0;
+        // إلغاء العرض الحي للمنتج (سحب العرض من الإدخال)
+        await txn.update('merchant_offers', {'active': 0}, where: 'productId = ? AND storeId = ? AND active = 1', whereArgs: [productId, storeId]);
+        if (remove) return OpResultX(true, 'أُلغي عرض المنتج «$pName» — عاد لسعره الأساسي');
+        if (offerPrice <= 0) return OpResultX(false, 'سعر العرض غير صالح');
+        if (pPrice > 0 && offerPrice >= pPrice) return OpResultX(false, 'سعر العرض يجب أن يكون أقل من السعر الأساسي (${pPrice ~/ 100} ر.ي)');
+        final now = DateTime.now();
+        final start = DateTime.tryParse(startsAt) ?? now;
+        final end = DateTime.tryParse(expiresAt);
+        if (end == null || end.isBefore(start)) return OpResultX(false, 'تاريخ نهاية العرض غير صالح — يجب أن يكون بعد البداية');
+        final discount = pPrice > 0 ? (((pPrice - offerPrice) / pPrice) * 100).round() : 0;
+        final offerTitle = (title ?? 'عرض على $pName').trim();
+        await txn.insert('merchant_offers', {
+          'storeId': storeId,
+          'title': offerTitle.length > 60 ? offerTitle.substring(0, 60) : offerTitle,
+          'desc': desc,
+          'productId': productId,
+          'discountPercent': discount.clamp(0, 95),
+          'offerPrice': offerPrice,
+          'badgeText': badgeText,
+          'active': 1,
+          'startsAt': start.toIso8601String(),
+          'expiresAt': end.toIso8601String(),
+          'createdAt': now.toIso8601String(),
+        });
+        return OpResultX(true, 'فعّلت عرضاً على «$pName» — السعر ${offerPrice ~/ 100} ر.ي حتى ${end.year}-${end.month}-${end.day} 🔥');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ العرض');
+    }
+  }
+
+  /// العروض النشطة الآن لكل منتجات متجر (خريطة productId → العرض)
+  /// — للعرض قبل/بعد الخصم في بطاقات الزبون وصفحة المنتج
+  Future<Map<int, MerchantOffer>> activeOffersByProduct(int storeId) async {
+    final d = await db;
+    final nowIso = DateTime.now().toIso8601String();
+    final rows = await d.query(
+      'merchant_offers',
+      where: "storeId = ? AND active = 1 AND startsAt <= ? AND expiresAt >= ?",
+      whereArgs: [storeId, nowIso, nowIso],
+      orderBy: 'id DESC',
+    );
+    final out = <int, MerchantOffer>{};
+    for (final r in rows) {
+      final offer = MerchantOffer.fromMap(r);
+      final pid = offer.productId;
+      if (pid != null && !out.containsKey(pid)) out[pid] = offer; // الأحدث يفوز
+    }
+    return out;
   }
 
   Future<List<MerchantOffer>> allActiveOffers() async {

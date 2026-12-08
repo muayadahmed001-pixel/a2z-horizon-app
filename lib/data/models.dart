@@ -601,6 +601,7 @@ class Product {
   final String variants;
   final String variantsJson; // v16.13 صور التشكيلات والألوان الأخرى: [{"c":"أسود","i":"data:…"}]
   final String attributesJson; // v16.14 سمات القالب: {"الماركة":"Zara","الخامة":"قطن",…}
+  final int spin360; // v16.15 عارض 360 درجة مفعّل (أثاث/أرائك — صور متعددة حول المنتج)
 
   Product({
     required this.id,
@@ -640,6 +641,7 @@ class Product {
     this.variants = '',
     this.variantsJson = '',
     this.attributesJson = '',
+    this.spin360 = 0,
   });
 
   factory Product.fromMap(Map<String, Object?> m) => Product(
@@ -680,6 +682,7 @@ class Product {
         variants: (m['variants'] ?? '') as String,
         variantsJson: (m['variantsJson'] ?? '') as String,
         attributesJson: (m['attributesJson'] ?? '') as String,
+        spin360: (m['spin360'] ?? 0) as int,
       );
 
   /// v16.14 خريطة سمات المنتج من القالب (خامة، ماركة، ضمان، أبعاد…)
