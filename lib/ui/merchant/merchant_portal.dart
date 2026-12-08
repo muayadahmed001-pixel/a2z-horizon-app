@@ -1972,7 +1972,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                   Switch(
                     value: alwaysOpen,
                     onChanged: (v) => setSheet(() => alwaysOpen = v),
-                    activeColor: A2Z.primaryOf(context),
+                    activeThumbColor: A2Z.primaryOf(context),
                   ),
                   const SizedBox(width: 4),
                   const Expanded(child: Text('دوام متواصل 24 ساعة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
