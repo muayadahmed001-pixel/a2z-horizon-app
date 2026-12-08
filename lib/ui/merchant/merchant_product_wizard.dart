@@ -168,6 +168,13 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
   final List<_VariantRow> _combos = []; // التوليفات المولّدة والمعدّلة
   bool _combosBusy = false;
   Map<String, String> _settingsMap = {}; // إعدادات النظام — حدود الصور
+  // v16.15 العروض عند الإدخال — السعر قبل/بعد الخصم وتاريخا البداية والنهاية
+  MerchantOffer? _existingOffer;
+  bool _offerOn = false;
+  final _offerPriceCtrl = TextEditingController();
+  DateTime _offerStart = DateTime.now();
+  DateTime _offerEnd = DateTime.now().add(const Duration(days: 7));
+  bool _spin360 = false; // v16.15 عارض 360 درجة (أثاث/أرائك)
 
   /// نوع نشاط القسم المحدد — يحدد القالب تلقائياً
   String get _sectionKind => _sections.where((s) => s.id == _sectionId).firstOrNull?.kind ?? 'GENERIC';
@@ -219,6 +226,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
         if (seg.startsWith('المقاسات:')) _axisValues['المقاس'] = seg.substring('المقاسات:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
         if (seg.startsWith('الألوان:')) _axisValues['اللون'] = seg.substring('الألوان:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
       }
+      _spin360 = p.spin360 == 1;
       // v16.14: سمات القالب المحفوظة (خامة/ماركة/ضمان/أبعاد…) + سمات نصية قديمة
       _attrValues = Map<String, String>.from(p.attributes);
       p.attributeSegments.forEach((k, v) {
@@ -278,11 +286,30 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     final secs = await app.repo.sectionsOfStore(widget.storeId);
     final cats = await app.repo.categoriesOfStore(widget.storeId);
     final settings = await app.repo.systemSettingsAll();
+    // v16.15: العرض الحي الحالي للمنتج (وضع التعديل)
+    MerchantOffer? existingOffer;
+    if (widget.product != null) {
+      final offers = await app.repo.activeOffersByProduct(widget.storeId);
+      existingOffer = offers[widget.product!.id];
+    }
     if (!mounted) return;
     setState(() {
       _sections = secs;
       _categories = cats;
       _settingsMap = settings;
+      if (existingOffer != null) {
+        _existingOffer = existingOffer;
+        _offerOn = true;
+        _offerPriceCtrl.text = ((existingOffer.offerPrice ?? 0) ~/ 100).toString();
+        if (existingOffer.startsAt.isNotEmpty) {
+          final s0 = DateTime.tryParse(existingOffer.startsAt);
+          if (s0 != null) _offerStart = s0;
+        }
+        if (existingOffer.expiresAt.isNotEmpty) {
+          final e0 = DateTime.tryParse(existingOffer.expiresAt);
+          if (e0 != null) _offerEnd = e0;
+        }
+      }
       // القسم المحدد مسبقاً إن كان موجوداً — وإلا أول قسم ظاهر
       if (_sectionId != null && !secs.any((s) => s.id == _sectionId)) _sectionId = null;
     });
@@ -354,6 +381,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     for (final c in [_nameCtrl, _sizeCtrl, _descCtrl, _serialCtrl, _unitCtrl, _unitStepCtrl, _costCtrl, _basePriceCtrl, _unitPriceCtrl, _wholesalePriceCtrl, _wholesaleMinCtrl, _bulkPriceCtrl, _bulkMinCtrl, _qtyCtrl]) {
       c.dispose();
     }
+    _offerPriceCtrl.dispose();
     // v16.14: متحكمات صفوف التشكيلات + حقول القالب + إضافة المحاور
     for (final r in _combos) {
       r.dispose();
@@ -522,6 +550,14 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           return null;
         }
         if (_stockType == 'ON_DEMAND') return null;
+        // v16.15: التحقق من صحة العرض الترويجي
+        if (_offerOn) {
+          final offerP = Money.parse(_offerPriceCtrl.text);
+          final baseP = _pricingType == 'WEIGHT' ? Money.parse(_unitPriceCtrl.text) : Money.parse(_basePriceCtrl.text);
+          if (offerP <= 0) return 'سعر العرض إجباري عند تفعيل العرض — مثال: 1500';
+          if (baseP > 0 && offerP >= baseP) return 'سعر العرض يجب أن يكون أقل من السعر الأساسي';
+          if (_offerEnd.isBefore(_offerStart)) return 'تاريخ نهاية العرض يجب أن يكون بعد البداية';
+        }
         // v16.14: مع مصفوفة تشكيلات فيها كميات، مخزون المنتج = مجموع التشكيلات
         final hasComboQty = _combos.any((c) => (double.tryParse(c.qtyCtrl.text.trim()) ?? 0) > 0);
         if (hasComboQty) return null;
@@ -626,6 +662,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       variants: baseVariants,
       variantsJson: variantsJsonText,
       attributesJson: attributesJsonText,
+      spin360: _spin360 ? 1 : 0,
     );
     // v16.14: حفظ التشكيلات المستقلة (سعر/كمية/باركود/صورة) بعد نجاح المنتج
     final productId = r.entityId ?? widget.product?.id;
@@ -645,7 +682,32 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
         final vr = await app.repo.saveProductVariants(ownerId: app.me!.id, storeId: widget.storeId, productId: productId, variants: variantsPayload);
         if (!mounted) return;
         if (!vr.ok) {
-          setState(() => _saving = false);
+          // v16.15: مزامنة العرض الترويجي — إنشاء/تحديث/إلغاء حسب مفتاح التاجر
+    final basePriceForOffer = _pricingType == 'WEIGHT' ? unitPriceMinor : retailMinor;
+    if (r.ok && _offerOn) {
+      final offerPriceMinor = Money.parse(_offerPriceCtrl.text);
+      if (offerPriceMinor > 0 && offerPriceMinor < basePriceForOffer) {
+        await app.repo.upsertProductOffer(
+          ownerId: app.me!.id,
+          storeId: widget.storeId,
+          productId: productId,
+          offerPrice: offerPriceMinor,
+          startsAt: _offerStart.toIso8601String(),
+          expiresAt: _offerEnd.toIso8601String(),
+        );
+      }
+    } else if (r.ok && widget.product != null && !_offerOn && _existingOffer != null) {
+      await app.repo.upsertProductOffer(
+        ownerId: app.me!.id,
+        storeId: widget.storeId,
+        productId: widget.product!.id,
+        offerPrice: 0,
+        startsAt: '',
+        expiresAt: '',
+        remove: true,
+      );
+    }
+    setState(() => _saving = false);
           toast(context, 'حُفظ المنتج لكن تعذر حفظ التشكيلات: ${vr.message}', error: true);
           return;
         }
@@ -932,6 +994,29 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             ],
           ),
         ),
+        // ---------- v16.15 مفتاح عارض 360 درجة — الأثاث والأرائك ----------
+        if (_template.photo360)
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: A2Z.lineOf(context)), color: A2Z.surfaceOf(context)),
+            child: Row(
+              children: [
+                Icon(Icons.view_in_ar_rounded, size: 20, color: A2Z.primaryOf(context)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('عرض 360 درجة في صفحة المنتج', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                      Text('صوّر المنتج من 4 زوايا فأكثر — يمر الزبون عليها بدوّار تلقائي وسحب بالإصبع', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                    ],
+                  ),
+                ),
+                Switch(value: _spin360, onChanged: (v) => setState(() => _spin360 = v)),
+              ],
+            ),
+          ),
         const SizedBox(height: 12),
 
         // ---------- v16.14 حقول القالب المتخصصة — تتغير حسب النشاط ----------
@@ -1175,6 +1260,93 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             'قسم وقود — سعّر المنتج بالوحدة (لتر) في خطوة التسعير',
             'مثال: بنزين 95 — سعر اللتر 1150، والزبون يكتب المبلغ (5000) فيُحسب اللتر تلقائياً في السلة',
           ),
+        const SizedBox(height: 12),
+
+        // ---------- v16.15 بطاقة العروض — السعر قبل/بعد الخصم وتواريخ العرض ----------
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _offerOn ? Colors.orange.shade300 : A2Z.lineOf(context)),
+            color: _offerOn ? Colors.orange.shade50 : A2Z.surfaceOf(context),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.local_fire_department_rounded, size: 20, color: Colors.deepOrange),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('عرض ترويجي على هذا المنتج', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                  ),
+                  Switch(value: _offerOn, onChanged: (v) => setState(() => _offerOn = v)),
+                ],
+              ),
+              Text('السعر قبل الخصم يظهر مشطوباً والزبون يرى سعر العرض فقط — بفئة «عروض اليوم» في السوق', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+              if (_offerOn) ...[
+                const SizedBox(height: 8),
+                _labeledField('السعر بعد الخصم *', _offerPriceCtrl, hint: 'مثال: 1500', icon: Icons.sell_outlined),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          final d = await showDatePicker(
+                            context: context,
+                            initialDate: _offerStart,
+                            firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                            lastDate: DateTime.now().add(const Duration(days: 365)),
+                          );
+                          if (d != null) setState(() => _offerStart = d);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.lineOf(context))),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('بداية العرض', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+                              Text('${_offerStart.year}-${_offerStart.month}-${_offerStart.day}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          final d = await showDatePicker(
+                            context: context,
+                            initialDate: _offerEnd.isAfter(_offerStart) ? _offerEnd : _offerStart.add(const Duration(days: 7)),
+                            firstDate: _offerStart,
+                            lastDate: DateTime.now().add(const Duration(days: 730)),
+                          );
+                          if (d != null) setState(() => _offerEnd = DateTime(d.year, d.month, d.day, 23, 59));
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.lineOf(context))),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('نهاية العرض', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+                              Text('${_offerEnd.year}-${_offerEnd.month}-${_offerEnd.day}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
