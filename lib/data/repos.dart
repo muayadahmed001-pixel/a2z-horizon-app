@@ -396,6 +396,7 @@ class Repo {
     String? imagesJson,
     String? variants,
     String? variantsJson, // v16.13 صور التشكيلات والألوان الأخرى
+    String? attributesJson, // v16.14 سمات القالب (خامة/ماركة/ضمان/أبعاد…)
   }) async {
     final d = await db;
     try {
@@ -523,6 +524,7 @@ class Repo {
           'image': effImage,
           'variants': variants ?? (existingValue('variants') as String?) ?? '',
           'variantsJson': variantsJson ?? (existingValue('variantsJson') as String?) ?? '',
+          'attributesJson': attributesJson ?? (existingValue('attributesJson') as String?) ?? '',
         };
         if (productId == null) {
           data['active'] = 1;
@@ -640,6 +642,7 @@ class Repo {
     String emoji = '🏷️',
     int? sortIndex,
     int? active,
+    int? parentCategoryId, // v16.14 الفئة الفرعية — أب الفئة (نفس المتجر)
   }) async {
     final d = await db;
     try {
@@ -652,6 +655,13 @@ class Repo {
         if (sectionId != null) {
           final sec = await txn.query('store_sections', where: 'id = ?', whereArgs: [sectionId]);
           if (sec.isEmpty || (sec.first['storeId'] as int) != storeId) return OpResultX(false, 'القسم المحدد لا يخص هذا المتجر');
+        }
+        // v16.14: الأب يجب أن يخص نفس المتجر — ولا يجوز أن تكون الفئة أباً لنفسها
+        if (parentCategoryId != null) {
+          if (parentCategoryId == categoryId) return OpResultX(false, 'لا يمكن أن تكون الفئة الفرعية لنفسها');
+          final parent = await txn.query('product_categories', where: 'id = ?', whereArgs: [parentCategoryId]);
+          if (parent.isEmpty || (parent.first['storeId'] as int) != storeId) return OpResultX(false, 'الفئة الأب لا تخص هذا المتجر');
+          if (parent.first['parentCategoryId'] != null) return OpResultX(false, 'الفئات الفرعية بمستوى واحد فقط — الأب يجب أن يكون فئة رئيسية');
         }
         final dup = await txn.rawQuery(
             'SELECT id FROM product_categories WHERE storeId = ? AND name = ? AND COALESCE(sectionId,-1) = ? AND id != ?',
@@ -667,6 +677,7 @@ class Repo {
             'emoji': emoji.trim().isEmpty ? '🏷️' : emoji.trim(),
             'sortIndex': sortIndex ?? next,
             'active': active ?? 1,
+            'parentCategoryId': parentCategoryId,
             'createdAt': DateTime.now().toIso8601String(),
           });
           return OpResultX(true, 'أُضيفت فئة «$trimmed» — ستظهر عند إدخال المنتجات 🏷️');
@@ -679,6 +690,7 @@ class Repo {
           if (sectionId != null) 'sectionId': sectionId,
           if (sortIndex != null) 'sortIndex': sortIndex,
           if (active != null) 'active': active,
+          'parentCategoryId': parentCategoryId ?? (existing.first['parentCategoryId'] as int?),
         }, where: 'id = ?', whereArgs: [categoryId]);
         return OpResultX(true, 'حُفظ تعديل الفئة «$trimmed» ✅');
       });
@@ -991,6 +1003,114 @@ class Repo {
     );
     if (rows.isEmpty) return null;
     return Product.fromMap(rows.first);
+  }
+
+  // ============================================================
+  // v16.14 محرك التشكيلات المستقلة — سعر/كمية/باركود/صورة لكل توليفة
+  // (نمط WooCommerce Variable Product وPrestaShop Combination)
+  // ============================================================
+
+  /// مدخل تشكيلة للحفظ — الخيارات (لون/مقاس…) + بياناتها المستقلة
+  Future<OpResultX> saveProductVariants({
+    required int ownerId,
+    required int storeId,
+    required int productId,
+    required List<({Map<String, String> options, int? price, int priceDelta, int stockSteps, String barcode, String image})> variants,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final product = await txn.query('products', where: 'id = ? AND storeId = ?', whereArgs: [productId, storeId]);
+        if (product.isEmpty) return OpResultX(false, 'المنتج غير موجود في هذا المتجر');
+        final pOwner = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (pOwner.isEmpty || (pOwner.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        // خريطة الموجودة حالياً — استبدال كامل للمجموعة (لأن التوليد من المحاور يبدأ من الصفر)
+        final existingRows = await txn.query('product_variants', where: 'productId = ?', whereArgs: [productId]);
+        final existingByKey = {for (final r in existingRows) (r['optionsJson'] ?? '') as String: r};
+        final newKeys = <String>{};
+        for (final v in variants) {
+          final key = jsonEncode(v.options);
+          newKeys.add(key);
+          // تحقق الباركود: لا يتكرر بين تشكيلات المنتج أو مع منتج آخر بنفس المتجر
+          if (v.barcode.trim().isNotEmpty) {
+            final dup = await txn.query('product_variants', where: 'storeId = ? AND barcode = ? AND productId != ?', whereArgs: [storeId, v.barcode.trim(), productId]);
+            if (dup.isNotEmpty) return OpResultX(false, 'الباركود «${v.barcode.trim()}» مستخدم لتشكيلة منتج آخر');
+          }
+          final data = {
+            'productId': productId,
+            'storeId': storeId,
+            'optionsJson': key,
+            'label': v.options.entries.where((e) => e.value.isNotEmpty).map((e) => e.value).join(' / '),
+            'price': v.price,
+            'priceDelta': v.priceDelta,
+            'stockSteps': v.stockSteps,
+            'barcode': v.barcode.trim(),
+            'image': v.image,
+            'active': 1,
+          };
+          final ex = existingByKey[key];
+          if (ex != null) {
+            await txn.update('product_variants', data, where: 'id = ?', whereArgs: [ex['id']]);
+          } else {
+            data['createdAt'] = DateTime.now().toIso8601String();
+            await txn.insert('product_variants', data);
+          }
+        }
+        // حذف التشكيلات التي لم تُعد توليدها (تغيرت المحاور)
+        for (final e in existingByKey.entries) {
+          if (!newKeys.contains(e.key)) {
+            await txn.delete('product_variants', where: 'id = ?', whereArgs: [e.value['id']]);
+          }
+        }
+        return OpResultX(true, 'حُفظت ${variants.length} تشكيلة بمخزونها وأسعارها ✅');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ التشكيلات');
+    }
+  }
+
+  Future<List<ProductVariant>> variantsOf(int productId) async {
+    final d = await db;
+    final rows = await d.query('product_variants', where: 'productId = ? AND active = 1', whereArgs: [productId], orderBy: 'id ASC');
+    return rows.map(ProductVariant.fromMap).toList();
+  }
+
+  /// البحث بباركود التشكيلة — الكاشير والزبون: يعيد المنتج + التشكيلة
+  Future<(Product?, ProductVariant?)> variantByBarcode(String barcode, {int? storeId}) async {
+    final code = barcode.trim();
+    if (code.isEmpty) return (null, null);
+    final d = await db;
+    final rows = await d.query(
+      'product_variants',
+      where: storeId != null ? 'barcode = ? AND storeId = ?' : 'barcode = ?',
+      whereArgs: storeId != null ? [code, storeId] : [code],
+      limit: 1,
+    );
+    if (rows.isEmpty) return (null, null);
+    final variant = ProductVariant.fromMap(rows.first);
+    final p = await d.query('products', where: 'id = ?', whereArgs: [variant.productId], limit: 1);
+    if (p.isEmpty) return (null, null);
+    return (Product.fromMap(p.first), variant);
+  }
+
+  // ---------- v16.14 إعدادات النظام (KV) — حدود الصور وأي إعداد مستقبلي ----------
+  Future<String> systemSetting(String key, {String fallback = ''}) async {
+    final d = await db;
+    final rows = await d.query('system_settings', where: 'key = ?', whereArgs: [key], limit: 1);
+    if (rows.isEmpty) return fallback;
+    return (rows.first['value'] ?? '') as String;
+  }
+
+  Future<Map<String, String>> systemSettingsAll() async {
+    final d = await db;
+    final rows = await d.query('system_settings');
+    return {for (final r in rows) (r['key'] as String): (r['value'] ?? '') as String};
+  }
+
+  Future<void> setSystemSetting(String key, String value) async {
+    final d = await db;
+    await d.insert('system_settings', {'key': key, 'value': value},
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   // ---------- العروض والقسائم التجارية (Part 3) ----------

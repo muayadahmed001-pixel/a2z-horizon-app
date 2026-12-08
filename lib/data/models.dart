@@ -600,6 +600,7 @@ class Product {
   final String imagesJson; // v16.11 صور المنتج الملتقطة (JSON — الأولى رئيسية)
   final String variants;
   final String variantsJson; // v16.13 صور التشكيلات والألوان الأخرى: [{"c":"أسود","i":"data:…"}]
+  final String attributesJson; // v16.14 سمات القالب: {"الماركة":"Zara","الخامة":"قطن",…}
 
   Product({
     required this.id,
@@ -638,6 +639,7 @@ class Product {
     this.imagesJson = '',
     this.variants = '',
     this.variantsJson = '',
+    this.attributesJson = '',
   });
 
   factory Product.fromMap(Map<String, Object?> m) => Product(
@@ -677,7 +679,19 @@ class Product {
         imagesJson: (m['imagesJson'] ?? '') as String,
         variants: (m['variants'] ?? '') as String,
         variantsJson: (m['variantsJson'] ?? '') as String,
+        attributesJson: (m['attributesJson'] ?? '') as String,
       );
+
+  /// v16.14 خريطة سمات المنتج من القالب (خامة، ماركة، ضمان، أبعاد…)
+  Map<String, String> get attributes {
+    if (attributesJson.trim().isEmpty) return {};
+    try {
+      final m = (dart_convert.jsonDecode(attributesJson) as Map).cast<String, Object?>();
+      return m.map((k, v) => MapEntry(k, '$v'));
+    } catch (_) {
+      return {};
+    }
+  }
 
   /// v16.13 صور التشكيلات (لون + صورة) — تُعرض كصور مصغرة في صفحة المنتج،
   /// والضغط على تشكيلة يستبدل الصورة الرئيسية المؤقتة للعرض.
@@ -864,6 +878,7 @@ class ProductCategory {
   final String emoji;
   final int sortIndex;
   final int active;
+  final int? parentCategoryId; // v16.14 الفئة الفرعية — أب الفئة (null = فئة رئيسية)
   final String createdAt;
 
   ProductCategory({
@@ -874,6 +889,7 @@ class ProductCategory {
     this.emoji = '🏷️',
     this.sortIndex = 0,
     this.active = 1,
+    this.parentCategoryId,
     required this.createdAt,
   });
 
@@ -885,10 +901,69 @@ class ProductCategory {
         emoji: (m['emoji'] ?? '🏷️') as String,
         sortIndex: (m['sortIndex'] ?? 0) as int,
         active: (m['active'] ?? 1) as int,
+        parentCategoryId: m['parentCategoryId'] as int?,
         createdAt: (m['createdAt'] ?? '') as String,
       );
 
   bool get isActive => active == 1;
+  bool get isChild => parentCategoryId != null;
+}
+
+/// v16.14 تشكيلة منتج مستقلة — نمط WooCommerce Variable Product /
+/// PrestaShop Combination: توليفة (لون × مقاس ×…) لها سعر وكمية وباركود
+/// وصورة خاصة، وتُدار مخزونياً ومبيعاتياً كوحدة مستقلة.
+class ProductVariant {
+  final int id;
+  final int productId;
+  final int storeId;
+  final Map<String, String> options; // {"اللون":"أسود","المقاس":"M"}
+  final String label; // «أسود / M»
+  final int? price; // سعر صريح للتشكيلة (null = السعر الأساسي + الفرق)
+  final int priceDelta; // فرق عن السعر الأساسي (يُضاف/يُخصم)
+  final int stockSteps; // مخزون التشكيلة بالخطوات
+  final String barcode; // باركود التشكيلة — يعمل في الكاشير والزبون
+  final String image; // صورة التشكيلة
+  final int active;
+
+  const ProductVariant({
+    required this.id,
+    required this.productId,
+    required this.storeId,
+    required this.options,
+    required this.label,
+    this.price,
+    this.priceDelta = 0,
+    required this.stockSteps,
+    this.barcode = '',
+    this.image = '',
+    this.active = 1,
+  });
+
+  factory ProductVariant.fromMap(Map<String, Object?> m) {
+    Map<String, String> opts = {};
+    try {
+      final raw = (m['optionsJson'] ?? '') as String;
+      if (raw.isNotEmpty) {
+        opts = (dart_convert.jsonDecode(raw) as Map).cast<String, Object?>().map((k, v) => MapEntry(k, '$v'));
+      }
+    } catch (_) {}
+    return ProductVariant(
+      id: m['id'] as int,
+      productId: m['productId'] as int,
+      storeId: m['storeId'] as int,
+      options: opts,
+      label: (m['label'] ?? '') as String,
+      price: m['price'] as int?,
+      priceDelta: (m['priceDelta'] ?? 0) as int,
+      stockSteps: (m['stockSteps'] ?? 0) as int,
+      barcode: (m['barcode'] ?? '') as String,
+      image: (m['image'] ?? '') as String,
+      active: (m['active'] ?? 1) as int,
+    );
+  }
+
+  bool get inStock => stockSteps > 0;
+  bool get hasBarcode => barcode.trim().isNotEmpty;
 }
 
 class CartItem {

@@ -35,37 +35,53 @@ class OrderEngine {
     return st == 'PREPARED' || st == 'STOCK';
   }
 
-  Future<int> addToCart(int userId, int productId, int qty, {String note = ''}) async {
+  Future<int> addToCart(int userId, int productId, int qty, {String note = '', int variantId = 0}) async {
     final d = await db;
     return d.transaction((txn) async {
       final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
       if (p.isEmpty) throw OpFail('المنتج غير موجود');
       final product = p.first;
-      if (_tracksStock(product) && ((product['stock'] as int?)! < 1)) throw OpFail('نفد مخزون المنتج');
       if ((product['active'] as int?) != 1) throw OpFail('المنتج غير متاح');
-      final ex = await txn.query('cart_items', where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
+      // v16.14: تشكيلة محددة — فحص مخزون التشكيلة بدل مخزون المنتج الكلي
+      Map<String, Object?>? variant;
+      if (variantId > 0) {
+        final v = await txn.query('product_variants', where: 'id = ? AND productId = ? AND active = 1', whereArgs: [variantId, productId]);
+        if (v.isEmpty) throw OpFail('التشكيلة غير متاحة');
+        variant = v.first;
+        if ((variant['stockSteps'] as int?)! < 1) throw OpFail('نفدت هذه التشكيلة (${variant['label']})');
+      } else if (_tracksStock(product) && ((product['stock'] as int?)! < 1)) {
+        throw OpFail('نفد مخزون المنتج');
+      }
+      final ex = await txn.query('cart_items', where: 'userId = ? AND productId = ? AND variantId = ?', whereArgs: [userId, productId, variantId]);
       if (ex.isNotEmpty) {
         final newQty = ((ex.first['qty'] as int?) ?? 0) + qty;
-        if (_tracksStock(product) && newQty > (product['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${product['stock']})');
+        if (variant != null && (variant['stockSteps'] as int?)! < newQty) throw OpFail('الكمية تتجاوز مخزون التشكيلة (${variant['stockSteps']})');
+        if (variant == null && _tracksStock(product) && newQty > (product['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${product['stock']})');
         // الملاحظة الجديدة تُكتب فقط إن قُدمت — وإلا تبقى الملاحظة السابقة
         await txn.update('cart_items', {'qty': newQty, if (note.isNotEmpty) 'note': note.trim()}, where: 'id = ?', whereArgs: [ex.first['id']]);
         return newQty;
       }
-      await txn.insert('cart_items', {'userId': userId, 'productId': productId, 'qty': qty, 'note': note.trim()});
+      await txn.insert('cart_items', {'userId': userId, 'productId': productId, 'qty': qty, 'note': note.trim(), 'variantId': variantId});
       return qty;
     });
   }
 
-  Future<void> setCartQty(int userId, int productId, int qty, {String? note}) async {
+  Future<void> setCartQty(int userId, int productId, int qty, {String? note, int variantId = 0}) async {
     final d = await db;
     await d.transaction((txn) async {
       if (qty <= 0) {
-        await txn.delete('cart_items', where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
+        await txn.delete('cart_items', where: 'userId = ? AND productId = ? AND variantId = ?', whereArgs: [userId, productId, variantId]);
       } else {
         final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
         if (p.isEmpty) throw OpFail('المنتج غير موجود');
-        if (_tracksStock(p.first) && qty > (p.first['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
-        await txn.update('cart_items', {'qty': qty, if (note != null) 'note': note.trim()}, where: 'userId = ? AND productId = ?', whereArgs: [userId, productId]);
+        if (variantId > 0) {
+          final v = await txn.query('product_variants', where: 'id = ? AND productId = ? AND active = 1', whereArgs: [variantId, productId]);
+          if (v.isEmpty) throw OpFail('التشكيلة غير متاحة');
+          if ((v.first['stockSteps'] as int?)! < qty) throw OpFail('الكمية تتجاوز مخزون التشكيلة (${v.first['stockSteps']})');
+        } else if (_tracksStock(p.first) && qty > (p.first['stock'] as int)) {
+          throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
+        }
+        await txn.update('cart_items', {'qty': qty, if (note != null) 'note': note.trim()}, where: 'userId = ? AND productId = ? AND variantId = ?', whereArgs: [userId, productId, variantId]);
       }
     });
   }
@@ -73,8 +89,10 @@ class OrderEngine {
   Future<List<Map<String, Object?>>> cartDetailed(int userId) async {
     final d = await db;
     return d.rawQuery('''
-      SELECT c.id AS cartId, c.qty, c.note, p.id AS productId, p.name, p.price, p.emoji, p.stock, p.unit, p.unitStep, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji
+      SELECT c.id AS cartId, c.qty, c.note, c.variantId, p.id AS productId, p.name, p.price, p.emoji, p.stock, p.unit, p.unitStep, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji,
+             pv.label AS variantLabel, pv.image AS variantImage
       FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
+      LEFT JOIN product_variants pv ON pv.id = c.variantId
       WHERE c.userId = ? ORDER BY c.id''', [userId]);
   }
 
@@ -88,25 +106,42 @@ class OrderEngine {
     final d = await db;
     return d.transaction((txn) async {
       final items = await txn.rawQuery('''
-        SELECT c.qty, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, s.id AS storeId, s.ownerId, s.name AS storeName, s.minFreeDelivery
+        SELECT c.qty, c.variantId, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, s.id AS storeId, s.ownerId, s.name AS storeName, s.minFreeDelivery
         FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
         WHERE c.userId = ?''', [userId]);
       if (items.isEmpty) return {'ok': false, 'message': 'السلة فارغة'};
+
+      // v16.14: تسعير التشكيلات في المعاينة — سعر صريح أو الأساس + الفرق
+      final variantIdsInCart = items.map((it) => (it['variantId'] as int?) ?? 0).where((v) => v > 0).toSet();
+      final variantById = <int, Map<String, Object?>>{};
+      for (final vid in variantIdsInCart) {
+        final v = await txn.query('product_variants', where: 'id = ?', whereArgs: [vid]);
+        if (v.isNotEmpty) variantById[vid] = v.first;
+      }
 
       int total = 0;
       for (final it in items) {
         final qty = (it['qty'] as int?) ?? 1;
         final retail = (it['price'] as int?) ?? 0;
-        final wholesale = (it['wholesalePrice'] as int?) ?? 0;
-        final wholesaleMin = (it['wholesaleMinQty'] as int?) ?? 0;
-        final bulk = (it['bulkPrice'] as int?) ?? 0;
-        final bulkMin = (it['bulkMinQty'] as int?) ?? 0;
+        final vid = (it['variantId'] as int?) ?? 0;
 
-        int unitPrice = retail;
-        if (bulk > 0 && bulkMin > 0 && qty >= bulkMin) {
-          unitPrice = bulk;
-        } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
-          unitPrice = wholesale;
+        int unitPrice;
+        if (vid > 0 && variantById.containsKey(vid)) {
+          final v = variantById[vid]!;
+          final explicit = v['price'] as int?;
+          final delta = (v['priceDelta'] as int?) ?? 0;
+          unitPrice = explicit ?? (retail + delta);
+        } else {
+          final wholesale = (it['wholesalePrice'] as int?) ?? 0;
+          final wholesaleMin = (it['wholesaleMinQty'] as int?) ?? 0;
+          final bulk = (it['bulkPrice'] as int?) ?? 0;
+          final bulkMin = (it['bulkMinQty'] as int?) ?? 0;
+          unitPrice = retail;
+          if (bulk > 0 && bulkMin > 0 && qty >= bulkMin) {
+            unitPrice = bulk;
+          } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
+            unitPrice = wholesale;
+          }
         }
         total += unitPrice * qty;
       }
@@ -210,7 +245,7 @@ class OrderEngine {
         if (!customer.isActive) throw OpFail('حسابك غير نشط');
 
         final items = await txn.rawQuery('''
-          SELECT c.qty, c.note, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.stockType, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery
+          SELECT c.id AS cartId, c.qty, c.note, c.variantId, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.stockType, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery
           FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
           WHERE c.userId = ?''', [userId]);
         if (items.isEmpty) throw OpFail('السلة فارغة');
@@ -221,24 +256,43 @@ class OrderEngine {
         final storeName = items.first['storeName'] as String;
         if ((items.first['isOpen'] as int? ?? 0) != 1) throw OpFail('المتجر مغلق حالياً — لا يستقبل طلبات');
 
+        // v16.14: تسميات وبيانات التشكيلات الموجودة في السلة
+        final variantIdsInCart = items.map((it) => (it['variantId'] as int?) ?? 0).where((v) => v > 0).toSet();
+        final variantById = <int, Map<String, Object?>>{};
+        for (final vid in variantIdsInCart) {
+          final v = await txn.query('product_variants', where: 'id = ?', whereArgs: [vid]);
+          if (v.isNotEmpty) variantById[vid] = v.first;
+        }
+
         int total = 0;
-        final itemPrices = <int, int>{};
+        final itemPrices = <int, int>{}; // المفتاح: cartId (الصف) وليس productId — التشكيلات تتعدد لنفس المنتج
         for (final it in items) {
+          final cartId = (it['cartId'] as int?) ?? 0;
           final pId = it['productId'] as int;
           final qty = (it['qty'] as int?) ?? 1;
           final retail = (it['price'] as int?) ?? 0;
-          final wholesale = (it['wholesalePrice'] as int?) ?? 0;
-          final wholesaleMin = (it['wholesaleMinQty'] as int?) ?? 0;
-          final bulk = (it['bulkPrice'] as int?) ?? 0;
-          final bulkMin = (it['bulkMinQty'] as int?) ?? 0;
+          final vid = (it['variantId'] as int?) ?? 0;
 
-          int unitPrice = retail;
-          if (bulk > 0 && bulkMin > 0 && qty >= bulkMin) {
-            unitPrice = bulk;
-          } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
-            unitPrice = wholesale;
+          int unitPrice;
+          if (vid > 0 && variantById.containsKey(vid)) {
+            // v16.14: التشكيلة تحدد سعرها — سعر صريح أو الأساس + الفرق (بدون تدرجات الجملة)
+            final v = variantById[vid]!;
+            final explicit = v['price'] as int?;
+            final delta = (v['priceDelta'] as int?) ?? 0;
+            unitPrice = explicit ?? (retail + delta);
+          } else {
+            final wholesale = (it['wholesalePrice'] as int?) ?? 0;
+            final wholesaleMin = (it['wholesaleMinQty'] as int?) ?? 0;
+            final bulk = (it['bulkPrice'] as int?) ?? 0;
+            final bulkMin = (it['bulkMinQty'] as int?) ?? 0;
+            unitPrice = retail;
+            if (bulk > 0 && bulkMin > 0 && qty >= bulkMin) {
+              unitPrice = bulk;
+            } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
+              unitPrice = wholesale;
+            }
           }
-          itemPrices[pId] = unitPrice;
+          itemPrices[cartId] = unitPrice;
           total += unitPrice * qty;
         }
 
@@ -270,9 +324,16 @@ class OrderEngine {
 
         // خصم مخزون شرطي ذري (مطابق لإصلاح P-09 في الويب)
         // v16.12: الخدمات (TIME) وعند الطلب (ON_DEMAND) بلا عداد — لا خصم ولا قفل
+        // v16.14: التشكيلة تخصم من مخزونها الخاص أولاً (ذرياً بشرط الكفاية)
         for (final it in items) {
           final st = (it['stockType'] ?? 'STOCK') as String;
           if (st != 'PREPARED' && st != 'STOCK') continue;
+          final vid = (it['variantId'] as int?) ?? 0;
+          if (vid > 0 && variantById.containsKey(vid)) {
+            final n = await txn.rawUpdate('UPDATE product_variants SET stockSteps = stockSteps - ? WHERE id = ? AND stockSteps >= ? AND active = 1',
+                [it['qty'], vid, it['qty']]);
+            if (n != 1) throw OpFail('نفدت التشكيلة «${variantById[vid]!['label']}» أثناء المراجعة — حدّث السلة');
+          }
           final n = await txn.rawUpdate('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ? AND active = 1',
               [it['qty'], it['productId'], it['qty']]);
           if (n != 1) throw OpFail('نفد مخزون «${it['name']}» أثناء المراجعة — حدّث السلة');
@@ -300,9 +361,14 @@ class OrderEngine {
         });
         for (final it in items) {
           final pId = it['productId'] as int;
-          final appliedPrice = itemPrices[pId] ?? (it['price'] as int? ?? 0);
+          final cartId = (it['cartId'] as int?) ?? 0;
+          final vid = (it['variantId'] as int?) ?? 0;
+          final appliedPrice = itemPrices[cartId] ?? (it['price'] as int? ?? 0);
+          // v16.14: اسم البند يتضمن التشكيلة — والتشكيلة تُحفظ في البند للمبيعات والتقارير
+          final vLabel = vid > 0 && variantById.containsKey(vid) ? (variantById[vid]!['label'] ?? '') as String : '';
+          final lineName = vLabel.isNotEmpty ? '${it['name']} (${vLabel})' : it['name'];
           // v16.12: أمر الزبون (الكتابي/الصوتي) ينتقل مع البند إلى الطلب
-          await txn.insert('order_items', {'orderId': orderId, 'productId': pId, 'name': it['name'], 'price': appliedPrice, 'qty': it['qty'], 'note': (it['note'] ?? '') as String});
+          await txn.insert('order_items', {'orderId': orderId, 'productId': pId, 'name': lineName, 'price': appliedPrice, 'qty': it['qty'], 'note': (it['note'] ?? '') as String, 'variantId': vid > 0 ? vid : null});
         }
         await txn.delete('cart_items', where: 'userId = ?', whereArgs: [userId]);
 

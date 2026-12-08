@@ -249,6 +249,64 @@ class Db {
     } catch (_) {}
     try { await db.execute('CREATE INDEX IF NOT EXISTS idx_store_reports_store ON store_reports(storeId)'); } catch (_) {}
     // ============================================================
+    // v16.14 محرك المنتجات متعدد الأنشطة — دراسة WooCommerce/Odoo/Saleor/
+    // PrestaShop/Magento: سمات القالب attributesJson + تشكيلات مستقلة
+    // product_variants (سعر/كمية/باركود/صورة لكل توليفة) + فئات فرعية
+    // + variantId في السلة والطلب (تكامل المبيعات والمخزون والباركود)
+    // + إعدادات النظام system_settings (حدود الصور قابلة للتعديل)
+    // ============================================================
+    try { await db.execute("ALTER TABLE products ADD COLUMN attributesJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try { await db.execute('ALTER TABLE product_categories ADD COLUMN parentCategoryId INTEGER'); } catch (_) {}
+    try { await db.execute("ALTER TABLE order_items ADD COLUMN variantId INTEGER"); } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS system_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL DEFAULT ''
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS product_variants (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          productId INTEGER NOT NULL,
+          storeId INTEGER NOT NULL,
+          optionsJson TEXT NOT NULL DEFAULT '',
+          label TEXT NOT NULL DEFAULT '',
+          price INTEGER,
+          priceDelta INTEGER NOT NULL DEFAULT 0,
+          stockSteps INTEGER NOT NULL DEFAULT 0,
+          barcode TEXT NOT NULL DEFAULT '',
+          image TEXT NOT NULL DEFAULT '',
+          active INTEGER NOT NULL DEFAULT 1,
+          createdAt TEXT NOT NULL,
+          UNIQUE(productId, optionsJson)
+        )''');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_product_variants_product ON product_variants(productId)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_product_variants_barcode ON product_variants(barcode)');
+    } catch (_) {}
+    // السلة: فك قيد UNIQUE(userId,productId) القديم وإعادة البناء بفهرس
+    // يشمل التشكيلة — كي يستطيع الزبون إضافة أكثر من تشكيلة لنفس المنتج
+    try {
+      final cartCols = await db.rawQuery("PRAGMA table_info(cart_items)");
+      final hasVariant = cartCols.any((c) => c['name'] == 'variantId');
+      if (!hasVariant) {
+        await db.execute('ALTER TABLE cart_items RENAME TO cart_items_old_v14');
+        await db.execute('''
+          CREATE TABLE cart_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            userId INTEGER NOT NULL,
+            productId INTEGER NOT NULL,
+            qty INTEGER NOT NULL DEFAULT 1,
+            note TEXT NOT NULL DEFAULT '',
+            variantId INTEGER NOT NULL DEFAULT 0
+          )''');
+        await db.execute('CREATE UNIQUE INDEX idx_cart_user_product_variant ON cart_items(userId, productId, variantId)');
+        await db.execute("INSERT INTO cart_items(id, userId, productId, qty, note, variantId) SELECT id, userId, productId, qty, note, 0 FROM cart_items_old_v14");
+        await db.execute('DROP TABLE cart_items_old_v14');
+      }
+    } catch (_) {}
+    // ============================================================
     // v16.12 البيع بالسعر (نمط الوقود) + أوامر المنتجات الكتابية/الصوتية
     // طلب العميل 6/12: للمنتجات بالكيلو يكتب الزبون المبلغ (بالفين سمك)
     // والنظام يحسب الكمية المساوية فوراً، والملاحظة (نص أو صوت) ترافق
@@ -829,6 +887,7 @@ class Db {
         image TEXT NOT NULL DEFAULT '',
         variants TEXT NOT NULL DEFAULT '',
         variantsJson TEXT NOT NULL DEFAULT '',
+        attributesJson TEXT NOT NULL DEFAULT '',
         unitPackQty INTEGER NOT NULL DEFAULT 1,
         barcode TEXT NOT NULL DEFAULT '',
         minStockAlert INTEGER NOT NULL DEFAULT 5,
@@ -849,6 +908,7 @@ class Db {
         emoji TEXT NOT NULL DEFAULT '🏷️',
         sortIndex INTEGER NOT NULL DEFAULT 0,
         active INTEGER NOT NULL DEFAULT 1,
+        parentCategoryId INTEGER,
         createdAt TEXT NOT NULL
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_product_categories_store ON product_categories(storeId)');
@@ -859,8 +919,9 @@ class Db {
         productId INTEGER NOT NULL,
         qty INTEGER NOT NULL DEFAULT 1,
         note TEXT NOT NULL DEFAULT '',
-        UNIQUE(userId, productId)
+        variantId INTEGER NOT NULL DEFAULT 0
       )''');
+    await db.execute('CREATE UNIQUE INDEX idx_cart_user_product_variant ON cart_items(userId, productId, variantId)');
     await db.execute('''
       CREATE TABLE orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -897,7 +958,8 @@ class Db {
         name TEXT NOT NULL,
         price INTEGER NOT NULL,
         qty INTEGER NOT NULL,
-        note TEXT NOT NULL DEFAULT ''
+        note TEXT NOT NULL DEFAULT '',
+        variantId INTEGER
       )''');
     await db.execute('''
       CREATE TABLE bill_providers (
