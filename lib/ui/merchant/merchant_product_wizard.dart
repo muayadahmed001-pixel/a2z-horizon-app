@@ -161,6 +161,17 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
   int? _categoryId;
   String _productType = 'READY';
   bool _imgBusy = false;
+  // v16.13 طلب العميل 8/12 — سمات النشاط + صور التشكيلات:
+  // الأثاث: الطول/العرض/الارتفاع، الأجهزة: القدرة/قوة السحب — تُحفظ مع
+  // المقاسات والألوان في نص السمات، وصور التشكيلات (لون + صورة) في variantsJson
+  final Map<String, TextEditingController> _attrCtrl = {};
+  final List<String> _variantImages = []; // صور التشكيلات — اللون في _variantColorCtrls
+  final List<TextEditingController> _variantColorCtrls = [];
+  bool _variantBusy = false;
+
+  /// نوع نشاط القسم المحدد — يحدد السمات وحدود الصور تلقائياً
+  String get _sectionKind => _sections.where((s) => s.id == _sectionId).firstOrNull?.kind ?? 'GENERIC';
+  int get _maxPhotos => sectionPhotoLimit(_sectionKind);
 
   // ---------- الخطوة 2: تسعير ----------
   String _pricingType = 'FIXED';
@@ -206,6 +217,14 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
         if (seg.startsWith('المقاسات:')) _sizes.addAll(seg.substring('المقاسات:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
         if (seg.startsWith('الألوان:')) _colors.addAll(seg.substring('الألوان:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
       }
+      // v16.13: صور التشكيلات + سمات النشاط المحفوظة (الأبعاد/القدرة…)
+      for (final e in p.variantPhotos) {
+        _variantImages.add(e.image);
+        _variantColorCtrls.add(TextEditingController(text: e.color));
+      }
+      p.attributeSegments.forEach((k, v) {
+        if (k != 'المقاسات' && k != 'الألوان') _attrCtrl[k] = TextEditingController(text: v);
+      });
       _sectionId = p.sectionId ?? widget.presetSectionId;
       _categoryId = p.categoryId;
       _productType = p.productType;
@@ -254,13 +273,20 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     for (final c in [_nameCtrl, _sizeCtrl, _descCtrl, _serialCtrl, _unitCtrl, _unitStepCtrl, _costCtrl, _basePriceCtrl, _unitPriceCtrl, _wholesalePriceCtrl, _wholesaleMinCtrl, _bulkPriceCtrl, _bulkMinCtrl, _qtyCtrl]) {
       c.dispose();
     }
+    // v16.13: متحكمات سمات النشاط وأسماء التشكيلات
+    for (final c in _attrCtrl.values) {
+      c.dispose();
+    }
+    for (final c in _variantColorCtrls) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  // ---------- التقاط صور المنتج: كاميرا على الجوال، معرض على الويب — ≤ 3 صور ----------
+  // ---------- التقاط صور المنتج: كاميرا على الجوال، معرض على الويب — الحد حسب نشاط القسم ----------
   Future<void> _pickImage() async {
-    if (_imgBusy || _images.length >= 3) {
-      if (_images.length >= 3) toast(context, 'الحد الأقصى 3 صور للمنتج', warning: true);
+    if (_imgBusy || _images.length >= _maxPhotos) {
+      if (_images.length >= _maxPhotos) toast(context, 'الحد الأقصى $_maxPhotos صور لهذا النشاط', warning: true);
       return;
     }
     setState(() => _imgBusy = true);
@@ -292,6 +318,103 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     } catch (_) {
       if (mounted) setState(() => _imgBusy = false);
     }
+  }
+
+  // ---------- v16.13 التقاط صورة تشكيلة (لون + صورة) ----------
+  Future<void> _pickVariantImage(int index) async {
+    if (_variantBusy) return;
+    setState(() => _variantBusy = true);
+    try {
+      final picker = ImagePicker();
+      final f = kIsWeb
+          ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65)
+          : await picker
+              .pickImage(source: ImageSource.camera, maxWidth: 800, imageQuality: 65)
+              .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65));
+      if (f == null) {
+        if (mounted) setState(() => _variantBusy = false);
+        return;
+      }
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 220 * 1024) {
+        if (mounted) {
+          setState(() => _variantBusy = false);
+          toast(context, 'حجم الصورة كبير — اختر صورة أصغر أو صوّر بإضاءة أفضل', error: true);
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _variantImages[index] = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+          _variantBusy = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _variantBusy = false);
+    }
+  }
+
+  // ---------- v16.13 إضافة فئة جديدة من داخل المعالج مباشرة ----------
+  Future<void> _quickAddCategory() async {
+    final app = context.read<AppState>();
+    final nameCtrl = TextEditingController();
+    String emoji = '🏷️';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('فئة جديدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'اسم الفئة — مثل: عروض اليوم، فنايل، قمصان', border: OutlineInputBorder(), isDense: true),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                children: ['🏷️', '⚡', '🔥', '👗', '👟', '🛋️', '📱', '🍞', '⛽'].map((e) {
+                  return InkWell(
+                    onTap: () => setD(() => emoji = e),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: emoji == e ? A2Z.primaryOf(ctx).withValues(alpha: 0.12) : Colors.transparent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: emoji == e ? A2Z.primaryOf(ctx) : A2Z.lineOf(ctx)),
+                      ),
+                      child: Text(e, style: const TextStyle(fontSize: 16)),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة الفئة')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final name = nameCtrl.text.trim();
+    if (name.length < 2) {
+      toast(context, 'اسم الفئة قصير جداً', error: true);
+      return;
+    }
+    final r = await app.repo.upsertCategory(ownerId: app.me!.id, storeId: widget.storeId, sectionId: _sectionId, name: name, emoji: emoji);
+    if (!mounted) return;
+    toast(context, r.message, error: !r.ok);
+    if (!r.ok) return;
+    await _loadMeta();
+    if (!mounted) return;
+    // تحديد الفئة الجديدة تلقائياً (نبحث بها بالاسم داخل القسم)
+    setState(() {
+      _categoryId = _categories.where((c) => c.name == name && (c.sectionId == _sectionId || c.sectionId == null)).firstOrNull?.id;
+    });
   }
 
   // ---------- التحقق لكل خطوة ----------
@@ -391,9 +514,15 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     final unitPriceMinor = _pricingType == 'WEIGHT' ? Money.parse(_unitPriceCtrl.text) : 0;
     // stock بالخطوات: خطوات = الكمية ÷ خطوة الزيادة
     final stockSteps = tracksQty ? (unitStep0 <= 0 ? units.round().clamp(1, 1 << 30) : (units / step).round().clamp(1, 1 << 30)) : 0;
-    final variantsText = _sizes.isNotEmpty || _colors.isNotEmpty
+    final baseVariants = _sizes.isNotEmpty || _colors.isNotEmpty
         ? '${_sizes.isNotEmpty ? 'المقاسات: ${_sizes.join(", ")}' : ''}${_sizes.isNotEmpty && _colors.isNotEmpty ? ' | ' : ''}${_colors.isNotEmpty ? 'الألوان: ${_colors.join(", ")}' : ''}'
         : '';
+    // سمات النشاط (الأبعاد للأثاث، القدرة/قوة السحب للأجهزة) — سطر لكل سمة
+    final attrSegs = _attrCtrl.entries.where((e) => e.value.text.trim().isNotEmpty).map((e) => '${e.key}: ${e.value.text.trim()}').join(' | ');
+    final variantsText = baseVariants.isEmpty ? attrSegs : (attrSegs.isEmpty ? baseVariants : '$baseVariants | $attrSegs');
+    final variantsJsonText = _variantImages.isEmpty
+        ? ''
+        : jsonEncode([for (int i = 0; i < _variantImages.length; i++) {'c': _variantColorCtrls[i].text.trim(), 'i': _variantImages[i]}]);
     // اسم الفئة النصي للتوافق مع الفلاتر القديمة
     final catName = _categoryId != null ? _categories.where((c) => c.id == _categoryId).firstOrNull?.name ?? '' : '';
     final r = await app.repo.upsertProduct(
@@ -428,6 +557,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       isSpecialPrice: _specialOn ? 1 : 0,
       imagesJson: _images.isNotEmpty ? jsonEncode(_images) : '',
       variants: variantsText,
+      variantsJson: variantsJsonText,
     );
     setState(() => _saving = false);
     if (!mounted) return;
@@ -528,7 +658,101 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _infoCard(context, 'الخطوة الأولى: بيانات فقط — السعر والكمية في الخطوات التالية', 'اسم المنتج مع الحجم حتى يعرف الزبون ماذا سيشتري بالضبط: «رز بشاور - نص نفر»'),
+        _infoCard(context, 'ابدأ بالقسم ثم الفئة ثم نوع المنتج — القسم يحدد السمات وحدود الصور تلقائياً', 'القسم = طريقة الإدخال المناسبة لنشاطك، والفئة = تقسيم دقيق لمنتجات القسم (فنايل، قمصان، عروض اليوم…)'),
+        const SizedBox(height: 12),
+
+        // ---------- القسم والفئة — في المقدمة (طلب العميل: القسم أول حاجة وبعدين الفئة) ----------
+        Builder(builder: (ctx) {
+          final kind = _sectionKind;
+          return _sectionCard(
+            ctx,
+            title: 'القسم (طريقة الإدخال) والفئة (تقسيم المنتجات)',
+            icon: Icons.category_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<int>(
+                  initialValue: _sectionId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'القسم — أقسام إدخال المنتجات', border: OutlineInputBorder(), isDense: true),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('بلا قسم (يظهر في عام)', style: TextStyle(fontSize: 13))),
+                    for (final s in _sections) DropdownMenuItem(value: s.id, child: Text('${s.emoji} ${s.name} — ${sectionKindLabel(s.kind)}', style: const TextStyle(fontSize: 13))),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _sectionId = v;
+                    // الفئة مرتبطة بالقسم — تُصفَّر عند تغييره
+                    if (_categoryId != null && !_categories.any((c) => c.id == _categoryId && c.sectionId == v)) _categoryId = null;
+                    // الوقود: وحدة البيع لتر تلقائياً للمنتج الجديد
+                    final newKind = _sections.where((s) => s.id == v).firstOrNull?.kind ?? 'GENERIC';
+                    if (newKind == kSectionFuel && widget.product == null && _unitCtrl.text == 'قطعة') _unitCtrl.text = 'لتر';
+                  }),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<int>(
+                  initialValue: _categoryId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'فئة المنتج — مثل: فنايل، قمصان، عروض اليوم', border: OutlineInputBorder(), isDense: true),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('بلا فئة', style: TextStyle(fontSize: 13))),
+                    for (final c in catsForSection.where((c) => c.isActive)) DropdownMenuItem(value: c.id, child: Text('${c.emoji} ${c.name}', style: const TextStyle(fontSize: 13))),
+                  ],
+                  onChanged: (v) => setState(() => _categoryId = v),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        catsForSection.isEmpty
+                            ? 'لا توجد فئات لهذا القسم بعد — أضف فئة الآن أو اتركه بلا فئة'
+                            : 'القسم الحالي: ${sectionKindLabel(kind)} — الصور حتى $_maxPhotos والسمات تظهر تلقائياً',
+                        style: TextStyle(fontSize: 10.5, color: catsForSection.isEmpty ? A2Z.warnOf(ctx) : A2Z.ink3Of(ctx)),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton.icon(
+                      onPressed: _quickAddCategory,
+                      icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+                      label: const Text('فئة جديدة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 12),
+
+        // ---------- نوع المنتج — يحدد طريقة الإدخال والتوفر ----------
+        _sectionCard(
+          context,
+          title: 'نوع المنتج — يحدد طريقة الإدخال والتوفر',
+          icon: Icons.widgets_outlined,
+          child: Column(
+            children: [
+              for (final t in kProductTypeKeys)
+                ListTile(
+                  onTap: () => setState(() {
+                    _productType = t;
+                    if (t == 'SERVICE') {
+                      _stockType = 'TIME';
+                    } else if (_stockType == 'TIME') {
+                      _stockType = 'STOCK';
+                    }
+                  }),
+                  leading: Icon(
+                    _productType == t ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                    color: _productType == t ? A2Z.primaryOf(context) : A2Z.ink3Of(context),
+                    size: 20,
+                  ),
+                  title: Text(productTypeLabel(t), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  subtitle: Text(productTypeHint(t), style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         _labeledField('اسم المنتج *', _nameCtrl, hint: 'مثال: رز بشاور', icon: Icons.shopping_bag_outlined),
         const SizedBox(height: 10),
@@ -540,7 +764,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
         // ---------- صور المنتج (بدل رمز المنتج — طلب العميل) ----------
         _sectionCard(
           context,
-          title: 'صور المنتج (حتى 3 صور — الأولى رئيسية)',
+          title: sectionPhotosTitle(_sectionKind),
           icon: Icons.add_a_photo_outlined,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -580,7 +804,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                         ),
                       ],
                     ),
-                  if (_images.length < 3)
+                  if (_images.length < _maxPhotos)
                     InkWell(
                       onTap: _imgBusy ? null : _pickImage,
                       child: Container(
@@ -611,6 +835,76 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           ),
         ),
         const SizedBox(height: 12),
+
+        // ---------- صور التشكيلات والألوان الأخرى (v16.13 — طلب العميل) ----------
+        _sectionCard(
+          context,
+          title: 'صور التشكيلات والألوان الأخرى (اختياري)',
+          icon: Icons.palette_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_variantImages.isEmpty)
+                Text('أضف صورة لكل لون أو تشكيلة (أسود، أحمر…) — يختارها الزبون في صفحة المنتج', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+              for (int i = 0; i < _variantImages.length; i++)
+                Row(
+                  children: [
+                    Stack(
+                      children: [
+                        Container(
+                          width: 54,
+                          height: 54,
+                          margin: const EdgeInsets.only(bottom: 6),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.lineOf(context))),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(9),
+                            child: ProductImage.memory(_variantImages[i], fit: BoxFit.cover),
+                          ),
+                        ),
+                        Positioned(
+                          top: -6,
+                          left: -6,
+                          child: InkWell(
+                            onTap: () => setState(() {
+                              _variantImages.removeAt(i);
+                              _variantColorCtrls[i].dispose();
+                              _variantColorCtrls.removeAt(i);
+                            }),
+                            child: const CircleAvatar(radius: 10, backgroundColor: Colors.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _variantColorCtrls[i],
+                        decoration: const InputDecoration(labelText: 'اسم اللون/التشكيلة — مثال: أسود', border: OutlineInputBorder(), isDense: true),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      onPressed: _variantBusy ? null : () => _pickVariantImage(i),
+                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                      label: const Text('صورة', style: TextStyle(fontSize: 11)),
+                    ),
+                  ],
+                ),
+              TextButton.icon(
+                onPressed: _variantBusy
+                    ? null
+                    : () => setState(() {
+                          _variantImages.add('');
+                          _variantColorCtrls.add(TextEditingController());
+                        }),
+                icon: const Icon(Icons.add_photo_alternate_outlined, size: 16),
+                label: const Text('إضافة تشكيلة (لون + صورة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         _sectionCard(
           context,
           title: 'رمز احتياطي للمنتج',
@@ -631,81 +925,6 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                     ),
                     child: Text(e, style: const TextStyle(fontSize: 17)),
                   ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // ---------- القسم والفئة ----------
-        _sectionCard(
-          context,
-          title: 'القسم (طريقة الإدخال) والفئة (تقسيم المنتجات)',
-          icon: Icons.category_outlined,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              DropdownButtonFormField<int>(
-                initialValue: _sectionId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'القسم — أقسام إدخال المنتجات', border: OutlineInputBorder(), isDense: true),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('بلا قسم (يظهر في عام)', style: TextStyle(fontSize: 13))),
-                  for (final s in _sections) DropdownMenuItem(value: s.id, child: Text('${s.emoji} ${s.name}', style: const TextStyle(fontSize: 13))),
-                ],
-                onChanged: (v) => setState(() {
-                  _sectionId = v;
-                  // الفئة مرتبطة بالقسم — تُصفَّر عند تغييره
-                  if (_categoryId != null && !_categories.any((c) => c.id == _categoryId && c.sectionId == v)) _categoryId = null;
-                }),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<int>(
-                initialValue: _categoryId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'فئة المنتج — مثل: فنايل، قمصان، أكوات', border: OutlineInputBorder(), isDense: true),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('بلا فئة', style: TextStyle(fontSize: 13))),
-                  for (final c in catsForSection.where((c) => c.isActive)) DropdownMenuItem(value: c.id, child: Text('${c.emoji} ${c.name}', style: const TextStyle(fontSize: 13))),
-                ],
-                onChanged: (v) => setState(() => _categoryId = v),
-              ),
-              if (catsForSection.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text('لا توجد فئات لهذا القسم بعد — أضفها من شاشة «فئات المنتجات» أو اتركه بلا فئة', style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context))),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // ---------- نوع المنتج ----------
-        _sectionCard(
-          context,
-          title: 'نوع المنتج — يحدد طريقة الإدخال والتوفر',
-          icon: Icons.widgets_outlined,
-          child: Column(
-            children: [
-              for (final t in kProductTypeKeys)
-                ListTile(
-                  onTap: () => setState(() {
-                    _productType = t;
-                    if (t == 'SERVICE') {
-                      _stockType = 'TIME';
-                    } else if (_stockType == 'TIME') {
-                      _stockType = 'STOCK';
-                    }
-                  }),
-                  leading: Icon(
-                    _productType == t ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                    color: _productType == t ? A2Z.primaryOf(context) : A2Z.ink3Of(context),
-                    size: 20,
-                  ),
-                  title: Text(productTypeLabel(t), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                  subtitle: Text(productTypeHint(t), style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
                 ),
             ],
           ),
@@ -741,10 +960,12 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: ['S', 'M', 'L', 'XL', 'XXL', '38', '39', '40', '41', '42', '43', '44', 'وسط', 'كبير'].map((sz) {
+              // المقاسات تظهر لأنشاط الملابس والأحذية والعام — الأثاث والأجهزة لها سماتها أدناه
+              if (sectionShowsSizes(_sectionKind) || _sectionKind == kSectionGeneric)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: ['S', 'M', 'L', 'XL', 'XXL', '38', '39', '40', '41', '42', '43', '44', 'وسط', 'كبير'].map((sz) {
                   final sel = _sizes.contains(sz);
                   return FilterChip(
                     label: Text(sz, style: TextStyle(fontSize: 11, color: sel ? Colors.white : null, fontWeight: sel ? FontWeight.bold : FontWeight.normal)),
@@ -769,6 +990,43 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             ],
           ),
         ),
+
+        // ---------- سمات النشاط: أبعاد الأثاث، قدرة/قوة سحب الأجهزة (v16.13) ----------
+        if (sectionExtraAttributeKeys(_sectionKind).isNotEmpty)
+          _sectionCard(
+            context,
+            title: 'سمات ${sectionKindLabel(_sectionKind)} (اختياري)',
+            icon: Icons.architecture_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _sectionKind == kSectionFurniture
+                      ? 'أدخل أبعاد المنتج — الطول × العرض × الارتفاع (سم) — يراها الزبون قبل الشراء'
+                      : 'أدخل القدرة/قوة السحب — مثال: 2000 وات أو 250 بار — يراها الزبون قبل الشراء',
+                  style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                ),
+                const SizedBox(height: 8),
+                for (final key in sectionExtraAttributeKeys(_sectionKind)) ...[
+                  TextField(
+                    controller: _attrCtrl.putIfAbsent(key, () => TextEditingController()),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: key, border: const OutlineInputBorder(), isDense: true),
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: 12),
+        // وقود: تذكير التسعير بالوحدة (لتر) — الزبون يكتب المبلغ ويُحسب اللتر
+        if (_sectionKind == kSectionFuel)
+          _infoCard(
+            context,
+            'قسم وقود — سعّر المنتج بالوحدة (لتر) في خطوة التسعير',
+            'مثال: بنزين 95 — سعر اللتر 1150، والزبون يكتب المبلغ (5000) فيُحسب اللتر تلقائياً في السلة',
+          ),
       ],
     );
   }
