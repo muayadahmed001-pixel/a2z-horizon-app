@@ -4,6 +4,7 @@
 // صور منتقاة عالية الدقة بدلاً من الإيموجي وأيقونات فلاتر أصلية راقية
 // ============================================================
 
+import 'dart:async';
 import 'dart:convert' show base64Decode;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -44,6 +45,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
   List<StoreSection> _sections = []; // خدمة الأقسام: أقسام التاجر الظاهرة بترتيبه المحفوظ
   bool _loading = true;
   List<Map<String, Object?>> _cartItems = [];
+  Map<int, MerchantOffer> _offersByProduct = {}; // v16.15 العروض النشطة: productId → العرض
 
   @override
   void initState() {
@@ -63,6 +65,8 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     final prods = await app.repo.products(widget.store.id);
     // الأقسام الظاهرة فقط — الترتيب كما رتّبه التاجر في خدمة «الأقسام»
     final sections = await app.repo.visibleSectionsOfStore(widget.store.id);
+    // v16.15: العروض النشطة الآن — السعر قبل/بعد الخصم في البطاقات
+    final offers = await app.repo.activeOffersByProduct(widget.store.id);
     List<Map<String, Object?>> cart = [];
     if (app.me != null) {
       cart = await app.orders.cartDetailed(app.me!.id);
@@ -72,6 +76,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
       _products = prods;
       _sections = sections;
       _cartItems = cart;
+      _offersByProduct = offers;
       _loading = false;
     });
   }
@@ -1032,14 +1037,37 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                         Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text(
-                                              '${Money.fmt(p.advertisedUnitPrice)} ر.ي${p.stepUnits != 1 ? ' / ${p.stepUnits == p.stepUnits.roundToDouble() ? p.stepUnits.round() : p.stepUnits} ${p.unit}' : ''}',
-                                              style: const TextStyle(
-                                                color: A2Z.royalBlue,
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 14,
-                                              ),
-                                            ),
+                                            // v16.15: السعر بعد الخصم (عرض نشط) — والسعر قبل الخصم مشطوباً
+                                            Builder(builder: (context) {
+                                              final off = _offersByProduct[p.id];
+                                              final offerPrice = off?.offerPrice;
+                                              final hasOffer = off != null && offerPrice != null && offerPrice > 0 && offerPrice < p.advertisedUnitPrice;
+                                              return Row(
+                                                children: [
+                                                  Text(
+                                                    '${Money.fmt(hasOffer ? offerPrice : p.advertisedUnitPrice)} ر.ي${p.stepUnits != 1 ? ' / ${p.stepUnits == p.stepUnits.roundToDouble() ? p.stepUnits.round() : p.stepUnits} ${p.unit}' : ''}',
+                                                    style: TextStyle(
+                                                      color: hasOffer ? Colors.deepOrange : A2Z.royalBlue,
+                                                      fontWeight: FontWeight.w900,
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
+                                                  if (hasOffer) ...[
+                                                    const SizedBox(width: 6),
+                                                    Text(
+                                                      '${Money.fmt(p.advertisedUnitPrice)} ر.ي',
+                                                      style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), decoration: TextDecoration.lineThrough, fontWeight: FontWeight.w700),
+                                                    ),
+                                                    const SizedBox(width: 5),
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                      decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFFDBA74))),
+                                                      child: Text(off.badgeText, style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFF9A3412))),
+                                                    ),
+                                                  ],
+                                                ],
+                                              );
+                                            }),
                                             if (p.hasWholesale || p.hasBulk) ...[
                                               const SizedBox(height: 3),
                                               Wrap(
@@ -1545,6 +1573,21 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   String? _pickedVariantImage;
   // v16.14 التشكيلات المستقلة (سعر/كمية/باركود لكل توليفة) — من product_variants
   List<ProductVariant> _variants = [];
+  MerchantOffer? _offer; // v16.15 العرض النشط على هذا المنتج (قبل/بعد الخصم)
+  // v16.15 عارض 360 درجة — دوران تلقائي على صور المنتج المتعددة بسحب وسكرول
+  int _spinFrame = 0;
+  bool _spinPlaying = true;
+  Timer? _spinTimer;
+  bool get _spinReady => widget.product.spin360 == 1 && widget.product.images.length >= 3;
+
+  void _startSpin() {
+    if (!_spinReady) return;
+    _spinTimer?.cancel();
+    _spinTimer = Timer.periodic(const Duration(milliseconds: 700), (_) {
+      if (!mounted || !_spinPlaying) return;
+      setState(() => _spinFrame = (_spinFrame + 1) % widget.product.images.length);
+    });
+  }
   final Map<String, String> _selected = {}; // محور → قيمة مختارة
   bool _variantsLoaded = false;
 
@@ -1569,12 +1612,17 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   void initState() {
     super.initState();
     _qty = widget.initialQty > 0 ? widget.initialQty : 1;
+    if (_spinReady) _startSpin(); // v16.15 دوران تلقائي للأثاث والأرائك
     // v16.14: تحميل تشكيلات المنتج واختيار أول قيمة لكل محور تلقائياً
     Future.microtask(() async {
       final app = context.read<AppState>();
+      // v16.15: العرض النشط على المنتج
+      final offers = await app.repo.activeOffersByProduct(widget.store.id);
+      final offer = offers[widget.product.id];
       final rows = await app.repo.variantsOf(widget.product.id);
       if (!mounted) return;
       setState(() {
+        _offer = offer;
         _variants = rows;
         _variantsLoaded = true;
         for (final v in rows) {
@@ -1605,6 +1653,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
 
   @override
   void dispose() {
+    _spinTimer?.cancel(); // v16.15
     _amountCtrl.dispose();
     _noteCtrl.dispose();
     try {
@@ -1997,6 +2046,69 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               ),
             if (p.variantPhotos.isNotEmpty || _variants.any((v) => v.image.isNotEmpty)) const SizedBox(height: 12),
 
+            // ---------- v16.15 عارض 360 درجة — صور حول المنتج بدوران تلقائي ----------
+            if (_spinReady)
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: A2Z.lineOf(context)), color: A2Z.softBgOf(context)),
+                child: Column(
+                  children: [
+                    GestureDetector(
+                      onTap: () => setState(() => _spinPlaying = !_spinPlaying),
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                        child: SizedBox(
+                          height: 230,
+                          width: double.infinity,
+                          child: ProductMediaImage(
+                            category: p.category,
+                            name: p.name,
+                            size: 230,
+                            borderRadius: 0,
+                            dataImage: p.images[_spinFrame.clamp(0, p.images.length - 1)],
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _spinPlaying ? Icons.pause_circle_outline_rounded : Icons.play_circle_outline_rounded,
+                            size: 22,
+                            color: A2Z.primaryOf(context),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8)),
+                              child: Slider(
+                                value: _spinFrame.toDouble(),
+                                min: 0,
+                                max: (p.images.length - 1).toDouble(),
+                                divisions: p.images.length - 1,
+                                activeColor: A2Z.primaryOf(context),
+                                onChanged: (v) => setState(() {
+                                  _spinFrame = v.round();
+                                  _spinPlaying = false;
+                                }),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '360° — ${_spinFrame + 1}/${p.images.length}',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -2006,12 +2118,27 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
                   ),
                 ),
+                // v16.15: السعر قبل/بعد الخصم — التشكيلة المختارة تفوز على العرض
+                if (_offer != null && _offer!.offerPrice != null && (_selectedVariant == null))
+                  Text(
+                    '${Money.fmt(p.advertisedUnitPrice)} ر.ي',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context), decoration: TextDecoration.lineThrough),
+                  ),
                 Text(
-                  '${Money.fmt(_variantUnitMinor ?? p.advertisedUnitPrice)} ر.ي',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.royalBlue),
+                  '${Money.fmt(_selectedVariant == null && _offer?.offerPrice != null && _offer!.offerPrice! < p.advertisedUnitPrice ? _offer!.offerPrice! : (_variantUnitMinor ?? p.advertisedUnitPrice))} ر.ي',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _selectedVariant == null && _offer?.offerPrice != null && _offer!.offerPrice! < p.advertisedUnitPrice ? Colors.deepOrange : A2Z.royalBlue),
                 ),
               ],
             ),
+            // v16.15: تواريخ العرض تحت السعر
+            if (_selectedVariant == null && _offer != null && (_offer!.expiresAt).isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  'العرض ساري حتى ${_offer!.expiresAt.substring(0, 10)}${_offer!.badgeText.isNotEmpty ? ' • ${_offer!.badgeText}' : ''}',
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.deepOrange.shade700),
+                ),
+              ),
 
             // v16.14: محددات التشكيلة — لون/مقاس/حجم… حسب محاور القالب
             if (_variantsLoaded && _hasVariants) ...[
