@@ -522,6 +522,9 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           return null;
         }
         if (_stockType == 'ON_DEMAND') return null;
+        // v16.14: مع مصفوفة تشكيلات فيها كميات، مخزون المنتج = مجموع التشكيلات
+        final hasComboQty = _combos.any((c) => (double.tryParse(c.qtyCtrl.text.trim()) ?? 0) > 0);
+        if (hasComboQty) return null;
         final units = double.tryParse(_qtyCtrl.text.trim());
         if (units == null || units <= 0) {
           return _stockType == 'PREPARED' ? 'الكمية المحضّرة إجبارية — مثال: كبسة لحم حضّرت 20 صحن' : 'الكمية إجبارية — مثال: علبة حليب = 50 علبة';
