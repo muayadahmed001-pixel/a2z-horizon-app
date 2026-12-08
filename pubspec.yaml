@@ -44,6 +44,9 @@ dependencies:
   speech_to_text: ^7.2.0
   # طلب صلاحية المايك أثناء التشغيل — شريط speech_to_text على أندرويد
   permission_handler: ^12.0.0+1
+  # v16.13: مسح باركود المنتجات بكاميرا الجوال (طلب العميل 8/12 — الكاميرا
+  # كانت مجرد إدخال يدوي) + قارئ بلوتوث للكاشير (HID) في نقطة البيع
+  mobile_scanner: ^7.5.0
 
 dev_dependencies:
   flutter_test:

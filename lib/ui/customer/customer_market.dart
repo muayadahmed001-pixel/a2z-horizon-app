@@ -240,6 +240,11 @@ class _MarketScreenState extends State<MarketScreen> {
 
         // تصفية المتاجر حسب فلاتر Part 5 (Rules 2, 4, 5)
         var filteredStores = stores.where((s) {
+          // v16.13 (طلب العميل 8/12): المتاجر المغلقة لا تظهر للزبائن أبداً —
+          // مغلقة مؤقتاً أو خارج أوقات الدوام = مخفية من السوق والبحث
+          if (!s.active || !s.openByHours) {
+            return false;
+          }
           if (_storeCat != 'الكل' && s.category != _storeCat && !s.category.contains(_storeCat)) {
             return false;
           }

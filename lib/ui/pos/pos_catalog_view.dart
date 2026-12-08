@@ -3,8 +3,9 @@
 // مطابقة تامة 100% مع Next.js: pos-catalog.tsx & pos-portal.tsx
 // ============================================================
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -685,6 +686,12 @@ class PosBarcodeScannerDialog extends StatefulWidget {
 class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with SingleTickerProviderStateMixin {
   late AnimationController _laserAnim;
   final TextEditingController _manualBarcodeCtrl = TextEditingController();
+  // v16.13 (طلب العميل 8/12): كاميرا حقيقية في نقطة البيع — والقارئ البلوتوث
+  // (HID) يعمل كما كان: يكتب في الحقل ويرسل Enter فتُضاف السلعة فوراً —
+  // الكاشير لا يحتاج رفع الجهاز على كل منتج
+  bool _cameraOn = false;
+  MobileScannerController? _camCtrl;
+  DateTime _lastScanAt = DateTime(2000);
 
   @override
   void initState() {
@@ -696,7 +703,37 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
   void dispose() {
     _laserAnim.dispose();
     _manualBarcodeCtrl.dispose();
+    _camCtrl?.dispose();
     super.dispose();
+  }
+
+  void _toggleCamera() {
+    if (_cameraOn) {
+      _camCtrl?.dispose();
+      _camCtrl = null;
+    } else {
+      _camCtrl = MobileScannerController(facing: CameraFacing.back);
+    }
+    setState(() => _cameraOn = !_cameraOn);
+  }
+
+  Future<void> _onBarcodeDetected(BarcodeCapture capture) async {
+    final now = DateTime.now();
+    if (now.difference(_lastScanAt).inMilliseconds < 1500) return;
+    final codes = capture.barcodes.map((b) => b.rawValue ?? '').where((c) => c.trim().isNotEmpty).toList();
+    if (codes.isEmpty) return;
+    _lastScanAt = now;
+    final code = codes.first.trim();
+    final match = widget.availableProducts.where((p) => p.barcode == code).firstOrNull;
+    if (!mounted) return;
+    if (match != null) {
+      _camCtrl?.dispose();
+      _camCtrl = null;
+      setState(() => _cameraOn = false);
+      _triggerScan(match);
+    } else {
+      toast(context, 'الصنف غير موجود في أصناف هذا المتجر ($code)', error: true);
+    }
   }
 
   void _triggerScan(Product p) {
@@ -761,7 +798,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                         style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w900, fontSize: 15),
                       ),
                       Text(
-                        'مسدّس الباركود يكتب في الحقل أدناه — أو أدخل الرمز يدوياً (الكاميرا غير مفعّلة بعد)',
+                        'مسدّس الباركود بلوتوث يكتب في الحقل ويرسل تلقائياً — أو امسح بكاميرا الجهاز',
                         style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11),
                       ),
                     ],
@@ -774,7 +811,38 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+
+            // v16.13: زر تفعيل الكاميرا الحقيقية (الجوال/الآيباد) — بديل القارئ البلوتوث
+            if (!kIsWeb)
+              OutlinedButton.icon(
+                onPressed: _toggleCamera,
+                icon: Icon(_cameraOn ? Icons.camera_alt_outlined : Icons.photo_camera_rounded, size: 17),
+                label: Text(_cameraOn ? 'إيقاف الكاميرا' : 'تفعيل كاميرا المسح', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+              ),
+            if (!kIsWeb && _cameraOn) ...[
+              const SizedBox(height: 10),
+              Container(
+                height: 200,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: A2Z.primaryOf(context), width: 1.2)),
+                child: Stack(
+                  children: [
+                    MobileScanner(controller: _camCtrl, onDetect: _onBarcodeDetected),
+                    IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          width: 200,
+                          height: 110,
+                          decoration: BoxDecoration(border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 2), borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
 
             // إطار المسح الضوئي مع الليزر
             Container(

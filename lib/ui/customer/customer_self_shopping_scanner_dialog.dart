@@ -7,8 +7,10 @@
 // والإرسال عند Enter الذي يرسله القارئ بعد كل مسح
 // ============================================================
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -38,12 +40,60 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
   final FocusNode _barcodeFocus = FocusNode();
   Product? _lastScannedProduct;
   bool _isAdding = false;
+  // v16.13 (طلب العميل 8/12): الكاميرا الحقيقية — كانت النافذة إدخالاً يدوياً
+  // فقط بلا كاميرا فاعتبرها العميل «الكاميرا موقفة». الآن: مسح فعلي للباركود
+  // (EAN/QR) بكاميرا الجوال عبر mobile_scanner + القارئ البلوتوث كما كان
+  bool _cameraOn = false;
+  MobileScannerController? _camCtrl;
+  DateTime _lastScanAt = DateTime(2000);
 
   @override
   void dispose() {
     _manualBarcodeCtrl.dispose();
     _barcodeFocus.dispose();
+    _camCtrl?.dispose();
     super.dispose();
+  }
+
+  void _toggleCamera() {
+    if (_cameraOn) {
+      _camCtrl?.dispose();
+      _camCtrl = null;
+    } else {
+      _camCtrl = MobileScannerController(facing: CameraFacing.back);
+    }
+    setState(() => _cameraOn = !_cameraOn);
+  }
+
+  Future<void> _onBarcodeDetected(BarcodeCapture capture) async {
+    if (_isAdding) return;
+    final now = DateTime.now();
+    if (now.difference(_lastScanAt).inMilliseconds < 1500) return; // منع التكرار عند التثبيت على الكود
+    final codes = capture.barcodes.map((b) => b.rawValue ?? '').where((c) => c.trim().isNotEmpty).toList();
+    if (codes.isEmpty) return;
+    _lastScanAt = now;
+    final code = codes.first.trim();
+    // البحث في أصناف النافذة أولاً ثم في كل السوق (وضع البحث الحر)
+    Product? p;
+    for (final cand in widget.availableProducts) {
+      if (cand.barcode == code) {
+        p = cand;
+        break;
+      }
+    }
+    p ??= await context.read<AppState>().repo.productByBarcode(code);
+    if (!mounted) return;
+    if (p != null) {
+      try {
+        HapticFeedback.mediumImpact();
+      } catch (_) {}
+      _camCtrl?.dispose();
+      _camCtrl = null;
+      setState(() => _cameraOn = false);
+      await _handleProductScanned(p);
+    } else if (mounted) {
+      A2ZToast.error(context, 'لا يوجد منتج بهذا الباركود ($code)');
+    }
   }
 
   Future<void> _handleProductScanned(Product p) async {
@@ -176,6 +226,53 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                 ],
               ),
               const SizedBox(height: 16),
+
+              // v16.13: مسح بالكاميرا الحقيقية — على الويب يبقى الإدخال اليدوي والقارئ
+              if (!kIsWeb) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _toggleCamera,
+                        icon: Icon(_cameraOn ? Icons.camera_alt_outlined : Icons.photo_camera_rounded, size: 18),
+                        label: Text(_cameraOn ? 'إيقاف الكاميرا' : 'مسح بالكاميرا 📱', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_cameraOn)
+                  Container(
+                    height: 230,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: cs.primary, width: 1.2)),
+                    child: Stack(
+                      children: [
+                        MobileScanner(controller: _camCtrl, onDetect: _onBarcodeDetected),
+                        // إطار الاستهداف
+                        IgnorePointer(
+                          child: Center(
+                            child: Container(
+                              width: 220,
+                              height: 130,
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 2),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 6,
+                          left: 0,
+                          right: 0,
+                          child: Text('وجّه الكاميرا للباركود الموجود على المنتج — يُضاف للسلة تلقائياً', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 10.5, shadows: [Shadow(color: Colors.black.withValues(alpha: 0.8), blurRadius: 4)])),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
 
               // لوحة الإدخال: حقل باركود جاهز للقارئ الفعلي (HID/كيبورد) + الإدخال اليدوي
               Container(
