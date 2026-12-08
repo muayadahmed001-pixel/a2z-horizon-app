@@ -10,6 +10,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/product_templates.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -140,6 +141,11 @@ class _LimitsTabState extends State<_LimitsTab> {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+
+              // v16.14: قوالب المنتجات وحدود الصور — إعدادات النظام القابلة للتعديل
+              const _ProductTemplatesCard(),
+
               const SizedBox(height: 14),
 
               // MiniStats
@@ -1332,6 +1338,114 @@ class _OpsFallbackTabState extends State<_OpsFallbackTab> {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// v16.14 بطاقة قوالب إدخال المنتجات — حدود الصور لكل نشاط تجاري تُعدَّل
+/// من إعدادات النظام (مفتاح photos متبوعاً بمعرف النشاط) ولا تُثبَّت في الكود.
+/// حدود الملابس 6 والأحذية 4 والأثاث 8 و360°… والأنشطة الجديدة تُضاف
+/// كسجل بيانات في محرك القوالب دون كود واجهة جديد.
+class _ProductTemplatesCard extends StatefulWidget {
+  const _ProductTemplatesCard();
+
+  @override
+  State<_ProductTemplatesCard> createState() => _ProductTemplatesCardState();
+}
+
+class _ProductTemplatesCardState extends State<_ProductTemplatesCard> {
+  Map<String, String>? _settings;
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    final settings = await app.repo.systemSettingsAll();
+    if (!mounted) return;
+    setState(() => _settings = settings);
+  }
+
+  Future<void> _setLimit(String kind, int value) async {
+    final app = context.read<AppState>();
+    await app.repo.setSystemSetting('photos.$kind', value.toString());
+    if (!mounted) return;
+    toast(context, 'حد صور «$kind» أصبح $value صورة ✓');
+    _load();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_load);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = _settings ?? const {};
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.category_rounded, size: 20, color: A2Z.primaryOf(context)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('قوالب إدخال المنتجات — حدود الصور لكل نشاط', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text('عدد الصور المسموح لكل نشاط — قابلة للتعديل فوراً ويسري على كل المتاجر', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+          const SizedBox(height: 10),
+          for (final t in kProductTemplates)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Text(t.emoji, style: const TextStyle(fontSize: 16)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      t.label,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                    ),
+                  ),
+                  Text(
+                    t.axes.isEmpty ? 'بلا تشكيلات' : 'تشكيلات: ${t.axes.map((a) => a.label).join('×')}',
+                    style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context)),
+                  ),
+                  const SizedBox(width: 10),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.remove_circle_outline_rounded, size: 18),
+                    onPressed: () {
+                      final cur = photoLimitForTemplate(t.id, settings);
+                      if (cur > 1) _setLimit(t.id, cur - 1);
+                    },
+                  ),
+                  Text(
+                    '${photoLimitForTemplate(t.id, settings)}',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context)),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                    onPressed: () {
+                      final cur = photoLimitForTemplate(t.id, settings);
+                      if (cur < 12) _setLimit(t.id, cur + 1);
+                    },
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
