@@ -73,15 +73,23 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
     if (codes.isEmpty) return;
     _lastScanAt = now;
     final code = codes.first.trim();
-    // البحث في أصناف النافذة أولاً ثم في كل السوق (وضع البحث الحر)
+    // v16.14: باركود التشكيلة أولاً (يفتح صفحة المنتج مع التشكيلة محمّلة)،
+    // ثم باركود المنتج نفسه، ثم كل السوق (وضع البحث الحر)
     Product? p;
+    ProductVariant? v;
     for (final cand in widget.availableProducts) {
       if (cand.barcode == code) {
         p = cand;
         break;
       }
     }
-    p ??= await context.read<AppState>().repo.productByBarcode(code);
+    final app = context.read<AppState>();
+    if (p == null) {
+      final hit = await app.repo.variantByBarcode(code);
+      p = hit.$1;
+      v = hit.$2;
+    }
+    p ??= await app.repo.productByBarcode(code);
     if (!mounted) return;
     if (p != null) {
       try {
@@ -90,6 +98,9 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
       _camCtrl?.dispose();
       _camCtrl = null;
       setState(() => _cameraOn = false);
+      if (v != null) {
+        A2ZToast.success(context, 'التشكيلة: ${v.label}');
+      }
       await _handleProductScanned(p);
     } else if (mounted) {
       A2ZToast.error(context, 'لا يوجد منتج بهذا الباركود ($code)');

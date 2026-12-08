@@ -40,7 +40,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
   void _reload() => setState(() => _future = _load());
 
   // ---------- إضافة/تعديل فئة ----------
-  void _showCategorySheet(BuildContext context, {ProductCategory? category, List<StoreSection> sections = const []}) {
+  void _showCategorySheet(BuildContext context, {ProductCategory? category, List<StoreSection> sections = const [], List<ProductCategory> categories = const []}) {
     final app = context.read<AppState>();
     final storeId = _storeId ?? widget.initialStoreId;
     if (storeId == null) {
@@ -50,6 +50,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
     final nameCtrl = TextEditingController(text: category?.name ?? '');
     String emoji = category?.emoji ?? '🏷️';
     int? sectionId = category?.sectionId;
+    int? parentId = category?.parentCategoryId; // v16.14 الفئة الفرعية
     final emojis = ['🏷️', '👔', '👕', '🥼', '👗', '👖', '🧥', '🧦', '🍱', '🥤', '🍰', '🧺', '💊', '📱', '🛋️', '🎁'];
     showDialog(
       context: context,
@@ -110,6 +111,19 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
                   onChanged: (v) => setDialog(() => sectionId = v),
                 ),
                 const SizedBox(height: 10),
+                // v16.14: الفئة الأب — فئة فرعية داخل فئة رئيسية (مستوى واحد)
+                DropdownButtonFormField<int>(
+                  initialValue: parentId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'الفئة الأب (اختياري — تصبح فئة فرعية)', border: OutlineInputBorder(), isDense: true),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('فئة رئيسية', style: TextStyle(fontSize: 12.5))),
+                    for (final pc in categories.where((c) => !c.isChild && c.isActive && c.id != category?.id))
+                      DropdownMenuItem(value: pc.id, child: Text('${pc.emoji} ${pc.name}', style: TextStyle(fontSize: 12.5))),
+                  ],
+                  onChanged: (v) => setDialog(() => parentId = v),
+                ),
+                const SizedBox(height: 10),
                 Text('أيقونة الفئة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(ctx))),
                 const SizedBox(height: 6),
                 Wrap(
@@ -141,6 +155,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
               label: Text(category == null ? 'إضافة الفئة' : 'حفظ التعديل'),
               onPressed: () async {
                 final r = await app.repo.upsertCategory(
+                  parentCategoryId: parentId,
                   ownerId: app.me!.id,
                   storeId: storeId,
                   categoryId: category?.id,
@@ -195,8 +210,9 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
             onPressed: () async {
               final app = context.read<AppState>();
               final sections = effectiveStoreId != null ? await app.repo.sectionsOfStore(effectiveStoreId) : <StoreSection>[];
+              final cats = effectiveStoreId != null ? await app.repo.categoriesOfStore(effectiveStoreId) : <ProductCategory>[];
               if (!context.mounted) return;
-              _showCategorySheet(context, sections: sections);
+              _showCategorySheet(context, sections: sections, categories: cats);
             },
           ),
         ],
@@ -307,8 +323,9 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
                               onPressed: () async {
                                 final app = context.read<AppState>();
                                 final sections2 = effectiveStoreId != null ? await app.repo.sectionsOfStore(effectiveStoreId) : <StoreSection>[];
+                                final cats2 = effectiveStoreId != null ? await app.repo.categoriesOfStore(effectiveStoreId) : <ProductCategory>[];
                                 if (!context.mounted) return;
-                                _showCategorySheet(context, sections: sections2);
+                                _showCategorySheet(context, sections: sections2, categories: cats2);
                               },
                             ),
                           ),
@@ -364,7 +381,7 @@ class _MerchantCategoriesViewState extends State<MerchantCategoriesView> {
                                   IconButton(
                                     icon: Icon(Icons.edit_outlined, size: 19, color: A2Z.primaryOf(ctx)),
                                     tooltip: 'تعديل الفئة',
-                                    onPressed: () => _showCategorySheet(ctx, category: c, sections: sections),
+                                    onPressed: () => _showCategorySheet(ctx, category: c, sections: sections, categories: categories),
                                   ),
                                   IconButton(
                                     icon: Icon(Icons.delete_outline_rounded, size: 19, color: A2Z.destructiveOf(ctx)),

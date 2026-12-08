@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:provider/provider.dart';
+import '../../state/app_state.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -724,12 +726,22 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
     if (codes.isEmpty) return;
     _lastScanAt = now;
     final code = codes.first.trim();
-    final match = widget.availableProducts.where((p) => p.barcode == code).firstOrNull;
+    // v16.14: باركود التشكيلة أولاً ثم باركود المنتج — والسلة تستلم التشكيلة
+    var match = widget.availableProducts.where((p) => p.barcode == code).firstOrNull;
+    ProductVariant? variant;
+    if (match == null) {
+      final hit = await context.read<AppState>().repo.variantByBarcode(code, storeId: widget.availableProducts.isNotEmpty ? widget.availableProducts.first.storeId : null);
+      match = hit.$1;
+      variant = hit.$2;
+    }
     if (!mounted) return;
     if (match != null) {
       _camCtrl?.dispose();
       _camCtrl = null;
       setState(() => _cameraOn = false);
+      if (variant != null) {
+        toast(context, 'التشكيلة: ${variant.label}', warning: true);
+      }
       _triggerScan(match);
     } else {
       toast(context, 'الصنف غير موجود في أصناف هذا المتجر ($code)', error: true);
