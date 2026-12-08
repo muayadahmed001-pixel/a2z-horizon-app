@@ -81,7 +81,12 @@ class OrderEngine {
         } else if (_tracksStock(p.first) && qty > (p.first['stock'] as int)) {
           throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
         }
-        await txn.update('cart_items', {'qty': qty, if (note != null) 'note': note.trim()}, where: 'userId = ? AND productId = ? AND variantId = ?', whereArgs: [userId, productId, variantId]);
+        // v16.14: عملية «تعيين كمية» بمعنى upsert — إن كان الصف موجوداً
+        // (نفس المنتج+التشكيلة) حُدّث، وإلا أُدرج (تشكيلة جديدة لنفس المنتج)
+        final n = await txn.update('cart_items', {'qty': qty, if (note != null) 'note': note.trim()}, where: 'userId = ? AND productId = ? AND variantId = ?', whereArgs: [userId, productId, variantId]);
+        if (n == 0) {
+          await txn.insert('cart_items', {'userId': userId, 'productId': productId, 'qty': qty, 'note': (note ?? '').trim(), 'variantId': variantId});
+        }
       }
     });
   }

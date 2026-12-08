@@ -104,11 +104,11 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
   }
 
   // v16.12: الملاحظة (أمر كتابي/صوتي) ترافق المنتج في السلة حتى بند الطلب
-  Future<void> _updateQty(int productId, int newQty, {String note = ''}) async {
+  Future<void> _updateQty(int productId, int newQty, {String note = '', int variantId = 0}) async {
     final app = context.read<AppState>();
     if (app.me == null) return;
     try {
-      await app.orders.setCartQty(app.me!.id, productId, newQty, note: note);
+      await app.orders.setCartQty(app.me!.id, productId, newQty, note: note, variantId: variantId);
       final updatedCart = await app.orders.cartDetailed(app.me!.id);
       if (!mounted) return;
       setState(() => _cartItems = updatedCart);
@@ -119,14 +119,14 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     }
   }
 
-  Future<void> _addToCart(int productId, {String note = ''}) async {
+  Future<void> _addToCart(int productId, {String note = '', int variantId = 0}) async {
     final app = context.read<AppState>();
     if (app.me == null) {
       toast(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة', error: true);
       return;
     }
     try {
-      await app.orders.addToCart(app.me!.id, productId, 1, note: note);
+      await app.orders.addToCart(app.me!.id, productId, 1, note: note, variantId: variantId);
       final updatedCart = await app.orders.cartDetailed(app.me!.id);
       if (!mounted) return;
       setState(() => _cartItems = updatedCart);
@@ -247,9 +247,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
         product: p,
         store: widget.store,
         initialQty: _getCartQty(p.id),
-        onUpdateQty: (q, note) {
+        onUpdateQty: (q, note, {variantId = 0}) {
           Navigator.pop(ctx);
-          _updateQty(p.id, q, note: note);
+          _updateQty(p.id, q, note: note, variantId: variantId);
         },
         onSpecialRequest: (q) {
           Navigator.pop(ctx);
@@ -1521,7 +1521,7 @@ class _ProductDetailSheet extends StatefulWidget {
   final Product product;
   final Store store;
   final int initialQty;
-  final void Function(int qty, String note) onUpdateQty; // إضافة/تحديث السلة مع أمر الزبون
+  final void Function(int qty, String note, {int variantId}) onUpdateQty; // إضافة/تحديث السلة مع أمر الزبون والتشكيلة (v16.14)
   final ValueChanged<int> onSpecialRequest; // طلب سعر خاص بالكمية المختارة
   final VoidCallback onBook; // حجز موعد خدمة
 
@@ -1543,6 +1543,10 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   final Map<int, int> _selectedOptions = {}; // groupIndex → optionIndex
   // v16.13 صورة التشكيلة المختارة — تُستبدل مؤقتاً بالصورة الرئيسية
   String? _pickedVariantImage;
+  // v16.14 التشكيلات المستقلة (سعر/كمية/باركود لكل توليفة) — من product_variants
+  List<ProductVariant> _variants = [];
+  final Map<String, String> _selected = {}; // محور → قيمة مختارة
+  bool _variantsLoaded = false;
 
   // ============================================================
   // v16.12 البيع بالسعر (نمط الوقود) + أوامر المنتجات الكتابية/الصوتية
@@ -1565,6 +1569,21 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   void initState() {
     super.initState();
     _qty = widget.initialQty > 0 ? widget.initialQty : 1;
+    // v16.14: تحميل تشكيلات المنتج واختيار أول قيمة لكل محور تلقائياً
+    Future.microtask(() async {
+      final app = context.read<AppState>();
+      final rows = await app.repo.variantsOf(widget.product.id);
+      if (!mounted) return;
+      setState(() {
+        _variants = rows;
+        _variantsLoaded = true;
+        for (final v in rows) {
+          v.options.forEach((k, val) {
+            if (val.isNotEmpty && !_selected.containsKey(k)) _selected[k] = val;
+          });
+        }
+      });
+    });
     if (!kIsWeb && _isWeightProduct) {
       _speech = SpeechToText();
       _speech!
@@ -1686,6 +1705,30 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   List<PricingOptionGroup> get _groups => decodeOptionGroups(widget.product.optionsJson);
 
   /// مجموع فروق الخيارات المختارة (للوحدة الواحدة)
+  // ============================================================
+  // v16.14 تشكيلات المنتج — اختيار التوليفة يحدد السعر والمخزون والصورة
+  // ============================================================
+  bool get _hasVariants => _variants.isNotEmpty;
+  List<String> get _variantAxes => {for (final v in _variants) ...v.options.keys}.toList();
+  ProductVariant? get _selectedVariant {
+    if (!_hasVariants) return null;
+    for (final v in _variants) {
+      final match = v.options.entries.every((e) => _selected[e.key] == null || _selected[e.key] == e.value);
+      if (match) return v;
+    }
+    return null;
+  }
+
+  /// سعر الوحدة الحالي للتشكيلة المختارة (أصغر وحدات) — أو null إن لا تشكيلة
+  int? get _variantUnitMinor {
+    final v = _selectedVariant;
+    if (v == null) return null;
+    if (v.price != null && v.price! > 0) return v.price;
+    return widget.product.price + v.priceDelta;
+  }
+
+  bool get _variantOutOfStock => _hasVariants && (_selectedVariant?.stockSteps ?? 0) <= 0;
+
   int get _extrasTotal {
     int sum = 0;
     final groups = _groups;
@@ -1824,13 +1867,15 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
-    final perStep = p.effectivePriceForQty(_qty) + _extrasTotal;
+    final perStep = (_variantUnitMinor ?? p.effectivePriceForQty(_qty)) + _extrasTotal; // v16.14: سعر التشكيلة المختارة
     final total = perStep * _qty;
     final tierLabel = p.tierLabelForQty(_qty);
     // تحويل الجملة تلقائي: الزبون لا يختار المستوى — الكمية هي التي تختاره
     final saved = _qty > 1 && p.tierLabelForQty(_qty) != p.tierLabelForQty(_qty - 1);
     final groups = _groups;
-    final maxSteps = p.tracksQuantity ? p.stock : 1 << 30;
+    final maxSteps = _hasVariants
+        ? (_selectedVariant?.stockSteps ?? 0)
+        : (p.tracksQuantity ? p.stock : 1 << 30); // v16.14: مخزون التشكيلة
 
     // ---------- v16.12 وضع «بالسعر» للمنتجات بالوزن (نمط الوقود) ----------
     final priceSteps = _priceModeSteps;
@@ -1933,10 +1978,24 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                         selected: _pickedVariantImage == vp.image,
                         onTap: () => setState(() => _pickedVariantImage = vp.image),
                       ),
+                    // v16.14: صور التشكيلات من المحرك الجديد — الضغط يختار التشكيلة
+                    for (final v in _variants.where((v) => v.image.isNotEmpty))
+                      _variantThumb(
+                        context,
+                        image: v.image,
+                        label: v.label,
+                        selected: _pickedVariantImage == v.image,
+                        onTap: () => setState(() {
+                          v.options.forEach((k, val) {
+                            if (val.isNotEmpty) _selected[k] = val;
+                          });
+                          _pickedVariantImage = v.image;
+                        }),
+                      ),
                   ],
                 ),
               ),
-            if (p.variantPhotos.isNotEmpty) const SizedBox(height: 12),
+            if (p.variantPhotos.isNotEmpty || _variants.any((v) => v.image.isNotEmpty)) const SizedBox(height: 12),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1948,11 +2007,73 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                   ),
                 ),
                 Text(
-                  '${Money.fmt(p.advertisedUnitPrice)} ر.ي',
+                  '${Money.fmt(_variantUnitMinor ?? p.advertisedUnitPrice)} ر.ي',
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.royalBlue),
                 ),
               ],
             ),
+
+            // v16.14: محددات التشكيلة — لون/مقاس/حجم… حسب محاور القالب
+            if (_variantsLoaded && _hasVariants) ...[
+              const SizedBox(height: 12),
+              for (final axis in _variantAxes)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(axis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final val in {for (final v in _variants) v.options[axis] ?? ''}.where((e) => e.isNotEmpty))
+                            ChoiceChip(
+                              label: Text(val, style: TextStyle(fontSize: 11.5, fontWeight: _selected[axis] == val ? FontWeight.w900 : FontWeight.w600, color: _selected[axis] == val ? Colors.white : null)),
+                              selected: _selected[axis] == val,
+                              onSelected: (_) => setState(() => _selected[axis] = val),
+                              selectedColor: A2Z.royalBlue,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              if (_variantOutOfStock)
+                Text('هذه التشكيلة غير متوفرة حالياً — اختر تشكيلة أخرى', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context))),
+            ],
+            // v16.14: جدول مواصفات المنتج من حقول القالب (خامة/ماركة/ضمان/أبعاد…)
+            if (p.attributes.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(14), border: Border.all(color: A2Z.lineOf(context))),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('المواصفات', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                    const SizedBox(height: 6),
+                    for (final e in p.attributes.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Row(
+                          children: [
+                            Text(e.key, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                            const Spacer(),
+                            Flexible(
+                              child: Text(
+                                e.value,
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+                                textAlign: TextAlign.end,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             if (saved) ...[
               const SizedBox(height: 8),
               Container(
@@ -2436,10 +2557,10 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                   const SizedBox(width: 14),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: (_requiredMissing || (priceMode && priceSteps == null))
+                      onPressed: (_requiredMissing || (priceMode && priceSteps == null) || _variantOutOfStock)
                           ? null
                           : () {
-                              widget.onUpdateQty(effectiveSteps, _noteCtrl.text.trim());
+                              widget.onUpdateQty(effectiveSteps, _noteCtrl.text.trim(), variantId: _selectedVariant?.id ?? 0);
                             },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: A2Z.royalBlue,
@@ -2451,8 +2572,10 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                       label: Text(
                         _requiredMissing
                             ? 'اختر الخيارات الإجبارية أولاً'
-                            : (priceMode && priceSteps == null)
-                                ? 'اكتب المبلغ الذي تدفعه'
+                            : _variantOutOfStock
+                                ? 'هذه التشكيلة نفدت — اختر أخرى'
+                                : (priceMode && priceSteps == null)
+                                    ? 'اكتب المبلغ الذي تدفعه'
                                 : 'أضف للسلة • ${Money.fmt(effectiveTotal)} ر.ي (${p.stepsLabel(effectiveSteps)})',
                         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
                       ),
