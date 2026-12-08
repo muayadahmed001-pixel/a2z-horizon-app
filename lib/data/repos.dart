@@ -528,7 +528,7 @@ class Repo {
         };
         if (productId == null) {
           data['active'] = 1;
-          await txn.insert('products', data);
+          final newId = await txn.insert('products', data);
           final kind = effStockType == 'PREPARED'
               ? 'كمية محضّرة تنقص مع كل طلب'
               : effStockType == 'TIME'
@@ -536,7 +536,7 @@ class Repo {
                   : effStockType == 'ON_DEMAND'
                       ? 'متوفر عند الطلب'
                       : 'مخزون يُخصم تلقائياً';
-          return OpResultX(true, 'أُضيف «${name.trim()}» بنجاح — $kind${specialNote.isEmpty ? '' : specialNote}');
+          return OpResultX(true, 'أُضيف «${name.trim()}» بنجاح — $kind${specialNote.isEmpty ? '' : specialNote}', entityId: newId);
         }
         await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
         return OpResultX(true, 'حُفظت بيانات وتعديلات المنتج بنجاح ✅${specialNote.isEmpty ? '' : specialNote}');
@@ -4726,5 +4726,6 @@ class Repo {
 class OpResultX {
   final bool ok;
   final String message;
-  OpResultX(this.ok, this.message);
+  final int? entityId; // v16.14: معرف الصف المُنشأ (منتج/تشكيلة) للحفظ المتسلسل
+  OpResultX(this.ok, this.message, {this.entityId});
 }

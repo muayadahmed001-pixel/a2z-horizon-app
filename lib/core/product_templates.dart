@@ -247,7 +247,7 @@ const List<ProductTemplateSpec> kProductTemplates = [
       ProductFieldSpec(key: 'بلد الصنع', label: 'بلد الصنع', type: FieldType.text),
       ProductFieldSpec(key: 'تاريخ الصلاحية', label: 'تاريخ الصلاحية', type: FieldType.text, hint: 'صيغة: 2027-05-30'),
     ],
-    axes: const [],
+    axes: [],
     priceHint: 'سعر ثابت بالعبوة',
   ),
   // 11) مواد البناء والأدوات — مقاس ووزن ومواصفات فنية (نمط UOM متعدد)
@@ -281,7 +281,7 @@ const List<ProductTemplateSpec> kProductTemplates = [
       ProductFieldSpec(key: 'الجودة', label: 'الجودة', type: FieldType.select, options: ['أصلي (Original)', 'بديل (Aftermarket)', 'مستعمل']),
       ProductFieldSpec(key: 'بلد الصنع', label: 'بلد الصنع', type: FieldType.text),
     ],
-    axes: const [],
+    axes: [],
     priceHint: 'سعر ثابت — الباركود غالباً رقم القطعة',
   ),
   // 13) القرطاسية والمكتبات — نوع ومقاس ولون
@@ -311,7 +311,7 @@ const List<ProductTemplateSpec> kProductTemplates = [
       ProductFieldSpec(key: 'المكان', label: 'مكان تقديم الخدمة', type: FieldType.select, options: ['داخل المتجر', 'في موقع الزبون', 'عن بعد']),
       ProductFieldSpec(key: 'التغطية', label: 'نطاق التغطية / التفاصيل', type: FieldType.text),
     ],
-    axes: const [],
+    axes: [],
     priceHint: 'سعر الخدمة — التوفر بالوقت (حجز مواعيد)',
   ),
   // 15) الوقود — لتر وبالقدر المالي (نمط الوقود الحالي في النظام)
@@ -324,7 +324,7 @@ const List<ProductTemplateSpec> kProductTemplates = [
       ProductFieldSpec(key: 'نوع الوقود', label: 'نوع الوقود', type: FieldType.select, options: ['بنزين 90', 'بنزين 95', 'ديزل', 'غاز منزلي']),
       ProductFieldSpec(key: 'رقم الأوكتان', label: 'رقم الأوكتان', type: FieldType.text, hint: 'مثال: 90, 95'),
     ],
-    axes: const [],
+    axes: [],
     priceHint: 'سعر بالوحدة (لتر) — الزبون يكتب المبلغ ويُحسب اللتر تلقائياً',
   ),
   // عام — بلا تخصيص قسري

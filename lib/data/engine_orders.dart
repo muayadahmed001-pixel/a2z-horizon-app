@@ -268,7 +268,6 @@ class OrderEngine {
         final itemPrices = <int, int>{}; // المفتاح: cartId (الصف) وليس productId — التشكيلات تتعدد لنفس المنتج
         for (final it in items) {
           final cartId = (it['cartId'] as int?) ?? 0;
-          final pId = it['productId'] as int;
           final qty = (it['qty'] as int?) ?? 1;
           final retail = (it['price'] as int?) ?? 0;
           final vid = (it['variantId'] as int?) ?? 0;
@@ -366,7 +365,7 @@ class OrderEngine {
           final appliedPrice = itemPrices[cartId] ?? (it['price'] as int? ?? 0);
           // v16.14: اسم البند يتضمن التشكيلة — والتشكيلة تُحفظ في البند للمبيعات والتقارير
           final vLabel = vid > 0 && variantById.containsKey(vid) ? (variantById[vid]!['label'] ?? '') as String : '';
-          final lineName = vLabel.isNotEmpty ? '${it['name']} (${vLabel})' : it['name'];
+          final lineName = vLabel.isNotEmpty ? '${it["name"]} ($vLabel)' : it['name'];
           // v16.12: أمر الزبون (الكتابي/الصوتي) ينتقل مع البند إلى الطلب
           await txn.insert('order_items', {'orderId': orderId, 'productId': pId, 'name': lineName, 'price': appliedPrice, 'qty': it['qty'], 'note': (it['note'] ?? '') as String, 'variantId': vid > 0 ? vid : null});
         }

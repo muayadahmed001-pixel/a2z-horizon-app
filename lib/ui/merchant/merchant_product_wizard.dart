@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/product_templates.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -155,23 +156,23 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
   final _costCtrl = TextEditingController();
   final List<String> _images = [];
   String _emoji = '📦';
-  final Set<String> _sizes = {};
-  final Set<String> _colors = {};
   int? _sectionId;
   int? _categoryId;
   String _productType = 'READY';
   bool _imgBusy = false;
-  // v16.13 طلب العميل 8/12 — سمات النشاط + صور التشكيلات:
-  // الأثاث: الطول/العرض/الارتفاع، الأجهزة: القدرة/قوة السحب — تُحفظ مع
-  // المقاسات والألوان في نص السمات، وصور التشكيلات (لون + صورة) في variantsJson
-  final Map<String, TextEditingController> _attrCtrl = {};
-  final List<String> _variantImages = []; // صور التشكيلات — اللون في _variantColorCtrls
-  final List<TextEditingController> _variantColorCtrls = [];
-  bool _variantBusy = false;
+  // v16.14 محرك القوالب متعدد الأنشطة — دراسة WooCommerce/Odoo/PrestaShop:
+  // حقول القالب → attributesJson، ومحاور التشكيلات → توليفات بمخزون وسعر
+  // وباركود وصورة مستقلة (product_variants). حدود الصور من إعدادات النظام.
+  Map<String, String> _attrValues = {}; // قيم حقول القالب
+  final Map<String, Set<String>> _axisValues = {}; // قيم كل محور (اللون/المقاس/الحجم…)
+  final List<_VariantRow> _combos = []; // التوليفات المولّدة والمعدّلة
+  bool _combosBusy = false;
+  Map<String, String> _settingsMap = {}; // إعدادات النظام — حدود الصور
 
-  /// نوع نشاط القسم المحدد — يحدد السمات وحدود الصور تلقائياً
+  /// نوع نشاط القسم المحدد — يحدد القالب تلقائياً
   String get _sectionKind => _sections.where((s) => s.id == _sectionId).firstOrNull?.kind ?? 'GENERIC';
-  int get _maxPhotos => sectionPhotoLimit(_sectionKind);
+  ProductTemplateSpec get _template => templateForKind(_sectionKind);
+  int get _maxPhotos => photoLimitForTemplate(_sectionKind, _settingsMap);
 
   // ---------- الخطوة 2: تسعير ----------
   String _pricingType = 'FIXED';
@@ -214,16 +215,14 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       _emoji = p.emoji;
       for (final part in p.variants.split('|')) {
         final seg = part.trim();
-        if (seg.startsWith('المقاسات:')) _sizes.addAll(seg.substring('المقاسات:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
-        if (seg.startsWith('الألوان:')) _colors.addAll(seg.substring('الألوان:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
+        // v16.14: بيانات الإصدار القديم تهاجر للمحاور الجديدة تلقائياً
+        if (seg.startsWith('المقاسات:')) _axisValues['المقاس'] = seg.substring('المقاسات:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+        if (seg.startsWith('الألوان:')) _axisValues['اللون'] = seg.substring('الألوان:'.length).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
       }
-      // v16.13: صور التشكيلات + سمات النشاط المحفوظة (الأبعاد/القدرة…)
-      for (final e in p.variantPhotos) {
-        _variantImages.add(e.image);
-        _variantColorCtrls.add(TextEditingController(text: e.color));
-      }
+      // v16.14: سمات القالب المحفوظة (خامة/ماركة/ضمان/أبعاد…) + سمات نصية قديمة
+      _attrValues = Map<String, String>.from(p.attributes);
       p.attributeSegments.forEach((k, v) {
-        if (k != 'المقاسات' && k != 'الألوان') _attrCtrl[k] = TextEditingController(text: v);
+        if (k != 'المقاسات' && k != 'الألوان' && !_attrValues.containsKey(k)) _attrValues[k] = v;
       });
       _sectionId = p.sectionId ?? widget.presetSectionId;
       _categoryId = p.categoryId;
@@ -251,6 +250,25 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       if (widget.presetSectionId == null) _stockType = 'STOCK';
     }
     _loadMeta();
+    // v16.14: تحميل تشكيلات المنتج الموجودة في وضع التعديل
+    if (p != null) {
+      Future.microtask(() async {
+        final app = context.read<AppState>();
+        final rows = await app.repo.variantsOf(p.id);
+        if (!mounted || rows.isEmpty) return;
+        setState(() {
+          for (final v in rows) {
+            _combos.add(_VariantRow(
+              options: v.options,
+              image: v.image,
+              priceCtrl: TextEditingController(text: v.price != null && v.price! > 0 ? (v.price! ~/ 100).toString() : ''),
+              qtyCtrl: TextEditingController(text: v.stockSteps > 0 ? _fmtStep(v.stockSteps.toDouble()) : ''),
+              barcodeCtrl: TextEditingController(text: v.barcode),
+            ));
+          }
+        });
+      });
+    }
   }
 
   String _fmtStep(double v) => v == v.roundToDouble() ? v.round().toString() : v.toString();
@@ -259,13 +277,76 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     final app = context.read<AppState>();
     final secs = await app.repo.sectionsOfStore(widget.storeId);
     final cats = await app.repo.categoriesOfStore(widget.storeId);
+    final settings = await app.repo.systemSettingsAll();
     if (!mounted) return;
     setState(() {
       _sections = secs;
       _categories = cats;
+      _settingsMap = settings;
       // القسم المحدد مسبقاً إن كان موجوداً — وإلا أول قسم ظاهر
       if (_sectionId != null && !secs.any((s) => s.id == _sectionId)) _sectionId = null;
     });
+  }
+
+  // ============================================================
+  // v16.14 المحاور والتشكيلات — نفس منطق مولّد التوليفات في PrestaShop
+  // ============================================================
+
+  /// توليد التشكيلات من قيم المحاور (ضرب تبادلي) — يبقي التعديلات السابقة
+  void _generateCombos() {
+    final axes = <(String, List<String>)>[];
+    for (final axis in _template.axes) {
+      final vals = _axisValues[axis.key]?.where((v) => v.trim().isNotEmpty).toList() ?? [];
+      if (vals.isNotEmpty) axes.add((axis.key, vals));
+    }
+    final combos = generateVariantCombos(axes);
+    final existing = {for (final r in _combos) variantLabel(r.options): r};
+    setState(() {
+      _combos.clear();
+      for (final options in combos) {
+        final old = existing[variantLabel(options)];
+        _combos.add(_VariantRow(
+          options: options,
+          image: old?.image ?? '',
+          priceCtrl: TextEditingController(text: old?.priceCtrl.text ?? ''),
+          qtyCtrl: TextEditingController(text: old?.qtyCtrl.text ?? ''),
+          barcodeCtrl: TextEditingController(text: old?.barcodeCtrl.text ?? ''),
+        ));
+      }
+    });
+  }
+
+  Future<void> _pickComboImage(int index) async {
+    if (_combosBusy) return;
+    setState(() => _combosBusy = true);
+    try {
+      final picker = ImagePicker();
+      final f = kIsWeb
+          ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65)
+          : await picker
+              .pickImage(source: ImageSource.camera, maxWidth: 800, imageQuality: 65)
+              .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65));
+      if (f == null) {
+        if (mounted) setState(() => _combosBusy = false);
+        return;
+      }
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 220 * 1024) {
+        if (mounted) {
+          setState(() => _combosBusy = false);
+          toast(context, 'حجم الصورة كبير — اختر صورة أصغر أو صوّر بإضاءة أفضل', error: true);
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _combos[index].image = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+          _combosBusy = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _combosBusy = false);
+    }
   }
 
   @override
@@ -273,11 +354,14 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     for (final c in [_nameCtrl, _sizeCtrl, _descCtrl, _serialCtrl, _unitCtrl, _unitStepCtrl, _costCtrl, _basePriceCtrl, _unitPriceCtrl, _wholesalePriceCtrl, _wholesaleMinCtrl, _bulkPriceCtrl, _bulkMinCtrl, _qtyCtrl]) {
       c.dispose();
     }
-    // v16.13: متحكمات سمات النشاط وأسماء التشكيلات
-    for (final c in _attrCtrl.values) {
+    // v16.14: متحكمات صفوف التشكيلات + حقول القالب + إضافة المحاور
+    for (final r in _combos) {
+      r.dispose();
+    }
+    for (final c in _attrFieldCtrlMap.values) {
       c.dispose();
     }
-    for (final c in _variantColorCtrls) {
+    for (final c in _axisAddCtrls.values) {
       c.dispose();
     }
     super.dispose();
@@ -317,40 +401,6 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       }
     } catch (_) {
       if (mounted) setState(() => _imgBusy = false);
-    }
-  }
-
-  // ---------- v16.13 التقاط صورة تشكيلة (لون + صورة) ----------
-  Future<void> _pickVariantImage(int index) async {
-    if (_variantBusy) return;
-    setState(() => _variantBusy = true);
-    try {
-      final picker = ImagePicker();
-      final f = kIsWeb
-          ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65)
-          : await picker
-              .pickImage(source: ImageSource.camera, maxWidth: 800, imageQuality: 65)
-              .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65));
-      if (f == null) {
-        if (mounted) setState(() => _variantBusy = false);
-        return;
-      }
-      final bytes = await f.readAsBytes();
-      if (bytes.length > 220 * 1024) {
-        if (mounted) {
-          setState(() => _variantBusy = false);
-          toast(context, 'حجم الصورة كبير — اختر صورة أصغر أو صوّر بإضاءة أفضل', error: true);
-        }
-        return;
-      }
-      if (mounted) {
-        setState(() {
-          _variantImages[index] = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-          _variantBusy = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _variantBusy = false);
     }
   }
 
@@ -512,19 +562,33 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     final tracksQty = (_stockType == 'PREPARED' || _stockType == 'STOCK') && !isServiceTime;
     final retailMinor = _pricingType == 'WEIGHT' ? 1 : Money.parse(_basePriceCtrl.text);
     final unitPriceMinor = _pricingType == 'WEIGHT' ? Money.parse(_unitPriceCtrl.text) : 0;
+    // v16.14: مع تشكيلات مولّدة، مخزون المنتج = مجموع مخزون التشكيلات (نمط WooCommerce)
+    final combosWithQty = _combos.where((c) => double.tryParse(c.qtyCtrl.text.trim()) != null && (double.tryParse(c.qtyCtrl.text.trim()) ?? 0) > 0).toList();
+    final useVariantEngine = combosWithQty.isNotEmpty;
+    final combosSumSteps = useVariantEngine
+        ? combosWithQty.fold<int>(0, (sum, c) {
+            final q = double.tryParse(c.qtyCtrl.text.trim()) ?? 0;
+            return sum + (unitStep0 <= 0 ? q.round() : (q / step).round());
+          })
+        : 0;
     // stock بالخطوات: خطوات = الكمية ÷ خطوة الزيادة
-    final stockSteps = tracksQty ? (unitStep0 <= 0 ? units.round().clamp(1, 1 << 30) : (units / step).round().clamp(1, 1 << 30)) : 0;
-    final baseVariants = _sizes.isNotEmpty || _colors.isNotEmpty
-        ? '${_sizes.isNotEmpty ? 'المقاسات: ${_sizes.join(", ")}' : ''}${_sizes.isNotEmpty && _colors.isNotEmpty ? ' | ' : ''}${_colors.isNotEmpty ? 'الألوان: ${_colors.join(", ")}' : ''}'
-        : '';
-    // سمات النشاط (الأبعاد للأثاث، القدرة/قوة السحب للأجهزة) — سطر لكل سمة
-    final attrSegs = _attrCtrl.entries.where((e) => e.value.text.trim().isNotEmpty).map((e) => '${e.key}: ${e.value.text.trim()}').join(' | ');
-    final variantsText = baseVariants.isEmpty ? attrSegs : (attrSegs.isEmpty ? baseVariants : '$baseVariants | $attrSegs');
-    final variantsJsonText = _variantImages.isEmpty
-        ? ''
-        : jsonEncode([for (int i = 0; i < _variantImages.length; i++) {'c': _variantColorCtrls[i].text.trim(), 'i': _variantImages[i]}]);
+    final stockSteps = useVariantEngine
+        ? combosSumSteps.clamp(0, 1 << 30)
+        : tracksQty
+            ? (unitStep0 <= 0 ? units.round().clamp(1, 1 << 30) : (units / step).round().clamp(1, 1 << 30))
+            : 0;
+    // نص السمات المتوافق مع العروض القديمة — من قيم المحاور (اللون/المقاس)
+    String segFor(String key, String legacy) {
+      final vals = _axisValues[key]?.where((v) => v.trim().isNotEmpty).toList() ?? [];
+      return vals.isEmpty ? '' : '$legacy: ${vals.join(", ")}';
+    }
+
+    final baseVariants = [segFor('المقاس', 'المقاسات'), segFor('اللون', 'الألوان'), segFor('الحجم', 'الأحجام'), segFor('القماش', 'الأقمشة')].where((s) => s.isNotEmpty).join(' | ');
+    // سمات القالب تُحفظ في attributesJson (بنية معيارية) — لا حاجة لنصها في variants
+    final variantsJsonText = '';
     // اسم الفئة النصي للتوافق مع الفلاتر القديمة
     final catName = _categoryId != null ? _categories.where((c) => c.id == _categoryId).firstOrNull?.name ?? '' : '';
+    final attributesJsonText = _attrValues.isEmpty ? '' : jsonEncode(_attrValues);
     final r = await app.repo.upsertProduct(
       ownerId: app.me!.id,
       storeId: widget.storeId,
@@ -556,9 +620,40 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       availableTimesJson: isServiceTime ? ServiceAvailability(days: _days, from: _fromTime, to: _toTime).encode() : '',
       isSpecialPrice: _specialOn ? 1 : 0,
       imagesJson: _images.isNotEmpty ? jsonEncode(_images) : '',
-      variants: variantsText,
+      variants: baseVariants,
       variantsJson: variantsJsonText,
+      attributesJson: attributesJsonText,
     );
+    // v16.14: حفظ التشكيلات المستقلة (سعر/كمية/باركود/صورة) بعد نجاح المنتج
+    final productId = r.entityId ?? widget.product?.id;
+    if (r.ok && productId != null) {
+      if (useVariantEngine) {
+        final variantsPayload = [for (final c in combosWithQty) (
+          options: c.options,
+          price: Money.parse(c.priceCtrl.text) > 0 ? Money.parse(c.priceCtrl.text) : null,
+          priceDelta: 0,
+          stockSteps: () {
+            final q = double.tryParse(c.qtyCtrl.text.trim()) ?? 0;
+            return (unitStep0 <= 0 ? q.round() : (q / step).round()).clamp(0, 1 << 30);
+          }(),
+          barcode: c.barcodeCtrl.text.trim(),
+          image: c.image,
+        )];
+        final vr = await app.repo.saveProductVariants(ownerId: app.me!.id, storeId: widget.storeId, productId: productId, variants: variantsPayload);
+        if (!mounted) return;
+        if (!vr.ok) {
+          setState(() => _saving = false);
+          toast(context, 'حُفظ المنتج لكن تعذر حفظ التشكيلات: ${vr.message}', error: true);
+          return;
+        }
+      } else if (widget.product != null) {
+        // تاجر حذف كل التوليدات — تفرّغ التشكيلات القديمة
+        final rows = await app.repo.variantsOf(widget.product!.id);
+        if (rows.isNotEmpty) {
+          await app.repo.saveProductVariants(ownerId: app.me!.id, storeId: widget.storeId, productId: widget.product!.id, variants: const []);
+        }
+      }
+    }
     setState(() => _saving = false);
     if (!mounted) return;
     toast(context, r.message, error: !r.ok);
@@ -836,74 +931,189 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
         ),
         const SizedBox(height: 12),
 
-        // ---------- صور التشكيلات والألوان الأخرى (v16.13 — طلب العميل) ----------
-        _sectionCard(
-          context,
-          title: 'صور التشكيلات والألوان الأخرى (اختياري)',
-          icon: Icons.palette_outlined,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_variantImages.isEmpty)
-                Text('أضف صورة لكل لون أو تشكيلة (أسود، أحمر…) — يختارها الزبون في صفحة المنتج', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
-              for (int i = 0; i < _variantImages.length; i++)
-                Row(
-                  children: [
-                    Stack(
+        // ---------- v16.14 حقول القالب المتخصصة — تتغير حسب النشاط ----------
+        if (_template.fields.isNotEmpty)
+          _sectionCard(
+            context,
+            title: 'مواصفات ${_template.emoji} ${_template.label} — حقول متخصصة للنشاط',
+            icon: Icons.rule_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final f in _template.fields) ...[
+                  if (f.type == FieldType.text || f.type == FieldType.number)
+                    TextField(
+                      controller: _attrFieldCtrl(f.key),
+                      keyboardType: f.type == FieldType.number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+                      onChanged: (v) => _attrValues[f.key] = v,
+                      decoration: InputDecoration(
+                        labelText: f.required ? '${f.label} *' : '${f.label}${f.unit.isEmpty ? '' : ' (${f.unit})'}',
+                        hintText: f.hint.isEmpty ? null : f.hint,
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  if (f.type == FieldType.select)
+                    DropdownButtonFormField<String>(
+                      initialValue: (_attrValues[f.key]?.isEmpty ?? true) ? null : _attrValues[f.key],
+                      decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(), isDense: true),
+                      items: [
+                        const DropdownMenuItem<String>(value: null, child: Text('— اختر —', style: TextStyle(fontSize: 12.5))),
+                        for (final o in f.options) DropdownMenuItem<String>(value: o, child: Text(o, style: const TextStyle(fontSize: 12.5))),
+                      ],
+                      onChanged: (v) => setState(() => _attrValues[f.key] = v ?? ''),
+                    ),
+                  if (f.type == FieldType.multi)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
-                        Container(
-                          width: 54,
-                          height: 54,
-                          margin: const EdgeInsets.only(bottom: 6),
-                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.lineOf(context))),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(9),
-                            child: ProductImage.memory(_variantImages[i], fit: BoxFit.cover),
-                          ),
-                        ),
-                        Positioned(
-                          top: -6,
-                          left: -6,
-                          child: InkWell(
-                            onTap: () => setState(() {
-                              _variantImages.removeAt(i);
-                              _variantColorCtrls[i].dispose();
-                              _variantColorCtrls.removeAt(i);
+                        for (final o in f.options)
+                          FilterChip(
+                            label: Text(o, style: const TextStyle(fontSize: 11)),
+                            selected: (_attrValues[f.key] ?? '').split(',').contains(o),
+                            onSelected: (sel) => setState(() {
+                              final cur = (_attrValues[f.key] ?? '').split(',')..removeWhere((e) => e.trim().isEmpty);
+                              if (sel) {
+                                cur.add(o);
+                              } else {
+                                cur.remove(o);
+                              }
+                              _attrValues[f.key] = cur.join(',');
                             }),
-                            child: const CircleAvatar(radius: 10, backgroundColor: Colors.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
                           ),
+                      ],
+                    ),
+                  const SizedBox(height: 8),
+                ],
+              ],
+            ),
+          ),
+        if (_template.fields.isNotEmpty) const SizedBox(height: 12),
+
+        // ---------- v16.14 محاور التشكيلات — اللون × المقاس… حسب النشاط ----------
+        if (_template.axes.isNotEmpty)
+          _sectionCard(
+            context,
+            title: 'محاور التشكيلات — كل توليفة لها سعر وكمية وباركود وصورة',
+            icon: Icons.format_shapes_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('أضف قيم كل محور (ألوان: أسود، أبيض — مقاسات: M، L) ثم اضغط توليد التشكيلات', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                const SizedBox(height: 8),
+                for (final axis in _template.axes) ...[
+                  Row(
+                    children: [
+                      Text('${axis.label}:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                      const Spacer(),
+                      if (axis.withImage) Text('لكل قيمة صورة 🖼️', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  _axisChips(axis),
+                  const SizedBox(height: 10),
+                ],
+                FilledButton.icon(
+                  onPressed: _generateCombos,
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                  label: const Text('توليد التشكيلات', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          ),
+
+        // ---------- v16.14 مصفوفة التشكيلات المولّدة ----------
+        if (_combos.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _sectionCard(
+            context,
+            title: 'مصفوفة التشكيلات (${_combos.length}) — املأ ما تحتاجه فقط',
+            icon: Icons.grid_view_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('الكمية اختيارية لكل توليفة (المجموع = مخزون المنتج)، سعر التشكيلة يعوّض السعر الأساسي، والباركود يعمل في الكاشير وزر الزبون', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                const SizedBox(height: 8),
+                for (int i = 0; i < _combos.length; i++)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.lineOf(context)), color: A2Z.softBgOf(context)),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            if (_combos[i].image.isNotEmpty)
+                              InkWell(
+                                onTap: _combosBusy ? null : () => _pickComboImage(i),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  clipBehavior: Clip.antiAlias,
+                                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.lineOf(context))),
+                                  child: ProductImage.memory(_combos[i].image, fit: BoxFit.cover),
+                                ),
+                              )
+                            else if (_template.axes.any((a) => a.withImage))
+                              InkWell(
+                                onTap: _combosBusy ? null : () => _pickComboImage(i),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.lineOf(context)), color: A2Z.surfaceOf(context)),
+                                  child: Icon(Icons.add_a_photo_outlined, size: 16, color: A2Z.ink3Of(context)),
+                                ),
+                              ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(variantLabel(_combos[i].options), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                            ),
+                            InkWell(
+                              onTap: () => setState(() {
+                                _combos[i].dispose();
+                                _combos.removeAt(i);
+                              }),
+                              child: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _combos[i].qtyCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: InputDecoration(labelText: 'الكمية (${_unitCtrl.text})', border: const OutlineInputBorder(), isDense: true),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: TextField(
+                                controller: _combos[i].priceCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(labelText: 'سعر التشكيلة', border: OutlineInputBorder(), isDense: true),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _combos[i].barcodeCtrl,
+                          decoration: const InputDecoration(labelText: 'باركود التشكيلة (اختياري — يعمل في الكاشير)', border: OutlineInputBorder(), isDense: true),
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _variantColorCtrls[i],
-                        decoration: const InputDecoration(labelText: 'اسم اللون/التشكيلة — مثال: أسود', border: OutlineInputBorder(), isDense: true),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    TextButton.icon(
-                      onPressed: _variantBusy ? null : () => _pickVariantImage(i),
-                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                      label: const Text('صورة', style: TextStyle(fontSize: 11)),
-                    ),
-                  ],
-                ),
-              TextButton.icon(
-                onPressed: _variantBusy
-                    ? null
-                    : () => setState(() {
-                          _variantImages.add('');
-                          _variantColorCtrls.add(TextEditingController());
-                        }),
-                icon: const Icon(Icons.add_photo_alternate_outlined, size: 16),
-                label: const Text('إضافة تشكيلة (لون + صورة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-              ),
-            ],
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 12),
         _sectionCard(
           context,
@@ -951,74 +1161,9 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
         const SizedBox(height: 10),
         _labeledField('سعر التكلفة (اختياري — لحساب هامش الربح)', _costCtrl, hint: 'مثال: 1200', icon: Icons.payments_outlined),
         const SizedBox(height: 12),
-
-        // ---------- المقاسات والألوان للملابس ----------
-        _sectionCard(
-          context,
-          title: 'المقاسات والألوان المتاحة (اختياري — للملابس والأحذية)',
-          icon: Icons.style_outlined,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // المقاسات تظهر لأنشاط الملابس والأحذية والعام — الأثاث والأجهزة لها سماتها أدناه
-              if (sectionShowsSizes(_sectionKind) || _sectionKind == kSectionGeneric)
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ['S', 'M', 'L', 'XL', 'XXL', '38', '39', '40', '41', '42', '43', '44', 'وسط', 'كبير'].map((sz) {
-                  final sel = _sizes.contains(sz);
-                  return FilterChip(
-                    label: Text(sz, style: TextStyle(fontSize: 11, color: sel ? Colors.white : null, fontWeight: sel ? FontWeight.bold : FontWeight.normal)),
-                    selected: sel,
-                    onSelected: (v) => setState(() => v ? _sizes.add(sz) : _sizes.remove(sz)),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: ['أسود', 'أبيض', 'كحلي', 'بيج', 'بني', 'رمادي', 'أحمر', 'أزرق', 'ذهبي', 'وردي'].map((col) {
-                  final sel = _colors.contains(col);
-                  return FilterChip(
-                    label: Text(col, style: TextStyle(fontSize: 11, color: sel ? Colors.white : null, fontWeight: sel ? FontWeight.bold : FontWeight.normal)),
-                    selected: sel,
-                    onSelected: (v) => setState(() => v ? _colors.add(col) : _colors.remove(col)),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
-
-        // ---------- سمات النشاط: أبعاد الأثاث، قدرة/قوة سحب الأجهزة (v16.13) ----------
-        if (sectionExtraAttributeKeys(_sectionKind).isNotEmpty)
-          _sectionCard(
-            context,
-            title: 'سمات ${sectionKindLabel(_sectionKind)} (اختياري)',
-            icon: Icons.architecture_outlined,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _sectionKind == kSectionFurniture
-                      ? 'أدخل أبعاد المنتج — الطول × العرض × الارتفاع (سم) — يراها الزبون قبل الشراء'
-                      : 'أدخل القدرة/قوة السحب — مثال: 2000 وات أو 250 بار — يراها الزبون قبل الشراء',
-                  style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
-                ),
-                const SizedBox(height: 8),
-                for (final key in sectionExtraAttributeKeys(_sectionKind)) ...[
-                  TextField(
-                    controller: _attrCtrl.putIfAbsent(key, () => TextEditingController()),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: key, border: const OutlineInputBorder(), isDense: true),
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ],
-            ),
-          ),
+        // توجيه التسعير المناسب للنشاط (من القالب — v16.14)
+        if (_template.priceHint.isNotEmpty)
+          _infoCard(context, 'تسعير ${_template.emoji} ${_template.label}', _template.priceHint),
         const SizedBox(height: 12),
         // وقود: تذكير التسعير بالوحدة (لتر) — الزبون يكتب المبلغ ويُحسب اللتر
         if (_sectionKind == kSectionFuel)
@@ -1027,6 +1172,91 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             'قسم وقود — سعّر المنتج بالوحدة (لتر) في خطوة التسعير',
             'مثال: بنزين 95 — سعر اللتر 1150، والزبون يكتب المبلغ (5000) فيُحسب اللتر تلقائياً في السلة',
           ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // v16.14 مساعدات محاور التشكيلات — شرائح قيم + إضافة حرية
+  // ============================================================
+
+  final Map<String, TextEditingController> _axisAddCtrls = {};
+  final Map<String, TextEditingController> _attrFieldCtrlMap = {};
+
+  /// متحكم حقل سمة القالب — يُنشأ مرة واحدة لكل مفتاح (لا يُعاد في كل بناء)
+  TextEditingController _attrFieldCtrl(String key) {
+    return _attrFieldCtrlMap.putIfAbsent(key, () {
+      final c = TextEditingController(text: _attrValues[key] ?? '');
+      c.addListener(() => _attrValues[key] = c.text);
+      return c;
+    });
+  }
+
+  Widget _axisChips(VariantAxisSpec axis) {
+    final values = _axisValues[axis.key] ?? <String>{};
+    final addCtrl = _axisAddCtrls.putIfAbsent(axis.key, () => TextEditingController());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final v in values)
+              FilterChip(
+                label: Text(v, style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w800)),
+                selected: true,
+                onSelected: (_) => setState(() => values.remove(v)),
+                backgroundColor: A2Z.primaryOf(context),
+                deleteIconColor: Colors.white70,
+                onDeleted: () => setState(() => values.remove(v)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: addCtrl,
+                decoration: InputDecoration(
+                  hintText: 'أضف قيمة للمحور ${axis.label}…',
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                  suffixIcon: IconButton(
+                    icon: Icon(Icons.add_circle_outline_rounded, size: 18, color: A2Z.primaryOf(context)),
+                    onPressed: () {
+                      final v = addCtrl.text.trim();
+                      if (v.isEmpty) return;
+                      setState(() {
+                        _axisValues.putIfAbsent(axis.key, () => <String>{}).add(v);
+                        addCtrl.clear();
+                      });
+                    },
+                  ),
+                ),
+                style: const TextStyle(fontSize: 12.5),
+                onSubmitted: (v) {
+                  final val = v.trim();
+                  if (val.isEmpty) return;
+                  setState(() {
+                    _axisValues.putIfAbsent(axis.key, () => <String>{}).add(val);
+                    addCtrl.clear();
+                  });
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: () => setState(() {
+                // القيم المقترحة من القالب — تُضاف كل دفعة واحدة
+                _axisValues.putIfAbsent(axis.key, () => <String>{}).addAll(axis.options);
+              }),
+              icon: const Icon(Icons.bolt_rounded, size: 16),
+              label: const Text('المقترحة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -1749,5 +1979,28 @@ class _ActionTile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// v16.14 صف في مصفوفة التشكيلات — توليفة بمخزون وسعر وباركود وصورة
+class _VariantRow {
+  final Map<String, String> options;
+  String image;
+  final TextEditingController priceCtrl;
+  final TextEditingController qtyCtrl;
+  final TextEditingController barcodeCtrl;
+
+  _VariantRow({
+    required this.options,
+    this.image = '',
+    required this.priceCtrl,
+    required this.qtyCtrl,
+    required this.barcodeCtrl,
+  });
+
+  void dispose() {
+    priceCtrl.dispose();
+    qtyCtrl.dispose();
+    barcodeCtrl.dispose();
   }
 }
