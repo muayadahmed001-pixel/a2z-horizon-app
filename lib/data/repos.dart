@@ -12,6 +12,12 @@ import 'ledger.dart';
 import 'models.dart';
 
 class Repo {
+  /// تفصيل قصير لاستثناء فشل الحفظ — يظهر للتاجر في الرسالة ليُبلَّغ عنه بدقة
+  /// بدل رسائل «تعذر الحفظ» العمياء التي تُخفي السبب الحقيقي (عمود ناقص، جدول غائب…)
+  static String _briefDbError(Object e) {
+    final s = e.toString().replaceAll('\n', ' ').trim();
+    return s.length <= 170 ? s : '${s.substring(0, 170)}…';
+  }
   final Future<Database> Function() open;
   Repo(this.open);
 
@@ -544,7 +550,7 @@ class Repo {
         return OpResultX(true, 'حُفظت بيانات وتعديلات المنتج بنجاح ✅${specialNote.isEmpty ? '' : specialNote}');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر الحفظ');
+      return OpResultX(false, 'تعذر الحفظ — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -572,7 +578,7 @@ class Repo {
         return OpResultX(true, 'أُضيفت كمية محضّرة جديدة (${(quantityUnits * 10).round() / 10} ${p['unit']}) — المنتج عاد للبيع فوراً ✅');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر إضافة الكمية');
+      return OpResultX(false, 'تعذر إضافة الكمية — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -595,7 +601,7 @@ class Repo {
         return OpResultX(true, replace ? 'حُدّث المخزون إلى $steps خطوة ✅' : 'أُضيف المخزون الجديد — أصبح ${current + steps} خطوة ✅');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر إضافة المخزون');
+      return OpResultX(false, 'تعذر إضافة المخزون — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -612,7 +618,7 @@ class Repo {
         return OpResultX(true, 'حُذف المنتج «$name» نهائياً 🗑️');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حذف المنتج');
+      return OpResultX(false, 'تعذر حذف المنتج — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -697,7 +703,7 @@ class Repo {
         return OpResultX(true, 'حُفظ تعديل الفئة «$trimmed» ✅');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ الفئة');
+      return OpResultX(false, 'تعذر حفظ الفئة — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -712,7 +718,7 @@ class Repo {
         return OpResultX(true, active ? 'أُفعّلت الفئة — ستظهر في شاشة الإدخال 👁️' : 'أُلغيت الفئة — مخفية عن الإدخال ومنتجاتها محفوظة 🙈');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر تغيير حالة الفئة');
+      return OpResultX(false, 'تعذر تغيير حالة الفئة — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -731,7 +737,7 @@ class Repo {
         return OpResultX(true, n > 0 ? 'حُذفت فئة «$name» — بقي $n منتجاتها بلا فئة' : 'حُذفت فئة «$name»');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حذف الفئة');
+      return OpResultX(false, 'تعذر حذف الفئة — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -865,7 +871,7 @@ class Repo {
         return OpResultX(true, 'حُفظ «$trimmed» ✅ — أضف المنتج التالي مباشرة', entityId: id);
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ المنتج');
+      return OpResultX(false, 'تعذر حفظ المنتج — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -929,7 +935,7 @@ class Repo {
             resetPrices ? 'حُفظت الوحدة والكمية ✅ — صُفّرت الأسعار، أعد إدخالها في «التسعير»' : 'حُفظت الوحدة والكمية والفئة ✅');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ الكميات والفئة');
+      return OpResultX(false, 'تعذر حفظ الكميات والفئة — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -982,7 +988,7 @@ class Repo {
         return OpResultX(true, 'حُفظ التسعير ✅ والمنتج الآن ظاهر للزبون$note');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ التسعير');
+      return OpResultX(false, 'تعذر حفظ التسعير — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1062,7 +1068,7 @@ class Repo {
         return OpResultX(true, 'حُفظ تعديل القسم «$trimmed» ✅');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ القسم');
+      return OpResultX(false, 'تعذر حفظ القسم — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1086,7 +1092,7 @@ class Repo {
         );
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حذف القسم');
+      return OpResultX(false, 'تعذر حذف القسم — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1111,7 +1117,7 @@ class Repo {
         return OpResultX(true, active ? 'أُظهر القسم للعملاء 👁️' : 'أُخفي القسم عن العملاء — منتجاته محفوظة 🙈');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر تغيير حالة القسم');
+      return OpResultX(false, 'تعذر تغيير حالة القسم — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1145,7 +1151,7 @@ class Repo {
         return OpResultX(true, 'حُفظت إعدادات المتجر بنجاح ✅');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ إعدادات المتجر');
+      return OpResultX(false, 'تعذر حفظ إعدادات المتجر — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1188,7 +1194,7 @@ class Repo {
         return OpResultX(true, existing.isNotEmpty ? 'حُدّث تقييمك للمتجر — شكراً لك ⭐' : 'شكراً لتقييمك ⭐');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ التقييم');
+      return OpResultX(false, 'تعذر حفظ التقييم — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1222,7 +1228,7 @@ class Repo {
         return OpResultX(true, 'أُرسل البلاغ — سيُراجع من إدارة المنصة، وشكراً لحمايتك المجتمع 🛡️');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر إرسال البلاغ');
+      return OpResultX(false, 'تعذر إرسال البلاغ — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1312,7 +1318,7 @@ class Repo {
         return OpResultX(true, 'حُفظت ${variants.length} تشكيلة بمخزونها وأسعارها ✅');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ التشكيلات');
+      return OpResultX(false, 'تعذر حفظ التشكيلات — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1418,7 +1424,7 @@ class Repo {
         return OpResultX(true, 'فعّلت عرضاً على «$pName» — السعر ${offerPrice ~/ 100} ر.ي حتى ${end.year}-${end.month}-${end.day} 🔥');
       });
     } catch (e) {
-      return OpResultX(false, 'تعذر حفظ العرض');
+      return OpResultX(false, 'تعذر حفظ العرض — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1476,7 +1482,7 @@ class Repo {
       });
       return OpResultX(true, 'تم نشر العرض الترويجي بنجاح بالسوق 🎉');
     } catch (e) {
-      return OpResultX(false, 'تعذر إنشاء العرض');
+      return OpResultX(false, 'تعذر إنشاء العرض — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1525,7 +1531,7 @@ class Repo {
       });
       return OpResultX(true, 'تم إنشاء قسيمة الخصم بنجاح 🎉');
     } catch (e) {
-      return OpResultX(false, 'تعذر إنشاء القسيمة');
+      return OpResultX(false, 'تعذر إنشاء القسيمة — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1593,8 +1599,8 @@ class Repo {
         await txn.update('products', {'stock': next}, where: 'id = ?', whereArgs: [productId]);
         return OpResultX(true, 'تم تحديث المخزون إلى $next');
       });
-    } catch (_) {
-      return OpResultX(false, 'تعذر تحديث المخزون');
+    } catch (e) {
+      return OpResultX(false, 'تعذر تحديث المخزون — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1799,8 +1805,8 @@ class Repo {
         }
         return OpResultX(true, 'تم حفظ تعديلات الموظف ✅');
       });
-    } catch (_) {
-      return OpResultX(false, 'تعذر حفظ التعديلات');
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ التعديلات — السبب: ${Repo._briefDbError(e)}');
     }
   }
 

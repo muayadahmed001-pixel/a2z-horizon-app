@@ -52,7 +52,10 @@ typedef FoodAddCategory = Future<(bool, String, int?)> Function(String name);
 
 class FoodSymbolView extends StatefulWidget {
   final int? initialStoreId;
-  const FoodSymbolView({super.key, this.initialStoreId});
+  // v16.16.2 — قسم غذائي محدد (فتح من شاشة منتجات القسم الغذائي) —
+  // يُستخدم مباشرة بدل قسم رمز الطعام الافتراضي، والفئات الافتراضية تُكمل ما ينقصه
+  final int? presetSectionId;
+  const FoodSymbolView({super.key, this.initialStoreId, this.presetSectionId});
 
   @override
   State<FoodSymbolView> createState() => _FoodSymbolViewState();
@@ -109,6 +112,17 @@ class _FoodSymbolViewState extends State<FoodSymbolView> {
       return;
     }
     _storeId = sid;
+    if (widget.presetSectionId != null) {
+      // فتح من قسم غذائي محدد: تحقق أنه يخص هذا المتجر ثم استخدمه كما هو
+      final rows = await app.repo.sectionsOfStore(sid);
+      final match = rows.where((s) => s.id == widget.presetSectionId).toList();
+      if (match.isNotEmpty) {
+        _sectionId = widget.presetSectionId;
+        await app.repo.ensureFoodSymbolCategories(ownerId: app.me!.id, storeId: sid, sectionId: _sectionId!);
+        await _reload();
+        return;
+      }
+    }
     // قسم رمز الطعام يُنشأ مرة واحدة عند أول استخدام — لا يلمس الأقسام الحالية
     _sectionId = await app.repo.ensureFoodSymbolSection(ownerId: app.me!.id, storeId: sid);
     await app.repo.ensureFoodSymbolCategories(ownerId: app.me!.id, storeId: sid, sectionId: _sectionId!);

@@ -3,7 +3,7 @@
 // مطابقة معمارية مشروع الويب: جيوب + قيود مزدوجة + مفاتيح Idempotency
 // ============================================================
 import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
@@ -45,7 +45,16 @@ class Db {
     );
   }
 
+  /// للفحوصات — تشغيل الترحيل الآمن على قاعدة جاهزة (محاكاة جهاز ترقية قديم)
+  @visibleForTesting
+  static Future<void> runSafeMigrationsForTest(Database db) => _migrateSafe(db);
+
   static Future<void> _migrateSafe(Database db) async {
+    // v16.16.2 — إصلاح جذري لأجهزة الترقية: كل الجداول تُنشأ هنا أيضاً.
+    // createSchema DDL خالص (CREATE IF NOT EXISTS بلا أي بيانات) — آمنة ومتكررة،
+    // كانت تُستدعى عند الإنشاء الجديد فقط فتُغيب جداول العروض والمعدِّلات والبنوك
+    // عن أي جهاز رقّى من إصدار أقدم، وعمود minOrderSteps أُضيف سابقاً في موضع خاطئ.
+    await createSchema(db);
     try { await db.execute("ALTER TABLE orders ADD COLUMN deliveryPin TEXT NOT NULL DEFAULT '1234'"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN stage TEXT NOT NULL DEFAULT 'PENDING'"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN clientRating REAL"); } catch (_) {}
@@ -287,6 +296,9 @@ class Db {
     } catch (_) {}
     // v16.15: عارض 360 درجة للمنتجات متعددة الصور (أثاث/أرائك) — علم يفعله التاجر
     try { await db.execute('ALTER TABLE products ADD COLUMN spin360 INTEGER NOT NULL DEFAULT 0'); } catch (_) {}
+    // v16.16.2 — أقل كمية للطلب (بالخطوات): كان ALTER في createSchema فقط (تثبيت جديد)
+    // فبقي جهاز الترقية بلا العمود وكل حفظ من مسار رمز الطعام 🍔 يفشل — الآن هنا لكل الأجهزة
+    try { await db.execute('ALTER TABLE products ADD COLUMN minOrderSteps INTEGER DEFAULT 0'); } catch (_) {}
     // السلة: فك قيد UNIQUE(userId,productId) القديم وإعادة البناء بفهرس
     // يشمل التشكيلة — كي يستطيع الزبون إضافة أكثر من تشكيلة لنفس المنتج
     try {
@@ -295,7 +307,7 @@ class Db {
       if (!hasVariant) {
         await db.execute('ALTER TABLE cart_items RENAME TO cart_items_old_v14');
         await db.execute('''
-          CREATE TABLE cart_items (
+          CREATE TABLE IF NOT EXISTS cart_items (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             userId INTEGER NOT NULL,
             productId INTEGER NOT NULL,
@@ -303,7 +315,7 @@ class Db {
             note TEXT NOT NULL DEFAULT '',
             variantId INTEGER NOT NULL DEFAULT 0
           )''');
-        await db.execute('CREATE UNIQUE INDEX idx_cart_user_product_variant ON cart_items(userId, productId, variantId)');
+        await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_user_product_variant ON cart_items(userId, productId, variantId)');
         await db.execute("INSERT INTO cart_items(id, userId, productId, qty, note, variantId) SELECT id, userId, productId, qty, note, 0 FROM cart_items_old_v14");
         await db.execute('DROP TABLE cart_items_old_v14');
       }
@@ -741,7 +753,7 @@ class Db {
   static Future<void> createSchema(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
     await db.execute('''
-      CREATE TABLE users (
+      CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT UNIQUE NOT NULL,
         phone TEXT UNIQUE NOT NULL,
@@ -761,7 +773,7 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE pockets (
+      CREATE TABLE IF NOT EXISTS pockets (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         number INTEGER NOT NULL,
@@ -770,7 +782,7 @@ class Db {
         UNIQUE(userId, number)
       )''');
     await db.execute('''
-      CREATE TABLE metal_vault (
+      CREATE TABLE IF NOT EXISTS metal_vault (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         metal TEXT NOT NULL,
@@ -778,7 +790,7 @@ class Db {
         UNIQUE(userId, metal)
       )''');
     await db.execute('''
-      CREATE TABLE metal_locks (
+      CREATE TABLE IF NOT EXISTS metal_locks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         metal TEXT NOT NULL,
@@ -786,7 +798,7 @@ class Db {
         UNIQUE(userId, metal)
       )''');
     await db.execute('''
-      CREATE TABLE journal_entries (
+      CREATE TABLE IF NOT EXISTS journal_entries (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         code TEXT UNIQUE NOT NULL,
         opType TEXT NOT NULL,
@@ -799,7 +811,7 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE journal_lines (
+      CREATE TABLE IF NOT EXISTS journal_lines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         entryId INTEGER NOT NULL,
         accountCode TEXT NOT NULL,
@@ -807,10 +819,10 @@ class Db {
         amount INTEGER NOT NULL,
         currency TEXT NOT NULL
       )''');
-    await db.execute('CREATE INDEX idx_lines_entry ON journal_lines(entryId)');
-    await db.execute('CREATE INDEX idx_entries_actor ON journal_entries(actorId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_lines_entry ON journal_lines(entryId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_entries_actor ON journal_entries(actorId)');
     await db.execute('''
-      CREATE TABLE idempotency_keys (
+      CREATE TABLE IF NOT EXISTS idempotency_keys (
         key TEXT PRIMARY KEY,
         opType TEXT NOT NULL,
         userId INTEGER NOT NULL,
@@ -818,7 +830,7 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE stores (
+      CREATE TABLE IF NOT EXISTS stores (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ownerId INTEGER NOT NULL,
         name TEXT NOT NULL,
@@ -837,7 +849,7 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE merchant_roles (
+      CREATE TABLE IF NOT EXISTS merchant_roles (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         storeId INTEGER NOT NULL,
         userId INTEGER NOT NULL,
@@ -861,7 +873,7 @@ class Db {
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_store_sections_store ON store_sections(storeId)');
     await db.execute('''
-      CREATE TABLE products (
+      CREATE TABLE IF NOT EXISTS products (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         storeId INTEGER NOT NULL,
         sectionId INTEGER,
@@ -917,7 +929,7 @@ class Db {
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_product_categories_store ON product_categories(storeId)');
     await db.execute('''
-      CREATE TABLE cart_items (
+      CREATE TABLE IF NOT EXISTS cart_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         productId INTEGER NOT NULL,
@@ -925,9 +937,9 @@ class Db {
         note TEXT NOT NULL DEFAULT '',
         variantId INTEGER NOT NULL DEFAULT 0
       )''');
-    await db.execute('CREATE UNIQUE INDEX idx_cart_user_product_variant ON cart_items(userId, productId, variantId)');
+    await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_user_product_variant ON cart_items(userId, productId, variantId)');
     await db.execute('''
-      CREATE TABLE orders (
+      CREATE TABLE IF NOT EXISTS orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         code TEXT UNIQUE NOT NULL,
         customerId INTEGER NOT NULL,
@@ -951,11 +963,11 @@ class Db {
         createdAt TEXT NOT NULL,
         updatedAt TEXT NOT NULL
       )''');
-    await db.execute('CREATE INDEX idx_orders_customer ON orders(customerId)');
-    await db.execute('CREATE INDEX idx_orders_merchant ON orders(merchantId)');
-    await db.execute('CREATE INDEX idx_orders_status ON orders(status)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customerId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_merchant ON orders(merchantId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)');
     await db.execute('''
-      CREATE TABLE order_items (
+      CREATE TABLE IF NOT EXISTS order_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         orderId INTEGER NOT NULL,
         productId INTEGER NOT NULL,
@@ -966,7 +978,7 @@ class Db {
         variantId INTEGER
       )''');
     await db.execute('''
-      CREATE TABLE bill_providers (
+      CREATE TABLE IF NOT EXISTS bill_providers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         category TEXT NOT NULL,
@@ -985,7 +997,7 @@ class Db {
         UNIQUE(userId, providerId, accountNumber)
       )''');
     await db.execute('''
-      CREATE TABLE bills (
+      CREATE TABLE IF NOT EXISTS bills (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         providerId INTEGER NOT NULL,
@@ -994,14 +1006,14 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE family_groups (
+      CREATE TABLE IF NOT EXISTS family_groups (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         headUserId INTEGER NOT NULL,
         name TEXT NOT NULL,
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE family_members (
+      CREATE TABLE IF NOT EXISTS family_members (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         groupId INTEGER NOT NULL,
         userId INTEGER NOT NULL,
@@ -1009,12 +1021,12 @@ class Db {
         UNIQUE(groupId, userId)
       )''');
     await db.execute('''
-      CREATE TABLE rewards (
+      CREATE TABLE IF NOT EXISTS rewards (
         userId INTEGER PRIMARY KEY,
         points INTEGER NOT NULL DEFAULT 0
       )''');
     await db.execute('''
-      CREATE TABLE reward_logs (
+      CREATE TABLE IF NOT EXISTS reward_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         kind TEXT NOT NULL,
@@ -1023,7 +1035,7 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE cashier_sales (
+      CREATE TABLE IF NOT EXISTS cashier_sales (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         code TEXT UNIQUE NOT NULL,
         cashierId INTEGER NOT NULL,
@@ -1036,7 +1048,7 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE pos_auth_codes (
+      CREATE TABLE IF NOT EXISTS pos_auth_codes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         code TEXT NOT NULL,
@@ -1046,7 +1058,7 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE refund_consents (
+      CREATE TABLE IF NOT EXISTS refund_consents (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         merchantId INTEGER NOT NULL,
         userId INTEGER NOT NULL,
@@ -1057,7 +1069,7 @@ class Db {
         resolvedAt TEXT
       )''');
     await db.execute('''
-      CREATE TABLE sanctions (
+      CREATE TABLE IF NOT EXISTS sanctions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         phone TEXT NOT NULL,
         reason TEXT NOT NULL DEFAULT '',
@@ -1066,7 +1078,7 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE notifications (
+      CREATE TABLE IF NOT EXISTS notifications (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         title TEXT NOT NULL,
@@ -1075,9 +1087,9 @@ class Db {
         read INTEGER NOT NULL DEFAULT 0,
         createdAt TEXT NOT NULL
       )''');
-    await db.execute('CREATE INDEX idx_notif_user ON notifications(userId)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(userId)');
     await db.execute('''
-      CREATE TABLE remote_orders (
+      CREATE TABLE IF NOT EXISTS remote_orders (
         remoteId TEXT PRIMARY KEY,
         localOrderId INTEGER NOT NULL,
         storeId TEXT NOT NULL,
@@ -1085,7 +1097,7 @@ class Db {
         updatedAt TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE deposit_intents (
+      CREATE TABLE IF NOT EXISTS deposit_intents (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         userId INTEGER NOT NULL,
         pocketId INTEGER NOT NULL,
@@ -1096,7 +1108,7 @@ class Db {
         confirmedAt TEXT
       )''');
     await db.execute('''
-      CREATE TABLE supply_requests (
+      CREATE TABLE IF NOT EXISTS supply_requests (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         branchStoreId INTEGER NOT NULL,
         hqStoreId INTEGER NOT NULL,
@@ -1107,24 +1119,24 @@ class Db {
         resolvedAt TEXT
       )''');
     await db.execute('''
-      CREATE TABLE settings (
+      CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       )''');
     await db.execute('''
-      CREATE TABLE seq (
+      CREATE TABLE IF NOT EXISTS seq (
         key TEXT PRIMARY KEY,
         value INTEGER NOT NULL DEFAULT 0
       )''');
     await db.execute('''
-      CREATE TABLE bank_trust (
+      CREATE TABLE IF NOT EXISTS bank_trust (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         currency TEXT NOT NULL,
         balance INTEGER NOT NULL DEFAULT 0
       )''');
     await db.execute('''
-      CREATE TABLE join_requests (
+      CREATE TABLE IF NOT EXISTS join_requests (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         submittedByUserId INTEGER,
         applicantName TEXT NOT NULL,
@@ -1143,7 +1155,7 @@ class Db {
         createdAt TEXT NOT NULL,
         resolvedAt TEXT
       )''');
-    await db.execute('CREATE INDEX idx_join_status ON join_requests(status)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_join_status ON join_requests(status)');
     // الغرف — تسجيل مزودي الخدمة الذاتي (شبكات واي فاي + شركات توصيل) — REQ العميل 29/11
     await db.execute('''
       CREATE TABLE IF NOT EXISTS provider_registrations (

@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import 'food_symbol_view.dart';
 import 'merchant_product_wizard.dart';
 
 /// كتالوج أنواع الأقسام الجاهزة — مجموعات من كل الأنشطة.
@@ -676,25 +677,46 @@ class _SectionProductsPageState extends State<SectionProductsPage> {
     if (mounted) setState(() {});
   }
 
+  /// v16.16.2 — إضافة منتج حسب نوع نشاط القسم (الاتفاق 10/12):
+  /// القسم الغذائي 🍔 → تدفق رمز الطعام الثلاثي (بيانات ← كميات وفئات ← تسعير)
+  /// بنفس القسم المحدد، وغيره → المعالج الرسمي رباعي الخطوات
+  bool get _isFoodSection => widget.section.kind == 'FOOD';
+
+  void _openAdd() async {
+    if (_isFoodSection) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FoodSymbolView(initialStoreId: widget.section.storeId, presetSectionId: widget.section.id),
+        ),
+      );
+      if (mounted) setState(() {});
+      return;
+    }
+    _openWizard();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.openAddOnStart && !_handledStartAdd && mounted) {
       // إضافة منتج مباشرة عند فتح الصفحة من زر «+» داخل القسم — مرة واحدة فقط
       _handledStartAdd = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openWizard();
+        if (mounted) _openAdd();
       });
     }
     final app = context.watch<AppState>();
     return Scaffold(
       appBar: A2ZAppBar(
         title: '${widget.section.emoji} منتجات ${widget.section.name}',
-        subtitle: 'القسم = طريقة إدخال — أضف منتجات هذا القسم بمعالج 4 خطوات',
+        subtitle: _isFoodSection
+            ? 'القسم الغذائي 🍔 — الإدخال الثلاثي: بيانات المنتج ← الكميات والفئات ← التسعير'
+            : 'القسم = طريقة إدخال — أضف منتجات هذا القسم بمعالج 4 خطوات',
         actions: [
           IconButton(
             icon: const Icon(Icons.add_circle_outline_rounded),
             tooltip: 'إضافة منتج في هذا القسم',
-            onPressed: () => _openWizard(),
+            onPressed: () => _openAdd(),
           ),
         ],
       ),
@@ -702,7 +724,7 @@ class _SectionProductsPageState extends State<SectionProductsPage> {
         heroTag: 'section-products-fab-${widget.section.id}',
         icon: const Icon(Icons.add_rounded),
         label: const Text('إضافة منتج في هذا القسم', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
-        onPressed: () => _openWizard(),
+        onPressed: () => _openAdd(),
       ),
       body: FutureBuilder<List<Product>>(
         future: _load(),
