@@ -898,6 +898,7 @@ class Db {
         supplierName TEXT NOT NULL DEFAULT '',
         costPrice INTEGER NOT NULL DEFAULT 0,
         reorderLevel INTEGER NOT NULL DEFAULT 10,
+        minOrderSteps INTEGER NOT NULL DEFAULT 0,
         emoji TEXT NOT NULL DEFAULT '📦',
         active INTEGER NOT NULL DEFAULT 1
       )''');
@@ -1454,6 +1455,10 @@ class Db {
     } catch (_) {}
     try {
       await db.execute("ALTER TABLE products ADD COLUMN reorderLevel INTEGER DEFAULT 10");
+    } catch (_) {}
+    try {
+      // v16.16 أقل كمية للطلب (بالخطوات) — 0 = بلا قيد، لا يؤثر على المنتجات الموجودة
+      await db.execute("ALTER TABLE products ADD COLUMN minOrderSteps INTEGER DEFAULT 0");
     } catch (_) {}
     try {
       await db.execute('''

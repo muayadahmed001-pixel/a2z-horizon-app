@@ -602,6 +602,7 @@ class Product {
   final String variantsJson; // v16.13 صور التشكيلات والألوان الأخرى: [{"c":"أسود","i":"data:…"}]
   final String attributesJson; // v16.14 سمات القالب: {"الماركة":"Zara","الخامة":"قطن",…}
   final int spin360; // v16.15 عارض 360 درجة مفعّل (أثاث/أرائك — صور متعددة حول المنتج)
+  final int minOrderSteps; // v16.16 أقل كمية للطلب بالخطوات — 0 = بلا قيد إضافي (المنتجات الحالية بلا تأثير)
 
   Product({
     required this.id,
@@ -642,6 +643,7 @@ class Product {
     this.variantsJson = '',
     this.attributesJson = '',
     this.spin360 = 0,
+    this.minOrderSteps = 0,
   });
 
   factory Product.fromMap(Map<String, Object?> m) => Product(
@@ -683,6 +685,7 @@ class Product {
         variantsJson: (m['variantsJson'] ?? '') as String,
         attributesJson: (m['attributesJson'] ?? '') as String,
         spin360: (m['spin360'] ?? 0) as int,
+        minOrderSteps: (m['minOrderSteps'] ?? 0) as int,
       );
 
   /// v16.14 خريطة سمات المنتج من القالب (خامة، ماركة، ضمان، أبعاد…)
@@ -760,6 +763,10 @@ class Product {
 
   /// أدنى كمية جملة الجملة بوحدة البيع
   String get minBulkUnitsText => unitsNumText(stepsToUnits(bulkMinQty));
+
+  /// v16.16 نص أقل كمية للطلب بوحدة البيع — null يعني بلا قيد إضافي (الحد الطبيعي وحدة واحدة)
+  String? get minOrderText =>
+      minOrderSteps > 0 ? 'من ${unitsNumText(stepsToUnits(minOrderSteps))} $unit' : null;
 
   /// سعر الوحدة المعلن للعرض: للوزن سعر الكيلو، وغيره سعر الخطوة
   int get advertisedUnitPrice => pricingType == 'WEIGHT' && unitPrice > 0 ? unitPrice : price;

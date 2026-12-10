@@ -32,6 +32,7 @@ import 'merchant_products_catalog_view.dart';
 import 'merchant_sections_view.dart';
 import 'merchant_categories_view.dart';
 import 'merchant_pricing_view.dart';
+import 'food_symbol_view.dart';
 import 'merchant_delivery_management_view.dart';
 import 'merchant_coupons_management_view.dart';
 import 'merchant_promotions_offers_view.dart';
@@ -1173,6 +1174,17 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             context,
                             MaterialPageRoute(
                               builder: (_) => MerchantSectionsView(initialStoreId: activeStore?.id),
+                            ),
+                          ),
+                        ),
+                        // v16.16 رمز الطعام 🍔 — الإدخال الثلاثي المستقل (جولة رمز واحد للتأكيد)
+                        _buildWhiteBtn(
+                          icon: Icons.lunch_dining_rounded,
+                          label: 'الطعام والوجبات',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => FoodSymbolView(initialStoreId: activeStore?.id),
                             ),
                           ),
                         ),

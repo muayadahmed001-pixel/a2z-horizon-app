@@ -134,9 +134,19 @@ class OrderEngine {
     return [for (final r in rows) {...r, 'effPrice': offerEffectivePrice(r)}];
   }
 
+  /// v16.16 نص أقل كمية للطلب بوحدة البيع — من صف استعلام السلة (unit/unitStep/minOrderSteps)
+  static String minOrderUnitsText(Map<String, Object?> it) {
+    final steps = (it['minOrderSteps'] as int?) ?? 0;
+    final step = ((it['unitStep'] ?? 1) as num).toDouble();
+    final unit = (it['unit'] ?? 'وحدة') as String;
+    final eff = step <= 0 ? 1.0 : step;
+    final u = steps * eff;
+    final txt = u == u.roundToDouble() ? u.round().toString() : u.toString();
+    return '$txt $unit';
+  }
+
   /// v16.15 السعر الفعلي لصف سلة بعد العرض — سعر العرض يجب أن يكون أقل من الأساس
-  static int? offerEffectivePrice(Map<String, Object?> row) {
-    final base = (row['price'] as int?) ?? 0;
+  static int? offerEffectivePrice(Map<String, Object?> row) {    final base = (row['price'] as int?) ?? 0;
     if (base <= 0) return null;
     final explicit = row['offerPrice'] as int?;
     final pct = (row['offerDiscount'] as int?) ?? 0;
@@ -162,7 +172,7 @@ class OrderEngine {
     final d = await db;
     return d.transaction((txn) async {
       final items = await txn.rawQuery('''
-        SELECT c.qty, c.variantId, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, s.id AS storeId, s.ownerId, s.name AS storeName, s.minFreeDelivery
+        SELECT c.qty, c.variantId, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.unit, p.unitStep, p.minOrderSteps, s.id AS storeId, s.ownerId, s.name AS storeName, s.minFreeDelivery
         FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
         WHERE c.userId = ?''', [userId]);
       if (items.isEmpty) return {'ok': false, 'message': 'السلة فارغة'};
@@ -184,6 +194,12 @@ class OrderEngine {
         final qty = (it['qty'] as int?) ?? 1;
         final retail = (it['price'] as int?) ?? 0;
         final vid = (it['variantId'] as int?) ?? 0;
+
+        // v16.16: أقل كمية للطلب — قيد اختياري من التاجر (0 = بلا قيد، المنتجات القديمة بلا تأثير)
+        final minStepsPreview = (it['minOrderSteps'] as int?) ?? 0;
+        if (vid == 0 && minStepsPreview > 0 && qty < minStepsPreview) {
+          return {'ok': false, 'message': '«${it['name']}» — أقل كمية للطلب: ${minOrderUnitsText(it)}'};
+        }
 
         int unitPrice;
         if (vid > 0 && variantById.containsKey(vid)) {
@@ -307,7 +323,7 @@ class OrderEngine {
         if (!customer.isActive) throw OpFail('حسابك غير نشط');
 
         final items = await txn.rawQuery('''
-          SELECT c.id AS cartId, c.qty, c.note, c.variantId, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.stockType, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery
+          SELECT c.id AS cartId, c.qty, c.note, c.variantId, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.stockType, p.unit, p.unitStep, p.minOrderSteps, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery
           FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
           WHERE c.userId = ?''', [userId]);
         if (items.isEmpty) throw OpFail('السلة فارغة');
@@ -337,6 +353,12 @@ class OrderEngine {
           final qty = (it['qty'] as int?) ?? 1;
           final retail = (it['price'] as int?) ?? 0;
           final vid = (it['variantId'] as int?) ?? 0;
+
+          // v16.16: أقل كمية للطلب — نفس فحص المعاينة عند الإتمام الفعلي
+          final minStepsCommit = (it['minOrderSteps'] as int?) ?? 0;
+          if (vid == 0 && minStepsCommit > 0 && qty < minStepsCommit) {
+            throw OpFail('«${it['name']}» — أقل كمية للطلب: ${minOrderUnitsText(it)}');
+          }
 
           int unitPrice;
           if (vid > 0 && variantById.containsKey(vid)) {

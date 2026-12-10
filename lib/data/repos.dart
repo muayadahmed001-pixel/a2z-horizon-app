@@ -746,6 +746,247 @@ class Repo {
   }
 
   // ============================================================
+  // v16.16 — رمز الطعام 🍔: ثلاث خطوات مستقلة، كل خطوة تحفظ نطاقها فقط.
+  // المنتجات الحالية لا تُمس: كل الطرق هنا تعمل على منتجات رمز الطعام حصراً،
+  // وتضيف عموداً واحداً (minOrderSteps) الافتراضي فيه 0 = بلا أي أثر.
+  // ============================================================
+
+  /// قسم رمز الطعام 🍔 — يُنشأ مرة واحدة عند أول استخدام فقط (لا يلمس الأقسام الحالية)
+  Future<int> ensureFoodSymbolSection({required int ownerId, required int storeId}) async {
+    final d = await db;
+    final key = 'foodSymbol.section.$storeId';
+    final saved = int.tryParse(await systemSetting(key));
+    if (saved != null) {
+      final rows = await d.query('store_sections', where: 'id = ? AND storeId = ?', whereArgs: [saved, storeId]);
+      if (rows.isNotEmpty) return saved;
+    }
+    final existing = await d.query('store_sections', where: 'storeId = ? AND name = ?', whereArgs: [storeId, 'الطعام والوجبات']);
+    if (existing.isNotEmpty) {
+      await setSystemSetting(key, '${existing.first['id']}');
+      return existing.first['id'] as int;
+    }
+    final maxRow = await d.rawQuery('SELECT COALESCE(MAX(sortIndex), -1) AS mx FROM store_sections WHERE storeId = ?', [storeId]);
+    final id = await d.insert('store_sections', {
+      'storeId': storeId,
+      'name': 'الطعام والوجبات',
+      'emoji': '🍔',
+      'sortIndex': ((maxRow.first['mx'] as int?) ?? -1) + 1,
+      'active': 1,
+      'kind': 'FOOD',
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    await setSystemSetting(key, '$id');
+    return id;
+  }
+
+  /// الفئات الافتراضية لرمز الطعام — إنشاء ما ينقص فقط (آمنة للتكرار، لا حذف ولا تغيير)
+  Future<void> ensureFoodSymbolCategories({required int ownerId, required int storeId, required int sectionId}) async {
+    for (final c in const [
+      ('فطور', '🍳'),
+      ('وجبات رئيسية', '🍛'),
+      ('مقبلات وسلطات', '🥗'),
+      ('مشروبات', '🥤'),
+      ('حلويات', '🍰'),
+    ]) {
+      await upsertCategory(ownerId: ownerId, storeId: storeId, sectionId: sectionId, name: c.$1, emoji: c.$2);
+    }
+  }
+
+  /// الخطوة ① — بيانات المنتج فقط: الاسم + الصورة + سعر التكلفة إجبارية، الوصف والرقم
+  /// التسلسلي اختياريان (التسلسلي يُولَّد تلقائياً في الواجهة إذا تُرك فارغاً).
+  /// يُنشأ بلا سعر — غير ظاهر للزبون حتى يُسعّر في الخطوة ③ — ووحدته الافتراضية «وجبة».
+  Future<OpResultX> createFoodProductBasics({
+    required int ownerId,
+    required int storeId,
+    required int sectionId,
+    required String name,
+    required List<String> images,
+    required int costPrice,
+    String desc = '',
+    String barcode = '',
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final sec = await txn.query('store_sections', where: 'id = ? AND storeId = ?', whereArgs: [sectionId, storeId]);
+        if (sec.isEmpty) return OpResultX(false, 'قسم رمز الطعام غير موجود');
+        final trimmed = name.trim();
+        if (trimmed.isEmpty) return OpResultX(false, 'اسم المنتج مطلوب');
+        final imgs = images.where((e) => e.trim().isNotEmpty).toList();
+        if (imgs.isEmpty) return OpResultX(false, 'صورة المنتج مطلوبة — صوّر المنتج أو اختر من المعرض');
+        if (costPrice <= 0) return OpResultX(false, 'سعر التكلفة مطلوب — أدخل تكلفة تحضير أو شراء المنتج');
+        final effBarcode = barcode.trim();
+        if (effBarcode.isNotEmpty) {
+          final dup = await txn.query('products', where: 'storeId = ? AND barcode = ?', whereArgs: [storeId, effBarcode]);
+          if (dup.isNotEmpty) return OpResultX(false, 'الرقم التسلسلي مستخدم لمنتج آخر في هذا المتجر');
+        }
+        final id = await txn.insert('products', {
+          'storeId': storeId,
+          'sectionId': sectionId,
+          'categoryId': null,
+          'name': trimmed,
+          'sizeName': '',
+          'desc': desc.trim(),
+          'category': '',
+          'productType': 'READY',
+          'price': 0,
+          'wholesalePrice': 0,
+          'wholesaleMinQty': 6,
+          'bulkPrice': 0,
+          'bulkMinQty': 24,
+          'stock': 0,
+          'unit': 'وجبة',
+          'unitStep': 1.0,
+          'pricingType': 'FIXED',
+          'optionsJson': '',
+          'unitPrice': 0,
+          'stockType': 'ON_DEMAND',
+          'availableTimesJson': '',
+          'isSpecialPrice': 0,
+          'imagesJson': jsonEncode(imgs),
+          'image': imgs.first,
+          'variants': '',
+          'variantsJson': '',
+          'attributesJson': '',
+          'spin360': 0,
+          'unitPackQty': 1,
+          'barcode': effBarcode,
+          'minStockAlert': 5,
+          'supplierId': null,
+          'supplierName': '',
+          'costPrice': costPrice,
+          'reorderLevel': 10,
+          'emoji': '🍔',
+          'active': 0,
+          'minOrderSteps': 0,
+        });
+        return OpResultX(true, 'حُفظ «$trimmed» ✅ — أضف المنتج التالي مباشرة', entityId: id);
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ المنتج');
+    }
+  }
+
+  /// الخطوة ② — الوحدة والكمية والفئة لكل منتج: تحديث جزئي لا يلمس البيانات ولا التسعير.
+  /// [qtyUnits] = null يترك المنتج «متاحاً دائماً» (عند الطلب) ورقم يبدأ تتبع المخزون
+  /// وينقص مع كل طلب وعند الصفر يظهر «غير متوفر» دون حذف المنتج.
+  /// [resetPrices] = تصفير الأسعار عند تغيير الوحدة (اتفاق العميل — تنبيه ثم إعادة إدخال).
+  Future<OpResultX> saveFoodProductLogistics({
+    required int ownerId,
+    required int storeId,
+    required int productId,
+    required String unit,
+    required double unitStep,
+    double? qtyUnits,
+    double? minOrderUnits,
+    int? categoryId,
+    bool resetPrices = false,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final rows = await txn.query('products', where: 'id = ? AND storeId = ?', whereArgs: [productId, storeId]);
+        if (rows.isEmpty) return OpResultX(false, 'المنتج غير موجود في هذا المتجر');
+        final u = unit.trim();
+        if (u.isEmpty) return OpResultX(false, 'وحدة البيع مطلوبة');
+        final step = unitStep < 1 ? 0.5 : 1.0; // وحدة كاملة أو نصف وحدة — رمز الطعام
+        var stockSteps = 0;
+        var stockType = 'ON_DEMAND';
+        if (qtyUnits != null) {
+          if (qtyUnits < 0) return OpResultX(false, 'الكمية غير صالحة');
+          stockType = 'PREPARED';
+          stockSteps = (qtyUnits / step).round().clamp(1, 1 << 30);
+        }
+        var minSteps = 0;
+        if (minOrderUnits != null && minOrderUnits > 0) {
+          minSteps = (minOrderUnits / step).round().clamp(1, 1 << 30);
+        }
+        if (categoryId != null) {
+          final c = await txn.query('product_categories', where: 'id = ? AND storeId = ?', whereArgs: [categoryId, storeId]);
+          if (c.isEmpty) return OpResultX(false, 'الفئة لا تخص هذا المتجر');
+        }
+        final data = <String, Object?>{
+          'unit': u,
+          'unitStep': step,
+          'stockType': stockType,
+          'stock': stockSteps,
+          'minOrderSteps': minSteps,
+          'categoryId': categoryId,
+        };
+        if (resetPrices) {
+          data['price'] = 0;
+          data['wholesalePrice'] = 0;
+          data['bulkPrice'] = 0;
+          data['unitPrice'] = 0;
+          data['isSpecialPrice'] = 0;
+        }
+        await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true,
+            resetPrices ? 'حُفظت الوحدة والكمية ✅ — صُفّرت الأسعار، أعد إدخالها في «التسعير»' : 'حُفظت الوحدة والكمية والفئة ✅');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ الكميات والفئة');
+    }
+  }
+
+  /// الخطوة ③ — التسعير: نفس قواعد مستويات البيع الحالية حرفياً (قفل طلب السعر الخاص،
+  /// تسلسل أدنى كميات الجملة) — الأسعار تصل محوّلة إلى سعر الخطوة من الواجهة،
+  /// والنجاح يفعّل المنتج ويظهره للزبون.
+  Future<OpResultX> saveFoodProductPricing({
+    required int ownerId,
+    required int storeId,
+    required int productId,
+    required int price, // سعر الخطوة بالفلس بعد التحويل من سعر الوحدة
+    int wholesalePrice = 0,
+    int wholesaleMinQty = 0,
+    int bulkPrice = 0,
+    int bulkMinQty = 0,
+    bool isSpecialPrice = false,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final rows = await txn.query('products', where: 'id = ? AND storeId = ?', whereArgs: [productId, storeId]);
+        if (rows.isEmpty) return OpResultX(false, 'المنتج غير موجود في هذا المتجر');
+        if (price <= 0) return OpResultX(false, 'سعر التجزئة مطلوب ويجب أن يكون أكبر من صفر');
+        var effWholesaleMin = wholesaleMinQty;
+        if (wholesalePrice > 0 && effWholesaleMin < 1) effWholesaleMin = 1;
+        var effBulkMin = bulkMinQty;
+        if (bulkPrice > 0 && effBulkMin < 1) effBulkMin = 1;
+        if (bulkPrice > 0 && wholesalePrice > 0 && effBulkMin < effWholesaleMin) {
+          return OpResultX(false, 'أدنى كمية جملة الجملة يجب أن تكون ≥ أدنى كمية الجملة');
+        }
+        // نفس قاعدة القفل الحالية: السعر الخاص يحتاج سعرين مفعّلين على الأقل
+        final tierCount = 1 + (wholesalePrice > 0 ? 1 : 0) + (bulkPrice > 0 ? 1 : 0);
+        var special = isSpecialPrice ? 1 : 0;
+        var note = '';
+        if (special == 1 && tierCount < 2) {
+          special = 0;
+          note = ' — أُلغي «طلب السعر الخاص» تلقائياً لعدم توفر سعرين على الأقل';
+        }
+        await txn.update('products', {
+          'price': price,
+          'wholesalePrice': wholesalePrice,
+          'wholesaleMinQty': effWholesaleMin,
+          'bulkPrice': bulkPrice,
+          'bulkMinQty': effBulkMin,
+          'isSpecialPrice': special,
+          'active': 1,
+        }, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, 'حُفظ التسعير ✅ والمنتج الآن ظاهر للزبون$note');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ التسعير');
+    }
+  }
+
+  // ============================================================
   // خدمة الأقسام (v16.10) — أقسام المتجر: كيان دائم مرتّب قابل للإخفاء
   // الهدف: مطعم يفتح قسم ملابس بنقرة — كل الأنشطة متاحة للجميع
   // ============================================================
