@@ -14,13 +14,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/image_pick_sheet.dart';
 import '../common/widgets.dart';
 
 /// وحدات رمز الطعام المعتمدة (اتفاق العميل: وجبة افتراضية + صحن + نفر + حبة)
@@ -139,11 +139,8 @@ class _FoodSymbolViewState extends State<FoodSymbolView> {
     if (_imgBusy) return;
     setState(() => _imgBusy = true);
     try {
-      final picker = ImagePicker();
-      // كاميرا أولاً على الجوال مع الرجوع للمعرض تلقائياً — نفس سلوك المعالج الحالي
-      final f = await picker
-          .pickImage(source: ImageSource.camera, maxWidth: 800, imageQuality: 65)
-          .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65));
+      // v16.16.1: ورقة اختيار المصدر — الكاميرا أو المعرض (طلب العميل)
+      final f = await A2ZImagePick.pick(context, maxWidth: 800, imageQuality: 65);
       if (f == null) {
         if (mounted) setState(() => _imgBusy = false);
         return;

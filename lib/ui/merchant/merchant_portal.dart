@@ -4,8 +4,6 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:image_picker/image_picker.dart';
 import 'dart:convert' show base64Encode, base64Decode;
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
@@ -15,6 +13,7 @@ import '../../core/theme.dart';
 import '../../data/engine.dart' show hashPassword;
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/image_pick_sheet.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
@@ -2052,12 +2051,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
                         : () async {
                             setSheet(() => bgBusy = true);
                             try {
-                              final picker = ImagePicker();
-                              final f = kIsWeb
-                                  ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 60)
-                                  : await picker
-                                      .pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 60)
-                                      .catchError((_) async => await picker.pickImage(source: ImageSource.camera, maxWidth: 1200, imageQuality: 60));
+                              // v16.16.1: ورقة اختيار المصدر — المعرض أو الكاميرا (طلب العميل)
+                              final f = await A2ZImagePick.pick(context, maxWidth: 1200, imageQuality: 60);
                               if (f == null) {
                                 setSheet(() => bgBusy = false);
                                 return;

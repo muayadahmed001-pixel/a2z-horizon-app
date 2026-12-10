@@ -4,9 +4,7 @@
 // ============================================================
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
@@ -16,6 +14,7 @@ import '../../state/app_state.dart';
 import '../../core/constants.dart';
 import '../../core/pay_pin.dart';
 import '../common/geo_qr_views.dart';
+import '../common/image_pick_sheet.dart';
 import '../common/security_center.dart';
 import '../common/settings.dart';
 import '../common/widgets.dart';
@@ -949,17 +948,13 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     super.dispose();
   }
 
-  /// التقاط صورة واحدة (أمامي/خلفي/سيلفي) — كاميرا على الجوال، معرض على الويب؛
+  /// التقاط صورة واحدة (أمامي/خلفي/سيلفي) — ورقة اختيار المصدر: معرض أو كاميرا؛
   /// تُصغَّر وتُضغط ثم تُحفظ Base64 — آلية المحافظ: صورة واضحة ≤ 200KB
   Future<void> _pickImage(String kind) async {
     setState(() => _imgBusy = true);
     try {
-      final picker = ImagePicker();
-      final XFile? f = kIsWeb
-          ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 720, imageQuality: 70)
-          : await picker
-              .pickImage(source: ImageSource.camera, maxWidth: 720, imageQuality: 70)
-              .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 720, imageQuality: 70));
+      // v16.16.1: ورقة اختيار المصدر — المعرض أو الكاميرا (طلب العميل)
+      final f = await A2ZImagePick.pick(context, maxWidth: 720, imageQuality: 70);
       if (f == null) {
         if (mounted) setState(() => _imgBusy = false);
         return;

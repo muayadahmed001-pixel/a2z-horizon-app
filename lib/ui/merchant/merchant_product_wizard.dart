@@ -13,9 +13,7 @@
 // ============================================================
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../core/product_templates.dart';
 import 'package:provider/provider.dart';
 
@@ -23,6 +21,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/image_pick_sheet.dart';
 import '../common/widgets.dart';
 
 /// مجموعات خيارات التسعير (نوع OPTIONS): الحجم/الإضافات مع فرق السعر
@@ -347,12 +346,8 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     if (_combosBusy) return;
     setState(() => _combosBusy = true);
     try {
-      final picker = ImagePicker();
-      final f = kIsWeb
-          ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65)
-          : await picker
-              .pickImage(source: ImageSource.camera, maxWidth: 800, imageQuality: 65)
-              .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65));
+      // v16.16.1: ورقة اختيار المصدر — الكاميرا أو المعرض (طلب العميل)
+      final f = await A2ZImagePick.pick(context, maxWidth: 800, imageQuality: 65);
       if (f == null) {
         if (mounted) setState(() => _combosBusy = false);
         return;
@@ -395,7 +390,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     super.dispose();
   }
 
-  // ---------- التقاط صور المنتج: كاميرا على الجوال، معرض على الويب — الحد حسب نشاط القسم ----------
+  // ---------- التقاط صور المنتج: ورقة اختيار المصدر (كاميرا أو معرض) — الحد حسب نشاط القسم ----------
   Future<void> _pickImage() async {
     if (_imgBusy || _images.length >= _maxPhotos) {
       if (_images.length >= _maxPhotos) toast(context, 'الحد الأقصى $_maxPhotos صور لهذا النشاط', warning: true);
@@ -403,12 +398,8 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     }
     setState(() => _imgBusy = true);
     try {
-      final picker = ImagePicker();
-      final f = kIsWeb
-          ? await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65)
-          : await picker
-              .pickImage(source: ImageSource.camera, maxWidth: 800, imageQuality: 65)
-              .catchError((_) async => await picker.pickImage(source: ImageSource.gallery, maxWidth: 800, imageQuality: 65));
+      // v16.16.1: ورقة اختيار المصدر — الكاميرا أو المعرض (طلب العميل)
+      final f = await A2ZImagePick.pick(context, maxWidth: 800, imageQuality: 65);
       if (f == null) {
         if (mounted) setState(() => _imgBusy = false);
         return;
