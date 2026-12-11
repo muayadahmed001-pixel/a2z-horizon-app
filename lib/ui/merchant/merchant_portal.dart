@@ -26,13 +26,11 @@ import 'merchant_suppliers_payouts_view.dart';
 import 'merchant_supply_procurement_view.dart';
 import 'merchant_sales_analytics_view.dart';
 import 'merchant_staff_view.dart';
-import 'merchant_inventory_stock_view.dart';
-import 'merchant_products_catalog_view.dart';
-import 'merchant_sections_view.dart';
-import 'merchant_categories_view.dart';
-import 'merchant_pricing_view.dart';
-import 'food_symbol_view.dart';
-import 'symbol_entry_123_view.dart' show SymbolEntry123View, k123Blue, k123Emerald, k123Amber;
+// v16.17.1 نظام ١-٢-٣: ثلاث شاشات Scaffold مستقلة تماماً — لا شاشة مدمجة
+import 'product_entry_step1_view.dart';
+import 'product_quantities_step2_view.dart';
+import 'product_pricing_step3_view.dart';
+import 'step123_shared.dart' show k123Blue, k123Emerald, k123Amber;
 import 'merchant_delivery_management_view.dart';
 import 'merchant_coupons_management_view.dart';
 import 'merchant_promotions_offers_view.dart';
@@ -1179,48 +1177,9 @@ class _MerchantHomeState extends State<_MerchantHome> {
                       crossAxisSpacing: 12,
                       childAspectRatio: 0.96,
                       children: [
-                        // ===== الخدمات الثلاث الأولى (طلب العميل: الأقسام ثم التسعير ثم الفريق) =====
-                        _buildWhiteBtn(
-                          icon: Icons.category_outlined,
-                          label: 'أقسام الإدخال',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MerchantSectionsView(initialStoreId: activeStore?.id),
-                            ),
-                          ),
-                        ),
-                        // v16.16 رمز الطعام 🍔 — الإدخال الثلاثي المستقل (جولة رمز واحد للتأكيد)
-                        _buildWhiteBtn(
-                          icon: Icons.lunch_dining_rounded,
-                          label: 'الطعام والوجبات',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => FoodSymbolView(initialStoreId: activeStore?.id),
-                            ),
-                          ),
-                        ),
-                        _buildWhiteBtn(
-                          icon: Icons.label_outline,
-                          label: 'فئات المنتجات',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MerchantCategoriesView(initialStoreId: activeStore?.id),
-                            ),
-                          ),
-                        ),
-                        _buildWhiteBtn(
-                          icon: Icons.sell_outlined,
-                          label: 'التسعير',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MerchantPricingView(initialStoreId: activeStore?.id),
-                            ),
-                          ),
-                        ),
+                        // ===== أدوات الفريق والتوصيل والخصومات أسفل بطاقات ١-٢-٣ =====
+                        // (أقسام الإدخال والطعام والوجبات وفئات المنتجات والمنتجات
+                        //  والكميات والتسعير حُذفت نهائياً — نظام ١-٢-٣ أعلاه هو الإدخال الوحيد)
                         _buildWhiteBtn(
                           icon: Icons.groups_rounded,
                           label: 'الفريق',
@@ -1228,27 +1187,6 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             context,
                             MaterialPageRoute(
                               builder: (_) => MerchantStaffView(initialStoreId: activeStore?.id),
-                            ),
-                          ),
-                        ),
-                        // ===== بقية الخدمات (بعد الثلاث الأولى) =====
-                        _buildWhiteBtn(
-                          icon: Icons.inventory_2_outlined,
-                          label: 'المنتجات',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MerchantProductsCatalogView(initialStoreId: activeStore?.id),
-                            ),
-                          ),
-                        ),
-                        _buildWhiteBtn(
-                          icon: Icons.layers_outlined,
-                          label: 'الكميات',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MerchantInventoryStockView(initialStoreId: activeStore?.id),
                             ),
                           ),
                         ),
@@ -2161,7 +2099,13 @@ class _MerchantHomeState extends State<_MerchantHome> {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => SymbolEntry123View(initialStoreId: store?.id, initialTab: step - 1),
+              // v16.17.1: كل بطاقة تفتح شاشة Scaffold مستقلة بذاتها مباشرة —
+              // لا شاشة مدمجة ولا TabBar ولا مرور عبر خطوة أخرى
+              builder: (_) => step == 1
+                  ? ProductEntryStep1View(initialStoreId: store?.id)
+                  : step == 2
+                      ? ProductQuantitiesStep2View(initialStoreId: store?.id)
+                      : ProductPricingStep3View(initialStoreId: store?.id),
             ),
           ),
           child: Container(
@@ -5857,24 +5801,6 @@ class _MerchantMore extends StatelessWidget {
                       title: 'المنتجات والتسعير',
                       subtitle: 'شرائح الأسعار، الوحدات، الباركود والعروض والقسائم',
                       onTap: onGoTab == null ? null : () => onGoTab!(2),
-                    ),
-                    A2ZSettingsTile(
-                      icon: Icons.inventory_2_outlined,
-                      title: 'المخزون والكميات',
-                      subtitle: 'مستويات المخزون، تنبيهات النفاد وتعديل الكميات',
-                      onTap: push(MerchantInventoryStockView(initialStoreId: primaryStore.id)),
-                    ),
-                    A2ZSettingsTile(
-                      icon: Icons.category_outlined,
-                      title: 'أقسام إدخال المنتجات',
-                      subtitle: 'القسم طريقة إدخال تناسب نشاطك — اضغط القسم وأضف منتجاته مباشرة',
-                      onTap: push(MerchantSectionsView(initialStoreId: primaryStore.id)),
-                    ),
-                    A2ZSettingsTile(
-                      icon: Icons.label_outline,
-                      title: 'فئات المنتجات',
-                      subtitle: 'الفئة تقسيم دقيق داخل القسم — فنايل، قمصان، أكوات، ملابس أطفال',
-                      onTap: push(MerchantCategoriesView(initialStoreId: primaryStore.id)),
                     ),
                     A2ZSettingsTile(
                       icon: Icons.local_shipping_outlined,
