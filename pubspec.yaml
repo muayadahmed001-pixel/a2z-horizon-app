@@ -1,7 +1,7 @@
 name: a2z_horizon
 description: "A2Z Horizon - منصة تجارية ومالية متكاملة (5 بوابات) تعمل محلياً بدون إنترنت بقاعدة بيانات SQLite"
 publish_to: 'none'
-version: 16.18.0+89
+version: 16.18.1+90
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -47,7 +47,7 @@ dependencies:
   # v16.13: مسح باركود المنتجات بكاميرا الجوال (طلب العميل 8/12 — الكاميرا
   # كانت مجرد إدخال يدوي) + قارئ بلوتوث للكاشير (HID) في نقطة البيع
   mobile_scanner: ^7.5.0
-  record: ^5.2.0
+  record: ^6.2.1
   audioplayers: ^6.4.0
   path_provider: ^2.1.4
 
