@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:sqflite/sqflite.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
+import '../core/product_symbols.dart' show buildVariants123;
 import 'engine.dart' show hashPassword;
 import 'ledger.dart';
 import 'models.dart';
@@ -978,6 +979,185 @@ class Repo {
         }
         await txn.update('products', {
           'price': price,
+          'wholesalePrice': wholesalePrice,
+          'wholesaleMinQty': effWholesaleMin,
+          'bulkPrice': bulkPrice,
+          'bulkMinQty': effBulkMin,
+          'isSpecialPrice': special,
+          'active': 1,
+        }, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, 'حُفظ التسعير ✅ والمنتج الآن ظاهر للزبون$note');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ التسعير — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  // ============================================================
+  // v16.17 — نظام ١-٢-٣ العام على كل الرموز (دمج ملف العميل المرجعي
+  // «إدخال المنتجات والكميات والتسعير ١-٢-٣»): نفس بنية التدفق الغذائي 🍔
+  // (ثلاث خطوات مستقلة كل واحدة تحفظ بذاتها) معمّمة على رموز المنتجات
+  // الـ 12. المنتج يبدأ بلا سعر وغير ظاهر للزبون (active=0) ولا يظهر
+  // إلا بعد التسعير في ③ — ولا يلمس هذا القسم أي معالج أو قسم قائم.
+  // ============================================================
+
+  /// ① بيانات المنتج — الاسم إجباري، الصورة اختيارية (تُستكمل برمز الرمز
+  /// كصورة احتياطية كما في الملف المرجعي «أيقونة جاهزة»)، التكلفة والوصف
+  /// والباركود اختيارية. المقاسات والألوان لرموز الموضة (ملابس/أحذية)
+  /// تُحفظ بصيغة المتغيرات القائمة فتظهر في صفحة المنتج والكاشير.
+  /// الوحدة الافتراضية من الرمز، الكمية تبدأ صفراً، والبيع متوقف حتى التسعير.
+  Future<OpResultX> createSymbolProductBasics({
+    required int ownerId,
+    required int storeId,
+    required String symbolName,
+    required String symbolEmoji,
+    required String defaultUnit,
+    required String name,
+    List<String> images = const [],
+    int costPrice = 0,
+    String desc = '',
+    String barcode = '',
+    List<String> sizes = const [],
+    List<String> colors = const [],
+    String stockType = 'STOCK', // رمز الوجبات 🍔 → PREPARED
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final trimmed = name.trim();
+        if (trimmed.length < 2) return OpResultX(false, 'اسم المنتج قصير جداً — حرفان على الأقل');
+        final unit = defaultUnit.trim().isEmpty ? 'حبة' : defaultUnit.trim();
+        final effStockType = (stockType == 'PREPARED' || stockType == 'STOCK') ? stockType : 'STOCK';
+        final effBarcode = barcode.trim();
+        if (effBarcode.isNotEmpty) {
+          final dup = await txn.query('products', where: 'storeId = ? AND barcode = ?', whereArgs: [storeId, effBarcode]);
+          if (dup.isNotEmpty) return OpResultX(false, 'الرقم التسلسلي/الباركود مستخدم لمنتج آخر في هذا المتجر');
+        }
+        final imgs = images.where((e) => e.trim().isNotEmpty).toList();
+        final effEmoji = symbolEmoji.trim().isEmpty ? '📦' : symbolEmoji.trim();
+        final id = await txn.insert('products', {
+          'storeId': storeId,
+          'sectionId': null,
+          'categoryId': null,
+          'name': trimmed,
+          'sizeName': '',
+          'desc': desc.trim(),
+          'category': symbolName.trim(),
+          'productType': 'READY',
+          'price': 0,
+          'wholesalePrice': 0,
+          'wholesaleMinQty': 6,
+          'bulkPrice': 0,
+          'bulkMinQty': 24,
+          'stock': 0,
+          'unit': unit,
+          'unitStep': 1.0,
+          'pricingType': 'FIXED',
+          'optionsJson': '',
+          'unitPrice': 0,
+          'stockType': effStockType,
+          'availableTimesJson': '',
+          'isSpecialPrice': 0,
+          'imagesJson': imgs.isEmpty ? '' : jsonEncode(imgs),
+          'image': imgs.isEmpty ? effEmoji : imgs.first,
+          'variants': buildVariants123(sizes, colors),
+          'variantsJson': '',
+          'attributesJson': '',
+          'spin360': 0,
+          'unitPackQty': 1,
+          'barcode': effBarcode,
+          'minStockAlert': 5,
+          'supplierId': null,
+          'supplierName': '',
+          'costPrice': costPrice < 0 ? 0 : costPrice,
+          'reorderLevel': 10,
+          'emoji': effEmoji,
+          'active': 0,
+          'minOrderSteps': 0,
+        });
+        return OpResultX(true, 'حُفظ «$trimmed» ✅ — انتقل إلى (٢) الكميات ثم (٣) التسعير', entityId: id);
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ المنتج — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// ② الكميات — تحديث فوري من المتدرج (− / الرقم / +) كما في الملف المرجعي.
+  /// الصفر كمية صحيحة (بدون كمية)، وأي رقم يفعّل تتبع الكمية للمنتجات
+  /// القديمة «عند الطلب». القيمة تصل بوحدة البيع وتُحوَّل إلى خطوات.
+  Future<OpResultX> setSymbolProductQty({
+    required int ownerId,
+    required int productId,
+    required num qtyUnits,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery('''
+          SELECT p.*, s.ownerId AS ownerId FROM products p JOIN stores s ON s.id = p.storeId WHERE p.id = ?''', [productId]);
+        if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) return OpResultX(false, 'المنتج غير موجود أو لا يخص متاجرك');
+        final p = rows.first;
+        if (qtyUnits < 0) return OpResultX(false, 'الكمية غير صالحة');
+        final step = ((p['unitStep'] ?? 1) as num).toDouble();
+        final st = step <= 0 ? 1.0 : step;
+        final steps = (qtyUnits / st).round();
+        final data = <String, Object?>{'stock': steps};
+        if ((p['stockType'] as String) == 'ON_DEMAND' || (p['stockType'] as String) == 'TIME') {
+          data['stockType'] = 'STOCK'; // إدخال رقم يفعّل تتبع الكمية
+        }
+        await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, 'حُدّثت كمية «${p['name']}» إلى ${steps == 0 ? 'صفر — بدون كمية' : '$steps ${p['unit']}'}');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر تحديث الكمية — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// ③ التسعير والبيع — وحدة البيع من وحدات الرمز + الأسعار الأربعة
+  /// (تجزئة إجبارية / جملة / جملة الجملة / طلب السعر الخاص بقاعدة القفل:
+  /// يحتاج سعرين مفعّلين على الأقل) في حفظ واحد ذري يُفعّل المنتج ويظهره للزبون.
+  Future<OpResultX> saveSymbolProductPricing({
+    required int ownerId,
+    required int storeId,
+    required int productId,
+    required String unit,
+    required int retailPrice,
+    int wholesalePrice = 0,
+    int wholesaleMinQty = 0,
+    int bulkPrice = 0,
+    int bulkMinQty = 0,
+    bool isSpecialPrice = false,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (store.isEmpty || (store.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+        final rows = await txn.query('products', where: 'id = ? AND storeId = ?', whereArgs: [productId, storeId]);
+        if (rows.isEmpty) return OpResultX(false, 'المنتج غير موجود في هذا المتجر');
+        final u = unit.trim();
+        if (u.isEmpty) return OpResultX(false, 'وحدة البيع مطلوبة');
+        if (retailPrice <= 0) return OpResultX(false, 'سعر التجزئة مطلوب ويجب أن يكون أكبر من صفر');
+        var effWholesaleMin = wholesaleMinQty;
+        if (wholesalePrice > 0 && effWholesaleMin < 1) effWholesaleMin = 1;
+        var effBulkMin = bulkMinQty;
+        if (bulkPrice > 0 && effBulkMin < 1) effBulkMin = 1;
+        if (bulkPrice > 0 && wholesalePrice > 0 && effBulkMin < effWholesaleMin) {
+          return OpResultX(false, 'أدنى كمية جملة الجملة يجب أن تكون ≥ أدنى كمية الجملة');
+        }
+        // نفس قاعدة القفل الحالية: السعر الخاص يحتاج سعرين مفعّلين على الأقل
+        final tierCount = 1 + (wholesalePrice > 0 ? 1 : 0) + (bulkPrice > 0 ? 1 : 0);
+        var special = isSpecialPrice ? 1 : 0;
+        var note = '';
+        if (special == 1 && tierCount < 2) {
+          special = 0;
+          note = ' — أُلغي «طلب السعر الخاص» تلقائياً لعدم توفر سعرين على الأقل';
+        }
+        await txn.update('products', {
+          'unit': u,
+          'price': retailPrice,
           'wholesalePrice': wholesalePrice,
           'wholesaleMinQty': effWholesaleMin,
           'bulkPrice': bulkPrice,

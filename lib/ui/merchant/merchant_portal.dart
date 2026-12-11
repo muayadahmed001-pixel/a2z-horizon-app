@@ -32,6 +32,7 @@ import 'merchant_sections_view.dart';
 import 'merchant_categories_view.dart';
 import 'merchant_pricing_view.dart';
 import 'food_symbol_view.dart';
+import 'symbol_entry_123_view.dart' show SymbolEntry123View, k123Blue, k123Emerald, k123Amber;
 import 'merchant_delivery_management_view.dart';
 import 'merchant_coupons_management_view.dart';
 import 'merchant_promotions_offers_view.dart';
@@ -836,6 +837,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
               app.repo.merchantStats(me.id),
               app.repo.myStores(me.id),
               app.repo.ordersForMerchantUser(me.id, limit: 100),
+              // v16.17 نظام ١-٢-٣: عدادات المنتجات الحية (الكل/بدون كمية/بانتظار التسعير)
+              app.repo.allMerchantProducts(me.id),
             ]),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
@@ -846,11 +849,18 @@ class _MerchantHomeState extends State<_MerchantHome> {
               }
               final stores = snap.data![1] as List<Store>;
               final allOrders = snap.data![2] as List<Order>;
+              // v16.17: منتجات كل متاجر التاجر — تُفلتر بعد تعريف المتجر النشط
+              final allMyProducts = snap.data![3] as List<Product>;
 
               final primaryStore = stores.isNotEmpty ? stores.first : null;
               final activeStore = widget.activeStoreId != null
                   ? stores.firstWhere((s) => s.id == widget.activeStoreId, orElse: () => primaryStore!)
                   : primaryStore;
+
+              // v16.17: منتجات المتجر النشط لعدادات قسم ١-٢-٣
+              final storeProducts123 = activeStore == null
+                  ? allMyProducts
+                  : allMyProducts.where((p) => p.storeId == activeStore.id).toList();
 
               final scopedOrders = widget.activeStoreId != null
                   ? allOrders.where((o) => o.storeId == widget.activeStoreId).toList()
@@ -1153,6 +1163,10 @@ class _MerchantHomeState extends State<_MerchantHome> {
                       ],
                     ),
                   ),
+
+                  // ============ 3.5) نظام إدارة المنتجات ١ - ٢ - ٣ (v16.17) ============
+                  // الملف المرجعي للعميل: ثلاث بطاقات منفصلة بعدادات حية
+                  _build123Section(context, app, storeProducts123, activeStore),
 
                   // ============ 4) الشبكة البيضاء (3 أعمدة / 12 زر) ============
                   Container(
@@ -2118,6 +2132,187 @@ class _MerchantHomeState extends State<_MerchantHome> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // v16.17 — قسم إدارة المنتجات (١ - ٢ - ٣): الملف المرجعي للعميل
+  // ثلاث بطاقات منفصلة بألوان مستقلة وعدادات حية، كل واحدة تفتح خطوتها
+  // مباشرة في شاشة النظام الثلاثي، مع نافذة «كيف يعمل؟» الشارحة.
+  // ============================================================
+  Widget _build123Section(BuildContext context, AppState app, List<Product> products, Store? store) {
+    final total = products.length;
+    final zeroQty = products.where((p) => p.tracksQuantity && p.stock <= 0).length;
+    final unpriced = products.where((p) => p.price <= 0).length;
+
+    Widget card({
+      required int step,
+      required Color color,
+      required Color softBg,
+      required IconData icon,
+      required String label,
+      required String counter,
+      required bool counterAlert,
+    }) {
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => SymbolEntry123View(initialStoreId: store?.id, initialTab: step - 1),
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+            decoration: BoxDecoration(
+              color: A2Z.surfaceOf(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withValues(alpha: 0.25), width: 1.6),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3))],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Column(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(color: softBg, borderRadius: BorderRadius.circular(14)),
+                      child: Icon(icon, size: 24, color: color),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, height: 1.25, color: A2Z.inkOf(context))),
+                    const SizedBox(height: 4),
+                    Text(
+                      counter,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, fontWeight: counterAlert ? FontWeight.w900 : FontWeight.w600, color: counterAlert ? A2Z.warnOf(context) : A2Z.ink3Of(context)),
+                    ),
+                  ],
+                ),
+                Positioned(
+                  top: -8,
+                  right: -4,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(color: color, shape: BoxShape.circle, boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 6)]),
+                    alignment: Alignment.center,
+                    child: Text(['١', '٢', '٣'][step - 1], style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('إدارة المنتجات (١ - ٢ - ٣)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: _showHowItWorks123,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  child: Row(
+                    children: [
+                      Icon(Icons.help_outline_rounded, size: 14, color: A2Z.primaryOf(context)),
+                      const SizedBox(width: 3),
+                      Text('كيف يعمل؟', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              card(
+                step: 1,
+                color: k123Blue,
+                softBg: k123Blue.withValues(alpha: 0.08),
+                icon: Icons.add_box_rounded,
+                label: 'إدخال المنتج',
+                counter: '$total منتج',
+                counterAlert: false,
+              ),
+              const SizedBox(width: 10),
+              card(
+                step: 2,
+                color: k123Emerald,
+                softBg: k123Emerald.withValues(alpha: 0.08),
+                icon: Icons.inventory_2_outlined,
+                label: 'الكميات',
+                counter: zeroQty > 0 ? '$zeroQty بدون كمية' : 'الكل محدث',
+                counterAlert: zeroQty > 0,
+              ),
+              const SizedBox(width: 10),
+              card(
+                step: 3,
+                color: k123Amber,
+                softBg: k123Amber.withValues(alpha: 0.10),
+                icon: Icons.sell_outlined,
+                label: 'التسعير والبيع',
+                counter: unpriced > 0 ? '$unpriced بانتظار السعر' : 'الكل مسعّر',
+                counterAlert: unpriced > 0,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// نافذة «كيف يعمل؟» — شرح النظام الثلاثي بألوانه كما في الملف المرجعي
+  void _showHowItWorks123() {
+    Widget block(String step, Color color, Color softBg, String title, String body) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: softBg, borderRadius: BorderRadius.circular(14)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$step. $title', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: color)),
+              const SizedBox(height: 4),
+              Text(body, style: TextStyle(fontSize: 11, height: 1.6, color: A2Z.inkSoftOf(context))),
+            ],
+          ),
+        );
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('نظام ١ - ٢ - ٣ البسيط', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            block('١', k123Blue, k123Blue.withValues(alpha: 0.06), 'إدخال المنتج:', 'اختر الرمز (وجبات، لحوم، ملابس، أحذية…) وأدخل الاسم والصورة واحفظ — المقاسات والألوان تُفعَّل تلقائياً لرموز الموضة.'),
+            const SizedBox(height: 8),
+            block('٢', k123Emerald, k123Emerald.withValues(alpha: 0.07), 'الكميات:', 'حدّد الكمية المتوفرة لكل منتج بلمسة واحدة — تُحفظ فوراً مع كل تغيير.'),
+            const SizedBox(height: 8),
+            block('٣', k123Amber, k123Amber.withValues(alpha: 0.09), 'التسعير والبيع:', 'اختر وحدة البيع (كيلو، حبة، نفر…) وضع سعر التجزئة والجملة وجملة الجملة — عند الحفظ يظهر المنتج للزبائن في القائمة.'),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('فهمت، لنبدأ'),
+          ),
+        ],
       ),
     );
   }
