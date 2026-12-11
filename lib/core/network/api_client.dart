@@ -103,10 +103,16 @@ class ApiClient {
     _instance ??= ApiClient(onUnauthorized: onUnauthorized);
   }
 
+  /// للاختبارات فقط: حقن عميل معدّ مسبقاً (مسار خادم اختبار أو وضع عدم
+  /// اتصال) قبل أول استخدام — يُستدعى قبل إنشاء AppState.
+  @visibleForTesting
+  static void injectForTest(ApiClient client) => _instance = client;
+
   ApiClient({
     String? baseUrl,
     void Function()? onUnauthorized,
     Dio? customDio,
+    bool debugLogging = kDebugMode,
   }) {
     if (customDio != null) {
       _dio = customDio;
@@ -125,7 +131,7 @@ class ApiClient {
 
     _dio.interceptors.add(AuthInterceptor(onUnauthorized: onUnauthorized));
 
-    if (kDebugMode) {
+    if (debugLogging) {
       _dio.interceptors.add(
         LogInterceptor(
           // لا نطبع ترويسات الطلب (تحوي Bearer token) ولا جسم الطلب (يحوي

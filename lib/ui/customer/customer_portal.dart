@@ -355,59 +355,64 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         ),
 
                         // الترحيب والاسم والأفاتار
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
+                        // تدقيق v16.19: الصف الداخلي كان يأخذ عرضاً غير محدود داخل الصف الخارجي
+                        // (Flexible داخل Row غير مقيَّد = خطأ تخطيط، والأفاتار يخرج من البطاقة
+                        // عند طول الاسم) — تقييده بـ Flexible يحكم العرض ويُفعِّل اختصار الاسم.
+                        Flexible(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text('مرحباً، أهلاً بعودتك!', style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      me.name,
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              // v16.5 (REQ العميل): شارة التوثيق «موثق» داخل الأيقونة نفسها
+                              // — علامة صح خضراء أسفل الأفاتار بدل شريحة منفصلة
+                              Stack(
+                                clipBehavior: Clip.none,
                                 children: [
-                                  Text('مرحباً، أهلاً بعودتك!', style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11)),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    me.name,
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: A2Z.nightCard2,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: const Color(0xFF60A5FA), width: 1.5),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(me.avatar, style: const TextStyle(fontSize: 22)),
                                   ),
+                                  if (me.isVerified)
+                                    Positioned(
+                                      bottom: -3,
+                                      left: -3,
+                                      child: Container(
+                                        width: 18,
+                                        height: 18,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF22C55E),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 2),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: const Icon(Icons.check_rounded, size: 11, color: Colors.white),
+                                      ),
+                                    ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            // v16.5 (REQ العميل): شارة التوثيق «موثق» داخل الأيقونة نفسها
-                            // — علامة صح خضراء أسفل الأفاتار بدل شريحة منفصلة
-                            Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: A2Z.nightCard2,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: const Color(0xFF60A5FA), width: 1.5),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(me.avatar, style: const TextStyle(fontSize: 22)),
-                                ),
-                                if (me.isVerified)
-                                  Positioned(
-                                    bottom: -3,
-                                    left: -3,
-                                    child: Container(
-                                      width: 18,
-                                      height: 18,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF22C55E),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(color: Colors.white, width: 2),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Icon(Icons.check_rounded, size: 11, color: Colors.white),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),

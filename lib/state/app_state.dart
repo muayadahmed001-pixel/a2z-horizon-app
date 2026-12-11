@@ -294,6 +294,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return u.role != Roles.admin;
   }
 
+  /// للاختبارات فقط: يفتح جلسة لمستخدم موجود في قاعدة الجهاز بنفس مسار
+  /// الدخول المحلي (جلسة + توجيه تلقائي + refresh) دون المرور بشاشة الدخول.
+  @visibleForTesting
+  Future<void> startLocalSessionForTest(User u) async {
+    seeding = false;
+    me = u;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
+    _pendingAutoRoute = true;
+    await refresh();
+    // جلسة محلية بلا رمز خادم = وضع محلي كما في مسار الدخول المحلي الحقيقي
+    final hasToken = (prefs.getString(ApiConfig.tokenKey) ?? '').isNotEmpty;
+    serverOnline = hasToken && !ApiClient.isServerSuspectedOffline;
+    notifyListeners();
+  }
+
   /// استعادة الجلسة بالـ Token أو بالمعرف المحلي
   Future<void> bootstrap() async {
     // v16.8 (REQ العميل): تخصيص العملة — تحميل الرمز/الاسم المخصص قبل أي عرض للمبالغ

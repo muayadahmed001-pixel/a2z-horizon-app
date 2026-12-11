@@ -18,12 +18,16 @@ Future<void> main() async {
 }
 
 class A2ZApp extends StatelessWidget {
-  const A2ZApp({super.key});
+  /// [appState] للاختبارات فقط: يسمح برفع التطبيق الحقيقي على حالة معزولة
+  /// (قاعدة بيانات اختبار) بدل إنشاء الحالة الافتراضية وتشغيل bootstrap.
+  const A2ZApp({super.key, this.appState});
+
+  final AppState? appState;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => AppState()..bootstrap(),
+      create: (_) => appState ?? (AppState()..bootstrap()),
       child: Consumer<AppState>(
         builder: (context, app, _) {
           final logged = app.me != null;
