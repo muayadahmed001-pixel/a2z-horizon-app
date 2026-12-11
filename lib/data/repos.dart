@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
@@ -1844,6 +1845,7 @@ class Repo {
     bool canWalletTransfer = false,
     bool canWalletWithdraw = false,
     bool canSettlement = false,
+    bool canReplyChat = false,
   }) async {
     final d = await db;
     await d.transaction((txn) async {
@@ -1872,6 +1874,7 @@ class Repo {
         'canWalletTransfer': canWalletTransfer ? 1 : 0,
         'canWalletWithdraw': canWalletWithdraw ? 1 : 0,
         'canSettlement': canSettlement ? 1 : 0,
+        'canReplyChat': canReplyChat ? 1 : 0,
       });
       await txn.insert('notifications', {
         'userId': uid,
@@ -1899,7 +1902,8 @@ class Repo {
              COALESCE(mr.canViewSales, 1) as canViewSales,
              COALESCE(mr.canWalletTransfer, 0) as canWalletTransfer,
              COALESCE(mr.canWalletWithdraw, 0) as canWalletWithdraw,
-             COALESCE(mr.canSettlement, 0) as canSettlement
+             COALESCE(mr.canSettlement, 0) as canSettlement,
+             COALESCE(mr.canReplyChat, 0) as canReplyChat
       FROM users u
       JOIN merchant_roles mr ON mr.userId = u.id
       JOIN stores s ON s.id = mr.storeId
@@ -1917,6 +1921,7 @@ class Repo {
       canWalletTransfer: (r['canWalletTransfer'] as int? ?? 0) == 1,
       canWalletWithdraw: (r['canWalletWithdraw'] as int? ?? 0) == 1,
       canSettlement: (r['canSettlement'] as int? ?? 0) == 1,
+      canReplyChat: (r['canReplyChat'] as int? ?? 0) == 1,
     )).toList();
   }
 
@@ -1960,6 +1965,7 @@ class Repo {
     bool? canWalletTransfer,
     bool? canWalletWithdraw,
     bool? canSettlement,
+    bool? canReplyChat,
   }) async {
     final d = await db;
     try {
@@ -1978,6 +1984,7 @@ class Repo {
           if (canWalletTransfer != null) 'canWalletTransfer': canWalletTransfer ? 1 : 0,
           if (canWalletWithdraw != null) 'canWalletWithdraw': canWalletWithdraw ? 1 : 0,
           if (canSettlement != null) 'canSettlement': canSettlement ? 1 : 0,
+          if (canReplyChat != null) 'canReplyChat': canReplyChat ? 1 : 0,
         };
         if (roleFields.isNotEmpty) {
           final n = await txn.update('merchant_roles', roleFields, where: 'storeId = ? AND userId = ?', whereArgs: [storeId, userId]);
@@ -1988,6 +1995,83 @@ class Repo {
     } catch (e) {
       return OpResultX(false, 'تعذر حفظ التعديلات — السبب: ${Repo._briefDbError(e)}');
     }
+  }
+
+  // ---------- v16.18: المفضلة — منتجات ومحلات — من قاعدة البيانات ----------
+  Future<List<Favorite>> favorites(int userId, {String? kind}) async {
+    final d = await db;
+    await _migratePrefsFavorites(userId);
+    final rows = await d.query('favorites',
+        where: kind != null ? 'userId = ? AND kind = ?' : 'userId = ?',
+        whereArgs: kind != null ? [userId, kind] : [userId],
+        orderBy: 'id DESC');
+    return rows.map(Favorite.fromMap).toList();
+  }
+
+  Future<bool> isFavorite({required int userId, required String kind, required int refId}) async {
+    final d = await db;
+    final rows = await d.query('favorites', where: 'userId = ? AND kind = ? AND refId = ?', whereArgs: [userId, kind, refId], limit: 1);
+    return rows.isNotEmpty;
+  }
+
+  /// يضيف إن لم يكن موجوداً ويزيل إن كان موجوداً — يعيد الحالة بعد التبديل
+  Future<bool> toggleFavorite({required int userId, required String kind, required int refId}) async {
+    final d = await db;
+    var added = false;
+    await d.transaction((txn) async {
+      final ex = await txn.query('favorites', where: 'userId = ? AND kind = ? AND refId = ?', whereArgs: [userId, kind, refId], limit: 1);
+      if (ex.isNotEmpty) {
+        await txn.delete('favorites', where: 'id = ?', whereArgs: [ex.first['id']]);
+        added = false;
+      } else {
+        await txn.insert('favorites', {
+          'userId': userId,
+          'kind': kind,
+          'refId': refId,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        added = true;
+      }
+    });
+    return added;
+  }
+
+  /// ترحيل لمرة واحدة: المفضلة القديمة في SharedPreferences (a2z-favs) → جدول favorites
+  Future<void> _migratePrefsFavorites(int userId) async {
+    final d = await db;
+    final flag = await d.query('settings', where: 'key = ?', whereArgs: ['favs.migrated.v1618'], limit: 1);
+    if (flag.isNotEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ids = (prefs.getStringList('a2z-favs') ?? []).map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toSet();
+      await d.transaction((txn) async {
+        for (final pid in ids) {
+          await txn.insert('favorites', {
+            'userId': userId,
+            'kind': 'PRODUCT',
+            'refId': pid,
+            'createdAt': DateTime.now().toIso8601String(),
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+        await txn.insert('settings', {'key': 'favs.migrated.v1618', 'value': DateTime.now().toIso8601String()});
+      });
+    } catch (_) {}
+  }
+
+  /// v16.18: من يحق له الرد على دردشة متجر؟ المالك دائماً + من يمنحه المالك صلاحية الرد
+  Future<bool> canReplyStoreChat({required int userId, required int storeId}) async {
+    final d = await db;
+    final s = await d.query('stores', where: 'id = ?', whereArgs: [storeId], limit: 1);
+    if (s.isNotEmpty && (s.first['ownerId'] as int?) == userId) return true;
+    final r = await d.query('merchant_roles', where: 'userId = ? AND storeId = ?', whereArgs: [userId, storeId], limit: 1);
+    return r.isNotEmpty && ((r.first['canReplyChat'] as int?) ?? 0) == 1;
+  }
+
+  /// v16.18: قراءة إعدادات النظام للواجهات — مصدر الحقيقة القاعدة لا الثوابت
+  Future<Map<String, String>> settingsMap() async {
+    final d = await db;
+    final rows = await d.query('settings');
+    return {for (final r in rows) r['key'] as String: r['value'] as String};
   }
 
   // ---------- الطلبات ----------

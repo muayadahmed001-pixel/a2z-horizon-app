@@ -62,6 +62,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   // نتيجة نجاح الطلب
   Order? _completedOrder;
 
+  // v16.18: أجرة التوصيل من إعدادات القاعدة — تُقرأ عند فتح الدفع بدل الثابت
+  int? _deliveryFeeSetting;
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +96,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
 
     final list = await app.orders.cartDetailed(me.id);
+    // v16.18: أجرة التوصيل من القاعدة (delivery_fee) — التعديل من الإدارة يسري فوراً
+    try {
+      final s = await app.repo.settingsMap();
+      _deliveryFeeSetting = int.tryParse(s['delivery_fee'] ?? '');
+    } catch (_) {}
     final pockets = await app.repo.pockets(me.id);
     // v16.9.7 (REQ العميل): عملاتك الرئيسية المخصصة فقط — المفعّلة للدفع أولاً
     final allCash = pockets.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
@@ -155,10 +163,74 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     if (widget.store != null && widget.store!.minFreeDelivery > 0 && _subtotalYer >= widget.store!.minFreeDelivery) {
       return 0;
     }
-    return 100000; // 1,000 YER
+    // v16.18: أجرة التوصيل من إعدادات القاعدة (delivery_fee) — لا ثابت في التطبيق
+    return _deliveryFeeSetting ?? 100000;
   }
 
   int get _totalYer => _subtotalYer + _deliveryFeeYer;
+
+  /// v16.18: تعديل كمية صنف من داخل السلة (+ / −) — «أكثر الزبائن يقرر عند الدفع زيادة أو إنقاص الكمية»
+  Future<void> _changeCartQty(Map<String, Object?> it, int delta) async {
+    final app = context.read<AppState>();
+    if (app.me == null) return;
+    final pid = (it['productId'] as int?) ?? 0;
+    final vid = (it['variantId'] as int?) ?? 0;
+    final cur = (it['qty'] as int?) ?? 0;
+    final next = cur + delta;
+    if (next < 0) return;
+    try {
+      await app.orders.setCartQty(app.me!.id, pid, next, variantId: vid);
+      final list = await app.orders.cartDetailed(app.me!.id);
+      if (!mounted) return;
+      setState(() => _items = list);
+      app.bump();
+      if (next == 0) toast(context, 'أُزيل الصنف من السلة');
+    } catch (e) {
+      if (!mounted) return;
+      // رسالة المخزون الواضحة من المحرك (مثلاً: الكمية تتجاوز المخزون المتاح)
+      toast(context, e.toString(), error: true);
+    }
+  }
+
+  Widget _cartQtyStepper(int q, Map<String, Object?> it) {
+    return Container(
+      decoration: BoxDecoration(
+        color: A2Z.bgOf(context),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _changeCartQty(it, -1),
+            child: const Padding(
+              padding: EdgeInsets.all(5),
+              child: Icon(Icons.remove_rounded, size: 16),
+            ),
+          ),
+          SizedBox(
+            width: 30,
+            child: Text(
+              '$q',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+            ),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _changeCartQty(it, 1),
+            child: const Padding(
+              padding: EdgeInsets.all(5),
+              child: Icon(Icons.add_rounded, size: 16, color: Color(0xFF059669)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// رسالة خطأ مفهومة للمستخدم بدل نص الاستثناء التقني
   String _friendly(Object e) {
@@ -469,9 +541,17 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                     ],
                                   ),
                                 ),
-                                Text(
-                                  '${Money.fmt(p * q)} ر.ي',
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
+                                // v16.18: المجموع + متدرج الكمية (+ / −) داخل السلة
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '${Money.fmt(p * q)} ر.ي',
+                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    _cartQtyStepper(q, it),
+                                  ],
                                 ),
                               ],
                             ),

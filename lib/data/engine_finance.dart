@@ -2226,14 +2226,27 @@ class FinanceEngine {
     int? toUserId,
     int? storeId,
     required String body,
+    // v16.18: مرفقات (صورة/صوت) + دور واسم المرسل — تُخزَّن في قاعدة الجهاز
+    String kind = 'text',
+    String? attachment,
+    int? audioMs,
+    String? senderRole,
+    String? senderName,
+    // v16.18: خيط صريح — ردود فريق المتجر تُكتب في خيط الزبون نفسه
+    // (threadKeyStore كان يبني مفتاحاً من هوية المرسل فيتفرق رد التاجر لخيط منفصل)
+    String? threadKeyOverride,
   }) async {
     final text = body.trim();
-    if (text.isEmpty) return OpResult(false, 'اكتب رسالتك');
-    if (text.length > 1000) return OpResult(false, 'الرسالة طويلة جداً (الحد 1000 حرف)');
+    final k = (kind == 'image' || kind == 'voice') ? kind : 'text';
+    if (k == 'text' && text.isEmpty) return OpResult(false, 'اكتب رسالتك');
+    if (k == 'text' && text.length > 1000) return OpResult(false, 'الرسالة طويلة جداً (الحد 1000 حرف)');
+    // v16.18: حد المرفق ~260KB ثنائية (≈350KB نص base64) — يحترم سقف مساحة الخيوط
+    if (attachment != null && attachment.length > 350000) return OpResult(false, 'حجم المرفق كبير جداً — الحد 260 كيلوبايت');
     if (toUserId == null && storeId == null) return OpResult(false, 'مستلم الدردشة غير محدد');
     final d = await db;
     // v16.9.14: رسالة مستخدم→مستخدم تُخزَّن في MySQL أولاً (بالبريد الهاتفي — سرية مصرفية)
-    if (toUserId != null) {
+    // v16.18: الرسائل بالمرفقات (صورة/صوت) تبقى محلية — قناة الخادم نصية فقط
+    if (toUserId != null && k == 'text' && attachment == null) {
       try {
         final peer = await eng.userById(d, toUserId);
         final res = await _srvPost(Endpoints.financeChatSend, {'toPhone': peer.phone, 'body': text});
@@ -2250,6 +2263,9 @@ class FinanceEngine {
             'createdAt': now.toIso8601String(),
             'expiresAt': now.add(const Duration(days: 7)).toIso8601String(),
             'remoteId': rid.isEmpty ? null : rid,
+            'kind': 'text',
+            'senderRole': senderRole,
+            'senderName': senderName,
           });
           return OpResult(true, 'أُرسلت الرسالة — محفوظة في قاعدة بيانات المنصة');
         }
@@ -2263,16 +2279,21 @@ class FinanceEngine {
       final s = await eng.settings(txn);
       final retentionDays = int.tryParse(s['chat.retentionDays'] ?? '') ?? 7;
       final maxMessages = int.tryParse(s['chat.maxMessages'] ?? '') ?? 200;
-      final key = toUserId != null ? threadKeyUsers(fromUserId, toUserId) : threadKeyStore(fromUserId, storeId!);
+      final key = toUserId != null ? threadKeyUsers(fromUserId, toUserId) : (threadKeyOverride ?? threadKeyStore(fromUserId, storeId!));
       final now = DateTime.now();
       await txn.insert('chat_messages', {
         'threadKey': key,
         'fromUserId': fromUserId,
         'toUserId': toUserId,
         'storeId': storeId,
-        'body': text,
+        'body': text.isEmpty && k != 'text' ? (k == 'image' ? '📷 صورة' : '🎙️ رسالة صوتية') : text,
         'createdAt': now.toIso8601String(),
         'expiresAt': now.add(Duration(days: retentionDays)).toIso8601String(),
+        'kind': k,
+        if (attachment != null) 'attachment': attachment,
+        if (audioMs != null) 'audioMs': audioMs,
+        'senderRole': senderRole,
+        'senderName': senderName,
       });
       // حذف المنتهي + قصّ الخيط لحد الرسائل (حد المساحة)
       await txn.rawUpdate('DELETE FROM chat_messages WHERE expiresAt < ?', [now.toIso8601String()]);
@@ -2283,8 +2304,21 @@ class FinanceEngine {
       }
       if (toUserId != null) {
         final from = await eng.userById(txn, fromUserId);
+        final who = (senderName != null && senderName.isNotEmpty) ? senderName : from.name;
         await Ledger.notify(txn, toUserId, 'رسالة جديدة 💬',
-            '${from.name}: ${text.length > 60 ? '${text.substring(0, 60)}…' : text}', type: 'chat');
+            '$who: ${text.length > 60 ? '${text.substring(0, 60)}…' : text}', type: 'chat');
+      } else if (storeId != null) {
+        // v16.18: إشعار صاحب المتجر بوصول رسالة زبون على دردشة المتجر
+        final st = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
+        if (st.isNotEmpty) {
+          final ownerId = st.first['ownerId'] as int?;
+          if (ownerId != null && ownerId != fromUserId) {
+            final from = await eng.userById(txn, fromUserId);
+            final who = (senderName != null && senderName.isNotEmpty) ? senderName : from.name;
+            await Ledger.notify(txn, ownerId, 'رسالة زبون جديد 💬',
+                '${st.first['name']}: $who — ${text.length > 50 ? '${text.substring(0, 50)}…' : text}', type: 'chat');
+          }
+        }
       }
       return OpResult(true, 'أُرسلت الرسالة — ستتزامن مع الخادم عند توفر الاتصال');
     });
@@ -2341,6 +2375,54 @@ class FinanceEngine {
           where: 'threadKey = ?', whereArgs: [threadKey], orderBy: 'id ASC', limit: 300);
       return rows.map(ChatMessage.fromMap).toList();
     });
+  }
+
+  /// v16.18: تعليم رسائل الخيط الوارد كمقروءة (لكل من غير المُعليم)
+  Future<void> chatMarkRead(String threadKey, int viewerId) async {
+    final d = await db;
+    await d.update(
+      'chat_messages',
+      {'readAt': DateTime.now().toIso8601String()},
+      where: 'threadKey = ? AND fromUserId != ? AND readAt IS NULL',
+      whereArgs: [threadKey, viewerId],
+    );
+  }
+
+  /// v16.18: خيوط دردشة متجر للتاجر وصلاحياته — آخر رسالة + غير المقروء + اسم الزبون
+  Future<List<Map<String, Object?>>> chatStoreThreads(int storeId, int viewerId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT cm.threadKey,
+             MAX(cm.id) AS lastId,
+             SUM(CASE WHEN cm.readAt IS NULL AND cm.fromUserId != ? THEN 1 ELSE 0 END) AS unread
+      FROM chat_messages cm
+      WHERE cm.threadKey LIKE ?
+      GROUP BY cm.threadKey
+      ORDER BY lastId DESC''', [viewerId, '%:s$storeId']);
+    final out = <Map<String, Object?>>[];
+    for (final r in rows) {
+      final key = r['threadKey'] as String;
+      final last = await d.query('chat_messages', where: 'threadKey = ?', whereArgs: [key], orderBy: 'id DESC', limit: 1);
+      final lastRow = last.isNotEmpty ? last.first : null;
+      // اسم الزبون من مفتاح الخيط u{id}:s{store}
+      final custId = int.tryParse(key.split(':').first.substring(1));
+      String? custName;
+      if (custId != null) {
+        final u = await d.query('users', where: 'id = ?', whereArgs: [custId], limit: 1);
+        if (u.isNotEmpty) custName = (u.first['name'] ?? u.first['username']) as String?;
+      }
+      out.add({
+        'threadKey': key,
+        'customerId': custId,
+        'customerName': custName ?? 'زبون',
+        'lastBody': lastRow?['body'] ?? '',
+        'lastKind': lastRow?['kind'] ?? 'text',
+        'lastAt': lastRow?['createdAt'] ?? '',
+        'lastFrom': lastRow?['fromUserId'],
+        'unread': (r['unread'] as int?) ?? 0,
+      });
+    }
+    return out;
   }
 
   // ==================== الرصيد المستحق للتاجر ====================

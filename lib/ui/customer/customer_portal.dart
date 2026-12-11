@@ -515,8 +515,10 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                   if (cur == 'USD') {
                                     return const SizedBox.shrink();
                                   }
-                                  final fxUsd = double.tryParse(settings['fx_USD'] ?? '') ?? 2500.0;
-                                  final fxSar = double.tryParse(settings['fx_SAR'] ?? '') ?? 665.0;
+                                  // v16.18: توحيد الأسعار الاحتياطية مع بذور القاعدة (530.5 / 141.33)
+                                  // — كانت قديمة ومتناقضة تعرض مكافئ دولار مضخم
+                                  final fxUsd = double.tryParse(settings['fx_USD'] ?? '') ?? 530.50;
+                                  final fxSar = double.tryParse(settings['fx_SAR'] ?? '') ?? 141.33;
                                   double usdVal = 0.0;
                                   if (cur == 'YER') {
                                     usdVal = (bal / 100.0) / fxUsd; // الأسعار بوحدات كبرى (530.5) — قسمة إضافية على 100 كانت تضخّم المكافئ 100×

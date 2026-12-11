@@ -148,6 +148,30 @@ class Db {
     try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canWalletTransfer INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canWalletWithdraw INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canSettlement INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    // v16.18: صلاحية الرد على دردشات الزبائن — يحددها المالك لكل موظف
+    try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canReplyChat INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+
+    // v16.18: مرفقات الدردشة (صورة/صوت) + دور واسم المرسل + ختم القراءة
+    try { await db.execute("ALTER TABLE chat_messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'"); } catch (_) {}
+    try { await db.execute("ALTER TABLE chat_messages ADD COLUMN attachment TEXT"); } catch (_) {}
+    try { await db.execute("ALTER TABLE chat_messages ADD COLUMN audioMs INTEGER"); } catch (_) {}
+    try { await db.execute("ALTER TABLE chat_messages ADD COLUMN senderRole TEXT"); } catch (_) {}
+    try { await db.execute("ALTER TABLE chat_messages ADD COLUMN senderName TEXT"); } catch (_) {}
+    try { await db.execute("ALTER TABLE chat_messages ADD COLUMN readAt TEXT"); } catch (_) {}
+
+    // v16.18: المفضلة — منتجات ومحلات — مخزّنة في قاعدة البيانات لكل مستخدم
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS favorites (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          refId INTEGER NOT NULL,
+          createdAt TEXT NOT NULL,
+          UNIQUE(userId, kind, refId)
+        )''');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(userId, kind)');
+    } catch (_) {}
 
     // تعديلات الجزء الرابع: فصل محافظ الفروع، الحساب العائلي المقيد، والتسويات، وباقات الإحالة
     try { await db.execute("ALTER TABLE users ADD COLUMN isFamilyRestricted INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
@@ -730,9 +754,29 @@ class Db {
         storeId INTEGER,
         body TEXT NOT NULL,
         createdAt TEXT NOT NULL,
-        expiresAt TEXT NOT NULL
+        expiresAt TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'text',
+        attachment TEXT,
+        audioMs INTEGER,
+        senderRole TEXT,
+        senderName TEXT,
+        readAt TEXT
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_chat_thread ON chat_messages(threadKey, createdAt)');
+
+    // v16.18: المفضلة — منتجات ومحلات — لكل مستخدم من القاعدة لا إعدادات الجهاز
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS favorites (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          userId INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          refId INTEGER NOT NULL,
+          createdAt TEXT NOT NULL,
+          UNIQUE(userId, kind, refId)
+        )''');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(userId, kind)');
+    } catch (_) {}
 
     // إعدادات النظام المالي (الاحتفاظ بالدردشة وسقف الدفع عن الآخرين)
     try {
@@ -858,6 +902,7 @@ class Db {
         canWalletTransfer INTEGER NOT NULL DEFAULT 0,
         canWalletWithdraw INTEGER NOT NULL DEFAULT 0,
         canSettlement INTEGER NOT NULL DEFAULT 0,
+        canReplyChat INTEGER NOT NULL DEFAULT 0,
         UNIQUE(storeId, userId)
       )''');
     await db.execute('''
@@ -2057,7 +2102,13 @@ class Db {
         storeId INTEGER,
         body TEXT NOT NULL,
         createdAt TEXT NOT NULL,
-        expiresAt TEXT NOT NULL
+        expiresAt TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'text',
+        attachment TEXT,
+        audioMs INTEGER,
+        senderRole TEXT,
+        senderName TEXT,
+        readAt TEXT
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_chat_thread ON chat_messages(threadKey, createdAt)');
 

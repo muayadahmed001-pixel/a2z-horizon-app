@@ -26,6 +26,8 @@ import 'merchant_suppliers_payouts_view.dart';
 import 'merchant_supply_procurement_view.dart';
 import 'merchant_sales_analytics_view.dart';
 import 'merchant_staff_view.dart';
+// v16.18: صندوق وارد دردشات الزبائن — ردود الفريق بصلاحيات المالك
+import 'merchant_chat_inbox_view.dart';
 // v16.17.1 نظام ١-٢-٣: ثلاث شاشات Scaffold مستقلة تماماً — لا شاشة مدمجة
 import 'product_entry_step1_view.dart';
 import 'product_quantities_step2_view.dart';
@@ -1098,7 +1100,20 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             _buildStoreActionCircle(
                               icon: Icons.chat_bubble_outline,
                               label: 'المحادثة',
-                              onTap: () => _showChatDialog(context, activeStore),
+                              // v16.18: صندوق وارد دردشات الزبائن — الرد من التاجر
+                              // أو الفريق المخوّل (الاستفسارات تظل متاحة داخل الصندوق)
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => MerchantChatInboxView(
+                                      storeId: activeStore.id,
+                                      storeName: activeStore.name,
+                                      onOpenInquiries: () => _showChatDialog(context, activeStore),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                             _buildStoreActionCircle(
                               icon: Icons.star_outline,

@@ -40,6 +40,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
     bool canTransfer = false;
     bool canWithdraw = false;
     bool canSettle = false;
+    bool canChat = false; // v16.18: صلاحية الرد على دردشات الزبائن
 
     showModalBottomSheet(
       context: context,
@@ -148,31 +149,37 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                             canTransfer = true;
                             canWithdraw = true;
                             canSettle = true;
+                            canChat = true;
                           } else if (roleType == 'SUPERVISOR') {
                             canSales = true;
                             canTransfer = true;
                             canWithdraw = false;
                             canSettle = true;
+                            canChat = true;
                           } else if (roleType == 'TREASURER') {
                             canSales = true;
                             canTransfer = true;
                             canWithdraw = true;
                             canSettle = true;
+                            canChat = false;
                           } else if (roleType == 'CASHIER') {
                             canSales = true;
                             canTransfer = false;
                             canWithdraw = false;
                             canSettle = false;
+                            canChat = true;
                           } else if (roleType == 'DELIVERY_CAPTAIN') {
                             canSales = true;
                             canTransfer = false;
                             canWithdraw = false;
                             canSettle = false;
+                            canChat = true;
                           } else if (roleType == 'INVENTORY_MANAGER') {
                             canSales = false;
                             canTransfer = false;
                             canWithdraw = false;
                             canSettle = false;
+                            canChat = false;
                           }
                         });
                       }
@@ -206,6 +213,14 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     value: canSettle,
                     onChanged: (v) => setMState(() => canSettle = v ?? false),
                   ),
+                  // v16.18: صلاحية الرد على دردشات الزبائن — يحددها المالك لكل موظف
+                  CheckboxListTile(
+                    title: const Text('الرد على دردشات الزبائن', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    subtitle: const Text('متابعة والرد على رسائل الزبائن — نص وصور ورسائل صوتية', style: TextStyle(fontSize: 11)),
+                    secondary: const Icon(Icons.forum_outlined, size: 20),
+                    value: canChat,
+                    onChanged: (v) => setMState(() => canChat = v ?? false),
+                  ),
                   const SizedBox(height: 20),
 
                   ElevatedButton(
@@ -231,6 +246,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                           canWalletTransfer: canTransfer,
                           canWalletWithdraw: canWithdraw,
                           canSettlement: canSettle,
+                          canReplyChat: canChat,
                         );
                         if (!ctx.mounted) return;
                         Navigator.pop(ctx);
@@ -278,6 +294,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
     bool canTransfer = s.canWalletTransfer;
     bool canWithdraw = s.canWalletWithdraw;
     bool canSettle = s.canSettlement;
+    bool canChat = s.canReplyChat; // v16.18: صلاحية الرد على دردشات الزبائن
 
     // نفس قائمة الأدوار/الملصقات المستخدمة في نافذة الإضافة — ونضيف كود الدور الحالي إن كان قديماً خارج القائمة
     final roleItems = <DropdownMenuItem<String>>[
@@ -365,31 +382,37 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                             canTransfer = true;
                             canWithdraw = true;
                             canSettle = true;
+                            canChat = true;
                           } else if (roleType == 'SUPERVISOR') {
                             canSales = true;
                             canTransfer = true;
                             canWithdraw = false;
                             canSettle = true;
+                            canChat = true;
                           } else if (roleType == 'TREASURER') {
                             canSales = true;
                             canTransfer = true;
                             canWithdraw = true;
                             canSettle = true;
+                            canChat = false;
                           } else if (roleType == 'CASHIER') {
                             canSales = true;
                             canTransfer = false;
                             canWithdraw = false;
                             canSettle = false;
+                            canChat = true;
                           } else if (roleType == 'DELIVERY_CAPTAIN') {
                             canSales = true;
                             canTransfer = false;
                             canWithdraw = false;
                             canSettle = false;
+                            canChat = true;
                           } else if (roleType == 'INVENTORY_MANAGER') {
                             canSales = false;
                             canTransfer = false;
                             canWithdraw = false;
                             canSettle = false;
+                            canChat = false;
                           }
                         });
                       }
@@ -423,6 +446,14 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     value: canSettle,
                     onChanged: (v) => setMState(() => canSettle = v ?? false),
                   ),
+                  // v16.18: صلاحية الرد على دردشات الزبائن — يحددها المالك لكل موظف
+                  CheckboxListTile(
+                    title: const Text('الرد على دردشات الزبائن', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    subtitle: const Text('متابعة والرد على رسائل الزبائن — نص وصور ورسائل صوتية', style: TextStyle(fontSize: 11)),
+                    secondary: const Icon(Icons.forum_outlined, size: 20),
+                    value: canChat,
+                    onChanged: (v) => setMState(() => canChat = v ?? false),
+                  ),
                   const SizedBox(height: 20),
 
                   ElevatedButton(
@@ -442,6 +473,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                           canWalletTransfer: canTransfer,
                           canWalletWithdraw: canWithdraw,
                           canSettlement: canSettle,
+                          canReplyChat: canChat,
                         );
                         if (!ctx.mounted) return;
                         Navigator.pop(ctx);

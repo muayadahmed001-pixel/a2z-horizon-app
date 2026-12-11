@@ -22,6 +22,8 @@ import '../common/sheets.dart';
 import '../common/premium.dart';
 import '../common/settings.dart';
 import '../merchant/merchant_shift_handover_view.dart';
+// v16.18: دردشات الزبائن — للكاشير ومن يمنحه المالك صلاحية الرد
+import '../merchant/merchant_chat_inbox_view.dart';
 import 'pos_catalog_view.dart';
 
 class PosPortal extends StatefulWidget {
@@ -2027,7 +2029,34 @@ class _PosInquiriesState extends State<_PosInquiries> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: A2ZAppBar(title: 'استفسارات العملاء'),
+      appBar: A2ZAppBar(
+        title: 'استفسارات العملاء',
+        actions: [
+          // v16.18: دخول دردشات الزبائن — للكاشير ومن يمنحه المالك صلاحية الرد
+          IconButton(
+            tooltip: 'دردشات الزبائن',
+            icon: const Icon(Icons.forum_outlined, size: 20),
+            onPressed: () async {
+              try {
+                final stores = await app.repo.myStoresOf(app.me!.id);
+                if (stores.isEmpty) {
+                  if (context.mounted) toast(context, 'لا متجر مرتبط بحسابك', error: true);
+                  return;
+                }
+                if (!context.mounted) return;
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MerchantChatInboxView(storeId: stores.first.id, storeName: stores.first.name),
+                  ),
+                );
+              } catch (_) {
+                if (context.mounted) toast(context, 'تعذر فتح الدردشات', error: true);
+              }
+            },
+          ),
+        ],
+      ),
       body: FutureBuilder<List<dynamic>>(
         future: Future.wait([
           app.repo.myStoresOf(app.me!.id),

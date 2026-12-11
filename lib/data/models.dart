@@ -123,6 +123,7 @@ class StaffMemberInfo {
   final bool canWalletTransfer;
   final bool canWalletWithdraw;
   final bool canSettlement;
+  final bool canReplyChat; // v16.18: الرد على دردشات الزبائن — يحددها المالك
 
   StaffMemberInfo({
     required this.userId,
@@ -136,6 +137,7 @@ class StaffMemberInfo {
     required this.canWalletTransfer,
     required this.canWalletWithdraw,
     required this.canSettlement,
+    this.canReplyChat = false,
   });
 }
 
@@ -3212,6 +3214,13 @@ class ChatMessage {
   final String expiresAt;
   // v16.9.14: مزامنة الخادم
   final String? remoteId;
+  // v16.18: المرفقات (صورة/صوت) + دور واسم المرسل + ختم القراءة
+  final String kind; // text | image | voice
+  final String? attachment; // data-URL (base64) للصورة أو مقطع الصوت
+  final int? audioMs; // مدة المقطع الصوتي بالمللي ثانية
+  final String? senderRole; // CUSTOMER / MERCHANT / CASHIER / DELIVERY_CAPTAIN / GENERAL_MANAGER / SUPERVISOR
+  final String? senderName; // اسم ظاهر للطرف الآخر (مثلاً: «الكاشير — أحمد»)
+  final String? readAt; // وقت قراءة الرسالة من الطرف الآخر
 
   ChatMessage({
     required this.id,
@@ -3223,6 +3232,12 @@ class ChatMessage {
     required this.createdAt,
     required this.expiresAt,
     this.remoteId,
+    this.kind = 'text',
+    this.attachment,
+    this.audioMs,
+    this.senderRole,
+    this.senderName,
+    this.readAt,
   });
 
   factory ChatMessage.fromMap(Map<String, Object?> m) => ChatMessage(
@@ -3235,6 +3250,35 @@ class ChatMessage {
         createdAt: (m['createdAt'] ?? '') as String,
         expiresAt: (m['expiresAt'] ?? '') as String,
         remoteId: m['remoteId'] as String?,
+        kind: (m['kind'] ?? 'text') as String,
+        attachment: m['attachment'] as String?,
+        audioMs: m['audioMs'] as int?,
+        senderRole: m['senderRole'] as String?,
+        senderName: m['senderName'] as String?,
+        readAt: m['readAt'] as String?,
+      );
+
+  bool get isImage => kind == 'image';
+  bool get isVoice => kind == 'voice';
+  bool get hasAttachment => attachment != null && attachment!.isNotEmpty;
+}
+
+/// عنصر مفضلة (v16.18) — منتج أو محل — مخزَّن في قاعدة البيانات لكل مستخدم
+class Favorite {
+  final int id;
+  final int userId;
+  final String kind; // PRODUCT | STORE
+  final int refId; // معرف المنتج أو المتجر
+  final String createdAt;
+
+  Favorite({required this.id, required this.userId, required this.kind, required this.refId, required this.createdAt});
+
+  factory Favorite.fromMap(Map<String, Object?> m) => Favorite(
+        id: m['id'] as int,
+        userId: m['userId'] as int,
+        kind: (m['kind'] ?? 'PRODUCT') as String,
+        refId: m['refId'] as int,
+        createdAt: (m['createdAt'] ?? '') as String,
       );
 }
 

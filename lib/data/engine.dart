@@ -633,9 +633,13 @@ class Engine {
         if (lockRows.isNotEmpty) {
           final lastBuy = DateTime.tryParse((lockRows.first['lastBuyAt'] ?? '') as String);
           if (lastBuy != null) {
+            // v16.18: مدة القفل من إعدادات القاعدة (metal_lock_hours) — تعديل الإدارة يسري
+            // فوراً دون إصدار جديد، والثابت 4 ساعات يبقى احتياطاً عند غياب الإعداد
+            final sCfg = await settings(txn);
+            final lockHours = int.tryParse(sCfg['metal_lock_hours'] ?? '') ?? metalSellLockHours;
             final hrs = DateTime.now().difference(lastBuy).inHours;
-            if (hrs < metalSellLockHours) {
-              throw OpFail('ممنوع البيع قبل $metalSellLockHours ساعات من آخر شراء (حماية من المضاربة) — باقي ${metalSellLockHours - hrs} ساعة');
+            if (hrs < lockHours) {
+              throw OpFail('ممنوع البيع قبل $lockHours ساعات من آخر شراء (حماية من المضاربة) — باقي ${lockHours - hrs} ساعة');
             }
           }
         }

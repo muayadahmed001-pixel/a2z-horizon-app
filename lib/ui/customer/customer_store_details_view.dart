@@ -46,11 +46,13 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
   bool _loading = true;
   List<Map<String, Object?>> _cartItems = [];
   Map<int, MerchantOffer> _offersByProduct = {}; // v16.15 العروض النشطة: productId → العرض
+  bool _isFavStore = false; // v16.18: قلب المفضلة للمتجر
 
   @override
   void initState() {
     super.initState();
     _loadData();
+    _loadFavStore();
   }
 
   @override
@@ -154,13 +156,27 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     );
   }
 
-  void _openInquiriesSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _StoreInquiriesSheet(store: widget.store),
-    );
+  // v16.18: قلب المفضلة للمتجر — بدل زر الاستفسار الثاني (علامة دردشة واحدة تبقى في الرأس)
+  // «بدل واحدة من الدردشات أعمل قلب أضافة الى المفضله — المفضلة منتجات ومحلات»
+  Future<void> _loadFavStore() async {
+    final app = context.read<AppState>();
+    if (app.me == null) return;
+    final fav = await app.repo.isFavorite(userId: app.me!.id, kind: 'STORE', refId: widget.store.id);
+    if (!mounted) return;
+    setState(() => _isFavStore = fav);
+  }
+
+  Future<void> _toggleFavStore() async {
+    final app = context.read<AppState>();
+    if (app.me == null) {
+      toast(context, 'سجّل الدخول أولاً لحفظ المتجر في المفضلة', error: true);
+      return;
+    }
+    final added = await app.repo.toggleFavorite(userId: app.me!.id, kind: 'STORE', refId: widget.store.id);
+    if (!mounted) return;
+    setState(() => _isFavStore = added);
+    toast(context, added ? 'أُضيف المتجر إلى المفضلة ♥ — ستجده مع منتجاتك المفضلة' : 'أُزيل المتجر من المفضلة');
+    app.bump();
   }
 
   void _openStoreMap() {
@@ -557,18 +573,32 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                             ],
                           ),
                         ),
-                        // زر استفسار الكاشير
-                        ElevatedButton.icon(
-                          onPressed: _openInquiriesSheet,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white.withValues(alpha: 0.95),
-                            foregroundColor: A2Z.navyDark,
-                            elevation: 4,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        // v16.18: قلب المفضلة ♥ — حفظ المتجر في المفضلة (منتجات ومحلات)
+                        InkWell(
+                          onTap: _toggleFavStore,
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.95),
+                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: [
+                                BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 6, offset: const Offset(0, 2)),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _isFavStore ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                  size: 16,
+                                  color: _isFavStore ? const Color(0xFFEF4444) : A2Z.navyDark,
+                                ),
+                                const SizedBox(width: 6),
+                                Text('المفضلة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.navyDark)),
+                              ],
+                            ),
                           ),
-                          icon: const Icon(Icons.chat_bubble_outline, size: 16, color: A2Z.royalBlue),
-                          label: const Text('استفسار', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                         ),
                       ],
                     ),
@@ -1235,305 +1265,6 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
               ),
             )
           : null,
-    );
-  }
-}
-
-/// ورقة استفسارات المتجر مع الكاشير (Store Inquiries BottomSheet)
-class _StoreInquiriesSheet extends StatefulWidget {
-  final Store store;
-
-  const _StoreInquiriesSheet({required this.store});
-
-  @override
-  State<_StoreInquiriesSheet> createState() => _StoreInquiriesSheetState();
-}
-
-class _StoreInquiriesSheetState extends State<_StoreInquiriesSheet> {
-  final TextEditingController _msgCtrl = TextEditingController();
-  bool _sending = false;
-  bool _sentSuccess = false;
-  List<StoreInquiry> _myInquiries = [];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadMyInquiries();
-  }
-
-  @override
-  void dispose() {
-    _msgCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadMyInquiries() async {
-    final app = context.read<AppState>();
-    final list = await app.repo.userInquiries(userId: app.me!.id, storeId: widget.store.id);
-    if (!mounted) return;
-    setState(() {
-      _myInquiries = list;
-      _loading = false;
-    });
-  }
-
-  Future<void> _send() async {
-    final text = _msgCtrl.text.trim();
-    if (text.length < 2) return;
-    setState(() => _sending = true);
-    final app = context.read<AppState>();
-    final r = await app.repo.createInquiry(
-      storeId: widget.store.id,
-      userId: app.me!.id,
-      message: text,
-    );
-    if (!mounted) return;
-    setState(() {
-      _sending = false;
-      if (r.ok) {
-        _sentSuccess = true;
-        _msgCtrl.clear();
-      }
-    });
-    if (r.ok) {
-      _loadMyInquiries();
-      Future.delayed(const Duration(seconds: 4), () {
-        if (mounted) setState(() => _sentSuccess = false);
-      });
-    } else {
-      toast(context, r.message, error: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
-      decoration: BoxDecoration(
-        color: A2Z.surfaceOf(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.only(
-        top: 20,
-        left: 20,
-        right: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: A2Z.royalSoft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.chat_outlined, color: A2Z.royalBlue, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'استفسار — ${widget.store.name}',
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            'سؤالك يصل للكاشير مباشرة وتصلك الإجابة هنا',
-                            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'إغلاق',
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          if (_sentSuccess)
-            Container(
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFBBF7D0)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 20),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'وصل استفسارك للكاشير — ستصلك الإجابة في الإشعارات وقائمتك هنا',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF166534)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-          // حقل إرسال الاستفسار
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: A2Z.softBgOf(context),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: A2Z.lineOf(context)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _msgCtrl,
-                  maxLines: 3,
-                  maxLength: 500,
-                  style: TextStyle(color: A2Z.inkOf(context), fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'اكتب سؤالك للمتجر... مثال: هل الطبق الفلاني متوفر اليوم؟ كم مدة التوصيل لمنطقتي؟',
-                    hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
-                    border: InputBorder.none,
-                    counterText: '',
-                  ),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _msgCtrl,
-                      builder: (_, val, __) => Text(
-                        '${val.text.length}/500',
-                        style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
-                      ),
-                    ),
-                    ElevatedButton(
-                      onPressed: _sending ? null : _send,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: A2Z.royalBlue,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      ),
-                      child: _sending
-                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('إرسال الاستفسار ←', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // سجل الاستفسارات السابقة
-          const Text(
-            'استفساراتك السابقة لهذا المتجر:',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.ink2),
-          ),
-          const SizedBox(height: 8),
-
-          Expanded(
-            child: _loading
-                ? const Center(child: LoadingView())
-                : _myInquiries.isEmpty
-                    ? Center(
-                        child: Text(
-                          'لا توجد استفسارات سابقة لهذا المتجر',
-                          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context).withValues(alpha: 0.8)),
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: _myInquiries.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (ctx, i) {
-                          final inq = _myInquiries[i];
-                          final isAnswered = inq.status == 'ANSWERED' || inq.reply != null;
-                          return Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        inq.message,
-                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: isAnswered ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        isAnswered ? 'تم الرد ✓' : 'قيد الانتظار',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w900,
-                                          color: isAnswered ? const Color(0xFF166534) : const Color(0xFFB45309),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (inq.reply != null && inq.reply!.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF0FDF4),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: const Color(0xFFDCFCE7)),
-                                    ),
-                                    child: Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Icon(Icons.storefront_rounded, size: 12, color: A2Z.okOf(context)),
-                                        Expanded(
-                                          child: Text(
-                                            inq.reply!,
-                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF166534)),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-          ),
-        ],
-      ),
     );
   }
 }

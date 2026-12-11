@@ -6,7 +6,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -113,17 +112,25 @@ class _MarketScreenState extends State<MarketScreen> {
 
   Future<void> _loadFavorites() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final list = prefs.getStringList('a2z-favs') ?? [];
+      // v16.18: المفضلة من قاعدة البيانات (جدول favorites) — لا من إعدادات الجهاز
+      final app = context.read<AppState>();
+      if (app.me == null) return;
+      final favs = await app.repo.favorites(app.me!.id, kind: 'PRODUCT');
       if (mounted) {
         setState(() {
-          _favorites.addAll(list.map((e) => int.tryParse(e) ?? 0).where((e) => e > 0));
+          _favorites.clear();
+          _favorites.addAll(favs.map((f) => f.refId));
         });
       }
     } catch (_) {}
   }
 
   Future<void> _toggleFavorite(int productId) async {
+    final app = context.read<AppState>();
+    if (app.me == null) {
+      A2ZToast.error(context, 'سجّل الدخول أولاً لحفظ المنتجات في المفضلة');
+      return;
+    }
     setState(() {
       if (_favorites.contains(productId)) {
         _favorites.remove(productId);
@@ -134,8 +141,8 @@ class _MarketScreenState extends State<MarketScreen> {
       }
     });
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList('a2z-favs', _favorites.map((e) => e.toString()).toList());
+      // v16.18: التخزين في قاعدة البيانات لكل مستخدم — يعمل عبر الجهاز نفسه دائماً
+      await app.repo.toggleFavorite(userId: app.me!.id, kind: 'PRODUCT', refId: productId);
     } catch (_) {}
   }
 
