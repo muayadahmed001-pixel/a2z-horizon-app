@@ -1,11 +1,20 @@
 // ============================================================
-// A2Z HORIZON — الشاشة (٣) التسعير والبيع — نظام ١-٢-٣ (v16.17.1)
+// A2Z HORIZON — الشاشة (٣) التسعير والبيع — نظام ١-٢-٣ (v16.18.4)
 // شاشة Scaffold مستقلة تماماً تُفتح مباشرة من بطاقة (٣) في الرئيسية:
 //  • تعرض جميع المنتجات مع كميتها الحالية وفلاتر (الكل / غير مسعّر / مسعّر).
-//  • اختيار وحدة البيع من وحدات الرمز (كيلو، نص كيلو، ربع كيلو، نفر،
-//    حبة، قلاص، لتر…) وإدخال مستويات الأسعار: سعر التجزئة (إجباري)،
-//    سعر الجملة (اختياري)، جملة الجملة (اختياري)، سعر خاص / كميات
-//    خاصة (اختياري — بقاعدة القفل الحالية: سعران مفعّلان على الأقل).
+//  • التسعير الذكي حسب رمز المنتج — حرفياً من الملف المرجعي HTML:
+//     – رمز الوجبات 🍔: «السعر الأساسي والأحجام» (صغير/وسط/كبير بأسعارها)
+//       + «الإضافات والخيارات» (مجانية ومدفوعة مع مفتاح توفّر سريع)
+//       → تُحفظ مجموعة خيارات «الحجم» + «الإضافات» (نوع OPTIONS).
+//     – رموز الوزن/البقالة 🥩🐟🌶️🍎⛽🛒📦: «تفعيل البيع بالمبلغ» بسعر
+//       الكيلو/اللتر المرجعي (الزبون يكتب المبلغ فيحسب النظام الكمية →
+//       نوع WEIGHT) و/أو «تعدد وحدات البيع» بأسعار مستقلة (كيلو 4000
+//       + ربع كيلو 1000 → مجموعة خيارات «وحدة البيع»).
+//     – بقية الرموز: وحدة البيع من وحدات الرمز + مستويات الأسعار
+//       (تجزئة إجباري / جملة / جملة الجملة / طلب السعر الخاص بقاعدة
+//       القفل: سعران مفعّلان على الأقل).
+//  • سطر سعر التكلفة بنفس حجم سطر الكمية (للتاجر فقط — لا يُرسل للعميل)،
+//    يُدخل من الخطوة (١) ويُعدَّل من هنا مع التسعير.
 //  • عند الحفظ يتفعّل المنتج ويظهر في تبويب «القائمة» فوراً.
 // ============================================================
 import 'package:flutter/material.dart';
@@ -17,6 +26,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import 'merchant_product_wizard.dart' show PricingOption, PricingOptionGroup, decodeOptionGroups, encodeOptionGroups;
 import 'step123_shared.dart';
 
 class ProductPricingStep3View extends StatefulWidget {
@@ -104,6 +114,9 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
     required String bulkText,
     required bool special,
     String? costText,
+    String? pricingType,
+    int? unitPrice,
+    String? optionsJson,
   }) async {
     // v16.18.3: سعر التكلفة — يُحلل إن وُجد ويُحفظ مع التسعير (للتاجر فقط)
     var effCost = -1; // -1 = لا تغيير
@@ -152,6 +165,9 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
       bulkMinQty: p.bulkMinQty,
       isSpecialPrice: special,
       costPrice: effCost,
+      pricingType: pricingType,
+      unitPrice: unitPrice,
+      optionsJson: optionsJson,
     );
     if (!mounted) return;
     toast(context, r.message, error: !r.ok);
@@ -200,7 +216,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
       children: [
         Banner123(
           title: 'سعّر كل منتج بوحدة البيع — والحفظ يُفعّل البيع ويظهر المنتج للزبائن',
-          sub: 'سعر التجزئة إجباري، والجملة وجملة الجملة اختيارية بمستوياتها الحالية، وطلب السعر الخاص بقاعدة القفل (سعران مفعّلان على الأقل).',
+          sub: 'الوجبات 🍔 تُسعّر بأحجامها وإضافاتها، ورموز الوزن والبقالة بوحدات متعددة أو بالمبلغ المرجعي، وسعر التجزئة إجباري لبقية الرموز.',
           color: k123Amber,
         ),
         const SizedBox(height: 10),
@@ -279,29 +295,57 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
         else
           for (final p in list)
             _PricingCard(
-              key: ValueKey('price123-${p.id}-${p.price}-${p.wholesalePrice}-${p.bulkPrice}-${p.isSpecialPrice}-${p.active}-${p.unit}'),
+              key: ValueKey('price123-${p.id}-${p.price}-${p.wholesalePrice}-${p.bulkPrice}-${p.isSpecialPrice}-${p.active}-${p.unit}-${p.pricingType}-${p.unitPrice}-${p.optionsJson.length}'),
               product: p,
-              onSave: ({required unit, required retailText, required wholesaleText, required bulkText, required special, costText}) =>
-                  _savePricing(p, unit: unit, retailText: retailText, wholesaleText: wholesaleText, bulkText: bulkText, special: special, costText: costText),
+              onSave: ({
+                required unit,
+                required retailText,
+                required wholesaleText,
+                required bulkText,
+                required special,
+                costText,
+                pricingType,
+                unitPrice,
+                optionsJson,
+              }) =>
+                  _savePricing(p,
+                      unit: unit,
+                      retailText: retailText,
+                      wholesaleText: wholesaleText,
+                      bulkText: bulkText,
+                      special: special,
+                      costText: costText,
+                      pricingType: pricingType,
+                      unitPrice: unitPrice,
+                      optionsJson: optionsJson),
             ),
       ],
     );
   }
 }
 
+/// مواصفة الحفظ الموسّعة التي تمررها البطاقة للأعلى
+typedef _PricingSave = Future<void> Function({
+  required String unit,
+  required String retailText,
+  required String wholesaleText,
+  required String bulkText,
+  required bool special,
+  String? costText,
+  String? pricingType,
+  int? unitPrice,
+  String? optionsJson,
+});
+
 // ============================================================
-// بطاقة التسعير — وحدة البيع من وحدات الرمز + الأسعار + تفعيل البيع
+// بطاقة التسعير — التسعير الذكي حسب رمز المنتج (من الملف المرجعي):
+//  • الوجبات 🍔 → محرر الأحجام + محرر الإضافات (مفتاح توفّر سريع)
+//  • الوزن/البقالة → تفعيل البيع بالمبلغ + تعدد وحدات البيع بأسعارها
+//  • البقية → وحدة البيع من وحدات الرمز + الأسعار الأربعة
 // ============================================================
 class _PricingCard extends StatefulWidget {
   final Product product;
-  final Future<void> Function({
-    required String unit,
-    required String retailText,
-    required String wholesaleText,
-    required String bulkText,
-    required bool special,
-    String? costText,
-  }) onSave;
+  final _PricingSave onSave;
 
   const _PricingCard({super.key, required this.product, required this.onSave});
 
@@ -320,6 +364,19 @@ class _PricingCardState extends State<_PricingCard> {
   // v16.18.3: تعديل سعر التكلفة من شاشة التسعير — يُحفظ مع الأسعار
   late final TextEditingController _costCtrl;
 
+  // ---------- v16.18.4: محرر الوجبات (الأحجام + الإضافات) ----------
+  final List<_SzRow> _sizes = [];
+  final List<_AdRow> _addons = [];
+  final _newAdNameCtrl = TextEditingController();
+  final _newAdPriceCtrl = TextEditingController();
+
+  // ---------- v16.18.4: محرر الوزن/البقالة (المبلغ + تعدد الوحدات) ----------
+  bool _amountOn = false;
+  late final TextEditingController _refPriceCtrl; // سعر الكيلو/اللتر المرجعي
+  final List<_UnitRow> _unitRows = [];
+  final _newUnitNameCtrl = TextEditingController();
+  final _newUnitPriceCtrl = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -330,8 +387,68 @@ class _PricingCardState extends State<_PricingCard> {
     _wholesaleCtrl = TextEditingController(text: p.wholesalePrice > 0 ? Money.fmt(p.wholesalePrice) : '');
     _bulkCtrl = TextEditingController(text: p.bulkPrice > 0 ? Money.fmt(p.bulkPrice) : '');
     _costCtrl = TextEditingController(text: p.costPrice > 0 ? Money.fmt(p.costPrice) : '');
+    _refPriceCtrl = TextEditingController();
     // غير المسعّر يُفتح تلقائياً للتسعير الفوري — كما في الملف المرجعي
     _expanded = p.price <= 0;
+    _prefillSmartEditors();
+  }
+
+  /// v16.18.4: تعبئة محررات التسعير الذكي من حالة المنتج الحالية —
+  /// الأحجام/الإضافات من مجموعات الخيارات القائمة، والوحدات من مجموعة
+  /// «وحدة البيع» أو من وحدات الرمز، والمبلغ المرجعي من نوع WEIGHT.
+  void _prefillSmartEditors() {
+    final p = widget.product;
+    final groups = decodeOptionGroups(p.optionsJson);
+    PricingOptionGroup? groupBy(String title) {
+      for (final g in groups) {
+        if (g.title.trim() == title) return g;
+      }
+      return null;
+    }
+
+    if (_isMeal) {
+      // الأحجام: من مجموعة «الحجم» أو الأسماء الافتراضية (صغير/وسط/كبير)
+      final g = groupBy('الحجم');
+      if (g != null && g.options.isNotEmpty) {
+        for (final o in g.options) {
+          _sizes.add(_SzRow(o.name, Money.fmt(p.price + o.extraMinor)));
+        }
+      } else {
+        for (final n in ['صغير', 'وسط', 'كبير']) {
+          _sizes.add(_SzRow(n, ''));
+        }
+        if (p.price > 0) _sizes.first.price.text = Money.fmt(p.price);
+      }
+      // الإضافات: من مجموعة «الإضافات» أو الافتراضية (شطة/ثوم مجاناً)
+      final ga = groupBy('الإضافات');
+      if (ga != null && ga.options.isNotEmpty) {
+        for (final o in ga.options) {
+          _addons.add(_AdRow(o.name, Money.fmt(o.extraMinor), true));
+        }
+      } else {
+        _addons.add(_AdRow('شطة', '0', true));
+        _addons.add(_AdRow('ثوم', '0', true));
+      }
+    } else if (_sellsByWeight) {
+      _amountOn = p.pricingType == 'WEIGHT';
+      // وحدات البيع: من مجموعة «وحدة البيع» أو وحدات الرمز (الأولى = الحالية)
+      final gu = groupBy('وحدة البيع');
+      if (gu != null && gu.options.isNotEmpty) {
+        for (final o in gu.options) {
+          _unitRows.add(_UnitRow(o.name, Money.fmt(p.price + o.extraMinor), true));
+        }
+        if (_unitRows.isNotEmpty) _unit = _unitRows.first.name;
+      } else {
+        for (final u in units123ForProduct(p.emoji, p.unit)) {
+          final isCur = u == p.unit;
+          _unitRows.add(_UnitRow(u, isCur && p.price > 0 ? Money.fmt(p.price) : '', isCur));
+        }
+      }
+      // المبلغ المرجعي: من unitPrice (نوع WEIGHT) أو سعر التجزئة الحالي
+      _refPriceCtrl.text = p.unitPrice > 0
+          ? Money.fmt(p.unitPrice)
+          : (p.price > 0 ? Money.fmt(p.price) : '');
+    }
   }
 
   @override
@@ -340,20 +457,176 @@ class _PricingCardState extends State<_PricingCard> {
     _wholesaleCtrl.dispose();
     _bulkCtrl.dispose();
     _costCtrl.dispose();
+    _refPriceCtrl.dispose();
+    _newAdNameCtrl.dispose();
+    _newAdPriceCtrl.dispose();
+    _newUnitNameCtrl.dispose();
+    _newUnitPriceCtrl.dispose();
+    for (final r in _sizes) {
+      r.dispose();
+    }
+    for (final r in _addons) {
+      r.dispose();
+    }
+    for (final r in _unitRows) {
+      r.dispose();
+    }
     super.dispose();
   }
 
   Product get p => widget.product;
+  bool get _isMeal => isFoodSymbol123(symbol123ForProduct(p.emoji).id);
+  bool get _sellsByWeight => sellsByWeight123(symbol123ForProduct(p.emoji).id);
 
   Future<void> _save() async {
     if (_busy) return;
     setState(() => _busy = true);
-    await widget.onSave(unit: _unit, retailText: _retailCtrl.text, wholesaleText: _wholesaleCtrl.text, bulkText: _bulkCtrl.text, special: _special, costText: _costCtrl.text);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (p.price > 0) _expanded = false;
-    });
+    try {
+      if (_isMeal) {
+        await _saveMeal();
+      } else if (_sellsByWeight) {
+        await _saveWeight();
+      } else {
+        await _saveSimple();
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          if (p.price > 0) _expanded = false;
+        });
+      }
+    }
+  }
+
+  /// حفظ الوجبات 🍔 — الأحجام بأسعارها المطلقة → مجموعة «الحجم» (إجبارية)،
+  /// والإضافات المفعّلة → مجموعة «الإضافات» (اختيارية). السعر الأساسي =
+  /// أول حجم (كما في الملف المرجعي: retailPrice = mealSizes[0].price).
+  /// المجموعات الأخرى المنشأة من نموذج التاجر الكامل تُحفظ كما هي.
+  Future<void> _saveMeal() async {
+    final sizes = _sizes.where((r) => r.name.trim().isNotEmpty).toList();
+    final pricedSizes = sizes.where((r) => Money.parseCur(r.price.text) > 0).toList();
+    if (pricedSizes.isEmpty) {
+      toast(context, 'أدخل سعر حجم واحد على الأقل (صغير/وسط/كبير)', error: true);
+      return;
+    }
+    final base = Money.parseCur(pricedSizes.first.price.text);
+    final sizeGroup = PricingOptionGroup(title: 'الحجم', requiredGroup: true, options: [
+      for (final s in pricedSizes) PricingOption(name: s.name.trim(), extraMinor: Money.parseCur(s.price.text) - base),
+    ]);
+    final activeAddons = _addons.where((a) => a.enabled && a.name.trim().isNotEmpty).toList();
+    // الحفاظ على أي مجموعات أخرى صنعها التاجر من نموذج التاجر الكامل
+    final preserved = decodeOptionGroups(p.optionsJson)
+        .where((g) {
+          final t = g.title.trim();
+          return t != 'الحجم' && t != 'الإضافات';
+        })
+        .toList();
+    final groups = <PricingOptionGroup>[...preserved, sizeGroup];
+    if (activeAddons.isNotEmpty) {
+      // سعر الإضافة: 0 = مجانية؛ سالب يُرفع إلى صفر (لا خصومات على الإضافات)
+      final addonOptions = <PricingOption>[
+        for (final a in activeAddons)
+          PricingOption(
+            name: a.name.trim(),
+            extraMinor: () {
+              final v = Money.parseCur(a.price.text);
+              return v < 0 ? 0 : v;
+            }(),
+          ),
+      ];
+      groups.add(PricingOptionGroup(title: 'الإضافات', requiredGroup: false, options: addonOptions));
+    }
+    _retailCtrl.text = Money.fmt(base); // السعر الأساسي = أول حجم — كالملف المرجعي
+    await widget.onSave(
+      unit: _unit,
+      retailText: _retailCtrl.text,
+      wholesaleText: _wholesaleCtrl.text,
+      bulkText: _bulkCtrl.text,
+      special: _special,
+      costText: _costCtrl.text,
+      pricingType: 'OPTIONS',
+      optionsJson: encodeOptionGroups(groups),
+    );
+  }
+
+  /// حفظ الوزن/البقالة — إما «البيع بالمبلغ» (WEIGHT بسعر مرجعي)،
+  /// أو «تعدد وحدات البيع» بأسعار مستقلة (OPTIONS بمجموعة «وحدة البيع»)،
+  /// أو وحدة واحدة ببساطة (FIXED). كالملف المرجعي حرفياً في السلوك.
+  Future<void> _saveWeight() async {
+    if (_amountOn) {
+      final ref = Money.parseCur(_refPriceCtrl.text);
+      if (ref <= 0) {
+        toast(context, 'البيع بالمبلغ يتطلب سعر الوحدة المرجعي (سعر الكيلو/اللتر) أكبر من صفر', error: true);
+        return;
+      }
+      _retailCtrl.text = Money.fmt(ref);
+      await widget.onSave(
+        unit: _unit,
+        retailText: _retailCtrl.text,
+        wholesaleText: _wholesaleCtrl.text,
+        bulkText: _bulkCtrl.text,
+        special: _special,
+        costText: _costCtrl.text,
+        pricingType: 'WEIGHT',
+        unitPrice: ref,
+        optionsJson: '',
+      );
+      return;
+    }
+    final rows = _unitRows.where((r) => r.enabled && r.name.trim().isNotEmpty).toList();
+    final priced = rows.where((r) => Money.parseCur(r.price.text) > 0).toList();
+    if (priced.isEmpty) {
+      toast(context, 'فعّل وحدة بيع واحدة على الأقل مع سعرها (أو فعّل البيع بالمبلغ)', error: true);
+      return;
+    }
+    final base = Money.parseCur(priced.first.price.text);
+    _unit = priced.first.name.trim();
+    if (priced.length == 1) {
+      _retailCtrl.text = Money.fmt(base);
+      await widget.onSave(
+        unit: _unit,
+        retailText: _retailCtrl.text,
+        wholesaleText: _wholesaleCtrl.text,
+        bulkText: _bulkCtrl.text,
+        special: _special,
+        costText: _costCtrl.text,
+        pricingType: 'FIXED',
+        optionsJson: '',
+      );
+      return;
+    }
+    final unitGroup = PricingOptionGroup(title: 'وحدة البيع', requiredGroup: true, options: [
+      for (final r in priced) PricingOption(name: r.name.trim(), extraMinor: Money.parseCur(r.price.text) - base),
+    ]);
+    // الحفاظ على أي مجموعات أخرى صنعها التاجر من نموذج التاجر الكامل
+    final preserved = decodeOptionGroups(p.optionsJson)
+        .where((g) => g.title.trim() != 'وحدة البيع')
+        .toList();
+    _retailCtrl.text = Money.fmt(base);
+    await widget.onSave(
+      unit: _unit,
+      retailText: _retailCtrl.text,
+      wholesaleText: _wholesaleCtrl.text,
+      bulkText: _bulkCtrl.text,
+      special: _special,
+      costText: _costCtrl.text,
+      pricingType: 'OPTIONS',
+      optionsJson: encodeOptionGroups([...preserved, unitGroup]),
+    );
+  }
+
+  /// حفظ الرموز البسيطة (ملابس/أحذية/أثاث/كهربائية/صيدلية/إلكترونيات…) —
+  /// نفس مسار الشاشة الأصلي: وحدة + الأسعار، مع الإبقاء على نوع التسعير الحالي.
+  Future<void> _saveSimple() async {
+    await widget.onSave(
+      unit: _unit,
+      retailText: _retailCtrl.text,
+      wholesaleText: _wholesaleCtrl.text,
+      bulkText: _bulkCtrl.text,
+      special: _special,
+      costText: _costCtrl.text,
+    );
   }
 
   @override
@@ -361,6 +634,11 @@ class _PricingCardState extends State<_PricingCard> {
     final sym = symbol123ForProduct(p.emoji);
     final units = units123ForProduct(p.emoji, p.unit);
     final priced = p.price > 0;
+    final typeBadge = p.pricingType == 'WEIGHT'
+        ? ' • بالمبلغ'
+        : p.pricingType == 'OPTIONS'
+            ? (p.optionsJson.contains('الحجم') ? ' • أحجام وإضافات' : ' • وحدات متعددة')
+            : '';
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -400,6 +678,16 @@ class _PricingCardState extends State<_PricingCard> {
                               style: TextStyle(fontSize: 10.5, color: k123Blue, fontWeight: FontWeight.w700),
                             ),
                           ),
+                        if (typeBadge.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              'طريقة البيع${typeBadge.replaceAll(' • ', ': ')}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF0D9488)),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -423,7 +711,7 @@ class _PricingCardState extends State<_PricingCard> {
               ),
             ),
           ),
-          // ---------- التفاصيل: وحدة البيع + الأسعار الأربعة ----------
+          // ---------- التفاصيل: التسعير الذكي حسب الرمز ----------
           if (_expanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -431,32 +719,11 @@ class _PricingCardState extends State<_PricingCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Divider(height: 18),
-                  Text('وحدة البيع:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
-                  const SizedBox(height: 2),
-                  Text('وحدات رمز «${sym.name}» — تغيير الوحدة يعني أن الأسعار الجديدة تُحسب بالوحدة الجديدة', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final u in units)
-                        InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => setState(() => _unit = u),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: _unit == u ? k123Blue : A2Z.surfaceOf(context),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: _unit == u ? k123Blue : A2Z.lineOf(context)),
-                            ),
-                            child: Text(u, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _unit == u ? Colors.white : A2Z.inkSoftOf(context))),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                  if (_isMeal) ..._buildMealEditor(context, sym),
+                  if (_sellsByWeight) ..._buildWeightEditor(context, sym),
+                  if (!_isMeal && !_sellsByWeight) ..._buildSimpleEditor(context, sym, units),
                   // v16.18.3: سعر التكلفة — تعديل من هنا، يُحفظ مع التسعير، للتاجر فقط
+                  const SizedBox(height: 8),
                   TextField(
                     controller: _costCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -469,74 +736,6 @@ class _PricingCardState extends State<_PricingCard> {
                       prefixIcon: Icon(Icons.payments_outlined, size: 18),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _retailCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
-                          decoration: const InputDecoration(labelText: 'سعر التجزئة *', hintText: 'مثال: 2500', border: OutlineInputBorder(), isDense: true),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _wholesaleCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
-                          decoration: InputDecoration(labelText: 'سعر الجملة', hintText: 'اختياري — من ${p.minWholesaleUnitsText} ${p.unit}', border: const OutlineInputBorder(), isDense: true),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _bulkCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
-                          decoration: InputDecoration(labelText: 'جملة الجملة', hintText: 'اختياري — من ${p.minBulkUnitsText} ${p.unit}', border: const OutlineInputBorder(), isDense: true),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: p.canUseSpecialPrice ? () => setState(() => _special = !_special) : null,
-                          child: Container(
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            decoration: BoxDecoration(
-                              color: _special ? k123Amber.withValues(alpha: 0.12) : A2Z.softBgOf(context),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: _special ? k123Amber : A2Z.lineOf(context)),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _special ? Icons.check_circle_rounded : Icons.workspace_premium_outlined,
-                                  size: 16,
-                                  color: p.canUseSpecialPrice ? (_special ? k123Amber : A2Z.ink3Of(context)) : A2Z.mutedOf(context),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    p.canUseSpecialPrice ? 'سعر خاص / كميات خاصة' : 'السعر خاص مقفل (سعران مطلوبان)',
-                                    maxLines: 2,
-                                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: p.canUseSpecialPrice ? A2Z.inkOf(context) : A2Z.mutedOf(context)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
@@ -544,15 +743,480 @@ class _PricingCardState extends State<_PricingCard> {
                       style: FilledButton.styleFrom(backgroundColor: k123Blue, minimumSize: const Size(0, 44)),
                       onPressed: _busy ? null : _save,
                       icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.verified_rounded, size: 18),
-                      label: const Text('حفظ التسعير وتفعيل البيع', style: TextStyle(fontSize: 13)),
+                      label: Text(_isMeal ? 'حفظ وتحديث القائمة' : 'حفظ التسعير وتفعيل البيع', style: const TextStyle(fontSize: 13)),
                     ),
                   ),
-                  Text('المنتج المسعّر يظهر مباشرة في تبويب «القائمة» ويصبح متاحاً للزبائن', style: TextStyle(fontSize: 9.5, height: 1.5, color: A2Z.ink3Of(context))),
+                  Text(
+                    _isMeal
+                        ? 'الزبون يختار الحجم والإضافات من واجهته — السعر النهائي = الأساسي + الإضافات المدفوعة'
+                        : 'المنتج المسعّر يظهر مباشرة في تبويب «القائمة» ويصبح متاحاً للزبائن',
+                    style: TextStyle(fontSize: 9.5, height: 1.5, color: A2Z.ink3Of(context))),
                 ],
               ),
             ),
         ],
       ),
     );
+  }
+
+  // ============================================================
+  // محرر الوجبات 🍔 — «السعر الأساسي والأحجام» + «الإضافات والخيارات
+  // (توفّر سريع)» — بنية الشاشة المرجعية حرفياً
+  // ============================================================
+  List<Widget> _buildMealEditor(BuildContext context, ProductSymbolSpec sym) {
+    return [
+      Text('السعر الأساسي والأحجام', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      const SizedBox(height: 4),
+      Text('السعر الأساسي = سعر أول حجم — يُحسب تلقائياً', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+      const SizedBox(height: 6),
+      for (var i = 0; i < _sizes.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _sizes[i].name,
+                  decoration: InputDecoration(
+                    labelText: 'الحجم ${i + 1}',
+                    hintText: 'صغير / وسط / كبير / دبل',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _sizes[i].price,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'السعر (ر.ي)', border: OutlineInputBorder(), isDense: true),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+              ),
+              IconButton(
+                tooltip: 'حذف الحجم',
+                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFB91C1C)),
+                onPressed: () => setState(() {
+                  _sizes[i].dispose();
+                  _sizes.removeAt(i);
+                }),
+              ),
+            ],
+          ),
+        ),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38), textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+        onPressed: () => setState(() => _sizes.add(_SzRow('', ''))),
+        icon: const Icon(Icons.add_rounded, size: 16),
+        label: const Text('إضافة حجم'),
+      ),
+      const SizedBox(height: 14),
+      Text('الإضافات والخيارات (توفّر سريع)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      const SizedBox(height: 4),
+      Text('مفتاح كل إضافة يوقفها عند نفادها — السعر 0 = مجانية', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+      const SizedBox(height: 6),
+      for (var i = 0; i < _addons.length; i++)
+        Container(
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: _addons[i].enabled ? A2Z.surfaceOf(context) : A2Z.softBgOf(context),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: _addons[i].enabled ? A2Z.lineOf(context) : A2Z.lineOf(context).withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            children: [
+              Switch(
+                value: _addons[i].enabled,
+                activeColor: k123Emerald,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (v) => setState(() => _addons[i].enabled = v),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _addons[i].name,
+                  decoration: const InputDecoration(isDense: true, border: InputBorder.none, hintText: 'اسم الإضافة'),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _addons[i].enabled ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
+                ),
+              ),
+              SizedBox(
+                width: 76,
+                child: TextField(
+                  controller: _addons[i].price,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  textAlign: TextAlign.center,
+                  decoration: const InputDecoration(labelText: 'ر.ي', isDense: true, border: OutlineInputBorder()),
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+              IconButton(
+                tooltip: 'حذف الإضافة',
+                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFB91C1C)),
+                onPressed: () => setState(() {
+                  _addons[i].dispose();
+                  _addons.removeAt(i);
+                }),
+              ),
+            ],
+          ),
+        ),
+      Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: TextField(
+              controller: _newAdNameCtrl,
+              decoration: const InputDecoration(labelText: 'اسم إضافة جديدة', hintText: 'مثال: جبن، كاتشب', border: OutlineInputBorder(), isDense: true),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            flex: 1,
+            child: TextField(
+              controller: _newAdPriceCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'السعر (0=مجاني)', border: OutlineInputBorder(), isDense: true),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 6),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: k123Blue.withValues(alpha: 0.10)),
+            onPressed: () {
+              final n = _newAdNameCtrl.text.trim();
+              if (n.isEmpty) {
+                toast(context, 'اكتب اسم الإضافة أولاً', warning: true);
+                return;
+              }
+              setState(() {
+                _addons.add(_AdRow(n, _newAdPriceCtrl.text.trim().isEmpty ? '0' : _newAdPriceCtrl.text.trim(), true));
+                _newAdNameCtrl.clear();
+                _newAdPriceCtrl.clear();
+              });
+            },
+            child: const Text('+ إضافة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: k123Blue)),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      _tierFields(context, hideRetail: true),
+      const SizedBox(height: 4),
+    ];
+  }
+
+  // ============================================================
+  // محرر الوزن/البقالة — «تفعيل البيع بالمبلغ (ر.ي)» + «تعدد وحدات
+  // البيع» بأسعار مستقلة — بنية الشاشة المرجعية حرفياً
+  // ============================================================
+  List<Widget> _buildWeightEditor(BuildContext context, ProductSymbolSpec sym) {
+    return [
+      // ---------- تفعيل البيع بالمبلغ ----------
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: k123Blue.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: k123Blue.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('تفعيل البيع بالمبلغ (ر.ي)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)))),
+                Switch(
+                  value: _amountOn,
+                  activeColor: k123Blue,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onChanged: (v) => setState(() => _amountOn = v),
+                ),
+              ],
+            ),
+            if (_amountOn) ...[
+              Text('الزبون يكتب المبلغ الذي يدفعه فيحسب النظام الكمية فوراً — «بالفين جبن»', style: TextStyle(fontSize: 9.5, height: 1.5, color: A2Z.ink3Of(context))),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _refPriceCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'سعر الوحدة المرجعي * (${sym.defaultUnit})',
+                  hintText: 'مثال: 4000',
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.scale_rounded, size: 18),
+                ),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      // ---------- تعدد وحدات البيع ----------
+      if (!_amountOn) ...[
+        Text('تعدد وحدات البيع (فعّل أكثر من وحدة بأسعارها)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+        const SizedBox(height: 4),
+        Text('أول وحدة مفعّلة تصبح الوحدة الأساسية — مثال: كيلو 4000 + ربع كيلو 1000', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+        const SizedBox(height: 6),
+        for (var i = 0; i < _unitRows.length; i++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: _unitRows[i].enabled ? A2Z.surfaceOf(context) : A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _unitRows[i].enabled ? k123Emerald.withValues(alpha: 0.6) : A2Z.lineOf(context).withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                Switch(
+                  value: _unitRows[i].enabled,
+                  activeColor: k123Emerald,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onChanged: (v) => setState(() => _unitRows[i].enabled = v),
+                ),
+                Expanded(
+                  child: Text(_unitRows[i].name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _unitRows[i].enabled ? A2Z.inkOf(context) : A2Z.ink3Of(context))),
+                ),
+                SizedBox(
+                  width: 90,
+                  child: TextField(
+                    controller: _unitRows[i].price,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    textAlign: TextAlign.center,
+                    decoration: const InputDecoration(labelText: 'ر.ي', isDense: true, border: OutlineInputBorder()),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: TextField(
+                controller: _newUnitNameCtrl,
+                decoration: const InputDecoration(labelText: 'وحدة جديدة', hintText: 'مثل: علبة، ربطة', border: OutlineInputBorder(), isDense: true),
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 1,
+              child: TextField(
+                controller: _newUnitPriceCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'السعر', border: OutlineInputBorder(), isDense: true),
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: 6),
+            FilledButton.tonal(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: k123Blue.withValues(alpha: 0.10)),
+              onPressed: () {
+                final n = _newUnitNameCtrl.text.trim();
+                final priceTxt = _newUnitPriceCtrl.text.trim();
+                if (n.isEmpty || Money.parseCur(priceTxt) <= 0) {
+                  toast(context, 'أدخل اسم الوحدة وسعرها', warning: true);
+                  return;
+                }
+                setState(() {
+                  _unitRows.add(_UnitRow(n, priceTxt, true));
+                  _newUnitNameCtrl.clear();
+                  _newUnitPriceCtrl.clear();
+                });
+              },
+              child: const Text('+ وحدة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: k123Blue)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+      ],
+      _tierFields(context, hideRetail: _amountOn),
+      const SizedBox(height: 4),
+    ];
+  }
+
+  // ============================================================
+  // محرر الرموز البسيطة — وحدة البيع من وحدات الرمز (المسار الأصلي)
+  // ============================================================
+  List<Widget> _buildSimpleEditor(BuildContext context, ProductSymbolSpec sym, List<String> units) {
+    return [
+      Text('وحدة البيع:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      const SizedBox(height: 2),
+      Text('وحدات رمز «${sym.name}» — تغيير الوحدة يعني أن الأسعار الجديدة تُحسب بالوحدة الجديدة', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final u in units)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() => _unit = u),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _unit == u ? k123Blue : A2Z.surfaceOf(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _unit == u ? k123Blue : A2Z.lineOf(context)),
+                ),
+                child: Text(u, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _unit == u ? Colors.white : A2Z.inkSoftOf(context))),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      _tierFields(context),
+      const SizedBox(height: 4),
+    ];
+  }
+
+  /// حقول مستويات البيع (تجزئة/جملة/جملة الجملة + السعر الخاص)
+  /// hideRetail: الوجبات والوزن يحسبان الأساسي تلقائياً من المحرر الذكي
+  Widget _tierFields(BuildContext context, {bool hideRetail = false}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hideRetail)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: k123Emerald.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(10)),
+              child: Text(
+                'السعر الأساسي يُحسب تلقائياً من المحرر أعلاه عند الحفظ',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: k123Emerald),
+              ),
+            ),
+          ),
+        Row(
+          children: [
+            if (!hideRetail)
+              Expanded(
+                child: TextField(
+                  controller: _retailCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                  decoration: const InputDecoration(labelText: 'سعر التجزئة *', hintText: 'مثال: 2500', border: OutlineInputBorder(), isDense: true),
+                ),
+              )
+            else
+              Expanded(
+                child: TextField(
+                  controller: _retailCtrl,
+                  enabled: false,
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: k123Emerald),
+                  decoration: const InputDecoration(labelText: 'السعر الأساسي (تلقائي)', border: OutlineInputBorder(), isDense: true),
+                ),
+              ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _wholesaleCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                decoration: InputDecoration(labelText: 'سعر الجملة', hintText: 'اختياري — من ${p.minWholesaleUnitsText} ${p.unit}', border: const OutlineInputBorder(), isDense: true),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _bulkCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                decoration: InputDecoration(labelText: 'جملة الجملة', hintText: 'اختياري — من ${p.minBulkUnitsText} ${p.unit}', border: const OutlineInputBorder(), isDense: true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: p.canUseSpecialPrice ? () => setState(() => _special = !_special) : null,
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: _special ? k123Amber.withValues(alpha: 0.12) : A2Z.softBgOf(context),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _special ? k123Amber : A2Z.lineOf(context)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _special ? Icons.check_circle_rounded : Icons.workspace_premium_outlined,
+                        size: 16,
+                        color: p.canUseSpecialPrice ? (_special ? k123Amber : A2Z.ink3Of(context)) : A2Z.mutedOf(context),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          p.canUseSpecialPrice ? 'سعر خاص / كميات خاصة' : 'السعر خاص مقفل (سعران مطلوبان)',
+                          maxLines: 2,
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: p.canUseSpecialPrice ? A2Z.inkOf(context) : A2Z.mutedOf(context)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================
+// صفوف محررات التسعير الذكي — متحكمات نصية تُدار وتُدمّر مع البطاقة
+// ============================================================
+class _SzRow {
+  final TextEditingController name = TextEditingController();
+  final TextEditingController price = TextEditingController();
+  _SzRow(String nameText, String priceText) {
+    name.text = nameText;
+    price.text = priceText;
+  }
+  void dispose() {
+    name.dispose();
+    price.dispose();
+  }
+}
+
+class _AdRow {
+  final TextEditingController name = TextEditingController();
+  final TextEditingController price = TextEditingController();
+  bool enabled;
+  _AdRow(String nameText, String priceText, this.enabled) {
+    name.text = nameText;
+    price.text = priceText;
+  }
+  void dispose() {
+    name.dispose();
+    price.dispose();
+  }
+}
+
+class _UnitRow {
+  final String name;
+  final TextEditingController price = TextEditingController();
+  bool enabled;
+  _UnitRow(this.name, String priceText, this.enabled) {
+    price.text = priceText;
+  }
+  void dispose() {
+    price.dispose();
   }
 }

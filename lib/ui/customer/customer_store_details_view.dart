@@ -1011,7 +1011,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                     borderRadius: 14,
                                     dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
                                   ),
-                                  if (p.tracksQuantity && p.stock > 0 && p.stock <= 5)
+                                  // v16.18.4 (طلب العميل الصريح): لا أرقام كميات للعميل إطلاقاً —
+                                  // حتى لا يعرف المنافسون كم حضّر التاجر. تنبيه وصفي فقط عند النفاد.
+                                  if (p.tracksQuantity && p.stock > 0 && p.stock <= p.minStockAlert)
                                     Positioned(
                                       top: 4,
                                       right: 4,
@@ -1021,9 +1023,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                           color: Colors.amber[700],
                                           borderRadius: BorderRadius.circular(6),
                                         ),
-                                        child: Text(
-                                          'آخر ${p.stepsLabel(p.stock)}!',
-                                          style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
+                                        child: const Text(
+                                          'قارب على النفاد',
+                                          style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
                                         ),
                                       ),
                                     ),
@@ -1718,7 +1720,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                         decoration: BoxDecoration(
                           color: p.isOutOfStock
                               ? const Color(0xFFFEE2E2)
-                              : p.tracksQuantity && p.stock <= 5
+                              : p.tracksQuantity && p.stock <= p.minStockAlert
                                   ? const Color(0xFFFEF3C7)
                                   : const Color(0xFFDCFCE7),
                           borderRadius: BorderRadius.circular(12),
@@ -1730,15 +1732,15 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                                   ? 'خدمة — حجز موعد'
                                   : p.isOnDemand
                                       ? 'متوفر عند الطلب'
-                                      : p.tracksQuantity && p.stock <= 5
-                                          ? 'آخر ${p.stepsLabel(p.stock)}!'
-                                          : 'متوفر (${p.stepsLabel(p.stock)})',
+                                      : p.tracksQuantity && p.stock <= p.minStockAlert
+                                          ? 'قارب على النفاد'
+                                          : 'متوفر',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                             color: p.isOutOfStock
                                 ? const Color(0xFF991B1B)
-                                : p.tracksQuantity && p.stock <= 5
+                                : p.tracksQuantity && p.stock <= p.minStockAlert
                                     ? const Color(0xFFB45309)
                                     : const Color(0xFF166534),
                           ),
@@ -2219,7 +2221,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                           style: const TextStyle(fontSize: 10.5, color: Color(0xFF166534)),
                         ),
                         if (p.tracksQuantity && priceSteps > maxSteps)
-                          Text('تتجاوز المتاح حالياً: ${p.stepsLabel(p.stock)}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context))),
+                          Text('تتجاوز المتاح حالياً — خفّف الكمية أو المبلغ', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context))),
                       ],
                     ),
                   ),

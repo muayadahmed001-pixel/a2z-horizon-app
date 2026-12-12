@@ -1596,14 +1596,15 @@ class _MarketScreenState extends State<MarketScreen> {
                           ),
                           // v16.18.3 (طلب العميل الصريح): لا تُعرض أرقام الكميات للعميل
                           // إطلاقاً — حتى لا يعرف المنافسون كم حضّر كل تاجر. تنبيه وصفي فقط:
-                          // «قارب على النفاذ» عند الاقتراب، و«نفد» للمنتج المتبقي بلا كمية.
+                          // «قارب على النفاذ» عند الاقتراب (بحد التاجر minStockAlert)،
+                          // و«نفد» للمنتج المتبقي بلا كمية.
                           if (p.tracksQuantity && p.stock <= 0)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(color: const Color(0xFFB91C1C).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
                               child: const Text('نفد', style: TextStyle(color: Color(0xFFB91C1C), fontSize: 9.5, fontWeight: FontWeight.w900)),
                             )
-                          else if (p.tracksQuantity && p.stock > 0 && p.stock <= 5)
+                          else if (p.tracksQuantity && p.stock > 0 && p.stock <= p.minStockAlert)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(color: const Color(0xFFB45309).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),

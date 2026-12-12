@@ -1119,6 +1119,11 @@ class Repo {
   /// ③ التسعير والبيع — وحدة البيع من وحدات الرمز + الأسعار الأربعة
   /// (تجزئة إجبارية / جملة / جملة الجملة / طلب السعر الخاص بقاعدة القفل:
   /// يحتاج سعرين مفعّلين على الأقل) في حفظ واحد ذري يُفعّل المنتج ويظهره للزبون.
+  /// v16.18.4 (من الملف المرجعي HTML): التسعير الذكي حسب الرمز —
+  ///   • pricingType=OPTIONS مع optionsJson: الأحجام/الإضافات للوجبات 🍔 أو
+  ///     تعدد وحدات البيع بأسعار مستقلة للبقالة (كيلو 4000 + ربع كيلو 1000)
+  ///   • pricingType=WEIGHT مع unitPrice: البيع بالمبلغ المرجعي للزبون
+  ///     (الزبون يكتب المبلغ فيحسب النظام الكمية — «بالفين جبن»)
   Future<OpResultX> saveSymbolProductPricing({
     required int ownerId,
     required int storeId,
@@ -1131,6 +1136,9 @@ class Repo {
     int bulkMinQty = 0,
     bool isSpecialPrice = false,
     int costPrice = -1, // v16.18.3: -1 = لا تغيير؛ ≥0 = حدّث سعر التكلفة (للتاجر فقط)
+    String? pricingType, // v16.18.4: null = أبقِ الحالي؛ FIXED/OPTIONS/WEIGHT
+    int? unitPrice, // v16.18.4: لـ WEIGHT — سعر الوحدة المرجعي للمبلغ
+    String? optionsJson, // v16.18.4: لـ OPTIONS — مجموعات الأحجام/الإضافات/الوحدات
   }) async {
     final d = await db;
     try {
@@ -1142,6 +1150,28 @@ class Repo {
         final u = unit.trim();
         if (u.isEmpty) return OpResultX(false, 'وحدة البيع مطلوبة');
         if (retailPrice <= 0) return OpResultX(false, 'سعر التجزئة مطلوب ويجب أن يكون أكبر من صفر');
+        // v16.18.4: تحقق نوع التسعير الذكي (من شاشة ③) قبل الكتابة —
+        // فقط عند تمرير نوع صريح جديد؛ بلا نوع (المسار البسيط) يُحفظ كما كان.
+        final currentType = (rows.first['pricingType'] as String? ?? 'FIXED').trim();
+        final effPricing = (pricingType ?? (currentType.isEmpty ? 'FIXED' : currentType));
+        if (pricingType != null) {
+          if (!['FIXED', 'OPTIONS', 'WEIGHT'].contains(effPricing)) return OpResultX(false, 'نوع تسعير غير معروف: $effPricing');
+          if (effPricing == 'WEIGHT' && (unitPrice ?? 0) <= 0) {
+            return OpResultX(false, 'البيع بالمبلغ يتطلب سعر الوحدة المرجعي (سعر الكيلو/اللتر) أكبر من صفر');
+          }
+          if (effPricing == 'OPTIONS') {
+            final oj = (optionsJson ?? '').trim();
+            if (oj.isEmpty) return OpResultX(false, 'تسعير الخيارات يتطلب مجموعة خيار واحدة على الأقل (أحجام/إضافات/وحدات)');
+            try {
+              final groups = (jsonDecode(oj) as List).cast<Map>();
+              if (groups.isEmpty || groups.any((g) => ((g['options'] ?? []) as List).isEmpty)) {
+                return OpResultX(false, 'كل مجموعة خيارات تحتاج خياراً واحداً على الأقل');
+              }
+            } catch (_) {
+              return OpResultX(false, 'بيانات الخيارات غير صالحة');
+            }
+          }
+        }
         var effWholesaleMin = wholesaleMinQty;
         if (wholesalePrice > 0 && effWholesaleMin < 1) effWholesaleMin = 1;
         var effBulkMin = bulkMinQty;
@@ -1169,8 +1199,19 @@ class Repo {
         };
         // v16.18.3: تحديث التكلفة من شاشة التسعير إن وصلت قيمة صريحة
         if (costPrice >= 0) data['costPrice'] = costPrice;
+        // v16.18.4: التسعير الذكي حسب الرمز — نوع التسعير + الخيارات + سعر الوحدة
+        if (pricingType != null) {
+          data['pricingType'] = effPricing;
+          data['optionsJson'] = effPricing == 'OPTIONS' ? (optionsJson ?? '') : '';
+          data['unitPrice'] = effPricing == 'WEIGHT' ? (unitPrice ?? 0) : 0;
+        }
         await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
-        return OpResultX(true, 'حُفظ التسعير ✅ والمنتج الآن ظاهر للزبون$note');
+        final how = effPricing == 'WEIGHT'
+            ? ' — البيع بالمبلغ مفعّل للزبون'
+            : effPricing == 'OPTIONS'
+                ? ' — الأحجام/الوحدات والإضافات مفعّلة للزبون'
+                : '';
+        return OpResultX(true, 'حُفظ التسعير ✅ والمنتج الآن ظاهر للزبون$how$note');
       });
     } catch (e) {
       return OpResultX(false, 'تعذر حفظ التسعير — السبب: ${Repo._briefDbError(e)}');

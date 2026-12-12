@@ -2,7 +2,7 @@
 // A2Z HORIZON — الشاشة (١) إدخال المنتج — نظام ١-٢-٣ (v16.17.1)
 // شاشة Scaffold مستقلة تماماً تُفتح مباشرة من بطاقة (١) في الرئيسية،
 // بنفس سير عمل الملف المرجعي a2z_123_prototype.html:
-//  • تبدأ باختيار رمز المنتج من شبكة الرموز الـ 12.
+//  • تبدأ باختيار رمز المنتج من شبكة الرموز الـ 16.
 //  • الحقول الإضافية تتغير تلقائياً حسب الرمز (الملابس والأحذية تُظهر
 //    المقاسات والألوان؛ الجزارة والبهارات تضبط الوحدة على كيلو؛ الوقود على لتر).
 //  • الحقول: اسم المنتج (إجباري)، صورة المنتج (إجبارية — كاميرا/معرض
@@ -366,7 +366,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
       children: [
-        // ---------- شبكة الرموز الـ 12 ----------
+        // ---------- شبكة الرموز الـ 16 ----------
         Text('اختر رمز المنتج *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
         const SizedBox(height: 8),
         GridView.count(

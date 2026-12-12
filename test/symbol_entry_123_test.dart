@@ -13,6 +13,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:a2z_horizon/core/product_symbols.dart';
 import 'package:a2z_horizon/data/db.dart';
 import 'package:a2z_horizon/data/repos.dart';
+import 'package:a2z_horizon/ui/merchant/merchant_product_wizard.dart'
+    show PricingOption, PricingOptionGroup, decodeOptionGroups, encodeOptionGroups;
 
 void main() {
   setUpAll(() {
@@ -286,7 +288,7 @@ void main() {
     await rawDb.close();
   });
 
-  test('الرموز الـ 12 — الوحدات والافتراضيات تطابق الملف المرجعي حرفياً', () async {
+  test('الرموز الـ 16 — الوحدات والافتراضيات تطابق الملف المرجعي حرفياً (12 أصيلة + 4 من ملف HTML: أثاث/كهربائية/مواد غذائية/صيدلية)', () async {
     // بيانات الملف المرجعي كما هي — فحص تعاقدي للتكامل
     final expected = {
       'meals': ('وجبات ومطاعم', '🍔', 'نفر'),
@@ -299,16 +301,32 @@ void main() {
       'fuel': ('طرمبات وسوائل', '⛽', 'لتر'),
       'clothes': ('ملابس', '👕', 'حبة'),
       'shoes': ('أحذية', '👟', 'حبة'),
+      'furniture': ('أثاث', '🛋️', 'طقم'),
+      'electric': ('أدوات كهربائية', '🔌', 'حبة'),
+      'grocery': ('مواد غذائية', '🛒', 'كيلو'),
+      'pharmacy': ('صيدلية', '💊', 'علبة'),
       'electronics': ('إلكترونيات', '📱', 'حبة'),
       'general': ('منتج عام', '📦', 'حبة'),
     };
-    expect(kProductSymbols.length, 12);
+    expect(kProductSymbols.length, 16);
     for (final s in kProductSymbols) {
       final e = expected[s.id]!;
       expect(s.name, e.$1, reason: 'اسم الرمز ${s.id}');
       expect(s.emoji, e.$2, reason: 'رمز ${s.id}');
       expect(s.defaultUnit, e.$3, reason: 'الوحدة الافتراضية ${s.id}');
     }
+    // الرموز الأربعة الجديدة من الملف المرجعي — وحداتها حرفياً من HTML
+    expect(symbol123ById('furniture').units, ['طقم', 'حبة']);
+    expect(symbol123ById('electric').units, ['حبة', 'متر', 'لفة', 'كرتون']);
+    expect(symbol123ById('grocery').units, ['كيلو', 'حبة', 'علبة', 'كيس', 'كرتون']);
+    expect(symbol123ById('pharmacy').units, ['علبة', 'شريط', 'حبة']);
+    expect(isFoodSymbol123('meals'), isTrue, reason: 'رمز الوجبات يفتح محرر الأحجام والإضافات');
+    expect(sellsByWeight123('meat'), isTrue, reason: 'اللحوم بالوزن — تعدد وحدات وبالمبلغ');
+    expect(sellsByWeight123('grocery'), isTrue);
+    expect(sellsByWeight123('fuel'), isTrue);
+    expect(sellsByWeight123('clothes'), isFalse, reason: 'الملابس لا تُباع بالوزن');
+    expect(sellsByWeight123('pharmacy'), isFalse);
+    expect(symbol123ById('hotel'), kDefaultSymbol123, reason: 'الفندق خدمة وليس منتجاً — غير موجود في رموز المنتجات');
     final clothes = symbol123ById('clothes');
     expect(clothes.hasVariants, isTrue);
     final shoes = symbol123ById('shoes');
@@ -317,5 +335,176 @@ void main() {
     expect(symbol123ForProduct('🍽️').id, 'meals', reason: 'رموز الطعام القديمة تعود للوجبات');
     expect(symbol123ForProduct('؟؟').id, 'general', reason: 'البقية عامة');
     expect(buildVariants123(['M'], []).startsWith('المقاس:'), isTrue);
+  });
+
+  // ============================================================
+  // v16.18.4 — التسعير الذكي حسب الرمز (من الملف المرجعي HTML)
+  // ============================================================
+
+  test('الوجبات 🍔 — الأحجام والإضافات من شاشة ③ تُحفظ OPTIONS وتسترجع بأسعارها المطلقة', () async {
+    final (rawDb, repo, merchantId, storeId) = await buildApp();
+    final r1 = await repo.createSymbolProductBasics(
+      ownerId: merchantId,
+      storeId: storeId,
+      symbolName: 'وجبات ومطاعم',
+      symbolEmoji: '🍔',
+      defaultUnit: 'نفر',
+      name: 'سندوتش شاورما دجاج',
+      stockType: 'PREPARED',
+    );
+    final id = r1.entityId!;
+    // الأحجام: صغير 600 / وسط 800 / كبير 1100 (كصورة العميل) — الأساسي = أول حجم
+    final sizeGroup = PricingOptionGroup(title: 'الحجم', requiredGroup: true, options: [
+      PricingOption(name: 'صغير', extraMinor: 0),
+      PricingOption(name: 'وسط', extraMinor: 20000),
+      PricingOption(name: 'كبير', extraMinor: 50000),
+    ]);
+    // الإضافات: شطة/ثوم مجانية + مايونيز 100 + جبن شيدر 150
+    final addonGroup = PricingOptionGroup(title: 'الإضافات', requiredGroup: false, options: [
+      PricingOption(name: 'شطة', extraMinor: 0),
+      PricingOption(name: 'ثوم', extraMinor: 0),
+      PricingOption(name: 'مايونيز', extraMinor: 10000),
+      PricingOption(name: 'جبن شيدر', extraMinor: 15000),
+    ]);
+    final r3 = await repo.saveSymbolProductPricing(
+      ownerId: merchantId,
+      storeId: storeId,
+      productId: id,
+      unit: 'نفر',
+      retailPrice: 60000, // الأساسي = سعر أول حجم (600 ر.ي)
+      costPrice: 45000,
+      pricingType: 'OPTIONS',
+      optionsJson: encodeOptionGroups([sizeGroup, addonGroup]),
+    );
+    expect(r3.ok, isTrue, reason: 'فشل حفظ الوجبة: ${r3.message}');
+    final p = (await repo.products(storeId, onlyActive: false)).first;
+    expect(p.pricingType, 'OPTIONS');
+    expect(p.price, 60000, reason: 'السعر الأساسي = أول حجم');
+    expect(p.costPrice, 45000, reason: 'التكلفة تُحفظ مع التسعير');
+    expect(p.active, 1);
+    final groups = decodeOptionGroups(p.optionsJson);
+    expect(groups, hasLength(2));
+    expect(groups[0].title, 'الحجم');
+    expect(groups[0].requiredGroup, isTrue);
+    expect(groups[0].options, hasLength(3));
+    // الأسعار المطلقة للزبون = الأساسي + الفرق — كما في واجهة العميل
+    expect(groups[0].options[1].name, 'وسط');
+    expect(p.price + groups[0].options[1].extraMinor, 80000, reason: 'وسط = 800 ر.ي');
+    expect(p.price + groups[0].options[2].extraMinor, 110000, reason: 'كبير = 1100 ر.ي');
+    expect(groups[1].title, 'الإضافات');
+    expect(groups[1].requiredGroup, isFalse);
+    expect(groups[1].options, hasLength(4));
+    expect(groups[1].options[2].extraMinor, 10000, reason: 'مايونيز +100');
+    await rawDb.close();
+  });
+
+  test('البقالة 🛒 — البيع بالمبلغ المرجعي (WEIGHT) — الزبون يكتب المبلغ فتُحسب الكمية', () async {
+    final (rawDb, repo, merchantId, storeId) = await buildApp();
+    final r1 = await repo.createSymbolProductBasics(
+      ownerId: merchantId,
+      storeId: storeId,
+      symbolName: 'مواد غذائية',
+      symbolEmoji: '🛒',
+      defaultUnit: 'كيلو',
+      name: 'جبن أبيض بلدي',
+    );
+    final id = r1.entityId!;
+    // تفعيل البيع بالمبلغ — سعر الكيلو المرجعي 4000 ر.ي
+    final r3 = await repo.saveSymbolProductPricing(
+      ownerId: merchantId,
+      storeId: storeId,
+      productId: id,
+      unit: 'كيلو',
+      retailPrice: 400000, // سعر الكيلو المرجعي
+      costPrice: 320000,
+      pricingType: 'WEIGHT',
+      unitPrice: 400000,
+      optionsJson: '',
+    );
+    expect(r3.ok, isTrue, reason: 'فشل تفعيل البيع بالمبلغ: ${r3.message}');
+    expect(r3.message, contains('بالمبلغ'));
+    final p = (await repo.products(storeId, onlyActive: false)).first;
+    expect(p.pricingType, 'WEIGHT');
+    expect(p.unitPrice, 400000, reason: 'سعر الكيلو المرجعي للزبون');
+    expect(p.price, 400000);
+    // الزبون يكتب 2000 ر.ي → يحصل على 0.5 كيلو (بخطوة 0.25): priceMode منطق الواجهة
+    await rawDb.close();
+  });
+
+  test('البقالة 🛒 — تعدد وحدات البيع بأسعار مستقلة (كيلو 4000 + ربع كيلو 1000) → OPTIONS', () async {
+    final (rawDb, repo, merchantId, storeId) = await buildApp();
+    final r1 = await repo.createSymbolProductBasics(
+      ownerId: merchantId,
+      storeId: storeId,
+      symbolName: 'مواد غذائية',
+      symbolEmoji: '🛒',
+      defaultUnit: 'كيلو',
+      name: 'زيتون أخضر مخلل',
+    );
+    final id = r1.entityId!;
+    final unitGroup = PricingOptionGroup(title: 'وحدة البيع', requiredGroup: true, options: [
+      PricingOption(name: 'كيلو', extraMinor: 0),
+      PricingOption(name: 'ربع كيلو', extraMinor: -300000), // ربع كيلو = 1000 ر.ي = 100000 فلس (4000-3000)
+    ]);
+    final r3 = await repo.saveSymbolProductPricing(
+      ownerId: merchantId,
+      storeId: storeId,
+      productId: id,
+      unit: 'كيلو',
+      retailPrice: 400000,
+      pricingType: 'OPTIONS',
+      optionsJson: encodeOptionGroups([unitGroup]),
+    );
+    expect(r3.ok, isTrue, reason: r3.message);
+    final p = (await repo.products(storeId, onlyActive: false)).first;
+    expect(p.pricingType, 'OPTIONS');
+    final groups = decodeOptionGroups(p.optionsJson);
+    expect(groups.first.title, 'وحدة البيع');
+    expect(p.price + groups.first.options[1].extraMinor, 100000, reason: 'ربع كيلو = 1000 ر.ي = 100000 فلس');
+    await rawDb.close();
+  });
+
+  test('التحقق من التسعير الذكي — WEIGHT بلا سعر مرجعي وOPTIONS بلا خيارات تُرفض', () async {
+    final (rawDb, repo, merchantId, storeId) = await buildApp();
+    final r1 = await repo.createSymbolProductBasics(
+      ownerId: merchantId,
+      storeId: storeId,
+      symbolName: 'لحوم',
+      symbolEmoji: '🥩',
+      defaultUnit: 'كيلو',
+      name: 'لحم غنم',
+    );
+    final id = r1.entityId!;
+    final rw = await repo.saveSymbolProductPricing(
+      ownerId: merchantId,
+      storeId: storeId,
+      productId: id,
+      unit: 'كيلو',
+      retailPrice: 250000,
+      pricingType: 'WEIGHT',
+      unitPrice: 0,
+    );
+    expect(rw.ok, isFalse, reason: 'WEIGHT بلا unitPrice يجب أن يُرفض');
+    expect(rw.message, contains('المرجعي'));
+    final ro = await repo.saveSymbolProductPricing(
+      ownerId: merchantId,
+      storeId: storeId,
+      productId: id,
+      unit: 'كيلو',
+      retailPrice: 250000,
+      pricingType: 'OPTIONS',
+      optionsJson: '',
+    );
+    expect(ro.ok, isFalse, reason: 'OPTIONS بلا مجموعات يجب أن يُرفض');
+    // المسار البسيط القديم بلا pricingType لا يزال يعمل كما هو (تمرير null = أبقِ الحالي)
+    final rs = await repo.saveSymbolProductPricing(
+      ownerId: merchantId,
+      storeId: storeId,
+      productId: id,
+      unit: 'كيلو',
+      retailPrice: 250000,
+    );
+    expect(rs.ok, isTrue, reason: rs.message);
+    await rawDb.close();
   });
 }
