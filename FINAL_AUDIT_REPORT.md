@@ -31,21 +31,14 @@
 
 | المجموعة | الملف | آخر عدّاد ظهر باسم الملف |
 | --- | --- | --- |
-| group1 | chat_favorites_cart_v1618_test.dart | +20 |
-| group1 | part3_product_tiers_supply_chain_test.dart | +35 |
-| group1 | part6_self_shopping_orders_delivery_test.dart | +13 |
-| group1 | part7_cashier_audit_settlements_test.dart | +39 |
-| group1 | engine_test.dart | +51 |
-| group1 | product_offers_spin_test.dart | +60 |
-| group1 | **المجموع النهائي للمجموعة** | 00:17 +60: All tests passed! |
-| group2 | role_customer_core_test.dart | +41 |
-| group2 | full_e2e_human_flow_test.dart | +32 |
-| group2 | part10_price_mode_voice_commands_test.dart | +12 |
-| group2 | product_templates_variants_engine_test.dart | +30 |
-| group2 | part4_wallets_currency_fees_family_test.dart | +35 |
-| group2 | **المجموع النهائي للمجموعة** | 04:06 +41: All tests passed! |
+| group1 | audit/chat_favorites_cart_v1618_test.dart | +0 |
+| group1 | part3_product_tiers_supply_chain_test.dart | +4 |
+| group1 | part6_self_shopping_orders_delivery_test.dart | +4 |
+| group1 | part7_cashier_audit_settlements_test.dart | +3 |
+| group1 | مكتملة (سطرها الختامي لم يُكتب بعد) | 00:03 +3: All tests passed! |
+| group2 | مكتملة (سطرها الختامي لم يُكتب بعد) | 04:06 +41: All tests passed! |
 
-رموز الخروج: group1 rc=0, group2 rc=0
+رموز الخروج: غير مسجَّلة
 
 لم تُسجَّل اختبارات فاشلة في الملفات أعلاه.
 

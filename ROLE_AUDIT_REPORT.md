@@ -9,7 +9,7 @@
 
 | الاختبار | النطاق | النتيجة |
 | --- | --- | --- |
-| C1 الرئيسية | 13 عنصراً + الإشعارات + الإعدادات + الوضع الليلي + صفحات شريط الأنشطة + الرجوع | ناجح في تشغيلين متتاليين للملف كاملاً (`core_full6.log` و`core_full7.log`) |
+| C1 الرئيسية | 13 عنصراً + الإشعارات + الإعدادات + الوضع الليلي + صفحات شريط الأنشطة + الرجوع | لا سجل؛ لا سجل |
 | C2 السوق والمتجر والمفضلة والسلة | المفضلة من القاعدة، عزل المستخدمين، المتدرج، الإجماليات، حدّ المخزون | ناجح في التشغيل الكامل للملف (أُثبت أولاً بسجل منفرد `c2.log`) |
 | C3 إتمام الطلب | قيد متوازن، قسيمة، ضغطتان سريعتان، تتبع | ناجح في التشغيل الكامل للملف (أُثبت أولاً بسجل منفرد `c3.log`) |
 | C4 التحقق من المدخلات | عنوان ناقص، كميات غير صالحة، استلام سفري | ناجح في التشغيل الكامل للملف |
@@ -28,7 +28,7 @@
 | A08–A10 الجلسة | تسجيل الخروج، استعادة الجلسة بعد إعادة التشغيل، قفل البصمة | ناجح (A10 بعد إصلاح أداة الاختبار) |
 | A11–A16 التسجيل والجلسة المحلية | تحقق الحقول، رمز التحقق بلا خادم، الرجوع وتغيير الرقم، بادئة الدولة، الدخول قبل الرمز، ترقية قاعدة قديمة ورمز منتهٍ وإلغاء محظور | ناجح (A12 وA13 وA15 بعد الإصلاح 15، وA14 بعد الإصلاح 14، وA16 اختبار وقائي) |
 
-الدليل: `auth_full6.log` و`auth_full7.log` في `evidence/logs` (الملف كاملاً بعد قرار التوثيق، ثم مرة أخرى على الكود النهائي). وجولة العميل أُعيدت بعد تعديلات الدخول: `ناجح — `core_after_auth.log`، 6 من 6`.
+الدليل: `auth_full6.log` و`auth_full7.log` في `evidence/logs` (الملف كاملاً بعد قرار التوثيق، ثم مرة أخرى على الكود النهائي). وجولة العميل أُعيدت بعد تعديلات الدخول: `لا سجل`.
 
 ## جولة قاعدة البيانات — جيوب العميل عند التسجيل وعند فتح القاعدة (منفَّذة)
 
@@ -60,21 +60,14 @@
 
 | المجموعة | الملف | آخر عدّاد ظهر باسم الملف |
 | --- | --- | --- |
-| group1 | chat_favorites_cart_v1618_test.dart | +20 |
-| group1 | part3_product_tiers_supply_chain_test.dart | +35 |
-| group1 | part6_self_shopping_orders_delivery_test.dart | +13 |
-| group1 | part7_cashier_audit_settlements_test.dart | +39 |
-| group1 | engine_test.dart | +51 |
-| group1 | product_offers_spin_test.dart | +60 |
-| group1 | **المجموع النهائي للمجموعة** | 00:17 +60: All tests passed! |
-| group2 | role_customer_core_test.dart | +41 |
-| group2 | full_e2e_human_flow_test.dart | +32 |
-| group2 | part10_price_mode_voice_commands_test.dart | +12 |
-| group2 | product_templates_variants_engine_test.dart | +30 |
-| group2 | part4_wallets_currency_fees_family_test.dart | +35 |
-| group2 | **المجموع النهائي للمجموعة** | 04:06 +41: All tests passed! |
+| group1 | audit/chat_favorites_cart_v1618_test.dart | +0 |
+| group1 | part3_product_tiers_supply_chain_test.dart | +4 |
+| group1 | part6_self_shopping_orders_delivery_test.dart | +4 |
+| group1 | part7_cashier_audit_settlements_test.dart | +3 |
+| group1 | مكتملة (سطرها الختامي لم يُكتب بعد) | 00:03 +3: All tests passed! |
+| group2 | مكتملة (سطرها الختامي لم يُكتب بعد) | 04:06 +41: All tests passed! |
 
-رموز الخروج: group1 rc=0, group2 rc=0
+رموز الخروج: غير مسجَّلة
 
 لم تُسجَّل اختبارات فاشلة في الملفات أعلاه.
 
