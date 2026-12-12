@@ -504,7 +504,7 @@ class _PricingCardState extends State<_PricingCard> {
   /// أول حجم (كما في الملف المرجعي: retailPrice = mealSizes[0].price).
   /// المجموعات الأخرى المنشأة من نموذج التاجر الكامل تُحفظ كما هي.
   Future<void> _saveMeal() async {
-    final sizes = _sizes.where((r) => r.name.trim().isNotEmpty).toList();
+    final sizes = _sizes.where((r) => r.name.text.trim().isNotEmpty).toList();
     final pricedSizes = sizes.where((r) => Money.parseCur(r.price.text) > 0).toList();
     if (pricedSizes.isEmpty) {
       toast(context, 'أدخل سعر حجم واحد على الأقل (صغير/وسط/كبير)', error: true);
@@ -512,9 +512,9 @@ class _PricingCardState extends State<_PricingCard> {
     }
     final base = Money.parseCur(pricedSizes.first.price.text);
     final sizeGroup = PricingOptionGroup(title: 'الحجم', requiredGroup: true, options: [
-      for (final s in pricedSizes) PricingOption(name: s.name.trim(), extraMinor: Money.parseCur(s.price.text) - base),
+      for (final s in pricedSizes) PricingOption(name: s.name.text.trim(), extraMinor: Money.parseCur(s.price.text) - base),
     ]);
-    final activeAddons = _addons.where((a) => a.enabled && a.name.trim().isNotEmpty).toList();
+    final activeAddons = _addons.where((a) => a.enabled && a.name.text.trim().isNotEmpty).toList();
     // الحفاظ على أي مجموعات أخرى صنعها التاجر من نموذج التاجر الكامل
     final preserved = decodeOptionGroups(p.optionsJson)
         .where((g) {
@@ -528,7 +528,7 @@ class _PricingCardState extends State<_PricingCard> {
       final addonOptions = <PricingOption>[
         for (final a in activeAddons)
           PricingOption(
-            name: a.name.trim(),
+            name: a.name.text.trim(),
             extraMinor: () {
               final v = Money.parseCur(a.price.text);
               return v < 0 ? 0 : v;
@@ -832,7 +832,7 @@ class _PricingCardState extends State<_PricingCard> {
             children: [
               Switch(
                 value: _addons[i].enabled,
-                activeColor: k123Emerald,
+                activeThumbColor: k123Emerald,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 onChanged: (v) => setState(() => _addons[i].enabled = v),
               ),
@@ -930,7 +930,7 @@ class _PricingCardState extends State<_PricingCard> {
                 Expanded(child: Text('تفعيل البيع بالمبلغ (ر.ي)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)))),
                 Switch(
                   value: _amountOn,
-                  activeColor: k123Blue,
+                  activeThumbColor: k123Blue,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onChanged: (v) => setState(() => _amountOn = v),
                 ),
@@ -976,7 +976,7 @@ class _PricingCardState extends State<_PricingCard> {
               children: [
                 Switch(
                   value: _unitRows[i].enabled,
-                  activeColor: k123Emerald,
+                  activeThumbColor: k123Emerald,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onChanged: (v) => setState(() => _unitRows[i].enabled = v),
                 ),
