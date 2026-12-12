@@ -8,10 +8,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:a2z_horizon/core/format.dart';
-import 'package:a2z_horizon/data/models.dart';
-import 'package:a2z_horizon/state/app_state.dart';
-import 'package:a2z_horizon/ui/rider/rider_history_earnings_view.dart';
 import 'package:a2z_horizon/ui/rider/rider_portal.dart';
 
 import 'harness.dart';
@@ -66,7 +62,7 @@ void main() {
         for (final tab in const ['الطابور', 'مهمتي', 'الأرباح', 'حسابي']) {
           await tapAt(tester, find.text(tab).first);
           await settle(tester, rounds: 10);
-          await _snap(tester, 'D01 ${tab}-tab');
+          await _snap(tester, 'D01 $tab-tab');
         }
         await _finish(tester);
         restore();
@@ -76,7 +72,7 @@ void main() {
         final restore = installErrorRecorder();
         final d = (await tester.runAsync(() => bootDevice(id: 'rider02', role: 'DRIVER')))!;
         addTearDown(d.dispose);
-        final app = await coldStartAndLogin(tester, d, demoAccount(d, 'DRIVER'));
+        await coldStartAndLogin(tester, d, demoAccount(d, 'DRIVER'));
 
         await tapAt(tester, find.text('الطابور').first);
         await settle(tester, rounds: 14);

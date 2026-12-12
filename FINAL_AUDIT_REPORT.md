@@ -27,20 +27,36 @@
 
 `flutter analyze --no-pub` على كل المشروع بعد آخر تعديل: لم يُسجَّل تشغيل نهائي كامل بعد (السجل `analyze_v1619_final.log`).
 
-أُعيد التنفيذ بعد آخر تعديل على التطبيق (مجموعتان متوازيتان، 101 اختبار).
+أُعيد التنفيذ بعد آخر تعديل على التطبيق (مجموعتان متتاليتان، 174 اختباراً: 91 + 83).
 
 | المجموعة | الملف | آخر عدّاد ظهر باسم الملف |
 | --- | --- | --- |
-| group1 | audit/chat_favorites_cart_v1618_test.dart | +0 |
+| group1 | chat_favorites_cart_v1618_test.dart | +6 |
 | group1 | part3_product_tiers_supply_chain_test.dart | +4 |
 | group1 | part6_self_shopping_orders_delivery_test.dart | +4 |
 | group1 | part7_cashier_audit_settlements_test.dart | +3 |
 | group1 | engine_test.dart | +34 |
 | group1 | product_offers_spin_test.dart | +9 |
-| group1 | **المجموع النهائي للمجموعة** | +54 (rc=1) |
-| group2 | **لم تكتمل لحظة توليد هذا المستند** | آخر عدّاد ظهر: 00:04 +0: C1 الرئيسية: ضغط كل عنصر ظاهر + الإشعا — النتيجة النهائية لهذه المجموعة غير مسجَّلة هنا |
+| group1 | business_logic_abnormal_test.dart | +8 |
+| group1 | seed_khalid_roles_test.dart | +2 |
+| group1 | symbol_entry_123_test.dart | +8 |
+| group1 | food_entry_save_regression_test.dart | +3 |
+| group1 | part10_price_mode_voice_commands_test.dart | +8 |
+| group1 | part2_merchant_branches_team_test.dart | +2 |
+| group1 | **المجموع النهائي للمجموعة** | +91 (rc=0) |
+| group2 | audit/role_auth_test.dart | +16 |
+| group2 | audit/role_customer_core_test.dart | +6 |
+| group2 | audit/role_pos_test.dart | +10 |
+| group2 | full_e2e_human_flow_test.dart | +5 |
+| group2 | part4_wallets_currency_fees_family_test.dart | +4 |
+| group2 | part5_market_search_location_test.dart | +4 |
+| group2 | part8_sections_pricing_team_test.dart | +11 |
+| group2 | part9_product_entry_system_test.dart | +9 |
+| group2 | product_templates_variants_engine_test.dart | +18 |
+| group2 | **المجموع النهائي للمجموعة** | +83 (rc=0) |
+| group2 | audit/role_auth_test.dart | +16 |
 
-رموز الخروج: group1 final: +54 (rc=1)
+رموز الخروج: group1 final: +91 (rc=0), group2 final: +83 (rc=0)
 
 لم تُسجَّل اختبارات فاشلة في الملفات أعلاه.
 

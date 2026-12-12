@@ -8,9 +8,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:a2z_horizon/core/constants.dart';
-import 'package:a2z_horizon/core/format.dart';
-import 'package:a2z_horizon/data/models.dart';
 import 'package:a2z_horizon/state/app_state.dart';
 import 'package:a2z_horizon/ui/merchant/merchant_shift_handover_view.dart';
 import 'package:a2z_horizon/ui/pos/pos_portal.dart';
@@ -25,19 +22,6 @@ const String kPosFeeBps = '150'; // 1.5% — نفس بذور الإعدادات
 
 Future<Map<String, Object?>?> _pocket(AuditDevice d, int userId, String cur) async =>
     (await d.raw("SELECT id, balance FROM pockets WHERE userId = ? AND currency = ? ORDER BY number LIMIT 1", [userId, cur])).firstOrNull;
-
-/// مجموع جيوب العملاء (YER) لعملة القيد — يُقارن بـ CREDIT−DEBIT لحساب 2101
-Future<int> _clientPocketSum(AuditDevice d) async =>
-    ((await d.raw("SELECT COALESCE(SUM(balance),0) AS s FROM pockets p JOIN users u ON u.id = p.userId WHERE u.role IN ('CLIENT','MERCHANT','CASHIER','DRIVER','ADMIN') AND p.currency = 'YER'")).first['s'] as int);
-
-Future<int> _liability(AuditDevice d, String account) async {
-  final rows = await d.raw(
-      "SELECT COALESCE(SUM(CASE WHEN side='DEBIT' THEN amount ELSE 0 END),0) AS dr, COALESCE(SUM(CASE WHEN side='CREDIT' THEN amount ELSE 0 END),0) AS cr FROM journal_lines WHERE accountCode = ? AND currency = 'YER'",
-      [account]);
-  final dr = rows.first['dr'] as int;
-  final cr = rows.first['cr'] as int;
-  return cr - dr;
-}
 
 /// شريحة البيع في تبويب 0: الضغط على مقطع الوضع ثم البيع
 Future<void> _goSell(WidgetTester tester) async {
@@ -149,7 +133,7 @@ void main() {
         final restore = installErrorRecorder();
         final d = (await tester.runAsync(() => bootDevice(id: 'pos03', role: 'CASHIER')))!;
         addTearDown(d.dispose);
-        final app = await coldStartAndLogin(tester, d, demoAccount(d, 'CASHIER'));
+        await coldStartAndLogin(tester, d, demoAccount(d, 'CASHIER'));
         final merchantId = (await q(tester, () => d.one('users', where: "phone = ?", whereArgs: ['770000002'])))!['id'] as int;
         final before = await q(tester, () => _pocket(d, merchantId, 'YER'));
         final beforeBank = ((await q(tester, () => d.one('bank_trust', where: "currency = 'YER'")))!['balance'] as int);
@@ -185,7 +169,7 @@ void main() {
         final code = (await q(tester, () async {
           final r = await app.eng.createPosAuthCode(userId: ziadYerUserId, amount: 300000);
           return (r.data['code'] as String);
-        }))!;
+        }));
         debugPrint('P04: authCode=$code');
 
         await _goSell(tester);
@@ -259,7 +243,7 @@ void main() {
         final restore = installErrorRecorder();
         final d = (await tester.runAsync(() => bootDevice(id: 'pos06', role: 'CASHIER')))!;
         addTearDown(d.dispose);
-        final app = await coldStartAndLogin(tester, d, demoAccount(d, 'CASHIER'));
+        await coldStartAndLogin(tester, d, demoAccount(d, 'CASHIER'));
         await _goSell(tester);
 
         // بيع نقدي 250 ر.ي عبر الواجهة (تأكيد الحوار المالي بنصه الحرفي)
@@ -312,7 +296,7 @@ void main() {
         final code = (await q(tester, () async {
           final r = await app.eng.createPosAuthCode(userId: ziadYerUserId, amount: 100000);
           return (r.data['code'] as String);
-        }))!;
+        }));
         final splitRes = await q(tester, () => app.orders.posSplitPayment(
               cashierId: app.me!.id,
               storeId: 1,
@@ -370,7 +354,7 @@ void main() {
         final app = await coldStartAndLogin(tester, d, demoAccount(d, 'CASHIER'));
 
         // طلب استلام (TAKEAWAY) نقدي من المتجر رقم 1
-        final r = await q(tester, () => app.orders.addToCart(saraYerUserId, 1, 1));
+        await q(tester, () => app.orders.addToCart(saraYerUserId, 1, 1));
         final c = await q(tester, () => app.orders.checkout(
               userId: saraYerUserId,
               address: '',
@@ -435,7 +419,7 @@ void main() {
         final code = (await q(tester, () async {
           final r = await app.eng.createPosAuthCode(userId: ziadYerUserId, amount: 100000);
           return (r.data['code'] as String);
-        }))!;
+        }));
         final before = await q(tester, () => _pocket(d, ziadYerUserId, 'YER'));
 
         // نفس idemKey مرتين

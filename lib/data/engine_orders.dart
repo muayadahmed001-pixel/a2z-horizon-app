@@ -1050,10 +1050,8 @@ class OrderEngine {
         // الحد الأقصى = المبيعات النقدية المسجلة (بيع نقدي + الجزء النقدي من
         // المجزأ) − ما أُودع فعلاً — استعلام واحد يمنع التلاعب بالتكرار
         final undepositedRows = await txn.rawQuery('''
-          SELECT COALESCE(SUM(amount), 0) AS sold,
-                 COALESCE(SUM(cashPart), 0) AS splitCash
+          SELECT COALESCE(SUM(cashPart), 0) AS splitCash
           FROM cashier_sales WHERE cashierId = ?''', [cashierId]);
-        final sold = ((undepositedRows.first['sold'] as int?) ?? 0);
         final splitCash = ((undepositedRows.first['splitCash'] as int?) ?? 0);
         final cashCollected = await txn.rawQuery('''
           SELECT COALESCE(SUM(amount), 0) AS soldCash
@@ -1065,7 +1063,6 @@ class OrderEngine {
         final deposited = ((depositedRows.first['dep'] as int?) ?? 0);
         // المبيعات النقدية = بيع «نقدي» كامل + الجزء النقدي من «مجزأ» (مقدار
         // cashPart نفسه داخل SPLIT؛ عمودا amount/sold تحسب المجموع الكلي فتُستبعد)
-        final splitTotalPart = sold - cashSales - splitCash; // المقدار غير النقدي (محفظة) — للتحقق فقط
         final available = (cashSales + splitCash) - deposited;
         if (available <= 0) {
           throw OpFail('لا يوجد نقد غير مودَع في الدرج — سجّل مبيعات نقدية أولاً');
