@@ -44,6 +44,27 @@ class _CustomerPortalState extends State<CustomerPortal> {
   int _currentTab = 0;
   final PageController _pageCtrl = PageController(initialPage: 0);
 
+  /// تلميح السحب المعروض حالياً — يُغلق بمجرد مغادرة الرئيسية (v16.19)
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _swipeHint;
+
+  // v16.19 (تدقيق التشغيل الفعلي): على تبويب السوق لا يحجز إطار الرئيسية
+  // مكاناً لشريط سفلي (شريط السوق داخل شاشته)، فكان تلميح السحب يطفو فوق
+  // شريط السوق ويغطي أزراره (السلة/سجل التسوق…) طوال عرضه. الآن لا يُعرض
+  // التلميح إلا على الرئيسية، ويُغلق فور الانتقال إلى تبويب آخر — وقد
+  // اكتشف المستخدم السحب/التبويب أصلاً فلا معنى لبقائه.
+  // ملاحظة: close() على شريط أُغلق وحده بانتهاء مدته يرمي (قائمة الأشرطة
+  // فارغة). اكتشفه اختبار C1 أثناء تطوير هذا الإصلاح: النسخة الأولى منه
+  // كانت تستدعي close() على شريط منتهٍ فتُسقط معالج الضغطة ولا يتبدّل
+  // التبويب. لذلك يُنسى الشريط بمجرد اختفائه، ويبقى الحارس احتياطاً.
+  void _closeSwipeHint() {
+    final hint = _swipeHint;
+    _swipeHint = null;
+    if (hint == null) return;
+    try {
+      hint.close();
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
@@ -51,13 +72,14 @@ class _CustomerPortalState extends State<CustomerPortal> {
     // خدمات أكثر بالتبديل بين الواجهات عبر السحب يميناً ويساراً»
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Future.delayed(const Duration(milliseconds: 1100));
-      if (!mounted) return;
+      if (!mounted || _currentTab != 0) return;
       try {
         final p = await SharedPreferences.getInstance();
         if (p.getBool('a2z_swipe_hint_shown') == true) return;
-        if (!mounted) return;
+        if (!mounted || _currentTab != 0) return;
         await p.setBool('a2z_swipe_hint_shown', true);
-        ScaffoldMessenger.of(context).showSnackBar(
+        if (!mounted || _currentTab != 0) return;
+        final controller = ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
               'يمكنك تصفح خدمات أكثر بالتبديل بين الواجهات عبر السحب يميناً ويساراً',
@@ -67,6 +89,11 @@ class _CustomerPortalState extends State<CustomerPortal> {
             duration: Duration(seconds: 4),
           ),
         );
+        _swipeHint = controller;
+        // اختفى الشريط (بانتهاء مدته أو بإغلاقه): لم يعد هناك ما يُغلق
+        controller.closed.then((_) {
+          if (identical(_swipeHint, controller)) _swipeHint = null;
+        });
       } catch (_) {}
     });
   }
@@ -78,6 +105,7 @@ class _CustomerPortalState extends State<CustomerPortal> {
   }
 
   void _goTab(int i) {
+    if (i != _currentTab && i != 0) _closeSwipeHint();
     setState(() => _currentTab = i);
     if (_pageCtrl.hasClients) {
       _pageCtrl.animateToPage(
@@ -154,7 +182,11 @@ class _CustomerPortalState extends State<CustomerPortal> {
       ),
       body: PageView(
         controller: _pageCtrl,
-        onPageChanged: (i) => setState(() => _currentTab = i),
+        onPageChanged: (i) {
+          // السحب إلى تبويب آخر يكتشف التبويبات — يُغلق تلميح السحب
+          if (i != _currentTab && i != 0) _closeSwipeHint();
+          setState(() => _currentTab = i);
+        },
         // KeepAlive: حالة كل واجهة (فلاتر السوق، تمرير الرئيسية، سجلات الأنشطة)
         // محفوظة عبر السحب — لا يفقد المستخدم مكانه ولا تُعاد الجلبات
         children: [

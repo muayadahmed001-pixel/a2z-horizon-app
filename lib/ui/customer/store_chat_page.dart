@@ -56,7 +56,10 @@ class _StoreChatPageState extends State<StoreChatPage> {
   Timer? _autoRefresh;
 
   // التسجيل الصوتي (v16.18)
-  final AudioRecorder _recorder = AudioRecorder();
+  // v16.19 (تدقيق): يُنشأ المسجّل عند أول ضغطة على زر التسجيل داخل try/catch
+  // بدل إنشائه عند فتح الصفحة — إنشاءه يستدعي منصة الجهاز (com.llfbandit.record)،
+  // وعلى منصة لا توفر الإضافة كان الاستثناء غير معالَج عند مجرد فتح الدردشة.
+  AudioRecorder? _recorder;
   bool _recording = false;
   int _recSeconds = 0;
   Timer? _recTimer;
@@ -170,13 +173,14 @@ class _StoreChatPageState extends State<StoreChatPage> {
   // ---------- التسجيل الصوتي (v16.18) ----------
   Future<void> _startRecording() async {
     try {
-      if (!await _recorder.hasPermission()) {
+      final rec = _recorder ??= AudioRecorder();
+      if (!await rec.hasPermission()) {
         if (mounted) toast(context, 'امنح إذن المايكروفون للتسجيل الصوتي من إعدادات التطبيق', error: true);
         return;
       }
       final dir = await getTemporaryDirectory();
       final path = '${dir.path}/a2z_chat_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 32000, sampleRate: 22050), path: path);
+      await rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 32000, sampleRate: 22050), path: path);
       _recSeconds = 0;
       setState(() => _recording = true);
       _recTimer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -195,7 +199,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
   Future<void> _stopRecording({bool cancel = false}) async {
     _recTimer?.cancel();
     try {
-      final path = await _recorder.stop();
+      final path = await _recorder?.stop();
       setState(() => _recording = false);
       if (cancel || path == null) {
         final f = File(path ?? '');

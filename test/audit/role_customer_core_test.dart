@@ -4,9 +4,11 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:a2z_horizon/core/format.dart';
 import 'package:a2z_horizon/data/models.dart' show Store;
+import 'package:a2z_horizon/ui/common/premium.dart' show PremiumNavBar;
 
 import 'package:a2z_horizon/ui/common/widgets.dart' as cw;
 import 'package:a2z_horizon/ui/customer/customer_checkout_view.dart' as co;
@@ -204,22 +206,35 @@ void main() {
     await tapAt(t, themeBtn.first);
     expect(d.app.isNight, night0);
 
-    // كل عناصر الرئيسية: ماذا يفتح / هل تغيّر شيء
+    // كل عناصر الرئيسية: ماذا يفتح / هل يغيّر شيئاً / هل يعيد زر الرجوع إلى الرئيسية
     const controls = ['تغذية الحساب', 'إهداء', 'استرداد', 'المزيد', 'الشحن والسداد', 'شبكات الواي فاي', 'شحن التطبيقات', 'الذهب والفضة', 'الإحالة والمكافآت', 'الحساب العائلي', 'امسح وادفع', 'عرض القيود ←', 'الكل'];
+    // حَكَم «لا صفحة مفتوحة» لا يعتمد على موضع التمرير: عنوان «خدمات المنصة»
+    // يخرج من الشجرة عند تمرير القائمة الطويلة (تُبنى كسولاً) فليس دليلاً
+    final baseScaffolds = find.byType(Scaffold).evaluate().length;
+    bool closed() =>
+        pagesOn(t).isEmpty && overlaysOn(t).isEmpty && find.byType(Scaffold).evaluate().length <= baseScaffolds;
     var i = 0;
     for (final c in controls) {
       i++;
       final before = await t.runAsync(d.fingerprint);
+      // القائمة تُبنى كسولاً: عنصر أسفل الصفحة («الكل» في قسم التنبيهات) لا
+      // يدخل الشجرة قبل التمرير إليه
+      expect(await revealPageText(t, c), isTrue, reason: '«$c» موجود في الرئيسية');
       await tapAt(t, find.text(c).first);
       await rest(t, rounds: 6);
-      final opened = [...pagesOn(t), ...overlaysOn(t)];
+      final opened = [
+        ...pagesOn(t),
+        ...overlaysOn(t),
+        if (find.byType(Scaffold).evaluate().length > baseScaffolds) 'Scaffold+',
+      ];
       final txt = visibleText(t);
       debugPrint('CONTROL «$c» -> opened=$opened text=${short(txt, 200)}');
       await snap(t, 'customer_home_action_$i');
       await back(t, times: 2);
       final changed = await t.runAsync(d.fingerprint) != before;
-      debugPrint('CONTROL «$c» -> backHome=${find.text('خدمات المنصة').evaluate().isNotEmpty} dbChanged=$changed');
+      debugPrint('CONTROL «$c» -> closed=${closed()} dbChanged=$changed');
       expect(opened, isNotEmpty, reason: '«$c» يفتح شاشة/ورقة');
+      expect(closed(), isTrue, reason: '«$c»: زر الرجوع يعيد إلى الرئيسية بلا صفحة أو ورقة مفتوحة');
     }
     // السجل المالي من الرئيسية
     await tapAt(t, find.text('عرض القيود ←').first);
@@ -249,6 +264,7 @@ void main() {
 
     restore();
     expect(auditErrors, isEmpty);
+    expect(callFailures, isEmpty, reason: 'كل ضغطة/إدخال وصلت إلى هدفها');
   });
 
   testWidgets('C2 السوق والمتجر: المفضلة + متدرج السلة + حد المخزون', (t) async {
@@ -401,6 +417,7 @@ void main() {
     await d.raw('DELETE FROM cart_items WHERE userId = ?', [uid]);
     restore();
     expect(auditErrors, isEmpty);
+    expect(callFailures, isEmpty, reason: 'كل ضغطة/إدخال وصلت إلى هدفها');
   });
 
   testWidgets('C3 إتمام الطلب: قيد متوازن + خصم القسيمة + ضغطتان سريعتان', (t) async {
@@ -496,6 +513,7 @@ void main() {
     await snap(t, 'customer_market_orders');
     restore();
     expect(auditErrors, isEmpty);
+    expect(callFailures, isEmpty, reason: 'كل ضغطة/إدخال وصلت إلى هدفها');
   });
 
   testWidgets('C4 حقول ناقصة وكميات غير صالحة واستلام سفري', (t) async {
@@ -588,6 +606,7 @@ void main() {
     await t.runAsync(() => eng2.setCartQty(8, pid, 0));
     restore();
     expect(auditErrors, isEmpty);
+    expect(callFailures, isEmpty, reason: 'كل ضغطة/إدخال وصلت إلى هدفها');
   });
 
   testWidgets('C5 دردشة المتجر: نص بخيط المتجر + رسالة فارغة', (t) async {
@@ -628,12 +647,59 @@ void main() {
     debugPrint('IMAGE SHEET: ${short(visibleText(t), 300)}');
     await snap(t, 'customer_store_chat_image_sheet');
     await back(t);
-    // بلا منصة في بيئة الاختبار: إضافة التسجيل الصوتي (record) غير متاحة —
-    // استثناءها متوقع هنا ولا يقاس إلا على جهاز حقيقي (التسجيل الصوتي: محظور)
-    final blocked = auditErrors.where((e) => e.contains('MissingPluginException')).toList();
-    auditErrors.removeWhere((e) => e.contains('MissingPluginException'));
-    debugPrint('BLOCKED(بيئة الاختبار بلا منصة): ${blocked.length} — التسجيل الصوتي');
+    // إضافة التسجيل الصوتي (record) تحتاج منصة غير متاحة في بيئة الاختبار:
+    // يسجّلها الهارنس في blockedErrors كدليل «محظور» ولا تُحتسب عيب التطبيق
+    debugPrint('BLOCKED(بيئة الاختبار بلا منصة): ${blockedErrors.length} — ${blockedErrors.join(' | ')}');
     restore();
     expect(auditErrors, isEmpty);
+    expect(callFailures, isEmpty, reason: 'كل ضغطة/إدخال وصلت إلى هدفها');
+  });
+
+  testWidgets('C6 تلميح السحب: مرة واحدة، لا يغطي شريط التنقل، ويُغلق عند مغادرة الرئيسية', (t) async {
+    final restore = installErrorRecorder();
+    final d = (await t.runAsync(() => bootDevice(id: 'c6', role: 'CLIENT')))!;
+    addTearDown(d.dispose);
+    await pumpApp(t, d);
+    const hint = 'يمكنك تصفح خدمات أكثر بالتبديل بين الواجهات عبر السحب يميناً ويساراً';
+    // يظهر بعد ≈1.1 ثانية من أول إطار للرئيسية
+    for (var i = 0; i < 20 && find.byType(SnackBar).evaluate().isEmpty; i++) {
+      await rest(t, rounds: 1);
+    }
+    expect(find.text(hint), findsOneWidget, reason: 'تلميح السحب يظهر في أول تشغيل');
+    Rect barRect() => t.getRect(find.ancestor(of: find.text(hint), matching: find.byType(SnackBar)).first);
+    Rect dockRect() => t.getRect(find.byType(PremiumNavBar).first);
+    debugPrint('HINT bar=${barRect()} dock=${dockRect()}');
+    expect(barRect().bottom, lessThanOrEqualTo(dockRect().top + 0.5), reason: 'التلميح فوق شريط التنقل ولا يغطيه');
+    final flag = await t.runAsync(() async => (await SharedPreferences.getInstance()).getBool('a2z_swipe_hint_shown'));
+    expect(flag, isTrue, reason: 'علم «شوهد التلميح» محفوظ');
+    await snap(t, 'customer_swipe_hint');
+
+    // مغادرة الرئيسية إلى السوق تغلق التلميح، وشريط السوق يبقى قابلاً للضغط كاملاً
+    await tapAt(t, find.text('السوق').first);
+    await rest(t, rounds: 8);
+    expect(find.byType(SnackBar), findsNothing, reason: 'مغادرة الرئيسية تغلق التلميح');
+    for (final label in const ['السلة', 'سجل التسوق', 'المفضلة', 'المكافآت', 'الفئات']) {
+      final f = find.descendant(of: find.byType(PremiumNavBar), matching: find.text(label)).first;
+      final ro = f.evaluate().first.renderObject as RenderBox;
+      expect(hitReaches(t, ro.localToGlobal(ro.size.center(Offset.zero)), ro), isTrue, reason: '«$label» في شريط السوق قابل للضغط');
+    }
+    // شريط السوق بلا زر «الرئيسية» (بالتصميم): زر/إيماءة الرجوع تعيد إلى الرئيسية
+    await back(t);
+    await rest(t, rounds: 20);
+    expect(find.byType(cw.A2ZBottomNav), findsOneWidget, reason: 'الرجوع من السوق يعيد إلى الرئيسية');
+    expect(find.byType(SnackBar), findsNothing, reason: 'التلميح لا يتكرر في الجلسة نفسها');
+
+    // التشغيل التالي (العلم محفوظ من التشغيل السابق): لا تلميح
+    final d2 = (await t.runAsync(() => bootDevice(id: 'c6b', role: 'CLIENT', prefs: {'a2z_swipe_hint_shown': true})))!;
+    addTearDown(d2.dispose);
+    await pumpApp(t, d2);
+    await rest(t, rounds: 25);
+    final leftovers = find.byType(SnackBar).evaluate().map((e) => describeControl(t, e.widget)).toList();
+    debugPrint('HINT second launch: snackBars=${leftovers.length} ${leftovers.join(' | ')}');
+    expect(find.text(hint), findsNothing, reason: 'بعد المشاهدة الأولى لا يظهر التلميح مجدداً');
+    expect(await t.runAsync(() async => (await SharedPreferences.getInstance()).getBool('a2z_swipe_hint_shown')), isTrue);
+    restore();
+    expect(auditErrors, isEmpty);
+    expect(callFailures, isEmpty, reason: 'كل ضغطة/إدخال وصلت إلى هدفها');
   });
 }

@@ -61,6 +61,11 @@ const String kShotsDir = 'build/audit_shots';
 /// أخطاء الواجهة الملتقطة أثناء الاختبار (تجاوزات، استثناءات البناء…)
 final List<String> auditErrors = [];
 
+/// أخطاء متوقعة لأن بيئة الاختبار بلا منصة (إضافات الجهاز: المايكروفون…) —
+/// تُسجَّل هنا كدليل «محظور» ولا تُحتسب عيباً في التطبيق ولا تُسقط الاختبار.
+/// استثناءات أخرى تليها (مثلاً null غير متوقع) تبقى تُسجَّل في [auditErrors].
+final List<String> blockedErrors = [];
+
 /// يركّب مسجّل أخطاء الواجهة فوق معالج ربط الاختبار: الجولة تستمر بعد الخطأ
 /// وتسجّله في [auditErrors] (تجاوزات، أخطاء تخطيط، استثناءات البناء) بدل
 /// إسقاط الاختبار عند أول خطأ — ويجب على الاختبار التحقق من [auditErrors]
@@ -68,16 +73,40 @@ final List<String> auditErrors = [];
 void Function() installErrorRecorder() {
   final prev = FlutterError.onError;
   auditErrors.clear();
+  blockedErrors.clear();
+  callFailures.clear();
   FlutterError.onError = (details) {
     final text = details.exceptionAsString();
     if (text.contains('No MaterialLocalizations found')) return;
-    auditErrors.add('${details.library ?? 'Flutter'}: $text');
+    // إضافة جهاز غير متاحة في بيئة الاختبار: التطبيق يلتقطها ويعرض رسالة،
+    // والإطار يبلغ عنها أيضاً — لا تُحتسب عيباً في التطبيق ولا تُسقط الاختبار
+    if (details.exception is MissingPluginException) {
+      if (!blockedErrors.any((b) => b.endsWith(text))) blockedErrors.add('بيئة الاختبار بلا منصة: $text');
+      // الخطأ الذي يصل عبر منطقة الاختبار (استثناء غير معالَج داخل runAsync)
+      // يفرضه رابط الاختبار على المعالج أن يخزّنه، وإلا فشل الاختبار بتأكيد
+      // «overrode FlutterError.onError». نمرّره إذن ثم نسحبه من الرابط فوراً؛
+      // وإن كان المعلّق قبله خطأ حقيقي آخر يبقى مسجَّلاً في [auditErrors].
+      prev?.call(details);
+      final taken = TestWidgetsFlutterBinding.instance.takeException();
+      if (taken != null && !identical(taken, details.exception)) {
+        final msg = 'استثناء معلّق سُحب مع استثناء المنصة: $taken';
+        if (!auditErrors.any((a) => a.endsWith('$taken'))) auditErrors.add(msg);
+      }
+      return;
+    }
+    final line = '${details.library ?? 'Flutter'}: $text';
+    if (auditErrors.isEmpty || auditErrors.last != line) auditErrors.add(line);
     // تمرير الخطأ لمعالج رابط الاختبار أيضاً: يطبع تفاصيله الكاملة، وأي
     // expect فاشل يبقى برسالته الأصلية (بلا التمرير كان الرابط يخفي السبب)
     prev?.call(details);
   };
   return () => FlutterError.onError = prev;
 }
+
+/// فشل استدعاء داخل runAsync (عنصر غير موجود، ضغطة لا تصل…) — استثناء
+/// runAsync لا يعود إلى جسم الاختبار: يُبلَّغ عنه فقط عند النهاية ويتابع
+/// الاختبار خطواته كأن الإجراء تمّ. يُسجَّل هنا ليُحتسب مع [auditErrors].
+final List<String> callFailures = [];
 
 /// تجهيز البيئة مرة واحدة لكل ملف اختبار
 Future<void> auditSetUpAll() async {
@@ -112,7 +141,13 @@ Future<void> loadRealFonts() async {
 bool loadRealFontsDone = false;
 
 class AuditDevice {
-  AuditDevice._(this.id, this.db, this.app, this.demoAccounts, {required this.client, required this.baseUrl, this.token});
+  AuditDevice._(this.id, this.db, this.app, this.demoAccounts,
+      {required this.client, required this.baseUrl, this.token, Map<String, Object> prefs = const {}})
+      : _prefs = Map.of(prefs);
+
+  /// تفضيلات محفوظة مسبقاً على «الجهاز» (مثل علم شوهد تلميح من تشغيل سابق)
+  /// يُعاد زرعها عند كل تفعيل — activate() يعيد ضبط القيم الوهمية
+  final Map<String, Object> _prefs;
 
   final String id;
   final Database db;
@@ -134,7 +169,7 @@ class AuditDevice {
   /// أكثر من جهاز في الاختبار لأن Db/SharedPreferences مشتركة ثابتة).
   void activate() {
     Db.inject(db);
-    SharedPreferences.setMockInitialValues({if (token != null) ApiConfig.tokenKey: token!});
+    SharedPreferences.setMockInitialValues({if (token != null) ApiConfig.tokenKey: token!, ..._prefs});
     ApiClient.injectForTest(client);
   }
 
@@ -219,6 +254,7 @@ Future<AuditDevice> bootDevice({
   String baseUrl = kOfflineBaseUrl,
   String? token,
   Future<void> Function(Database db)? beforeBoot,
+  Map<String, Object> prefs = const {},
 }) async {
   final db = await databaseFactoryFfi.openDatabase(
     inMemoryDatabasePath,
@@ -231,7 +267,7 @@ Future<AuditDevice> bootDevice({
     throw ArgumentError('بدون بذور يجب إدراج مستخدم عبر beforeBoot');
   }
   if (beforeBoot != null) await beforeBoot(db);
-  SharedPreferences.setMockInitialValues({if (token != null) ApiConfig.tokenKey: token});
+  SharedPreferences.setMockInitialValues({if (token != null) ApiConfig.tokenKey: token, ...prefs});
   ApiClient.markServerOnline();
   // ربط الاختبار يردّ على كل طلب HttpClient بالخطأ 400 — نعيد HttpClient الحقيقي
   // ليصل جهاز «متصل» إلى خادم الاختبار المحلي فعلاً
@@ -249,7 +285,7 @@ Future<AuditDevice> bootDevice({
       ? (await db.query('users', where: 'id = ?', whereArgs: [userId])).single
       : (await db.query('users', where: 'role = ?', whereArgs: [role], orderBy: 'id')).first;
   await app.startLocalSessionForTest(User.fromMap(row));
-  return AuditDevice._(id, db, app, List.of(app.demoAccounts), client: client, baseUrl: baseUrl, token: token)..activate();
+  return AuditDevice._(id, db, app, List.of(app.demoAccounts), client: client, baseUrl: baseUrl, token: token, prefs: prefs)..activate();
 }
 
 /// إدراج مستخدم اختبار في قاعدة الجهاز (بدون بذور) — كلمة المرور تُجزَّأ
@@ -283,6 +319,7 @@ Future<int> insertUser(
 
 /// يضبط مقاس الشاشة ويرفع التطبيق الحقيقي على حالة الجهاز
 Future<void> pumpApp(WidgetTester tester, AuditDevice d, {Size viewport = kPhone}) async {
+  activeDevice = d;
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -296,7 +333,13 @@ Future<void> pumpApp(WidgetTester tester, AuditDevice d, {Size viewport = kPhone
   d._pumped = true;
   d.activate();
   await tester.runAsync(() async {
-    await tester.pumpWidget(RepaintBoundary(key: kAuditRoot, child: A2ZApp(appState: d.app)));
+    // مفتاح لكل جهاز: بدونها كان رفع جهاز ثانٍ في الاختبار نفسه يعيد استخدام
+    // كائنات State القديمة (الجذر من النوع والمفتاح نفسهما) فلا تُنفَّذ
+    // initState من جديد وتتسرب حالة الجهاز الأول إلى الثاني
+    await tester.pumpWidget(RepaintBoundary(
+      key: kAuditRoot,
+      child: KeyedSubtree(key: ValueKey('audit_dev_${d.id}'), child: A2ZApp(appState: d.app)),
+    ));
     await rest(tester);
   });
   d.pinOfferShown = await dismissPinOffer(tester);
@@ -324,12 +367,45 @@ final Expando<Zone> _fakeZoneOfTester = Expando<Zone>();
 /// يمنح الشاشة وقتاً حقيقياً للاستعلامات والحركات — من جسم الاختبار مباشرةً
 /// يمرّ عبر runAsync تلقائياً (التأخير الحقيقي في المنطقة الوهمية يعلّق
 /// الاختبار إلى الأبد)، ومن داخل runAsync يُنفَّذ مباشرة
+/// الجهاز الذي أُقيم عليه التطبيق آخر مرة — تستخدمه [quiesce] لحاجز القاعدة
+AuditDevice? activeDevice;
+
+/// انتظار «سكون» العمل الذي دفعه الاختبار: حاجز قاعدة (SELECT 1) ينزف كل
+/// عملية كانت في الطابور قبله، ثم لا يبقى إطار مجدول. الانتظار محدود بـ
+/// [maxRounds] لأن حركة مستمرة (مؤشّر حقل نصي، عدّاد…) تجدول إطارات دائماً.
+/// (ملاحظة تدقيق: لم يكن هذا هو سبب إخفاق التشغيل الكامل لملف العميل —
+/// أسبابه الحقيقية: نصّ خارج القائمة الكسولة، ضغطة مغطّاة، وتأكيد رابط
+/// الاختبار مع استثناء المنصة.)
+Future<void> quiesce(WidgetTester tester, {int maxRounds = 12, int quietRounds = 2}) async {
+  final d = activeDevice;
+  var quiet = 0;
+  for (var i = 0; i < maxRounds && quiet < quietRounds; i++) {
+    if (d != null) {
+      try {
+        await d.raw('SELECT 1').timeout(const Duration(seconds: 2));
+      } catch (_) {}
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    await tester.pump(const Duration(milliseconds: 80));
+    // إطار مجدول بعد الضخ = عمل واجهة لم يكتمل بعد
+    if (tester.binding.hasScheduledFrame) {
+      quiet = 0;
+    } else {
+      quiet++;
+    }
+  }
+}
+
 Future<void> rest(WidgetTester tester, {int rounds = 12, int millis = 60}) async {
   if (identical(Zone.current, _fakeZoneOfTester[tester])) {
-    await tester.runAsync(() => _restLoop(tester, rounds: rounds, millis: millis));
+    await tester.runAsync(() async {
+      await _restLoop(tester, rounds: rounds, millis: millis);
+      await quiesce(tester);
+    });
     return;
   }
   await _restLoop(tester, rounds: rounds, millis: millis);
+  await quiesce(tester);
 }
 
 Future<void> _restLoop(WidgetTester tester, {required int rounds, required int millis}) async {
@@ -383,22 +459,95 @@ Future<Offset> reveal(WidgetTester tester, Finder finder) async {
   return centre();
 }
 
+/// ما يستقبل الضغطة فعلاً عند [p]، من الأعلى للأسفل: نوع العنصر وأقرب نصّ
+/// فيه — لسبر الضغطات التي لا تصل إلى هدفها (مغطّاة بلوحة/توست/حاجز…)
+String hitTop(WidgetTester tester, Offset p, {int depth = 6}) {
+  final deepest = <RenderObject, Element>{};
+  for (final e in find.byWidgetPredicate((_) => true).evaluate()) {
+    final ro = e.renderObject;
+    if (ro != null) deepest[ro] = e; // الاجتياز عمقياً: الأخير هو الأعمق
+  }
+  final out = <String>[];
+  String describe(Element e) {
+    final w = e.widget;
+    var s = w.runtimeType.toString();
+    if (w is Text && w.data != null) s += '«${w.data}»';
+    if (w is Tooltip) s += '«${w.message}»';
+    if (w is RichText) s += '«${w.text.toPlainText()}»';
+    return s;
+  }
+
+  for (final hr in tester.hitTestOnBinding(p).path) {
+    final ro = hr.target;
+    final e = ro is RenderObject ? deepest[ro] : null;
+    if (e == null) continue;
+    // سلسلة قصيرة من الأسلاف تميّز اللوحة الغاطسة (Snackbar/Dialog/Sheet…)
+    final chain = <String>[];
+    e.visitAncestorElements((a) {
+      final n = a.widget.runtimeType.toString();
+      if (!n.startsWith('_') && !const ['Builder', 'SizedBox', 'Padding', 'Center'].contains(n)) {
+        chain.add(n);
+      }
+      return chain.length < 4;
+    });
+    out.add(chain.isEmpty ? describe(e) : '${describe(e)} < ${chain.join(' < ')}');
+    if (out.length >= depth) break;
+  }
+  return out.join('  |  ');
+}
+
+/// الشريط الرأسي الأطول في الشاشة = قائمة الصفحة الأساسية (تُمرَّر للوصول
+/// إلى عناصر تُبنى كسولاً في أسفلها)
+ScrollableState? mainScroll(WidgetTester tester) {
+  ScrollableState? best;
+  for (final e in tester.elementList(find.byType(Scrollable))) {
+    final s = (e as StatefulElement).state as ScrollableState;
+    if (s.position.axis != Axis.vertical) continue;
+    if (best == null || s.position.maxScrollExtent > best.position.maxScrollExtent) best = s;
+  }
+  return best;
+}
+
+/// يمرّر القائمة الأساسية حتى يدخل [text] شجرة العناصر (القوائم الطويلة
+/// تُبنى كسولاً: نصّ في أسفل الصفحة لا وجود له قبل التمرير إليه).
+/// يعيد true إن وُجد النص (أصلاً أو بعد التمرير).
+Future<bool> revealPageText(WidgetTester tester, String text, {double step = 300}) async {
+  final f = find.text(text);
+  if (f.evaluate().isNotEmpty) return true;
+  final s = mainScroll(tester);
+  if (s == null) return false;
+  for (var i = 0; i < 60 && f.evaluate().isEmpty; i++) {
+    s.position.jumpTo(s.position.pixels + step);
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+  return f.evaluate().isNotEmpty;
+}
+
 Future<void> tapAt(WidgetTester tester, Finder finder, {int settleMillis = 900, bool warnIfMissed = false}) async {
   await tester.runAsync(() async {
-    final f = finder.first;
-    final point = await reveal(tester, f);
-    final ro = tester.element(f).renderObject;
-    // ضغطة لا تصل إلى العنصر تُصمت على خلل أو تضغط شيئاً آخر: خطأ صريح
-    if (ro != null && !hitReaches(tester, point, ro)) {
-      throw StateError('الضغطة عند $point لا تصل إلى العنصر ${describeControl(tester, tester.widget(f))} — مغطّى أو خارج الشاشة');
+    try {
+      final f = finder.first;
+      final point = await reveal(tester, f);
+      final ro = tester.element(f).renderObject;
+      // ضغطة لا تصل إلى العنصر تُصمت على خلل أو تضغط شيئاً آخر: خطأ صريح
+      if (ro != null && !hitReaches(tester, point, ro)) {
+        throw StateError('الضغطة عند $point لا تصل إلى العنصر ${describeControl(tester, tester.widget(f))} — مغطّى أو خارج الشاشة؛ '
+            'يعلوها: ${hitTop(tester, point)}');
+      }
+      // (بلا warnIfMissed: الفحص أعلاه أدق — يتحقق أن الضغطة تصل إلى العنصر نفسه)
+      await tester.tapAt(point);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await Future<void>.delayed(Duration(milliseconds: settleMillis));
+      await rest(tester, rounds: 6);
+    } catch (e) {
+      // الاستثناء لا يعود إلى جسم الاختبار من runAsync — يُسجَّل ليُرى سببه
+      // (وصف الباحث نفسه قد يرمي إذا لم يطابق عنصراً، فلا يُقيَّم هنا)
+      final msg = 'tapAt(${finder.runtimeType}): $e';
+      if (!callFailures.contains(msg)) callFailures.add(msg);
+      rethrow;
     }
-    // (بلا warnIfMissed: الفحص أعلاه أدق — يتحقق أن الضغطة تصل إلى العنصر نفسه)
-    await tester.tapAt(point);
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    await Future<void>.delayed(Duration(milliseconds: settleMillis));
-    await rest(tester, rounds: 6);
   });
 }
 
