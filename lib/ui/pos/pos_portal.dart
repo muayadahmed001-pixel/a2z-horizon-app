@@ -1042,6 +1042,8 @@ class _PosSellState extends State<_PosSell> {
               if (fee > 0) KV('عمولة المنصة', Money.fmt(fee, withSymbol: true)),
               const SizedBox(height: 12),
               // باركود التحقق
+              // v16.19 (تدقيق): الصف فاض 25px على اليمين داخل ورق 80mm —
+              // النصان يلتفان بدل الثبات عند عرض طبيعي
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(border: Border.all(color: Colors.black26), borderRadius: BorderRadius.circular(8)),
@@ -1050,10 +1052,12 @@ class _PosSellState extends State<_PosSell> {
                   children: [
                     const Icon(Icons.qr_code, size: 36, color: Colors.black87),
                     const SizedBox(width: 8),
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-                      Text('إيصال موثّق — A2Z', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black)),
-                      Text('يُتحقق منه برقم الإيصال', style: TextStyle(fontSize: 9.5, color: Colors.black54)),
-                    ]),
+                    Flexible(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                        Text('إيصال موثّق — A2Z', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black)),
+                        Text('يُتحقق منه برقم الإيصال', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.5, color: Colors.black54)),
+                      ]),
+                    ),
                   ],
                 ),
               ),
@@ -1155,7 +1159,7 @@ class _PosSellState extends State<_PosSell> {
     final shiftSales = _shiftSales(sales, shift);
     final cashSales = _cashCollected(sales, entries, since: since);
     final splitTotal = shiftSales.where((s) => s.saleType == 'SPLIT').fold<int>(0, (a, s) => a + s.amount);
-    final splitCash = entries.where((e) => e.refType == 'SALE' && _since(e.createdAt, since)).fold<int>(0, (a, e) => a + e.amount);
+    final splitCash = shiftSales.where((s) => s.saleType == 'SPLIT').fold<int>(0, (a, s) => a + s.cashPart);
     final splitWallet = splitTotal - splitCash;
     final digitalSales = shiftSales.where((s) => s.saleType == 'DIGITAL').fold<int>(0, (a, s) => a + s.amount) + (splitWallet < 0 ? 0 : splitWallet);
     final totalSales = shiftSales.fold<int>(0, (a, s) => a + s.amount);
@@ -1459,29 +1463,39 @@ class _SystemOrderCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // العنوان والحالة
+            // v16.19 (تدقيق): تجاوز 13px — رمز الطلب ونوعه يمتدان بلا قيد
+            // أمام شريحة الحالة؛ النوع الآن داخل نفس الصف مع لفّ مرن.
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: A2Z.royalSoft,
-                        borderRadius: BorderRadius.circular(8),
+                Flexible(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: A2Z.royalSoft,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            order.code,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primary),
+                          ),
+                        ),
                       ),
-                      child: Text(
-                        order.code,
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primary),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          order.orderType == 'DINE_IN' ? 'محلي 🍽️' : (order.orderType == 'TAKEAWAY' ? 'سفري 🛍️' : 'توصيل 🛵'),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      order.orderType == 'DINE_IN' ? 'محلي 🍽️' : (order.orderType == 'TAKEAWAY' ? 'سفري 🛍️' : 'توصيل 🛵'),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 StatusChip(
                   OrderStatus.labels[order.status] ?? order.status,
                   tone: orderStatusTone(order.status),
@@ -1491,22 +1505,26 @@ class _SystemOrderCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
 
-            // شريط إثبات الدفع عبر النظام
+            // v16.19 (تدقيق): شريط «مدفوع مسبقاً» كان يظهر لكل الطلبات عبر
+            // النظام ولو كان الدفع عند الاستلام (CASH) — العميل يدفع للكابتن،
+            // فلا شيء محجوز بالأمانة. الآن لكل طريقة دفع نصها الصادق.
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: A2Z.okSoftOf(context),
+                color: order.isPrepaid ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
+                border: Border.all(color: (order.isPrepaid ? A2Z.okOf(context) : A2Z.warnOf(context)).withValues(alpha: 0.35)),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.verified, color: A2Z.okOf(context), size: 18),
+                  Icon(order.isPrepaid ? Icons.verified : Icons.payments, color: order.isPrepaid ? A2Z.okOf(context) : A2Z.warnOf(context), size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'مدفوع مسبقاً عبر النظام (${Money.fmt(order.total + order.deliveryFee, withSymbol: true)}) — المبلغ محجوز بالأمانة',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
+                      order.isPrepaid
+                          ? 'مدفوع مسبقاً عبر النظام (${Money.fmt(order.total + order.deliveryFee, withSymbol: true)}) — المبلغ محجوز بالأمانة'
+                          : 'الدفع عند الاستلام (${Money.fmt(order.total + order.deliveryFee, withSymbol: true)}) — يُحصَّل نقداً عند التسليم',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: order.isPrepaid ? A2Z.okOf(context) : A2Z.warnOf(context)),
                     ),
                   ),
                 ],
@@ -1682,11 +1700,13 @@ bool _since(String iso, DateTime? since) {
 int _sumCashDeposits(List<JournalEntry> entries, {DateTime? since}) =>
     entries.where((e) => e.refType == 'CASH_DEPOSIT' && _since(e.createdAt, since)).fold<int>(0, (a, e) => a + e.amount);
 
-/// النقد المحصَّل في الدرج = المبيعات النقدية + الجزء النقدي من الدفع المجزأ
-/// (لكل دفع مجزأ قيد تحصيل نقدي برقم SALE في دفتر الكاشير — لا يُخزَّن الجزء في سطر البيع نفسه)
+/// النقد المحصَّل في الدرج = المبيعات النقدية + الجزء النقدي من الدفع المجزأ.
+/// v16.19 (تدقيق): الجزء النقدي من المجزأ صار يُخزَّن في عمود cashPart في سطر
+/// البيع نفسه (كان يُقيد فوراً في دفتر الكاشير بقيد SALE ثم يُقيد مرة ثانية
+/// عند إيداع الدرج — ازدواج يقيس الاثنين مرتين).
 int _cashCollected(List<CashierSale> sales, List<JournalEntry> entries, {DateTime? since}) {
   final cashSales = sales.where((s) => s.saleType == 'CASH' && _since(s.createdAt, since)).fold<int>(0, (a, s) => a + s.amount);
-  final splitCash = entries.where((e) => e.refType == 'SALE' && _since(e.createdAt, since)).fold<int>(0, (a, e) => a + e.amount);
+  final splitCash = sales.where((s) => s.saleType == 'SPLIT' && _since(s.createdAt, since)).fold<int>(0, (a, s) => a + s.cashPart);
   return cashSales + splitCash;
 }
 
@@ -1799,8 +1819,10 @@ class _PosDepositState extends State<_PosDeposit> {
           final stores = snap.data![0] as List<Store>;
           final sales = snap.data![1] as List<CashierSale>;
           final deposited = _sumCashDeposits(snap.data![2] as List<JournalEntry>);
-          // نقد الدرج = المبيعات النقدية − ما أُودع فعلياً (كان يجمع كل المبيعات النقدية بلا خصم)
-          final cashCollected = sales.where((s) => s.saleType == 'CASH').fold<int>(0, (a, s) => a + s.amount);
+          // نقد الدرج = المبيعات النقدية + الجزء النقدي من المجزأ − ما أُودع فعلياً
+          // (v16.19: الجزء النقدي للمجزأ من عمود cashPart)
+          final cashCollected = sales.where((s) => s.saleType == 'CASH').fold<int>(0, (a, s) => a + s.amount) +
+              sales.where((s) => s.saleType == 'SPLIT').fold<int>(0, (a, s) => a + s.cashPart);
           final undeposited = cashCollected - deposited;
      if (stores.isEmpty) return const EmptyState(icon: '', title: 'لا متجر مرتبط بك');
           return ListView(

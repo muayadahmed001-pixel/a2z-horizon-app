@@ -166,6 +166,9 @@ class Db {
     // v16.18: صلاحية الرد على دردشات الزبائن — يحددها المالك لكل موظف
     try { await db.execute("ALTER TABLE merchant_roles ADD COLUMN canReplyChat INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
 
+    // v16.19 (تدقيق): الجزء النقدي من البيع المجزأ — قواعد أُنشئت قبل عمود cashPart
+    try { await db.execute("ALTER TABLE cashier_sales ADD COLUMN cashPart INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+
     // v16.18: مرفقات الدردشة (صورة/صوت) + دور واسم المرسل + ختم القراءة
     try { await db.execute("ALTER TABLE chat_messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'"); } catch (_) {}
     try { await db.execute("ALTER TABLE chat_messages ADD COLUMN attachment TEXT"); } catch (_) {}
@@ -1106,6 +1109,9 @@ class Db {
         fee INTEGER NOT NULL DEFAULT 0,
         saleType TEXT NOT NULL,
         authCodeId INTEGER,
+        -- v16.19 (تدقيق): الجزء النقدي من البيع المجزأ — يُحسب في توقع نقد الدرج
+        -- عند إغلاق الوردية (كان يُهمل فيُظهر عجزاً وهمياً)
+        cashPart INTEGER NOT NULL DEFAULT 0,
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''

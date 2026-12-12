@@ -1036,6 +1036,8 @@ class OrderEngine {
   }
 
   /// إيداع المبيعات النقدية في بنك الأمانة (DR 1101 / CR 2101 التاجر)
+  /// v16.19 (تدقيق — إصلاح P03): لا إيداع فوق النقد غير المودَع في الدرج —
+  /// كان بلا سقف فيمكن للكاشير إيداع أي مبلغ بلا مبيعات فيُضاف للتاجر من العدم.
   Future<OpResult> cashDeposit({required int cashierId, required int storeId, required int amount, DateTime? at}) async {
     if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
     final d = await db;
@@ -1044,6 +1046,33 @@ class OrderEngine {
         final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
         if (store.isEmpty) throw OpFail('المتجر غير موجود');
         final merchantId = store.first['ownerId'] as int;
+
+        // الحد الأقصى = المبيعات النقدية المسجلة (بيع نقدي + الجزء النقدي من
+        // المجزأ) − ما أُودع فعلاً — استعلام واحد يمنع التلاعب بالتكرار
+        final undepositedRows = await txn.rawQuery('''
+          SELECT COALESCE(SUM(amount), 0) AS sold,
+                 COALESCE(SUM(cashPart), 0) AS splitCash
+          FROM cashier_sales WHERE cashierId = ?''', [cashierId]);
+        final sold = ((undepositedRows.first['sold'] as int?) ?? 0);
+        final splitCash = ((undepositedRows.first['splitCash'] as int?) ?? 0);
+        final cashCollected = await txn.rawQuery('''
+          SELECT COALESCE(SUM(amount), 0) AS soldCash
+          FROM cashier_sales WHERE cashierId = ? AND saleType = 'CASH' ''', [cashierId]);
+        final cashSales = ((cashCollected.first['soldCash'] as int?) ?? 0);
+        final depositedRows = await txn.rawQuery('''
+          SELECT COALESCE(SUM(amount), 0) AS dep
+          FROM journal_entries WHERE actorId = ? AND opType = 'CASH_DEPOSIT' AND refType = 'CASH_DEPOSIT' ''', [cashierId]);
+        final deposited = ((depositedRows.first['dep'] as int?) ?? 0);
+        // المبيعات النقدية = بيع «نقدي» كامل + الجزء النقدي من «مجزأ» (مقدار
+        // cashPart نفسه داخل SPLIT؛ عمودا amount/sold تحسب المجموع الكلي فتُستبعد)
+        final splitTotalPart = sold - cashSales - splitCash; // المقدار غير النقدي (محفظة) — للتحقق فقط
+        final available = (cashSales + splitCash) - deposited;
+        if (available <= 0) {
+          throw OpFail('لا يوجد نقد غير مودَع في الدرج — سجّل مبيعات نقدية أولاً');
+        }
+        if (amount > available) {
+          throw OpFail('المبلغ يتجاوز النقد غير المودَع في الدرج (المتاح ${Money.fmt(available, withSymbol: true)})');
+        }
         final bank = await txn.query('bank_trust', where: 'currency = ?', whereArgs: ['YER']);
         if (bank.isEmpty) throw OpFail('لا يوجد بنك أمانة مُهيأ');
         await txn.rawUpdate('UPDATE bank_trust SET balance = balance + ? WHERE id = ?', [amount, bank.first['id']]);
@@ -1060,7 +1089,7 @@ class OrderEngine {
             at: at,
             lines: [(Acct.trustBanks, 'DEBIT', amount), (Acct.clientCash, 'CREDIT', amount)]);
         await Ledger.notify(txn, merchantId, 'إيداع مبيعات نقدية 🏦', 'أُودع ${Money.fmt(amount, withSymbol: true)} في محفظتك من مبيعات الدرج', type: 'wallet', at: at);
-        return OpResult(true, 'أُودع ${Money.fmt(amount, withSymbol: true)} في بنك الأمانة');
+        return OpResult(true, 'أُودع ${Money.fmt(amount, withSymbol: true)} في بنك الأمانة — بقي في الدرج ${Money.fmt(available - amount, withSymbol: true)}');
       });
     } on OpFail catch (e) {
       return OpResult(false, e.message);
@@ -1407,13 +1436,19 @@ class OrderEngine {
         final shift = PosShift.fromMap(rows.first);
         if (shift.status == 'CLOSED') throw OpFail('هذه الوردية مغلقة مسبقاً');
 
+        // v16.19 (تدقيق — إصلاح P07): المتوقع = العهدة + بيع «نقدي» (amount) +
+        // الجزء النقدي من «مجزأ» (cashPart وحده — amount للمجزأ هو الإجمالي
+        // الكلي فيُجمع مرة واحدة لا مرتين). كان يفحص CASH فقط فيظهر عجز وهمي.
         final sales = await txn.rawQuery('''
-          SELECT COALESCE(SUM(amount), 0) AS cashTotal
+          SELECT
+            COALESCE(SUM(CASE WHEN saleType = 'CASH' THEN amount ELSE 0 END), 0) AS cashTotal,
+            COALESCE(SUM(CASE WHEN saleType = 'SPLIT' THEN cashPart ELSE 0 END), 0) AS splitCash
           FROM cashier_sales
-          WHERE cashierId = ? AND saleType = 'CASH' AND createdAt >= ?
+          WHERE cashierId = ? AND createdAt >= ?
         ''', [cashierId, shift.openedAt]);
         final cashSales = (sales.first['cashTotal'] as int?) ?? 0;
-        final expectedCash = shift.openingFloat + cashSales;
+        final splitCashPart = (sales.first['splitCash'] as int?) ?? 0;
+        final expectedCash = shift.openingFloat + cashSales + splitCashPart;
         final variance = closingCash - expectedCash;
 
         await txn.update('pos_shifts', {
@@ -1427,6 +1462,7 @@ class OrderEngine {
         return OpResult(true, 'تم إغلاق الوردية (Z-Report) — النقد المقفل: ${Money.fmt(closingCash, withSymbol: true)}', data: {
           'openingFloat': shift.openingFloat,
           'cashSales': cashSales,
+          'splitCashPart': splitCashPart,
           'expectedCash': expectedCash,
           'closingCash': closingCash,
           'variance': variance,
@@ -1791,16 +1827,23 @@ class OrderEngine {
           } else {
             customer = await eng.userByPhone(txn, customerPhone!);
           }
+          if (customer.role != Roles.client) throw OpFail('الخصم من المحفظة لعملاء المنصة فقط');
+          if (!customer.isActive) throw OpFail('حساب العميل غير نشط');
 
-          if (authCode != null && authCode.trim().isNotEmpty) {
-            final codeRows = await txn.query('pos_auth_codes',
-                where: 'userId = ? AND code = ? AND usedAt IS NULL AND expiresAt > ?',
-                whereArgs: [customer.id, authCode.trim(), Dates.nowIso()]);
-            if (codeRows.isEmpty) throw OpFail('رمز التفويض غير صالح أو منتهي');
-            final authAmount = (codeRows.first['amount'] as int?) ?? 0;
-            if (walletAmount > authAmount) throw OpFail('المبلغ يتجاوز سقف التفويض (${Money.fmt(authAmount, withSymbol: true)})');
-            await txn.update('pos_auth_codes', {'usedAt': (at ?? DateTime.now()).toIso8601String()}, where: 'id = ?', whereArgs: [codeRows.first['id']]);
+          // v16.19 (تدقيق — إصلاح P05): أي خصم من محفظة العميل يتطلب رمز تفويض
+          // صالحاً — كان الرمز اختيارياً فإذا غاب خُصم المبلغ بلا موافقة العميل
+          // (الواجهة تطلب 6 خانات لكن المحرك كان يقبل الفراغ).
+          final cleanCode = (authCode ?? '').trim();
+          if (cleanCode.length != 6) {
+            throw OpFail('الخصم من المحفظة يتطلب رمز تفويض العميل المكوّن من 6 أرقام');
           }
+          final codeRows = await txn.query('pos_auth_codes',
+              where: 'userId = ? AND code = ? AND usedAt IS NULL AND expiresAt > ?',
+              whereArgs: [customer.id, cleanCode, Dates.nowIso()]);
+          if (codeRows.isEmpty) throw OpFail('رمز التفويض غير صالح أو منتهي');
+          final authAmount = (codeRows.first['amount'] as int?) ?? 0;
+          if (walletAmount > authAmount) throw OpFail('المبلغ يتجاوز سقف التفويض (${Money.fmt(authAmount, withSymbol: true)})');
+          await txn.update('pos_auth_codes', {'usedAt': (at ?? DateTime.now()).toIso8601String()}, where: 'id = ?', whereArgs: [codeRows.first['id']]);
 
           final pocket = await eng.mainPocket(txn, customer.id);
           if (pocket.balance < walletAmount) throw OpFail('رصيد المحفظة غير كافٍ');
@@ -1828,6 +1871,9 @@ class OrderEngine {
         final saleCode = await Ledger.nextCode(txn, SettingsKeys.saleCounter, 'POS');
         final now = (at ?? DateTime.now()).toIso8601String();
 
+        // v16.19 (تدقيق — إصلاح P07): الجزء النقدي من المجزأ يُسجَّل في العمود
+        // cashPart بلا أي قيد نقدي لحظة البيع (كما البيع النقدي تماماً) — كان
+        // يُقيد فوراً في الدفتر ثم يُقيد مرة ثانية عند إيداع الدرج (ازدواج).
         await txn.insert('cashier_sales', {
           'code': saleCode,
           'cashierId': cashierId,
@@ -1837,6 +1883,7 @@ class OrderEngine {
           'fee': fee,
           'saleType': walletAmount > 0 && cashAmount > 0 ? 'SPLIT' : (walletAmount > 0 ? 'DIGITAL' : 'CASH'),
           'authCodeId': null,
+          'cashPart': cashAmount,
           'createdAt': now,
         });
 
@@ -1858,21 +1905,9 @@ class OrderEngine {
           );
         }
 
-        if (cashAmount > 0) {
-          await Ledger.entry(txn,
-            opType: Ops.cashDeposit,
-            note: 'تحصيل كاشير نقدي $saleCode — ${store['name']}',
-            currency: 'YER',
-            amount: cashAmount,
-            actorId: cashierId,
-            refType: 'SALE',
-            at: at,
-            lines: [
-              (Acct.trustBanks, 'DEBIT', cashAmount),
-              (Acct.clientCash, 'CREDIT', cashAmount),
-            ],
-          );
-        }
+        // v16.19 (تدقيق — إصلاح P07): الجزء النقدي من المجزأ لا يُقيد لحظة البيع —
+        // النقد يبقى في درج الكاشير (كما البيع النقدي تماماً) ويُقيد مرة واحدة
+        // عند إيداعه في بنك الأمانة. كان يُقيد هنا ثم مرة ثانية عند الإيداع فازدوج.
 
         if (couponCode != null && couponCode.isNotEmpty) {
           await txn.rawUpdate('UPDATE coupons SET usedCount = usedCount + 1 WHERE code = ?', [couponCode.toUpperCase()]);

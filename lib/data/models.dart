@@ -1466,10 +1466,12 @@ class CashierSale {
   final int? customerId;
   final int amount;
   final int fee;
-  final String saleType; // DIGITAL / CASH
+  final String saleType; // DIGITAL / CASH / SPLIT
+  // v16.19 (تدقيق): الجزء النقدي من البيع المجزأ — 0 لغير المجزأ
+  final int cashPart;
   final String createdAt;
 
-  CashierSale({required this.id, required this.code, required this.cashierId, required this.storeId, required this.customerId, required this.amount, required this.fee, required this.saleType, required this.createdAt});
+  CashierSale({required this.id, required this.code, required this.cashierId, required this.storeId, required this.customerId, required this.amount, required this.fee, required this.saleType, this.cashPart = 0, required this.createdAt});
 
   factory CashierSale.fromMap(Map<String, Object?> m) => CashierSale(
         id: m['id'] as int,
@@ -1480,6 +1482,7 @@ class CashierSale {
         amount: (m['amount'] ?? 0) as int,
         fee: (m['fee'] ?? 0) as int,
         saleType: (m['saleType'] ?? 'DIGITAL') as String,
+        cashPart: (m['cashPart'] ?? 0) as int,
         createdAt: (m['createdAt'] ?? '') as String,
       );
 }
