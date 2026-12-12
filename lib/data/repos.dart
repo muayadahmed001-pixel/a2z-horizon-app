@@ -1130,6 +1130,7 @@ class Repo {
     int bulkPrice = 0,
     int bulkMinQty = 0,
     bool isSpecialPrice = false,
+    int costPrice = -1, // v16.18.3: -1 = لا تغيير؛ ≥0 = حدّث سعر التكلفة (للتاجر فقط)
   }) async {
     final d = await db;
     try {
@@ -1156,7 +1157,7 @@ class Repo {
           special = 0;
           note = ' — أُلغي «طلب السعر الخاص» تلقائياً لعدم توفر سعرين على الأقل';
         }
-        await txn.update('products', {
+        final data = <String, Object?>{
           'unit': u,
           'price': retailPrice,
           'wholesalePrice': wholesalePrice,
@@ -1165,7 +1166,10 @@ class Repo {
           'bulkMinQty': effBulkMin,
           'isSpecialPrice': special,
           'active': 1,
-        }, where: 'id = ?', whereArgs: [productId]);
+        };
+        // v16.18.3: تحديث التكلفة من شاشة التسعير إن وصلت قيمة صريحة
+        if (costPrice >= 0) data['costPrice'] = costPrice;
+        await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
         return OpResultX(true, 'حُفظ التسعير ✅ والمنتج الآن ظاهر للزبون$note');
       });
     } catch (e) {

@@ -38,6 +38,8 @@ class _MarketScreenState extends State<MarketScreen> {
 
   // Filters & State
   String _searchQ = '';
+  // v16.18.3 نطاق البحث: products=منتجات فقط، services=خدمات فقط، all=الكل (طلب العميل)
+  String _searchScope = 'all';
   final TextEditingController _searchCtrl = TextEditingController();
   String _storeCat = 'الكل';
   String _productCat = 'الكل';
@@ -304,6 +306,12 @@ class _MarketScreenState extends State<MarketScreen> {
             final matchBarcode = p.barcode.contains(q);
             if (!matchName && !matchDesc && !matchCat && !matchBarcode) return false;
           }
+          // v16.18.3 فصل الخدمات عن المنتجات نهائياً في نتائج البحث (طلب العميل):
+          // نوع التبديل منتجات ← لا تُرجَّع الخدمات؛ خدمات ← لا تُرجَّع المنتجات.
+          // الخدمة = منتج نوعه SERVICE أو نوع توفره TIME (حجز وقت) — كما في محرك الإدخال.
+          final isServiceItem = p.productType == 'SERVICE' || p.stockType == 'TIME' || p.category.contains('خدم');
+          if (_searchScope == 'products' && isServiceItem) return false;
+          if (_searchScope == 'services' && !isServiceItem) return false;
           // فئة المتجر
           if (_storeCat != 'الكل') {
             final st = storeById[p.storeId];
@@ -387,6 +395,44 @@ class _MarketScreenState extends State<MarketScreen> {
 
               // 3. شريط البحث الذكي مع كاميرا وموقع (Rule 3 & 4)
               _buildSearchBar(),
+              const SizedBox(height: 8),
+              // v16.18.3 (طلب العميل): نطاق البحث — منتجات فقط / خدمات فقط / الكل.
+              // لا تُخلط الخدمات بالمنتجات نهائياً؛ العميل يخصص البحث بنفسه.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    for (final (id, label, icon) in [
+                      ('all', 'الكل', Icons.apps_rounded),
+                      ('products', 'منتجات', Icons.shopping_bag_rounded),
+                      ('services', 'خدمات', Icons.home_repair_service_rounded),
+                    ])
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => setState(() => _searchScope = id),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: _searchScope == id ? A2Z.primary : A2Z.surfaceOf(context),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: _searchScope == id ? A2Z.primary : A2Z.lineOf(context)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(icon, size: 14, color: _searchScope == id ? Colors.white : A2Z.inkSoftOf(context)),
+                                const SizedBox(width: 5),
+                                Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _searchScope == id ? Colors.white : A2Z.inkSoftOf(context))),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 12),
 
               // v16.5: زرا العرض الشبكي/الخريطة انتقلجا إلى نهاية شريط البحث
@@ -1548,10 +1594,20 @@ class _MarketScreenState extends State<MarketScreen> {
                               fontFamily: 'A2Z',
                             ),
                           ),
-                          if (p.stock <= 5 && p.stock > 0)
-                            Text(
-                              'آخر ${p.stock}!',
-                              style: const TextStyle(color: Color(0xFFB45309), fontSize: 9.5, fontWeight: FontWeight.w800),
+                          // v16.18.3 (طلب العميل الصريح): لا تُعرض أرقام الكميات للعميل
+                          // إطلاقاً — حتى لا يعرف المنافسون كم حضّر كل تاجر. تنبيه وصفي فقط:
+                          // «قارب على النفاذ» عند الاقتراب، و«نفد» للمنتج المتبقي بلا كمية.
+                          if (p.tracksQuantity && p.stock <= 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(color: const Color(0xFFB91C1C).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
+                              child: const Text('نفد', style: TextStyle(color: Color(0xFFB91C1C), fontSize: 9.5, fontWeight: FontWeight.w900)),
+                            )
+                          else if (p.tracksQuantity && p.stock > 0 && p.stock <= 5)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(color: const Color(0xFFB45309).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
+                              child: const Text('قارب على النفاد', style: TextStyle(color: Color(0xFFB45309), fontSize: 9.5, fontWeight: FontWeight.w800)),
                             ),
                         ],
                       ),

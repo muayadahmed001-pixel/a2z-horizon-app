@@ -103,7 +103,19 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
     required String wholesaleText,
     required String bulkText,
     required bool special,
+    String? costText,
   }) async {
+    // v16.18.3: سعر التكلفة — يُحلل إن وُجد ويُحفظ مع التسعير (للتاجر فقط)
+    var effCost = -1; // -1 = لا تغيير
+    final costTrim = (costText ?? '').trim();
+    if (costTrim.isNotEmpty) {
+      final c = Money.parseCur(costTrim);
+      if (c <= 0) {
+        if (mounted) toast(context, 'سعر التكلفة: أدخل رقماً صحيحاً أكبر من صفر أو اتركه فارغاً', error: true);
+        return;
+      }
+      effCost = c;
+    }
     final app = context.read<AppState>();
     final sid = _storeId;
     if (sid == null) return;
@@ -139,6 +151,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
       bulkPrice: bulk,
       bulkMinQty: p.bulkMinQty,
       isSpecialPrice: special,
+      costPrice: effCost,
     );
     if (!mounted) return;
     toast(context, r.message, error: !r.ok);
@@ -268,8 +281,8 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
             _PricingCard(
               key: ValueKey('price123-${p.id}-${p.price}-${p.wholesalePrice}-${p.bulkPrice}-${p.isSpecialPrice}-${p.active}-${p.unit}'),
               product: p,
-              onSave: ({required unit, required retailText, required wholesaleText, required bulkText, required special}) =>
-                  _savePricing(p, unit: unit, retailText: retailText, wholesaleText: wholesaleText, bulkText: bulkText, special: special),
+              onSave: ({required unit, required retailText, required wholesaleText, required bulkText, required special, costText}) =>
+                  _savePricing(p, unit: unit, retailText: retailText, wholesaleText: wholesaleText, bulkText: bulkText, special: special, costText: costText),
             ),
       ],
     );
@@ -287,6 +300,7 @@ class _PricingCard extends StatefulWidget {
     required String wholesaleText,
     required String bulkText,
     required bool special,
+    String? costText,
   }) onSave;
 
   const _PricingCard({super.key, required this.product, required this.onSave});
@@ -303,6 +317,8 @@ class _PricingCardState extends State<_PricingCard> {
   late final TextEditingController _retailCtrl;
   late final TextEditingController _wholesaleCtrl;
   late final TextEditingController _bulkCtrl;
+  // v16.18.3: تعديل سعر التكلفة من شاشة التسعير — يُحفظ مع الأسعار
+  late final TextEditingController _costCtrl;
 
   @override
   void initState() {
@@ -313,6 +329,7 @@ class _PricingCardState extends State<_PricingCard> {
     _retailCtrl = TextEditingController(text: p.price > 0 ? Money.fmt(p.price) : '');
     _wholesaleCtrl = TextEditingController(text: p.wholesalePrice > 0 ? Money.fmt(p.wholesalePrice) : '');
     _bulkCtrl = TextEditingController(text: p.bulkPrice > 0 ? Money.fmt(p.bulkPrice) : '');
+    _costCtrl = TextEditingController(text: p.costPrice > 0 ? Money.fmt(p.costPrice) : '');
     // غير المسعّر يُفتح تلقائياً للتسعير الفوري — كما في الملف المرجعي
     _expanded = p.price <= 0;
   }
@@ -322,6 +339,7 @@ class _PricingCardState extends State<_PricingCard> {
     _retailCtrl.dispose();
     _wholesaleCtrl.dispose();
     _bulkCtrl.dispose();
+    _costCtrl.dispose();
     super.dispose();
   }
 
@@ -330,7 +348,7 @@ class _PricingCardState extends State<_PricingCard> {
   Future<void> _save() async {
     if (_busy) return;
     setState(() => _busy = true);
-    await widget.onSave(unit: _unit, retailText: _retailCtrl.text, wholesaleText: _wholesaleCtrl.text, bulkText: _bulkCtrl.text, special: _special);
+    await widget.onSave(unit: _unit, retailText: _retailCtrl.text, wholesaleText: _wholesaleCtrl.text, bulkText: _bulkCtrl.text, special: _special, costText: _costCtrl.text);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -372,6 +390,16 @@ class _PricingCardState extends State<_PricingCard> {
                           p.tracksQuantity ? 'الكمية: ${p.stepsLabel(p.stock)}' : p.stockTypeLabel,
                           style: TextStyle(fontSize: 10.5, color: p.tracksQuantity && p.stock > 0 ? k123Emerald : A2Z.ink3Of(context), fontWeight: FontWeight.w700),
                         ),
+                        // v16.18.3: التكلفة بنفس حجم سطر الكمية — طلب العميل من الصورة المرجعية؛
+                        // للتاجر فقط ولا تُرسل أبداً إلى واجهة العميل (لا حقل costPrice في مسارات market)
+                        if (p.costPrice > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              'التكلفة (للتاجر فقط): ${Money.fmt(p.costPrice)} ر.ي',
+                              style: TextStyle(fontSize: 10.5, color: k123Blue, fontWeight: FontWeight.w700),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -428,6 +456,20 @@ class _PricingCardState extends State<_PricingCard> {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  // v16.18.3: سعر التكلفة — تعديل من هنا، يُحفظ مع التسعير، للتاجر فقط
+                  TextField(
+                    controller: _costCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: k123Blue),
+                    decoration: const InputDecoration(
+                      labelText: 'سعر التكلفة (للتاجر فقط — لا يظهر للعميل)',
+                      hintText: 'اختياري',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                      prefixIcon: Icon(Icons.payments_outlined, size: 18),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(

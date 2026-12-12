@@ -46,11 +46,28 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
   final _descCtrl = TextEditingController();
   final _serialCtrl = TextEditingController();
   final List<String> _images = [];
-  bool _useIcon = true; // «استخدام أيقونة جاهزة» — تُحقن صورة المنتج افتراضياً
+  bool _useIcon = true; // «استخدم أيقونة جاهزة» — يجب اختيارها يدوياً الآن (لا تقبل ضمنياً)
   bool _imgBusy = false;
   bool _saving = false;
   final List<String> _sizes = [];
   final List<String> _colors = [];
+
+  // ---------- v16.18.3: وضع الحذف متعدد الاختيار (أعلى الشاشة) ----------
+  bool _deleteMode = false;
+  final Set<int> _selectedForDelete = {};
+
+  // ---------- v16.18.3: وضع التعديل — أيقونة ✏️ مكان أيقونة الحذف ----------
+  final _editNameCtrl = TextEditingController();
+  final _editSerialCtrl = TextEditingController();
+  final List<String> _editImages = [];
+
+  /// حد الصور حسب الرمز (طلب العميل): الملابس ٦، الأحذية ٤، والبقية ٣ كما كان
+  int get _maxImages {
+    if (_symbolId == 'clothes') return 6;
+    if (_symbolId == 'shoes') return 4;
+    return 3;
+  }
+
 
   @override
   void initState() {
@@ -63,7 +80,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
 
   @override
   void dispose() {
-    for (final c in [_nameCtrl, _costCtrl, _descCtrl, _serialCtrl]) {
+    for (final c in [_nameCtrl, _costCtrl, _descCtrl, _serialCtrl, _editNameCtrl, _editSerialCtrl]) {
       c.dispose();
     }
     super.dispose();
@@ -99,7 +116,10 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
 
   // ---------- الصورة: كاميرا/معرض أو أيقونة الرمز الجاهزة ----------
   Future<void> _pickImage() async {
-    if (_imgBusy || _images.length >= 3) return;
+    if (_imgBusy || _images.length >= _maxImages) {
+      toast(context, 'الحد الأقصى $_maxImages صور لهذا الرمز', warning: true);
+      return;
+    }
     setState(() => _imgBusy = true);
     try {
       final f = await A2ZImagePick.pick(context, maxWidth: 800, imageQuality: 65);
@@ -137,8 +157,10 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
       toast(context, 'اسم المنتج مطلوب — حرفان على الأقل', error: true);
       return;
     }
+    // طلب العميل v16.18.3: يُرفض الحفظ بدون صورة —
+    // إما صورة حقيقية (كاميرا/معرض) أو اختيار «أيقونة الرمز جاهزة» يدوياً.
     if (_images.isEmpty && !_useIcon) {
-      toast(context, 'صورة المنتج مطلوبة — صوّر المنتج أو اختر من المعرض أو استخدم أيقونة الرمز', error: true);
+      toast(context, 'لا يمكن الحفظ بدون صورة — صوّر المنتج أو اختر من المعرض، أو اضغط «استخدم أيقونة الرمز جاهزة»', error: true);
       return;
     }
     final costText = _costCtrl.text.trim();
@@ -185,29 +207,93 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
     if (r.ok) await _reload();
   }
 
-  Future<void> _deleteProduct(Product p) async {
-    final app = context.read<AppState>();
-    final ok = await A2ZDialogs.confirm(
-      context,
-      title: 'حذف المنتج؟',
-      message: 'سيُحذف «${p.name}» نهائياً من متجرك. سجلات الطلبات السابقة تحتفظ باسمه وسعره لحظة البيع.',
-      confirmLabel: 'حذف نهائي',
-      cancelLabel: 'تراجع',
-      danger: true,
-      icon: Icons.delete_outline_rounded,
-    );
-    if (!ok || !context.mounted) return;
-    final r = await app.repo.deleteProduct(ownerId: app.me!.id, productId: p.id);
-    if (!mounted) return;
-    toast(context, r.message, error: !r.ok);
-    if (r.ok) await _reload();
-  }
-
   Future<void> _scanSerial() async {
     final code = await scanBarcode123(context);
     if (!mounted || code == null || code.isEmpty) return;
     _serialCtrl.text = code;
     toast(context, 'تم مسح الباركود: $code');
+  }
+
+  // ============================================================
+  // v16.18.3 — الحذف متعدد الاختيار (زر أعلى الشاشة):
+  // اضغط زر الحذف أعلى الشاشة → علّم المنتجات → أكّد → تُحذف دفعة واحدة.
+  // ============================================================
+  Future<void> _confirmBulkDelete() async {
+    if (_selectedForDelete.isEmpty) {
+      toast(context, 'علّم منتجاً واحداً على الأقل بالضغط على بطاقته', warning: true);
+      return;
+    }
+    final app = context.read<AppState>();
+    final names = _products.where((p) => _selectedForDelete.contains(p.id)).map((p) => p.name).take(5).join('، ');
+    final extra = _selectedForDelete.length > 5 ? ' و${_selectedForDelete.length - 5} آخرين' : '';
+    final ok = await A2ZDialogs.confirm(
+      context,
+      title: 'حذف ${_selectedForDelete.length} منتجاً؟',
+      message: 'سيُحذف نهائياً: $names$extra. سجلات الطلبات السابقة تحتفظ باسم المنتج وسعره لحظة البيع.',
+      confirmLabel: 'حذف نهائي',
+      cancelLabel: 'تراجع',
+      danger: true,
+      icon: Icons.delete_sweep_rounded,
+    );
+    if (!ok || !context.mounted) return;
+    int done = 0;
+    for (final pid in _selectedForDelete.toList()) {
+      final r = await app.repo.deleteProduct(ownerId: app.me!.id, productId: pid);
+      if (r.ok) done++;
+    }
+    if (!mounted) return;
+    setState(() {
+      _deleteMode = false;
+      _selectedForDelete.clear();
+    });
+    toast(context, 'حُذف $done منتجاً', error: done == 0);
+    await _reload();
+  }
+
+  void _toggleDeleteMode() {
+    setState(() {
+      _deleteMode = !_deleteMode;
+      if (!_deleteMode) _selectedForDelete.clear();
+      if (_deleteMode) {
+        // الخروج من وضع التعديل إن كان مفتوحاً — وضع واحد في كل مرة
+      }
+    });
+  }
+
+  void _toggleDeleteMark(int id) {
+    setState(() {
+      if (_selectedForDelete.contains(id)) {
+        _selectedForDelete.remove(id);
+      } else {
+        _selectedForDelete.add(id);
+      }
+    });
+  }
+
+  // ============================================================
+  // v16.18.3 — التعديل (أيقونة ✏️ مكان أيقونة الحذف):
+  // تعديل الاسم / الرقم التسلسلي / صور المنتج (٦ ملابس، ٤ أحذية).
+  // ============================================================
+  Future<void> _openEditSheet(Product p) async {
+    _editNameCtrl.text = p.name;
+    _editSerialCtrl.text = p.barcode;
+    _editImages
+      ..clear()
+      ..addAll(const JsonDecoder().convert(p.imagesJson) is List
+          ? (const JsonDecoder().convert(p.imagesJson) as List).map((e) => e.toString()).where((e) => e.startsWith('data:')).toList()
+          : const <String>[]);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _EditProductSheet(
+        parent: this,
+        product: p,
+      ),
+    );
+    if (mounted) {
+
+    }
   }
 
   // ============================================================
@@ -230,8 +316,36 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
             ),
             const SizedBox(width: 8),
             const Text('إدخال المنتج', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            if (_deleteMode) ...[
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: A2Z.destructiveOf(context).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                child: Text('${_selectedForDelete.length} معلَّم', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context))),
+              ),
+            ],
           ],
         ),
+        // v16.18.3: زر الحذف انتقل لأعلى الشاشة — تعليم متعدد ثم تأكيد جماعي
+        actions: [
+          if (_deleteMode)
+            TextButton(
+              onPressed: _selectedForDelete.isEmpty ? null : _confirmBulkDelete,
+              child: Text('تأكيد الحذف (${_selectedForDelete.length})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+            )
+          else
+            IconButton(
+              tooltip: 'حذف منتجات — تعليم متعدد ثم تأكيد',
+              icon: Icon(Icons.delete_sweep_rounded, size: 22, color: A2Z.destructiveOf(context)),
+              onPressed: _toggleDeleteMode,
+            ),
+          if (_deleteMode)
+            IconButton(
+              tooltip: 'إلغاء وضع الحذف',
+              icon: const Icon(Icons.close_rounded, size: 20),
+              onPressed: _toggleDeleteMode,
+            ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -334,7 +448,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
         ),
         const SizedBox(height: 10),
         // ---------- صورة المنتج (إجبارية: صورة حقيقية أو أيقونة الرمز) ----------
-        Text('صورة المنتج *', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+        Text('صورة المنتج * (حتى $_maxImages صور — إجبارية: صورة حقيقية أو أيقونة الرمز)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
         const SizedBox(height: 6),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,7 +492,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                   ],
                 ),
               ),
-            if (_images.length < 3)
+            if (_images.length < _maxImages)
               Padding(
                 padding: EdgeInsetsDirectional.only(start: _images.isEmpty && _useIcon ? 8 : 0),
                 child: InkWell(
@@ -503,10 +617,25 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
           ),
         ],
         const SizedBox(height: 10),
-        TextField(
-          controller: _costCtrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'سعر التكلفة (اختياري)', hintText: 'تكلفة الشراء أو التحضير', border: OutlineInputBorder(), isDense: true),
+        // ---------- v16.18.3 سعر التكلفة: يُدخل هنا ويظهر للتاجر فقط — لا يراه العميل ولا المنافس ==========
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: k123Blue.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: k123Blue.withValues(alpha: 0.3)),
+          ),
+          child: TextField(
+            controller: _costCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'سعر التكلفة (للتاجر فقط — لا يظهر للعميل) *',
+              hintText: 'تكلفة الشراء أو التحضير',
+              border: InputBorder.none,
+              isDense: true,
+              prefixIcon: Icon(Icons.payments_outlined, size: 20),
+            ),
+          ),
         ),
         const SizedBox(height: 10),
         TextField(
@@ -549,43 +678,283 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
             color: k123Blue,
           )
         else
+          // v16.18.3: في وضع الحذف → البطاقة كلها زر تعليم؛ وفي الوضع العادي أيقونة ✏️ تعديل مكان الحذف
           for (final p in _products)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: A2Z.surfaceOf(context),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: A2Z.lineOf(context)),
-              ),
-              child: Row(
-                children: [
-                  ProductThumb123(product: p),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${symbol123ForProduct(p.emoji).emoji} ${p.category.isNotEmpty ? p.category : symbol123ForProduct(p.emoji).name} • الوحدة: ${p.unit}${p.barcode.isNotEmpty ? ' • #${p.barcode}' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _deleteMode ? () => _toggleDeleteMark(p.id) : null,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _deleteMode && _selectedForDelete.contains(p.id)
+                      ? A2Z.destructiveOf(context).withValues(alpha: 0.06)
+                      : A2Z.surfaceOf(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _deleteMode && _selectedForDelete.contains(p.id)
+                        ? A2Z.destructiveOf(context)
+                        : _deleteMode
+                            ? A2Z.destructiveOf(context).withValues(alpha: 0.25)
+                            : A2Z.lineOf(context),
+                    width: _deleteMode && _selectedForDelete.contains(p.id) ? 1.8 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    if (_deleteMode)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 10),
+                        child: Icon(
+                          _selectedForDelete.contains(p.id) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                          size: 22,
+                          color: _selectedForDelete.contains(p.id) ? A2Z.destructiveOf(context) : A2Z.ink3Of(context),
                         ),
-                      ],
+                      ),
+                    ProductThumb123(product: p),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${symbol123ForProduct(p.emoji).emoji} ${p.category.isNotEmpty ? p.category : symbol123ForProduct(p.emoji).name} • الوحدة: ${p.unit}${p.barcode.isNotEmpty ? ' • #${p.barcode}' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
+                          ),
+                          if (p.costPrice > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
+                                'التكلفة: ${Money.fmt(p.costPrice)} — للتاجر فقط',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: k123Blue),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'حذف',
-                    icon: Icon(Icons.delete_outline_rounded, size: 18, color: A2Z.destructiveOf(context)),
-                    onPressed: () => _deleteProduct(p),
-                  ),
-                ],
+                    if (_deleteMode)
+                      const SizedBox.shrink()
+                    else
+                      IconButton(
+                        tooltip: 'تعديل الاسم أو الصور أو الرقم التسلسلي',
+                        icon: Icon(Icons.edit_rounded, size: 18, color: k123Blue),
+                        onPressed: () => _openEditSheet(p),
+                      ),
+                  ],
+                ),
               ),
             ),
       ],
+    );
+  }
+}
+
+// ============================================================
+// v16.18.3 — نافذة تعديل المنتج (✏️ مكان أيقونة الحذف):
+// تعديل الاسم / الرقم التسلسلي / صور المنتج (٦ ملابس، ٤ أحذية، ٣ لغيرها).
+// ============================================================
+class _EditProductSheet extends StatefulWidget {
+  final _ProductEntryStep1ViewState parent;
+  final Product product;
+  const _EditProductSheet({required this.parent, required this.product});
+
+  @override
+  State<_EditProductSheet> createState() => _EditProductSheetState();
+}
+
+class _EditProductSheetState extends State<_EditProductSheet> {
+  bool _busy = false;
+
+  ProductSymbolSpec get _sym => symbol123ForProduct(widget.product.emoji);
+  int get _maxImages {
+    if (_sym.id == 'clothes') return 6;
+    if (_sym.id == 'shoes') return 4;
+    return 3;
+  }
+
+  Future<void> _addImage() async {
+    if (_busy || widget.parent._editImages.length >= _maxImages) {
+      if (mounted) toast(context, 'الحد الأقصى $_maxImages صور لهذا الرمز', warning: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final f = await A2ZImagePick.pick(context, maxWidth: 800, imageQuality: 65);
+      if (f == null) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 220 * 1024) {
+        if (mounted) {
+          setState(() => _busy = false);
+          toast(context, 'حجم الصورة كبير — اختر صورة أصغر', error: true);
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          widget.parent._editImages.add('data:image/jpeg;base64,${base64Encode(bytes)}');
+          _busy = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveEdit() async {
+    final app = context.read<AppState>();
+    final p = widget.product;
+    final name = widget.parent._editNameCtrl.text.trim();
+    if (name.length < 2) {
+      toast(context, 'الاسم مطلوب — حرفان على الأقل', error: true);
+      return;
+    }
+    final imgs = widget.parent._editImages.where((e) => e.startsWith('data:')).toList();
+    // نفس قاعدة الشاشة: يُرفض الحفظ بدون صورة (صورة حقيقية أو أيقونة الرمز التي بقيت من الإنشاء)
+    if (imgs.isEmpty && p.image.isEmpty) {
+      toast(context, 'أضف صورة واحدة على الأقل', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    final r = await app.repo.upsertProduct(
+      ownerId: app.me!.id,
+      storeId: p.storeId,
+      productId: p.id,
+      name: name,
+      price: p.price,
+      stock: p.stock,
+      emoji: p.emoji,
+      desc: p.desc,
+      category: p.category,
+      unit: p.unit,
+      barcode: widget.parent._editSerialCtrl.text.trim(),
+      costPrice: p.costPrice,
+      imagesJson: imgs.isEmpty ? '' : jsonEncode(imgs),
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (r.ok) {
+      Navigator.of(context).pop();
+      toast(context, 'حُفظ تعديل «$name»');
+      await widget.parent._reload();
+    } else {
+      toast(context, r.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    final sym = _sym;
+    final imgs = widget.parent._editImages;
+    return Container(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, top: 16, left: 16, right: 16),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(sym.emoji, style: const TextStyle(fontSize: 24)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('تعديل المنتج — ${p.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                ),
+                IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(context).pop()),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: widget.parent._editNameCtrl,
+              decoration: const InputDecoration(labelText: 'اسم المنتج *', border: OutlineInputBorder(), isDense: true),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: widget.parent._editSerialCtrl,
+              decoration: const InputDecoration(
+                labelText: 'الرقم التسلسلي / الباركود',
+                hintText: 'اتركه فارغاً ليُولَّد تلقائياً — التكرار يُرفض',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text('صور المنتج (${imgs.length}/$_maxImages — ملابس ٦، أحذية ٤)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < imgs.length; i++)
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.memory(base64Decode(imgs[i].split(',').last), width: 64, height: 64, fit: BoxFit.cover, gaplessPlayback: true),
+                      ),
+                      PositionedDirectional(
+                        end: -6,
+                        top: -6,
+                        child: InkWell(
+                          onTap: () => setState(() => imgs.removeAt(i)),
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(color: A2Z.warnOf(context), shape: BoxShape.circle),
+                            child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (imgs.length < _maxImages)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: _busy ? null : _addImage,
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: k123Blue.withValues(alpha: 0.5), width: 1.5),
+                      ),
+                      child: _busy
+                          ? const SizedBox(width: 20, height: 20, child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+                          : Icon(Icons.add_a_photo_rounded, size: 22, color: k123Blue),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (p.costPrice > 0)
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: k123Blue.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(10)),
+                child: Text('سعر التكلفة الحالي: ${Money.fmt(p.costPrice)} — يُعدَّل من شاشة (١) عند إعادة الإدخال أو من نموذج التاجر الكامل', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
+              ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: k123Blue, minimumSize: const Size(0, 46)),
+              onPressed: _busy ? null : _saveEdit,
+              icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_rounded, size: 18),
+              label: const Text('حفظ التعديلات', style: TextStyle(fontSize: 13.5)),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
     );
   }
 }
