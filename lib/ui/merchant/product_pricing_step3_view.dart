@@ -85,6 +85,17 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
     return list.toList();
   }
 
+  /// زر الكاميرا: مسح الباركود ثم البحث به مباشرة —
+  /// نفس نمط شاشة الكميات (٢) بتلوين هذه الشاشة (k123Amber)
+  Future<void> _scanBarcode() async {
+    final code = await scanBarcode123(context);
+    if (!mounted || code == null || code.isEmpty) return;
+    _searchCtrl.text = code;
+    setState(() => _search = code);
+    final found = _products.where((p) => p.barcode == code).length;
+    toast(context, found > 0 ? 'الباركود يطابق $found منتج — سعّره مباشرة' : 'لا يوجد منتج بهذا الباركود ($code)', warning: found == 0);
+  }
+
   Future<void> _savePricing(
     Product p, {
     required String unit,
@@ -180,24 +191,47 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
           color: k123Amber,
         ),
         const SizedBox(height: 10),
-        TextField(
-          controller: _searchCtrl,
-          onChanged: (v) => setState(() => _search = v),
-          decoration: InputDecoration(
-            labelText: 'ابحث لتسعير منتج…',
-            border: const OutlineInputBorder(),
-            isDense: true,
-            prefixIcon: const Icon(Icons.search_rounded, size: 20),
-            suffixIcon: _search.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () {
-                      _searchCtrl.clear();
-                      setState(() => _search = '');
-                    },
-                  ),
-          ),
+        // ---------- البحث + الكاميرا (نفس نمط شاشة الكميات ٢) ----------
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (v) => setState(() => _search = v),
+                decoration: InputDecoration(
+                  labelText: 'ابحث باسم المنتج أو اكتب الباركود…',
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  suffixIcon: _search.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _search = '');
+                          },
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            // زر كاميرا لمسح الباركود — كما في شاشة الكميات (٢)
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _scanBarcode,
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: k123Amber.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: k123Amber.withValues(alpha: 0.5)),
+                ),
+                child: Icon(Icons.qr_code_scanner_rounded, size: 24, color: k123Amber),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         // ---------- الفلاتر ----------
