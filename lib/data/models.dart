@@ -31,6 +31,10 @@ class User {
   /// v16.9: الرقم البديل (Alias) — نمط كاش ONE: تحويل بلا كشف رقم الهاتف
   final String? alias;
   final bool aliasEnabled;
+  /// v16.19 (تدقيق): هل تحقق التطبيق من رمز أُرسل إلى رقم هاتف هذا الحساب؟
+  /// حساب محلي جديد يبدأ غير موثَّق ولا يفتح جلسة قبل إدخال الرمز (كما على
+  /// الخادم)؛ الحسابات القديمة وظلال حسابات الخادم تُعد موثَّقة افتراضياً.
+  final bool phoneVerified;
 
   User({
     required this.id,
@@ -54,6 +58,7 @@ class User {
     this.hideName = false,
     this.alias,
     this.aliasEnabled = false,
+    this.phoneVerified = true,
   });
 
   /// الاسم الذي يُعرض للآخرين — اسم العرض إن اختاره المستخدم وإلا الاسم الكامل
@@ -81,6 +86,8 @@ class User {
         hideName: (m['hideName'] ?? 0) == 1 || m['hideName'] == true,
         alias: m['alias']?.toString(),
         aliasEnabled: (m['aliasEnabled'] ?? 0) == 1 || m['aliasEnabled'] == true,
+        // العمود أُضيف في v16.19 — غيابه في خريطة قديمة يعني موثَّق
+        phoneVerified: (m['phoneVerified'] ?? 1) == 1 || m['phoneVerified'] == true,
       );
 
   bool get isActive => status == 'ACTIVE';

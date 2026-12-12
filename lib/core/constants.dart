@@ -116,6 +116,18 @@ class Countries {
   static const currency = {'YE': 'YER', 'SA': 'SAR', 'AE': 'AED', 'EG': 'EGP', 'US': 'USD'};
   /// رمز الاتصال الدولي — يُعرض بادئةً لحقل الهاتف في التسجيل (v16.19)
   static const dial = {'YE': '+967', 'SA': '+966', 'AE': '+971', 'EG': '+20', 'US': '+1'};
+
+  /// عملات الجيوب النقدية الثلاثة لعميل بحسب بلد إقامته (بترتيب أرقام الجيوب
+  /// 1→3) — قاعدة واحدة للتسجيل المحلي ولترحيل القاعدة: عملة البلد، ثم الريال
+  /// السعودي (أو اليمني إن كانت عملة البلد الريال)، ثم الدولار (أو اليمني إن
+  /// كانت عملة البلد الدولار — كان العميل المسجَّل ببلد أمريكا يحصل على جيبين
+  /// بالدولار وبلا جيب يمني).
+  static List<String> walletCurrencies(String country) {
+    final cur = currency[country] ?? 'YER';
+    final second = cur == 'SAR' ? 'YER' : 'SAR';
+    final third = (cur == 'USD' || second == 'USD') ? 'YER' : 'USD';
+    return [cur, second, third];
+  }
 }
 
 class Ops {

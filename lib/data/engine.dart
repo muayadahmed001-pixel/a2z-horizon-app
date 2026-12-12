@@ -122,6 +122,14 @@ class Engine {
         final u = User.fromMap(rows.first);
         if (u.status == UserStatus.pending) return OpResult(false, 'حسابك جديد — بانتظار موافقة الإدارة');
         if (u.status == UserStatus.suspended) return OpResult(false, 'حسابك موقوف — راجع الإدارة');
+        // v16.19 (تدقيق): حساب محلي لم يكتمل تحقق رقم هاتفه لا يفتح جلسة —
+        // كما على الخادم: يُعاد إصدار الرمز وتُعرض شاشة إدخاله. كان الحساب
+        // يدخل بكلمة المرور قبل الرمز، فكانت خطوة التحقق شكلية
+        if (!u.phoneVerified) {
+          final code = await _writeOtp(txn, phone.trim());
+          return OpResult(false, 'لم يكتمل التحقق من رقم هاتفك — أدخل رمز التحقق',
+              data: {'needsOtp': true, 'devCode': code, 'userId': u.id});
+        }
         return OpResult(true, 'مرحباً ${u.name}', data: {'user': u.toMap()});
       });
     } catch (e) {
@@ -175,7 +183,6 @@ class Engine {
         final dupP = await txn.query('users', where: 'phone = ?', whereArgs: [phone.trim()]);
         if (dupP.isNotEmpty) throw OpFail('الرقم مسجل مسبقاً');
 
-        final cur = Countries.currency[country] ?? 'YER';
         final status = asMerchant ? UserStatus.pending : UserStatus.active;
         final uid = await txn.insert('users', {
           'username': username.trim(),
@@ -187,13 +194,18 @@ class Engine {
           'kyc': Kyc.unverified,
           'country': country,
           'avatar': asMerchant ? '🏪' : '👤',
+          // v16.19: العميل الجديد يبدأ غير موثَّق الرقم حتى إدخال رمز التحقق؛
+          // طلب التاجر ينتظر موافقة الإدارة أصلاً فلا يتغير
+          'phoneVerified': asMerchant ? 1 : 0,
           'createdAt': Dates.nowIso(),
         });
-        await txn.insert('pockets', {'userId': uid, 'number': 1, 'currency': cur, 'balance': 0});
+        // v16.19 (تدقيق): الجيوب الثلاثة من قاعدة واحدة (Countries.walletCurrencies) —
+        // كان الجيب الثالث دولاراً دائماً فيصبح للعميل الأمريكي جيبان بالدولار
+        final wallets = Countries.walletCurrencies(country);
+        await txn.insert('pockets', {'userId': uid, 'number': 1, 'currency': wallets[0], 'balance': 0});
         if (!asMerchant) {
-          final p2Cur = cur == 'SAR' ? 'YER' : 'SAR';
-          await txn.insert('pockets', {'userId': uid, 'number': 2, 'currency': p2Cur, 'balance': 0});
-          await txn.insert('pockets', {'userId': uid, 'number': 3, 'currency': 'USD', 'balance': 0});
+          await txn.insert('pockets', {'userId': uid, 'number': 2, 'currency': wallets[1], 'balance': 0});
+          await txn.insert('pockets', {'userId': uid, 'number': 3, 'currency': wallets[2], 'balance': 0});
         }
         int? storeId;
         if (asMerchant) {
@@ -228,14 +240,62 @@ class Engine {
   /// إصدار رمز تحقق محلي (وضع أوفلاين — بديل SMS) — يُخزن في settings لمدة 10 دقائق
   Future<String> issueOtp(String phone) async {
     final d = await db;
+    return _writeOtp(d, phone);
+  }
+
+  /// كتابة رمز تحقق لرقم ما داخل معاملة (10 دقائق) — يُستعمل عند التسجيل
+  /// وعند محاولة الدخول بحساب لم يكتمل تحقق رقمه
+  Future<String> _writeOtp(DatabaseExecutor txn, String phone) async {
     final code = (100000 + (DateTime.now().microsecondsSinceEpoch % 900000)).toString();
     final expiry = DateTime.now().add(const Duration(minutes: 10)).toIso8601String();
-    await d.insert(
+    await txn.insert(
       'settings',
       {'key': 'otp_$phone', 'value': '$code|$expiry'},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
     return code;
+  }
+
+  /// إلغاء تسجيل محلي لم يكتمل تحقق رقم هاتفه — يستدعيه زر «رجوع وتغيير
+  /// الرقم» بعد تسجيل بلا خادم، فلا يبقى على الجهاز حساب معلَّق على رقم
+  /// كتبه المستخدم خطأً. يحذف الحساب فقط إذا كان عميلاً غير موثَّق الرقم،
+  /// بلا أي رصيد وبلا أي حركة (قيد أو طلب) — وإلا يرفض ولا يمس شيئاً.
+  Future<OpResult> abandonUnverifiedRegistration(String phone) async {
+    final d = await db;
+    final key = phone.trim();
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.query('users', where: 'phone = ?', whereArgs: [key], limit: 1);
+        if (rows.isEmpty) return OpResult(true, 'لا يوجد تسجيل معلَّق بهذا الرقم');
+        final u = rows.first;
+        final uid = u['id'] as int;
+        final verified = ((u['phoneVerified'] ?? 1) as int) == 1;
+        if (verified || u['role'] != Roles.client) {
+          return OpResult(false, 'لا يمكن إلغاء حساب موثَّق الرقم أو ليس حساب عميل');
+        }
+        final pockets = await txn.query('pockets', where: 'userId = ?', whereArgs: [uid]);
+        if (pockets.any((p) => ((p['balance'] ?? 0) as int) != 0)) {
+          return OpResult(false, 'لا يمكن إلغاء الحساب: فيه رصيد');
+        }
+        final moves = Sqflite.firstIntValue(
+                await txn.rawQuery('SELECT COUNT(*) FROM journal_entries WHERE actorId = ?', [uid])) ??
+            0;
+        if (moves > 0) return OpResult(false, 'لا يمكن إلغاء الحساب: عليه حركات مالية');
+        final orders = Sqflite.firstIntValue(
+                await txn.rawQuery('SELECT COUNT(*) FROM orders WHERE customerId = ?', [uid])) ??
+            0;
+        if (orders > 0) return OpResult(false, 'لا يمكن إلغاء الحساب: له طلبات');
+        for (final p in pockets) {
+          await txn.delete('pockets', where: 'id = ?', whereArgs: [p['id']]);
+        }
+        await txn.delete('notifications', where: 'userId = ?', whereArgs: [uid]);
+        await txn.delete('settings', where: 'key = ?', whereArgs: ['otp_$key']);
+        await txn.delete('users', where: 'id = ?', whereArgs: [uid]);
+        return OpResult(true, 'أُلغي التسجيل المعلَّق للرقم $key');
+      });
+    } catch (e) {
+      return OpResult(false, 'تعذر إلغاء التسجيل المعلَّق');
+    }
   }
 
   /// تحقق محلي من رمز OTP (أوفلاين) — يعيد userId عند النجاح ويحذف الرمز (استخدام واحد)
@@ -254,10 +314,18 @@ class Engine {
       await d.delete('settings', where: 'key = ?', whereArgs: ['otp_$phone']);
       return OpResult(false, 'انتهت صلاحية الرمز — أعد تسجيل الدخول');
     }
-    await d.delete('settings', where: 'key = ?', whereArgs: ['otp_$phone']);
     final u = await d.query('users', where: 'phone = ?', whereArgs: [phone.trim()], limit: 1);
     if (u.isEmpty) return OpResult(false, 'الحساب غير موجود');
-    return OpResult(true, 'تم التحقق بنجاح', data: {'userId': u.first['id'] as int});
+    final uid = u.first['id'] as int;
+    // استعمال الرمز وتوثيق الرقم في معاملة واحدة — لا يُحذف الرمز دون إكمال التحقق
+    await d.transaction((txn) async {
+      await txn.delete('settings', where: 'key = ?', whereArgs: ['otp_$phone']);
+      // v16.19: إدخال الرمز الصحيح يوثّق الرقم — بعدها فقط يفتح الحساب جلسة
+      if (((u.first['phoneVerified'] ?? 1) as int) != 1) {
+        await txn.update('users', {'phoneVerified': 1}, where: 'id = ?', whereArgs: [uid]);
+      }
+    });
+    return OpResult(true, 'تم التحقق بنجاح', data: {'userId': uid});
   }
 
   // ==================== مساعدات ====================

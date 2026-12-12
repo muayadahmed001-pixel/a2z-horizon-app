@@ -566,6 +566,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           notifyListeners();
           return OpResult(true, '${localRes.message} (الوضع المحلي — دون اتصال بالخادم)', data: localRes.data);
         }
+        // v16.19 (تدقيق): حساب محلي لم يكتمل تحقق رقمه لا يفتح جلسة — يُعاد
+        // إصدار الرمز وتنتقل الشاشة إلى إدخاله (نفس شكل استجابة الخادم needsOtp)
+        if (localRes.data['needsOtp'] == true) {
+          serverOnline = false;
+          return OpResult(true, 'يرجى إدخال رمز التحقق', data: localRes.data);
+        }
         // v16.19 (تدقيق): الخادم غير متاح ورُفض الدخول محلياً — سبب الرفض
         // المحلي أصدق من رسالة الاتصال العامة
         if (e.statusCode == null) return OpResult(false, _localRefusalMessage(localRes.message));
@@ -587,6 +593,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           await refresh();
           notifyListeners();
           return OpResult(true, '${localRes.message} (الوضع المحلي — دون اتصال بالخادم)', data: localRes.data);
+        }
+        // v16.19: الحساب المحلي غير الموثَّق لا يفتح جلسة — رمز جديد وإدخاله
+        if (localRes.data['needsOtp'] == true) {
+          serverOnline = false;
+          return OpResult(true, 'يرجى إدخال رمز التحقق', data: localRes.data);
         }
       } catch (_) {}
       return OpResult(false, 'تعذر تسجيل الدخول — تأكد من اتصالك بالإنترنت وأعد المحاولة');
@@ -647,6 +658,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return OpResult(false, ServerErrors.message(e));
     }
   }
+
+  /// v16.19: إلغاء تسجيل محلي معلَّق لم يكتمل تحقق رقمه — يستدعيه زر
+  /// «رجوع وتغيير الرقم» بعد تسجيل بلا خادم (يحذف حساباً بلا رصيد ولا حركات فقط)
+  Future<OpResult> abandonLocalRegistration(String phone) => eng.abandonUnverifiedRegistration(phone);
 
   /// تسجيل مستخدم جديد
   Future<OpResult> register({

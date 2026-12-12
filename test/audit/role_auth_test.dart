@@ -7,9 +7,12 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart'
+    show databaseFactoryFfi, inMemoryDatabasePath, OpenDatabaseOptions;
 
 import 'package:a2z_horizon/core/constants.dart' show Countries;
 import 'package:a2z_horizon/core/network/api_config.dart' show ApiConfig;
+import 'package:a2z_horizon/data/db.dart' show Db;
 import 'package:a2z_horizon/data/engine.dart' show hashPassword;
 import 'package:a2z_horizon/ui/auth/app_lock_screen.dart';
 import 'package:a2z_horizon/ui/auth/login_screen.dart';
@@ -557,6 +560,8 @@ void main() {
       expect(row['status'], 'ACTIVE');
       expect(row['kyc'], 'UNVERIFIED');
       expect(row['country'], 'SA');
+      // v16.19: الحساب منشأ لكن غير موثَّق الرقم — لا يجتاز الدخول قبل الرمز
+      expect(row['phoneVerified'], 0, reason: 'الحساب المحلي الجديد يبدأ غير موثَّق الرقم');
       expect(row['name'], 'عميل التدقيق السعودي');
       expect(await otpRows(tester, d, phone), 1);
       final code = await otpCode(tester, d, phone);
@@ -598,6 +603,7 @@ void main() {
       expect(find.byType(Shell), findsOneWidget);
       expect(app.availablePortals, ['client']);
       expect(await otpRows(tester, d, phone), 0, reason: 'الرمز يُحذف بعد الاستخدام الناجح');
+      expect((await userByPhone(tester, d, phone))!['phoneVerified'], 1, reason: 'إدخال الرمز الصحيح يوثّق الرقم');
       final prefs = await prefsNow(tester);
       expect(prefs[ApiConfig.sessionUserIdKey], row['id']);
       expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
@@ -631,6 +637,8 @@ void main() {
       await tapAt(tester, filledButton('إنشاء الحساب'), settleMillis: 1500);
       await settle(tester);
       expect(await otpRows(tester, d, '770999701'), 1);
+      final pid = (await userByPhone(tester, d, '770999701'))!['id'] as int;
+      expect(await d.count('pockets', where: 'userId = ?', whereArgs: [pid]), 3);
 
       await enterText(tester, fieldByHint('••••••'), 'abc');
       await tapAt(tester, filledButton('تحقق وادخل'));
@@ -644,6 +652,18 @@ void main() {
       expect(fieldByLabel('رقم الهاتف'), findsOneWidget);
       expect(fieldByLabel('الاسم الكامل'), findsNothing);
       expect(fieldByHint('••••••'), findsNothing);
+      // v16.19: الرجوع لتغيير الرقم يلغي التسجيل المعلَّق — لا يبقى على الجهاز
+      // حساب على رقم كُتب خطأً: لا مستخدم ولا جيوب ولا رمز ولا إشعار ترحيب
+      expect(await userByPhone(tester, d, '770999701'), isNull, reason: 'الحساب المعلَّق أُلغي');
+      expect(await otpRows(tester, d, '770999701'), 0);
+      expect(await d.count('pockets', where: 'userId = ?', whereArgs: [pid]), 0);
+      expect(await d.count('notifications', where: 'userId = ?', whereArgs: [pid]), 0);
+      expect(onScreen(tester, 'أُلغي التسجيل المعلَّق للرقم 770999701 — أدخل الرقم الصحيح'), isTrue);
+      // الرقم صار متاحاً للتسجيل من جديد بالاسم الصحيح
+      final retry = await q(tester, () => app.register(
+          phone: '770999701', password: 'Client#2026', fullName: 'عميل الرقم الصحيح', countryCode: 'YE'));
+      expect(retry.ok, isTrue, reason: 'الرقم المُلغى يمكن التسجيل به من جديد');
+      expect((await userByPhone(tester, d, '770999701'))!['name'], 'عميل الرقم الصحيح');
       await recordScreen(tester, 'A13 otp-back', shotName: 'auth_register_otp_back');
       await finish(tester, restore);
     }));
@@ -664,7 +684,7 @@ void main() {
       await finish(tester, restore);
     }));
 
-    testWidgets('A15 رمز التحقق ليس إلزامياً بلا خادم: الحساب يدخل بكلمة المرور قبل التحقق من الرمز', (tester) => auditBody(() async {
+    testWidgets('A15 الحساب المحلي لا يدخل بكلمة المرور قبل الرمز: الرمز يُعاد إصداره وبعد التحقق يدخل', (tester) => auditBody(() async {
       final restore = installErrorRecorder();
       final d = (await tester.runAsync(() => bootDevice(id: 'auth15', role: 'CLIENT')))!;
       addTearDown(d.dispose);
@@ -678,16 +698,165 @@ void main() {
       await tapAt(tester, filledButton('إنشاء الحساب'), settleMillis: 1500);
       await settle(tester);
       expect(await otpRows(tester, d, phone), 1);
+      final row = (await userByPhone(tester, d, phone))!;
+      expect(row['phoneVerified'], 0);
+      expect(app.me, isNull);
 
-      // رجوع ثم دخول بكلمة المرور دون إدخال الرمز
-      await tapText(tester, 'رجوع وتغيير الرقم');
+      // أُغلق التطبيق قبل إدخال الرمز (بلا «رجوع»): الحساب المعلَّق يبقى في
+      // القاعدة. ثم فُتح التطبيق ودُخل بكلمة المرور الصحيحة
+      final app2 = await restartDevice(tester, d);
+      expect(app2.me, isNull);
       await typeCredentialsAndSubmit(tester, {'phone': phone, 'role': 'CLIENT'}, password: pass);
       await settle(tester);
-      await dismissPinOffer(tester);
       await recordScreen(tester, 'A15 login-before-otp', shotName: 'auth_login_before_otp');
-      // ملاحظة: هذا السيناريو يسجّل السلوك الحالي — التحقق من وجود الرمز يبقى معلقاً
-      expect(app.me, isNotNull, reason: 'الحساب المنشأ محلياً ACTIVE قبل التحقق');
-      expect(await otpRows(tester, d, phone), 1, reason: 'الرمز يبقى محفوظاً دون استخدام');
+      // v16.19: لا جلسة قبل توثيق الرقم — الشاشة تنتقل إلى إدخال الرمز
+      // وتعرض رمزاً أُعيد إصداره (كان الحساب يدخل بكلمة المرور قبل الرمز)
+      expect(app2.me, isNull, reason: 'كلمة المرور وحدها لا تفتح جلسة قبل توثيق الرقم');
+      expect(fieldByHint('••••••'), findsOneWidget, reason: 'الشاشة تنتقل إلى إدخال الرمز');
+      final prefsMid = await prefsNow(tester);
+      expect(prefsMid.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      final code2 = await otpCode(tester, d, phone);
+      expect(code2, hasLength(6));
+      expect(onScreen(tester, 'الوضع المحلي (بلا اتصال بالخادم): رمز التحقق هو $code2'), isTrue,
+          reason: 'الرمز المعاد إصداره معروض على الشاشة');
+      expect((await userByPhone(tester, d, phone))!['phoneVerified'], 0);
+      expect(await otpRows(tester, d, phone), 1);
+
+      // الرمز المعروض يفتح الجلسة ويوثّق الرقم
+      await enterText(tester, fieldByHint('••••••'), code2!);
+      await tapAt(tester, filledButton('تحقق وادخل'), settleMillis: 1600);
+      await settle(tester);
+      await dismissPinOffer(tester);
+      expect(app2.me, isNotNull);
+      expect(app2.me!.id, row['id']);
+      expect(find.byType(Shell), findsOneWidget);
+      expect((await userByPhone(tester, d, phone))!['phoneVerified'], 1);
+      // بعد التوثيق يدخل بكلمة المرور بلا رمز (كما الحسابات القائمة)
+      final again = await q(tester, () => app2.login(phone, pass));
+      expect(again.ok, isTrue, reason: 'بعد توثيق الرقم الدخول بكلمة المرور يعمل');
+      expect(again.data['needsOtp'], isNull);
+      await recordScreen(tester, 'A15 after-verify', shotName: 'auth_after_verify');
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A16 ترقية قاعدة قديمة ورمز منتهٍ وإلغاء محظور: الحساب القائم موثَّق، والرمز المنتهي لا يوثّق، ولا يُحذف حساب فيه رصيد', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth16', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final app = await coldStart(tester, d);
+
+      // (1) قاعدة من إصدار أقدم: جدول users بلا عمود التوثيق وفيه حساب قائم.
+      // فتح التطبيق (الترحيل الآمن) يضيف العمود ويُعدّ الحساب القائم موثَّقاً —
+      // فلا يُغلق أي حساب كان يعمل قبل هذه الترقية. والفتح الثاني لا يفشل
+      final old = (await tester.runAsync(() async {
+        final odb = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+            options: OpenDatabaseOptions(singleInstance: false));
+        await odb.execute('''CREATE TABLE users (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT UNIQUE NOT NULL,
+          phone TEXT UNIQUE NOT NULL,
+          password TEXT NOT NULL,
+          name TEXT NOT NULL,
+          role TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'ACTIVE',
+          kyc TEXT NOT NULL DEFAULT 'UNVERIFIED',
+          country TEXT NOT NULL DEFAULT 'YE',
+          avatar TEXT NOT NULL DEFAULT '👤',
+          createdAt TEXT NOT NULL
+        )''');
+        await odb.insert('users', {
+          'username': 'old1',
+          'phone': '771000001',
+          'password': hashPassword('Old#Pass1'),
+          'name': 'حساب قديم',
+          'role': 'CLIENT',
+          'avatar': '👤',
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        await Db.runSafeMigrationsForTest(odb);
+        await Db.runSafeMigrationsForTest(odb);
+        final cols = (await odb.rawQuery('PRAGMA table_info(users)')).map((c) => c['name'] as String).toList();
+        final row = (await odb.query('users', where: 'phone = ?', whereArgs: ['771000001'])).single;
+        await odb.insert('users', {
+          'username': 'old2',
+          'phone': '771000002',
+          'password': hashPassword('Old#Pass1'),
+          'name': 'حساب أُنشئ بلا العمود',
+          'role': 'CLIENT',
+          'avatar': '👤',
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        final inserted = (await odb.query('users', where: 'phone = ?', whereArgs: ['771000002'])).single;
+        final loginOk = (await odb.query('users',
+            where: 'phone = ? AND password = ?', whereArgs: ['771000001', hashPassword('Old#Pass1')])).isNotEmpty;
+        await odb.close();
+        return {
+          'cols': cols,
+          'verified': row['phoneVerified'],
+          'name': row['name'],
+          'inserted': inserted['phoneVerified'],
+          'loginOk': loginOk,
+        };
+      }))!;
+      expect(old['cols'], contains('phoneVerified'));
+      expect(old['verified'], 1, reason: 'الحساب القائم يُعد موثَّقاً بعد الترقية');
+      expect(old['name'], 'حساب قديم');
+      expect(old['inserted'], 1, reason: 'القيمة الافتراضية للعمود 1');
+      expect(old['loginOk'], isTrue, reason: 'بيانات الحساب القائم لم تتغير');
+      await recordScreen(tester, 'A16 upgrade', shotName: 'auth_db_upgrade');
+
+      // (2) رمز منتهي الصلاحية لا يوثّق الرقم؛ والدخول بكلمة المرور يصدر رمزاً
+      // جديداً صالحاً (المستخدم انتظر أكثر من 10 دقائق قبل إدخال الرمز)
+      final phone = '770999901';
+      final pass = 'Client#2026';
+      await tapText(tester, 'حساب جديد');
+      await enterText(tester, fieldByLabel('الاسم الكامل'), 'عميل رمز منتهٍ');
+      await enterText(tester, fieldByLabel('رقم الهاتف'), phone);
+      await enterText(tester, fieldByLabel('كلمة المرور'), pass);
+      await tapAt(tester, filledButton('إنشاء الحساب'), settleMillis: 1500);
+      await settle(tester);
+      final stale = await otpCode(tester, d, phone);
+      await q(tester, () => d.raw('UPDATE settings SET value = ? WHERE key = ?', ['$stale|2000-01-01T00:00:00.000', 'otp_$phone']));
+      await enterText(tester, fieldByHint('••••••'), stale!);
+      await tapAt(tester, filledButton('تحقق وادخل'), settleMillis: 1500);
+      await settle(tester);
+      expect(app.me, isNull, reason: 'الرمز المنتهي لا يفتح جلسة');
+      expect(onScreen(tester, 'انتهت صلاحية الرمز'), isTrue);
+      expect((await userByPhone(tester, d, phone))!['phoneVerified'], 0, reason: 'الرمز المنتهي لا يوثّق الرقم');
+      final r = await q(tester, () => app.login(phone, pass));
+      expect(r.ok, isTrue);
+      expect(r.data['needsOtp'], isTrue, reason: 'الدخول بكلمة المرور لا يفتح جلسة بل يطلب الرمز');
+      expect(app.me, isNull);
+      final fresh = r.data['devCode'] as String;
+      expect(fresh, hasLength(6));
+      expect(await otpCode(tester, d, phone), fresh, reason: 'الرمز الجديد محفوظ للتحقق');
+      final v = await q(tester, () => app.verifyOtp(phone, fresh));
+      expect(v.ok, isTrue, reason: 'الرمز الجديد يعمل');
+      expect(app.me, isNotNull);
+      expect((await userByPhone(tester, d, phone))!['phoneVerified'], 1);
+      // الجلسة فُتحت من الواجهة: يُصرَّف ما تتركه من مؤقتات (عرض رمز الدخول
+      // السريع ومؤقت البوابة) حتى لا يبقى مؤقت معلّق يُسقط الاختبار
+      await settle(tester);
+      await dismissPinOffer(tester);
+
+      // (3) الإلغاء محظور: حساب موثَّق لا يُحذف، وحساب غير موثَّق فيه رصيد لا
+      // يُحذف ولا يُمس رصيده
+      final demo = demoAccount(d, 'CLIENT');
+      final demoRow = (await userByPhone(tester, d, demo['phone']!))!;
+      final guard1 = await q(tester, () => app.abandonLocalRegistration(demo['phone']!));
+      expect(guard1.ok, isFalse, reason: 'الحساب الموثَّق لا يُلغى');
+      expect(await userByPhone(tester, d, demo['phone']!), isNotNull);
+      expect(await d.count('pockets', where: 'userId = ?', whereArgs: [demoRow['id']]), greaterThan(0));
+      final phone2 = '770999902';
+      final reg = await q(tester, () => app.register(
+          phone: phone2, password: pass, fullName: 'عميل برصيد', countryCode: 'YE'));
+      expect(reg.ok, isTrue);
+      final uid2 = (await userByPhone(tester, d, phone2))!['id'] as int;
+      await q(tester, () => d.raw('UPDATE pockets SET balance = 500 WHERE userId = ?', [uid2]));
+      final guard2 = await q(tester, () => app.abandonLocalRegistration(phone2));
+      expect(guard2.ok, isFalse, reason: 'حساب فيه رصيد لا يُلغى');
+      expect(await userByPhone(tester, d, phone2), isNotNull);
+      expect(await d.count('pockets', where: 'userId = ? AND balance = 500', whereArgs: [uid2]), 3);
       await finish(tester, restore);
     }));
   });

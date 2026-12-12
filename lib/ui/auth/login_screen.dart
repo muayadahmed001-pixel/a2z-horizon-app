@@ -41,6 +41,11 @@ class _LoginScreenState extends State<LoginScreen> {
   // المُصدَر أوفلاين للمستخدم — بديل SMS في البيئة المحلية/التجريبية
   String? _offlineOtp;
 
+  /// v16.19: رقم حساب محلي أُنشئ في هذه الشاشة ولم يكتمل تحقق رقمه —
+  /// «رجوع وتغيير الرقم» يلغي هذا التسجيل المعلَّق فلا يبقى حساب على رقم
+  /// كُتب خطأً. (null في مسار الخادم وفي الدخول بحساب معلَّق قائم)
+  String? _localPendingPhone;
+
   // ============ v16.5 (REQ العميل): الدخول بالبصمة أو بالرمز السري ============
   // «حاليا أنا كمستخدم موثق مفروض ادخل بالرمز فقط او البصمه»
   bool _quickLoading = true;
@@ -145,17 +150,21 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!r.ok) {
       setState(() => _error = r.message);
     } else if (r.data['needsOtp'] == true) {
+      // v16.19: رمز معروض من محاولة سابقة لا يبقى إن كان هذا الرمز يصل برسالة
+      final devCode = (r.data as Map?)?['devCode']?.toString();
       setState(() {
         _mode = 'otp';
         _otpCtrl.clear();
+        _offlineOtp = null;
+        _localPendingPhone = null;
         // رسالة إرشادية محايدة — ليست خطأ
         _info = 'يرجى إدخال رمز التحقق المرسل إلى رقم هاتفك';
         // تدقيق 04/12: الخادم في وضع بلا مزوّد SMS يعيد devCode — نعرضه
         // للمستخدم بدل انتظار SMS لن يصل أبداً (نفس سلوك مسار التسجيل)
-        final devCode = (r.data as Map?)?['devCode']?.toString();
         if (devCode != null && devCode.isNotEmpty) {
           _offlineOtp = devCode;
-          _info = 'وضع التطوير — رمز التحقق: $devCode';
+          // v16.19: الرمز إما من خادم بلا مزوّد رسائل أو من بيانات الجهاز
+          _info = app.serverOnline ? 'وضع التطوير — رمز التحقق: $devCode' : 'الوضع المحلي — رمز التحقق: $devCode';
         }
       });
     } else if (!app.serverOnline) {
@@ -213,6 +222,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = '';
       final devCode = (r.data as Map?)?['devCode']?.toString();
       _offlineOtp = (devCode != null && devCode.isNotEmpty) ? devCode : null;
+      // v16.19: الحساب أُنشئ على بيانات الجهاز ولم يكتمل تحقق رقمه — الرجوع
+      // لتغيير الرقم يلغيه. على الخادم يبقى الطلب المعلَّق هناك كما هو
+      _localPendingPhone = app.serverOnline ? null : phone;
       // v16.19 (تدقيق): حين يُعرض الرمز على الشاشة (وضع التطوير أو الوضع
       // المحلي) لم تُرسل أي رسالة إلى الرقم — فلا يُقال «أرسلنا»
       _info = _offlineOtp != null
@@ -245,6 +257,26 @@ class _LoginScreenState extends State<LoginScreen> {
     } else if (!app.serverOnline) {
       toast(context, 'تم الدخول بالوضع المحلي (دون اتصال بالخادم)');
     }
+  }
+
+  /// v16.19: «رجوع وتغيير الرقم» — بعد تسجيل على بيانات الجهاز يلغي التسجيل
+  /// المعلَّق (حساب غير موثَّق الرقم بلا رصيد ولا حركات) فلا يبقى على الجهاز
+  /// حساب على رقم كُتب خطأً. في بقية الحالات الرجوع لا يمس أي حساب.
+  Future<void> _leaveOtpMode() async {
+    final pending = _localPendingPhone;
+    String note = '';
+    if (pending != null) {
+      final r = await context.read<AppState>().abandonLocalRegistration(pending);
+      note = r.ok ? 'أُلغي التسجيل المعلَّق للرقم $pending — أدخل الرقم الصحيح' : '';
+    }
+    if (!mounted) return;
+    setState(() {
+      _mode = 'login';
+      _info = note;
+      _error = '';
+      _offlineOtp = null;
+      _localPendingPhone = null;
+    });
   }
 
   void _openJoinFlowSheet() {
@@ -432,11 +464,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 10),
                             TextButton.icon(
-                              onPressed: () => setState(() {
-                                _mode = 'login';
-                                _info = '';
-                                _error = '';
-                              }),
+                              onPressed: _leaveOtpMode,
                               // arrow_back يُعكس تلقائياً في RTL (يشير يميناً) — بلا أسهم نصية
                               icon: const Icon(Icons.arrow_back_rounded, size: 16),
                               label: Text('رجوع وتغيير الرقم', style: TextStyle(color: A2Z.ink3Of(context), fontWeight: FontWeight.w700, fontSize: 12)),

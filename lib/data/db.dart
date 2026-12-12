@@ -4,6 +4,7 @@
 // ============================================================
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:a2z_horizon/core/constants.dart' show Countries;
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
@@ -62,6 +63,10 @@ class Db {
     try { await db.execute("ALTER TABLE orders ADD COLUMN pickedUpAt TEXT"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN orderType TEXT NOT NULL DEFAULT 'DELIVERY'"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN tableNumber INTEGER"); } catch (_) {}
+    // v16.19 (تدقيق): حالة توثيق رقم الهاتف للحساب المحلي — القيمة الافتراضية 1
+    // تجعل كل حساب قائم (قديم أو ظل لحساب الخادم) موثَّقاً فلا يُغلق أي حساب
+    // كان يعمل؛ حساب عميل جديد يُنشأ بلا خادم يبدأ غير موثَّق حتى رمز التحقق
+    try { await db.execute("ALTER TABLE users ADD COLUMN phoneVerified INTEGER NOT NULL DEFAULT 1"); } catch (_) {}
     // P0 مزامنة طلبات الخادم: خريطة الطلب البعيد (cuid الخادم) → الطلب المحلي
     // CREATE IF NOT EXISTS يعمل على القواعد الجديدة والقديمة على حد سواء
     try {
@@ -75,23 +80,33 @@ class Db {
         )''');
     } catch (_) {}
 
-    // ضمان وجود المحافظ الثلاث (يمني YER، سعودي SAR، دولار USD) لجميع العملاء
+    // ضمان وجود الجيوب النقدية الثلاثة لكل عميل.
+    // v16.19 (تدقيق): كانت الخطوة تُدرج الجيب الناقص برصيد جاهز (250,000 ر.ي /
+    // 5,000 ر.س / 1,250 دولار) وبأرقام ثابتة (1/2/3) يشغلها جيب قائم — فعلى
+    // المخطط الحالي يفشل الإدراج بقيد التفرّد ويُبتلع فلا يُضاف أي جيب، وعلى جدول
+    // بلا قيد التفرّد يظهر رصيد بلا أي قيد في دفتر الأمانة (رصده اختبار W2).
+    // الآن: نفس عملات التسجيل (Countries.walletCurrencies)، رصيد صفر، أول رقم
+    // حر من 5 فما بعد (الرقم 4 محجوز لجيب المعادن)، وعزل كل عميل كي لا يوقف
+    // خطأُ صفٍّ واحد بقية العملاء.
     try {
-      final clients = await db.query('users', where: "role = 'CLIENT'");
+      final clients = await db.query('users', where: "role = 'CLIENT'", columns: ['id', 'country']);
       for (final c in clients) {
-        final uid = c['id'] as int;
-        final yerP = await db.query('pockets', where: 'userId = ? AND currency = ?', whereArgs: [uid, 'YER']);
-        if (yerP.isEmpty) {
-          await db.insert('pockets', {'userId': uid, 'number': 1, 'currency': 'YER', 'balance': 25000000});
-        }
-        final sarP = await db.query('pockets', where: 'userId = ? AND currency = ?', whereArgs: [uid, 'SAR']);
-        if (sarP.isEmpty) {
-          await db.insert('pockets', {'userId': uid, 'number': 2, 'currency': 'SAR', 'balance': 500000});
-        }
-        final usdP = await db.query('pockets', where: 'userId = ? AND currency = ?', whereArgs: [uid, 'USD']);
-        if (usdP.isEmpty) {
-          await db.insert('pockets', {'userId': uid, 'number': 3, 'currency': 'USD', 'balance': 125000});
-        }
+        try {
+          final uid = c['id'] as int;
+          final rows = await db.query('pockets', where: 'userId = ?', whereArgs: [uid]);
+          final haveCur = rows.map((r) => r['currency'] as String?).whereType<String>().toSet();
+          final haveNum = rows.map((r) => (r['number'] as int?) ?? 0).toSet();
+          int next = 5;
+          for (final cur in Countries.walletCurrencies((c['country'] as String?) ?? 'YE')) {
+            if (haveCur.contains(cur)) continue;
+            while (haveNum.contains(next)) {
+              next++;
+            }
+            await db.insert('pockets', {'userId': uid, 'number': next, 'currency': cur, 'balance': 0});
+            haveCur.add(cur);
+            haveNum.add(next);
+          }
+        } catch (_) {}
       }
     } catch (_) {}
 
@@ -814,6 +829,7 @@ class Db {
         provisional INTEGER NOT NULL DEFAULT 0,
         alias TEXT,
         aliasEnabled INTEGER NOT NULL DEFAULT 0,
+        phoneVerified INTEGER NOT NULL DEFAULT 1,
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
