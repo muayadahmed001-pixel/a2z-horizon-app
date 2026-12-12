@@ -74,7 +74,12 @@
 | group1 | part2_merchant_branches_team_test.dart | +2 |
 | group1 | **المجموع النهائي للمجموعة** | +91 (rc=0) |
 | group2 | audit/role_customer_core_test.dart | +6 |
-| group2 | مكتملة (سطرها الختامي لم يُكتب بعد) | 03:35 +12: التسجيل ورمز التحقق A13 رمز التحقق في |
+| group2 | audit/role_auth_test.dart | +16 |
+| group2 | audit/role_pos_test.dart | +10 |
+| group2 | full_e2e_human_flow_test.dart | +5 |
+| group2 | part4_wallets_currency_fees_family_test.dart | +4 |
+| group2 | part5_market_search_location_test.dart | +4 |
+| group2 | مكتملة (سطرها الختامي لم يُكتب بعد) | 00:03 +4: All tests passed! |
 
 رموز الخروج: group1 final: +91 (rc=0)
 
