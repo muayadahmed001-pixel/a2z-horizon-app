@@ -84,7 +84,7 @@
 | group2 | product_templates_variants_engine_test.dart | +18 |
 | group2 | **المجموع النهائي للمجموعة** | +83 (rc=0) |
 
-رموز الخروج: group1 final: +91 (rc=0), group2 final: +83 (rc=0)
+رموز الخروج: group1 final: +91 (rc=0), group2 final: +83 (rc=0), group3 final: +6 (rc=1)
 
 لم تُسجَّل اختبارات فاشلة في الملفات أعلاه.
 
