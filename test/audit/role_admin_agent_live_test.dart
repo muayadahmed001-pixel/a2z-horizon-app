@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:a2z_horizon/ui/admin/admin_portal.dart';
 import 'package:a2z_horizon/ui/agent/agent_portal.dart';
+import 'package:a2z_horizon/ui/common/premium.dart';
 
 import 'harness.dart';
 import 'role_audit_helpers.dart';
@@ -102,10 +103,22 @@ void main() {
         expect(app.me, isNotNull, reason: 'دخول الوكيل عبر الخادم');
         await _snap(tester, 'AG1 home');
 
-        // مسح تبويبات الوكيل — شريط التنقل السفلي يُرسم آخر الشجرة:
-        // آخر عنصر نصّي مطابق هو زر التبويب (نص «الطلبات» يتكرر في بطاقات الرئيسية)
+        // تشخيص: ما النصوص الموجودة فعلاً + هل بوابة الوكيل وشريطها في الشجرة؟
+        final allTexts = find
+            .byType(Text)
+            .evaluate()
+            .map((e) => (e.widget as Text).data ?? '')
+            .where((t) => t.trim().isNotEmpty)
+            .toList();
+        debugPrint('AG1 diag: texts(${allTexts.length})= ${allTexts.take(60).join(' | ')}');
+        debugPrint('AG1 diag: agentPortal=${find.byType(AgentPortal).evaluate().length} '
+            'navBar=${find.byType(PremiumNavBar).evaluate().length} '
+            'tabRequests=${find.text('الطلبات').evaluate().length} '
+            'tabWallet=${find.text('المحفظة').evaluate().length}');
+        // مسح تبويبات الوكيل — عبر عناصر شريط التنقل نفسه (نص التبويب داخل PremiumNavBar)
         for (final tab in const ['الطلبات', 'المحفظة', 'السجل', 'الإعدادات']) {
-          await tapAt(tester, find.text(tab).last);
+          final inNav = find.descendant(of: find.byType(PremiumNavBar), matching: find.text(tab));
+          await tapAt(tester, inNav.evaluate().isNotEmpty ? inNav.last : find.text(tab).last);
           await settle(tester, rounds: 10);
           await _snap(tester, 'AG1 $tab');
         }

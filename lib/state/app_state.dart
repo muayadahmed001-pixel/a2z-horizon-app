@@ -1588,6 +1588,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           activePortal = 'pos';
         } else if (availablePortals.contains('driver')) {
           activePortal = 'driver';
+        } else if (availablePortals.contains('agent')) {
+          // v16.19 (إصلاح 28 — تدقيق AG1 الحي): الوكيل بعد الدخول كان يُسقط
+          // إلى بوابة العميل (agentPortal=0 بالتشخيص الحي) لأن التوجيه التلقائي
+          // لا يملك فرعاً للوكيل رغم إضافته إلى availablePortals.
+          activePortal = 'agent';
         } else {
           activePortal = 'client';
         }
