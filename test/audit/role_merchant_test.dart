@@ -7,7 +7,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:a2z_horizon/core/format.dart';
 import 'package:a2z_horizon/state/app_state.dart';
 import 'package:a2z_horizon/ui/merchant/merchant_portal.dart';
 
@@ -64,7 +63,7 @@ void main() {
         for (final tab in const ['الطلبات', 'القائمة', 'المحفظة', 'الإعدادات']) {
           await tapAt(tester, find.text(tab).first);
           await settle(tester, rounds: 12);
-          await _snap(tester, 'M01 ${tab}-tab');
+          await _snap(tester, 'M01 $tab-tab');
         }
         await _finish(tester);
         restore();
@@ -74,7 +73,7 @@ void main() {
         final restore = installErrorRecorder();
         final d = (await tester.runAsync(() => bootDevice(id: 'mer02', role: 'MERCHANT')))!;
         addTearDown(d.dispose);
-        final app = await _loginMerchant(tester, d);
+        await _loginMerchant(tester, d);
 
         // المالك يملك «مطعم الأفق» (مركز) وفرع تعز
         final hq = await q(tester, () async => await _storeRow(d, 'مطعم الأفق'));
@@ -106,7 +105,7 @@ void main() {
         final restore = installErrorRecorder();
         final d = (await tester.runAsync(() => bootDevice(id: 'mer03', role: 'MERCHANT')))!;
         addTearDown(d.dispose);
-        final app = await _loginMerchant(tester, d);
+        await _loginMerchant(tester, d);
 
         // الطلب المعلق المبذور على متجر الأفق (سارة)
         final pending = await q(tester, () async {
@@ -119,7 +118,7 @@ void main() {
         await tapAt(tester, find.text('الطلبات').first);
         await settle(tester, rounds: 14);
         await _snap(tester, 'M03 orders-pending');
-        await (await revealPageText(tester, 'تأكيد الطلب'));
+        await revealPageText(tester, 'تأكيد الطلب');
         await tapAt(tester, find.text('تأكيد الطلب'));
         await settle(tester, rounds: 12);
         await _snap(tester, 'M03 confirmed');
@@ -128,7 +127,7 @@ void main() {
         final o = (await q(tester, () async {
           final rows = await d.raw('SELECT * FROM orders WHERE id = ?', [orderId]);
           return rows.first;
-        })!)!;
+        }));
         expect(o['status'], 'CONFIRMED');
         expect(o['stage'], 'ACCEPTED');
         final drivers = await q(tester, () => d.count('users', where: "role = 'DRIVER' AND status = 'ACTIVE'"));
@@ -170,12 +169,10 @@ void main() {
           debugPrint('M04: create=${r.ok} ${r.message}');
           expect(r.ok, isTrue, reason: 'إنشاء طلب على متجر الوفاء: ${r.message}');
         }
-        if (other == null) {
-          other = await q(tester, () async {
+        other ??= await q(tester, () async {
             final rows = await d.raw("SELECT * FROM orders WHERE status = 'PENDING' AND storeId = (SELECT id FROM stores WHERE name = 'مركز الوفاء')");
             return rows.isEmpty ? null : rows.first;
           });
-        }
         final target = other!;
         final beforeStatus = target['status'];
 
@@ -187,7 +184,7 @@ void main() {
         final after = (await q(tester, () async {
           final rows = await d.raw('SELECT status FROM orders WHERE id = ?', [target['id']]);
           return rows.first;
-        })!)!;
+        }));
         expect(after['status'], beforeStatus, reason: 'لم تتغير حالة الطلب بمحاولة الغريب');
         await _finish(tester);
         restore();
@@ -200,8 +197,8 @@ void main() {
         final app = await _loginMerchant(tester, d);
 
         final hq = await q(tester, () async => await _storeRow(d, 'مطعم الأفق'));
-        final storeId = hq!['id'] as int;
-        final before = hq['isOpen'] as int;
+        // معرف المتجر غير مستخدم هنا — القراءة من hq مباشرة
+        final before = hq!['isOpen'] as int;
         final toggleText = before == 1 ? 'إغلاق المتجر مؤقتاً' : 'فتح المتجر لاستقبال الطلبات';
         // الزر قد يكون في بطاقة المتجر داخل الرئيسية أو قائمة «المزيد» — حاول الرئيسية أولاً ثم المحفظة
         var toggled = false;
@@ -219,7 +216,7 @@ void main() {
 
         // الحكم المستقل: القاعدة انعكست
         final after = (await q(tester, () async => await _storeRow(d, 'مطعم الأفق')))!;
-        expect(after!['isOpen'], equals(1 - before), reason: 'الفتح/الإغلاق انعكس في القاعدة');
+        expect(after['isOpen'], equals(1 - before), reason: 'الفتح/الإغلاق انعكس في القاعدة');
 
         // الطلب على متجر مغلق يُرفض من المحرك (لا يمكن للمتسوق إكمال الشراء)
         if (after['isOpen'] == 0) {
@@ -298,7 +295,7 @@ void main() {
         final restore = installErrorRecorder();
         final d = (await tester.runAsync(() => bootDevice(id: 'mer07', role: 'MERCHANT')))!;
         addTearDown(d.dispose);
-        final app = await _loginMerchant(tester, d);
+        await _loginMerchant(tester, d);
 
         // من الإعدادات → إضافة موظف (مجموعة الفريق)
         await tapAt(tester, find.text('الإعدادات').first);

@@ -5,13 +5,11 @@
 // جهاز 2: عميل (سارة) — يقرأ رصيده الحي قبل التغذية وبعدها
 // التحقق الختامي: قاعدة الخادم + توازن الدفتر
 // ============================================================
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:a2z_horizon/core/pay_pin.dart';
 import 'package:a2z_horizon/ui/agent/agent_portal.dart';
 import 'package:a2z_horizon/ui/common/premium.dart';
+
 
 import 'harness.dart';
 import 'role_audit_helpers.dart';
@@ -55,7 +53,7 @@ void main() {
         }
         final beforeList = saraApp.userPockets.where((p) => p.currency == kFeedCurrency).toList();
         final beforeTxt = beforeList.isEmpty ? 'missing' : beforeList.first.balance.toString();
-        debugPrint('IX1 baseline: sara SAR=${beforeTxt} (pockets=${client.app.userPockets.length})');
+        debugPrint('IX1 baseline: sara SAR=$beforeTxt (pockets=${client.app.userPockets.length})');
         expect(beforeList, isNotEmpty, reason: 'جيوب سارة الحية يجب أن تظهر من /me');
 
         // ===== الجهاز 2: الوكيل — رمز دفع مزروع كتفضيل جهاز =====
@@ -143,7 +141,7 @@ void main() {
         }
         final afterList = saraApp2.userPockets.where((p) => p.currency == kFeedCurrency).toList();
         final afterTxt = afterList.isEmpty ? 'missing' : afterList.first.balance.toString();
-        debugPrint('IX1 after: sara SAR=${afterTxt}');
+        debugPrint('IX1 after: sara SAR=$afterTxt');
         expect(afterTxt, isNot(beforeTxt), reason: 'رصيد سارة SAR يجب أن يتغير بعد تغذية الوكيل ($beforeTxt → ?)');
         expect(auditErrors, isEmpty, reason: auditErrors.join('\n'));
         expect(callFailures, isEmpty, reason: callFailures.join('\n'));
