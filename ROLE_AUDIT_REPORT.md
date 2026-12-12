@@ -47,11 +47,21 @@
 
 | المجموعة | الملف | آخر عدّاد ظهر باسم الملف |
 | --- | --- | --- |
-| — | لم تُسجَّل نتائج | انظر evidence/logs/regression_summary.txt |
-| group1 | مكتملة (سطرها الختامي لم يُكتب بعد) | 00:20 +60: All tests passed! |
-| group2 | **لم تكتمل لحظة توليد هذا المستند** | آخر عدّاد ظهر: 03:11 +38: /home/z/my-project/a2z-horizon-app/te — النتيجة النهائية لهذه المجموعة غير مسجَّلة هنا |
+| group1 | chat_favorites_cart_v1618_test.dart | +13 |
+| group1 | part3_product_tiers_supply_chain_test.dart | +30 |
+| group1 | part6_self_shopping_orders_delivery_test.dart | +15 |
+| group1 | part7_cashier_audit_settlements_test.dart | +40 |
+| group1 | engine_test.dart | +49 |
+| group1 | product_offers_spin_test.dart | +60 |
+| group1 | **المجموع النهائي للمجموعة** | 00:20 +60: All tests passed! |
+| group2 | role_customer_core_test.dart | +41 |
+| group2 | full_e2e_human_flow_test.dart | +31 |
+| group2 | part10_price_mode_voice_commands_test.dart | +14 |
+| group2 | product_templates_variants_engine_test.dart | +24 |
+| group2 | part4_wallets_currency_fees_family_test.dart | +35 |
+| group2 | **المجموع النهائي للمجموعة** | 04:04 +41: All tests passed! |
 
-رموز الخروج: group1 rc=0
+رموز الخروج: group1 rc=0, group2 rc=0
 
 لم تُسجَّل اختبارات فاشلة في الملفات أعلاه.
 
