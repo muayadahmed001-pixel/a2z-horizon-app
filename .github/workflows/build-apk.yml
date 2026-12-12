@@ -63,7 +63,15 @@ jobs:
         run: |
           flutter pub get
           flutter analyze --no-pub
-          flutter test --no-pub
+          # الاختبارات الحية (تتطلب خادم API على localhost:3000) تُستثنى على
+          # GitHub: لا خادم هناك. تُشغَّل محلياً في جولات التدقيق (audit/)
+          # حيث الخادم مرفوع فعلاً — وآخر انحدار شامل وثّق نتائجها.
+          flutter test --no-pub \
+            --exclude-tags=live \
+            $(find test -name '*_test.dart' \
+                ! -name 'integration_two_devices_test.dart' \
+                ! -name 'role_admin_agent_live_test.dart' \
+                ! -name 'shared_layer_live_test.dart')
 
       # مجلد android في هذا المستودع يفتقد ملفات الـ Gradle wrapper (gradlew + jar)
       # تستعاد هنا من ذاكرة Flutter SDK بدون تعديل أي ملفات موجودة.
