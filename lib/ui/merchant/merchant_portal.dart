@@ -2307,13 +2307,17 @@ class _LatestOrderTile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: meta.soft, borderRadius: BorderRadius.circular(6)),
-                        child: Text(meta.label, style: TextStyle(color: meta.color, fontSize: 10, fontWeight: FontWeight.w800)),
+                      // v16.19 (تدقيق): شريحة الحالة + النص المجاور فاضا 32px
+                      // في بلاطة الطلب — الشريحة تُلف والزمن يُقتطع عند ضيق المساحة
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: meta.soft, borderRadius: BorderRadius.circular(6)),
+                          child: Text(meta.label, overflow: TextOverflow.ellipsis, style: TextStyle(color: meta.color, fontSize: 10, fontWeight: FontWeight.w800)),
+                        ),
                       ),
                       const SizedBox(width: 6),
-                      Text(elapsedText, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                      Flexible(child: Text(elapsedText, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)))),
                     ],
                   ),
                   const SizedBox(height: 3),
@@ -5385,8 +5389,12 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                       const Divider(height: 28, color: Colors.white24),
 
                       // أزرار العمليات التجارية الأساسية الأربعة
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      // v16.19 (تدقيق): الأربعة أزرار كان يتجاوز عرضها صف Row
+                      // الثابت (36px) على شاشة الهاتف — التفاف شبكي 2×2 مرن
+                      Wrap(
+                        alignment: WrapAlignment.spaceAround,
+                        spacing: 10,
+                        runSpacing: 10,
                         children: [
                           // 1. سحب وتسوية للبنك
                           _buildStoreActionBtn(
