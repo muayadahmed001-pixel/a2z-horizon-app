@@ -294,6 +294,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return u.role != Roles.admin;
   }
 
+  /// v16.19 (تدقيق): رسالة رفض الدخول عندما يكون الخادم غير متاح ورُفض
+  /// الدخول في بيانات الجهاز. كانت رسالة «لا يوجد اتصال بالخادم» تُستبدل
+  /// بسبق الرفض الحقيقي، فيظن من أخطأ في كلمة المرور (أو صاحب الحساب
+  /// الموقوف) أن الخلل في الشبكة. استثناء واحد: «لا يوجد حساب» لا يُحسم
+  /// محلياً — فقد يكون الحساب مسجلاً على الخادم فقط — فيُذكر الأمران معاً.
+  static String _localRefusalMessage(String localMessage) {
+    if (localMessage.contains('لا يوجد حساب بهذا الرقم')) {
+      return 'لا يوجد حساب بهذا الرقم على هذا الجهاز، وتعذر الاتصال بالخادم للتحقق — '
+          'تحقق من اتصالك بالإنترنت وأعد المحاولة';
+    }
+    return '$localMessage (التحقق من بيانات هذا الجهاز — بلا اتصال بالخادم)';
+  }
+
   /// للاختبارات فقط: يفتح جلسة لمستخدم موجود في قاعدة الجهاز بنفس مسار
   /// الدخول المحلي (جلسة + توجيه تلقائي + refresh) دون المرور بشاشة الدخول.
   @visibleForTesting
@@ -553,6 +566,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           notifyListeners();
           return OpResult(true, '${localRes.message} (الوضع المحلي — دون اتصال بالخادم)', data: localRes.data);
         }
+        // v16.19 (تدقيق): الخادم غير متاح ورُفض الدخول محلياً — سبب الرفض
+        // المحلي أصدق من رسالة الاتصال العامة
+        if (e.statusCode == null) return OpResult(false, _localRefusalMessage(localRes.message));
       }
       return OpResult(false, ServerErrors.message(e));
     } catch (e) {
@@ -677,6 +693,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           if (r.ok) {
             // وضع أوفلاين: أصدر رمز التحقق محلياً وأمرره للواجهة ليظهر للمستخدم
             // (بديل SMS — الوضع المحلي/التجريبي فقط)
+            // v16.19: نُعلم الحالة أننا في الوضع المحلي كما في مسار الدخول —
+            // فالشاشة تعتمدها في وصف الرمز (لم تُرسل رسالة)
+            serverOnline = false;
             final code = await eng.issueOtp(phone);
             return OpResult(true, r.message, data: {'devCode': code, ...?r.data as Map?});
           }

@@ -211,8 +211,13 @@ class _LoginScreenState extends State<LoginScreen> {
       _mode = 'otp';
       _otpCtrl.clear();
       _error = '';
-      _info = 'أرسلنا رمز تحقق إلى رقمك — أدخله أدناه لإكمال إنشاء الحساب';
-      _offlineOtp = (r.data as Map?)?['devCode']?.toString();
+      final devCode = (r.data as Map?)?['devCode']?.toString();
+      _offlineOtp = (devCode != null && devCode.isNotEmpty) ? devCode : null;
+      // v16.19 (تدقيق): حين يُعرض الرمز على الشاشة (وضع التطوير أو الوضع
+      // المحلي) لم تُرسل أي رسالة إلى الرقم — فلا يُقال «أرسلنا»
+      _info = _offlineOtp != null
+          ? 'أنشأنا الحساب — أدخل رمز التحقق المعروض أدناه لإكمال التسجيل'
+          : 'أرسلنا رمز تحقق إلى رقمك — أدخله أدناه لإكمال إنشاء الحساب';
     });
   }
 
@@ -368,8 +373,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF153A60)),
                             ),
                             const SizedBox(height: 4),
+                            // v16.19: حين يُعرض الرمز أدناه لم تُرسل رسالة إلى الرقم
                             Text(
-                              'أرسلنا رمز التحقق إلى ${_phoneCtrl.text}',
+                              _offlineOtp != null
+                                  ? 'لم نرسل رسالة إلى ${_phoneCtrl.text} — استخدم الرمز المعروض أدناه'
+                                  : 'أرسلنا رمز التحقق إلى ${_phoneCtrl.text}',
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
                             ),
@@ -383,7 +391,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                   border: Border.all(color: const Color(0xFFF59E0B)),
                                 ),
                                 child: Text(
-                                  'وضع التطوير (بلا مزوّد SMS): رمز التحقق هو $_offlineOtp',
+                                  // الوضع المحلي (بلا اتصال بالخادم) يُوصف كما هو؛
+                                  // أما اتصال ناجح بخادم بلا مزوّد رسائل فهو وضع التطوير
+                                  context.read<AppState>().serverOnline
+                                      ? 'وضع التطوير (بلا مزوّد SMS): رمز التحقق هو $_offlineOtp'
+                                      : 'الوضع المحلي (بلا اتصال بالخادم): رمز التحقق هو $_offlineOtp',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
                                 ),
@@ -506,8 +518,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 hintText: '770000001',
                                 // البادئة نص داخل الحقل (prefixText) حتى يطفو عنوان «رقم الهاتف»
                                 // فوق الحقل كاملاً بدل تراكبه مع +967 (كانت تظهر فوقها)
+                                // v16.19 (تدقيق): في التسجيل تتبع البادئة دولة الإقامة المختارة
+                                // — كانت +967 ثابتة حتى مع اختيار السعودية أو الإمارات
                                 prefixIcon: const Icon(Icons.call_rounded, size: 18, color: A2Z.primary),
-                                prefixText: '+967  ',
+                                prefixText: '${_mode == 'register' ? (Countries.dial[_country] ?? '+967') : '+967'}  ',
                                 prefixStyle: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontSize: 14, fontFamily: 'A2Z'),
                                 filled: true,
                                 fillColor: const Color(0xFFF8FAFC),

@@ -84,7 +84,14 @@ Future<AppState> restartDevice(
     return a;
   }))!;
   await tester.runAsync(() async {
-    await tester.pumpWidget(RepaintBoundary(key: kAuditRoot, child: A2ZApp(appState: app)));
+    // v16.19 (تدقيق): مفتاح خاص بحالة كل إعادة تشغيل — ChangeNotifierProvider
+    // ينشئ الحالة مرة واحدة فقط (create)، فبدون المفتاح كانت الواجهة تبقى
+    // مربوطة بحالة الإقلاع السابقة بعد ثاني إعادة تشغيل، وتحقق الاختبار من
+    // حالة (me/lockPending) لا تعرضها الشاشة فعلاً.
+    await tester.pumpWidget(RepaintBoundary(
+      key: kAuditRoot,
+      child: A2ZApp(key: ObjectKey(app), appState: app),
+    ));
     await rest(tester);
   });
   return app;
@@ -153,12 +160,28 @@ Future<AppState> coldStartAndLogin(
   return app;
 }
 
-/// الضغط على نص (النص داخل الزر/البلاطة فيصل الضغط إلى معالجه)
-Future<void> tapText(WidgetTester tester, String label, {int index = 0, int settleMillis = 900}) =>
-    tapAt(tester, find.text(label).at(index), settleMillis: settleMillis);
+/// الضغط على نص (النص داخل الزر/البلاطة فيصل الضغط إلى معالجه).
+/// استثناء داخل runAsync لا يعود إلى متن الاختبار، فالفشل الصامت كان يظهر
+/// لاحقاً برسالة مضلِّة — هنا يُكشف فور مكانه.
+Future<void> tapText(WidgetTester tester, String label, {int index = 0, int settleMillis = 900}) async {
+  final before = callFailures.length;
+  await tapAt(tester, find.text(label).at(index), settleMillis: settleMillis);
+  if (callFailures.length > before) {
+    throw StateError('فشلت الضغطة على «$label»: ${callFailures.last}');
+  }
+}
 
 /// هل النص ظاهر في الشاشة الحالية (ضمن حدود العرض)؟
 bool onScreen(WidgetTester tester, String part) => visibleText(tester).contains(part);
+
+/// نص شريط الخطأ الأحمر في شاشة الدخول وحده (لون خطّه 0xFFC62828) — يميّز
+/// رسالة الرفض عن بقية نصوص الشاشة التي تحمل الكلمات نفسها
+String errorText(WidgetTester tester) => find
+    .byWidgetPredicate((w) => w is Text && w.style?.color == const Color(0xFFC62828))
+    .evaluate()
+    .map((e) => ((e.widget as Text).data ?? '').trim())
+    .where((s) => s.isNotEmpty)
+    .join(' ¦ ');
 
 /// مطابقة حساب تجريبي بدوره من حسابات البذور (بلا كلمات مرور ثابتة في الاختبار)
 Map<String, String> demoAccount(AuditDevice d, String role, {int index = 0}) =>

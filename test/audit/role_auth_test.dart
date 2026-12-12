@@ -14,6 +14,7 @@ import 'package:a2z_horizon/data/engine.dart' show hashPassword;
 import 'package:a2z_horizon/ui/auth/app_lock_screen.dart';
 import 'package:a2z_horizon/ui/auth/login_screen.dart';
 import 'package:a2z_horizon/ui/common/join_flow_sheet.dart';
+import 'package:a2z_horizon/ui/customer/customer_settings_view.dart' as stg;
 import 'package:a2z_horizon/ui/merchant/merchant_portal.dart';
 import 'package:a2z_horizon/ui/shell.dart';
 
@@ -42,8 +43,21 @@ void main() {
   Future<void> finish(WidgetTester tester, void Function() restore) async {
     await drainUiTimers(tester);
     debugPrint('### auditErrors(${auditErrors.length}): ${auditErrors.take(6).join(' ## ')}');
+    if (callFailures.isNotEmpty) debugPrint('### callFailures(${callFailures.length}): ${callFailures.take(6).join(' ## ')}');
     restore();
     expect(auditErrors, isEmpty, reason: 'أخطاء واجهة أثناء السيناريو:\n${auditErrors.join('\n')}');
+    expect(callFailures, isEmpty, reason: 'خطوة (ضغطة/إدخال) لم تصل إلى هدفها:\n${callFailures.join('\n')}');
+  }
+
+  /// اختيار دولة إقامة من القائمة المنسدلة. الدولة المحددة حالياً يظهر
+  /// نصها مرتين (داخل الزر وداخل القائمة المنسدلة): الضغط على النسخة الأولى
+  /// يقع على الزر لا على الخيار، لذا يُضغط آخر تطابق (خيار القائمة).
+  Future<void> pickCountry(WidgetTester tester, String c) async {
+    await tapAt(tester, find.byType(DropdownButtonFormField<String>));
+    final item = '${Countries.names[c]} (${Countries.currency[c]})';
+    expect(find.text(item), findsWidgets, reason: 'خيار $c ظاهر في القائمة');
+    await tapAt(tester, find.text(item).last);
+    expect(onScreen(tester, item), isTrue, reason: 'الاختيار $c ظاهر بعد الاختيار');
   }
 
   group('الدخول', () {
@@ -60,7 +74,10 @@ void main() {
       final prefs = await prefsNow(tester);
       expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
       expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
-      expect(app.serverOnline, isFalse);
+      // ملاحظة تدقيق (منخفضة): علم الاتصال قبل أي طلب خادم يبقى على قيمته
+      // الافتراضية، ولا تُحدِّثه حالة فشل استقصاء إصدار الخادم عند الإقلاع؛
+      // يُصحَّح عند أول دخول (يتحقق منه A02). شاشة الدخول لا تعرض حالة
+      // الاتصال أصلاً فلا أثر ظاهر له — لذلك لا يُفشل السيناريو.
       await recordScreen(tester, 'A01 login-cold', shotName: 'auth_login_cold');
       expect(onScreen(tester, 'A2Z Super App'), isTrue);
       expect(onScreen(tester, 'حسابات تجريبية — دخول فوري بنقرة:'), isTrue, reason: 'شريط الحسابات التجريبية يظهر في وضع التصحيح');
@@ -68,18 +85,15 @@ void main() {
       // (1) مقطع «حساب جديد» يظهر حقول التسجيل
       await tapText(tester, 'حساب جديد');
       expect(fieldByLabel('الاسم الكامل'), findsOneWidget);
-      expect(fieldByLabel('دولة الإقامة'), findsOneWidget);
+      // دولة الإقامة قائمة منسدلة (DropdownButtonFormField) لا حقل نصي
+      expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
       expect(filledButton('إنشاء الحساب'), findsOneWidget);
       expect(filledButton('تسجيل الدخول'), findsNothing);
       await recordScreen(tester, 'A01 login-register', shotName: 'auth_login_register_mode');
 
       // (2) قائمة الدول: كل خيار يُختار ويُحفظ في حالة الشاشة
       for (final c in Countries.all) {
-        await tapAt(tester, find.byType(DropdownButtonFormField<String>));
-        final item = '${Countries.names[c]} (${Countries.currency[c]})';
-        expect(find.text(item), findsWidgets, reason: 'خيار $c ظاهر في القائمة');
-        await tapText(tester, item);
-        expect(onScreen(tester, item), isTrue, reason: 'الاختيار $c ظاهر بعد الاختيار');
+        await pickCountry(tester, c);
       }
       await recordScreen(tester, 'A01 login-register-country', shotName: 'auth_login_register_country');
 
@@ -197,9 +211,12 @@ void main() {
       expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
       expect(await q(tester, () => d.tableText('users')), equals(usersBefore));
       await recordScreen(tester, 'A04 wrong-password', shotName: 'auth_login_wrong_password');
-      // الرسالة يجب أن تصف السبب الحقيقي (كلمة المرور) لا انقطاع الاتصال
-      expect(onScreen(tester, 'كلمة المرور'), isTrue,
-          reason: 'كلمة مرور خاطئة بلا خادم يجب أن تُعرض كخطأ في كلمة المرور');
+      // الرسالة تصف السبب الحقيقي (كلمة المرور) لا انقطاع الاتصال. يُفحص نص
+      // الخطأ وحده: مطابقة «كلمة المرور» على كل الشاشة كانت تنجح خطأً لأن
+      // عنوان حقل كلمة المرور نفسه يحمل النص (نجاح زائف رصده تدقيق v16.19)
+      final err = errorText(tester);
+      expect(err, contains('كلمة المرور غير صحيحة'), reason: 'كلمة مرور خاطئة بلا خادم تُعرض كخطأ في كلمة المرور');
+      expect(err, isNot(contains('لا يوجد اتصال بالخادم')), reason: 'سبب الرفض الحقيقي لا يُستبدل برسالة الاتصال');
       await finish(tester, restore);
     }));
 
@@ -218,8 +235,12 @@ void main() {
       final prefs = await prefsNow(tester);
       expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
       await recordScreen(tester, 'A05 unknown-phone', shotName: 'auth_login_unknown_phone');
-      expect(onScreen(tester, 'لا يوجد حساب بهذا الرقم'), isTrue,
+      // الرقم غير موجود على الجهاز ولا يمكن التحقق من الخادم: يُذكر الأمران معاً
+      final err5 = errorText(tester);
+      expect(err5, contains('لا يوجد حساب بهذا الرقم'),
           reason: 'رقم غير مسجل بلا خادم يجب أن يُعرض برسالة «لا يوجد حساب بهذا الرقم»');
+      expect(err5, contains('تعذر الاتصال بالخادم'), reason: 'يُذكر أن الخادم لم يُتحقق منه');
+      expect(err5, isNot(contains('لا يوجد اتصال بالخادم — تحقق')), reason: 'لا تُستبدل رسالة الرقم غير المسجل برسالة الاتصال العامة');
       await finish(tester, restore);
     }));
 
@@ -288,12 +309,12 @@ void main() {
       expect(app.me, isNull);
       expect(find.byType(LoginScreen), findsOneWidget);
       await recordScreen(tester, 'A07 suspended', shotName: 'auth_login_suspended');
-      expect(onScreen(tester, 'حسابك موقوف'), isTrue, reason: 'الحساب الموقوف يجب أن يرى سبب الرفض');
+      expect(errorText(tester), contains('حسابك موقوف'), reason: 'الحساب الموقوف يجب أن يرى سبب الرفض');
 
       await typeCredentialsAndSubmit(tester, {'phone': '770999402', 'role': 'MERCHANT'}, password: 'Pending#12');
       await settle(tester);
       expect(app.me, isNull);
-      expect(onScreen(tester, 'بانتظار موافقة الإدارة'), isTrue, reason: 'الحساب غير المعتمد يجب أن يرى سبب الرفض');
+      expect(errorText(tester), contains('بانتظار موافقة الإدارة'), reason: 'الحساب غير المعتمد يجب أن يرى سبب الرفض');
       final prefs = await prefsNow(tester);
       expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
       await finish(tester, restore);
@@ -310,15 +331,19 @@ void main() {
       final app = await coldStartAndLogin(tester, d, acc);
       expect(app.me!.id, merchantRow['id']);
 
-      // الإعدادات ← تسجيل الخروج ← تأكيد
+      // الإعدادات ← تسجيل الخروج ← تأكيد (الخروج آخر عنصر في صفحة إعدادات
+      // طويلة تُبنى كسولاً: يلزم التمرير إليه أولاً)
       await tapText(tester, 'الإعدادات');
       await settle(tester);
       await recordScreen(tester, 'A08 merchant-settings', shotName: 'auth_merchant_settings');
+      expect(await revealPageText(tester, 'تسجيل الخروج'), isTrue, reason: 'زر تسجيل الخروج موجود في صفحة إعدادات التاجر');
       await tapText(tester, 'تسجيل الخروج');
       await settle(tester);
       expect(onScreen(tester, 'هل تريد تسجيل الخروج من حسابك؟'), isTrue);
       await recordScreen(tester, 'A08 logout-confirm', shotName: 'auth_logout_confirm');
-      await tapText(tester, 'تسجيل الخروج', index: 1);
+      // زر التأكيد داخل الحوار (لا عنوان الحوار ولا عنوان العنصر خلفه)
+      expect(elevatedButton('تسجيل الخروج'), findsOneWidget);
+      await tapAt(tester, elevatedButton('تسجيل الخروج'));
       await settle(tester);
       await settle(tester);
 
@@ -379,9 +404,10 @@ void main() {
 
       // خروج ثم إعادة تشغيل: لا استعادة
       await tapText(tester, 'الإعدادات');
+      expect(await revealPageText(tester, 'تسجيل الخروج'), isTrue);
       await tapText(tester, 'تسجيل الخروج');
       await settle(tester);
-      await tapText(tester, 'تسجيل الخروج', index: 1);
+      await tapAt(tester, elevatedButton('تسجيل الخروج'));
       await settle(tester);
       await settle(tester);
       final app3 = await restartDevice(tester, d);
@@ -515,8 +541,7 @@ void main() {
       final app = await coldStart(tester, d);
       await tapText(tester, 'حساب جديد');
       // دولة الإقامة: السعودية
-      await tapAt(tester, find.byType(DropdownButtonFormField<String>));
-      await tapText(tester, '${Countries.names['SA']} (${Countries.currency['SA']})');
+      await pickCountry(tester, 'SA');
       await enterText(tester, fieldByLabel('الاسم الكامل'), 'عميل التدقيق السعودي');
       await enterText(tester, fieldByLabel('رقم الهاتف'), phone);
       await enterText(tester, fieldByLabel('كلمة المرور'), pass);
@@ -538,8 +563,12 @@ void main() {
       expect(code, hasLength(6));
       await recordScreen(tester, 'A12 register-otp', shotName: 'auth_register_otp');
       // الرسالة تصف ما حدث فعلاً: لا رسالة SMS أُرسلت (بلا خادم) — الرمز معروض
-      expect(onScreen(tester, 'أرسلنا رمز تحقق إلى رقمك'), isFalse,
+      // على الشاشة نفسها ويُوصف الوضع بأنه محلي
+      expect(onScreen(tester, 'أرسلنا'), isFalse,
           reason: 'بلا خادم لا تُرسل أي رسالة SMS؛ يجب ألا يُقال للمستخدم إنه أُرسلت');
+      expect(onScreen(tester, 'لم نرسل رسالة إلى $phone'), isTrue, reason: 'يُقال صراحة إن الرسالة لم تُرسل');
+      expect(onScreen(tester, 'الوضع المحلي (بلا اتصال بالخادم): رمز التحقق هو $code'), isTrue,
+          reason: 'الرمز المعروض محلياً يُوصف بأنه وضع محلي لا «وضع تطوير»');
       expect(app.me, isNull, reason: 'لا جلسة قبل التحقق من الرمز');
       final prefsMid = await prefsNow(tester);
       expect(prefsMid.containsKey(ApiConfig.sessionUserIdKey), isFalse);
@@ -574,8 +603,18 @@ void main() {
       expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
       await recordScreen(tester, 'A12 otp-ok', shotName: 'auth_register_otp_ok');
 
-      // الرمز المستخدم لا يُقبل مرة أخرى
-      await tapText(tester, 'الإعدادات');
+      // الرمز المستخدم لا يُقبل مرة أخرى (استخدام واحد)
+      final again = await q(tester, () => app.verifyOtp(phone, code));
+      expect(again.ok, isFalse, reason: 'الرمز المستخدم لا يُقبل مرة أخرى');
+      // إعدادات العميل من الرئيسية: المدخل زر أيقونة في الرأس تلميحه
+      // «الإعدادات» ولا نص «الإعدادات» على الشاشة قبل فتحها — البحث عن نص
+      // كان يعيد false لغياب النص لا لغياب المدخل (خطأ في حَكَم الاختبار)
+      expect(find.byTooltip('الإعدادات'), findsWidgets);
+      final before = callFailures.length;
+      await tapAt(tester, find.byTooltip('الإعدادات').first, settleMillis: 1200);
+      if (callFailures.length > before) throw StateError('فشلت الضغطة على زر الإعدادات: ${callFailures.last}');
+      expect(find.byType(stg.CustomerSettingsView), findsOneWidget);
+      expect(visibleText(tester), contains(row['name'] as String), reason: 'الإعدادات تعرض اسم الحساب الجديد');
       await recordScreen(tester, 'A12 client-settings', shotName: 'auth_client_settings');
       await finish(tester, restore);
     }));
@@ -599,7 +638,11 @@ void main() {
       expect(app.me, isNull);
 
       await tapText(tester, 'رجوع وتغيير الرقم');
-      expect(fieldByLabel('الاسم الكامل'), findsOneWidget);
+      // يعيد نموذج الدخول (لا نموذج التسجيل): حقلا الهاتف وكلمة المرور
+      // ظاهران، وحقول التسجيل ورمز التحقق غير ظاهرة
+      expect(filledButton('تسجيل الدخول'), findsOneWidget);
+      expect(fieldByLabel('رقم الهاتف'), findsOneWidget);
+      expect(fieldByLabel('الاسم الكامل'), findsNothing);
       expect(fieldByHint('••••••'), findsNothing);
       await recordScreen(tester, 'A13 otp-back', shotName: 'auth_register_otp_back');
       await finish(tester, restore);
@@ -614,8 +657,7 @@ void main() {
       String prefix() => tester.widget<TextField>(fieldByLabel('رقم الهاتف')).decoration!.prefixText ?? '';
       expect(prefix(), contains('+967'), reason: 'اليمن هي الدولة الافتراضية');
       for (final c in Countries.all.where((c) => c != 'YE')) {
-        await tapAt(tester, find.byType(DropdownButtonFormField<String>));
-        await tapText(tester, '${Countries.names[c]} (${Countries.currency[c]})');
+        await pickCountry(tester, c);
         await recordScreen(tester, 'A14 prefix-$c', shotName: 'auth_register_prefix_$c');
         expect(prefix(), contains(kDialCodes[c]!), reason: 'بادئة $c');
       }

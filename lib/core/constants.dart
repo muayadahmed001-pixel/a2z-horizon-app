@@ -114,6 +114,8 @@ class Countries {
   static const all = ['YE', 'SA', 'AE', 'EG', 'US'];
   static const names = {'YE': 'اليمن', 'SA': 'السعودية', 'AE': 'الإمارات', 'EG': 'مصر', 'US': 'أمريكا'};
   static const currency = {'YE': 'YER', 'SA': 'SAR', 'AE': 'AED', 'EG': 'EGP', 'US': 'USD'};
+  /// رمز الاتصال الدولي — يُعرض بادئةً لحقل الهاتف في التسجيل (v16.19)
+  static const dial = {'YE': '+967', 'SA': '+966', 'AE': '+971', 'EG': '+20', 'US': '+1'};
 }
 
 class Ops {
