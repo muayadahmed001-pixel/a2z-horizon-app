@@ -88,15 +88,12 @@ class _StoreChatPageState extends State<StoreChatPage> {
   Future<void> _init() async {
     final app = context.read<AppState>();
     // مستلم الرسالة: صاحب المتجر — والدردشة مع الناس تعمل بنفس الخيط
-    int? peer = widget.storeOwnerId;
-    if (peer != null && peer == app.me?.id) {
-      // لا تُراسل نفسك إن كنت أنت صاحب المتجر — رسالة للنظام تُخزن محلياً فقط
-      peer = null;
-    }
-    _peerId = peer;
-    _threadKey = peer != null
-        ? FinanceEngine.threadKeyUsers(app.me!.id, peer)
-        : FinanceEngine.threadKeyStore(app.me!.id, widget.storeId);
+    // إصلاح تدقيق: خيط المتجر دائماً u{customer}:s{store} — إنه المفتاح الذي يعرضه
+    // صندوق وارد التاجر (chatStoreThreads: LIKE '%:s<storeId>') وتُكتب فيه ردود
+    // الفريق (threadKeyOverride). كان الخيط الشخصي u:a:u:b يجعل رسائل الزبون
+    // لا تظهر للمتجر إطلاقاً.
+    _peerId = null;
+    _threadKey = FinanceEngine.threadKeyStore(app.me!.id, widget.storeId);
     await _load();
   }
 
@@ -289,12 +286,17 @@ class _StoreChatPageState extends State<StoreChatPage> {
               child: const Icon(Icons.storefront_rounded, size: 18, color: A2Z.primary),
             ),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(widget.storeName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                Text('سجل الدردشة محفوظ • متصل الآن • ${_msgs.length} رسالة', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
-              ],
+            // v16.19 (تدقيق): Expanded + اقتطاع — صف العنوان كان يتجاوز عرض
+            // الشريط على الشاشات الضيقة ومع تكبير خط النظام
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(widget.storeName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  Text('سجل الدردشة محفوظ • متصل الآن • ${_msgs.length} رسالة', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                ],
+              ),
             ),
           ],
         ),

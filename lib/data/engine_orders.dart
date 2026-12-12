@@ -67,6 +67,9 @@ class OrderEngine {
   Future<int> addToCart(int userId, int productId, int qty, {String note = '', int variantId = 0}) async {
     final d = await db;
     return d.transaction((txn) async {
+      // v16.19 (تدقيق): كمية غير موجبة لا تُقبل — كانت تُدرج كما هي عند أول
+      // إضافة (سطر بكمية سالبة = إجمالي سالب)
+      if (qty <= 0) throw OpFail('الكمية غير صالحة');
       final p = await txn.query('products', where: 'id = ?', whereArgs: [productId]);
       if (p.isEmpty) throw OpFail('المنتج غير موجود');
       final product = p.first;
@@ -90,6 +93,9 @@ class OrderEngine {
         await txn.update('cart_items', {'qty': newQty, if (note.isNotEmpty) 'note': note.trim()}, where: 'id = ?', whereArgs: [ex.first['id']]);
         return newQty;
       }
+      // v16.19 (تدقيق): حدّ المخزون كان يُفحص عند الزيادة على سطر موجود فقط،
+      // فكانت أول إضافة تقبل أي كمية وتُكتشف المشكلة عند الدفع فقط
+      if (variant == null && _tracksStock(product) && qty > (product['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${product['stock']})');
       await txn.insert('cart_items', {'userId': userId, 'productId': productId, 'qty': qty, 'note': note.trim(), 'variantId': variantId});
       return qty;
     });
@@ -168,7 +174,10 @@ class OrderEngine {
     required int? pocketId,
     required String paymentMethod,
     String? couponCode,
+    // v16.19 (تدقيق): نوع الطلب — التوصيل وحده تُحسب عليه الأجرة
+    String orderType = 'DELIVERY',
   }) async {
+    final isDelivery = orderType == 'DELIVERY';
     final d = await db;
     return d.transaction((txn) async {
       final items = await txn.rawQuery('''
@@ -245,7 +254,7 @@ class OrderEngine {
       final minFree = (items.first['minFreeDelivery'] as int?) ?? 0;
       final s = await eng.settings(txn);
       final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
-      final deliveryFee = (minFree > 0 && finalTotal >= minFree) ? 0 : baseFee;
+      final deliveryFee = !isDelivery ? 0 : ((minFree > 0 && finalTotal >= minFree) ? 0 : baseFee);
       final grandYer = finalTotal + deliveryFee;
 
       Pocket pocket;
@@ -312,8 +321,16 @@ class OrderEngine {
     int? giftBasketId,
     // الدفع بقسيمة — الباقي من الجيب
     String? voucherCode,
+    // v16.19 (تدقيق): نوع الطلب — DELIVERY (توصيل) / TAKEAWAY (استلام سفري)
+    // / DINE_IN (حجز محلي). الأجرة وعنوان التوصيل للتوصيل وحده؛ سابقاً كان
+    // محرك الطلب يحسب أجرة التوصيل على طلبات الاستلام من المتجر بينما الشاشة
+    // تعرض إجمالياً بلا أجرة، فيُخصم من الجيب أكثر مما رأى الزبون.
+    String orderType = 'DELIVERY',
   }) async {
-    if (address.trim().length < 5) return OpResult(false, 'اكتب عنوان التوصيل بشكل واضح');
+    const knownTypes = {'DELIVERY', 'TAKEAWAY', 'DINE_IN'};
+    if (!knownTypes.contains(orderType)) return OpResult(false, 'نوع الاستلام غير صالح');
+    final isDelivery = orderType == 'DELIVERY';
+    if (isDelivery && address.trim().length < 5) return OpResult(false, 'اكتب عنوان التوصيل بشكل واضح');
     final d = await db;
     try {
       return await d.transaction((txn) async {
@@ -408,7 +425,7 @@ class OrderEngine {
         final minFree = (items.first['minFreeDelivery'] as int?) ?? 0;
         final s = await eng.settings(txn);
         final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
-        final deliveryFee = (minFree > 0 && finalTotal >= minFree) ? 0 : baseFee;
+        final deliveryFee = !isDelivery ? 0 : ((minFree > 0 && finalTotal >= minFree) ? 0 : baseFee);
         final commission = calculateTieredPlatformCommission(finalTotal);
 
         // خصم مخزون شرطي ذري (مطابق لإصلاح P-09 في الويب)
@@ -443,7 +460,9 @@ class OrderEngine {
           'status': OrderStatus.pending,
           'stage': 'PENDING',
           'deliveryPin': deliveryPin,
-          'address': address.trim(),
+          'orderType': orderType,
+          // الاستلام من المتجر ليس له عنوان توصيل — يُحفظ وصف واضح بدلاً منه
+          'address': isDelivery ? address.trim() : 'استلام من المتجر — $storeName',
           'note': (note ?? '').trim(),
           'createdAt': (at ?? DateTime.now()).toIso8601String(),
           'updatedAt': (at ?? DateTime.now()).toIso8601String(),

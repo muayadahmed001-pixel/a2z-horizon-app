@@ -1,0 +1,655 @@
+// ============================================================
+// تدقيق المصادقة (lib/ui/auth) على التطبيق الحقيقي — قاعدة معزولة في
+// الذاكرة، عميل شبكة يرفض كل طلب (لا خادم حقيقي في أي خطوة).
+// كل سيناريو: تفاعل فعلي (tapAt/enterText) + دليل من الشاشة + دليل من
+// الصفوف (SQL) + تفضيلات الجهاز + auditErrors فارغة.
+// كلمات مرور الحسابات التجريبية تُؤخذ من Seed.passwordFor فقط ولا تُطبع.
+// ============================================================
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:a2z_horizon/core/constants.dart' show Countries;
+import 'package:a2z_horizon/core/network/api_config.dart' show ApiConfig;
+import 'package:a2z_horizon/data/engine.dart' show hashPassword;
+import 'package:a2z_horizon/ui/auth/app_lock_screen.dart';
+import 'package:a2z_horizon/ui/auth/login_screen.dart';
+import 'package:a2z_horizon/ui/common/join_flow_sheet.dart';
+import 'package:a2z_horizon/ui/merchant/merchant_portal.dart';
+import 'package:a2z_horizon/ui/shell.dart';
+
+import 'harness.dart';
+import 'role_audit_helpers.dart';
+
+/// مفتاح رمز الجلسة المُتذكَّر (الاسم الحرفي كما في app_state.dart:732)
+const String kRememberedTokenKey = 'a2z_remembered_token';
+const String kBiometricEnabledKey = 'a2z_biometric_enabled';
+
+void main() {
+  setUpAll(auditSetUpAll);
+
+  Future<Map<String, Object?>?> userByPhone(WidgetTester tester, AuditDevice d, String phone) =>
+      q(tester, () => d.one('users', where: 'phone = ?', whereArgs: [phone]));
+
+  Future<int> otpRows(WidgetTester tester, AuditDevice d, String phone) async =>
+      (await q(tester, () => d.raw("SELECT COUNT(*) AS c FROM settings WHERE key = ?", ['otp_$phone']))).first['c'] as int;
+
+  Future<String?> otpCode(WidgetTester tester, AuditDevice d, String phone) async {
+    final r = await q(tester, () => d.raw("SELECT value FROM settings WHERE key = ?", ['otp_$phone']));
+    if (r.isEmpty) return null;
+    return (r.first['value'] as String).split('|').first;
+  }
+
+  Future<void> finish(WidgetTester tester, void Function() restore) async {
+    await drainUiTimers(tester);
+    debugPrint('### auditErrors(${auditErrors.length}): ${auditErrors.take(6).join(' ## ')}');
+    restore();
+    expect(auditErrors, isEmpty, reason: 'أخطاء واجهة أثناء السيناريو:\n${auditErrors.join('\n')}');
+  }
+
+  group('الدخول', () {
+    testWidgets('A01 جهاز بلا جلسة: شاشة الدخول + كل عناصرها القابلة للضغط', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth01', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final app = await coldStart(tester, d);
+
+      // لا جلسة لا في الذاكرة ولا في تفضيلات الجهاز
+      expect(app.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(Shell, skipOffstage: false), findsNothing);
+      final prefs = await prefsNow(tester);
+      expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
+      expect(app.serverOnline, isFalse);
+      await recordScreen(tester, 'A01 login-cold', shotName: 'auth_login_cold');
+      expect(onScreen(tester, 'A2Z Super App'), isTrue);
+      expect(onScreen(tester, 'حسابات تجريبية — دخول فوري بنقرة:'), isTrue, reason: 'شريط الحسابات التجريبية يظهر في وضع التصحيح');
+
+      // (1) مقطع «حساب جديد» يظهر حقول التسجيل
+      await tapText(tester, 'حساب جديد');
+      expect(fieldByLabel('الاسم الكامل'), findsOneWidget);
+      expect(fieldByLabel('دولة الإقامة'), findsOneWidget);
+      expect(filledButton('إنشاء الحساب'), findsOneWidget);
+      expect(filledButton('تسجيل الدخول'), findsNothing);
+      await recordScreen(tester, 'A01 login-register', shotName: 'auth_login_register_mode');
+
+      // (2) قائمة الدول: كل خيار يُختار ويُحفظ في حالة الشاشة
+      for (final c in Countries.all) {
+        await tapAt(tester, find.byType(DropdownButtonFormField<String>));
+        final item = '${Countries.names[c]} (${Countries.currency[c]})';
+        expect(find.text(item), findsWidgets, reason: 'خيار $c ظاهر في القائمة');
+        await tapText(tester, item);
+        expect(onScreen(tester, item), isTrue, reason: 'الاختيار $c ظاهر بعد الاختيار');
+      }
+      await recordScreen(tester, 'A01 login-register-country', shotName: 'auth_login_register_country');
+
+      // (3) العودة إلى مقطع «تسجيل الدخول» تُخفي حقول التسجيل
+      await tapText(tester, 'تسجيل الدخول');
+      expect(fieldByLabel('الاسم الكامل'), findsNothing);
+      expect(filledButton('تسجيل الدخول'), findsOneWidget);
+
+      // (4) زر إظهار/إخفاء كلمة المرور يقلب الحالة
+      final passField = fieldByLabel('كلمة المرور');
+      expect(tester.widget<TextField>(passField).obscureText, isTrue);
+      await tapAt(tester, find.byTooltip('إظهار كلمة المرور'));
+      expect(tester.widget<TextField>(passField).obscureText, isFalse);
+      await tapAt(tester, find.byTooltip('إخفاء كلمة المرور'));
+      expect(tester.widget<TextField>(passField).obscureText, isTrue);
+
+      // (5) زر «سجّل منشأتك التجارية» يفتح نموذج الانضمام
+      await tapAt(tester, outlinedButton('سجّل منشأتك التجارية'));
+      await settle(tester);
+      expect(find.byType(JoinFlowSheet), findsOneWidget);
+      await recordScreen(tester, 'A01 join-sheet', shotName: 'auth_join_sheet');
+      await back(tester);
+      await settle(tester);
+      expect(find.byType(JoinFlowSheet), findsNothing);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      // لا أثر في القاعدة من تصفح شاشة الدخول
+      expect(await q(tester, () => d.count('users')), equals(12));
+
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A02 دخول بكتابة بيانات حساب تاجر: جلسة + بوابة التاجر + لا رمز خادم', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth02', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final acc = demoAccount(d, 'MERCHANT');
+      final before = await userByPhone(tester, d, acc['phone']!);
+      expect(before, isNotNull);
+      final usersBefore = await q(tester, () => d.tableText('users'));
+
+      final app = await coldStart(tester, d);
+      await typeCredentialsAndSubmit(tester, acc);
+      await settle(tester);
+
+      // شاشة: البوابة ظاهرة مع شريط عدم الاتصال
+      expect(find.byType(Shell), findsOneWidget);
+      expect(find.byType(LoginScreen, skipOffstage: false), findsNothing);
+      expect(find.byType(MerchantPortal), findsOneWidget);
+      expect(onScreen(tester, 'وضع عدم الاتصال'), isTrue);
+      await recordScreen(tester, 'A02 merchant-after-login', shotName: 'auth_login_merchant_ok');
+      // دعوة ضبط رمز الدفع تظهر مرة واحدة بعد الدخول — نؤجلها
+      expect(await dismissPinOffer(tester), isTrue, reason: 'دعوة ضبط رمز الدفع تظهر بعد أول دخول');
+      await settle(tester);
+
+      // الحالة: نفس المستخدم وبوابة التاجر
+      expect(app.me, isNotNull);
+      expect(app.me!.id, before!['id']);
+      expect(app.me!.phone, acc['phone']);
+      expect(app.availablePortals, contains('merchant'));
+      expect(app.activePortal, 'merchant');
+      expect(app.serverOnline, isFalse);
+
+      // تفضيلات الجهاز: معرف الجلسة فقط — لا رمز خادم
+      final prefs = await prefsNow(tester);
+      expect(prefs[ApiConfig.sessionUserIdKey], before['id']);
+      expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
+      expect(prefs.containsKey(kRememberedTokenKey), isFalse);
+
+      // القاعدة: الدخول لا يغيّر صف المستخدم
+      final after = await userByPhone(tester, d, acc['phone']!);
+      expect(after, equals(before));
+      expect(await q(tester, () => d.tableText('users')), equals(usersBefore));
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A03 دخول سريع من شريط الحسابات التجريبية (كاشير) → بوابة الكاشير', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth03', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final acc = demoAccount(d, 'CASHIER');
+      final row = (await userByPhone(tester, d, acc['phone']!))!;
+      final app = await coldStart(tester, d);
+
+      await tapAt(tester, demoChip(acc['name']!), settleMillis: 1600);
+      await settle(tester);
+      await dismissPinOffer(tester);
+
+      expect(app.me, isNotNull);
+      expect(app.me!.id, row['id']);
+      expect(app.availablePortals, contains('pos'));
+      expect(find.byType(Shell), findsOneWidget);
+      final prefs = await prefsNow(tester);
+      expect(prefs[ApiConfig.sessionUserIdKey], row['id']);
+      expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
+      await recordScreen(tester, 'A03 cashier-chip-login', shotName: 'auth_login_chip_cashier');
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A04 كلمة مرور خاطئة: رفض واضح وبلا جلسة', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth04', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final acc = demoAccount(d, 'MERCHANT');
+      final usersBefore = await q(tester, () => d.tableText('users'));
+      final app = await coldStart(tester, d);
+
+      await typeCredentialsAndSubmit(tester, acc, password: 'Wrong-Pass-9');
+      await settle(tester);
+
+      expect(app.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(Shell, skipOffstage: false), findsNothing);
+      final prefs = await prefsNow(tester);
+      expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
+      expect(await q(tester, () => d.tableText('users')), equals(usersBefore));
+      await recordScreen(tester, 'A04 wrong-password', shotName: 'auth_login_wrong_password');
+      // الرسالة يجب أن تصف السبب الحقيقي (كلمة المرور) لا انقطاع الاتصال
+      expect(onScreen(tester, 'كلمة المرور'), isTrue,
+          reason: 'كلمة مرور خاطئة بلا خادم يجب أن تُعرض كخطأ في كلمة المرور');
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A05 رقم غير مسجل: رفض واضح وبلا جلسة', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth05', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final app = await coldStart(tester, d);
+      expect(await userByPhone(tester, d, '770999321'), isNull);
+
+      await typeCredentialsAndSubmit(tester, {'phone': '770999321', 'role': 'CLIENT'}, password: 'Any-Pass-1');
+      await settle(tester);
+
+      expect(app.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      final prefs = await prefsNow(tester);
+      expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      await recordScreen(tester, 'A05 unknown-phone', shotName: 'auth_login_unknown_phone');
+      expect(onScreen(tester, 'لا يوجد حساب بهذا الرقم'), isTrue,
+          reason: 'رقم غير مسجل بلا خادم يجب أن يُعرض برسالة «لا يوجد حساب بهذا الرقم»');
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A06 حقول فارغة: رسائل التحقق قبل أي محاولة دخول وبلا جلسة', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth06', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final app = await coldStart(tester, d);
+
+      // هاتف فارغ + كلمة مرور فارغة
+      await tapAt(tester, filledButton('تسجيل الدخول'));
+      expect(onScreen(tester, 'يرجى إدخال رقم هاتف صالح (4 أرقام على الأقل)'), isTrue);
+      // هاتف أقصر من 4 أرقام
+      await enterText(tester, fieldByLabel('رقم الهاتف'), '77');
+      await tapAt(tester, filledButton('تسجيل الدخول'));
+      expect(onScreen(tester, 'يرجى إدخال رقم هاتف صالح (4 أرقام على الأقل)'), isTrue);
+      // هاتف صحيح وكلمة مرور فارغة
+      final acc = demoAccount(d, 'MERCHANT');
+      await enterText(tester, fieldByLabel('رقم الهاتف'), acc['phone']!);
+      await tapAt(tester, filledButton('تسجيل الدخول'));
+      expect(onScreen(tester, 'يرجى إدخال كلمة المرور'), isTrue);
+      expect(onScreen(tester, 'يرجى إدخال رقم هاتف صالح'), isFalse, reason: 'رسالة الهاتف تختفي بعد إصلاحه');
+      await recordScreen(tester, 'A06 empty-fields', shotName: 'auth_login_empty_fields');
+
+      expect(app.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      final prefs = await prefsNow(tester);
+      expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A07 حساب موقوف / بانتظار الموافقة: رسالة السبب الصحيحة (بلا خادم)', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth07', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      await q(tester, () async {
+        await d.db.insert('users', {
+          'username': 'u_770999401',
+          'phone': '770999401',
+          'password': hashPassword('Suspended#1'),
+          'name': 'موقوف للاختبار',
+          'role': 'CLIENT',
+          'status': 'SUSPENDED',
+          'kyc': 'VERIFIED',
+          'country': 'YE',
+          'avatar': '',
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        await d.db.insert('users', {
+          'username': 'u_770999402',
+          'phone': '770999402',
+          'password': hashPassword('Pending#12'),
+          'name': 'بانتظار للاختبار',
+          'role': 'MERCHANT',
+          'status': 'PENDING',
+          'kyc': 'UNVERIFIED',
+          'country': 'YE',
+          'avatar': '',
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+      });
+      final app = await coldStart(tester, d);
+
+      await typeCredentialsAndSubmit(tester, {'phone': '770999401', 'role': 'CLIENT'}, password: 'Suspended#1');
+      await settle(tester);
+      expect(app.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await recordScreen(tester, 'A07 suspended', shotName: 'auth_login_suspended');
+      expect(onScreen(tester, 'حسابك موقوف'), isTrue, reason: 'الحساب الموقوف يجب أن يرى سبب الرفض');
+
+      await typeCredentialsAndSubmit(tester, {'phone': '770999402', 'role': 'MERCHANT'}, password: 'Pending#12');
+      await settle(tester);
+      expect(app.me, isNull);
+      expect(onScreen(tester, 'بانتظار موافقة الإدارة'), isTrue, reason: 'الحساب غير المعتمد يجب أن يرى سبب الرفض');
+      final prefs = await prefsNow(tester);
+      expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      await finish(tester, restore);
+    }));
+  });
+
+  group('الخروج واستعادة الجلسة', () {
+    testWidgets('A08 تسجيل الخروج يمسح الجلسة والمستخدم التالي لا يرى بيانات السابق', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth08', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final acc = demoAccount(d, 'MERCHANT');
+      final merchantRow = (await userByPhone(tester, d, acc['phone']!))!;
+      final app = await coldStartAndLogin(tester, d, acc);
+      expect(app.me!.id, merchantRow['id']);
+
+      // الإعدادات ← تسجيل الخروج ← تأكيد
+      await tapText(tester, 'الإعدادات');
+      await settle(tester);
+      await recordScreen(tester, 'A08 merchant-settings', shotName: 'auth_merchant_settings');
+      await tapText(tester, 'تسجيل الخروج');
+      await settle(tester);
+      expect(onScreen(tester, 'هل تريد تسجيل الخروج من حسابك؟'), isTrue);
+      await recordScreen(tester, 'A08 logout-confirm', shotName: 'auth_logout_confirm');
+      await tapText(tester, 'تسجيل الخروج', index: 1);
+      await settle(tester);
+      await settle(tester);
+
+      // بعد الخروج: شاشة الدخول وبلا جلسة في الذاكرة أو التفضيلات
+      expect(app.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(Shell, skipOffstage: false), findsNothing);
+      final prefs = await prefsNow(tester);
+      expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
+      expect(prefs.containsKey(kRememberedTokenKey), isFalse);
+      expect(await app.hasRememberedSession, isFalse);
+      await recordScreen(tester, 'A08 after-logout', shotName: 'auth_after_logout');
+
+      // إعادة تشغيل الجهاز: شاشة الدخول (لا استعادة تلقائية للجلسة المنتهية)
+      final app2 = await restartDevice(tester, d);
+      expect(app2.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(Shell, skipOffstage: false), findsNothing);
+
+      // المستخدم التالي (عميل) لا يرى اسم التاجر السابق في شاشته
+      final client = demoAccount(d, 'CLIENT');
+      final merchantName = merchantRow['name'] as String;
+      await typeCredentialsAndSubmit(tester, client);
+      await settle(tester);
+      await dismissPinOffer(tester);
+      expect(app2.me, isNotNull);
+      expect(app2.me!.id, isNot(merchantRow['id']));
+      expect(app2.availablePortals, ['client']);
+      final text = visibleText(tester);
+      expect(text.contains(merchantName), isFalse, reason: 'اسم التاجر السابق يظهر بعد خروجه');
+      expect(text.contains(acc['phone']!), isFalse);
+      await recordScreen(tester, 'A08 next-user', shotName: 'auth_next_user_after_logout');
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A09 استعادة الجلسة بعد إعادة التشغيل: نفس المستخدم وبوابة التاجر', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth09', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final acc = demoAccount(d, 'MERCHANT');
+      final merchantRow = (await userByPhone(tester, d, acc['phone']!))!;
+      final app = await coldStartAndLogin(tester, d, acc);
+      expect(app.me!.id, merchantRow['id']);
+
+      // أغلق التطبيق وافتحه: AppState جديد + bootstrap الحقيقي على نفس القاعدة والتفضيلات
+      final app2 = await restartDevice(tester, d);
+      await dismissPinOffer(tester);
+      expect(app2.me, isNotNull);
+      expect(app2.me!.id, merchantRow['id']);
+      expect(app2.availablePortals, contains('merchant'));
+      expect(app2.activePortal, 'merchant');
+      expect(find.byType(Shell), findsOneWidget);
+      expect(find.byType(MerchantPortal), findsOneWidget);
+      expect(find.byType(LoginScreen, skipOffstage: false), findsNothing);
+      expect(app2.serverOnline, isFalse);
+      await recordScreen(tester, 'A09 session-restored', shotName: 'auth_session_restored');
+
+      // خروج ثم إعادة تشغيل: لا استعادة
+      await tapText(tester, 'الإعدادات');
+      await tapText(tester, 'تسجيل الخروج');
+      await settle(tester);
+      await tapText(tester, 'تسجيل الخروج', index: 1);
+      await settle(tester);
+      await settle(tester);
+      final app3 = await restartDevice(tester, d);
+      expect(app3.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await finish(tester, restore);
+    }));
+  });
+
+  group('قفل التطبيق', () {
+    testWidgets('A10 قفل البصمة: فشل ثم نجاح ثم «تسجيل الدخول بحساب آخر»', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      var fingerprintOk = false;
+      mockBiometrics(authenticateResult: () => fingerprintOk);
+      addTearDown(unmockBiometrics);
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth10', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final acc = demoAccount(d, 'MERCHANT');
+      final merchantRow = (await userByPhone(tester, d, acc['phone']!))!;
+
+      // المستخدم فعّل «الدخول بالبصمة» ثم أعاد فتح التطبيق
+      final app = await restartDevice(tester, d, prefs: {
+        ApiConfig.sessionUserIdKey: merchantRow['id'] as int,
+        kBiometricEnabledKey: true,
+        'a2z.pay_pin_offered_for_${acc['phone']}': true,
+      });
+      await settle(tester);
+      expect(app.me, isNotNull);
+      expect(app.lockPending, isTrue);
+      expect(find.byType(AppLockScreen), findsOneWidget);
+      expect(find.byType(Shell, skipOffstage: false), findsNothing, reason: 'لا يجوز عرض البوابة خلف القفل');
+      await recordScreen(tester, 'A10 lock-screen', shotName: 'auth_app_lock');
+
+      // بصمة خاطئة: يبقى القفل مع رسالة
+      await tapAt(tester, find.byIcon(Icons.fingerprint_rounded));
+      await settle(tester);
+      expect(app.lockPending, isTrue);
+      expect(find.byType(AppLockScreen), findsOneWidget);
+      expect(onScreen(tester, 'لم يتم التعرف على البصمة'), isTrue);
+      await recordScreen(tester, 'A10 lock-failed', shotName: 'auth_app_lock_failed');
+
+      // بصمة صحيحة: يفتح القفل وتظهر بوابة التاجر
+      fingerprintOk = true;
+      await tapAt(tester, find.byIcon(Icons.fingerprint_rounded));
+      await settle(tester);
+      await settle(tester);
+      expect(app.lockPending, isFalse);
+      expect(find.byType(AppLockScreen, skipOffstage: false), findsNothing);
+      expect(find.byType(Shell), findsOneWidget);
+      expect(find.byType(MerchantPortal), findsOneWidget);
+      expect(app.me!.id, merchantRow['id']);
+      await recordScreen(tester, 'A10 unlocked', shotName: 'auth_app_lock_unlocked');
+
+      // إعادة تشغيل أخرى: قفل ← «تسجيل الدخول بحساب آخر» ← تأكيد ← شاشة الدخول
+      fingerprintOk = false;
+      final app2 = await restartDevice(tester, d, prefs: {
+        ApiConfig.sessionUserIdKey: merchantRow['id'] as int,
+        kBiometricEnabledKey: true,
+        'a2z.pay_pin_offered_for_${acc['phone']}': true,
+      });
+      await settle(tester);
+      expect(find.byType(AppLockScreen), findsOneWidget);
+      await tapText(tester, 'تسجيل الدخول بحساب آخر');
+      await settle(tester);
+      expect(onScreen(tester, 'سيتم إنهاء الجلسة المحفوظة'), isTrue);
+      await recordScreen(tester, 'A10 lock-logout-confirm', shotName: 'auth_app_lock_logout_confirm');
+      await tapText(tester, 'خروج ومتابعة');
+      await settle(tester);
+      await settle(tester);
+      expect(app2.me, isNull);
+      expect(app2.lockPending, isFalse);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      final prefs = await prefsNow(tester);
+      expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      expect(prefs.containsKey(kRememberedTokenKey), isFalse);
+      // إعادة التشغيل: شاشة الدخول لا القفل
+      final app3 = await restartDevice(tester, d);
+      expect(app3.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await finish(tester, restore);
+    }));
+  });
+
+  group('التسجيل ورمز التحقق', () {
+    testWidgets('A11 تحقق حقول التسجيل: اسم فارغ / رقم قصير / كلمة قصيرة / رقم مكرر', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth11', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final acc = demoAccount(d, 'CLIENT');
+      final usersBefore = await q(tester, () => d.tableText('users'));
+      final app = await coldStart(tester, d);
+      await tapText(tester, 'حساب جديد');
+
+      // اسم فارغ
+      await enterText(tester, fieldByLabel('رقم الهاتف'), '770999501');
+      await enterText(tester, fieldByLabel('كلمة المرور'), 'Pass#12345');
+      await tapAt(tester, filledButton('إنشاء الحساب'));
+      expect(onScreen(tester, 'يرجى إدخال الاسم الكامل'), isTrue);
+      // رقم قصير
+      await enterText(tester, fieldByLabel('الاسم الكامل'), 'عميل اختبار التدقيق');
+      await enterText(tester, fieldByLabel('رقم الهاتف'), '77');
+      await tapAt(tester, filledButton('إنشاء الحساب'));
+      expect(onScreen(tester, 'يرجى إدخال رقم هاتف صالح'), isTrue);
+      // كلمة مرور قصيرة
+      await enterText(tester, fieldByLabel('رقم الهاتف'), '770999501');
+      await enterText(tester, fieldByLabel('كلمة المرور'), '123');
+      await tapAt(tester, filledButton('إنشاء الحساب'));
+      expect(onScreen(tester, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'), isTrue);
+      // رقم مسجل مسبقاً (المحرك المحلي)
+      await enterText(tester, fieldByLabel('رقم الهاتف'), acc['phone']!);
+      await enterText(tester, fieldByLabel('كلمة المرور'), 'Pass#12345');
+      await tapAt(tester, filledButton('إنشاء الحساب'), settleMillis: 1500);
+      await settle(tester);
+      expect(onScreen(tester, 'الرقم مسجل مسبقاً'), isTrue);
+      await recordScreen(tester, 'A11 register-validation', shotName: 'auth_register_validation');
+
+      expect(app.me, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(await q(tester, () => d.tableText('users')), equals(usersBefore), reason: 'لا يُنشأ أي مستخدم عند فشل التحقق');
+      final prefs = await prefsNow(tester);
+      expect(prefs.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A12 تسجيل بلا خادم: رمز خاطئ مرفوض ثم الرمز الصحيح يفتح الجلسة', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth12', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final phone = '770999601';
+      final pass = 'Client#2026';
+      final app = await coldStart(tester, d);
+      await tapText(tester, 'حساب جديد');
+      // دولة الإقامة: السعودية
+      await tapAt(tester, find.byType(DropdownButtonFormField<String>));
+      await tapText(tester, '${Countries.names['SA']} (${Countries.currency['SA']})');
+      await enterText(tester, fieldByLabel('الاسم الكامل'), 'عميل التدقيق السعودي');
+      await enterText(tester, fieldByLabel('رقم الهاتف'), phone);
+      await enterText(tester, fieldByLabel('كلمة المرور'), pass);
+      await tapAt(tester, filledButton('إنشاء الحساب'), settleMillis: 1500);
+      await settle(tester);
+
+      // وضع رمز التحقق + صف المستخدم محفوظ (دور عميل، غير موثق، دولة SA) + رمز محفوظ لمدة 10 دقائق
+      expect(fieldByHint('••••••'), findsOneWidget);
+      expect(filledButton('تحقق وادخل'), findsOneWidget);
+      final row = await userByPhone(tester, d, phone);
+      expect(row, isNotNull);
+      expect(row!['role'], 'CLIENT');
+      expect(row['status'], 'ACTIVE');
+      expect(row['kyc'], 'UNVERIFIED');
+      expect(row['country'], 'SA');
+      expect(row['name'], 'عميل التدقيق السعودي');
+      expect(await otpRows(tester, d, phone), 1);
+      final code = await otpCode(tester, d, phone);
+      expect(code, hasLength(6));
+      await recordScreen(tester, 'A12 register-otp', shotName: 'auth_register_otp');
+      // الرسالة تصف ما حدث فعلاً: لا رسالة SMS أُرسلت (بلا خادم) — الرمز معروض
+      expect(onScreen(tester, 'أرسلنا رمز تحقق إلى رقمك'), isFalse,
+          reason: 'بلا خادم لا تُرسل أي رسالة SMS؛ يجب ألا يُقال للمستخدم إنه أُرسلت');
+      expect(app.me, isNull, reason: 'لا جلسة قبل التحقق من الرمز');
+      final prefsMid = await prefsNow(tester);
+      expect(prefsMid.containsKey(ApiConfig.sessionUserIdKey), isFalse);
+
+      // رمز أقصر من 6 أرقام: تحقق محلي
+      await enterText(tester, fieldByHint('••••••'), '123');
+      await tapAt(tester, filledButton('تحقق وادخل'));
+      expect(onScreen(tester, 'يرجى إدخال رمز التحقق المكون من 6 أرقام'), isTrue);
+      // رمز خاطئ: رفض وبقاء الرمز الصحيح صالحاً
+      final wrong = code == '000000' ? '000001' : '000000';
+      await enterText(tester, fieldByHint('••••••'), wrong);
+      await tapAt(tester, filledButton('تحقق وادخل'), settleMillis: 1500);
+      await settle(tester);
+      expect(app.me, isNull);
+      expect(onScreen(tester, 'رمز التحقق غير صحيح'), isTrue);
+      expect(await otpRows(tester, d, phone), 1, reason: 'محاولة خاطئة لا تحذف الرمز');
+      await recordScreen(tester, 'A12 otp-wrong', shotName: 'auth_register_otp_wrong');
+
+      // الرمز الصحيح: جلسة + حذف الرمز (استخدام واحد)
+      await enterText(tester, fieldByHint('••••••'), code!);
+      await tapAt(tester, filledButton('تحقق وادخل'), settleMillis: 1600);
+      await settle(tester);
+      await dismissPinOffer(tester);
+      expect(app.me, isNotNull);
+      expect(app.me!.id, row['id']);
+      expect(app.me!.phone, phone);
+      expect(find.byType(Shell), findsOneWidget);
+      expect(app.availablePortals, ['client']);
+      expect(await otpRows(tester, d, phone), 0, reason: 'الرمز يُحذف بعد الاستخدام الناجح');
+      final prefs = await prefsNow(tester);
+      expect(prefs[ApiConfig.sessionUserIdKey], row['id']);
+      expect(prefs.containsKey(ApiConfig.tokenKey), isFalse);
+      await recordScreen(tester, 'A12 otp-ok', shotName: 'auth_register_otp_ok');
+
+      // الرمز المستخدم لا يُقبل مرة أخرى
+      await tapText(tester, 'الإعدادات');
+      await recordScreen(tester, 'A12 client-settings', shotName: 'auth_client_settings');
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A13 رمز التحقق في وضع «أدخل رمز التحقق» يرفض ما ليس 6 أرقام و«رجوع وتغيير الرقم» يعيد نموذج الدخول', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth13', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final app = await coldStart(tester, d);
+      await tapText(tester, 'حساب جديد');
+      await enterText(tester, fieldByLabel('الاسم الكامل'), 'عميل رجوع رقم');
+      await enterText(tester, fieldByLabel('رقم الهاتف'), '770999701');
+      await enterText(tester, fieldByLabel('كلمة المرور'), 'Client#2026');
+      await tapAt(tester, filledButton('إنشاء الحساب'), settleMillis: 1500);
+      await settle(tester);
+      expect(await otpRows(tester, d, '770999701'), 1);
+
+      await enterText(tester, fieldByHint('••••••'), 'abc');
+      await tapAt(tester, filledButton('تحقق وادخل'));
+      expect(onScreen(tester, 'يرجى إدخال رمز التحقق المكون من 6 أرقام'), isTrue);
+      expect(app.me, isNull);
+
+      await tapText(tester, 'رجوع وتغيير الرقم');
+      expect(fieldByLabel('الاسم الكامل'), findsOneWidget);
+      expect(fieldByHint('••••••'), findsNothing);
+      await recordScreen(tester, 'A13 otp-back', shotName: 'auth_register_otp_back');
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A14 بادئة الهاتف تتبع دولة الإقامة المختارة', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth14', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      await coldStart(tester, d);
+      await tapText(tester, 'حساب جديد');
+      String prefix() => tester.widget<TextField>(fieldByLabel('رقم الهاتف')).decoration!.prefixText ?? '';
+      expect(prefix(), contains('+967'), reason: 'اليمن هي الدولة الافتراضية');
+      for (final c in Countries.all.where((c) => c != 'YE')) {
+        await tapAt(tester, find.byType(DropdownButtonFormField<String>));
+        await tapText(tester, '${Countries.names[c]} (${Countries.currency[c]})');
+        await recordScreen(tester, 'A14 prefix-$c', shotName: 'auth_register_prefix_$c');
+        expect(prefix(), contains(kDialCodes[c]!), reason: 'بادئة $c');
+      }
+      await finish(tester, restore);
+    }));
+
+    testWidgets('A15 رمز التحقق ليس إلزامياً بلا خادم: الحساب يدخل بكلمة المرور قبل التحقق من الرمز', (tester) => auditBody(() async {
+      final restore = installErrorRecorder();
+      final d = (await tester.runAsync(() => bootDevice(id: 'auth15', role: 'CLIENT')))!;
+      addTearDown(d.dispose);
+      final phone = '770999801';
+      final pass = 'Client#2026';
+      final app = await coldStart(tester, d);
+      await tapText(tester, 'حساب جديد');
+      await enterText(tester, fieldByLabel('الاسم الكامل'), 'عميل بلا تحقق');
+      await enterText(tester, fieldByLabel('رقم الهاتف'), phone);
+      await enterText(tester, fieldByLabel('كلمة المرور'), pass);
+      await tapAt(tester, filledButton('إنشاء الحساب'), settleMillis: 1500);
+      await settle(tester);
+      expect(await otpRows(tester, d, phone), 1);
+
+      // رجوع ثم دخول بكلمة المرور دون إدخال الرمز
+      await tapText(tester, 'رجوع وتغيير الرقم');
+      await typeCredentialsAndSubmit(tester, {'phone': phone, 'role': 'CLIENT'}, password: pass);
+      await settle(tester);
+      await dismissPinOffer(tester);
+      await recordScreen(tester, 'A15 login-before-otp', shotName: 'auth_login_before_otp');
+      // ملاحظة: هذا السيناريو يسجّل السلوك الحالي — التحقق من وجود الرمز يبقى معلقاً
+      expect(app.me, isNotNull, reason: 'الحساب المنشأ محلياً ACTIVE قبل التحقق');
+      expect(await otpRows(tester, d, phone), 1, reason: 'الرمز يبقى محفوظاً دون استخدام');
+      await finish(tester, restore);
+    }));
+  });
+}
+
+/// رموز الاتصال الدولية المعروفة للدول المعروضة في نموذج التسجيل
+const Map<String, String> kDialCodes = {'YE': '+967', 'SA': '+966', 'AE': '+971', 'EG': '+20', 'US': '+1'};

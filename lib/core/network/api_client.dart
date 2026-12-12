@@ -108,6 +108,21 @@ class ApiClient {
   @visibleForTesting
   static void injectForTest(ApiClient client) => _instance = client;
 
+  /// للاختبارات فقط: يفرّغ العميل الوحيد ليُبنى من جديد عند أول استخدام —
+  /// يُستدعى قبل إنشاء AppState ليُنشئه المُنشئ الحقيقي (بمعالج 401 الحقيقي).
+  @visibleForTesting
+  static void resetForTest() => _instance = null;
+
+  /// للاختبارات فقط: يُستدعى بعد تجهيز Dio الافتراضي ومعترضاته — يتيح
+  /// توجيه العميل إلى خادم اختبار محلي أو محاكاة انقطاع الشبكة مع الإبقاء
+  /// على معالج 401 والترويسات الحقيقية. null في التشغيل العادي.
+  @visibleForTesting
+  static void Function(Dio dio)? testDioSetup;
+
+  /// العنوان الأساسي المفعّل للعميل — يقرأه كاشف إصدار الخادم ليسأل
+  /// الخادم نفسه الذي يتحدث إليه التطبيق.
+  String get baseUrl => _dio.options.baseUrl;
+
   ApiClient({
     String? baseUrl,
     void Function()? onUnauthorized,
@@ -145,6 +160,7 @@ class ApiClient {
         ),
       );
     }
+    testDioSetup?.call(_dio);
   }
 
   /// توليد مفتاح idempotency فريد

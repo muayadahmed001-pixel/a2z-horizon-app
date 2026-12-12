@@ -46,7 +46,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
         future: Future.wait([
           app.fetchMyJoinRequests(),
           app.repo.orders(customerId: me.id, limit: 10),
-          app.repo.entries(limit: 40),
+          app.repo.entries(actorId: me.id, limit: 40),
           app.fetchMyProviderRegs(),
         ]),
         builder: (context, snap) {

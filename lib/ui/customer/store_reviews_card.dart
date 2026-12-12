@@ -205,9 +205,32 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                 children: [
                   Icon(Icons.star_rounded, color: Colors.amber.shade700, size: 20),
                   const SizedBox(width: 6),
-                  Text('تقييمات الزبائن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
-                  const SizedBox(width: 6),
-                  Text('${widget.store.rating.toStringAsFixed(1)} ★', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.amber.shade800)),
+                  // v16.19 (تدقيق): العنوان والتقييم داخل Flexible — الصف كان يتجاوز
+                  // حده بقليل على الشاشات الضيقة ومع تكبير خط النظام
+                  Flexible(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'تقييمات الزبائن',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            '${widget.store.rating.toStringAsFixed(1)} ★',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.amber.shade800),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   const Spacer(),
                   TextButton.icon(
                     onPressed: _addReview,

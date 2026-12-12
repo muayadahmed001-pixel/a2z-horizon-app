@@ -131,19 +131,28 @@ class _MarketScreenState extends State<MarketScreen> {
       A2ZToast.error(context, 'سجّل الدخول أولاً لحفظ المنتجات في المفضلة');
       return;
     }
-    setState(() {
-      if (_favorites.contains(productId)) {
-        _favorites.remove(productId);
-        A2ZToast.info(context, 'تمت الإزالة من المفضلة');
-      } else {
-        _favorites.add(productId);
-        A2ZToast.success(context, 'أُضيف إلى مفضلتك ♥');
-      }
-    });
     try {
       // v16.18: التخزين في قاعدة البيانات لكل مستخدم — يعمل عبر الجهاز نفسه دائماً
-      await app.repo.toggleFavorite(userId: app.me!.id, kind: 'PRODUCT', refId: productId);
-    } catch (_) {}
+      // إصلاح تدقيق: نكتب القاعدة أولاً ثم نُحدّث القلب والرسالة من النتيجة الفعلية
+      final added = await app.repo.toggleFavorite(userId: app.me!.id, kind: 'PRODUCT', refId: productId);
+      if (!mounted) return;
+      setState(() {
+        if (added) {
+          _favorites.add(productId);
+        } else {
+          _favorites.remove(productId);
+        }
+      });
+      if (added) {
+        A2ZToast.success(context, 'أُضيف إلى مفضلتك ♥');
+      } else {
+        A2ZToast.info(context, 'تمت الإزالة من المفضلة');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      A2ZToast.error(context, 'تعذر حفظ المفضلة — حاول مرة أخرى');
+      await _loadFavorites();
+    }
   }
 
   Future<void> _quickAdd(Product p, AppState app) async {
@@ -361,7 +370,10 @@ class _MarketScreenState extends State<MarketScreen> {
         }
 
         return RefreshIndicator(
-          onRefresh: () async => app.bump(),
+          onRefresh: () async {
+            await _loadFavorites();
+            app.bump();
+          },
           color: A2Z.primary,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -863,11 +875,27 @@ class _MarketScreenState extends State<MarketScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // v16.19 (تدقيق): Flexible مع اقتطاع — الصف كان يتجاوز حدّ البطاقة
+                // على الشاشات الضيقة أو مع تكبير خط النظام
                 const Row(
                   children: [
-                    Text('مساحة إعلانية — A2Z Market', style: TextStyle(color: Color(0xFF90CAF9), fontSize: 10.5, fontWeight: FontWeight.w900)),
+                    Flexible(
+                      child: Text(
+                        'مساحة إعلانية — A2Z Market',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Color(0xFF90CAF9), fontSize: 10.5, fontWeight: FontWeight.w900),
+                      ),
+                    ),
                     SizedBox(width: 6),
-                    Text('• برعاية الشركاء', style: TextStyle(color: Colors.white60, fontSize: 9.5)),
+                    Flexible(
+                      child: Text(
+                        '• برعاية الشركاء',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Colors.white60, fontSize: 9.5),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 3),
@@ -962,7 +990,10 @@ class _MarketScreenState extends State<MarketScreen> {
         () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCheckoutView())),
         () => setState(() => _view = 'orders'),
         // v16.9.3 (REQ العميل): صفحة المفضلة — دخول مباشر من شريط السوق
-        () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFavoritesPage())),
+        () async {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFavoritesPage()));
+          if (mounted) await _loadFavorites();
+        },
         () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage())),
         () => _openCategoriesSheet(),
       ],

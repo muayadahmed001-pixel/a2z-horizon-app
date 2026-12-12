@@ -15,7 +15,7 @@
 // لا يعتمد على dart:io (متوافق مع الويب) ولا يعدّل أي تواقيع.
 // ============================================================
 import 'package:dio/dio.dart';
-import 'network/api_config.dart';
+import 'network/api_client.dart';
 import 'network/api_exception.dart';
 import 'network/endpoints.dart';
 
@@ -303,7 +303,9 @@ Future<ServerMeta?> probe({
   try {
     final dio = Dio(
       BaseOptions(
-        baseUrl: ApiConfig.baseUrl,
+        // الخادم نفسه الذي يتحدث إليه العميل المركزي (لا عنواناً مُشتقاً
+        // من المنصة قد يخالفه في الاختبارات أو في بناء بـ --dart-define)
+        baseUrl: ApiClient.instance.baseUrl,
         connectTimeout: const Duration(seconds: 4),
         sendTimeout: const Duration(seconds: 4),
         receiveTimeout: const Duration(seconds: 4),
@@ -316,7 +318,7 @@ Future<ServerMeta?> probe({
     var path = resolve(Endpoints.meta);
     if (!path.startsWith('http://') && !path.startsWith('https://')) {
       // نفس تسوية ApiClient._normalizePath: منع تكرار /api/api
-      final base = ApiConfig.baseUrl;
+      final base = ApiClient.instance.baseUrl;
       if (base.endsWith('/api') && path.startsWith('/api/')) {
         path = path.substring(4);
       } else if (!path.startsWith('/')) {

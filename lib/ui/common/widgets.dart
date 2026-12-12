@@ -1388,12 +1388,20 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
     final payload = '{"t":"A2Z-PAY","phone":"${widget.phone}","nonce":"$_nonce"}';
 
     return AlertDialog(
+      // العنوان والعداد داخل Flexible: على الشاشات الضيقة أو مع تكبير خط
+      // النظام كان الصفّان يتجاوزان حدّ النافذة أفقياً (تدقيق v16.19)
       title: const Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.shield_outlined, color: A2Z.primary, size: 22),
           SizedBox(width: 8),
-          Text('رمز الدفع الديناميكي الآمن', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          Flexible(
+            child: Text(
+              'رمز الدفع الديناميكي الآمن',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+            ),
+          ),
         ],
       ),
       content: Column(
@@ -1430,9 +1438,12 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                'يتجدد الرمز خلال $_secondsLeft ثانية لمنع الاحتيال 🔒',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
+              Flexible(
+                child: Text(
+                  'يتجدد الرمز خلال $_secondsLeft ثانية لمنع الاحتيال 🔒',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
+                ),
               ),
             ],
           ),

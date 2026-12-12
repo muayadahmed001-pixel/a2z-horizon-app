@@ -7,6 +7,7 @@
 // جهازين في الاختبار نفسه لمحاكاة مستخدمين مختلفين: قبل كل إجراء يُستدعى
 // activate() ليربط الجهاز الحالي بقاعدته وتفضيلاته.
 // ============================================================
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -22,25 +23,26 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:a2z_horizon/core/network/api_client.dart';
 import 'package:a2z_horizon/core/network/api_config.dart' show ApiConfig;
+import 'package:a2z_horizon/core/server_meta.dart' show invalidateServerMeta;
 import 'package:a2z_horizon/data/db.dart';
 import 'package:a2z_horizon/data/engine.dart' show hashPassword;
 import 'package:a2z_horizon/data/models.dart';
 import 'package:a2z_horizon/main.dart';
 import 'package:a2z_horizon/state/app_state.dart';
+import 'package:a2z_horizon/ui/common/premium.dart' show PremiumNavBar;
 
-/// منفذ مغلق على الجهاز نفسه: اتصال مرفوض فوراً = وضع عدم اتصال حقيقي
+/// منفذ مغلق على الجهاز نفسه = عنوان «جهاز بلا اتصال»
 const String kOfflineBaseUrl = 'http://127.0.0.1:9/api';
 
-/// عميل «عدم اتصال» حقيقي: كل طلب يُرفَض بخطأ اتصال (بلا كود استجابة) —
-/// نفس ما يحدث عند انقطاع الشبكة على الهاتف.
-ApiClient offlineClient() {
-  final dio = Dio(BaseOptions(
-    baseUrl: kOfflineBaseUrl,
-    connectTimeout: ApiConfig.connectTimeout,
-    receiveTimeout: ApiConfig.receiveTimeout,
-    sendTimeout: ApiConfig.sendTimeout,
-    responseType: ResponseType.json,
-  ));
+/// يضبط Dio الخاص بالتطبيق على وضع الجهاز: العنوان الأساسي وسجلات هادئة،
+/// ولجهاز بلا اتصال يرفض كل طلب بخطأ اتصال (بلا كود استجابة) — كما على هاتف
+/// فقد الشبكة — مع بقاء معترض المصادقة الحقيقي للتطبيق (الرمز ومعالج 401).
+/// يُستدعى من مُنشئ ApiClient عبر [ApiClient.testDioSetup] أي قبل إقلاع
+/// التطبيق، فلا يمرّ أي طلب من الإقلاع عبر العميل الافتراضي.
+void tuneDio(Dio dio, String baseUrl) {
+  dio.options.baseUrl = baseUrl;
+  dio.interceptors.removeWhere((i) => i is LogInterceptor);
+  if (baseUrl != kOfflineBaseUrl) return;
   dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
     handler.reject(DioException(
       requestOptions: options,
@@ -48,11 +50,7 @@ ApiClient offlineClient() {
       error: const SocketException('audit: offline'),
     ));
   }));
-  return ApiClient(customDio: dio);
 }
-
-/// عميل متصل بخادم الاختبار المحلي الحقيقي
-ApiClient liveClient() => ApiClient(baseUrl: kLocalServerUrl, debugLogging: false);
 /// خادم الاختبار المحلي (Next.js dev) — يُشغَّل عبر scripts/backend_local.sh
 const String kLocalServerUrl = 'http://127.0.0.1:3000/api';
 const Size kPhone = Size(390, 844);
@@ -74,6 +72,9 @@ void Function() installErrorRecorder() {
     final text = details.exceptionAsString();
     if (text.contains('No MaterialLocalizations found')) return;
     auditErrors.add('${details.library ?? 'Flutter'}: $text');
+    // تمرير الخطأ لمعالج رابط الاختبار أيضاً: يطبع تفاصيله الكاملة، وأي
+    // expect فاشل يبقى برسالته الأصلية (بلا التمرير كان الرابط يخفي السبب)
+    prev?.call(details);
   };
   return () => FlutterError.onError = prev;
 }
@@ -111,58 +112,87 @@ Future<void> loadRealFonts() async {
 bool loadRealFontsDone = false;
 
 class AuditDevice {
-  AuditDevice._(this.id, this.db, this.app, this.demoAccounts, {required this.baseUrl, this.token});
+  AuditDevice._(this.id, this.db, this.app, this.demoAccounts, {required this.client, required this.baseUrl, this.token});
 
   final String id;
   final Database db;
   final AppState app;
   final List<Map<String, String>> demoAccounts;
+
+  /// عميل الشبكة الذي أنشأه مُنشئ [AppState] لهذا الجهاز (بمعالج 401 الحقيقي)
+  /// بعد توجيهه بـ [tuneDio]
+  final ApiClient client;
   final String baseUrl;
   final String? token;
 
   bool get isOffline => baseUrl == kOfflineBaseUrl;
+
+  /// هل ظهرت دعوة ضبط رمز الدفع بعد الدخول (أُجيب عنها بـ«لاحقاً» في pumpApp)
+  bool pinOfferShown = false;
 
   /// يربط هذا الجهاز بقاعدته وتفضيلاته قبل أي إجراء (ضروري عند وجود
   /// أكثر من جهاز في الاختبار لأن Db/SharedPreferences مشتركة ثابتة).
   void activate() {
     Db.inject(db);
     SharedPreferences.setMockInitialValues({if (token != null) ApiConfig.tokenKey: token!});
-    ApiClient.injectForTest(isOffline ? offlineClient() : (ApiClient(baseUrl: baseUrl, debugLogging: false)));
+    ApiClient.injectForTest(client);
   }
 
   Future<List<Map<String, Object?>>> rows(String table, {String? where, List<Object?>? whereArgs, String? orderBy}) =>
-      db.query(table, where: where, whereArgs: whereArgs, orderBy: orderBy);
+      _io(() => db.query(table, where: where, whereArgs: whereArgs, orderBy: orderBy));
 
   Future<Map<String, Object?>?> one(String table, {String? where, List<Object?>? whereArgs}) async {
     final r = await rows(table, where: where, whereArgs: whereArgs);
     return r.isEmpty ? null : r.first;
   }
 
-  Future<int> count(String table, {String? where, List<Object?>? whereArgs}) async {
-    final r = await db.query(table, columns: ['COUNT(*) AS c'], where: where, whereArgs: whereArgs);
-    return (r.first['c'] as int?) ?? 0;
-  }
+  Future<int> count(String table, {String? where, List<Object?>? whereArgs}) => _io(() async {
+        final r = await db.query(table, columns: ['COUNT(*) AS c'], where: where, whereArgs: whereArgs);
+        return (r.first['c'] as int?) ?? 0;
+      });
 
-  Future<List<Map<String, Object?>>> raw(String sql, [List<Object?>? args]) => db.rawQuery(sql, args);
+  Future<List<Map<String, Object?>>> raw(String sql, [List<Object?>? args]) => _io(() => db.rawQuery(sql, args));
 
   /// بصمة كاملة للقاعدة — أي تغيير في أي صف يغيّرها (لكشف الأزرار التي
   /// «لا تفعل شيئاً» ولا لبيانات محفوظة ظاهرياً)
-  Future<String> fingerprint() async {
-    final tables = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-    final out = StringBuffer();
-    for (final t in tables) {
-      final name = t['name'] as String;
-      final rows = await db.rawQuery('SELECT * FROM "$name"');
-      final norm = rows.map((r) => (r.keys.toList()..sort()).map((k) => '$k=${r[k]}').join('|')).toList()..sort();
-      out.writeln('$name:${rows.length}:${norm.join('\n')}');
-    }
-    return sha256.convert(utf8.encode(out.toString())).toString();
-  }
+  Future<String> fingerprint() => _io(() async {
+        final tables = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+        final out = StringBuffer();
+        for (final t in tables) {
+          final name = t['name'] as String;
+          final rows = await db.rawQuery('SELECT * FROM "$name"');
+          final norm = rows.map((r) => (r.keys.toList()..sort()).map((k) => '$k=${r[k]}').join('|')).toList()..sort();
+          out.writeln('$name:${rows.length}:${norm.join('\n')}');
+        }
+        return sha256.convert(utf8.encode(out.toString())).toString();
+      });
 
   /// صفوف جدول واحد كقائمة خرائط نصية (للمقارنة في السيناريوهات)
-  Future<List<Map<String, String>>> tableText(String table, {String? where, List<Object?>? whereArgs}) async {
-    final rows = await db.query(table, where: where, whereArgs: whereArgs);
-    return rows.map((r) => {for (final k in r.keys) k: '${r[k]}'}).toList();
+  Future<List<Map<String, String>>> tableText(String table, {String? where, List<Object?>? whereArgs}) => _io(() async {
+        final rows = await db.query(table, where: where, whereArgs: whereArgs);
+        return rows.map((r) => {for (final k in r.keys) k: '${r[k]}'}).toList();
+      });
+
+  // ---- تشغيل عمليات القاعدة من جسم الاختبار مباشرة ----
+  // جسم testWidgets يعمل في منطقة زمنية وهمية لا تشغّل حلقة الأحداث الحقيقية،
+  // فأي انتظار على إدخال/إخراج حقيقي خارج runAsync يعلّق الاختبار إلى الأبد.
+  // نلتقط منطقة جسم الاختبار في pumpApp، وكل قراءة قاعدة تُستدعى منها تُمرَّر
+  // تلقائياً عبر runAsync — داخل runAsync (منطقة ابنة) تُنفَّذ مباشرة.
+  Zone? _fakeZone;
+  WidgetTester? _tester;
+
+  /// يشغّل عملاً حقيقياً (كتابة مباشرة على [db]، استدعاء محرك…) بأمان من جسم
+  /// الاختبار: يمرّ عبر runAsync عند الحاجة — استخدمه لكل استدعاء لا يمرّ
+  /// بطرق هذا الصنف (مثال: `await d.io(() => d.db.insert(...))`).
+  Future<T> io<T>(Future<T> Function() f) => _io(f);
+
+  Future<T> _io<T>(Future<T> Function() f) async {
+    final z = _fakeZone;
+    final t = _tester;
+    if (t != null && z != null && identical(Zone.current, z)) {
+      return (await t.runAsync(f)) as T;
+    }
+    return f();
   }
 
   bool _pumped = false;
@@ -203,13 +233,23 @@ Future<AuditDevice> bootDevice({
   if (beforeBoot != null) await beforeBoot(db);
   SharedPreferences.setMockInitialValues({if (token != null) ApiConfig.tokenKey: token});
   ApiClient.markServerOnline();
+  // ربط الاختبار يردّ على كل طلب HttpClient بالخطأ 400 — نعيد HttpClient الحقيقي
+  // ليصل جهاز «متصل» إلى خادم الاختبار المحلي فعلاً
+  HttpOverrides.global = null;
+  invalidateServerMeta();
+  // العميل الوحيد ينشئه مُنشئ AppState الحقيقي (بمعالج 401 الخاص به)؛ نوجّه
+  // Dio قبل الإقلاع فلا يمرّ طلب من bootstrap عبر العميل الافتراضي
+  ApiClient.testDioSetup = (dio) => tuneDio(dio, baseUrl);
+  ApiClient.resetForTest();
   final app = AppState();
+  final client = ApiClient.instance;
+  ApiClient.testDioSetup = null;
   await app.bootstrap();
   final row = userId != null
       ? (await db.query('users', where: 'id = ?', whereArgs: [userId])).single
       : (await db.query('users', where: 'role = ?', whereArgs: [role], orderBy: 'id')).first;
   await app.startLocalSessionForTest(User.fromMap(row));
-  return AuditDevice._(id, db, app, List.of(app.demoAccounts), baseUrl: baseUrl, token: token)..activate();
+  return AuditDevice._(id, db, app, List.of(app.demoAccounts), client: client, baseUrl: baseUrl, token: token)..activate();
 }
 
 /// إدراج مستخدم اختبار في قاعدة الجهاز (بدون بذور) — كلمة المرور تُجزَّأ
@@ -246,6 +286,10 @@ Future<void> pumpApp(WidgetTester tester, AuditDevice d, {Size viewport = kPhone
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
+  // منطقة جسم الاختبار: قراءات القاعدة منها تُمرَّر عبر runAsync تلقائياً
+  d._fakeZone = Zone.current;
+  d._tester = tester;
+  _fakeZoneOfTester[tester] = Zone.current;
   // ربط الاختبار يمنع الشبكة الحقيقية (كل طلب يُردّ 400) — نعيد HttpClient
   // الحقيقي حتى تصل الأجهزة المتصلة إلى خادم الاختبار المحلي فعلاً
   HttpOverrides.global = null;
@@ -255,10 +299,40 @@ Future<void> pumpApp(WidgetTester tester, AuditDevice d, {Size viewport = kPhone
     await tester.pumpWidget(RepaintBoundary(key: kAuditRoot, child: A2ZApp(appState: d.app)));
     await rest(tester);
   });
+  d.pinOfferShown = await dismissPinOffer(tester);
+}
+
+/// ينتظر دعوة ضبط رمز الدفع (تفتحها Shell نحو ثانية ونصف بعد كل دخول لرقم لم
+/// تُعرض له) ويختار «لاحقاً» كما يفعل المستخدم الذي يريد المتابعة — بلا ذلك
+/// يبتلع حاجز النافذة أول ضغطة على الشاشة. تعيد true إذا كانت الدعوة ظهرت.
+Future<bool> dismissPinOffer(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    await Future<void>.delayed(const Duration(milliseconds: 2000));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+  final later = find.text('لاحقاً');
+  if (later.evaluate().isEmpty || find.text('رمز الدفع السري').evaluate().isEmpty) return false;
+  await tapAt(tester, later.first);
+  return true;
 }
 
 /// يمنح الشاشة وقتاً حقيقياً للاستعلامات والحركات (داخل runAsync)
+/// منطقة جسم الاختبار لكل tester — تُلتقط في pumpApp
+final Expando<Zone> _fakeZoneOfTester = Expando<Zone>();
+
+/// يمنح الشاشة وقتاً حقيقياً للاستعلامات والحركات — من جسم الاختبار مباشرةً
+/// يمرّ عبر runAsync تلقائياً (التأخير الحقيقي في المنطقة الوهمية يعلّق
+/// الاختبار إلى الأبد)، ومن داخل runAsync يُنفَّذ مباشرة
 Future<void> rest(WidgetTester tester, {int rounds = 12, int millis = 60}) async {
+  if (identical(Zone.current, _fakeZoneOfTester[tester])) {
+    await tester.runAsync(() => _restLoop(tester, rounds: rounds, millis: millis));
+    return;
+  }
+  await _restLoop(tester, rounds: rounds, millis: millis);
+}
+
+Future<void> _restLoop(WidgetTester tester, {required int rounds, required int millis}) async {
   for (var i = 0; i < rounds; i++) {
     await Future<void>.delayed(Duration(milliseconds: millis));
     await tester.pump(const Duration(milliseconds: 80));
@@ -266,12 +340,60 @@ Future<void> rest(WidgetTester tester, {int rounds = 12, int millis = 60}) async
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+/// هل تصل ضغطة عند [point] إلى كائن الرسم [ro] نفسه أو ما تحته؟
+bool hitReaches(WidgetTester tester, Offset point, RenderObject ro) {
+  final path = tester.hitTestOnBinding(point).path;
+  for (final hr in path) {
+    RenderObject? t = hr.target is RenderObject ? hr.target as RenderObject : null;
+    while (t != null) {
+      if (identical(t, ro)) return true;
+      t = t.parent;
+    }
+  }
+  return false;
+}
+
+bool _onScreen(WidgetTester tester, Offset p) {
+  final w = tester.view.physicalSize.width;
+  final h = tester.view.physicalSize.height;
+  return p.dx >= 0 && p.dx <= w && p.dy >= 0 && p.dy <= h;
+}
+
+/// يجلب العنصر إلى ما يمكن ضغطه فعلاً ويعيد نقطة الضغط. إن كانت الضغطة عند
+/// مركزه تصل إليه لا يُمرَّر شيء؛ وإلا يُوضع في وسط أقرب شريط تمرير ثم
+/// عند حافتيه. (ensureVisible الافتراضية تحاذي الحافة العليا دائماً حتى
+/// لو كان العنصر ظاهراً، فينزلق زر داخل ترويسة قابلة للطي تحت الشريط
+/// المثبّت وتقع الضغطة على زر آخر — تدقيق v16.19.)
+Future<Offset> reveal(WidgetTester tester, Finder finder) async {
+  final el = tester.element(finder);
+  final ro = el.renderObject;
+  if (ro is! RenderBox || !ro.hasSize) return tester.getCenter(finder);
+  Offset centre() => ro.localToGlobal(ro.size.center(Offset.zero));
+  if (_onScreen(tester, centre()) && hitReaches(tester, centre(), ro)) return centre();
+  for (final alignment in const <double>[0.5, 1.0, 0.0]) {
+    try {
+      await Scrollable.ensureVisible(el, alignment: alignment, duration: Duration.zero);
+    } catch (_) {
+      // بلا شريط تمرير سلف
+      break;
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    if (_onScreen(tester, centre()) && hitReaches(tester, centre(), ro)) return centre();
+  }
+  return centre();
+}
+
 Future<void> tapAt(WidgetTester tester, Finder finder, {int settleMillis = 900, bool warnIfMissed = false}) async {
   await tester.runAsync(() async {
     final f = finder.first;
-    await tester.ensureVisible(f);
-    await tester.pump(const Duration(milliseconds: 60));
-    await tester.tap(f, warnIfMissed: warnIfMissed);
+    final point = await reveal(tester, f);
+    final ro = tester.element(f).renderObject;
+    // ضغطة لا تصل إلى العنصر تُصمت على خلل أو تضغط شيئاً آخر: خطأ صريح
+    if (ro != null && !hitReaches(tester, point, ro)) {
+      throw StateError('الضغطة عند $point لا تصل إلى العنصر ${describeControl(tester, tester.widget(f))} — مغطّى أو خارج الشاشة');
+    }
+    // (بلا warnIfMissed: الفحص أعلاه أدق — يتحقق أن الضغطة تصل إلى العنصر نفسه)
+    await tester.tapAt(point);
     await Future<void>.delayed(const Duration(milliseconds: 120));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
@@ -282,8 +404,9 @@ Future<void> tapAt(WidgetTester tester, Finder finder, {int settleMillis = 900, 
 
 Future<void> enterText(WidgetTester tester, Finder finder, String text) async {
   await tester.runAsync(() async {
-    await tester.ensureVisible(finder.first);
-    await tester.enterText(finder.first, text);
+    final f = finder.first;
+    await reveal(tester, f);
+    await tester.enterText(f, text);
     await tester.pump(const Duration(milliseconds: 120));
   });
 }
@@ -378,6 +501,16 @@ class ChangeReport {
   final List<String> errors;
 }
 
+/// مربّع الرسم الفعلي على الشاشة — من الزاويتين المتحوّلتين، لا من الزاوية
+/// وحدها: الأيقونة المعكوسة لاتجاه RTL (Transform بمقياس −1) تُرجع من
+/// localToGlobal(صفر) حافّتها اليمنى، فيظهر مربّعها منزاحاً بعرضها كاملاً
+/// وتُحسب «متداخلة» مع النص الذي بجانبها (تدقيق v16.19: قياس مضلِّل)
+Rect paintRect(RenderBox ro) {
+  final tl = ro.localToGlobal(Offset.zero);
+  final br = ro.localToGlobal(Offset(ro.size.width, ro.size.height));
+  return Rect.fromPoints(tl, br);
+}
+
 /// نص كل ما هو ظاهر على الشاشة (للتحققات والسجل)
 String visibleText(WidgetTester tester) {
   final out = <String>[];
@@ -385,7 +518,10 @@ String visibleText(WidgetTester tester) {
     final w = e.widget as Text;
     final t = (w.data ?? w.textSpan?.toPlainText() ?? '').trim();
     if (t.isEmpty) continue;
-    final rect = tester.getRect(find.byWidget(w));
+    // الموضع من كائن الرسم نفسه: النص نفسه قد يتكرر في موضعين فيتعثر getRect
+    final ro = e.renderObject;
+    if (ro is! RenderBox || !ro.attached || !ro.hasSize) continue;
+    final rect = paintRect(ro);
     if (rect.bottom < 0 || rect.top > tester.view.physicalSize.height) continue;
     out.add(t);
   }
@@ -450,6 +586,52 @@ String _short(String s, [int n = 34]) {
 bool _containsRect(Rect a, Rect b) =>
     b.left >= a.left - 0.5 && b.right <= a.right + 0.5 && b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5;
 
+/// نسبة مساحة [a] الواقعة داخل [b] (0..1)
+double _covered(Rect a, Rect b) {
+  final area = a.width * a.height;
+  if (area <= 0) return 0;
+  final inter = a.intersect(b);
+  return inter.isEmpty ? 0 : (inter.width * inter.height) / area;
+}
+
+/// هل [e] داخل شجرة أحد العناصر [roots]؟
+bool withinAny(Element e, Iterable<Element> roots) {
+  for (final r in roots) {
+    var inside = false;
+    e.visitAncestorElements((a) {
+      if (identical(a, r)) {
+        inside = true;
+        return false;
+      }
+      return true;
+    });
+    if (inside) return true;
+  }
+  return false;
+}
+
+/// الجزء المرئي فعلاً من مربّع [box] الذي يرسمه [ro]: تقاطعه مع الشاشة ومع
+/// كل نوافذ العرض (Viewport) أسلافه — النص المتمرّر خارج نافذة العرض مقصوص
+/// ولا يُرسم، وقياسه بموضعه العالمي وحده يوهم تداخلاً مع ما فوق الشاشة.
+/// يعيد null إن لم يبقَ منه شيء ظاهر.
+Rect? visiblePart(RenderObject ro, Rect box, Rect screen) {
+  var region = screen;
+  RenderObject? p = ro.parent;
+  while (p != null) {
+    if (p is RenderAbstractViewport) {
+      // كل نافذة عرض في Flutter كائن صندوق (RenderViewport وما يرثه)
+      final vp = p as RenderBox;
+      if (vp.hasSize) {
+        region = region.intersect(paintRect(vp));
+        if (region.isEmpty) return null;
+      }
+    }
+    p = p.parent;
+  }
+  final visible = box.intersect(region);
+  return visible.isEmpty ? null : visible;
+}
+
 /// يعيد قائمة مشكلات التخطيط القابلة للقياس في الشاشة الحالية
 List<String> layoutAudit(WidgetTester tester, {double minTarget = 40}) {
   _loadCoverage();
@@ -460,17 +642,33 @@ List<String> layoutAudit(WidgetTester tester, {double minTarget = 40}) {
     paras.add(e);
   }
 
-  final boxes = <(Rect, String)>[];
+  // طبقات العرض: الصفحة 0، الحوار 1، الورقة السفلية 2، التنبيه العابر 3 —
+  // نصّان في طبقتين مختلفتين لا يُعدّان متداخلين (الصفحة خلف الحجاب المعتم
+  // للحوار، والمحتوى تحت التنبيه العابر الذي يمرّ فوقه ثوانٍ بالتصميم)
+  final dialogs = find.byType(Dialog).evaluate().toSet();
+  final sheets = find.byType(BottomSheet).evaluate().toSet();
+  final snackBars = find.byType(SnackBar).evaluate().toSet();
+  // الشريط السفلي العائم شفاف فوق المحتوى المتمرّر بالتصميم — ما يمرّ خلفه
+  // من نصوص الصفحة لا يُقاس عليه
+  final docks = <Rect>[
+    for (final e in find.byType(PremiumNavBar).evaluate()) tester.getRect(find.byWidget(e.widget)),
+  ];
+
+  final boxes = <(Rect, String, int)>[];
   final smallFonts = <String>[];
   final emojiOnly = <String>[];
   for (final e in paras) {
     final p = e.renderObject;
     if (p is! RenderParagraph) continue;
-    final box = p.localToGlobal(Offset.zero) & p.size;
-    if (!box.overlaps(screen) || box.width <= 0 || box.height <= 0) continue;
+    final full = paintRect(p);
+    if (!full.overlaps(screen) || full.width <= 0 || full.height <= 0) continue;
     final plain = p.text.toPlainText();
     if (plain.trim().isEmpty) continue;
-    boxes.add((box, plain));
+    final visible = visiblePart(p, full, screen);
+    if (visible == null) continue;
+    final layer = withinAny(e, dialogs) ? 1 : (withinAny(e, sheets) ? 2 : (withinAny(e, snackBars) ? 3 : 0));
+    if (layer == 0 && docks.any((dk) => _covered(visible, dk) >= 0.5)) continue;
+    boxes.add((visible, plain, layer));
 
     // (أ) رموز لا يغطيها أي خط مسجَّل = مربعات
     final missing = <int>[];
@@ -493,17 +691,18 @@ List<String> layoutAudit(WidgetTester tester, {double minTarget = 40}) {
     final size = p.text.style?.fontSize;
     if (size != null && size < 10) smallFonts.add('${size.toStringAsFixed(1)} «${_short(plain, 20)}»');
 
-    // (ج) تجاوز حدود العرض
-    if (box.left < -1 || box.right > screen.right + 1) {
-      issues.add('نص خارج حدود العرض ${box.left.toStringAsFixed(0)}..${box.right.toStringAsFixed(0)} «${_short(plain, 24)}»');
+    // (ج) تجاوز حدود العرض (المربع الكامل قبل القصّ)
+    if (full.left < -1 || full.right > screen.right + 1) {
+      issues.add('نص خارج حدود العرض ${full.left.toStringAsFixed(0)}..${full.right.toStringAsFixed(0)} «${_short(plain, 24)}»');
     }
   }
 
   // (د) تداخل نصين (تقاطع كبير بين مربعين مختلفين لا يحتوي أحدهما الآخر)
   for (var i = 0; i < boxes.length; i++) {
     for (var j = i + 1; j < boxes.length; j++) {
-      final (a, ta) = boxes[i];
-      final (b, tb) = boxes[j];
+      final (a, ta, la) = boxes[i];
+      final (b, tb, lb) = boxes[j];
+      if (la != lb) continue;
       final inter = a.intersect(b);
       if (inter.isEmpty) continue;
       if (_containsRect(a, b) || _containsRect(b, a)) continue;

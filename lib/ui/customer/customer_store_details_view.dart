@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/arabic_command_parser.dart';
+import '../../core/constants.dart' show SettingsKeys;
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -47,6 +48,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
   List<Map<String, Object?>> _cartItems = [];
   Map<int, MerchantOffer> _offersByProduct = {}; // v16.15 العروض النشطة: productId → العرض
   bool _isFavStore = false; // v16.18: قلب المفضلة للمتجر
+  // v16.19 (تدقيق): أجرة التوصيل من إعدادات المنصة (delivery_fee) — كانت قيمة
+  // ثابتة مكتوبة في الواجهة (100000) فتخالف ما يحسبه محرك الطلب فعلياً
+  int _deliveryFee = 100000;
 
   @override
   void initState() {
@@ -73,12 +77,19 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     if (app.me != null) {
       cart = await app.orders.cartDetailed(app.me!.id);
     }
+    // نفس قاعدة محرك الطلب: القاعدة أولاً والقيمة الاحتياطية 100000
+    int fee = 100000;
+    try {
+      final s = await app.repo.settingsMap();
+      fee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _products = prods;
       _sections = sections;
       _cartItems = cart;
       _offersByProduct = offers;
+      _deliveryFee = fee;
       _loading = false;
     });
   }
@@ -635,16 +646,22 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                           children: [
                             const Icon(Icons.delivery_dining, color: A2Z.royalBlue, size: 18),
                             const SizedBox(width: 6),
-                            if (widget.store.minFreeDelivery > 0)
-                              Text(
-                                'توصيل مجاني للطلبات فوق ${Money.fmt(widget.store.minFreeDelivery)} ر.ي',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF166534)),
-                              )
-                            else
-                              Text(
-                                'رسوم التوصيل: ${Money.fmt(100000)} ر.ي',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                            // v16.19 (تدقيق): النص داخل Flexible — الصف كان يتجاوز
+                            // حدّ البطاقة على الشاشات الضيقة ومع تكبير خط النظام
+                            Flexible(
+                              child: Text(
+                                widget.store.minFreeDelivery > 0
+                                    ? 'توصيل مجاني للطلبات فوق ${Money.fmt(widget.store.minFreeDelivery)} ر.ي'
+                                    : 'رسوم التوصيل: ${Money.fmt(_deliveryFee)} ر.ي',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: widget.store.minFreeDelivery > 0 ? const Color(0xFF166534) : A2Z.inkOf(context),
+                                ),
                               ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 4),

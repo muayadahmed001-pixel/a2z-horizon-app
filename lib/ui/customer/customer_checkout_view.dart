@@ -151,23 +151,39 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   int get _subtotalYer {
     int s = 0;
     for (final it in _items) {
-      final p = (it['price'] as int?) ?? 0;
-      final q = (it['qty'] as int?) ?? 0;
-      s += p * q;
+      s += _lineTotal(it);
     }
     return s;
   }
 
+  /// إصلاح تدقيق: سعر السطر = السعر الفعلي الذي سيحاسبه المحرك (عرض فعّال إن
+  /// وُجد وإلا السعر الأساسي) × الكمية — كان السعر الأساسي فقط يخالف المحاسبة
+  int _lineTotal(Map<String, Object?> it) {
+    final p = (it['effPrice'] as int?) ?? (it['price'] as int?) ?? 0;
+    final q = (it['qty'] as int?) ?? 0;
+    return p * q;
+  }
+
+  /// v16.19 (تدقيق): نوع الطلب كما يُخزَّن في القاعدة — «استلام سفري» الشاشة
+  /// هو TAKEAWAY (الاسم الذي تعرضه لوحة التاجر ونقطة البيع)
+  String get _orderType => switch (_fulfillmentType) {
+        'PICKUP' => 'TAKEAWAY',
+        'DINE_IN' => 'DINE_IN',
+        _ => 'DELIVERY',
+      };
+
   int get _deliveryFeeYer {
-    if (_fulfillmentType != 'DELIVERY') return 0;
-    if (widget.store != null && widget.store!.minFreeDelivery > 0 && _subtotalYer >= widget.store!.minFreeDelivery) {
+    if (_orderType != 'DELIVERY') return 0;
+    // نفس قاعدة المحرك: حدّ التوصيل المجاني يقارَن بالمجموع بعد الخصم
+    final afterDiscount = _subtotalYer - ((_previewData?['discount'] as int?) ?? 0);
+    if (widget.store != null && widget.store!.minFreeDelivery > 0 && afterDiscount >= widget.store!.minFreeDelivery) {
       return 0;
     }
     // v16.18: أجرة التوصيل من إعدادات القاعدة (delivery_fee) — لا ثابت في التطبيق
     return _deliveryFeeSetting ?? 100000;
   }
 
-  int get _totalYer => _subtotalYer + _deliveryFeeYer;
+  int get _totalYer => _subtotalYer + _deliveryFeeYer - ((_previewData?['discount'] as int?) ?? 0);
 
   /// v16.18: تعديل كمية صنف من داخل السلة (+ / −) — «أكثر الزبائن يقرر عند الدفع زيادة أو إنقاص الكمية»
   Future<void> _changeCartQty(Map<String, Object?> it, int delta) async {
@@ -182,7 +198,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       await app.orders.setCartQty(app.me!.id, pid, next, variantId: vid);
       final list = await app.orders.cartDetailed(app.me!.id);
       if (!mounted) return;
-      setState(() => _items = list);
+      setState(() {
+        _items = list;
+        // تغيّرت السلة بعد المعاينة → الفاتورة المعروضة لم تعد صحيحة
+        _previewData = null;
+        _reviewing = false;
+      });
       app.bump();
       if (next == 0) toast(context, 'أُزيل الصنف من السلة');
     } catch (e) {
@@ -298,6 +319,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         pocketId: _payMethod == 'DIGITAL' ? _selectedPocket?.id : null,
         paymentMethod: _payMethod == 'CASH' ? 'CASH' : 'WALLET',
         couponCode: _couponCtrl.text.trim().isNotEmpty ? _couponCtrl.text.trim() : null,
+        orderType: _orderType,
       );
 
       if (!mounted) return;
@@ -324,6 +346,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
   Future<void> _submitOrder() async {
     final app = context.read<AppState>();
+    // إصلاح تدقيق: ضغطتان سريعتان على «تأكيد الطلب» يجب ألا تنشئا طلبين
+    if (_submitting) return;
     final problem = _validate();
     if (problem != null) {
       setState(() => _error = problem);
@@ -358,6 +382,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         pocketId: (_payMethod == 'DIGITAL' || _payMethod == 'VOUCHER') ? _selectedPocket?.id : null,
         paymentMethod: serverPayMethod,
         couponCode: _couponCtrl.text.trim().isNotEmpty ? _couponCtrl.text.trim() : null,
+        // v16.19 (تدقيق): نوع الطلب يُمرَّر للمحرك فيحسب الأجرة ويتحقق من العنوان
+        // بنفسه — كان العنوان يُستبدل هنا بنص ثابت والشاشة تحسب بلا أجرة بينما
+        // المحرك يخصمها
+        orderType: _orderType,
         address: _addressCtrl.text.trim(),
         deliveryLat: _deliveryLat,
         deliveryLng: _deliveryLng,
@@ -1150,7 +1178,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const Text('إجمالي الطلب:', style: TextStyle(fontSize: 12, color: A2Z.ink2)),
-                              Text('${Money.fmt(_previewData!['totalYer'] ?? _totalYer)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                              Text('${Money.fmt(_previewData!['grandYer'] ?? _totalYer)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                             ],
                           ),
                           if (_previewData!['discount'] != null && (_previewData!['discount'] as int) > 0)

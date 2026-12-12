@@ -128,7 +128,16 @@ class _CustomerPortalState extends State<CustomerPortal> {
     final hasBusinessAccess = app.availablePortals.contains('merchant') ||
         app.availablePortals.contains('pos') ||
         app.availablePortals.contains('driver');
-    return Scaffold(
+    // v16.19 (تدقيق التشغيل الفعلي): زر/إيماءة الرجوع في تبويبَي السوق
+    // والأنشطة كان يُخرج من التطبيق بدل العودة إلى الرئيسية — شريط الأنشطة
+    // بلا زر «الرئيسية»، فلا يعود المستخدم إلا بالسحب. الآن الرجوع إلى
+    // الرئيسية أولاً، ومنها يخرج كما كان.
+    return PopScope(
+      canPop: _currentTab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentTab != 0) _goTab(0);
+      },
+      child: Scaffold(
       appBar: A2ZHeader(
         unreadCount: app.unread,
         // v16.9.12 (REQ العميل): حُذف النص المتغير تحت الشعار نهائياً —
@@ -209,6 +218,7 @@ class _CustomerPortalState extends State<CustomerPortal> {
               },
             ),
       },
+      ),
     );
   }
 }

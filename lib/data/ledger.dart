@@ -9,6 +9,12 @@ import '../core/format.dart';
 class OpFail implements Exception {
   final String message;
   OpFail(this.message);
+
+  /// v16.19 (تدقيق التشغيل الفعلي): رسالة مفهومة للزبون — الواجهات تعرض
+  /// الخطأ بـ e.toString() فكان الزبون يرى «Instance of 'OpFail'» بدل
+  /// «الكمية تتجاوز المخزون المتاح» ونحوها
+  @override
+  String toString() => message;
 }
 
 class Ledger {
