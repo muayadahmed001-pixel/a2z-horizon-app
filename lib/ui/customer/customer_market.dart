@@ -160,6 +160,24 @@ class _MarketScreenState extends State<MarketScreen> {
       A2ZToast.error(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة');
       return;
     }
+    // v16.19 من الملف المرجعي المحدّث: منتج التشكيلات (مقاس/لون/سعة/RAM)
+    // لا يُضاف بالنقر السريع — يُفتح صفحة المنتج لاختيار التشكيلة أولاً
+    // (المخزون والسعر لكل تشكيلة مختلفان) كما في واجهة العميل المرجعية.
+    if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) {
+      try {
+        final store = await app.repo.store(p.storeId);
+        if (!mounted) return;
+        if (!store.active || !store.openByHours) {
+          A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
+          return;
+        }
+        A2ZToast.info(context, 'اختر ${p.variantsJson.trim().isNotEmpty ? 'اللون و' : ''}المقاس أولاً ثم أضف للسلة');
+        _openStoreDetails(store);
+      } catch (_) {
+        if (mounted) A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
+      }
+      return;
+    }
     try {
       await app.orders.addToCart(app.me!.id, p.id, 1);
       if (!mounted) return; // إصلاح تدقيق A11: حماية بعد فجوة async قبل استخدام context/setState

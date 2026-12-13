@@ -1021,6 +1021,11 @@ class Repo {
     List<String> sizes = const [],
     List<String> colors = const [],
     String stockType = 'STOCK', // رمز الوجبات 🍔 → PREPARED
+    // v16.19 من الملف المرجعي المحدّث:
+    Map<String, String> attributes = const {}, // حقول المواصفات المنفصلة → attributesJson
+    List<String> prepOptions = const [], // خيارات التجهيز المقدمة للعميل (لحم/بهارات/وقود)
+    List<({Map<String, String> options, String label, String image})> variantSpecs = const [], // تشكيلات حقيقية بمخزون/سعر يبدآن بصفر
+    String variantsText = '', // سطر المحاور النصي (يتقدم على buildVariants123 إن أُرسل)
   }) async {
     final d = await db;
     try {
@@ -1038,6 +1043,21 @@ class Repo {
         }
         final imgs = images.where((e) => e.trim().isNotEmpty).toList();
         final effEmoji = symbolEmoji.trim().isEmpty ? '📦' : symbolEmoji.trim();
+        // v16.19: صور الألوان → variantsJson بصيغة v16.13 [{"c":"أسود","i":"data:…"}]
+        final colorImgs = <Map<String, String>>[
+          for (final v in variantSpecs)
+            if (v.image.trim().isNotEmpty && v.options.containsKey('اللون') && v.options['اللون']!.isNotEmpty)
+              {'c': v.options['اللون']!, 'i': v.image.trim()},
+        ];
+        // إزالة التكرار (نفس اللون من عدة مقاسات) — أول صورة تفوز
+        final seenColors = <String>{};
+        final uniqColorImgs = <Map<String, String>>[];
+        for (final ci in colorImgs) {
+          if (!seenColors.contains(ci['c'])) {
+            seenColors.add(ci['c']!);
+            uniqColorImgs.add(ci);
+          }
+        }
         final id = await txn.insert('products', {
           'storeId': storeId,
           'sectionId': null,
@@ -1063,9 +1083,25 @@ class Repo {
           'isSpecialPrice': 0,
           'imagesJson': imgs.isEmpty ? '' : jsonEncode(imgs),
           'image': imgs.isEmpty ? effEmoji : imgs.first,
-          'variants': buildVariants123(sizes, colors),
-          'variantsJson': '',
-          'attributesJson': '',
+          'variants': variantsText.trim().isNotEmpty ? variantsText.trim() : buildVariants123(sizes, colors),
+          'variantsJson': uniqColorImgs.isEmpty ? '' : jsonEncode(uniqColorImgs),
+          'attributesJson': attributes.isEmpty ? '' : jsonEncode(attributes),
+          // v16.19: خيارات التجهيز (لحم/بهارات/وقود) → مجموعة خيارات مجانية يراها
+          // العميل ويختار منها في صفحة المنتج — بنفس ترميز مجموعات الخيارات
+          'optionsJson': prepOptions.isEmpty ? '' : jsonEncode([
+            for (final g in [
+              if (prepOptions.isNotEmpty)
+                {
+                  'title': 'التجهيز',
+                  'required': false,
+                  'options': [
+                    for (final p in prepOptions)
+                      {'name': p, 'extra': 0},
+                  ],
+                }
+            ])
+              g,
+          ]),
           'spin360': 0,
           'unitPackQty': 1,
           'barcode': effBarcode,
@@ -1078,7 +1114,28 @@ class Repo {
           'active': 0,
           'minOrderSteps': 0,
         });
-        return OpResultX(true, 'حُفظ «$trimmed» ✅ — انتقل إلى (٢) الكميات ثم (٣) التسعير', entityId: id);
+        // v16.19 من الملف المرجعي المحدّث — توليد التشكيلات الحقيقية:
+        // كل تركيبة صف في product_variants بمخزون ٠ وسعر يبدأ من الصفر
+        // («المخزون والسعر يبدآن بصفر ولا يتم افتراض كميات غير مدخلة»)،
+        // فتظهر للزبون محاور اختيار التشكيلة بمخزونها وسعرها في صفحة المنتج.
+        for (final v in variantSpecs) {
+          await txn.insert('product_variants', {
+            'productId': id,
+            'storeId': storeId,
+            'optionsJson': jsonEncode(v.options),
+            'label': v.label,
+            'price': null,
+            'priceDelta': 0,
+            'stockSteps': 0,
+            'barcode': '',
+            'image': v.image.trim(),
+            'active': 1,
+            'createdAt': DateTime.now().toIso8601String(),
+          });
+        }
+        final prepInfo = prepOptions.isEmpty ? '' : ' + ${prepOptions.length} خيارات تجهيز';
+        final varInfo = variantSpecs.isEmpty ? '' : ' + ${variantSpecs.length} تشكيلة (٠ مخزون — املأها من ٢)';
+        return OpResultX(true, 'حُفظ «$trimmed» ✅ — انتقل إلى (٢) الكميات ثم (٣) التسعير$varInfo$prepInfo', entityId: id);
       });
     } catch (e) {
       return OpResultX(false, 'تعذر حفظ المنتج — السبب: ${Repo._briefDbError(e)}');
@@ -1113,6 +1170,36 @@ class Repo {
       });
     } catch (e) {
       return OpResultX(false, 'تعذر تحديث الكمية — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// ② الكميات لكل تشكيلة — كما في الملف المرجعي المحدّث (renderStep2):
+  /// متدرج −/+/ لكل متغير (مقاس×لون×سعة) يحدّث product_variants.stockSteps،
+  /// وإجمالي المنتج للعرض فقط. التاجر يملأ كل تشكيلة بمخزونها الحقيقي.
+  Future<OpResultX> setSymbolVariantQty({
+    required int ownerId,
+    required int productId,
+    required int variantId,
+    required num qtyUnits,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery('''
+            SELECT pv.*, s.ownerId AS ownerId, p.unitStep AS unitStep, p.name AS pname
+            FROM product_variants pv JOIN products p ON p.id = pv.productId JOIN stores s ON s.id = p.storeId
+            WHERE pv.id = ?''', [variantId]);
+        if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) return OpResultX(false, 'التشكيلة غير موجودة أو لا تخص متاجرك');
+        if (rows.first['productId'] as int != productId) return OpResultX(false, 'التشكيلة لا تتبع هذا المنتج');
+        if (qtyUnits < 0) return OpResultX(false, 'الكمية غير صالحة');
+        final step = ((rows.first['unitStep'] ?? 1) as num).toDouble();
+        final st = step <= 0 ? 1.0 : step;
+        final steps = (qtyUnits / st).round();
+        await txn.update('product_variants', {'stockSteps': steps}, where: 'id = ?', whereArgs: [variantId]);
+        return OpResultX(true, 'حُدّثت كمية «${rows.first['label']}» إلى $steps');
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر تحديث كمية التشكيلة — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -1202,7 +1289,9 @@ class Repo {
         // v16.18.4: التسعير الذكي حسب الرمز — نوع التسعير + الخيارات + سعر الوحدة
         if (pricingType != null) {
           data['pricingType'] = effPricing;
-          data['optionsJson'] = effPricing == 'OPTIONS' ? (optionsJson ?? '') : '';
+          // v16.19: optionsJson=null → أبقِ الموجودات (مجموعات «التجهيز» من
+          // الخطوة ١ مثلاً)؛ القيمة الصريحة — وإن فارغة — تُكتب كما هي.
+          data['optionsJson'] = optionsJson ?? ((rows.first['optionsJson'] ?? '') as String? ?? '');
           data['unitPrice'] = effPricing == 'WEIGHT' ? (unitPrice ?? 0) : 0;
         }
         await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);

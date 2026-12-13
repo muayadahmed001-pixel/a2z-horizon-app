@@ -9,6 +9,32 @@
 
 import 'package:flutter/material.dart' show Color;
 
+// ============================================================
+// v16.19 — حقول مواصفات الرمز من الملف المرجعي المحدّث
+// (A2Z_Horizon_Product_System_Updated.html — SYMBOLS[].fields):
+// حقول منفصلة سهلة لكل نشاط: نص حر / رقم / أزرار خيارات (pills).
+// تُحفظ في attributesJson وتظهر للزبون في جدول «المواصفات».
+// ============================================================
+enum SymbolFieldType { text, number, pills }
+
+class SymbolFieldSpec {
+  final String key; // مفتاح التخزين في attributesJson
+  final String label; // التسمية العربية الظاهرة للتاجر والزبون
+  final SymbolFieldType type;
+  final List<String> options; // لـ pills
+  final String placeholder; // لـ text/number
+  final bool half; // true = حقل ثلثي (الأبعاد ٣ في سطر واحد)
+
+  const SymbolFieldSpec({
+    required this.key,
+    required this.label,
+    this.type = SymbolFieldType.text,
+    this.options = const [],
+    this.placeholder = '',
+    this.half = false,
+  });
+}
+
 class ProductSymbolSpec {
   final String id;
   final String name;
@@ -19,6 +45,15 @@ class ProductSymbolSpec {
   final bool isShoes; // مقاسات أحذية (38-45) بدل مقاسات الملابس (S-XXL)
   final String type; // v16.18.4 من الملف المرجعي: food/weight/liquid/fashion/furniture/electric/grocery/pharmacy/tech/general
 
+  // v16.19 من الملف المرجعي المحدّث:
+  final List<SymbolFieldSpec> fields; // حقول المواصفات المنفصلة (Step 1)
+  final String prepLabel; // عنوان خيارات التجهيز المقدمة للعميل (التقطيع/الطحن/نوع الخدمة)
+  final List<String> prepOptions; // خيارات التجهيز الافتراضية لكل رمز
+  final String axis1Label; // عنوان المحور الأول عند اختلافه عن «المقاسات المتوفرة»
+  final List<String> axis1Options; // قيم المحور الأول (الأثاث: موديل/مقاعد، الإلكترونيات: السعة)
+  final String axis3Label; // المحور الثالث (الإلكترونيات: RAM)
+  final List<String> axis3Options; // قيم المحور الثالث
+
   const ProductSymbolSpec({
     required this.id,
     required this.name,
@@ -28,6 +63,13 @@ class ProductSymbolSpec {
     this.hasVariants = false,
     this.isShoes = false,
     this.type = 'general',
+    this.fields = const [],
+    this.prepLabel = '',
+    this.prepOptions = const [],
+    this.axis1Label = '',
+    this.axis1Options = const [],
+    this.axis3Label = '',
+    this.axis3Options = const [],
   });
 }
 
@@ -36,21 +78,184 @@ class ProductSymbolSpec {
 /// من الملف المرجعي مستبعد عمداً: خدمة لا منتج — بأمر صريح من العميل
 /// «الخدمات لحالهم والمنتجات لحالهم» ولا تُخلط نهائياً.
 const List<ProductSymbolSpec> kProductSymbols = [
-  ProductSymbolSpec(id: 'meals', name: 'وجبات ومطاعم', emoji: '🍔', defaultUnit: 'نفر', units: ['نفر', 'حبة', 'وجبة', 'صحن'], type: 'food'),
-  ProductSymbolSpec(id: 'meat', name: 'لحوم', emoji: '🥩', defaultUnit: 'كيلو', units: ['كيلو', 'نص كيلو', 'ربع كيلو', 'ذبيحة'], type: 'weight'),
+  // 🍔 مطعم ووجبات — حقل مدة التحضير (pills) كما في الملف المرجعي المحدّث
+  ProductSymbolSpec(
+    id: 'meals',
+    name: 'وجبات ومطاعم',
+    emoji: '🍔',
+    defaultUnit: 'نفر',
+    units: ['نفر', 'حبة', 'وجبة', 'صحن'],
+    type: 'food',
+    fields: [
+      SymbolFieldSpec(key: 'مدة التحضير', label: 'مدة التحضير', type: SymbolFieldType.pills, options: ['10 دقائق', '15 دقيقة', '20 دقيقة', '30 دقيقة']),
+    ],
+  ),
+  // 🥩 جزارة ولحوم — نوع اللحم + القطعة + خيارات التقطيع للعميل
+  ProductSymbolSpec(
+    id: 'meat',
+    name: 'لحوم',
+    emoji: '🥩',
+    defaultUnit: 'كيلو',
+    units: ['كيلو', 'نص كيلو', 'ربع كيلو', 'ذبيحة'],
+    type: 'weight',
+    prepLabel: 'خيارات التقطيع المتاحة للعميل',
+    prepOptions: ['أوصال', 'مفروم', 'شرائح', 'بعظم', 'بدون عظم'],
+    fields: [
+      SymbolFieldSpec(key: 'نوع اللحم', label: 'نوع اللحم', type: SymbolFieldType.pills, options: ['غنمي بلدي', 'بقري طازج', 'دجاج', 'سمك']),
+      SymbolFieldSpec(key: 'القطعة / المصدر', label: 'القطعة / المصدر', placeholder: 'مثال: كتف، فخذ، محلي'),
+    ],
+  ),
   ProductSymbolSpec(id: 'fish', name: 'أسماك', emoji: '🐟', defaultUnit: 'كيلو', units: ['كيلو', 'نص كيلو', 'ربع كيلو', 'حبة'], type: 'weight'),
-  ProductSymbolSpec(id: 'spices', name: 'بهارات', emoji: '🌶️', defaultUnit: 'كيلو', units: ['كيلو', 'نص كيلو', 'ربع كيلو', 'أوقية', 'علبة'], type: 'weight'),
+  // 🌶️ بهارات — الدرجة/البلد + درجة الطحن + حالة التحضير للعميل
+  ProductSymbolSpec(
+    id: 'spices',
+    name: 'بهارات',
+    emoji: '🌶️',
+    defaultUnit: 'كيلو',
+    units: ['كيلو', 'نص كيلو', 'ربع كيلو', 'أوقية', 'علبة'],
+    type: 'weight',
+    prepLabel: 'حالة التحضير للعميل',
+    prepOptions: ['مطحون ناعم', 'مطحون خشن', 'حب كامل'],
+    fields: [
+      SymbolFieldSpec(key: 'الدرجة / البلد', label: 'الدرجة / البلد', placeholder: 'مثال: درجة أولى'),
+      SymbolFieldSpec(key: 'درجة الطحن', label: 'درجة الطحن', type: SymbolFieldType.pills, options: ['حب كامل', 'ناعم', 'متوسط', 'خشن']),
+    ],
+  ),
   ProductSymbolSpec(id: 'fruits', name: 'فواكه وخضار', emoji: '🍎', defaultUnit: 'كيلو', units: ['كيلو', 'نص كيلو', 'سلة', 'كرتون'], type: 'weight'),
   ProductSymbolSpec(id: 'bakery', name: 'مخبوزات', emoji: '🥖', defaultUnit: 'حبة', units: ['حبة', 'ربطة', 'كيس', 'كيلو'], type: 'grocery'),
   ProductSymbolSpec(id: 'juice', name: 'عصائر ومشروبات', emoji: '🧃', defaultUnit: 'قلاص', units: ['قلاص', 'حبة', 'جالون', 'لتر', 'كرتون'], type: 'liquid'),
-  ProductSymbolSpec(id: 'fuel', name: 'طرمبات وسوائل', emoji: '⛽', defaultUnit: 'لتر', units: ['لتر', 'دبة', 'جالون', 'برميل'], type: 'liquid'),
-  ProductSymbolSpec(id: 'clothes', name: 'ملابس', emoji: '👕', defaultUnit: 'حبة', units: ['حبة', 'طقم', 'درزن'], hasVariants: true, type: 'fashion'),
-  ProductSymbolSpec(id: 'shoes', name: 'أحذية', emoji: '👟', defaultUnit: 'حبة', units: ['حبة', 'زوج', 'كرتون'], hasVariants: true, isShoes: true, type: 'fashion'),
-  ProductSymbolSpec(id: 'furniture', name: 'أثاث', emoji: '🛋️', defaultUnit: 'طقم', units: ['طقم', 'حبة'], type: 'furniture'),
-  ProductSymbolSpec(id: 'electric', name: 'أدوات كهربائية', emoji: '🔌', defaultUnit: 'حبة', units: ['حبة', 'متر', 'لفة', 'كرتون'], type: 'electric'),
-  ProductSymbolSpec(id: 'grocery', name: 'مواد غذائية', emoji: '🛒', defaultUnit: 'كيلو', units: ['كيلو', 'حبة', 'علبة', 'كيس', 'كرتون'], type: 'grocery'),
-  ProductSymbolSpec(id: 'pharmacy', name: 'صيدلية', emoji: '💊', defaultUnit: 'علبة', units: ['علبة', 'شريط', 'حبة'], type: 'pharmacy'),
-  ProductSymbolSpec(id: 'electronics', name: 'إلكترونيات', emoji: '📱', defaultUnit: 'حبة', units: ['حبة', 'كرتون'], type: 'tech'),
+  // ⛽ وقود وطرمبات — نوع الوقود + نوع الخدمة
+  ProductSymbolSpec(
+    id: 'fuel',
+    name: 'طرمبات وسوائل',
+    emoji: '⛽',
+    defaultUnit: 'لتر',
+    units: ['لتر', 'دبة', 'جالون', 'برميل'],
+    type: 'liquid',
+    prepLabel: 'نوع الخدمة',
+    prepOptions: ['تعبئة مباشرة', 'مع دبة / استبدال'],
+    fields: [
+      SymbolFieldSpec(key: 'نوع الوقود', label: 'نوع الوقود', type: SymbolFieldType.pills, options: ['بترول ممتاز', 'ديزل صافي', 'غاز منزلي']),
+    ],
+  ),
+  // 👕 ملابس — نوع القماش + الفئة + مقاسات S-XXL × الألوان بصورها
+  ProductSymbolSpec(
+    id: 'clothes',
+    name: 'ملابس',
+    emoji: '👕',
+    defaultUnit: 'حبة',
+    units: ['حبة', 'طقم', 'درزن'],
+    hasVariants: true,
+    type: 'fashion',
+    fields: [
+      SymbolFieldSpec(key: 'نوع القماش', label: 'نوع القماش', type: SymbolFieldType.pills, options: ['قطن 100%', 'كتان', 'بوليستر', 'مخلوط كوري']),
+      SymbolFieldSpec(key: 'الفئة', label: 'الفئة', type: SymbolFieldType.pills, options: ['رجالي', 'نسائي', 'أطفال']),
+    ],
+  ),
+  // 👟 أحذية — الخامة + النمط + مقاسات 38-45 × الألوان بصورها
+  ProductSymbolSpec(
+    id: 'shoes',
+    name: 'أحذية',
+    emoji: '👟',
+    defaultUnit: 'حبة',
+    units: ['حبة', 'زوج', 'كرتون'],
+    hasVariants: true,
+    isShoes: true,
+    type: 'fashion',
+    fields: [
+      SymbolFieldSpec(key: 'الخامة', label: 'الخامة', type: SymbolFieldType.pills, options: ['جلد طبيعي', 'شبك رياضي', 'قماش']),
+      SymbolFieldSpec(key: 'النمط', label: 'النمط', type: SymbolFieldType.pills, options: ['رياضي', 'رسمي', 'كاجوال']),
+    ],
+  ),
+  // 🛋️ أثاث وأرائك — الأبعاد الثلاثية + القماش والخشب والتوصيل والتركيب
+  // + محور الموديل/عدد المقاعد × الألوان — كما في الملف المرجعي المحدّث
+  ProductSymbolSpec(
+    id: 'furniture',
+    name: 'أثاث',
+    emoji: '🛋️',
+    defaultUnit: 'طقم',
+    units: ['طقم', 'حبة'],
+    hasVariants: true,
+    type: 'furniture',
+    fields: [
+      SymbolFieldSpec(key: 'الطول (سم)', label: 'الطول (سم)', type: SymbolFieldType.number, placeholder: '220', half: true),
+      SymbolFieldSpec(key: 'العرض / العمق (سم)', label: 'العرض / العمق (سم)', type: SymbolFieldType.number, placeholder: '90', half: true),
+      SymbolFieldSpec(key: 'الارتفاع (سم)', label: 'الارتفاع (سم)', type: SymbolFieldType.number, placeholder: '85', half: true),
+      SymbolFieldSpec(key: 'نوع القماش', label: 'نوع القماش', type: SymbolFieldType.pills, options: ['مخمل تركي', 'كتان', 'جلد', 'شانيل']),
+      SymbolFieldSpec(key: 'نوع الخشب', label: 'نوع الخشب', type: SymbolFieldType.pills, options: ['خشب زان', 'سويدي', 'MDF مضغوط']),
+      SymbolFieldSpec(key: 'التوصيل والتركيب', label: 'التوصيل والتركيب', type: SymbolFieldType.pills, options: ['شامل التوصيل والتركيب', 'توصيل فقط']),
+    ],
+    axis1Label: 'الموديل / عدد المقاعد',
+    axis1Options: ['مقعد فردي', 'مقعدين', '3 مقاعد', 'ركنة زاوية', 'طقم 7 مقاعد'],
+  ),
+  // 🔌 أدوات كهربائية — الجهد + القدرة/المقاس + الضمان
+  ProductSymbolSpec(
+    id: 'electric',
+    name: 'أدوات كهربائية',
+    emoji: '🔌',
+    defaultUnit: 'حبة',
+    units: ['حبة', 'متر', 'لفة', 'كرتون'],
+    type: 'electric',
+    fields: [
+      SymbolFieldSpec(key: 'الجهد الكهربائي', label: 'الجهد الكهربائي', type: SymbolFieldType.pills, options: ['220V', '110V', '220V / 110V']),
+      SymbolFieldSpec(key: 'القدرة / المقاس', label: 'القدرة / المقاس', placeholder: 'مثال: 1500W أو 4 ملم نحاس', half: true),
+      SymbolFieldSpec(key: 'الضمان', label: 'الضمان', type: SymbolFieldType.pills, options: ['بدون', 'سنة', '5 سنوات']),
+    ],
+  ),
+  // 🛒 مواد غذائية — الماركة والمنشأ وتاريخ الانتهاء والتشغيلة
+  ProductSymbolSpec(
+    id: 'grocery',
+    name: 'مواد غذائية',
+    emoji: '🛒',
+    defaultUnit: 'كيلو',
+    units: ['كيلو', 'حبة', 'علبة', 'كيس', 'كرتون'],
+    type: 'grocery',
+    fields: [
+      SymbolFieldSpec(key: 'الماركة', label: 'الماركة', placeholder: 'اسم العلامة التجارية'),
+      SymbolFieldSpec(key: 'المنشأ', label: 'المنشأ', placeholder: 'بلد / مصدر المنتج'),
+      SymbolFieldSpec(key: 'تاريخ الانتهاء (اختياري)', label: 'تاريخ الانتهاء (اختياري)', placeholder: '2027-08'),
+      SymbolFieldSpec(key: 'رقم التشغيلة (اختياري)', label: 'رقم التشغيلة (اختياري)', placeholder: 'رقم الدفعة'),
+    ],
+  ),
+  // 💊 صيدلية — الاسم العلمي والتركيز والشكل الدوائي والصلاحية والوصفة
+  ProductSymbolSpec(
+    id: 'pharmacy',
+    name: 'صيدلية',
+    emoji: '💊',
+    defaultUnit: 'علبة',
+    units: ['علبة', 'شريط', 'حبة'],
+    type: 'pharmacy',
+    fields: [
+      SymbolFieldSpec(key: 'الاسم العلمي', label: 'الاسم العلمي', placeholder: 'الاسم العلمي للمادة'),
+      SymbolFieldSpec(key: 'الشركة / العلامة', label: 'الشركة / العلامة', placeholder: 'الشركة المصنعة'),
+      SymbolFieldSpec(key: 'التركيز', label: 'التركيز', placeholder: 'مثال: 500 ملجم'),
+      SymbolFieldSpec(key: 'الشكل الدوائي', label: 'الشكل الدوائي', type: SymbolFieldType.pills, options: ['أقراص', 'شراب', 'كبسولات', 'كريم', 'حقن', 'قطرات']),
+      SymbolFieldSpec(key: 'تاريخ الانتهاء', label: 'تاريخ الانتهاء', placeholder: '2027-08'),
+      SymbolFieldSpec(key: 'رقم التشغيلة', label: 'رقم التشغيلة', placeholder: 'رقم الدفعة'),
+      SymbolFieldSpec(key: 'صرف الدواء', label: 'صرف الدواء', type: SymbolFieldType.pills, options: ['بدون وصفة طبية', 'يتطلب وصفة طبية']),
+    ],
+  ),
+  // 📱 إلكترونيات — الشركة والموديل والشبكة والضمان
+  // + تشكيلات ثلاثية المحاور: السعة × اللون × RAM — كما في الملف المرجعي
+  ProductSymbolSpec(
+    id: 'electronics',
+    name: 'إلكترونيات',
+    emoji: '📱',
+    defaultUnit: 'حبة',
+    units: ['حبة', 'كرتون'],
+    hasVariants: true,
+    type: 'tech',
+    fields: [
+      SymbolFieldSpec(key: 'الشركة المصنعة', label: 'الشركة المصنعة', placeholder: 'Apple / Samsung / …'),
+      SymbolFieldSpec(key: 'رقم / اسم الموديل', label: 'رقم / اسم الموديل', placeholder: 'اسم الموديل'),
+      SymbolFieldSpec(key: 'الشبكة', label: 'الشبكة', type: SymbolFieldType.pills, options: ['4G', '5G', 'Wi-Fi فقط']),
+      SymbolFieldSpec(key: 'الضمان', label: 'الضمان', type: SymbolFieldType.pills, options: ['بدون ضمان', '6 أشهر', 'سنة كاملة', 'سنتان']),
+    ],
+    axis1Label: 'سعة التخزين',
+    axis1Options: ['64GB', '128GB', '256GB', '512GB'],
+    axis3Label: 'الذاكرة العشوائية RAM',
+    axis3Options: ['4GB', '6GB', '8GB', '12GB', '16GB'],
+  ),
   ProductSymbolSpec(id: 'general', name: 'منتج عام', emoji: '📦', defaultUnit: 'حبة', units: ['حبة', 'كيلو', 'لتر', 'كرتون', 'باكت'], type: 'general'),
 ];
 
@@ -66,15 +271,16 @@ bool sellsByWeight123(String symbolId) => const ['weight', 'liquid', 'grocery', 
 const List<String> k123ClothingSizes = ['S', 'M', 'L', 'XL', 'XXL'];
 const List<String> k123ShoeSizes = ['38', '39', '40', '41', '42', '43', '44', '45'];
 
-/// ألوان الموضة السبعة بدوائر ملونة — كما في الملف المرجعي
+/// ألوان الملف المرجعي المحدّث (٨ ألوان) — بيج وعنابي مضافان
 const List<(String, String)> k123Colors = [
   ('أسود', '#111827'),
   ('أبيض', '#F8FAFC'),
+  ('بيج', '#D6C7B2'),
+  ('رمادي', '#64748B'),
   ('أزرق', '#2563EB'),
-  ('أحمر', '#DC2626'),
   ('أخضر', '#16A34A'),
   ('بني', '#78350F'),
-  ('رمادي', '#64748B'),
+  ('عنابي', '#881337'),
 ];
 
 /// لون كود hex ← لون Flutter (لدائرة اللون في بطاقة الألوان)

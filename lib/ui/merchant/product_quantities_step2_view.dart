@@ -1,8 +1,10 @@
 // ============================================================
-// A2Z HORIZON — الشاشة (٢) الكميات — نظام ١-٢-٣ (v16.17.1)
+// A2Z HORIZON — الشاشة (٢) الكميات — نظام ١-٢-٣ (v16.19)
 // شاشة Scaffold مستقلة تماماً تُفتح مباشرة من بطاقة (٢) في الرئيسية:
-//  • تعرض جميع المنتجات المضافة (الصورة + الاسم + الرمز + وحدة القياس
-//    + المقاسات إن وجدت لرموز الموضة).
+//  • تعرض جميع المنتجات المضافة (الصورة + الاسم + الرمز + وحدة القياس).
+//  • v16.19 من الملف المرجعي المحدّث: منتجات التشكيلات (ملابس/أحذية/
+//    أثاث/إلكترونيات) تُدار كميتها لكل تشكيلة (متدرج −/+/ لكل متغير)،
+//    وإجمالي المنتج = مجموع التشكيلات.
 //  • بحث بالاسم أو الباركود + زر كاميرا لمسح الباركود.
 //  • تعديل الكمية المتوفرة مباشرة (− / إدخال رقمي / +) بحفظ فوري مع
 //    كل تغيير، وفلاتر (الكل / بدون كمية / متوفر) بعدادات حية.
@@ -32,6 +34,7 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
   bool _loading = true;
   String _search = '';
   String _filter = 'all'; // all | zero | instock
+  final Map<int, List<ProductVariant>> _variantsByProduct = {}; // v16.19 تشكيلات كل منتج
 
   final _searchCtrl = TextEditingController();
 
@@ -66,9 +69,21 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
     if (sid == null) return;
     final app = context.read<AppState>();
     final list = await app.repo.products(sid, onlyActive: false);
+    // v16.19: تحميل تشكيلات كل منتج — الكمية لكل تشكيلة كما في الملف المرجعي
+    final byProduct = <int, List<ProductVariant>>{};
+    for (final p in list) {
+      try {
+        byProduct[p.id] = await app.repo.variantsOf(p.id);
+      } catch (_) {
+        byProduct[p.id] = const [];
+      }
+    }
     if (!mounted) return;
     setState(() {
       _products = list;
+      _variantsByProduct
+        ..clear()
+        ..addAll(byProduct);
       _loading = false;
     });
   }
@@ -87,6 +102,15 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
   Future<void> _setQty(Product p, num qtyUnits, {bool silent = true}) async {
     final app = context.read<AppState>();
     final r = await app.repo.setSymbolProductQty(ownerId: app.me!.id, productId: p.id, qtyUnits: qtyUnits);
+    if (!mounted) return;
+    if (!silent || !r.ok) toast(context, r.message, error: !r.ok);
+    if (r.ok) await _reload();
+  }
+
+  /// v16.19: كمية تشكيلة واحدة — متدرج −/+/ لكل متغير يحدث stockSteps مباشرة
+  Future<void> _setVariantQty(Product p, ProductVariant v, num qtyUnits, {bool silent = true}) async {
+    final app = context.read<AppState>();
+    final r = await app.repo.setSymbolVariantQty(ownerId: app.me!.id, productId: p.id, variantId: v.id, qtyUnits: qtyUnits);
     if (!mounted) return;
     if (!silent || !r.ok) toast(context, r.message, error: !r.ok);
     if (r.ok) await _reload();
@@ -223,9 +247,11 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
         else
           for (final p in list)
             _QtyRow(
-              key: ValueKey('qty-${p.id}-${p.stock}-${p.stockType}'),
+              key: ValueKey('qty-${p.id}-${p.stock}-${p.stockType}-${(_variantsByProduct[p.id] ?? const []).map((v) => v.stockSteps).join(',')}'),
               product: p,
+              variants: _variantsByProduct[p.id] ?? const [],
               onSetQty: (q, {silent = true}) => _setQty(p, q, silent: silent),
+              onSetVariantQty: (v, q, {silent = true}) => _setVariantQty(p, v, q, silent: silent),
             ),
       ],
     );
@@ -234,12 +260,22 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
 
 // ============================================================
 // صف الكمية — الصورة + الاسم + الرمز + الوحدة + متدرج (− / رقم / +)
+// v16.19: للمنتجات ذات التشكيلات — سطر لكل تشكيلة بمتدرجه الخاص
+// (المقاس/الموديل/السعة • اللون • RAM) وإجمالي = مجموع التشكيلات.
 // ============================================================
 class _QtyRow extends StatefulWidget {
   final Product product;
+  final List<ProductVariant> variants; // v16.19 تشكيلات المنتج
   final Future<void> Function(num qty, {bool silent}) onSetQty;
+  final Future<void> Function(ProductVariant v, num qty, {bool silent}) onSetVariantQty;
 
-  const _QtyRow({super.key, required this.product, required this.onSetQty});
+  const _QtyRow({
+    super.key,
+    required this.product,
+    this.variants = const [],
+    required this.onSetQty,
+    required this.onSetVariantQty,
+  });
 
   @override
   State<_QtyRow> createState() => _QtyRowState();
@@ -264,6 +300,9 @@ class _QtyRowState extends State<_QtyRow> {
   }
 
   Product get p => widget.product;
+  List<ProductVariant> get _vars => widget.variants;
+  bool get _hasVariants => _vars.isNotEmpty;
+  int get _variantsTotal => _vars.fold(0, (s, v) => s + v.stockSteps);
 
   Future<void> _change(num delta) async {
     if (_busy) return;
@@ -271,6 +310,15 @@ class _QtyRowState extends State<_QtyRow> {
     final cur = p.stepsToUnits(p.stock);
     final next = (cur + delta) < 0 ? 0 : cur + delta;
     await widget.onSetQty(next, silent: true);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// v16.19: متدرج التشكيلة — −/+/ يحفظ stockSteps فورياً كما في الملف المرجعي
+  Future<void> _variantChange(ProductVariant v, int delta) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final next = v.stockSteps + delta;
+    await widget.onSetVariantQty(v, next < 0 ? 0 : next, silent: true);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -301,65 +349,155 @@ class _QtyRowState extends State<_QtyRow> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: A2Z.lineOf(context)),
       ),
-      child: Row(
+      child: Column(
         children: [
-          ProductThumb123(product: p),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 4),
-                Text('${sym.emoji} ${p.category.isNotEmpty ? p.category : sym.name} • الوحدة: ${p.unit}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
-                if (sizes != null && sizes.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text('المقاسات: $sizes', style: TextStyle(fontSize: 10, color: k123Blue, fontWeight: FontWeight.w700)),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (p.tracksQuantity)
-            Row(
-              children: [
-                _stepBtn(Icons.remove_rounded, A2Z.softBgOf(context), A2Z.inkOf(context), () => _change(-1)),
-                const SizedBox(width: 6),
-                SizedBox(
-                  width: 56,
-                  child: TextField(
-                    controller: _ctrl,
-                    enabled: !_busy,
-                    textAlign: TextAlign.center,
-                    keyboardType: const TextInputType.numberWithOptions(),
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          Row(
+            children: [
+              ProductThumb123(product: p),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${sym.emoji} ${p.category.isNotEmpty ? p.category : sym.name} • الوحدة: ${p.unit}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
                     ),
-                    onSubmitted: _typed,
-                    onEditingComplete: () => _typed(_ctrl.text),
-                  ),
+                    if (sizes != null && sizes.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text('المقاسات: $sizes', style: TextStyle(fontSize: 10, color: k123Blue, fontWeight: FontWeight.w700)),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                _stepBtn(Icons.add_rounded, k123Emerald.withValues(alpha: 0.15), k123Emerald, () => _change(1)),
-              ],
-            )
-          else
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: A2Z.okOf(context).withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(p.stockTypeLabel, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+              const SizedBox(width: 8),
+              // v16.19: منتج تشكيلات — الإجمالي = مجموع التشكيلات (الكمية لكل تشكيلة أدناه)
+              if (_hasVariants)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _variantsTotal > 0 ? k123Emerald.withValues(alpha: 0.1) : A2Z.destructiveOf(context).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    children: [
+                      Text('الإجمالي', style: TextStyle(fontSize: 9, color: A2Z.ink3Of(context), fontWeight: FontWeight.w800)),
+                      Text(
+                        '$_variantsTotal',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: _variantsTotal > 0 ? k123Emerald : A2Z.destructiveOf(context)),
+                      ),
+                    ],
+                  ),
+                )
+              else if (p.tracksQuantity)
+                Row(
+                  children: [
+                    _stepBtn(Icons.remove_rounded, A2Z.softBgOf(context), A2Z.inkOf(context), () => _change(-1)),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: 56,
+                      child: TextField(
+                        controller: _ctrl,
+                        enabled: !_busy,
+                        textAlign: TextAlign.center,
+                        keyboardType: const TextInputType.numberWithOptions(),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onSubmitted: _typed,
+                        onEditingComplete: () => _typed(_ctrl.text),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _stepBtn(Icons.add_rounded, k123Emerald.withValues(alpha: 0.15), k123Emerald, () => _change(1)),
+                  ],
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: A2Z.okOf(context).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(p.stockTypeLabel, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+                ),
+            ],
+          ),
+          // v16.19: صفوف التشكيلات — متدرج لكل متغير كما في الملف المرجعي (renderStep2)
+          if (_hasVariants)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              decoration: BoxDecoration(
+                color: A2Z.softBgOf(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border(top: BorderSide(color: A2Z.lineOf(context))),
+              ),
+              child: Column(
+                children: [
+                  for (final v in _vars)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+                      child: Row(
+                        children: [
+                          // دائرة اللون إن وجدت — كما في الملف المرجعي
+                          if ((v.options['اللون'] ?? '').isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 6),
+                              child: Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: color123FromHex(_hexOfColorName(v.options['اللون']!)),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: A2Z.lineOf(context)),
+                                ),
+                              ),
+                            ),
+                          Expanded(
+                            child: Text(
+                              v.label.isEmpty ? 'قياسي' : v.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: v.stockSteps > 0 ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
+                            ),
+                          ),
+                          _stepBtn(Icons.remove_rounded, A2Z.surfaceOf(context), A2Z.inkOf(context), () => _variantChange(v, -1)),
+                          SizedBox(
+                            width: 40,
+                            child: Text(
+                              '${v.stockSteps}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: v.stockSteps > 0 ? k123Emerald : A2Z.destructiveOf(context)),
+                            ),
+                          ),
+                          _stepBtn(Icons.add_rounded, k123Emerald.withValues(alpha: 0.15), k123Emerald, () => _variantChange(v, 1)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
         ],
       ),
     );
+  }
+
+  /// hex اللون بالاسم — من قائمة ألوان الملف المرجعي
+  String _hexOfColorName(String name) {
+    for (final (n, h) in k123Colors) {
+      if (n == name) return h;
+    }
+    return '#64748B';
   }
 
   Widget _stepBtn(IconData icon, Color bg, Color fg, VoidCallback onTap) => InkWell(

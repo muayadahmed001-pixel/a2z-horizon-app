@@ -297,6 +297,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
             _PricingCard(
               key: ValueKey('price123-${p.id}-${p.price}-${p.wholesalePrice}-${p.bulkPrice}-${p.isSpecialPrice}-${p.active}-${p.unit}-${p.pricingType}-${p.unitPrice}-${p.optionsJson.length}'),
               product: p,
+              reload: _reload,
               onSave: ({
                 required unit,
                 required retailText,
@@ -346,8 +347,9 @@ typedef _PricingSave = Future<void> Function({
 class _PricingCard extends StatefulWidget {
   final Product product;
   final _PricingSave onSave;
+  final Future<void> Function() reload; // v16.19 إعادة تحميل بعد حفظ أسعار التشكيلات
 
-  const _PricingCard({super.key, required this.product, required this.onSave});
+  const _PricingCard({super.key, required this.product, required this.onSave, required this.reload});
 
   @override
   State<_PricingCard> createState() => _PricingCardState();
@@ -363,6 +365,11 @@ class _PricingCardState extends State<_PricingCard> {
   late final TextEditingController _bulkCtrl;
   // v16.18.3: تعديل سعر التكلفة من شاشة التسعير — يُحفظ مع الأسعار
   late final TextEditingController _costCtrl;
+
+  // ---------- v16.19: أسعار التشكيلات (ملابس/أحذية/أثاث/إلكترونيات) ----------
+  List<ProductVariant> _variants = [];
+  final Map<int, TextEditingController> _variantPriceCtrls = {};
+  bool _savedVariantPrices = false; // إعادة تحميل القائمة حتى لو فشل الحفظ الرئيسي لاحقاً
 
   // ---------- v16.18.4: محرر الوجبات (الأحجام + الإضافات) ----------
   final List<_SzRow> _sizes = [];
@@ -391,6 +398,25 @@ class _PricingCardState extends State<_PricingCard> {
     // غير المسعّر يُفتح تلقائياً للتسعير الفوري — كما في الملف المرجعي
     _expanded = p.price <= 0;
     _prefillSmartEditors();
+    _loadVariants();
+  }
+
+  /// v16.19: تحميل تشكيلات المنتج — محرر أسعار المتغيرات كما في الملف
+  /// المرجعي المحدّث (data-vprice + حفظ أسعار المتغيرات)
+  Future<void> _loadVariants() async {
+    try {
+      final app = context.read<AppState>();
+      final rows = await app.repo.variantsOf(widget.product.id);
+      if (!mounted) return;
+      setState(() {
+        _variants = rows;
+        for (final v in rows) {
+          _variantPriceCtrls[v.id]?.dispose();
+          final eff = (v.price != null && v.price! > 0) ? v.price! : (widget.product.price + v.priceDelta);
+          _variantPriceCtrls[v.id] = TextEditingController(text: eff > 0 ? Money.fmt(eff) : '');
+        }
+      });
+    } catch (_) {}
   }
 
   /// v16.18.4: تعبئة محررات التسعير الذكي من حالة المنتج الحالية —
@@ -457,6 +483,9 @@ class _PricingCardState extends State<_PricingCard> {
     _wholesaleCtrl.dispose();
     _bulkCtrl.dispose();
     _costCtrl.dispose();
+    for (final c in _variantPriceCtrls.values) {
+      c.dispose();
+    }
     _refPriceCtrl.dispose();
     _newAdNameCtrl.dispose();
     _newAdPriceCtrl.dispose();
@@ -478,10 +507,24 @@ class _PricingCardState extends State<_PricingCard> {
   bool get _isMeal => isFoodSymbol123(symbol123ForProduct(p.emoji).id);
   bool get _sellsByWeight => sellsByWeight123(symbol123ForProduct(p.emoji).id);
 
+  /// hex اللون بالاسم — من قائمة ألوان الملف المرجعي
+  String _hexOfColorName(String name) {
+    for (final (n, h) in k123Colors) {
+      if (n == name) return h;
+    }
+    return '#64748B';
+  }
+
   Future<void> _save() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
+      // v16.19: منتجات التشكيلات — أسعار المتغيرات أولاً (سعر التجزئة =
+      // أقل سعر تشكيلة كما في الملف المرجعي) ثم التسعير الأساسي
+      if (_variants.isNotEmpty) {
+        final ok = await _saveVariantPrices();
+        if (!ok) return;
+      }
       if (_isMeal) {
         await _saveMeal();
       } else if (_sellsByWeight) {
@@ -496,7 +539,62 @@ class _PricingCardState extends State<_PricingCard> {
           if (p.price > 0) _expanded = false;
         });
       }
+      // v16.19: أسعار التشكيلات حُفظت فعلاً — حدّث القائمة دائماً كي تعكس
+      // الحالة الجديدة حتى لو تعطل الحفظ الرئيسي بعدها
+      if (_savedVariantPrices) {
+        await widget.reload();
+      }
     }
+  }
+
+  /// v16.19: حفظ أسعار المتغيرات — كما في الملف المرجعي المحدّث
+  /// («حفظ أسعار المتغيرات»: retailPrice = min(أسعار التشكيلات)) —
+  /// يُحفظ لكل تشكيلة سعرها الصريح مع الإبقاء على مخزونها وصورتها،
+  /// ويعيد false عند غياب أي سعر صالح.
+  Future<bool> _saveVariantPrices() async {
+    final priced = <int>{};
+    for (final v in _variants) {
+      final t = (_variantPriceCtrls[v.id]?.text ?? '').trim();
+      final val = t.isEmpty ? 0 : Money.parseCur(t);
+      if (val > 0) priced.add(v.id);
+    }
+    if (priced.isEmpty) {
+      toast(context, 'أدخل سعراً واحداً على الأقل لتشكيلات المنتج (المقاس/اللون…)', error: true);
+      return false;
+    }
+    final app = context.read<AppState>();
+    final r = await app.repo.saveProductVariants(
+      ownerId: app.me!.id,
+      storeId: widget.product.storeId,
+      productId: widget.product.id,
+      variants: [
+        for (final v in _variants)
+          (
+            options: v.options,
+            price: priced.contains(v.id) ? Money.parseCur(_variantPriceCtrls[v.id]!.text) : null,
+            priceDelta: v.priceDelta,
+            stockSteps: v.stockSteps,
+            barcode: v.barcode,
+            image: v.image,
+          ),
+      ],
+    );
+    if (!mounted) return false;
+    if (!r.ok) {
+      toast(context, r.message, error: true);
+      return false;
+    }
+    // سعر التجزئة = أقل سعر تشكيلة صالح — كما في الملف المرجعي حرفياً
+    var minPrice = 1 << 62;
+    for (final id in priced) {
+      final v = _variants.firstWhere((x) => x.id == id);
+      final pv = Money.parseCur(_variantPriceCtrls[id]!.text);
+      if (pv > 0 && pv < minPrice) minPrice = pv;
+    }
+    _retailCtrl.text = Money.fmt(minPrice);
+    _savedVariantPrices = true;
+    toast(context, 'حُفظت أسعار ${priced.length} تشكيلة ✅ — سعر البيع = الأقل');
+    return true;
   }
 
   /// حفظ الوجبات 🍔 — الأحجام بأسعارها المطلقة → مجموعة «الحجم» (إجبارية)،
@@ -561,6 +659,10 @@ class _PricingCardState extends State<_PricingCard> {
         return;
       }
       _retailCtrl.text = Money.fmt(ref);
+      // v16.19: الإبقاء على مجموعات أخرى (التجهيز…) — لا تُمسح عند البيع بالمبلغ
+      final preserved = encodeOptionGroups(
+        decodeOptionGroups(p.optionsJson).where((g) => g.title.trim() != 'وحدة البيع').toList(),
+      );
       await widget.onSave(
         unit: _unit,
         retailText: _retailCtrl.text,
@@ -570,7 +672,7 @@ class _PricingCardState extends State<_PricingCard> {
         costText: _costCtrl.text,
         pricingType: 'WEIGHT',
         unitPrice: ref,
-        optionsJson: '',
+        optionsJson: preserved,
       );
       return;
     }
@@ -582,6 +684,10 @@ class _PricingCardState extends State<_PricingCard> {
     }
     final base = Money.parseCur(priced.first.price.text);
     _unit = priced.first.name.trim();
+    // v16.19: الإبقاء على مجموعات أخرى (التجهيز…) في مسار الوحدة الواحدة أيضاً
+    final preservedSingle = encodeOptionGroups(
+      decodeOptionGroups(p.optionsJson).where((g) => g.title.trim() != 'وحدة البيع').toList(),
+    );
     if (priced.length == 1) {
       _retailCtrl.text = Money.fmt(base);
       await widget.onSave(
@@ -592,7 +698,7 @@ class _PricingCardState extends State<_PricingCard> {
         special: _special,
         costText: _costCtrl.text,
         pricingType: 'FIXED',
-        optionsJson: '',
+        optionsJson: preservedSingle,
       );
       return;
     }
@@ -678,6 +784,20 @@ class _PricingCardState extends State<_PricingCard> {
                               style: TextStyle(fontSize: 10.5, color: k123Blue, fontWeight: FontWeight.w700),
                             ),
                           ),
+                        // v16.19 من الملف المرجعي المحدّث: الربح التقديري = سعر البيع − التكلفة
+                        // (أخضر إن ربحاً وأحمر إن خسارة) — يظهر فقط عند توفر الاثنين
+                        if (p.costPrice > 0 && p.price > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              'الربح التقديري: ${Money.fmt(p.price - p.costPrice)} ر.ي',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: p.price - p.costPrice >= 0 ? k123Emerald : A2Z.destructiveOf(context),
+                              ),
+                            ),
+                          ),
                         if (typeBadge.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
@@ -722,6 +842,59 @@ class _PricingCardState extends State<_PricingCard> {
                   if (_isMeal) ..._buildMealEditor(context, sym),
                   if (_sellsByWeight) ..._buildWeightEditor(context, sym),
                   if (!_isMeal && !_sellsByWeight) ..._buildSimpleEditor(context, sym, units),
+                  // v16.19: محرر أسعار التشكيلات — كما في الملف المرجعي المحدّث
+                  // (سطر لكل تشكيلة بحقل سعرها + سعر التجزئة = الأقل)
+                  if (_variants.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text('أسعار التشكيلات (${_variants.length}) — سعر البيع الأساسي = أقل سعر تشكيلة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Purple)),
+                    const SizedBox(height: 6),
+                    for (final v in _variants)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            if ((v.options['اللون'] ?? '').isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: 6),
+                                child: Container(
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color: color123FromHex(_hexOfColorName(v.options['اللون']!)),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: A2Z.lineOf(context)),
+                                  ),
+                                ),
+                              ),
+                            Expanded(
+                              child: Text(
+                                v.label.isEmpty ? 'قياسي' : v.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 110,
+                              child: TextField(
+                                controller: _variantPriceCtrls[v.id],
+                                enabled: !_busy,
+                                textAlign: TextAlign.center,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+                                decoration: InputDecoration(
+                                  hintText: 'سعر التشكيلة',
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                  ],
                   // v16.18.3: سعر التكلفة — تعديل من هنا، يُحفظ مع التسعير، للتاجر فقط
                   const SizedBox(height: 8),
                   TextField(

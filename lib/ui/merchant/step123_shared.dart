@@ -15,6 +15,7 @@ import '../../data/models.dart';
 const Color k123Blue = Color(0xFF1565C0);
 const Color k123Emerald = Color(0xFF059669);
 const Color k123Amber = Color(0xFFF59E0B);
+const Color k123Purple = Color(0xFF7C3AED); // v16.19 بطاقات التشكيلات — كما في الملف المرجعي المحدّث
 
 /// صورة مصغرة للمنتج: الصورة الملتقطة إن وجدت وإلا رمز المنتج
 class ProductThumb123 extends StatelessWidget {

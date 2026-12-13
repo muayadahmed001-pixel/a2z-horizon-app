@@ -1,12 +1,20 @@
 // ============================================================
-// A2Z HORIZON — الشاشة (١) إدخال المنتج — نظام ١-٢-٣ (v16.17.1)
+// A2Z HORIZON — الشاشة (١) إدخال المنتج — نظام ١-٢-٣ (v16.19)
 // شاشة Scaffold مستقلة تماماً تُفتح مباشرة من بطاقة (١) في الرئيسية،
-// بنفس سير عمل الملف المرجعي a2z_123_prototype.html:
+// بنفس سير عمل الملف المرجعي المحدّث A2Z_Horizon_Product_System_Updated:
 //  • تبدأ باختيار رمز المنتج من شبكة الرموز الـ 16.
-//  • الحقول الإضافية تتغير تلقائياً حسب الرمز (الملابس والأحذية تُظهر
-//    المقاسات والألوان؛ الجزارة والبهارات تضبط الوحدة على كيلو؛ الوقود على لتر).
+//  • v16.19: حقول مواصفات منفصلة لكل رمز (pills/نص/أرقام — مدة التحضير،
+//    نوع اللحم، درجة الطحن، الجهد، التركيز، الأبعاد…، كما في الملف المرجعي)
+//    تُحفظ في attributesJson وتظهر للزبون في جدول «المواصفات».
+//  • v16.19: خيارات التجهيز المقدمة للعميل (التقطيع للحوم، حالة الطحن
+//    للبهارات، نوع الخدمة للوقود) — مجموعة مجانية يراها الزبون ويختار منها.
+//  • v16.19: تشكيلات حقيقية بمحاور متعددة (ملابس/أحذية: مقاس×لون،
+//    أثاث: موديل×لون، إلكترونيات: سعة×لون×RAM) مع صورة خاصة لكل لون —
+//    «المخزون والسعر يبدآن بصفر» ويُملآن من (٢) و(٣).
+//  • سعر التكلفة NOT هنا — من الملف المرجعي المحدّث انتقل حصراً إلى
+//    شاشة (٣) التسعير (للتاجر فقط) — هنا إدخال نظيف بحقول منفصلة فقط.
 //  • الحقول: اسم المنتج (إجباري)، صورة المنتج (إجبارية — كاميرا/معرض
-//    أو أيقونة الرمز الجاهزة)، سعر التكلفة (اختياري)، الوصف (اختياري)،
+//    أو أيقونة الرمز الجاهزة)، الوصف (اختياري)،
 //    الباركود/الرقم التسلسلي (اختياري مع زر مسح بالكاميرا).
 //  • «حفظ المنتج»: يُحفظ وتُفرّغ الحقول فوراً لإضافة المنتج التالي،
 //    والمنتج يظهر تلقائياً في شاشتي (٢) و(٣) لأنه يُقرأ من القاعدة نفسها.
@@ -42,7 +50,6 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
   // ---------- نموذج الإدخال ----------
   String _symbolId = 'meals';
   final _nameCtrl = TextEditingController();
-  final _costCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _serialCtrl = TextEditingController();
   final List<String> _images = [];
@@ -51,6 +58,15 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
   bool _saving = false;
   final List<String> _sizes = [];
   final List<String> _colors = [];
+
+  // ---------- v16.19 من الملف المرجعي المحدّث ----------
+  final Map<String, String> _attrValues = {}; // قيم حقول النص/الرقم
+  final Map<String, String> _attrPills = {}; // الخيار المختار لكل حقل pills
+  final List<String> _preps = []; // خيارات التجهيز المفعّلة (تظهر للعميل)
+  final Map<String, String> _colorImages = {}; // صورة خاصة لكل لون
+  final List<String> _axis1 = []; // المحور الأول (أثاث: موديل/مقاعد — إلكترونيات: سعة)
+  final List<String> _axis3 = []; // المحور الثالث (إلكترونيات: RAM)
+  bool _colorImgBusy = false;
 
   // ---------- v16.18.3: وضع الحذف متعدد الاختيار (أعلى الشاشة) ----------
   bool _deleteMode = false;
@@ -80,7 +96,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
 
   @override
   void dispose() {
-    for (final c in [_nameCtrl, _costCtrl, _descCtrl, _serialCtrl, _editNameCtrl, _editSerialCtrl]) {
+    for (final c in [_nameCtrl, _descCtrl, _serialCtrl, _editNameCtrl, _editSerialCtrl]) {
       c.dispose();
     }
     super.dispose();
@@ -113,6 +129,44 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
   }
 
   ProductSymbolSpec get _symbol => symbol123ById(_symbolId);
+
+  /// hex لون معروف بالاسم من قائمة الملف المرجعي — وإلا الرمادي
+  String _hexOfColor(String name) {
+    for (final (n, h) in k123Colors) {
+      if (n == name) return h;
+    }
+    return '#64748B';
+  }
+
+  // ---------- v16.19: صورة خاصة لكل لون (تتغير عند اختيار العميل للون) ----------
+  Future<void> _pickColorImage(String colorName) async {
+    if (_colorImgBusy) return;
+    setState(() => _colorImgBusy = true);
+    try {
+      final f = await A2ZImagePick.pick(context, maxWidth: 800, imageQuality: 65);
+      if (f == null) {
+        if (mounted) setState(() => _colorImgBusy = false);
+        return;
+      }
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 220 * 1024) {
+        if (mounted) {
+          setState(() => _colorImgBusy = false);
+          toast(context, 'حجم الصورة كبير — اختر صورة أصغر', error: true);
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _colorImages[colorName] = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+          _colorImgBusy = false;
+        });
+        toast(context, 'تم رفع صورة اللون ($colorName) ✅');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _colorImgBusy = false);
+    }
+  }
 
   // ---------- الصورة: كاميرا/معرض أو أيقونة الرمز الجاهزة ----------
   Future<void> _pickImage() async {
@@ -148,6 +202,50 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
   }
 
   // ---------- حفظ المنتج: حفظ + تفريغ فوري للحقول ----------
+  /// v16.19: توليد التشكيلات من المحاور — كما في الملف المرجعي المحدّث
+  /// (generateVariantsFromAxes): كل تركيبة (محور١ × لون × محور٣) بملصق
+  /// «قيمة • لون • قيمة» وصورة اللون إن رُفعت. المخزون والسعر يبدآن بصفر.
+  List<({Map<String, String> options, String label, String image})> _buildVariantSpecs() {
+    final sym = _symbol;
+    if (!sym.hasVariants) return const [];
+    final a1 = sym.axis1Options.isNotEmpty ? _axis1 : _sizes; // أثاث/إلكترونيات: محورها الخاص، ملابس/أحذية: المقاسات
+    final a1Key = sym.axis1Label.isNotEmpty ? sym.axis1Label : 'المقاس';
+    final a3 = sym.axis3Options.isNotEmpty ? _axis3 : const <String>[];
+    final out = <({Map<String, String> options, String label, String image})>[];
+    final eff1 = a1.isEmpty ? <String>['قياسي'] : a1;
+    final eff2 = _colors.isEmpty ? <String>['افتراضي'] : _colors;
+    final eff3 = a3.isEmpty ? <String>[''] : a3;
+    for (final v1 in eff1) {
+      for (final v2 in eff2) {
+        for (final v3 in eff3) {
+          final opts = <String, String>{};
+          if (v1 != 'قياسي') opts[a1Key] = v1;
+          if (v2 != 'افتراضي') opts['اللون'] = v2;
+          if (v3.isNotEmpty) opts[sym.axis3Label] = v3;
+          final parts = [
+            if (v1 != 'قياسي') v1,
+            if (v2 != 'افتراضي') v2,
+            if (v3.isNotEmpty) v3,
+          ];
+          out.add((options: opts, label: parts.isEmpty ? 'قياسي' : parts.join(' • '), image: _colorImages[v2] ?? ''));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// سطر المحاور بصيغة النص القديمة — «المقاس: M, L | اللون: أسود»
+  String get _variantsText {
+    final sym = _symbol;
+    if (!sym.hasVariants) return '';
+    final parts = <String>[];
+    if (_sizes.isNotEmpty) parts.add('المقاس: ${_sizes.join(', ')});
+    if (_axis1.isNotEmpty) parts.add('${sym.axis1Label.isEmpty ? 'الموديل' : sym.axis1Label}: ${_axis1.join(', ')});
+    if (_colors.isNotEmpty) parts.add('اللون: ${_colors.join(', ')});
+    if (_axis3.isNotEmpty) parts.add('${sym.axis3Label.isEmpty ? 'RAM' : sym.axis3Label}: ${_axis3.join(', ')});
+    return parts.join(' | ');
+  }
+
   Future<void> _save() async {
     final app = context.read<AppState>();
     final sid = _storeId;
@@ -163,15 +261,18 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
       toast(context, 'لا يمكن الحفظ بدون صورة — صوّر المنتج أو اختر من المعرض، أو اضغط «استخدم أيقونة الرمز جاهزة»', error: true);
       return;
     }
-    final costText = _costCtrl.text.trim();
-    var cost = 0;
-    if (costText.isNotEmpty) {
-      cost = Money.parseCur(costText);
-      if (cost <= 0) {
-        toast(context, 'سعر التكلفة: أدخل رقماً صحيحاً أكبر من صفر أو اتركه فارغاً', error: true);
-        return;
+    // v16.19: المواصفات المنفصلة — قيم النص/الرقم + خيارات pills المختارة
+    final attrs = <String, String>{};
+    for (final f in _symbol.fields) {
+      final pill = _attrPills[f.key];
+      if (f.type == SymbolFieldType.pills) {
+        if (pill != null && pill.isNotEmpty) attrs[f.key] = pill;
+      } else {
+        final v = (_attrValues[f.key] ?? '').trim();
+        if (v.isNotEmpty) attrs[f.key] = v;
       }
     }
+    final specs = _buildVariantSpecs();
     setState(() => _saving = true);
     final r = await app.repo.createSymbolProductBasics(
       ownerId: app.me!.id,
@@ -181,11 +282,14 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
       defaultUnit: _symbol.defaultUnit,
       name: name,
       images: _images,
-      costPrice: cost,
       desc: _descCtrl.text,
       barcode: _serialCtrl.text.trim(),
       sizes: _symbol.hasVariants ? List<String>.from(_sizes) : const [],
       colors: _symbol.hasVariants ? List<String>.from(_colors) : const [],
+      attributes: attrs,
+      prepOptions: List<String>.from(_preps),
+      variantSpecs: specs,
+      variantsText: _variantsText,
       stockType: _symbolId == 'meals' ? 'PREPARED' : 'STOCK',
     );
     if (!mounted) return;
@@ -194,13 +298,18 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
       if (r.ok) {
         // تفريغ فوري لإضافة المنتج التالي (سير الملف المرجعي)
         _nameCtrl.clear();
-        _costCtrl.clear();
         _descCtrl.clear();
         _serialCtrl.clear();
         _images.clear();
         _useIcon = true;
         _sizes.clear();
         _colors.clear();
+        _attrValues.clear();
+        _attrPills.clear();
+        _preps.clear();
+        _colorImages.clear();
+        _axis1.clear();
+        _axis3.clear();
       }
     });
     toast(context, r.message, error: !r.ok);
@@ -384,6 +493,16 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                   _symbolId = s.id;
                   _sizes.clear();
                   _colors.clear();
+                  _axis1.clear();
+                  _axis3.clear();
+                  _attrValues.clear();
+                  _attrPills.clear();
+                  _colorImages.clear();
+                  // v16.19: خيارات التجهيز مفعّلة افتراضياً لكل الرمز —
+                  // كما في الملف المرجعي عند إنشاء منتج جديد
+                  _preps
+                    ..clear()
+                    ..addAll(s.prepOptions);
                 }),
                 child: Container(
                   padding: const EdgeInsets.all(6),
@@ -428,10 +547,20 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                     const SizedBox(height: 3),
                     Text(
                       sym.hasVariants
-                          ? 'تم تفعيل حقول الألوان والمقاسات تلقائياً لهذا الرمز.'
+                          ? 'توليد التشكيلات مفعّل (المحاور × الألوان بصورها) — المخزون والسعر يبدآن بصفر.'
                           : 'وحدة القياس الافتراضية لهذا الرمز: ${sym.defaultUnit}${sym.id == 'fuel' ? ' (الوقود باللتر)' : sym.id == 'meat' || sym.id == 'fish' || sym.id == 'spices' || sym.id == 'fruits' ? ' (الوزن بالكيلو)' : ''} — تُعدل في التسعير.',
                       style: TextStyle(fontSize: 10.5, height: 1.5, color: A2Z.ink3Of(context)),
                     ),
+                    if (sym.fields.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text('مواصفات خاصة بهذا الرمز تُدخل أدناه وتظهر للزبون في «المواصفات».', style: TextStyle(fontSize: 10.5, height: 1.5, color: A2Z.ink3Of(context))),
+                      ),
+                    if (sym.prepOptions.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text('خيارات التجهيز (${sym.prepLabel}) يراها العميل عند الشراء.', style: TextStyle(fontSize: 10.5, height: 1.5, color: A2Z.ink3Of(context))),
+                      ),
                   ],
                 ),
               ),
@@ -539,7 +668,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
             ),
           ],
         ),
-        // ---------- بطاقة المقاسات والألوان (رموز الموضة تلقائياً) ----------
+        // ---------- بطاقة التشكيلات (ملابس/أحذية: مقاس×لون — أثاث: موديل×لون — إلكترونيات: سعة×لون×RAM) ----------
         if (sym.hasVariants) ...[
           const SizedBox(height: 12),
           Container(
@@ -552,24 +681,33 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('المقاسات المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                // v16.19: المحور الأول — أثاث: الموديل/عدد المقاعد، إلكترونيات: السعة، ملابس/أحذية: المقاسات
+                Text(sym.axis1Label.isNotEmpty ? '${sym.axis1Label}:' : 'المقاسات المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final sz in (sym.isShoes ? k123ShoeSizes : k123ClothingSizes))
+                    for (final v1 in (sym.axis1Options.isNotEmpty ? sym.axis1Options : (sym.isShoes ? k123ShoeSizes : k123ClothingSizes)))
                       InkWell(
                         borderRadius: BorderRadius.circular(10),
-                        onTap: () => setState(() => _sizes.contains(sz) ? _sizes.remove(sz) : _sizes.add(sz)),
+                        onTap: () {
+                          setState(() {
+                            if (sym.axis1Options.isNotEmpty) {
+                              _axis1.contains(v1) ? _axis1.remove(v1) : _axis1.add(v1);
+                            } else {
+                              _sizes.contains(v1) ? _sizes.remove(v1) : _sizes.add(v1);
+                            }
+                          });
+                        },
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: _sizes.contains(sz) ? k123Blue : A2Z.surfaceOf(context),
+                            color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? k123Blue : A2Z.surfaceOf(context),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _sizes.contains(sz) ? k123Blue : A2Z.lineOf(context)),
+                            border: Border.all(color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? k123Blue : A2Z.lineOf(context)),
                           ),
-                          child: Text(sz, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _sizes.contains(sz) ? Colors.white : A2Z.inkSoftOf(context))),
+                          child: Text(v1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? Colors.white : A2Z.inkSoftOf(context))),
                         ),
                       ),
                   ],
@@ -584,7 +722,10 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                     for (final (cname, hex) in k123Colors)
                       InkWell(
                         borderRadius: BorderRadius.circular(10),
-                        onTap: () => setState(() => _colors.contains(cname) ? _colors.remove(cname) : _colors.add(cname)),
+                        onTap: () => setState(() {
+                          _colors.contains(cname) ? _colors.remove(cname) : _colors.add(cname);
+                          if (!_colors.contains(cname)) _colorImages.remove(cname);
+                        }),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                           decoration: BoxDecoration(
@@ -612,31 +753,225 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                       ),
                   ],
                 ),
+                // v16.19: المحور الثالث (إلكترونيات: الذاكرة العشوائية RAM)
+                if (sym.axis3Options.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text('${sym.axis3Label}:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final v3 in sym.axis3Options)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => setState(() => _axis3.contains(v3) ? _axis3.remove(v3) : _axis3.add(v3)),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: _axis3.contains(v3) ? k123Blue : A2Z.surfaceOf(context),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: _axis3.contains(v3) ? k123Blue : A2Z.lineOf(context)),
+                            ),
+                            child: Text(v3, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _axis3.contains(v3) ? Colors.white : A2Z.inkSoftOf(context))),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                // v16.19: صورة خاصة لكل لون — تتغير تلقائياً عند اختيار العميل للون
+                if (_colors.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.only(top: 8),
+                    decoration: BoxDecoration(border: Border(top: BorderSide(color: A2Z.lineOf(context)))),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('📸 صورة خاصة لكل لون (اختياري — تتغير تلقائياً عند اختيار العميل للون):', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
+                        const SizedBox(height: 6),
+                        for (final cName in _colors)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 5),
+                            child: Row(
+                              children: [
+                                if ((_colorImages[cName] ?? '').isNotEmpty)
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.memory(base64Decode(_colorImages[cName]!.split(',').last), width: 30, height: 30, fit: BoxFit.cover, gaplessPlayback: true),
+                                  )
+                                else
+                                  Container(
+                                    width: 30,
+                                    height: 30,
+                                    decoration: BoxDecoration(color: color123FromHex(_hexOfColor(cName)), shape: BoxShape.circle, border: Border.all(color: A2Z.lineOf(context))),
+                                  ),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(cName, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)))),
+                                TextButton(
+                                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 30), textStyle: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
+                                  onPressed: _colorImgBusy ? null : () => _pickColorImage(cName),
+                                  child: Text((_colorImages[cName] ?? '').isNotEmpty ? 'تغيير' : 'رفع'),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+                // v16.19: عدّاد التركيبات — كما في الملف المرجعي المحدّث
+                if (_sizes.isNotEmpty || _axis1.isNotEmpty || _colors.isNotEmpty || _axis3.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: k123Purple.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: k123Purple.withValues(alpha: 0.35)),
+                      ),
+                      child: Text(
+                        'سيتم إنشاء ${_buildVariantSpecs().length} تركيبة حسب الخيارات المحددة. المخزون والسعر يبدآن بصفر ولا يتم افتراض كميات غير مدخلة.',
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF6D28D9)),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
         ],
-        const SizedBox(height: 10),
-        // ---------- v16.18.3 سعر التكلفة: يُدخل هنا ويظهر للتاجر فقط — لا يراه العميل ولا المنافس ==========
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: k123Blue.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: k123Blue.withValues(alpha: 0.3)),
-          ),
-          child: TextField(
-            controller: _costCtrl,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'سعر التكلفة (للتاجر فقط — لا يظهر للعميل) *',
-              hintText: 'تكلفة الشراء أو التحضير',
-              border: InputBorder.none,
-              isDense: true,
-              prefixIcon: Icon(Icons.payments_outlined, size: 20),
+        // ---------- v16.19: مواصفات الرمز (حقول منفصلة — الملف المرجعي المحدّث) ----------
+        if (sym.fields.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: A2Z.surfaceOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: k123Blue.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${sym.emoji} مواصفات ${sym.name} (حقول منفصلة وسهلة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Blue)),
+                const SizedBox(height: 8),
+                // الحقول النصفية (الأبعاد ثلاثة في سطر) — كالأثاث
+                if (sym.fields.any((f) => f.half)) ...[
+                  Row(
+                    children: [
+                      for (final f in sym.fields.where((f) => f.half))
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 4),
+                            child: TextField(
+                              key: ValueKey('attr-${f.key}-$_symbolId'),
+                              keyboardType: f.type == SymbolFieldType.number ? TextInputType.number : null,
+                              decoration: InputDecoration(
+                                labelText: f.label,
+                                hintText: f.placeholder,
+                                border: const OutlineInputBorder(),
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+                              ),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, textAlign: TextAlign.center),
+                              onChanged: (v) => _attrValues[f.key] = v,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                // بقية الحقول: pills أو نص حر
+                for (final f in sym.fields.where((f) => !f.half))
+                  if (f.type == SymbolFieldType.pills) ...[
+                    Text(f.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final opt in f.options)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => setState(() => _attrPills[f.key] = opt),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: _attrPills[f.key] == opt ? k123Blue : A2Z.surfaceOf(context),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _attrPills[f.key] == opt ? k123Blue : A2Z.lineOf(context)),
+                              ),
+                              child: Text(opt, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _attrPills[f.key] == opt ? Colors.white : A2Z.inkSoftOf(context))),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 9),
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: TextField(
+                        key: ValueKey('attr-${f.key}-$_symbolId'),
+                        keyboardType: f.type == SymbolFieldType.number ? TextInputType.number : null,
+                        decoration: InputDecoration(
+                          labelText: f.label,
+                          hintText: f.placeholder,
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onChanged: (v) => _attrValues[f.key] = v,
+                      ),
+                    ),
+              ],
             ),
           ),
-        ),
+        ],
+        // ---------- v16.19: خيارات التجهيز المقدمة للعميل (لحم/بهارات/وقود) ----------
+        if (sym.prepOptions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: A2Z.surfaceOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: k123Emerald.withValues(alpha: 0.45)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(sym.prepLabel, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Emerald)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final pr in sym.prepOptions)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _preps.contains(pr) ? _preps.remove(pr) : _preps.add(pr)),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: _preps.contains(pr) ? k123Emerald : A2Z.surfaceOf(context),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: _preps.contains(pr) ? k123Emerald : A2Z.lineOf(context)),
+                          ),
+                          child: Text(
+                            _preps.contains(pr) ? '✓ $pr' : pr,
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _preps.contains(pr) ? Colors.white : A2Z.inkSoftOf(context)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text('يراها العميل ويختار منها عند الشراء — مجانية (للتاجر فقط تحديدها هنا)', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         TextField(
           controller: _descCtrl,
@@ -725,14 +1060,15 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
                           ),
-                          if (p.costPrice > 0)
+                          // v16.19: سطر المحاور كما في الملف المرجعي («N متغيرات» + المحاور)
+                          if (p.variants.trim().isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 3),
                               child: Text(
-                                'التكلفة: ${Money.fmt(p.costPrice)} — للتاجر فقط',
+                                p.variants,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: k123Blue),
+                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: k123Purple),
                               ),
                             ),
                         ],
@@ -942,7 +1278,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(color: k123Blue.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(10)),
-                child: Text('سعر التكلفة الحالي: ${Money.fmt(p.costPrice)} — يُعدَّل من شاشة (١) عند إعادة الإدخال أو من نموذج التاجر الكامل', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
+                child: Text('سعر التكلفة الحالي: ${Money.fmt(p.costPrice)} — يُعدَّل من شاشة (٣) التسعير', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
               ),
             const SizedBox(height: 14),
             FilledButton.icon(

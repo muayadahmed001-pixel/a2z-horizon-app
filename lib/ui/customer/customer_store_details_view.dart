@@ -1147,7 +1147,14 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                     ? () => _openProductInquiry(p, 'special')
                                                     : p.isTimeBased
                                                         ? () => _openProductInquiry(p, 'book')
-                                                        : () => _addToCart(p.id),
+                                                        : () {
+                                                            // v16.19: منتج التشكيلات يُفتح للتفصيل لاختيار المقاس/اللون أولاً
+                                                            if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) {
+                                                              _openProductDetail(p);
+                                                            } else {
+                                                              _addToCart(p.id);
+                                                            }
+                                                          }
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: p.isOutOfStock ? Colors.grey : (p.hasSpecialPrice ? const Color(0xFFB45309) : A2Z.royalBlue),
                                               foregroundColor: Colors.white,
@@ -1190,7 +1197,16 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                 IconButton(
                                                   tooltip: 'زيادة الكمية',
                                                   icon: const Icon(Icons.add, size: 16, color: A2Z.royalBlue),
-                                                  onPressed: (!p.tracksQuantity || qty < p.stock) ? () => _addToCart(p.id) : null,
+                                                  onPressed: (!p.tracksQuantity || qty < p.stock)
+                                                      ? () {
+                                                          // v16.19: منتج التشكيلات — اختيار التشكيلة من صفحة التفصيل
+                                                          if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) {
+                                                            _openProductDetail(p);
+                                                          } else {
+                                                            _addToCart(p.id);
+                                                          }
+                                                        }
+                                                      : null,
                                                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                                   padding: EdgeInsets.zero,
                                                 ),
