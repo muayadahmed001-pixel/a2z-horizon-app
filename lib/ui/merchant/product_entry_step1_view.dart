@@ -239,10 +239,10 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
     final sym = _symbol;
     if (!sym.hasVariants) return '';
     final parts = <String>[];
-    if (_sizes.isNotEmpty) parts.add('المقاس: ${_sizes.join(', ')});
+    if (_sizes.isNotEmpty) parts.add('المقاس: ${_sizes.join(', ')}');
     final a1Label = sym.axis1Label.isEmpty ? 'الموديل' : sym.axis1Label;
     if (_axis1.isNotEmpty) parts.add('$a1Label: ${_axis1.join(', ')}');
-    if (_colors.isNotEmpty) parts.add('اللون: ${_colors.join(', ')});
+    if (_colors.isNotEmpty) parts.add('اللون: ${_colors.join(', ')}');
     final a3Label = sym.axis3Label.isEmpty ? 'RAM' : sym.axis3Label;
     if (_axis3.isNotEmpty) parts.add('$a3Label: ${_axis3.join(', ')}');
     return parts.join(' | ');

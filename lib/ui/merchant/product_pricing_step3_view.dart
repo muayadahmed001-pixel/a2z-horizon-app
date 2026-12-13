@@ -587,7 +587,6 @@ class _PricingCardState extends State<_PricingCard> {
     // سعر التجزئة = أقل سعر تشكيلة صالح — كما في الملف المرجعي حرفياً
     var minPrice = 1 << 62;
     for (final id in priced) {
-      final v = _variants.firstWhere((x) => x.id == id);
       final pv = Money.parseCur(_variantPriceCtrls[id]!.text);
       if (pv > 0 && pv < minPrice) minPrice = pv;
     }

@@ -1076,7 +1076,6 @@ class Repo {
           'unit': unit,
           'unitStep': 1.0,
           'pricingType': 'FIXED',
-          'optionsJson': '',
           'unitPrice': 0,
           'stockType': effStockType,
           'availableTimesJson': '',
