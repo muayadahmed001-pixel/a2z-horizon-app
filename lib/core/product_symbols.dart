@@ -235,8 +235,12 @@ const List<ProductSymbolSpec> kProductSymbols = [
       SymbolFieldSpec(key: 'صرف الدواء', label: 'صرف الدواء', type: SymbolFieldType.pills, options: ['بدون وصفة طبية', 'يتطلب وصفة طبية']),
     ],
   ),
-  // 📱 إلكترونيات — الشركة والموديل والشبكة والضمان
-  // + تشكيلات ثلاثية المحاور: السعة × اللون × RAM — كما في الملف المرجعي
+  // 📱 إلكترونيات — قرار العميل ٢٠٢٦/١٢/١٣ (بدقة):
+  // الحقول الأربعة الأساس لأي جهاز إلكتروني — نص حر يكتبه التاجر بنفسه
+  // (الذاكرة الداخلية / الرام أو المعالج / البطارية والشرائح / الإصدار أو
+  // الموديل) تُحفظ في attributesJson وتظهر للزبون في «المواصفات».
+  // محور RAM أُلغي (انتقل لحقل النص) — وعند الألوان صار «حالة الجهاز»
+  // بدل سعة التخزين: وارد أمريكي/جديد/مستخدم/مطبع/مشروخ/يدعم الألعاب فقط.
   ProductSymbolSpec(
     id: 'electronics',
     name: 'إلكترونيات',
@@ -246,15 +250,13 @@ const List<ProductSymbolSpec> kProductSymbols = [
     hasVariants: true,
     type: 'tech',
     fields: [
-      SymbolFieldSpec(key: 'الشركة المصنعة', label: 'الشركة المصنعة', placeholder: 'Apple / Samsung / …'),
-      SymbolFieldSpec(key: 'رقم / اسم الموديل', label: 'رقم / اسم الموديل', placeholder: 'اسم الموديل'),
-      SymbolFieldSpec(key: 'الشبكة', label: 'الشبكة', type: SymbolFieldType.pills, options: ['4G', '5G', 'Wi-Fi فقط']),
-      SymbolFieldSpec(key: 'الضمان', label: 'الضمان', type: SymbolFieldType.pills, options: ['بدون ضمان', '6 أشهر', 'سنة كاملة', 'سنتان']),
+      SymbolFieldSpec(key: 'الذاكرة الداخلية', label: 'الذاكرة الداخلية', placeholder: 'مثال: 256GB'),
+      SymbolFieldSpec(key: 'الرام أو المعالج', label: 'الرام أو المعالج', placeholder: 'مثال: 8GB / Snapdragon'),
+      SymbolFieldSpec(key: 'البطارية والشرائح', label: 'البطارية والشرائح', placeholder: 'مثال: 4500mAh'),
+      SymbolFieldSpec(key: 'الإصدار أو الموديل', label: 'الإصدار أو الموديل', placeholder: 'مثال: iPhone 15 Pro'),
     ],
-    axis1Label: 'سعة التخزين',
-    axis1Options: ['64GB', '128GB', '256GB', '512GB'],
-    axis3Label: 'الذاكرة العشوائية RAM',
-    axis3Options: ['4GB', '6GB', '8GB', '12GB', '16GB'],
+    axis1Label: 'حالة الجهاز',
+    axis1Options: ['وارد أمريكي', 'جديد', 'مستخدم', 'مطبع', 'مشروخ', 'يدعم الألعاب فقط'],
   ),
   ProductSymbolSpec(id: 'general', name: 'منتج عام', emoji: '📦', defaultUnit: 'حبة', units: ['حبة', 'كيلو', 'لتر', 'كرتون', 'باكت'], type: 'general'),
 ];

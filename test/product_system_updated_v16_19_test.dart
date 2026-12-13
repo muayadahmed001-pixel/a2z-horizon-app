@@ -3,7 +3,8 @@
 // A2Z_Horizon_Product_System_Updated.html:
 //  ① حقول المواصفات المنفصلة لكل رمز → attributesJson
 //  ② خيارات التجهيز (لحم/بهارات/وقود) → مجموعة «التجهيز» في optionsJson
-//  ③ توليد التشكيلات الحقيقية (أثاث: موديل×لون، إلكترونيات: سعة×لون×RAM)
+//  ③ توليد التشكيلات الحقيقية (أثاث: موديل×لون، إلكترونيات: حالة الجهاز×اللون
+//     بقرار العميل ٢٠٢٦/١٢/١٣ — الحقول الأربعة النصية الأساس بدل سعة/RAM)
 //     بمخزون ٠ وسعر يبدأ من الصفر — «لا يتم افتراض كميات غير مدخلة»
 //  ④ الكمية لكل تشكيلة (setSymbolVariantQty)
 //  ⑤ أسعار التشكيلات (saveProductVariants) — سعر التجزئة = الأقل
@@ -131,14 +132,14 @@ void main() {
     await rawDb.close();
   });
 
-  test('٣) إلكترونيات 📱 — ثلاثية المحاور (سعة×لون×RAM) والكمية لكل تشكيلة', () async {
+  test('٣) إلكترونيات 📱 — محاور العميل (حالة الجهاز×اللون) والمواصفات النصية الأربع والكمية لكل تشكيلة', () async {
     final (rawDb, repo, merchantId, storeId) = await buildApp();
     final specs = <({Map<String, String> options, String label, String image})>[
-      for (final c in ['128GB', '256GB'])
-        for (final r in ['4GB', '8GB'])
+      for (final c in ['وارد أمريكي', 'مستخدم'])
+        for (final col in ['أسود', 'أزرق'])
           (
-            options: {'سعة التخزين': c, 'الذاكرة العشوائية RAM': r},
-            label: '$c • $r',
+            options: {'حالة الجهاز': c, 'اللون': col},
+            label: '$c • $col',
             image: '',
           ),
     ];
@@ -149,13 +150,20 @@ void main() {
       symbolEmoji: '📱',
       defaultUnit: 'حبة',
       name: 'هاتف ذكي برو ماكس',
-      attributes: {'الشركة المصنعة': 'Apple', 'الضمان': 'سنة كاملة'},
+      attributes: {'الذاكرة الداخلية': '256GB', 'الرام أو المعالج': '8GB', 'البطارية والشرائح': '4500mAh', 'الإصدار أو الموديل': 'iPhone 15 Pro'},
       variantSpecs: specs,
     );
     expect(r.ok, isTrue, reason: 'فشل الحفظ: ${r.message}');
     final pid = r.entityId!;
     final vars = await repo.variantsOf(pid);
-    expect(vars.length, 4, reason: 'سعتان × رامان = ٤ تشكيلات');
+    expect(vars.length, 4, reason: 'حالتان × لونان = ٤ تشكيلات');
+    // المواصفات الأربع النصية تُحفظ وتظهر للزبون في «المواصفات»
+    final row = (await rawDb.query('products', where: 'id = ?', whereArgs: [pid])).first;
+    final map = Map<String, String>.from(jsonDecode(row['attributesJson'] as String) as Map);
+    expect(map['الذاكرة الداخلية'], '256GB');
+    expect(map['الرام أو المعالج'], '8GB');
+    expect(map['البطارية والشرائح'], '4500mAh');
+    expect(map['الإصدار أو الموديل'], 'iPhone 15 Pro');
 
     // ② الكمية لكل تشكيلة — متدرج منفصل يحفظ stockSteps
     final v0 = vars.first;

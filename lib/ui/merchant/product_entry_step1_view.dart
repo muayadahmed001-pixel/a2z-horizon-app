@@ -755,7 +755,8 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                       ),
                   ],
                 ),
-                // v16.19: المحور الثالث (إلكترونيات: الذاكرة العشوائية RAM)
+                // v16.19: المحور الثالث (عام لأي رمز مستقبلي — إلكترونيات
+                // تركته بقرار العميل ٢٠٢٦/١٢/١٣: الرام صار حقل نص في المواصفات)
                 if (sym.axis3Options.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text('${sym.axis3Label}:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
