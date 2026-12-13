@@ -137,6 +137,24 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     }
   }
 
+  /// v16.19: سلوك زر الإضافة في صف المنتج — منتج التشكيلات يُفتح صفحة
+  /// التفصيل لاختيار المقاس/اللون أولاً (كما في واجهة العميل المرجعية)،
+  /// وغيره يُضاف مباشرة — والفراغ عند النفاد/الحجز/السعر الخاص كما كان.
+  VoidCallback? _rowAddOnPressed(Product p) {
+    if (p.isOutOfStock) return null;
+    if (p.hasSpecialPrice) return () => _openProductInquiry(p, 'special');
+    if (p.isTimeBased) return () => _openProductInquiry(p, 'book');
+    if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) return () => _openProductDetail(p);
+    return () => _addToCart(p.id);
+  }
+
+  /// v16.19: زر زيادة الكمية في صف المنتج — منتج التشكيلات يفتح التفصيل
+  VoidCallback? _rowIncOnPressed(Product p, int qty) {
+    if (p.tracksQuantity && qty >= p.stock) return null;
+    if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) return () => _openProductDetail(p);
+    return () => _addToCart(p.id);
+  }
+
   Future<void> _addToCart(int productId, {String note = '', int variantId = 0}) async {
     final app = context.read<AppState>();
     if (app.me == null) {
@@ -1141,20 +1159,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                         ),
                                         if (qty == 0)
                                           ElevatedButton(
-                                            onPressed: p.isOutOfStock
-                                                ? null
-                                                : p.hasSpecialPrice
-                                                    ? () => _openProductInquiry(p, 'special')
-                                                    : p.isTimeBased
-                                                        ? () => _openProductInquiry(p, 'book')
-                                                        : () {
-                                                            // v16.19: منتج التشكيلات يُفتح للتفصيل لاختيار المقاس/اللون أولاً
-                                                            if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) {
-                                                              _openProductDetail(p);
-                                                            } else {
-                                                              _addToCart(p.id);
-                                                            }
-                                                          }
+                                            onPressed: _rowAddOnPressed(p),
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: p.isOutOfStock ? Colors.grey : (p.hasSpecialPrice ? const Color(0xFFB45309) : A2Z.royalBlue),
                                               foregroundColor: Colors.white,
@@ -1197,16 +1202,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                 IconButton(
                                                   tooltip: 'زيادة الكمية',
                                                   icon: const Icon(Icons.add, size: 16, color: A2Z.royalBlue),
-                                                  onPressed: (!p.tracksQuantity || qty < p.stock)
-                                                      ? () {
-                                                          // v16.19: منتج التشكيلات — اختيار التشكيلة من صفحة التفصيل
-                                                          if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) {
-                                                            _openProductDetail(p);
-                                                          } else {
-                                                            _addToCart(p.id);
-                                                          }
-                                                        }
-                                                      : null,
+                                                  onPressed: _rowIncOnPressed(p, qty),
                                                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                                   padding: EdgeInsets.zero,
                                                 ),

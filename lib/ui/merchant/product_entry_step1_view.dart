@@ -240,9 +240,11 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
     if (!sym.hasVariants) return '';
     final parts = <String>[];
     if (_sizes.isNotEmpty) parts.add('المقاس: ${_sizes.join(', ')});
-    if (_axis1.isNotEmpty) parts.add('${sym.axis1Label.isEmpty ? 'الموديل' : sym.axis1Label}: ${_axis1.join(', ')});
+    final a1Label = sym.axis1Label.isEmpty ? 'الموديل' : sym.axis1Label;
+    if (_axis1.isNotEmpty) parts.add('$a1Label: ${_axis1.join(', ')}');
     if (_colors.isNotEmpty) parts.add('اللون: ${_colors.join(', ')});
-    if (_axis3.isNotEmpty) parts.add('${sym.axis3Label.isEmpty ? 'RAM' : sym.axis3Label}: ${_axis3.join(', ')});
+    final a3Label = sym.axis3Label.isEmpty ? 'RAM' : sym.axis3Label;
+    if (_axis3.isNotEmpty) parts.add('$a3Label: ${_axis3.join(', ')}');
     return parts.join(' | ');
   }
 
@@ -867,6 +869,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                             child: TextField(
                               key: ValueKey('attr-${f.key}-$_symbolId'),
                               keyboardType: f.type == SymbolFieldType.number ? TextInputType.number : null,
+                              textAlign: TextAlign.center,
                               decoration: InputDecoration(
                                 labelText: f.label,
                                 hintText: f.placeholder,
@@ -874,7 +877,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                                 isDense: true,
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
                               ),
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, textAlign: TextAlign.center),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                               onChanged: (v) => _attrValues[f.key] = v,
                             ),
                           ),
