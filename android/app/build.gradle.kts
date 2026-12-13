@@ -71,9 +71,24 @@ android {
         release {
             signingConfig = if (keystoreProperties["storeFile"] != null) {
                 signingConfigs.getByName("release")
-            } else {
-                // التجربة المحلية فقط — لا يُنشر إصدار بهذا التوقيع
+            } else if (providers.gradleProperty("allowDebugReleaseKey")
+                    .getOrElse("false").toBoolean()) {
+                // مخرج طوارئ صريح للتجربة المحلية فقط: يُطلب بعلمٍ بالFlag
+                // -PallowDebugReleaseKey=true — حزمة بمفتاح debug لن تثبت فوق
+                // الإصدار الرسمي (تعارض توقيع) ولا تُنشر أبداً.
                 signingConfigs.getByName("debug")
+            } else {
+                // إصلاح M7-bis: كان هذا المسار يسقط بصمت إلى توقيع debug فيخرج
+                // «release» بمفتاح خاطئ يرفضه المثبّت فوق الإصدار الرسمي ويظهر
+                // في فاحصات الهاتف «بدون توقيع» — الآن يفشل البناء برسالة صريحة
+                // بدل إنتاج حزمة فاسدة التوقيع. CI يكتب key.properties قبل البناء
+                // فلا يتأثر إطلاقاً؛ والتجربة المحلية تمر عبر الFlag أعلاه.
+                throw GradleException(
+                    "release signing missing: android/key.properties not found. " +
+                    "اكتبه من أسرار CI (ANDROID_KEYSTORE_*) أو للتجربة المحلية فقط " +
+                    "استخدم -PallowDebugReleaseKey=true — حزمة debug-signature " +
+                    "لن تثبت فوق الإصدار الرسمي الموقع بالمفتاح d60e4a9f…"
+                )
             }
         }
     }
