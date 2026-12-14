@@ -2127,15 +2127,18 @@ class Repo {
       await d.rawUpdate("UPDATE ad_campaigns SET status = 'ENDED' WHERE status = 'ACTIVE' AND endsAt < ?", [nowIso]);
     } catch (_) {}
     final cityList = (cities ?? const <String>[]).where((c) => c.trim().isNotEmpty).toList();
-    final cityClause = cityList.isEmpty
-        ? ''
-        : ' OR a.scopeName IN (${cityList.map((_) => '?').join(',')})';
+    // بلا مدن معروفة (قاعدة بلا مدن متاجر): لا يمكن تحديد نطاق الزبون —
+    // تُعرض الإعلانات النشطة كلها بدل إخفائها (الإعلان مدفوع والنقاط غير
+    // مستردة؛ فرض الظهور أعدل للتجار من حجبه لغياب بيانات الموقع)
+    final scopeFilter = cityList.isEmpty
+        ? '1=1'
+        : "(a.scopeType = 'COUNTRY' OR a.scopeName = '' OR a.scopeName IN (${cityList.map((_) => '?').join(',')}))";
     final rows = await d.rawQuery('''
       SELECT a.*, s.name AS storeName, s.city AS storeCity, s.isOpen AS storeOpen
       FROM ad_campaigns a
       JOIN stores s ON s.id = a.storeId
       WHERE a.status = 'ACTIVE' AND a.startsAt <= ? AND a.endsAt >= ?
-        AND (a.scopeType = 'COUNTRY' OR a.scopeName = ''$cityClause)
+        AND $scopeFilter
       ORDER BY a.costPoints DESC
       LIMIT ?
     ''', [nowIso, nowIso, ...cityList, limit]);

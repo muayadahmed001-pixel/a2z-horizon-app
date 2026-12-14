@@ -122,16 +122,19 @@ class Seed {
     // ================= المتاجر والمنتجات =================
     final stHorizon = await d.insert('stores', {
       'ownerId': horizon, 'name': 'مطعم الأفق', 'category': 'مطاعم', 'emoji': '🍽️',
+        'city': 'صنعاء',
       'type': 'HQ', 'status': 'ACTIVE', 'isOpen': 1, 'minFreeDelivery': 500000, 'rating': 4.8,
       'createdAt': DateTime.now().toIso8601String(),
     });
     await d.insert('stores', {
       'ownerId': horizon, 'name': 'الأفق — فرع شارع تعز', 'category': 'مطاعم', 'emoji': '🏬',
+        'city': 'صنعاء',
       'type': 'BRANCH', 'parentId': stHorizon, 'status': 'ACTIVE', 'isOpen': 1,
       'createdAt': DateTime.now().toIso8601String(),
     });
     final stWafa = await d.insert('stores', {
       'ownerId': wafa, 'name': 'مركز الوفاء', 'category': 'بقالة وماركت', 'emoji': '🛒',
+        'city': 'صنعاء',
       'type': 'HQ', 'status': 'ACTIVE', 'isOpen': 1, 'minFreeDelivery': 1000000, 'rating': 4.6,
       'createdAt': DateTime.now().toIso8601String(),
     });
@@ -154,6 +157,7 @@ class Seed {
     // يرى نقطة البيع، الكابتن (sami) يرى بوابة الكابتن — لا أكثر
     final stKhalid = await d.insert('stores', {
       'ownerId': khalid, 'name': 'متجر خالد التجريبي', 'category': 'سوبرماركت', 'emoji': '🏪',
+        'city': 'صنعاء',
       'type': 'HQ', 'status': 'ACTIVE', 'isOpen': 1, 'minFreeDelivery': 800000, 'rating': 4.7,
       'createdAt': DateTime.now().toIso8601String(),
     });
