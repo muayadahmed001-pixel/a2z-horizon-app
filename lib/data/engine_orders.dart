@@ -79,7 +79,12 @@ class OrderEngine {
     final cRows = await txn.query('coupons', where: 'code = ? AND active = 1', whereArgs: [clean]);
     if (cRows.isEmpty) return {'ok': false, 'error': 'كود الخصم غير موجود'};
     final c = Coupon.fromMap(cRows.first);
-    if (c.storeId == null || c.storeId != storeId) {
+    // v16.21 (إصلاح CI): storeId=null يعني كود منصة عام (قسائم البذرة القديمة
+    // كـ A2Z10/WELCOME20) يُقبل في كل المتاجر — كان الرفض الصارم للقيمة null
+    // يُبطل كل الأكواد التاريخية في القواعد الموجودة أصلاً عند العملاء ويفشل
+    // إتمام الطلبات التي كانت تعمل قبل الترقية. القيد الصارم يبقى للكود المرتبط
+    // بمتجر (storeId محدد) — مطابق لسلوك الخادم حيث storeId إلزامي في كل كود.
+    if (c.storeId != null && c.storeId != storeId) {
       return {'ok': false, 'error': 'هذا الكود غير صالح لهذا المتجر'};
     }
     if (c.isExpired) return {'ok': false, 'error': 'انتهت صلاحية هذا الكود'};

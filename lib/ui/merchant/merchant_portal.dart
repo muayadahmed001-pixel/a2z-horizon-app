@@ -902,13 +902,24 @@ class _MerchantHomeState extends State<_MerchantHome> {
                         ),
 
                         // الشعار A2Z — لون واعٍ بالثيم (كان أزرقاً داكناً يختفي في الوضع الليلي)
-                        Text(
-                          'A2Z',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w900,
-                            color: A2Z.primaryOf(context),
-                            letterSpacing: 2.5,
+                        // v16.21 (إصلاح CI): Expanded+Center+FittedBox — بعد إضافة زر الخروج
+                        // السريع صار محتوى الترويسة أعرض من المساحة (تجاوز 0.104px على
+                        // شاشة 390) — الآن الشعار يتقلص قليلاً عند ضيق العرض ويتوسط في
+                        // المساحة المتبقية، والشكل على الشاشات الواسعة كما هو تماماً.
+                        Expanded(
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'A2Z',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                  color: A2Z.primaryOf(context),
+                                  letterSpacing: 2.5,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
 
