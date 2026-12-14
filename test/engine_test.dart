@@ -293,7 +293,7 @@ void main() {
       expect(mbal, 295000); // 3000 - 50 ر.ي (شريحة المنصة الأولى حتى 10,000 ر.ي)
       final rbal = (await d.query('pockets', where: 'id = ?', whereArgs: [riderYer])).first['balance'] as int;
       expect(rbal, 100000); // أتعاب 1000 ر.ي
-      // نقاط كاش باك 1% من 300,000 وحدة = 3,000 نقطة (= 30 ر.ي عند الاستبدال)
+      // نقاط كاش باك 1% من 300,000 وحدة = 3,000 نقطة (تُجمع ولا تُستبدل نقداً — v16.21 قاعدة العميل)
       expect(await repo.rewardPoints(ziad), 3000);
       // القاعدة الذهبية ما زالت متوازنة
       expect((await repo.goldenRule())['balanced'], isTrue);
@@ -399,15 +399,46 @@ void main() {
       expect((await repo.goldenRule())['balanced'], isTrue);
     });
 
-    test('استبدال النقاط يحولها رصيداً ويرفض الزائد', () async {
+    test('مطالبة قسيمة برمزها (مسح QR) تضيفها لرصيد المستلم وتحرس حقوق المُهدى إليه', () async {
+      // v16.21 (واجهات العميل): حُذف اختبار استبدال النقاط نقدياً مع حذف
+      // redeemPoints من المحرك (قاعدة العميل: النقاط لا تُستبدل نقداً)
+      // — وحُلّ محله تغطية مطالبة القسيمة برمزها (claimVoucherByCode).
+      final fin = eng.fin;
       final d = await Db.instance();
-      await d.insert('rewards', {'userId': ziad, 'points': 500});
-      final r = await eng.redeemPoints(userId: ziad, points: 300);
-      expect(r.ok, isTrue);
-      final zbal = (await d.query('pockets', where: 'id = ?', whereArgs: [ziadYer])).first['balance'] as int;
-      expect(zbal, 100000000 + 300);
-      final r2 = await eng.redeemPoints(userId: ziad, points: 999);
-      expect(r2.ok, isFalse);
+      // خالد يُصدر قسيمة عشوائية من جيبه
+      final r = await fin.createVoucher(issuerUserId: khalid, mode: 'RANDOM', amount: 250000, pocketId: khalidYer);
+      expect(r.ok, isTrue, reason: r.message);
+      final code = (r.data['code'] ?? '') as String;
+      expect(code, isNotEmpty);
+      // قُبضت قيمتها من جيب خالد إلى أمانة القسائم
+      final kbal = (await d.query('pockets', where: 'id = ?', whereArgs: [khalidYer])).first['balance'] as int;
+      expect(kbal, 5000000 - 250000);
+      // زياد يمسح الرمز بلا بادئة «A2Z-» → تُضاف لرصيده
+      final c1 = await fin.claimVoucherByCode(userId: ziad, code: code.replaceAll('A2Z-', ''));
+      expect(c1.ok, isTrue, reason: c1.message);
+      final rows = await d.query('vouchers', where: 'code = ?', whereArgs: [code]);
+      expect(rows.first['recipientUserId'], ziad);
+      // مطالبة ثانية بنفس الرمز → «القسيمة في رصيدك أصلاً»
+      final c2 = await fin.claimVoucherByCode(userId: ziad, code: code);
+      expect(c2.ok, isFalse);
+      expect(c2.message, contains('رصيدك'));
+      // مستخدم آخر لا يأخذها → «مهدية لمستخدم آخر»
+      final c3 = await fin.claimVoucherByCode(userId: sara, code: code.replaceAll('A2Z-', ''));
+      expect(c3.ok, isFalse);
+      expect(c3.message, contains('مستخدم آخر'));
+      // رمز غير موجود → رفض واضح
+      final c4 = await fin.claimVoucherByCode(userId: sara, code: 'A2Z-ZZZZ9999');
+      expect(c4.ok, isFalse);
+      expect(c4.message, contains('غير موجودة'));
+      // قسيمة مخصصة برقم هاتف غير مسجل → مقيّدة بالهاتف ولا تُطالب من غيره
+      final r2 = await fin.createVoucher(issuerUserId: khalid, mode: 'CUSTOM', amount: 100000, pocketId: khalidYer, recipientPhone: '779999999');
+      expect(r2.ok, isTrue, reason: r2.message);
+      final code2 = (r2.data['code'] ?? '') as String;
+      final c5 = await fin.claimVoucherByCode(userId: ziad, code: code2);
+      expect(c5.ok, isFalse);
+      expect(c5.message, contains('رقم هاتف'));
+      // القاعدة الذهبية ما زالت متوازنة
+      expect((await repo.goldenRule())['balanced'], isTrue);
     });
   });
 

@@ -19,6 +19,8 @@ import 'customer_activities.dart';
 import 'customer_life_pages.dart';
 import 'customer_market.dart';
 import 'customer_wallet_pages.dart';
+// v16.21 (واجهات العميل): صفحة القسائم — مدخل «قسائمي 🎁» من شبكة الخدمات
+import 'vouchers_page.dart';
 import 'customer_services_view.dart';
 import 'customer_settings_view.dart';
 import 'customer_topup_hub_view.dart';
@@ -753,6 +755,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   _ServiceBox(icon: Icons.sports_esports_rounded, label: 'شحن التطبيقات', sub: 'ألعاب واشتراكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'ألعاب وتطبيقات')))),
                   _ServiceBox(icon: Icons.workspace_premium_rounded, label: 'الذهب والفضة', sub: 'خزنة المعادن', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),
                   _ServiceBox(icon: Icons.card_giftcard_rounded, label: 'الإحالة والمكافآت', sub: 'باقات وأرباح', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
+                  // v16.21 (واجهات العميل): القسائم — استلام/إرسال ومسح QR لمطالبة قسيمة
+                  _ServiceBox(icon: Icons.redeem_rounded, label: 'قسائمي 🎁', sub: 'إهداء ومسح QR', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VouchersPage()))),
                   _ServiceBox(icon: Icons.family_restroom_rounded, label: 'الحساب العائلي', sub: 'مخصصات ورقابة', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyPage()))),
                   _ServiceBox(icon: Icons.qr_code_scanner_rounded, label: 'امسح وادفع', sub: 'QR نقاط البيع', onTap: () => showQrPaymentDialog(context, phone: me.phone, name: me.name)),
                   // v16.5 (REQ العميل): حُذفت «شحن عبر وكيل» (علامة X) — مكررة

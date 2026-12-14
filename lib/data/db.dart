@@ -660,7 +660,9 @@ class Db {
         redeemedAt TEXT,
         redeemedUserId INTEGER,
         redeemedOrderId INTEGER,
-        createdAt TEXT NOT NULL
+        createdAt TEXT NOT NULL,
+        ownerUserId INTEGER,
+        usedAmount INTEGER NOT NULL DEFAULT 0
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_voucher_recipient ON vouchers(recipientUserId)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_voucher_sender ON vouchers(senderUserId)');
@@ -2148,7 +2150,9 @@ class Db {
         redeemedAt TEXT,
         redeemedUserId INTEGER,
         redeemedOrderId INTEGER,
-        createdAt TEXT NOT NULL
+        createdAt TEXT NOT NULL,
+        ownerUserId INTEGER,
+        usedAmount INTEGER NOT NULL DEFAULT 0
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_voucher_recipient ON vouchers(recipientUserId)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_voucher_sender ON vouchers(senderUserId)');

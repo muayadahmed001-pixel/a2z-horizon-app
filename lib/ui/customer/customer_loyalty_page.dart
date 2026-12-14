@@ -3,7 +3,8 @@
 // لتطبيق كاش ONE)
 // «Earn points and enjoy exclusive benefits — برونزي/فضي/ذهبي/بلاتيني»
 // — نقاط لكل عملية + مستويات بمزايا + شريط التقدم للمستوى القادم
-//   + قواعد الربح + استبدال النقاط (الموجود أصلاً في المنصة)
+//   + قواعد الربح — v16.21 (قاعدة العميل): النقاط لا تُستبدل نقداً؛ تُجمع
+//   من المشتريات وتُستخدم داخل المنصة فقط (بطاقة القفل في مكافآتي)
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -223,7 +224,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
           _ruleRow(context, Icons.group_add_rounded, 'دعوة صديق جديد', 'نقاط مكافأة على التفعيل'),
           _ruleRow(context, Icons.savings_rounded, 'الالتزام بحصالة الإدخار', 'نقاط على الانتظام الشهري'),
           const SizedBox(height: 8),
-          Text('النقاط تُستبدل نقداً من خدمة «استبدال النقاط» — نمط كاش ONE: نقاط تنتهي صلاحيتها وتُجدد بالنشاط.',
+          Text('النقاط لا تُستبدل نقداً — تُجمع من مشترياتك (كاش باك 1%) وتُستخدم داخل المنصة فقط.',
               style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
         ],
       ),

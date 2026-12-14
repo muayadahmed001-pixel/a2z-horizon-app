@@ -693,6 +693,10 @@ class OrderEngine {
                 lines: [
                   (Acct.clientCash, 'DEBIT', grandRestCur),
                   (Acct.merchantPending, 'CREDIT', restYer - commissionRest),
+                  // v16.20 (تدقيق): عمولة الجزء النقدي تُقيَّد للخزينة — بدونها
+                  // كان القيد مديناً بأكثر من دائنه بقدر العمولة فيُرفض «قيد غير
+                  // متوازن» (نفس نمط الدفع المباشر captureDirectPayForOrder)
+                  if (commissionRest > 0) (Acct.treasury, 'CREDIT', commissionRest),
                   if (feeConverted > 0) (Acct.logisticsEscrow, 'CREDIT', feeConverted),
                 ]);
             await txn.insert('merchant_pending', {

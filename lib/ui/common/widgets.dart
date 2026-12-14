@@ -1051,7 +1051,8 @@ class A2ZSideDrawer extends StatelessWidget {
                   _DrawerItem(icon: Icons.family_restroom_rounded, title: 'الحساب العائلي', sub: 'أفراد عائلتك والتمويل المشترك', onTap: () => onNavigate('family')),
                   _DrawerItem(icon: Icons.receipt_long_rounded, title: 'سداد الفواتير', sub: 'واي فاي، كهرباء، مياه، ألعاب', onTap: () => onNavigate('bills')),
                   _DrawerItem(icon: Icons.menu_book_rounded, title: 'سجل القيود المالي', sub: 'كل قيد موثق ومدين ودائن', onTap: () => onNavigate('ledger')),
-                  _DrawerItem(icon: Icons.card_giftcard_rounded, title: 'مكافآتي وإحالاتي', sub: 'استبدال النقاط بمبالغ نقدية', onTap: () => onNavigate('rewards')),
+                  // v16.21 (قاعدة العميل): النقاط لا تُستبدل نقداً — وصف الدرج يتطابق مع سياسة القفل
+                  _DrawerItem(icon: Icons.card_giftcard_rounded, title: 'مكافآتي وإحالاتي', sub: 'النقاط والقسائم — داخل المنصة', onTap: () => onNavigate('rewards')),
                   _DrawerItem(icon: Icons.fact_check_rounded, title: 'موافقاتي', sub: 'طلبات الاسترداد بانتظار قرارك', onTap: () => onNavigate('consents')),
                   _DrawerItem(icon: Icons.lock_open_rounded, title: 'تفويض نقطة البيع POS', sub: 'رمز سري مؤقت للدفع للكاشير', onTap: () => onNavigate('posauth')),
                 ],

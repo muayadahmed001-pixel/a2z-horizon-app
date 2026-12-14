@@ -984,41 +984,9 @@ class Engine {
     await txn.insert('reward_logs', {'userId': userId, 'kind': kind, 'points': points, 'note': note, 'createdAt': (at ?? DateTime.now()).toIso8601String()});
   }
 
-  Future<OpResult> redeemPoints({required int userId, required int points, String? idemKey, DateTime? at}) async {
-    if (points < 100) return OpResult(false, 'أدنى حد للاستبدال 100 نقطة');
-    final d = await db;
-    try {
-      return await d.transaction((txn) async {
-        final cached = await idemCheck(txn, idemKey);
-        if (cached != null) return cached;
-        final user = await userById(txn, userId);
-        final rows = await txn.query('rewards', where: 'userId = ?', whereArgs: [userId]);
-        final cur = rows.isEmpty ? 0 : (rows.first['points'] as int?) ?? 0;
-        if (cur < points) throw OpFail('نقاطك ${Money.fmtInt(cur)} — غير كافية');
-        await txn.rawUpdate('UPDATE rewards SET points = points - ? WHERE userId = ?', [points, userId]);
-        final pocket = await mainPocket(txn, userId);
-        await Ledger.movePocket(txn, pocket.id, points);
-        await txn.insert('reward_logs', {'userId': userId, 'kind': 'REDEEM', 'points': -points, 'note': 'استبدال نقاط برصيد نقدي', 'createdAt': (at ?? DateTime.now()).toIso8601String()});
-        await Ledger.entry(txn,
-            opType: Ops.redeemReward,
-            note: 'استبدال ${Money.fmtInt(points)} نقطة — ${user.name}',
-            currency: 'YER',
-            amount: points,
-            actorId: userId,
-            refType: 'REWARD',
-            at: at,
-            lines: [(Acct.treasury, 'DEBIT', points), (Acct.clientCash, 'CREDIT', points)]);
-        await Ledger.notify(txn, userId, 'استبدال نقاط 🎁', 'حُولت ${Money.fmtInt(points)} نقطة إلى ${Money.fmt(points, withSymbol: true)} في محفظتك', type: 'wallet', at: at);
-        final res = OpResult(true, 'حُولت ${Money.fmtInt(points)} نقطة إلى ${Money.fmt(points, withSymbol: true)}');
-        await idemPut(txn, idemKey, Ops.redeemReward, userId, res.message);
-        return res;
-      });
-    } on OpFail catch (e) {
-      return OpResult(false, e.message);
-    } catch (e) {
-      return OpResult(false, 'تعذر الاستبدال — أعد المحاولة');
-    }
-  }
+  // v16.21 (قاعدة العميل): حُذف redeemPoints كلياً — نقاط المكافآت لا
+  // تُستبدل نقداً أبداً؛ تُجمع من المشتريات (كاش باك 1%) وتُستخدم داخل
+  // المنصة فقط. الواجهات: مكافآتي (تبويب نقاط) تعرض بطاقة القفل.
 
   // ==================== تفويض نقطة البيع ====================
   Future<OpResult> createPosAuthCode({required int userId, required int amount}) async {

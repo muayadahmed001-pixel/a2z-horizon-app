@@ -1212,6 +1212,55 @@ class FinanceEngine {
     });
   }
 
+  /// v16.21 (واجهات العميل — REQ «مسح قسيمة QR»): مطالبة قسيمة برمزها لتُضاف
+  /// لرصيد المستلم — تعمل إن كانت نشطة/جزئية ولم تنتهِ صلاحيتها وغير مهدية
+  /// (بلا مستلم وبلا رقم هاتف). يُطبَّع الرمز (مع بادئة «A2Z-» أو بدونها)،
+  /// والقسيمة المهدية لمستخدم آخر تُرفض، والقسيمة التي في رصيدك أصلاً
+  /// تُعاد برسالة ودّية — بأسلوب validateVoucherForOrder (يرمي OpFail).
+  Future<OpResult> claimVoucherByCode({required int userId, required String code}) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        await _expireVouchers(txn);
+        final raw = code.trim().toUpperCase();
+        if (raw.isEmpty) throw OpFail('أدخل رمز القسيمة');
+        // تطبيع الرمز: الماسح قد يمرر الرمز مع البادئة أو بدونها — نجرّب الصيغتين
+        final candidates = raw.startsWith('A2Z-') ? [raw, raw.substring(4)] : ['A2Z-$raw', raw];
+        Map<String, Object?>? row;
+        for (final c in candidates) {
+          final rows = await txn.query('vouchers', where: 'UPPER(code) = ?', whereArgs: [c], limit: 1);
+          if (rows.isNotEmpty) {
+            row = rows.first;
+            break;
+          }
+        }
+        if (row == null) throw OpFail('القسيمة غير موجودة — تحقق من الرمز');
+        final v = Voucher.fromMap(row);
+        if (v.recipientUserId == userId) throw OpFail('القسيمة في رصيدك أصلاً');
+        if (v.recipientUserId != null) throw OpFail('هذه القسيمة مهدية لمستخدم آخر');
+        if (v.recipientPhone != null && v.recipientPhone!.trim().isNotEmpty) {
+          throw OpFail('هذه القسيمة مهدية لرقم هاتف آخر');
+        }
+        if (v.status != 'ACTIVE' && v.status != 'PARTIAL') throw OpFail('القسيمة ${v.statusLabelAr}');
+        if (v.isExpired) throw OpFail('انتهت صلاحية القسيمة');
+        if (v.remainingAmount <= 0) throw OpFail('استُنفدت هذه القسيمة');
+        await txn.update('vouchers', {'recipientUserId': userId}, where: 'id = ?', whereArgs: [v.id]);
+        return OpResult(true, 'أُضيفت القسيمة ${v.code} إلى رصيدك 🎁', data: {
+          'voucherId': v.id,
+          'code': v.code,
+          'amount': v.amount,
+          'currency': v.currency,
+          'remaining': v.remainingAmount,
+          'expiresAt': v.expiresAt,
+        });
+      });
+    } on OpFail catch (e) {
+      return OpResult(false, e.message);
+    } catch (_) {
+      return OpResult(false, 'تعذر إضافة القسيمة — أعد المحاولة');
+    }
+  }
+
   /// إلغاء قسيمة قبل استعمالها — يرجع المبلغ لجيب المُصدر
   Future<OpResult> cancelVoucher({required int userId, required int voucherId}) async {
     final d = await db;

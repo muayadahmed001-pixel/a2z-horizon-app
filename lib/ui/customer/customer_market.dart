@@ -6,6 +6,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+// v16.21: بانر إعلانات السوق الحي — Timer للتدوير التلقائي وbase64 لصور الإعلان
+import 'dart:async';
+import 'dart:convert';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -64,6 +67,9 @@ class _MarketScreenState extends State<MarketScreen> {
 
   final Set<int> _favorites = {};
   int? _addedFlashId;
+
+  // v16.21: مفتاح بانر الإعلانات الحي — يجدد إعلاناته عند السحب للتحديث
+  final GlobalKey<_AdBannerCarouselState> _adBannerKey = GlobalKey<_AdBannerCarouselState>();
 
   // v16.5: موقع زر المحادثة المباشرة العائم (dx من اليمين، dy من الأسفل) — قابل للسحب بأي اتجاه
   Offset _chatPos = const Offset(14, 200);
@@ -390,6 +396,8 @@ class _MarketScreenState extends State<MarketScreen> {
         return RefreshIndicator(
           onRefresh: () async {
             await _loadFavorites();
+            // v16.21: السحب للتحديث يجدد إعلانات البانر الحية أيضاً
+            await _adBannerKey.currentState?.refresh();
             app.bump();
           },
           color: A2Z.primary,
@@ -401,7 +409,8 @@ class _MarketScreenState extends State<MarketScreen> {
               const SizedBox(height: 12),
 
               // 2. مساحة إعلانية أعلى السوق (Rule 1)
-              _buildTopAdBanner(app),
+              // v16.21: بث حي من حملات الإعلانات النشطة (repo.liveAds) بدل البانر الثابت
+              _AdBannerCarousel(key: _adBannerKey, stores: stores, onOpenStore: _openStoreDetails),
 
               // 3. شريط البحث الذكي مع كاميرا وموقع (Rule 3 & 4)
               _buildSearchBar(),
@@ -857,91 +866,11 @@ class _MarketScreenState extends State<MarketScreen> {
 
   // ============================================================
   // مساحة إعلانية أعلى السوق (Rule 1: Top Ad Space)
+  // v16.21: حُذف البانر الثابت وقُلّب ببث حي من حملات الإعلانات النشطة
+  // (repo.liveAds) — ودجت _AdBannerCarousel في أسفل الملف: دوّار تلقائي
+  // كل 6 ثوانٍ بأكثر من إعلان، والنقر يفتح صفحة متجر الإعلان بنفس تنقل
+  // السوق، والسحب للتحديث يجدد إعلاناته عبر المفتاح أعلاه.
   // ============================================================
-  Widget _buildTopAdBanner(AppState app) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0A1F44), Color(0xFF1E3A8A)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF1976D2).withValues(alpha: 0.4), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.blue.withValues(alpha: 0.12),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1976D2),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.campaign_rounded, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // v16.19 (تدقيق): Flexible مع اقتطاع — الصف كان يتجاوز حدّ البطاقة
-                // على الشاشات الضيقة أو مع تكبير خط النظام
-                const Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'مساحة إعلانية — A2Z Market',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Color(0xFF90CAF9), fontSize: 10.5, fontWeight: FontWeight.w900),
-                      ),
-                    ),
-                    SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        '• برعاية الشركاء',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Colors.white60, fontSize: 9.5),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                const Text(
-                  'عروض وتخفيضات تصل حتى 40% في المتاجر المعتمدة',
-                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
-                ),
-              ],
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() => _offersOnly = true);
-              A2ZToast.success(context, 'انتقلت إلى عروض الشركاء الحصرية');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF0D47A1),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              minimumSize: const Size(60, 30),
-            ),
-            child: const Text('تسوق الآن', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
-          ),
-        ],
-      ),
-    );
-  }
 
   // ============================================================
   // التبديل بين العرض الشبكي وعرض الخريطة (Rule 6: Grid vs Map View Toggle)
@@ -3201,4 +3130,306 @@ class _MapGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ============================================================
+// v16.21 — بانر الإعلانات الحي أعلى السوق (Top Ad Space الحقيقي)
+// بث حي من ad_campaigns النشطة (repo.liveAds) بدل البانر الثابت القديم.
+// ============================================================
+
+/// بانر الإعلانات الحي — يحمّل الإعلانات النشطة مرة عند البناء (initState)
+/// ويتجدد عند السحب للتحديث في واجهة السوق (refresh عبر المفتاح) —
+/// ويدوّر تلقائياً كل 6 ثوانٍ عند توفر أكثر من إعلان.
+class _AdBannerCarousel extends StatefulWidget {
+  final List<Store> stores;
+  final void Function(Store store) onOpenStore;
+
+  const _AdBannerCarousel({super.key, required this.stores, required this.onOpenStore});
+
+  @override
+  State<_AdBannerCarousel> createState() => _AdBannerCarouselState();
+}
+
+class _AdBannerCarouselState extends State<_AdBannerCarousel> {
+  List<Map<String, Object?>> _ads = [];
+  Timer? _rotator;
+  final PageController _pageCtrl = PageController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _rotator?.cancel();
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  /// تجديد الإعلانات — يستدعيه السحب للتحديث في واجهة السوق
+  Future<void> refresh() => _load();
+
+  Future<void> _load() async {
+    List<Map<String, Object?>> ads = [];
+    try {
+      // لا فلترة مدينة هنا — تقييد النطاق الجغرافي يجري في طبقة البيانات
+      // (وطني أو مطابق لمدينة المستخدم) كما في live-ads الخادم
+      final app = context.read<AppState>();
+      ads = await app.repo.liveAds(limit: 10);
+    } catch (_) {
+      // انقطاع أو خلل — الإعلانات السابقة (إن وجدت) تبقى معروضة
+    }
+    if (!mounted) return;
+    setState(() => _ads = ads);
+    _startRotator();
+  }
+
+  /// التدوير التلقائي كل 6 ثوانٍ عند توفر أكثر من إعلان واحد
+  void _startRotator() {
+    _rotator?.cancel();
+    if (_ads.length > 1) {
+      _rotator = Timer.periodic(const Duration(seconds: 6), (_) {
+        if (!mounted || !_pageCtrl.hasClients) return;
+        final next = (_pageCtrl.page?.round() ?? 0) + 1;
+        _pageCtrl.animateToPage(
+          next >= _ads.length ? 0 : next,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeOutCubic,
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // لا إعلانات حية → لا بانر إطلاقاً (البانر الثابت القديم حُذف نهائياً)
+    if (_ads.isEmpty) return const SizedBox.shrink();
+    if (_ads.length == 1) {
+      return _AdBannerSlide(ad: _ads.first, stores: widget.stores, onOpenStore: widget.onOpenStore);
+    }
+    return SizedBox(
+      height: 132, // ارتفاع الشريحة 120 + هامشها السفلي — أبعاد مشابهة للبانر القديم
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageCtrl,
+            itemCount: _ads.length,
+            itemBuilder: (_, i) => _AdBannerSlide(ad: _ads[i], stores: widget.stores, onOpenStore: widget.onOpenStore),
+          ),
+          // نقاط تقدم دوّارة صغيرة أسفل البانر
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: AnimatedBuilder(
+              animation: _pageCtrl,
+              builder: (_, __) {
+                final cur = (_pageCtrl.hasClients ? (_pageCtrl.page?.round() ?? 0) : 0).clamp(0, _ads.length - 1);
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < _ads.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        width: i == cur ? 16 : 5,
+                        height: 3.5,
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: i == cur ? const Color(0xFF90CAF9) : Colors.white.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// شريحة إعلان واحد: بطاقة متدرجة زرقاء (نفس هوية البانر القديم) مع
+/// أيقونة الحملة 📣 أو صورة الإعلان، اسم المتجر وحالة دوامه، العنوان
+/// العريض والنص بسطرين، شارة النطاق وشارة «إعلان ممول» — والنقر
+/// يفتح صفحة المتجر بنفس تنقل السوق (CustomerStoreDetailsView).
+class _AdBannerSlide extends StatelessWidget {
+  final Map<String, Object?> ad;
+  final List<Store> stores;
+  final void Function(Store store) onOpenStore;
+
+  const _AdBannerSlide({required this.ad, required this.stores, required this.onOpenStore});
+
+  /// وسيلة الإيضاح المرئية: صورة الإعلان إن توفرت (data:base64 أو رابط شبكة
+  /// أو مسار أصول) — والأخطاء كلها تسقط بأمان لأيقونة الحملة 📣 تحتها
+  /// (نفس أسلوب ProductMediaImage في بطاقات المنتجات)
+  Widget _visual() {
+    final mediaPath = (ad['mediaPath'] ?? '').toString().trim();
+    final isImage = (ad['mediaKind'] ?? 'image') == 'image';
+    Widget? img;
+    if (isImage && mediaPath.isNotEmpty) {
+      if (mediaPath.startsWith('data:')) {
+        try {
+          final b64 = mediaPath.substring(mediaPath.indexOf(',') + 1);
+          img = Image.memory(base64Decode(b64), width: 54, height: 54, fit: BoxFit.cover,
+              gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+        } catch (_) {
+          img = null; // base64 تالف — أسقط للأيقونة
+        }
+      } else if (mediaPath.startsWith('http')) {
+        img = Image.network(mediaPath, width: 54, height: 54, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink());
+      } else {
+        img = Image.asset(mediaPath, width: 54, height: 54, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink());
+      }
+    }
+    return SizedBox(
+      width: 54,
+      height: 54,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // الاحتياطي تحت الصورة: يظهر إن فشل تحميلها أو لم توجد
+          Container(
+            decoration: BoxDecoration(color: const Color(0xFF1976D2), borderRadius: BorderRadius.circular(14)),
+            alignment: Alignment.center,
+            child: const Text('📣', style: TextStyle(fontSize: 22)),
+          ),
+          if (img != null) ClipRRect(borderRadius: BorderRadius.circular(14), child: img),
+        ],
+      ),
+    );
+  }
+
+  /// شارة النطاق الجغرافي للحملة (كل اليمن / مدينة X / حي Y ...)
+  String _scopeLabel() {
+    final t = (ad['scopeType'] ?? 'CITY').toString();
+    final name = (ad['scopeName'] ?? '').toString();
+    final radius = ad['radiusKm'];
+    final r = radius is num ? radius.toDouble() : double.tryParse(radius?.toString() ?? '');
+    return switch (t) {
+      'COUNTRY' => 'كل اليمن',
+      'CITY' => 'مدينة $name',
+      'DISTRICT' => 'حي $name',
+      'GOVERNORATE' => 'محافظة $name',
+      'RADIUS' => 'نطاق ${r?.toStringAsFixed(0) ?? ''} كم',
+      _ => name.isNotEmpty ? name : 'كل اليمن',
+    };
+  }
+
+  Widget _chip(String label, {Color bg = const Color(0x22FFFFFF), Color fg = Colors.white}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: fg, fontSize: 9, fontWeight: FontWeight.w800)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final storeId = ad['storeId'] as int?;
+    final storeName = (ad['storeName'] ?? 'متجر').toString();
+    final storeOpen = ad['storeOpen'] == 1 || ad['storeOpen'] == true;
+    final title = (ad['title'] ?? '').toString();
+    final body = (ad['body'] ?? '').toString();
+    // حلّ المتجر من فهرس السوق — التنقل بنفس مسار صفحة تفاصيل المتجر
+    Store? store;
+    for (final s in stores) {
+      if (s.id == storeId) {
+        store = s;
+        break;
+      }
+    }
+
+    // التقاط نهائي — يسمح بترقية nullable داخل الإغلاق دون علامة !
+    final st = store;
+    return GestureDetector(
+      onTap: st == null ? null : () => onOpenStore(st),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        height: 120,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0A1F44), Color(0xFF1E3A8A)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFF1976D2).withValues(alpha: 0.4), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.blue.withValues(alpha: 0.12),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            _visual(),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // سطر المتجر: الاسم + حالة الدوام + شارة «إعلان ممول»
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(storeName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFF90CAF9), fontSize: 10.5, fontWeight: FontWeight.w900)),
+                      ),
+                      const SizedBox(width: 6),
+                      _chip(storeOpen ? 'مفتوح' : 'مغلق',
+                          bg: storeOpen ? const Color(0x330F9D58) : const Color(0x3394888B),
+                          fg: storeOpen ? const Color(0xFFA7F3BA) : Colors.white60),
+                      const SizedBox(width: 5),
+                      _chip('إعلان ممول', bg: const Color(0x33F59E0B), fg: const Color(0xFFFDE68A)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  // عنوان الحملة — عريض
+                  Text(title.isEmpty ? 'إعلان من $storeName' : title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  if (body.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    // نص الحملة — صغير بسطرين كحد أقصى
+                    Text(body,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 10, height: 1.35)),
+                  ],
+                  const SizedBox(height: 4),
+                  // شارة النطاق الجغرافي للحملة
+                  Row(
+                    children: [
+                      Icon(Icons.public_rounded, size: 11, color: Colors.white.withValues(alpha: 0.7)),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(_scopeLabel(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 9.5, fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

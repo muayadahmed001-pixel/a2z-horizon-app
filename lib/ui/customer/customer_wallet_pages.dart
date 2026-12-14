@@ -12,6 +12,8 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
+// v16.21 (واجهات العميل): تبويب «قسائم 🎁» في مكافآتي — بطاقات ومسح المطالبة من صفحة القسائم
+import 'vouchers_page.dart';
 import 'customer_account_view.dart';
 
 /// REQ العميل 30/11: بطاقة خزنة المدخرات (الجيب 4) مخفية مؤقتاً من واجهة العميل —
@@ -1085,151 +1087,265 @@ class LedgerPage extends StatelessWidget {
 }
 
 // ==================== مكافآتي ====================
-class RewardsPage extends StatelessWidget {
+// v16.21 (واجهات العميل): تبويبان — «قسائم 🎁» (قسائمي من app.fin.myVouchers
+// + زر «مسح قسيمة» للمطالبة برمز QR) و«نقاط ⭐» (الرصيد + باقات الإحالة
+// + السجل). قاعدة العميل: النقاط لا تُستبدل نقداً أبداً — تُجمع من
+// المشتريات (كاش باك 1%) وتُستخدم داخل المنصة؛ حُذف صف الاستبدال
+// النقدي وسعر الصرف «1 نقطة = 0.01 ر.ي» كلياً.
+class RewardsPage extends StatefulWidget {
   const RewardsPage({super.key});
+
+  @override
+  State<RewardsPage> createState() => _RewardsPageState();
+}
+
+class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 2, vsync: this);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final pts = TextEditingController();
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('مكافآتي')),
-      body: FutureBuilder<List<dynamic>>(
-        future: Future.wait([
-          app.repo.rewardPoints(app.me!.id),
-          app.repo.rewardLogs(app.me!.id),
-          app.repo.activeReferralPack(app.me!.id),
-        ]),
-        builder: (context, snap) {
-          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل بيانات المكافآت', onRetry: () => app.bump());
-          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
-          final points = snap.data![0] as int;
-          final logs = snap.data![1] as List<Map<String, Object?>>;
-          final activePack = snap.data![2] as ReferralPack?;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(20)),
-                child: Column(children: [
-                  const Text('رصيد نقاطك', style: TextStyle(color: Colors.white, fontSize: 12.5)),
-                  Text(Money.fmtInt(points), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 34, fontFamily: 'A2Z')),
-                  Text('1 نقطة = 0.01 ر.ي عند الاستبدال', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11.5)),
-                ]),
-              ),
-              const SizedBox(height: 16),
+      body: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHighest.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: TabBar(
+              controller: _tabs,
+              dividerColor: Colors.transparent,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+              tabs: const [
+                Tab(text: 'قسائم 🎁', height: 36),
+                Tab(text: 'نقاط ⭐', height: 36),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                _buildVouchersTab(context, app),
+                _buildPointsTab(context, app),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-              // باقات الإحالة ومكافأة اكتمال الباقة (Rule 8)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: A2Z.surfaceOf(context),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: A2Z.lineOf(context)),
-                  boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3)),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+  // ============ تبويب «قسائم 🎁» — قسائمي + مسح قسيمة للمطالبة ============
+  Widget _buildVouchersTab(BuildContext context, AppState app) {
+    return FutureBuilder<List<Voucher>>(
+      future: app.fin.myVouchers(app.me!.id),
+      builder: (context, snap) {
+        if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل القسائم', onRetry: () => app.bump());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+        final me = app.me;
+        final items = snap.data ?? [];
+        return RefreshIndicator(
+          onRefresh: () async => app.bump(),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              // مسح قسيمة QR (مطالبة) + إرسال قسيمة (ورقة الإرسال في صفحة القسائم)
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                      label: const Text('مسح قسيمة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                      onPressed: () => openVoucherClaimScanner(context, onClaimed: () => app.bump()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: const Text('إرسال قسيمة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VouchersPage())),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: EmptyState(
+                    icon: Icons.redeem_rounded,
+                    title: 'لا قسائم',
+                    sub: 'امسح رمز قسيمة QR لتضيفها لرصيدك — أو اهدِ قسيمة من صفحة القسائم',
+                  ),
+                )
+              else
+                for (final v in items)
+                  VoucherCard(
+                    v: v,
+                    isSender: v.senderUserId == me?.id,
+                    onChanged: () => app.bump(),
+                  ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ============ تبويب «نقاط ⭐» — الرصيد + الإحالات + السجل ============
+  Widget _buildPointsTab(BuildContext context, AppState app) {
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait([
+        app.repo.rewardPoints(app.me!.id),
+        app.repo.rewardLogs(app.me!.id),
+        app.repo.activeReferralPack(app.me!.id),
+      ]),
+      builder: (context, snap) {
+        if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل بيانات المكافآت', onRetry: () => app.bump());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+        final points = snap.data![0] as int;
+        final logs = snap.data![1] as List<Map<String, Object?>>;
+        final activePack = snap.data![2] as ReferralPack?;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // بطاقة رصيد النقاط — بلا سطر سعر الصرف: النقاط ليست نقداً
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(20)),
+              child: Column(children: [
+                const Text('رصيد نقاطك', style: TextStyle(color: Colors.white, fontSize: 12.5)),
+                Text(Money.fmtInt(points), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 34, fontFamily: 'A2Z')),
+                Text('تُجمع من مشترياتك (كاش باك 1%) وتُستخدم داخل المنصة',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11.5)),
+              ]),
+            ),
+            const SizedBox(height: 16),
+
+            // v16.21 (قاعدة العميل): النقاط لا تُستبدل نقداً — قفل بديل صف الاستبدال
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: A2Z.warnOf(context).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.lock_rounded, color: A2Z.warnOf(context), size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'النقاط لا تُستبدل نقداً — تُجمع من مشترياتك (كاش باك 1%) وتُستخدم داخل المنصة',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, height: 1.6, color: A2Z.warnOf(context)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // باقات الإحالة ومكافأة اكتمال الباقة (Rule 8)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: A2Z.surfaceOf(context),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: A2Z.lineOf(context)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3)),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.military_tech_rounded, color: Color(0xFFD97706), size: 22),
+                      SizedBox(width: 8),
+                      Text('باقة مكافآت الإحالات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (activePack != null) ...[
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Icon(Icons.military_tech_rounded, color: Color(0xFFD97706), size: 22),
-                        SizedBox(width: 8),
-                        Text('باقة مكافآت الإحالات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                        Text('الهدف: ${activePack.targetCount} أصدقاء', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        Text('المكافأة: ${Money.fmtInt(activePack.rewardPoints)} نقطة', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontSize: 12)),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    if (activePack != null) ...[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('الهدف: ${activePack.targetCount} أصدقاء', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                          Text('المكافأة: ${Money.fmtInt(activePack.rewardPoints)} نقطة', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontSize: 12)),
-                        ],
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: activePack.progress,
+                        minHeight: 10,
+                        backgroundColor: Colors.grey.shade200,
+                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0F9D58)),
                       ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(
-                          value: activePack.progress,
-                          minHeight: 10,
-                          backgroundColor: Colors.grey.shade200,
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0F9D58)),
-                        ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('${activePack.currentCount} من ${activePack.targetCount} مكتمل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
+                        Text('${(activePack.progress * 100).toInt()}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0F9D58))),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(8)),
+                      child: const Text(
+                        'قاعدة المكافأة: تُمنح النقاط دفعة واحدة حصراً بعد اكتمال انضمام وتأهيل كافة أفراد الباقة.',
+                        style: TextStyle(fontSize: 10.5, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('${activePack.currentCount} من ${activePack.targetCount} مكتمل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
-                          Text('${(activePack.progress * 100).toInt()}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0F9D58))),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(8)),
-                        child: const Text(
-                          'قاعدة المكافأة: تُمنح النقاط دفعة واحدة حصراً بعد اكتمال انضمام وتأهيل كافة أفراد الباقة.',
-                          style: TextStyle(fontSize: 10.5, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ] else ...[
-                      const Text(
-                        'اختر باقة إحالات واكسب نقاط المكافأة عند اكتمال الباقة كاملة:',
-                        style: TextStyle(fontSize: 11.5, color: A2Z.ink2),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _buildPackChoice(context, app, target: 5, reward: 500, label: 'باقة البداية (5)'),
-                          _buildPackChoice(context, app, target: 10, reward: 1200, label: 'باقة المحترف (10)'),
-                          _buildPackChoice(context, app, target: 25, reward: 3500, label: 'باقة النخبة (25)'),
-                        ],
-                      ),
-                    ],
+                    ),
+                  ] else ...[
+                    const Text(
+                      'اختر باقة إحالات واكسب نقاط المكافأة عند اكتمال الباقة كاملة:',
+                      style: TextStyle(fontSize: 11.5, color: A2Z.ink2),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _buildPackChoice(context, app, target: 5, reward: 500, label: 'باقة البداية (5)'),
+                        _buildPackChoice(context, app, target: 10, reward: 1200, label: 'باقة المحترف (10)'),
+                        _buildPackChoice(context, app, target: 25, reward: 3500, label: 'باقة النخبة (25)'),
+                      ],
+                    ),
                   ],
-                ),
+                ],
               ),
-
-              const SizedBox(height: 16),
-              Row(children: [
-                Expanded(
-                  child: TextField(controller: pts, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نقاط للاستبدال (≥100)')),
-                ),
-                const SizedBox(width: 10),
-                FilledButton(
-                  onPressed: () async {
-                    final n = int.tryParse(pts.text) ?? 0;
-                    final ok = await confirmMoney(context, title: 'استبدال نقاط', amountLine: '${Money.fmtInt(n)} نقطة → ${Money.fmt(n, withSymbol: true)}', confirmLabel: 'استبدال');
-                    if (!ok || !context.mounted) return;
-                    final r = await app.eng.redeemPoints(userId: app.me!.id, points: n, idemKey: 'rd:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}');
-                    if (!context.mounted) return;
-                    toast(context, r.message, error: !r.ok);
-                    if (r.ok) app.bump();
-                  },
-                  child: const Text('استبدال'),
-                ),
-              ]),
-              const SizedBox(height: 20),
-       const SectionHead(icon: '', title: 'سجل النقاط'),
-              ...logs.map((l) => TxRow(
-                    icon: (l['kind'] as String) == 'REDEEM' ? '🎁' : '⭐',
-                    title: (l['note'] ?? '') as String,
-                    sub: (l['kind'] as String) == 'REDEEM' ? 'استبدال' : 'كسب نقاط',
-                    amount: (l['points'] as int?) ?? 0,
-                    currency: 'PTS',
-                    trailing: Dates.ago((l['createdAt'] ?? '') as String),
-                  )),
-            ],
-          );
-        },
-      ),
+            ),
+            const SizedBox(height: 20),
+            const SectionHead(icon: '', title: 'سجل النقاط'),
+            ...logs.map((l) => TxRow(
+                  icon: (l['kind'] as String) == 'REDEEM' ? '🎁' : '⭐',
+                  title: (l['note'] ?? '') as String,
+                  sub: (l['kind'] as String) == 'REDEEM' ? 'استبدال' : 'كسب نقاط',
+                  amount: (l['points'] as int?) ?? 0,
+                  currency: 'PTS',
+                  trailing: Dates.ago((l['createdAt'] ?? '') as String),
+                )),
+          ],
+        );
+      },
     );
   }
 

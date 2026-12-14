@@ -2108,7 +2108,7 @@ class Repo {
       await d.rawUpdate("UPDATE ad_campaigns SET status = 'ENDED' WHERE status = 'ACTIVE' AND endsAt < ?", [nowIso]);
     } catch (_) {}
     final rows = await d.rawQuery('''
-      SELECT a.*, s.name AS storeName, s.city AS storeCity, s.isActive AS storeOpen
+      SELECT a.*, s.name AS storeName, s.city AS storeCity, s.isOpen AS storeOpen
       FROM ad_campaigns a
       JOIN stores s ON s.id = a.storeId
       WHERE a.status = 'ACTIVE' AND a.startsAt <= ? AND a.endsAt >= ?

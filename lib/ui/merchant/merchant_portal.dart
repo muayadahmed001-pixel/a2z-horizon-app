@@ -36,6 +36,8 @@ import 'step123_shared.dart' show k123Blue, k123Emerald, k123Amber;
 import 'merchant_delivery_management_view.dart';
 import 'merchant_coupons_management_view.dart';
 import 'merchant_promotions_offers_view.dart';
+// v16.20 — الإعلانات بالنقاط: محفظة النقاط + إعلان بنطاق ومدة
+import 'merchant_ads_points_view.dart';
 import 'merchant_modifiers_view.dart';
 import 'merchant_pending_view.dart';
 
@@ -1232,6 +1234,20 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             context,
                             MaterialPageRoute(
                               builder: (_) => MerchantPromotionsOffersView(storeId: activeStore?.id),
+                            ),
+                          ),
+                        ),
+                        // v16.20 — الإعلانات بالنقاط: زر بارز بجوار الخصومات والعروض
+                        _buildWhiteBtn(
+                          icon: Icons.campaign_rounded,
+                          label: 'الإعلانات',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MerchantAdsPointsView(
+                                storeId: activeStore?.id,
+                                storeName: activeStore?.name ?? '',
+                              ),
                             ),
                           ),
                         ),
@@ -5810,7 +5826,7 @@ class _MerchantMore extends StatelessWidget {
                 A2ZSettingsGroup(
                   icon: Icons.receipt_long_rounded,
                   title: 'العمليات',
-                  subtitle: 'الطلبات • المنتجات • المخزن • التوصيل • العروض',
+                  subtitle: 'الطلبات • المنتجات • المخزن • التوصيل • العروض • الإعلانات',
                   tiles: [
                     A2ZSettingsTile(
                       icon: Icons.receipt_long_outlined,
@@ -5842,6 +5858,13 @@ class _MerchantMore extends StatelessWidget {
                       title: 'الكوبونات والخصومات',
                       subtitle: 'أكواد خصم خاصة بعملائك',
                       onTap: push(MerchantCouponsManagementView(storeId: primaryStore.id)),
+                    ),
+                    // v16.20 — الإعلانات بالنقاط: صفحة كاملة بالمحفظة والإعلانات
+                    A2ZSettingsTile(
+                      icon: Icons.campaign_rounded,
+                      title: 'الإعلانات بالنقاط 📣',
+                      subtitle: 'محفظة النقاط وإعلانات بميزان النطاق والمدة',
+                      onTap: push(MerchantAdsPointsView(storeId: primaryStore.id, storeName: primaryStore.name)),
                     ),
                     A2ZSettingsTile(
                       icon: Icons.tune_rounded,

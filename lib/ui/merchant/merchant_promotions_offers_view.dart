@@ -1,8 +1,10 @@
 // ============================================================
-// A2Z HORIZON — واجهة العروض الترويجية والصفقات
+// A2Z HORIZON — واجهة العروض الترويجية والصفقات (عروض لكل منتج)
 // شاشة مستقلة مخصصة لزر "العروض" في لوحة إدارة التاجر
+// v16.20 — عرض لعدة منتجات دفعة واحدة + إنهاء بالتاريخ أو بالكمية
 // ============================================================
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
@@ -20,7 +22,7 @@ class MerchantPromotionsOffersView extends StatefulWidget {
 
 class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersView> {
   int? _activeStoreId;
-  // إصلاح تدقيق الويب: future مخزن + حالة خطأ مرئية
+  // future مخزن + حالة خطأ مرئية
   Future<List<dynamic>>? _load;
 
   @override
@@ -32,21 +34,40 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
 
   void _reload() {
     final app = context.read<AppState>();
+    final me = app.me;
+    if (me == null) {
+      _load = Future.value(<dynamic>[<Store>[], <MerchantOffer>[], <Product>[]]);
+      return;
+    }
     _load = Future.wait([
-      app.repo.myStores(app.me!.id),
+      app.repo.myStores(me.id),
       app.repo.allActiveOffers(),
+      app.repo.allMerchantProducts(me.id),
     ]);
   }
 
+  // ============ نموذج عرض جديد — لعدة منتجات دفعة واحدة ============
   void _showAddOfferModal(BuildContext context, List<Store> stores, List<Product> products) {
     final app = context.read<AppState>();
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    final discountPercentCtrl = TextEditingController(text: '20');
-    final offerPriceCtrl = TextEditingController();
     final badgeCtrl = TextEditingController(text: 'عرض خاص 🔥');
+    final qtyLimitCtrl = TextEditingController(); // حد الكمية
     int? selectedStoreId = _activeStoreId ?? (stores.isNotEmpty ? stores.first.id : null);
-    int? selectedProductId;
+    // اختيار متعدد: معرّفات المنتجات المحددة + حقل سعر العرض لكل منتج
+    final selectedProductIds = <int>{};
+    final offerPriceCtrls = <int, TextEditingController>{};
+
+    // وضع مدة العرض: بالتاريخ و/أو بالكمية — يجوز الجمع بينهما
+    bool byDate = true;
+    bool byQuantity = false;
+    DateTime startAt = DateTime.now();
+    DateTime? endAt;
+
+    // خريطة منتجات المتجر المحدد للاستعلام السريع
+    Map<int, Product> productsOf(int sid) => {
+          for (final p in products.where((p) => p.storeId == sid)) p.id: p,
+        };
 
     showModalBottomSheet(
       context: context,
@@ -58,11 +79,18 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
               ? products.where((p) => p.storeId == selectedStoreId).toList()
               : products;
 
+          // معاينة نسبة الخصم لمنتج محدد من سعر العرض المُدخل
+          int previewPercent(Product p, TextEditingController ctrl) {
+            final v = int.tryParse(ctrl.text.trim()) ?? 0;
+            if (v <= 0 || v >= p.price ~/ 100) return 0;
+            return ((1 - (v * 100) / p.price) * 100).round();
+          }
+
           return Container(
-            height: MediaQuery.of(ctx).size.height * 0.88,
+            height: MediaQuery.of(ctx).size.height * 0.92,
             decoration: BoxDecoration(
               color: A2Z.surfaceOf(ctx),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             ),
             padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
             child: SingleChildScrollView(
@@ -81,14 +109,14 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                     children: [
                       Icon(Icons.local_offer_rounded, color: Color(0xFF0D47A1), size: 24),
                       SizedBox(width: 8),
-           Text('إضافة عرض ترويجي جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      Text('إضافة عرض ترويجي جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                     ],
                   ),
                   const SizedBox(height: 6),
                   const Text('ستظهر العروض في لافتة المتجر بالسوق لجذب آلاف الزبائن', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                   const Divider(height: 24),
 
-                  if (stores.isNotEmpty) ...[
+                  if (stores.length > 1) ...[
                     const Text('المتجر / الفرع:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<int?>(
@@ -100,7 +128,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                       items: stores.map((s) => DropdownMenuItem<int?>(value: s.id, child: Text(s.name))).toList(),
                       onChanged: (v) => setMState(() {
                         selectedStoreId = v;
-                        selectedProductId = null;
+                        selectedProductIds.clear();
                       }),
                     ),
                     const SizedBox(height: 14),
@@ -127,58 +155,225 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
 
-                  // اختيار المنتج إن وُجد
-                  const Text('ربط العرض بمنتج معين (اختياري):', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<int?>(
-                    initialValue: selectedProductId,
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  // ---- اختيار المنتجات (متعدد) مع السعر الأساسي ----
+                  Text('المنتجات المشمولة بالعرض * (${selectedProductIds.length} محدد):',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  const SizedBox(height: 4),
+                  const Text('حدد منتجاً أو أكثر — لكل منتج سعر عرض خاص، وينشأ عرض مستقل لكل منتج',
+                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  if (storeProducts.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text('لا توجد منتجات في هذا المتجر بعد — أضف منتجاتك أولاً من نظام ١-٢-٣',
+                          style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E))),
+                    )
+                  else
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final p in storeProducts)
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(6, 4, 12, 8),
+                              decoration: const BoxDecoration(
+                                  border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                                ),
+                              child: Column(
+                                children: [
+                                  CheckboxListTile(
+                                    dense: true,
+                                    controlAffinity: ListTileControlAffinity.leading,
+                                    value: selectedProductIds.contains(p.id),
+                                    onChanged: (checked) => setMState(() {
+                                      if (checked == true) {
+                                        selectedProductIds.add(p.id);
+                                        offerPriceCtrls[p.id] ??= TextEditingController();
+                                      } else {
+                                        selectedProductIds.remove(p.id);
+                                      }
+                                    }),
+                                    title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                                    subtitle: Text('السعر الأساسي: ${Money.fmt(p.price, withSymbol: true)}',
+                                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                  ),
+                                  // حقل سعر العرض + معاينة الخصم للمنتج المحدد
+                                  if (selectedProductIds.contains(p.id)) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: TextField(
+                                              controller: (offerPriceCtrls[p.id] ??= TextEditingController()),
+                                              keyboardType: TextInputType.number,
+                                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                              onChanged: (_) => setMState(() {}), // تحديث معاينة الخصم حية
+                                              decoration: InputDecoration(
+                                                isDense: true,
+                                                labelText: 'سعر العرض لـ «${p.name}» (ر.ي) *',
+                                                hintText: 'أقل من ${Money.fmtInt(p.price ~/ 100)}',
+                                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          if (previewPercent(p, offerPriceCtrls[p.id]!) > 0)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFECFDF5),
+                                                borderRadius: BorderRadius.circular(20),
+                                                border: Border.all(color: const Color(0xFF6EE7B7)),
+                                              ),
+                                              child: Text(
+                                                'خصم ${previewPercent(p, offerPriceCtrls[p.id]!)}%',
+                                                style: const TextStyle(
+                                                    color: Color(0xFF047857), fontWeight: FontWeight.w800, fontSize: 11.5),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                    items: [
-                      const DropdownMenuItem<int?>(value: null, child: Text('عرض عام على المتجر')),
-                      ...storeProducts.map((p) => DropdownMenuItem<int?>(
-                            value: p.id,
-                            child: Text('${p.name} (${Money.fmt(p.price)} ر.ي)'),
-                          )),
-                    ],
-                    onChanged: (v) => setMState(() => selectedProductId = v),
-                  ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
 
+                  // ---- طريقة إنهاء العرض: بالتاريخ و/أو بالكمية ----
+                  const Text('طريقة تحديد مدة العرض (تحدد متى ينتهي):',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: discountPercentCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: 'نسبة الخصم %',
-                            hintText: '20',
-                            prefixIcon: const Icon(Icons.percent_rounded, color: Color(0xFF0D47A1)),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
+                        child: CheckboxListTile(
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: byDate,
+                          onChanged: (v) => setMState(() => byDate = v ?? false),
+                          title: const Text('بالتاريخ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
                         ),
                       ),
-                      const SizedBox(width: 10),
                       Expanded(
-                        child: TextField(
-                          controller: offerPriceCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: 'سعر العرض المباشر (ر.ي)',
-                            hintText: 'اختياري',
-                            prefixIcon: const Icon(Icons.attach_money_rounded, color: Color(0xFF0D47A1)),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
+                        child: CheckboxListTile(
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: byQuantity,
+                          onChanged: (v) => setMState(() => byQuantity = v ?? false),
+                          title: const Text('بالكمية', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+
+                  // بالتاريخ: تاريخا البداية والنهاية
+                  if (byDate) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate: startAt,
+                                firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                                lastDate: DateTime.now().add(const Duration(days: 365)),
+                              );
+                              if (picked != null) setMState(() => startAt = picked);
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.play_circle_outline_rounded, size: 18, color: Color(0xFF0D47A1)),
+                                  const SizedBox(width: 6),
+                                  Flexible(child: Text('يبدأ: ${Dates.fmtDate(startAt.toIso8601String())}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate: endAt ?? startAt.add(const Duration(days: 7)),
+                                firstDate: startAt,
+                                lastDate: DateTime.now().add(const Duration(days: 365)),
+                              );
+                              if (picked != null) setMState(() => endAt = picked);
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.event_busy_rounded, size: 18, color: Color(0xFF0D47A1)),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                      child: Text(
+                                          'ينتهي: ${endAt == null ? 'اضغط للتحديد' : Dates.fmtDate(endAt!.toIso8601String())}',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('العرض يعمل ضمن هذه الفترة الزمنية فقط',
+                        style: TextStyle(fontSize: 10.5, color: Colors.grey)),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // بالكمية: حد الكمية المتاحة بسعر العرض
+                  if (byQuantity) ...[
+                    TextField(
+                      controller: qtyLimitCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: InputDecoration(
+                        labelText: 'حد الكمية المباعة بسعر العرض *',
+                        hintText: 'مثال: 50',
+                        helperText: 'نفاد الكمية يوقف العرض ويرجع السعر الأصلي تلقائياً',
+                        prefixIcon: const Icon(Icons.inventory_2_outlined, color: Color(0xFF0D47A1)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('بلا تواريخ محددة: العرض يُنشأ لحد أقصى 30 يوماً أو حتى نفاد الكمية',
+                        style: TextStyle(fontSize: 10.5, color: Colors.grey)),
+                    const SizedBox(height: 12),
+                  ],
 
                   TextField(
                     controller: badgeCtrl,
@@ -201,31 +396,106 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                         toast(ctx, 'يرجى اختيار المتجر', error: true);
                         return;
                       }
-                      final discPct = int.tryParse(discountPercentCtrl.text.trim()) ?? 0;
-                      final offPrice = offerPriceCtrl.text.trim().isNotEmpty
-                          ? (int.tryParse(offerPriceCtrl.text.trim()) ?? 0) * 100
-                          : null;
+                      if (selectedProductIds.isEmpty) {
+                        toast(ctx, 'حدد منتجاً واحداً على الأقل للعرض', error: true);
+                        return;
+                      }
+                      if (!byDate && !byQuantity) {
+                        toast(ctx, 'اختر طريقة تحديد المدة: بالتاريخ أو بالكمية (أو كليهما)', error: true);
+                        return;
+                      }
+                      if (byDate && endAt == null) {
+                        toast(ctx, 'حدد تاريخ انتهاء العرض', error: true);
+                        return;
+                      }
+                      if (byDate && !endAt!.isAfter(startAt)) {
+                        toast(ctx, 'تاريخ النهاية يجب أن يكون بعد تاريخ البداية', error: true);
+                        return;
+                      }
+                      int? qtyLimit;
+                      if (byQuantity) {
+                        qtyLimit = int.tryParse(qtyLimitCtrl.text.trim()) ?? 0;
+                        if (qtyLimit <= 0) {
+                          toast(ctx, 'أدخل حد الكمية (رقماً أكبر من صفر)', error: true);
+                          return;
+                        }
+                      }
 
-                      final res = await app.repo.createMerchantOffer(
-                        storeId: selectedStoreId!,
-                        title: titleCtrl.text.trim(),
-                        desc: descCtrl.text.trim(),
-                        productId: selectedProductId,
-                        discountPercent: discPct,
-                        offerPrice: offPrice,
-                        badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'عرض خاص 🔥',
-                      );
+                      // حساب المدة والبداية من التواريخ (بلا تواريخ: نافذة 30 يوماً)
+                      final int durationDays = byDate
+                          ? (endAt!.difference(startAt).inDays < 1 ? 1 : endAt!.difference(startAt).inDays)
+                          : 30;
+                      final String? startsAtIso = byDate ? startAt.toIso8601String() : null;
+
+                      // التحقق من أسعار العرض لكل منتج قبل الإرسال
+                      final productMap = productsOf(selectedStoreId!);
+                      final payloads = <({int productId, int offerPriceHalala, int percent})>[];
+                      for (final pid in selectedProductIds) {
+                        final p = productMap[pid];
+                        if (p == null) continue;
+                        final ctrl = offerPriceCtrls[pid];
+                        final v = int.tryParse((ctrl?.text ?? '').trim()) ?? 0;
+                        if (v <= 0) {
+                          toast(ctx, 'أدخل سعر العرض للمنتج «${p.name}»', error: true);
+                          return;
+                        }
+                        final offerHalala = v * 100;
+                        // قاعدة العرض: سعر العرض أقل من السعر الأساسي دائماً
+                        if (offerHalala >= p.price) {
+                          toast(ctx, 'سعر العرض يجب أن يكون أقل من السعر الأساسي — «${p.name}»', error: true);
+                          return;
+                        }
+                        final pct = ((1 - offerHalala / p.price) * 100).round();
+                        payloads.add((
+                          productId: pid,
+                          offerPriceHalala: offerHalala,
+                          percent: pct < 1 ? 1 : (pct > 99 ? 99 : pct),
+                        ));
+                      }
+                      if (payloads.isEmpty) {
+                        toast(ctx, 'تعذر تجهيز بيانات العرض — تحقق من المنتجات', error: true);
+                        return;
+                      }
+
+                      // إنشاء عرض مستقل لكل منتج (المحرك يبقي عرضاً واحداً حياً لكل منتج)
+                      var okCount = 0;
+                      String? lastError;
+                      for (final pl in payloads) {
+                        final res = await app.repo.createMerchantOffer(
+                          storeId: selectedStoreId!,
+                          title: titleCtrl.text.trim(),
+                          desc: descCtrl.text.trim(),
+                          productId: pl.productId,
+                          discountPercent: pl.percent,
+                          offerPrice: pl.offerPriceHalala,
+                          badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'عرض خاص 🔥',
+                          durationDays: durationDays,
+                          startsAtIso: startsAtIso,
+                          quantityLimit: qtyLimit,
+                        );
+                        if (res.ok) {
+                          okCount++;
+                        } else {
+                          lastError = res.message;
+                        }
+                      }
 
                       if (!ctx.mounted) return;
                       Navigator.pop(ctx);
-                      toast(context, res.message, error: !res.ok);
-                      if (res.ok) {
-                        setState(() {});
+                      if (okCount == payloads.length) {
+                        toast(context, 'تم نشر $okCount ${okCount == 1 ? 'عرض' : 'عروض'} بنجاح 🎉');
+                      } else if (okCount > 0) {
+                        toast(context, 'نجح $okCount و فشل ${payloads.length - okCount} — ${lastError ?? ''}', warning: true);
+                      } else {
+                        toast(context, lastError ?? 'تعذر إنشاء العروض', error: true);
+                      }
+                      if (okCount > 0) {
+                        setState(_reload);
                         app.bump();
                       }
                     },
                     icon: const Icon(Icons.check_circle_rounded),
-          label: const Text('نشر العرض الترويجي الآن ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    label: const Text('نشر العروض الترويجية الآن ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF0D47A1),
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -260,7 +530,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
           final stores = (snap.data?[0] as List<Store>?) ?? [];
           final products = (snap.data?[1] as List<Product>?) ?? [];
           return FloatingActionButton.extended(
-            onPressed: () => _showAddOfferModal(context, stores, products),
+            onPressed: stores.isEmpty ? null : () => _showAddOfferModal(context, stores, products),
             backgroundColor: A2Z.primaryOf(context),
             foregroundColor: Colors.white,
             icon: const Icon(Icons.add),
@@ -280,6 +550,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
 
           final stores = snap.data![0] as List<Store>;
           final allOffers = snap.data![1] as List<MerchantOffer>;
+          final products = snap.data![2] as List<Product>;
 
           final activeStore = _activeStoreId != null
               ? stores.firstWhere((s) => s.id == _activeStoreId, orElse: () => stores.first)
@@ -288,6 +559,17 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
           final storeOffers = activeStore != null
               ? allOffers.where((o) => o.storeId == activeStore.id).toList()
               : allOffers;
+
+          // خريطة أسماء المنتجات وأسعارها الأساسية للعرض في البطاقات
+          final productMap = {for (final p in products) p.id: p};
+
+          if (stores.isEmpty) {
+            return const EmptyState(
+              icon: Icons.storefront_outlined,
+              title: 'لا يوجد متجر مسجل',
+              sub: 'سجّل منشأتك التجارية أولاً ثم عد لإنشاء العروض',
+            );
+          }
 
           return ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -320,6 +602,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                       }).toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _activeStoreId = val);
+                        setState(_reload);
                       },
                     ),
                   ),
@@ -332,9 +615,9 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                 children: [
                   Expanded(
                     child: _buildMetric(
-                      title: 'العروض النشطة',
-                      value: '${storeOffers.length}',
-                      subtitle: 'معروضة للزبائن',
+                      title: 'العروض الحية',
+                      value: '${storeOffers.where((o) => o.liveNow).length}',
+                      subtitle: 'تعمل الآن للزبائن',
                       icon: Icons.local_offer_rounded,
                       color: const Color(0xFF0D47A1),
                       bgColor: const Color(0xFFEFF6FF),
@@ -343,12 +626,10 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   const SizedBox(width: 10),
                   Expanded(
                     child: _buildMetric(
-                      title: 'متوسط الخصم',
-                      value: storeOffers.isNotEmpty
-                          ? '${(storeOffers.fold<int>(0, (s, o) => s + o.discountPercent) / storeOffers.length).round()}%'
-                          : '0%',
-                      subtitle: 'توفير للزبائن',
-                      icon: Icons.discount_rounded,
+                      title: 'إجمالي المبيعات بالعرض',
+                      value: '${storeOffers.fold<int>(0, (s, o) => s + o.soldCount)}',
+                      subtitle: 'قطع بيعت بسعر العرض',
+                      icon: Icons.shopping_cart_checkout_rounded,
                       color: const Color(0xFF059669),
                       bgColor: const Color(0xFFECFDF5),
                     ),
@@ -362,7 +643,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text('قائمة العروض والصفقات الحالية:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF1E293B))),
-                  Text('${storeOffers.length} عرض نشط', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+                  Text('${storeOffers.length} عرض', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -389,7 +670,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   ),
                 )
               else
-                ...storeOffers.map((o) => _buildOfferCard(context, app, o)),
+                ...storeOffers.map((o) => _buildOfferCard(context, app, o, productMap)),
               const SizedBox(height: 60),
             ],
           );
@@ -432,7 +713,48 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
     );
   }
 
-  Widget _buildOfferCard(BuildContext context, AppState app, MerchantOffer o) {
+  // ============ بطاقة عرض واحد — السعر الأساسي مشطوب + سعر العرض ============
+  Widget _buildOfferCard(BuildContext context, AppState app, MerchantOffer o, Map<int, Product> productMap) {
+    final product = o.productId != null ? productMap[o.productId] : null;
+    final qtyLeft = o.quantityLimit != null ? (o.quantityLimit! - o.soldCount) : null;
+    final soldOut = qtyLeft != null && qtyLeft <= 0;
+
+    // شريط السعر: الأساسي مشطوب ← سعر العرض + نسبة الخصم
+    Widget priceBlock;
+    if (product != null && o.offerPrice != null) {
+      priceBlock = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            Money.fmt(product.price, withSymbol: true),
+            style: const TextStyle(
+                fontSize: 13, color: Color(0xFF94A3B8), decoration: TextDecoration.lineThrough, decorationColor: Color(0xFF94A3B8)),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            Money.fmt(o.offerPrice!, withSymbol: true),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0D47A1)),
+          ),
+          const SizedBox(width: 8),
+          if (o.discountPercent > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                'خصم ${o.discountPercent}%',
+                style: const TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w800, fontSize: 11),
+              ),
+            ),
+        ],
+      );
+    } else {
+      priceBlock = o.offerPrice != null
+          ? Text('سعر العرض: ${Money.fmt(o.offerPrice!, withSymbol: true)}',
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0D47A1)))
+          : const Text('عرض ترويجي عام على المتجر',
+              style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w700));
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -454,30 +776,28 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFF93C5FD)),
-                ),
-                child: Text(
-                  o.badgeText,
-                  style: const TextStyle(color: Color(0xFF0D47A1), fontWeight: FontWeight.w800, fontSize: 11.5),
-                ),
-              ),
-              if (o.discountPercent > 0)
-                Container(
+              Flexible(
+                child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFF93C5FD)),
                   ),
                   child: Text(
-                    'خصم ${o.discountPercent}%',
-                    style: const TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w800, fontSize: 11.5),
+                    o.badgeText,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFF0D47A1), fontWeight: FontWeight.w800, fontSize: 11.5),
                   ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              // حالة العرض: يعمل الآن / منتهي / نفدت الكمية
+              StatusChip(
+                o.liveNow ? 'يعمل الآن' : (soldOut ? 'نفدت الكمية' : 'منتهي'),
+                tone: o.liveNow ? 'ok' : 'mute',
+                small: true,
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -486,28 +806,53 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
             o.title,
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF1E293B)),
           ),
+          if (product != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.inventory_2_outlined, size: 14, color: Color(0xFF64748B)),
+                const SizedBox(width: 4),
+                Text('المنتج: ${product.name}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+              ],
+            ),
+          ],
           if (o.desc.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(o.desc, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           ],
+          const SizedBox(height: 10),
+          priceBlock,
           const Divider(height: 20),
 
+          // تفاصيل المدة والكمية والمبيعات
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (o.offerPrice != null)
-                Column(
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('السعر في العرض:', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
-                    Text(
-                      '${Money.fmt(o.offerPrice!)} ر.ي',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0D47A1)),
+                    Row(
+                      children: [
+                        const Icon(Icons.timer_outlined, size: 13, color: Color(0xFF64748B)),
+                        const SizedBox(width: 4),
+                        Text(
+                          o.liveNow ? 'ينتهي بعد ${o.daysLeft} يوم' : (soldOut ? 'توقف بنفاد الكمية' : 'انتهى العرض'),
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        ),
+                      ],
                     ),
+                    if (o.quantityLimit != null) ...[
+                      const SizedBox(height: 2),
+                      Text('متبقي: ${qtyLeft! < 0 ? 0 : qtyLeft} من ${o.quantityLimit}',
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    ],
+                    const SizedBox(height: 2),
+                    Text('بيع ${o.soldCount} ${o.productId != null ? 'وحدة' : 'مرة'} بسعر العرض',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                   ],
-                )
-              else
-                const Text('عرض ترويجي عام على المتجر', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                ),
+              ),
               IconButton(
                 onPressed: () async {
                   final ok = await showDialog<bool>(
@@ -529,7 +874,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                     await app.repo.deleteMerchantOffer(o.id);
                     if (!context.mounted) return;
                     toast(context, 'تم حذف العرض بنجاح ✓');
-                    setState(() {});
+                    setState(_reload);
                     app.bump();
                   }
                 },
