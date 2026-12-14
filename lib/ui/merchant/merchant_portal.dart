@@ -912,7 +912,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                           ),
                         ),
 
-                        // أيقونات اليمين: الإعدادات والإشعارات
+                        // أيقونات اليمين: الإعدادات والإشعارات والخروج السريع
                         Row(
                           children: [
                             _buildAppBarCircleBtn(
@@ -928,6 +928,27 @@ class _MerchantHomeState extends State<_MerchantHome> {
                               onTap: () async {
                                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
                                 app.bump();
+                              },
+                            ),
+                            const SizedBox(width: 12),
+                            // v16.21 (اختبار E2E): زر خروج سريع — كان الخروج
+                            // مدفوناً داخل الإعدادات والبوابة → إعدادات الزبون
+                            _buildAppBarCircleBtn(
+                              icon: Icons.logout_rounded,
+                              tooltip: 'تسجيل الخروج',
+                              onTap: () async {
+                                final ok = await A2ZDialogs.confirm(
+                                  context,
+                                  title: 'تسجيل الخروج',
+                                  message: 'ستعود لشاشة الدخول — بيانات متجرك محفوظة على جهازك.',
+                                  confirmLabel: 'خروج',
+                                  cancelLabel: 'تراجع',
+                                  danger: true,
+                                  icon: Icons.logout_rounded,
+                                );
+                                if (ok && context.mounted) {
+                                  await app.logout();
+                                }
                               },
                             ),
                           ],

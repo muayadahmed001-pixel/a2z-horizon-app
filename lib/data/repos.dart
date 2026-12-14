@@ -2116,22 +2116,29 @@ class Repo {
     return rows.map(PointsLog.fromMap).toList();
   }
 
-  /// الإعلانات الحية للزبائن — نطاق وطني أو مطابق للمدينة (كما الخادم live-ads)
-  Future<List<Map<String, Object?>>> liveAds({String? city, int limit = 10}) async {
+  /// الإعلانات الحية للزبائن — النطاق الوطني يصل للجميع، وإعلان المدينة/الحي
+  /// يظهر لمن يتصفح متاجر نطاقه (كما في live-ads الخادم بمطابقة اسم النطاق).
+  /// v16.21 (E2E): تقبل قائمة المدن المعروضة في السوق بدل مدينة واحدة —
+  /// كانت الإعلانات المدفوعة بالمدينة لا تظهر إطلاقاً لعدم تمرير مدينة.
+  Future<List<Map<String, Object?>>> liveAds({List<String>? cities, int limit = 10}) async {
     final d = await db;
     final nowIso = DateTime.now().toIso8601String();
     try {
       await d.rawUpdate("UPDATE ad_campaigns SET status = 'ENDED' WHERE status = 'ACTIVE' AND endsAt < ?", [nowIso]);
     } catch (_) {}
+    final cityList = (cities ?? const <String>[]).where((c) => c.trim().isNotEmpty).toList();
+    final cityClause = cityList.isEmpty
+        ? ''
+        : ' OR a.scopeName IN (${cityList.map((_) => '?').join(',')})';
     final rows = await d.rawQuery('''
       SELECT a.*, s.name AS storeName, s.city AS storeCity, s.isOpen AS storeOpen
       FROM ad_campaigns a
       JOIN stores s ON s.id = a.storeId
       WHERE a.status = 'ACTIVE' AND a.startsAt <= ? AND a.endsAt >= ?
-        AND (a.scopeType = 'COUNTRY' OR a.scopeName = '' OR a.scopeName = ?)
+        AND (a.scopeType = 'COUNTRY' OR a.scopeName = ''$cityClause)
       ORDER BY a.costPoints DESC
       LIMIT ?
-    ''', [nowIso, nowIso, city ?? '', limit]);
+    ''', [nowIso, nowIso, ...cityList, limit]);
     return rows;
   }
 

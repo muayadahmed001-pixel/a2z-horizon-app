@@ -3174,10 +3174,16 @@ class _AdBannerCarouselState extends State<_AdBannerCarousel> {
   Future<void> _load() async {
     List<Map<String, Object?>> ads = [];
     try {
-      // لا فلترة مدينة هنا — تقييد النطاق الجغرافي يجري في طبقة البيانات
-      // (وطني أو مطابق لمدينة المستخدم) كما في live-ads الخادم
       final app = context.read<AppState>();
-      ads = await app.repo.liveAds(limit: 10);
+      // v16.21 (E2E): مطابقة النطاق الجغرافي — إعلان المدينة/الحي يظهر
+      // لمن يتصفح متاجر نطاقه: نمرر مدن المتاجر المعروضة في السوق
+      // (كانت الإعلانات المدفوعة بغير النطاق الوطني لا تظهر إطلاقاً)
+      final marketCities = widget.stores
+          .map((s) => s.city.trim())
+          .where((c) => c.isNotEmpty)
+          .toSet()
+          .toList();
+      ads = await app.repo.liveAds(cities: marketCities, limit: 10);
     } catch (_) {
       // انقطاع أو خلل — الإعلانات السابقة (إن وجدت) تبقى معروضة
     }

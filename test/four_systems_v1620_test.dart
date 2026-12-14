@@ -294,7 +294,7 @@ void main() {
       await repo.saveAdCampaign(ownerId: merchant, storeId: storeId, title: 'إعلان وطني', scopeType: 'COUNTRY', durationDays: 1);
       // إعلان مدينة عدن — لا يظهر لصنعاء
       await repo.saveAdCampaign(ownerId: merchant, storeId: storeId, title: 'إعلان عدن', scopeType: 'CITY', scopeName: 'عدن', durationDays: 1);
-      final adsSanaa = await repo.liveAds(city: 'صنعاء');
+      final adsSanaa = await repo.liveAds(cities: ['صنعاء']);
       final titles = adsSanaa.map((a) => a['title']).toList();
       expect(titles, contains('إعلان وطني'), reason: 'الوطني يصل للجميع');
       expect(titles, isNot(contains('إعلان عدن')), reason: 'إعلان مدينة أخرى لا يظهر لصنعاء');
@@ -302,7 +302,7 @@ void main() {
       final adId = adsSanaa.first['id'] as int;
       final paused = await repo.pauseAd(storeId: storeId, adId: adId);
       expect(paused.ok, isTrue);
-      final adsAfter = await repo.liveAds(city: 'صنعاء');
+      final adsAfter = await repo.liveAds(cities: ['صنعاء']);
       expect(adsAfter.map((a) => a['id']), isNot(contains(adId)), reason: 'الإعلان الموقوف لا يظهر');
       // القاعدة الذهبية بعد شراء النقاط
       expect((await repo.goldenRule())['balanced'], isTrue);

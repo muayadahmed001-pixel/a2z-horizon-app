@@ -532,10 +532,13 @@ class _StoreChatPageState extends State<StoreChatPage> {
                     Clipboard.setData(ClipboardData(text: m.body));
                     toast(context, 'نُسخ الكود ${m.body} — أدخله في خانة كود الخصم عند الدفع');
                   },
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: const Color(0xFF0B5D2E), borderRadius: BorderRadius.circular(6)),
-                    child: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+                  child: Tooltip(
+                    message: 'نسخ كود الخصم',
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(color: const Color(0xFF0B5D2E), borderRadius: BorderRadius.circular(6)),
+                      child: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+                    ),
                   ),
                 ),
               ],

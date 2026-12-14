@@ -1752,7 +1752,22 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
-    final perStep = (_variantUnitMinor ?? p.effectivePriceForQty(_qty)) + _extrasTotal; // v16.14: سعر التشكيلة المختارة
+    // v16.21 (E2E): سعر الوحدة الفعلي مع العرض النشط — التشكيلة تفوز ثم العرض
+    // ثم الأساس — كان زر «أضف للسلة» يعرض السعر الأساسي بينما المجموع
+    // الفرعي يُحسب بسعر العرض (تضارب ظاهر للزبون)
+    final int? offerUnit = (_selectedVariant == null && _offer != null)
+        ? (() {
+            final explicit = _offer!.offerPrice;
+            if (explicit != null && explicit > 0 && explicit < p.advertisedUnitPrice) return explicit;
+            final pct = _offer!.discountPercent;
+            if (pct > 0) {
+              final derived = p.advertisedUnitPrice - (p.advertisedUnitPrice * pct ~/ 100);
+              if (derived > 0 && derived < p.advertisedUnitPrice) return derived;
+            }
+            return null;
+          })()
+        : null;
+    final perStep = (_variantUnitMinor ?? offerUnit ?? p.effectivePriceForQty(_qty)) + _extrasTotal; // v16.14: سعر التشكيلة المختارة
     final total = perStep * _qty;
     final tierLabel = p.tierLabelForQty(_qty);
     // تحويل الجملة تلقائي: الزبون لا يختار المستوى — الكمية هي التي تختاره
