@@ -32,13 +32,14 @@ class OrderEngine {
   // لا عداد كمية لها فلا تُقفل بإعدادات العداد.
   /// v16.15 العروض النشطة الآن — الخريطة: productId → سعر العرض (أصغر وحدات)
   /// قاعدة السعر قبل/بعد الخصم: سعر العرض الصريح، وإلا خصم النسبة من السعر الأساسي
+  /// v16.20: حد الكمية — نفاد الكمية يوقف العرض (يعود السعر الأساسي تلقائياً)
   Future<Map<int, int>> _activeOfferPrices(Transaction txn, List<int> productIds) async {
     final nowIso = DateTime.now().toIso8601String();
     final out = <int, int>{};
     if (productIds.isEmpty) return out;
     final rows = await txn.query(
       'merchant_offers',
-      where: 'active = 1 AND productId IN (${productIds.map((_) => '?').join(',')}) AND startsAt <= ? AND expiresAt >= ?',
+      where: 'active = 1 AND productId IN (${productIds.map((_) => '?').join(',')}) AND startsAt <= ? AND expiresAt >= ? AND (quantityLimit IS NULL OR soldCount < quantityLimit)',
       whereArgs: [...productIds, nowIso, nowIso],
     );
     for (final r in rows) {
@@ -62,6 +63,45 @@ class OrderEngine {
   bool _tracksStock(Map<String, Object?> p) {
     final st = (p['stockType'] ?? 'STOCK') as String;
     return st == 'PREPARED' || st == 'STOCK';
+  }
+
+  /// v16.20 — فحص كود الخصم بقواعده الكاملة (مرآة الخادم resolveCouponForOrder):
+  /// ربط المتجر الصارم + الصلاحية + الحد الكلي + حد الزبون + الكود الشخصي + الحد الأدنى.
+  /// يعيد {ok, discount, coupon} أو {ok:false, error}.
+  Future<Map<String, Object?>> resolveCoupon(DatabaseExecutor txn, {
+    required String code,
+    required int storeId,
+    required int userId,
+    required int subtotal,
+  }) async {
+    final clean = code.trim().toUpperCase();
+    if (clean.isEmpty) return {'ok': false, 'error': 'أدخل كود الخصم'};
+    final cRows = await txn.query('coupons', where: 'code = ? AND active = 1', whereArgs: [clean]);
+    if (cRows.isEmpty) return {'ok': false, 'error': 'كود الخصم غير موجود'};
+    final c = Coupon.fromMap(cRows.first);
+    if (c.storeId == null || c.storeId != storeId) {
+      return {'ok': false, 'error': 'هذا الكود غير صالح لهذا المتجر'};
+    }
+    if (c.isExpired) return {'ok': false, 'error': 'انتهت صلاحية هذا الكود'};
+    if (c.boundUserId != null && c.boundUserId != userId) {
+      return {'ok': false, 'error': 'هذا الكود شخصي لزبون آخر'};
+    }
+    if (c.maxUses > 0 && c.usedCount >= c.maxUses) {
+      return {'ok': false, 'error': 'استُنفد هذا الكود بالكامل'};
+    }
+    if (c.perUserLimit > 0) {
+      final reds = await txn.rawQuery(
+          'SELECT COUNT(*) AS n FROM coupon_redemptions WHERE couponId = ? AND userId = ?', [c.id, userId]);
+      final count = ((reds.first['n'] as int?) ?? 0);
+      if (count >= c.perUserLimit) return {'ok': false, 'error': 'استنفدت استخداماتك لهذا الكود'};
+    }
+    if (subtotal < c.minOrder) {
+      return {'ok': false, 'error': 'الحد الأدنى لاستخدام الكود ${Money.fmt(c.minOrder, withSymbol: true)}'};
+    }
+    int discount = c.discountAmount > 0 ? c.discountAmount : (subtotal * c.discountPercent ~/ 100);
+    if (discount > c.maxDiscount) discount = c.maxDiscount;
+    if (discount > subtotal) discount = subtotal;
+    return {'ok': true, 'discount': discount, 'coupon': c};
   }
 
   Future<int> addToCart(int userId, int productId, int qty, {String note = '', int variantId = 0}) async {
@@ -234,20 +274,16 @@ class OrderEngine {
       }
 
       int discount = 0;
+      String? couponError;
+      // v16.20 — فحص الكود بقواعده الكاملة (مرآة الخادم): الخطأ يُعاد في
+      // couponError ولا يُطبق الخصم — نفس ما يفعله الخادم في المعاينة
       if (couponCode != null && couponCode.trim().isNotEmpty) {
-        final cleanCode = couponCode.trim().toUpperCase();
-        final cRows = await txn.query('coupons', where: 'code = ? AND active = 1', whereArgs: [cleanCode]);
-        if (cRows.isNotEmpty) {
-          final c = Coupon.fromMap(cRows.first);
-          if (total >= c.minOrder) {
-            if (c.discountAmount > 0) {
-              discount = c.discountAmount;
-            } else {
-              discount = (total * c.discountPercent ~/ 100);
-            }
-            if (discount > c.maxDiscount) discount = c.maxDiscount;
-            if (discount > total) discount = total;
-          }
+        final storeId = items.first['storeId'] as int;
+        final res = await resolveCoupon(txn, code: couponCode, storeId: storeId, userId: userId, subtotal: total);
+        if ((res['ok'] as bool) == true) {
+          discount = res['discount'] as int;
+        } else {
+          couponError = res['error'] as String?;
         }
       }
       final finalTotal = total - discount;
@@ -286,6 +322,7 @@ class OrderEngine {
         'itemsTotal': total,
         'subtotal': finalTotal,
         'discount': discount,
+        'couponError': couponError,
         'deliveryFee': deliveryFee,
         'commission': commission,
         'grandYer': grandYer,
@@ -403,21 +440,16 @@ class OrderEngine {
         }
 
         int discount = 0;
+        Coupon? appliedCoupon;
+        // v16.20 — الكود بقواعده الكاملة (مرآة الخادم): ربط المتجر الصارم +
+        // الصلاحية + الحدود + الكود الشخصي — الباطل يُرفض ولا يُخصم بصمت
         if (couponCode != null && couponCode.trim().isNotEmpty) {
-          final cleanCode = couponCode.trim().toUpperCase();
-          final cRows = await txn.query('coupons', where: 'code = ? AND active = 1', whereArgs: [cleanCode]);
-          if (cRows.isNotEmpty) {
-            final c = Coupon.fromMap(cRows.first);
-            if ((c.storeId == null || c.storeId == storeId) && total >= c.minOrder) {
-              if (c.discountAmount > 0) {
-                discount = c.discountAmount;
-              } else {
-                discount = (total * c.discountPercent ~/ 100);
-              }
-              if (discount > c.maxDiscount) discount = c.maxDiscount;
-              if (discount > total) discount = total;
-              await txn.rawUpdate('UPDATE coupons SET usedCount = usedCount + 1 WHERE id = ?', [c.id]);
-            }
+          final res = await resolveCoupon(txn, code: couponCode, storeId: storeId, userId: userId, subtotal: total);
+          if ((res['ok'] as bool) == true) {
+            discount = res['discount'] as int;
+            appliedCoupon = res['coupon'] as Coupon;
+          } else {
+            throw OpFail(res['error'] as String? ?? 'كود الخصم غير صالح');
           }
         }
         final finalTotal = total - discount;
@@ -443,6 +475,22 @@ class OrderEngine {
           final n = await txn.rawUpdate('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ? AND active = 1',
               [it['qty'], it['productId'], it['qty']]);
           if (n != 1) throw OpFail('نفد مخزون «${it['name']}» أثناء المراجعة — حدّث السلة');
+        }
+
+        // v16.20 — عداد مبيعات العرض: كل بند استُعمل سعر عرضه يزيد soldCount
+        // (نفاد الكمية يوقف العرض ويرجع السعر الأصلي تلقائياً)
+        for (final pId in offerPrices.keys) {
+          final used = items.where((it) => it['productId'] == pId && (it['variantId'] as int? ?? 0) == 0).fold<int>(0, (a, it) => a + ((it['qty'] as int?) ?? 1));
+          if (used > 0) {
+            await txn.rawUpdate(
+                'UPDATE merchant_offers SET soldCount = soldCount + ? WHERE productId = ? AND active = 1 AND (quantityLimit IS NULL OR soldCount < quantityLimit)',
+                [used, pId]);
+          }
+        }
+
+        // v16.20 — تسجيل استرداد الكود (حد الزبون) + العدّاد الكلي
+        if (appliedCoupon != null) {
+          await txn.rawUpdate('UPDATE coupons SET usedCount = usedCount + 1 WHERE id = ?', [appliedCoupon.id]);
         }
 
         final code = await Ledger.nextCode(txn, SettingsKeys.ordCounter, 'ORD');
@@ -479,6 +527,16 @@ class OrderEngine {
           await txn.insert('order_items', {'orderId': orderId, 'productId': pId, 'name': lineName, 'price': appliedPrice, 'qty': it['qty'], 'note': (it['note'] ?? '') as String, 'variantId': vid > 0 ? vid : null});
         }
         await txn.delete('cart_items', where: 'userId = ?', whereArgs: [userId]);
+
+        // v16.20 — سجل استرداد الكود بخط الطلب (لحد الاستخدامات لكل زبون)
+        if (appliedCoupon != null) {
+          await txn.insert('coupon_redemptions', {
+            'couponId': appliedCoupon.id,
+            'userId': userId,
+            'orderId': orderId,
+            'createdAt': (at ?? DateTime.now()).toIso8601String(),
+          });
+        }
 
         if (paymentMethod == 'WALLET') {
           // الحجز في أمانة التاجر واللوجستيات (ضمان — Escrow)
@@ -575,16 +633,25 @@ class OrderEngine {
           final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
           await eng.earnPoints(txn, userId, finalTotal * cashbackBps ~/ 10000, 'EARN_CASHBACK', 'كاش باك طلب $code', at: at);
         }
-        // ===== الدفع بقسيمة — تغطي جزءاً من المبلغ والباقي من الجيب =====
+        // ===== الدفع بقسيمة — v16.20 استخدام جزئي =====
+        // القسيمة تُصرف مثل النقد: تُغطي من رصيدها بقدر قيمة الأصناف والباقي
+        // من الجيب؛ ما لم يُصرف يبقى في القسيمة (حالة PARTIAL) لطلبات قادمة.
         else if (paymentMethod == 'VOUCHER') {
           final fin = FinanceEngine(eng);
           final v = await fin.validateVoucherForOrder(txn, userId: userId, code: voucherCode ?? '', storeId: storeId);
-          if (v.amount > finalTotal) {
-            throw OpFail('قيمة القسيمة أكبر من قيمة الطلب — استخدمها في طلب أكبر أو قسيمة أصغر');
-          }
-          final appliedYer = v.currency == 'YER' ? v.amount : await eng.convert(txn, v.amount, v.currency, 'YER');
+          // الباقي المتاح من القسيمة (بصيغة عملتها) — ليس قيمتها الكاملة
+          final remainingVcur = v.remainingAmount;
+          if (remainingVcur <= 0) throw OpFail('استُنفدت هذه القسيمة');
+          final remainingYer = v.currency == 'YER' ? remainingVcur : await eng.convert(txn, remainingVcur, v.currency, 'YER');
+          // الاستخدام الجزئي: تُطبَّق بقدر قيمة الأصناف لا أكثر
+          final appliedYer = remainingYer > finalTotal ? finalTotal : remainingYer;
+          // المبلغ المطبق بصيغة عملة القسيمة (لدفتر القسائم)
+          final appliedVcur = v.currency == 'YER'
+              ? appliedYer
+              : ((appliedYer / (double.tryParse(s['fx_${v.currency}'] ?? '') ?? 665.0)) * 100).round();
           await fin.consumeVoucherForOrder(txn,
               voucher: v,
+              appliedAmount: appliedVcur,
               orderId: orderId,
               orderCode: code,
               storeId: storeId,

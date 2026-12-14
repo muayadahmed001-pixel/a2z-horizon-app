@@ -13,10 +13,12 @@ import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
+import '../../core/format.dart' show Money;
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -320,6 +322,99 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
     await _send(kind: 'image', attachment: 'data:image/jpeg;base64,${base64Encode(bytes)}');
   }
 
+  /// v16.20 — إرسال كود خصم شخصي داخل الدردشة:
+  /// الكود مبلغ ثابت مخصص لهذا الزبون، مرة واحدة، صالح ٤٨ ساعة —
+  /// يظهر له كبطاقة قابلة للنسخ يستخدمها قبل الدفع.
+  Future<void> _sendDiscountCode() async {
+    if (_sending || !_canReply) return;
+    final amountCtrl = TextEditingController();
+    final cs = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('إرسال كود خصم لـ ${widget.customerName}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'كود خصم بمبلغ ثابت يخصّ هذا الزبون وحده — صالح للاستخدام مرة واحدة خلال ٤٨ ساعة على طلبات متجرك.',
+              style: TextStyle(fontSize: 11.5, height: 1.7, color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'مبلغ الخصم (ر.ي)',
+                hintText: 'مثال: 500',
+                filled: true,
+                fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.4),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('إنشاء وإرسال', style: TextStyle(fontWeight: FontWeight.w900)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final amountYer = int.tryParse(amountCtrl.text.trim()) ?? 0;
+    if (amountYer <= 0) {
+      toast(context, 'أدخل مبلغاً صحيحاً بالريال', error: true);
+      return;
+    }
+    final app = context.read<AppState>();
+    setState(() => _sending = true);
+    // ١) إنشاء الكود الشخصي
+    final r = await app.repo.createChatDiscountCode(
+      storeId: widget.storeId,
+      boundUserId: widget.customerId,
+      amount: amountYer * 100,
+    );
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!r.ok) {
+      toast(context, r.message, error: true);
+      return;
+    }
+    final code = r.message; // الكود نفسه في الرسالة
+    final c = await app.repo.couponByCode(code);
+    // ٢) إرساله في الخيط كبطاقة كود خصم + شرح
+    final payload = jsonEncode({
+      'amount': c?.discountAmount ?? amountYer * 100,
+      'expiresAt': c?.expiresAt,
+    });
+    await app.fin.chatSend(
+      fromUserId: app.me!.id,
+      storeId: widget.storeId,
+      body: code,
+      kind: 'discount',
+      attachment: payload,
+      senderRole: _myRole,
+      senderName: app.me?.name,
+      threadKeyOverride: widget.threadKey,
+    );
+    await app.fin.chatSend(
+      fromUserId: app.me!.id,
+      storeId: widget.storeId,
+      body: 'كود خصم بمبلغ $amountYer ر.ي خصيصاً لك — استخدمه عند الدفع قبل إتمام الطلب (صالح ٤٨ ساعة)',
+      senderRole: _myRole,
+      senderName: app.me?.name,
+      threadKeyOverride: widget.threadKey,
+    );
+    if (!mounted) return;
+    toast(context, 'أُرسل كود الخصم $code إلى ${widget.customerName}');
+    await _load();
+  }
+
   Future<void> _startRecording() async {
     try {
       if (!await _recorder.hasPermission()) {
@@ -535,6 +630,8 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
                         }
                       }),
                     )
+                  else if (m.isDiscount)
+                    _buildDiscountCard(m, cs)
                   else if (m.isVoice && m.hasAttachment)
                     InkWell(
                       borderRadius: BorderRadius.circular(10),
@@ -570,6 +667,72 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// v16.20 — بطاقة كود الخصم في الخيط: الكود + المبلغ + الصلاحية + نسخ
+  Widget _buildDiscountCard(ChatMessage m, ColorScheme cs) {
+    int amount = 0;
+    String? expires;
+    try {
+      final j = jsonDecode(m.attachment ?? '{}') as Map<String, dynamic>;
+      amount = (j['amount'] as num?)?.toInt() ?? 0;
+      expires = j['expiresAt'] as String?;
+    } catch (_) {}
+    final expLabel = expires != null && DateTime.tryParse(expires) != null
+        ? '${DateTime.parse(expires).day}/${DateTime.parse(expires).month} ${DateTime.parse(expires).hour.toString().padLeft(2, '0')}:${DateTime.parse(expires).minute.toString().padLeft(2, '0')}'
+        : '٤٨ ساعة من الآن';
+    return Container(
+      width: 230,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: const LinearGradient(colors: [Color(0xFF0F7B3D), Color(0xFF0B5D2E)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.sell_rounded, color: Colors.white, size: 15),
+            const SizedBox(width: 5),
+            Text('كود خصم شخصي', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: 0.9))),
+          ]),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(m.body, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: Color(0xFF0B5D2E), fontFeatures: []), maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr),
+                ),
+                InkWell(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: m.body));
+                    toast(context, 'نُسخ الكود ${m.body} — استخدمه عند الدفع');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: const Color(0xFF0B5D2E), borderRadius: BorderRadius.circular(6)),
+                    child: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            amount > 0 ? 'قيمة الخصم: ${Money.fmt(amount, withSymbol: true)}' : 'خصم بمبلغ ثابت',
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: 0.95)),
+          ),
+          Text('صالح حتى: $expLabel — مرة واحدة', style: TextStyle(fontSize: 9, color: Colors.white.withValues(alpha: 0.75))),
+        ],
       ),
     );
   }
@@ -635,6 +798,20 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
       ),
       child: Row(
         children: [
+          // v16.20 — إرسال كود خصم شخصي داخل الدردشة (طلب سعر خاص)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: _sending ? null : _sendDiscountCode,
+            child: Container(
+              width: 42,
+              height: 46,
+              alignment: Alignment.center,
+              child: Tooltip(
+                message: 'إرسال كود خصم لـ ${widget.customerName}',
+                child: Icon(Icons.sell_outlined, size: 22, color: const Color(0xFF0F7B3D)),
+              ),
+            ),
+          ),
           InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: _sending ? null : _pickImage,

@@ -1182,6 +1182,11 @@ class Coupon {
   final int active;
   final int usedCount;
   final String createdAt;
+  // v16.20 — قواعد كود الخصم الكاملة (مرآة الخادم)
+  final int maxUses; // 0 = بلا حد كلي
+  final int perUserLimit; // 0 = بلا حد لكل زبون
+  final int? boundUserId; // كود شخصي من الدردشة — زبون واحد فقط
+  final String? expiresAt; // null = لا تنتهي صلاحيته أبداً
 
   Coupon({
     required this.id,
@@ -1195,6 +1200,10 @@ class Coupon {
     required this.active,
     required this.usedCount,
     required this.createdAt,
+    this.maxUses = 0,
+    this.perUserLimit = 0,
+    this.boundUserId,
+    this.expiresAt,
   });
 
   factory Coupon.fromMap(Map<String, Object?> m) => Coupon(
@@ -1209,7 +1218,18 @@ class Coupon {
         active: (m['active'] ?? 1) as int,
         usedCount: (m['usedCount'] ?? 0) as int,
         createdAt: (m['createdAt'] ?? '') as String,
+        maxUses: (m['maxUses'] ?? 0) as int,
+        perUserLimit: (m['perUserLimit'] ?? 0) as int,
+        boundUserId: m['boundUserId'] as int?,
+        expiresAt: m['expiresAt'] as String?,
       );
+
+  /// صلاحية الكود الآن — انتهت أو لم تنتهِ بعد
+  bool get isExpired =>
+      expiresAt != null && DateTime.tryParse(expiresAt!) != null && DateTime.parse(expiresAt!).isBefore(DateTime.now());
+
+  /// نوع الخصم للعرض
+  String get kindLabel => discountAmount > 0 ? 'مبلغ ثابت' : 'نسبة $discountPercent%';
 }
 
 class MerchantOffer {
@@ -1225,6 +1245,9 @@ class MerchantOffer {
   final String startsAt;
   final String expiresAt;
   final String createdAt;
+  // v16.20 — حد الكمية: نفادها يوقف العرض ويرجع السعر الأصلي
+  final int? quantityLimit; // null = بلا حد
+  final int soldCount;
 
   MerchantOffer({
     required this.id,
@@ -1239,6 +1262,8 @@ class MerchantOffer {
     required this.startsAt,
     required this.expiresAt,
     required this.createdAt,
+    this.quantityLimit,
+    this.soldCount = 0,
   });
 
   factory MerchantOffer.fromMap(Map<String, Object?> m) => MerchantOffer(
@@ -1253,6 +1278,213 @@ class MerchantOffer {
         active: (m['active'] ?? 1) as int,
         startsAt: (m['startsAt'] ?? '') as String,
         expiresAt: (m['expiresAt'] ?? '') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+        quantityLimit: m['quantityLimit'] as int?,
+        soldCount: (m['soldCount'] ?? 0) as int,
+      );
+
+  /// العرض حي الآن (الموعد يسمح + لم تنفد الكمية إن وُجد حد)
+  bool get liveNow {
+    final now = DateTime.now();
+    final s = DateTime.tryParse(startsAt);
+    final e = DateTime.tryParse(expiresAt);
+    final inWindow = s != null && e != null && !now.isBefore(s) && now.isBefore(e);
+    final qtyOk = quantityLimit == null || soldCount < quantityLimit!;
+    return active == 1 && inWindow && qtyOk;
+  }
+
+  /// الأيام المتبقية للعرض (لعرضها للزبون)
+  int get daysLeft {
+    final e = DateTime.tryParse(expiresAt);
+    if (e == null) return 0;
+    final diff = e.difference(DateTime.now());
+    return diff.isNegative ? 0 : diff.inDays + (diff.inSeconds % 86400 == 0 ? 0 : 1);
+  }
+}
+
+// ============================================================
+// v16.20 — الإعلانات بالنقاط + محفظة النقاط (مرآة الخادم)
+// ============================================================
+class AdCampaign {
+  final int id;
+  final int storeId;
+  final String title;
+  final String body;
+  final String? mediaPath;
+  final String mediaKind; // image | video
+  final String linkKind; // STORE | PRODUCT
+  final String? linkRef;
+  final String scopeType; // DISTRICT | CITY | GOVERNORATE | COUNTRY | RADIUS
+  final String scopeName;
+  final double? radiusKm;
+  final int durationDays; // 1 | 3 | 7 | 30
+  final int costPoints;
+  final String startsAt;
+  final String endsAt;
+  final String status; // PENDING | ACTIVE | ENDED | REJECTED | PAUSED
+  final String createdAt;
+
+  AdCampaign({
+    required this.id,
+    required this.storeId,
+    required this.title,
+    this.body = '',
+    this.mediaPath,
+    this.mediaKind = 'image',
+    this.linkKind = 'STORE',
+    this.linkRef,
+    this.scopeType = 'CITY',
+    this.scopeName = '',
+    this.radiusKm,
+    required this.durationDays,
+    required this.costPoints,
+    required this.startsAt,
+    required this.endsAt,
+    this.status = 'ACTIVE',
+    required this.createdAt,
+  });
+
+  factory AdCampaign.fromMap(Map<String, Object?> m) => AdCampaign(
+        id: m['id'] as int,
+        storeId: m['storeId'] as int,
+        title: (m['title'] ?? '') as String,
+        body: (m['body'] ?? '') as String,
+        mediaPath: m['mediaPath'] as String?,
+        mediaKind: (m['mediaKind'] ?? 'image') as String,
+        linkKind: (m['linkKind'] ?? 'STORE') as String,
+        linkRef: m['linkRef'] as String?,
+        scopeType: (m['scopeType'] ?? 'CITY') as String,
+        scopeName: (m['scopeName'] ?? '') as String,
+        radiusKm: m['radiusKm'] as double?,
+        durationDays: (m['durationDays'] ?? 1) as int,
+        costPoints: (m['costPoints'] ?? 0) as int,
+        startsAt: (m['startsAt'] ?? '') as String,
+        endsAt: (m['endsAt'] ?? '') as String,
+        status: (m['status'] ?? 'ACTIVE') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+
+  bool get isRunning =>
+      status == 'ACTIVE' &&
+      !DateTime.now().isBefore(DateTime.tryParse(startsAt) ?? DateTime.now()) &&
+      DateTime.now().isBefore(DateTime.tryParse(endsAt) ?? DateTime.now());
+
+  String get scopeLabel {
+    switch (scopeType) {
+      case 'DISTRICT':
+        return 'حي $scopeName';
+      case 'CITY':
+        return 'مدينة $scopeName';
+      case 'GOVERNORATE':
+        return 'محافظة $scopeName';
+      case 'COUNTRY':
+        return 'كل اليمن';
+      case 'RADIUS':
+        return 'نطاق ${radiusKm?.toStringAsFixed(0)} كم حول $scopeName';
+      default:
+        return scopeName;
+    }
+  }
+
+  String get statusLabel {
+    switch (status) {
+      case 'PENDING':
+        return 'قيد المراجعة';
+      case 'ACTIVE':
+        return 'يعمل الآن';
+      case 'ENDED':
+        return 'منتهي';
+      case 'REJECTED':
+        return 'مرفوض';
+      case 'PAUSED':
+        return 'موقوف مؤقتاً';
+      default:
+        return status;
+    }
+  }
+}
+
+/// ثمن النطاق بالنقاط لليوم — التكلفة = سعر النطاق × المدة (مرآة الخادم)
+const Map<String, int> kAdScopePricePerDay = {
+  'DISTRICT': 30,
+  'CITY': 100,
+  'GOVERNORATE': 250,
+  'COUNTRY': 500,
+  'RADIUS': 80,
+};
+
+const Map<String, String> kAdScopeLabelAr = {
+  'DISTRICT': 'حي (شارع/حي محدد)',
+  'CITY': 'مدينة',
+  'GOVERNORATE': 'محافظة',
+  'COUNTRY': 'كل اليمن (وطني)',
+  'RADIUS': 'نطاق دائري بالخريطة',
+};
+
+const List<int> kAdDurations = [1, 3, 7, 30];
+
+class PointsWallet {
+  final int id;
+  final int ownerId;
+  final int storeId;
+  final int balancePoints;
+  final int totalBought;
+  final int totalSpent;
+  final String updatedAt;
+  final String createdAt;
+
+  PointsWallet({
+    required this.id,
+    required this.ownerId,
+    required this.storeId,
+    this.balancePoints = 0,
+    this.totalBought = 0,
+    this.totalSpent = 0,
+    required this.updatedAt,
+    required this.createdAt,
+  });
+
+  factory PointsWallet.fromMap(Map<String, Object?> m) => PointsWallet(
+        id: m['id'] as int,
+        ownerId: m['ownerId'] as int,
+        storeId: m['storeId'] as int,
+        balancePoints: (m['balancePoints'] ?? 0) as int,
+        totalBought: (m['totalBought'] ?? 0) as int,
+        totalSpent: (m['totalSpent'] ?? 0) as int,
+        updatedAt: (m['updatedAt'] ?? '') as String,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+}
+
+class PointsLog {
+  final int id;
+  final int ownerId;
+  final int storeId;
+  final int delta;
+  final String kind; // BUY | AD
+  final int? refId;
+  final String? note;
+  final String createdAt;
+
+  PointsLog({
+    required this.id,
+    required this.ownerId,
+    required this.storeId,
+    required this.delta,
+    required this.kind,
+    this.refId,
+    this.note,
+    required this.createdAt,
+  });
+
+  factory PointsLog.fromMap(Map<String, Object?> m) => PointsLog(
+        id: m['id'] as int,
+        ownerId: m['ownerId'] as int,
+        storeId: m['storeId'] as int,
+        delta: (m['delta'] ?? 0) as int,
+        kind: (m['kind'] ?? '') as String,
+        refId: m['refId'] as int?,
+        note: m['note'] as String?,
         createdAt: (m['createdAt'] ?? '') as String,
       );
 }
@@ -2825,6 +3057,8 @@ class Voucher {
   // v16.9.14: مزامنة الخادم — remoteId معرف الصف في MySQL وownerUserId صاحب القائمة محلياً
   final String? remoteId;
   final int? ownerUserId;
+  // v16.20 — الاستخدام الجزئي: المبلغ المستخدم والباقي يبقى رصيداً للزبون
+  final int usedAmount;
 
   Voucher({
     required this.id,
@@ -2846,14 +3080,19 @@ class Voucher {
     required this.createdAt,
     this.remoteId,
     this.ownerUserId,
+    this.usedAmount = 0,
   });
+
+  /// الباقي من القسيمة (بصيغة عملتها) — الاستخدام الجزئي
+  int get remainingAmount => (amount - usedAmount).clamp(0, amount);
 
   bool get isExpired {
     final e = DateTime.tryParse(expiresAt);
     return e != null && e.isBefore(DateTime.now());
   }
 
-  bool get usable => status == 'ACTIVE' && !isExpired;
+  /// v16.20: النشطة والجزئية قابلتان للاستخدام ما دام فيها باقٍ
+  bool get usable => (status == 'ACTIVE' || status == 'PARTIAL') && !isExpired && remainingAmount > 0;
 
   String get kindLabelAr => switch (kind) {
         'RANDOM' => 'عشوائية',
@@ -2863,6 +3102,7 @@ class Voucher {
 
   String get statusLabelAr => switch (status) {
         'ACTIVE' => 'نشطة',
+        'PARTIAL' => 'مستخدمة جزئياً — باقٍ فيها رصيد',
         'REDEEMED' => 'مستعملة',
         'CANCELLED' => 'ملغاة',
         'EXPIRED' => 'منتهية',
@@ -2889,6 +3129,7 @@ class Voucher {
         createdAt: (m['createdAt'] ?? '') as String,
         remoteId: m['remoteId'] as String?,
         ownerUserId: m['ownerUserId'] as int?,
+        usedAmount: ((m['usedAmount'] ?? 0) as num).toInt(),
       );
 }
 
@@ -3270,6 +3511,8 @@ class ChatMessage {
 
   bool get isImage => kind == 'image';
   bool get isVoice => kind == 'voice';
+  // v16.20: كود خصم شخصي مُرسل من الدردشة — body يحمل الكود
+  bool get isDiscount => kind == 'discount';
   bool get hasAttachment => attachment != null && attachment!.isNotEmpty;
 }
 

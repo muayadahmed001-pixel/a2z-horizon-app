@@ -288,12 +288,11 @@ void main() {
     await rawDb.close();
   });
 
-  test('الرموز الـ 16 — الوحدات والافتراضيات تطابق الملف المرجعي حرفياً (12 أصيلة + 4 من ملف HTML: أثاث/كهربائية/مواد غذائية/صيدلية)', () async {
+  test('الرموز الـ 15 — الوحدات والافتراضيات تطابق الملف المرجعي حرفياً (11 أصيلة + 4 من ملف HTML: أثاث/كهربائية/مواد غذائية/صيدلية) — قرار ٢٠٢٦/١٢/١٤: حذف الأسماك، السمك ضمن اللحوم', () async {
     // بيانات الملف المرجعي كما هي — فحص تعاقدي للتكامل
     final expected = {
       'meals': ('وجبات ومطاعم', '🍔', 'نفر'),
       'meat': ('لحوم', '🥩', 'كيلو'),
-      'fish': ('أسماك', '🐟', 'كيلو'),
       'spices': ('بهارات', '🌶️', 'كيلو'),
       'fruits': ('فواكه وخضار', '🍎', 'كيلو'),
       'bakery': ('مخبوزات', '🥖', 'حبة'),
@@ -308,7 +307,9 @@ void main() {
       'electronics': ('إلكترونيات', '📱', 'حبة'),
       'general': ('منتج عام', '📦', 'حبة'),
     };
-    expect(kProductSymbols.length, 16);
+    expect(kProductSymbols.length, 15);
+    expect(kProductSymbols.any((s) => s.id == 'fish'), isFalse, reason: 'رمز الأسماك محذوف — قرار العميل ٢٠٢٦/١٢/١٤');
+    expect(symbol123ById('meat').fields.firstWhere((f) => f.key == 'نوع اللحم').options, contains('سمك'), reason: 'السمك يُباع ضمن اللحوم');
     for (final s in kProductSymbols) {
       final e = expected[s.id]!;
       expect(s.name, e.$1, reason: 'اسم الرمز ${s.id}');

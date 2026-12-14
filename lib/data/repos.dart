@@ -1777,10 +1777,17 @@ class Repo {
     int? offerPrice,
     String badgeText = 'عرض خاص 🔥',
     int durationDays = 7,
+    String? startsAtIso,
+    int? quantityLimit, // v16.20 — نفاد الكمية يوقف العرض
   }) async {
     final d = await db;
     try {
       final now = DateTime.now();
+      // منع تكرار المنتج في عرضين نشطين — إلغاء القديم تلقائياً
+      if (productId != null) {
+        await d.update('merchant_offers', {'active': 0},
+            where: 'productId = ? AND storeId = ? AND active = 1', whereArgs: [productId, storeId]);
+      }
       await d.insert('merchant_offers', {
         'storeId': storeId,
         'title': title.trim(),
@@ -1790,8 +1797,10 @@ class Repo {
         'offerPrice': offerPrice,
         'badgeText': badgeText.trim(),
         'active': 1,
-        'startsAt': now.toIso8601String(),
+        'startsAt': (startsAtIso != null ? DateTime.tryParse(startsAtIso) ?? now : now).toIso8601String(),
         'expiresAt': now.add(Duration(days: durationDays)).toIso8601String(),
+        'quantityLimit': quantityLimit,
+        'soldCount': 0,
         'createdAt': now.toIso8601String(),
       });
       return OpResultX(true, 'تم نشر العرض الترويجي بنجاح بالسوق 🎉');
@@ -1825,33 +1834,289 @@ class Repo {
     int discountAmount = 0,
     int maxDiscount = 500000,
     int minOrder = 0,
+    // v16.20 — صلاحية وحدود الاستخدام (مرآة الخادم)
+    int maxUses = 0,
+    int perUserLimit = 0,
+    int? boundUserId,
+    int? expiresDays,
   }) async {
     final d = await db;
     try {
       final cleanCode = code.trim().toUpperCase();
+      if (cleanCode.length < 3) return OpResultX(false, 'الكود قصير جداً — ٣ أحرف على الأقل');
       final existing = await d.query('coupons', where: 'code = ?', whereArgs: [cleanCode]);
       if (existing.isNotEmpty) return OpResultX(false, 'كود القسيمة مستخدم مسبقاً، اختر كوداً آخر');
+      if (discountPercent <= 0 && discountAmount <= 0) {
+        return OpResultX(false, 'حدد نوع الخصم: نسبة مئوية أو مبلغ ثابت');
+      }
+      if (discountPercent > 0 && discountPercent > 90) return OpResultX(false, 'أقصى نسبة خصم 90%');
       await d.insert('coupons', {
         'code': cleanCode,
         'title': title.trim(),
         'storeId': storeId,
         'discountPercent': discountPercent,
         'discountAmount': discountAmount,
-        'maxDiscount': maxDiscount,
+        'maxDiscount': discountAmount > 0 ? discountAmount : maxDiscount,
         'minOrder': minOrder,
         'active': 1,
         'usedCount': 0,
+        'maxUses': maxUses,
+        'perUserLimit': perUserLimit,
+        'boundUserId': boundUserId,
+        'expiresAt': (expiresDays != null && expiresDays > 0)
+            ? DateTime.now().add(Duration(days: expiresDays)).toIso8601String()
+            : null,
         'createdAt': DateTime.now().toIso8601String(),
       });
-      return OpResultX(true, 'تم إنشاء قسيمة الخصم بنجاح 🎉');
+      return OpResultX(true, 'تم إنشاء كود الخصم بنجاح 🎉');
     } catch (e) {
       return OpResultX(false, 'تعذر إنشاء القسيمة — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
+  /// v16.20 — كود خصم شخصي من الدردشة: مبلغ ثابت مخصص للزبون، مرة واحدة، ٤٨ ساعة
+  /// الرسالة تُرجع الكود نفسه؛ التفاصيل عبر couponByCode(code)
+  Future<OpResultX> createChatDiscountCode({
+    required int storeId,
+    required int boundUserId,
+    required int amount,
+  }) async {
+    final d = await db;
+    try {
+      if (amount <= 0) return OpResultX(false, 'أدخل مبلغاً صحيحاً');
+      // كود قصير قابل للنسخ: S + زمن + بصمة الزبون
+      var code = 'S${(DateTime.now().millisecondsSinceEpoch % 100000).toString().padLeft(5, '0')}${(boundUserId % 100).toString().padLeft(2, '0')}';
+      final existing = await d.query('coupons', where: 'code = ?', whereArgs: [code]);
+      if (existing.isNotEmpty) code = '${code}X';
+      final expires = DateTime.now().add(const Duration(hours: 48));
+      await d.insert('coupons', {
+        'code': code,
+        'title': 'سعر خاص من الدردشة',
+        'storeId': storeId,
+        'discountPercent': 0,
+        'discountAmount': amount,
+        'maxDiscount': amount,
+        'minOrder': 0,
+        'active': 1,
+        'usedCount': 0,
+        'maxUses': 1,
+        'perUserLimit': 1,
+        'boundUserId': boundUserId,
+        'expiresAt': expires.toIso8601String(),
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+      return OpResultX(true, code);
+    } catch (e) {
+      return OpResultX(false, 'تعذر إنشاء الكود — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// v16.20 — جلب الكود بالاسم
+  Future<Coupon?> couponByCode(String code) async {
+    final d = await db;
+    final rows = await d.query('coupons', where: 'code = ?', whereArgs: [code.trim().toUpperCase()]);
+    return rows.isEmpty ? null : Coupon.fromMap(rows.first);
+  }
+
   Future<void> deleteMerchantCoupon(int couponId) async {
     final d = await db;
+    await d.delete('coupon_redemptions', where: 'couponId = ?', whereArgs: [couponId]);
     await d.delete('coupons', where: 'id = ?', whereArgs: [couponId]);
+  }
+
+  // ============================================================
+  // v16.20 — الإعلانات بالنقاط (مرآة الخادم: التكلفة = سعر النطاق × المدة،
+  // لا استرداد نقدي، النقاط تُشترى من رصيد التاجر الشخصي)
+  // ============================================================
+
+  /// محفظة النقاط (تُنشأ عند الطلب) — محفظة واحدة لكل (تاجر، متجر)
+  Future<PointsWallet> pointsWalletFor(int ownerId, int storeId) async {
+    final d = await db;
+    final rows = await d.query('points_wallets',
+        where: 'ownerId = ? AND storeId = ?', whereArgs: [ownerId, storeId]);
+    if (rows.isNotEmpty) return PointsWallet.fromMap(rows.first);
+    final now = DateTime.now().toIso8601String();
+    final id = await d.insert('points_wallets', {
+      'ownerId': ownerId,
+      'storeId': storeId,
+      'balancePoints': 0,
+      'totalBought': 0,
+      'totalSpent': 0,
+      'updatedAt': now,
+      'createdAt': now,
+    });
+    return PointsWallet(id: id, ownerId: ownerId, storeId: storeId, updatedAt: now, createdAt: now);
+  }
+
+  /// شراء نقاط إعلانية — الدفع من الجيب الشخصي YER للتاجر
+  Future<OpResultX> buyPoints({
+    required int ownerId,
+    required int storeId,
+    required int points,
+    required int priceYer, // بالهللة (×100)
+  }) async {
+    final d = await db;
+    try {
+      if (points <= 0) return OpResultX(false, 'أدخل عدد نقاط صحيحاً');
+      if (priceYer <= 0) return OpResultX(false, 'أدخل السعر المدفوع');
+      return await d.transaction((txn) async {
+        final pocketRows = await txn.query('pockets',
+            where: 'userId = ? AND number = 1', whereArgs: [ownerId]);
+        if (pocketRows.isEmpty) throw OpFail('لا يوجد جيب نقدي لتاجرك');
+        final balance = (pocketRows.first['balance'] as int?) ?? 0;
+        if (balance < priceYer) throw OpFail('رصيد جيبك غير كافٍ — المتوفر ${Money.fmtInt(balance ~/ 100)} ر.ي');
+        await Ledger.movePocket(txn, pocketRows.first['id'] as int, -priceYer);
+        final now = DateTime.now().toIso8601String();
+        await txn.rawUpdate(
+          'UPDATE points_wallets SET balancePoints = balancePoints + ?, totalBought = totalBought + ?, updatedAt = ? WHERE ownerId = ? AND storeId = ?',
+          [points, points, now, ownerId, storeId]);
+        if (await txn.query('points_wallets', where: 'ownerId = ? AND storeId = ?', whereArgs: [ownerId, storeId]).then((r) => r.isEmpty)) {
+          await txn.insert('points_wallets', {
+            'ownerId': ownerId, 'storeId': storeId, 'balancePoints': points,
+            'totalBought': points, 'totalSpent': 0, 'updatedAt': now, 'createdAt': now,
+          });
+        }
+        await txn.insert('points_logs', {
+          'ownerId': ownerId, 'storeId': storeId, 'delta': points, 'kind': 'BUY',
+          'note': 'شراء $points نقطة إعلانية بـ ${Money.fmtInt(priceYer ~/ 100)} ر.ي',
+          'createdAt': now,
+        });
+        return OpResultX(true, 'تم شراء النقاط — لا استرداد نقدي للنقاط');
+      });
+    } on OpFail catch (e) {
+      return OpResultX(false, e.message);
+    } catch (e) {
+      return OpResultX(false, 'تعذر شراء النقاط — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// إنشاء إعلان — التكلفة = سعر النطاق × المدة تُخصم من رصيد النقاط فوراً
+  Future<OpResultX> saveAdCampaign({
+    required int ownerId,
+    required int storeId,
+    required String title,
+    String body = '',
+    String? mediaPath,
+    String mediaKind = 'image',
+    String linkKind = 'STORE',
+    String? linkRef,
+    required String scopeType,
+    String scopeName = '',
+    double? radiusKm,
+    required int durationDays,
+  }) async {
+    final d = await db;
+    try {
+      final cleanTitle = title.trim();
+      if (cleanTitle.isEmpty) return OpResultX(false, 'أدخل عنوان الإعلان');
+      if (cleanTitle.length > 90) return OpResultX(false, 'العنوان طويل — 90 حرفاً كحد أقصى');
+      if (body.length > 200) return OpResultX(false, 'الوصف طويل — 200 حرف كحد أقصى');
+      final price = kAdScopePricePerDay[scopeType];
+      if (price == null) return OpResultX(false, 'اختر نطاق الإعلان');
+      if (scopeType != 'COUNTRY' && scopeName.trim().isEmpty) {
+        return OpResultX(false, 'أدخل اسم النطاق (المدينة/الحي/المحافظة)');
+      }
+      if (scopeType == 'RADIUS' && (radiusKm == null || radiusKm <= 0)) {
+        return OpResultX(false, 'أدخل نصف قطر النطاق بالكيلومتر');
+      }
+      if (!kAdDurations.contains(durationDays)) {
+        return OpResultX(false, 'مدة الإعلان يجب أن تكون 1 أو 3 أو 7 أو 30 يوماً');
+      }
+      final cost = price * durationDays;
+      return await d.transaction((txn) async {
+        final walletRows = await txn.query('points_wallets',
+            where: 'ownerId = ? AND storeId = ?', whereArgs: [ownerId, storeId]);
+        final balance = walletRows.isEmpty ? 0 : (walletRows.first['balancePoints'] as int?) ?? 0;
+        if (balance < cost) {
+          throw OpFail('رصيدك غير كافٍ — تحتاج $cost نقطة ($balance متوفرة). اشترِ نقاطاً أولاً');
+        }
+        final now = DateTime.now();
+        final ends = now.add(Duration(days: durationDays));
+        final adId = await txn.insert('ad_campaigns', {
+          'storeId': storeId,
+          'title': cleanTitle,
+          'body': body.trim(),
+          'mediaPath': mediaPath,
+          'mediaKind': mediaKind,
+          'linkKind': linkKind,
+          'linkRef': linkRef,
+          'scopeType': scopeType,
+          'scopeName': scopeType == 'COUNTRY' ? '' : scopeName.trim(),
+          'radiusKm': radiusKm,
+          'durationDays': durationDays,
+          'costPoints': cost,
+          'startsAt': now.toIso8601String(),
+          'endsAt': ends.toIso8601String(),
+          'status': 'ACTIVE',
+          'createdAt': now.toIso8601String(),
+        });
+        await txn.rawUpdate(
+          'UPDATE points_wallets SET balancePoints = balancePoints - ?, totalSpent = totalSpent + ?, updatedAt = ? WHERE ownerId = ? AND storeId = ?',
+          [cost, cost, now.toIso8601String(), ownerId, storeId]);
+        await txn.insert('points_logs', {
+          'ownerId': ownerId, 'storeId': storeId, 'delta': -cost, 'kind': 'AD',
+          'refId': adId, 'note': 'إعلان «$cleanTitle» — ${kAdScopeLabelAr[scopeType]} × $durationDays يوم',
+          'createdAt': now.toIso8601String(),
+        });
+        return OpResultX(true, 'انطلق إعلانك — التكلفة $cost نقطة، حتى ${ends.year}-${ends.month}-${ends.day}');
+      });
+    } on OpFail catch (e) {
+      return OpResultX(false, e.message);
+    } catch (e) {
+      return OpResultX(false, 'تعذر إنشاء الإعلان — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// إعلانات المتجر — تحدّث المنتهي تلقائياً وتعيد القائمة الفعلية
+  Future<List<AdCampaign>> adsForStore(int storeId) async {
+    final d = await db;
+    final nowIso = DateTime.now().toIso8601String();
+    try {
+      await d.rawUpdate(
+          "UPDATE ad_campaigns SET status = 'ENDED' WHERE storeId = ? AND status = 'ACTIVE' AND endsAt < ?",
+          [storeId, nowIso]);
+    } catch (_) {}
+    final rows = await d.query('ad_campaigns',
+        where: 'storeId = ?', whereArgs: [storeId], orderBy: 'id DESC', limit: 100);
+    return rows.map(AdCampaign.fromMap).toList();
+  }
+
+  /// إيقاف إعلان مؤقتاً — النقاط المنفقة لا تُسترد (كما الخادم)
+  Future<OpResultX> pauseAd({required int storeId, required int adId}) async {
+    final d = await db;
+    final n = await d.update('ad_campaigns', {'status': 'PAUSED'},
+        where: 'id = ? AND storeId = ?', whereArgs: [adId, storeId]);
+    return n > 0
+        ? OpResultX(true, 'أُوقف الإعلان — النقاط المنفقة لا تُسترد')
+        : OpResultX(false, 'الإعلان غير موجود');
+  }
+
+  /// سجل نقاط المتجر
+  Future<List<PointsLog>> pointsLogsFor(int ownerId, int storeId) async {
+    final d = await db;
+    final rows = await d.query('points_logs',
+        where: 'ownerId = ? AND storeId = ?', whereArgs: [ownerId, storeId],
+        orderBy: 'id DESC', limit: 50);
+    return rows.map(PointsLog.fromMap).toList();
+  }
+
+  /// الإعلانات الحية للزبائن — نطاق وطني أو مطابق للمدينة (كما الخادم live-ads)
+  Future<List<Map<String, Object?>>> liveAds({String? city, int limit = 10}) async {
+    final d = await db;
+    final nowIso = DateTime.now().toIso8601String();
+    try {
+      await d.rawUpdate("UPDATE ad_campaigns SET status = 'ENDED' WHERE status = 'ACTIVE' AND endsAt < ?", [nowIso]);
+    } catch (_) {}
+    final rows = await d.rawQuery('''
+      SELECT a.*, s.name AS storeName, s.city AS storeCity, s.isActive AS storeOpen
+      FROM ad_campaigns a
+      JOIN stores s ON s.id = a.storeId
+      WHERE a.status = 'ACTIVE' AND a.startsAt <= ? AND a.endsAt >= ?
+        AND (a.scopeType = 'COUNTRY' OR a.scopeName = '' OR a.scopeName = ?)
+      ORDER BY a.costPoints DESC
+      LIMIT ?
+    ''', [nowIso, nowIso, city ?? '', limit]);
+    return rows;
   }
 
   Future<List<ProductModifier>> storeModifiers(int storeId) async {

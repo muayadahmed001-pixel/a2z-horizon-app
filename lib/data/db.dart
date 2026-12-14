@@ -1277,8 +1277,67 @@ class Db {
         minOrder INTEGER NOT NULL DEFAULT 0,
         active INTEGER NOT NULL DEFAULT 1,
         usedCount INTEGER NOT NULL DEFAULT 0,
+        title TEXT NOT NULL DEFAULT '',
+        discountAmount INTEGER NOT NULL DEFAULT 0,
+        maxUses INTEGER NOT NULL DEFAULT 0,
+        perUserLimit INTEGER NOT NULL DEFAULT 0,
+        boundUserId INTEGER,
+        expiresAt TEXT,
         createdAt TEXT NOT NULL
       )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS coupon_redemptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        couponId INTEGER NOT NULL,
+        userId INTEGER NOT NULL,
+        orderId INTEGER,
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ad_campaigns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL DEFAULT '',
+        mediaPath TEXT,
+        mediaKind TEXT NOT NULL DEFAULT 'image',
+        linkKind TEXT NOT NULL DEFAULT 'STORE',
+        linkRef TEXT,
+        scopeType TEXT NOT NULL DEFAULT 'CITY',
+        scopeName TEXT NOT NULL DEFAULT '',
+        radiusKm REAL,
+        durationDays INTEGER NOT NULL DEFAULT 1,
+        costPoints INTEGER NOT NULL DEFAULT 0,
+        startsAt TEXT NOT NULL,
+        endsAt TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        createdAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS points_wallets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ownerId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        balancePoints INTEGER NOT NULL DEFAULT 0,
+        totalBought INTEGER NOT NULL DEFAULT 0,
+        totalSpent INTEGER NOT NULL DEFAULT 0,
+        updatedAt TEXT NOT NULL,
+        createdAt TEXT NOT NULL,
+        UNIQUE(ownerId, storeId)
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS points_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ownerId INTEGER NOT NULL,
+        storeId INTEGER NOT NULL,
+        delta INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        refId INTEGER,
+        note TEXT,
+        createdAt TEXT NOT NULL
+      )''');
+    // قسيمة بالاستخدام الجزئي + عرض بحد كمية — الأعمدة في جداولها الأصلية
+
     await db.execute('''
       CREATE TABLE IF NOT EXISTS audit_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1561,6 +1620,88 @@ class Db {
     } catch (_) {}
     try {
       await db.execute("ALTER TABLE coupons ADD COLUMN discountAmount INTEGER NOT NULL DEFAULT 0");
+    } catch (_) {}
+    // ============================================================
+    // v16.20 — الأنظمة الأربعة (مرآة الخادم 395c58f):
+    // كود الخصم بالصلاحية والحدود + قسيمة بالاستخدام الجزئي +
+    // عرض بحد كمية + إعلانات بالنقاط.
+    // ============================================================
+    // A) كود الخصم: صلاحية/حد استخدام كلي/حد لكل زبون/كود شخصي من الدردشة
+    try { await db.execute("ALTER TABLE coupons ADD COLUMN maxUses INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try { await db.execute("ALTER TABLE coupons ADD COLUMN perUserLimit INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    try { await db.execute("ALTER TABLE coupons ADD COLUMN boundUserId INTEGER"); } catch (_) {}
+    try { await db.execute("ALTER TABLE coupons ADD COLUMN expiresAt TEXT"); } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS coupon_redemptions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          couponId INTEGER NOT NULL,
+          userId INTEGER NOT NULL,
+          orderId INTEGER,
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    // B) القسائم: الاستخدام الجزئي — المبلغ المستخدم يُخصم والباقي يبقى
+    // في رصيد الزبون (حالة PARTIAL بين الاستخدام الكامل والصفر)
+    try { await db.execute("ALTER TABLE vouchers ADD COLUMN usedAmount INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    // C) العروض: حد الكمية — نفاد الكمية يوقف العرض ويرجع السعر الأصلي
+    try { await db.execute("ALTER TABLE merchant_offers ADD COLUMN quantityLimit INTEGER"); } catch (_) {}
+    try { await db.execute("ALTER TABLE merchant_offers ADD COLUMN soldCount INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+    // D) الإعلانات بالنقاط: النطاق × المدة = التكلفة، لا استرداد نقدي
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS ad_campaigns (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          storeId INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          body TEXT NOT NULL DEFAULT '',
+          mediaPath TEXT,
+          mediaKind TEXT NOT NULL DEFAULT 'image',
+          linkKind TEXT NOT NULL DEFAULT 'STORE',
+          linkRef TEXT,
+          scopeType TEXT NOT NULL DEFAULT 'CITY',
+          scopeName TEXT NOT NULL DEFAULT '',
+          radiusKm REAL,
+          durationDays INTEGER NOT NULL DEFAULT 1,
+          costPoints INTEGER NOT NULL DEFAULT 0,
+          startsAt TEXT NOT NULL,
+          endsAt TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'ACTIVE',
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS points_wallets (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ownerId INTEGER NOT NULL,
+          storeId INTEGER NOT NULL,
+          balancePoints INTEGER NOT NULL DEFAULT 0,
+          totalBought INTEGER NOT NULL DEFAULT 0,
+          totalSpent INTEGER NOT NULL DEFAULT 0,
+          updatedAt TEXT NOT NULL,
+          createdAt TEXT NOT NULL,
+          UNIQUE(ownerId, storeId)
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS points_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ownerId INTEGER NOT NULL,
+          storeId INTEGER NOT NULL,
+          delta INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          refId INTEGER,
+          note TEXT,
+          createdAt TEXT NOT NULL
+        )''');
+    } catch (_) {}
+    try {
+      await db.execute("CREATE INDEX IF NOT EXISTS idx_ad_store_status ON ad_campaigns(storeId, status)");
+    } catch (_) {}
+    try {
+      await db.execute("CREATE INDEX IF NOT EXISTS idx_coupon_redemptions ON coupon_redemptions(couponId, userId)");
     } catch (_) {}
     try {
       await db.execute("ALTER TABLE order_items ADD COLUMN notes TEXT DEFAULT ''");

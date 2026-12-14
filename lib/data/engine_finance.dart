@@ -1288,6 +1288,7 @@ class FinanceEngine {
   }
 
   /// فحص قسيمة للدفع في طلب — يستدعى من محرك الطلبات
+  /// v16.20: النشطة والجزئية قابلة للاستخدام (الجزئية فيها رصيد باقٍ)
   Future<Voucher> validateVoucherForOrder(
     DatabaseExecutor txn, {
     required int userId,
@@ -1298,8 +1299,9 @@ class FinanceEngine {
     final rows = await txn.query('vouchers', where: 'UPPER(code) = ?', whereArgs: [code.trim().toUpperCase()]);
     if (rows.isEmpty) throw OpFail('القسيمة غير موجودة — تحقق من الرمز');
     final v = Voucher.fromMap(rows.first);
-    if (v.status != 'ACTIVE') throw OpFail('القسيمة ${v.statusLabelAr}');
+    if (v.status != 'ACTIVE' && v.status != 'PARTIAL') throw OpFail('القسيمة ${v.statusLabelAr}');
     if (v.isExpired) throw OpFail('انتهت صلاحية القسيمة');
+    if (v.remainingAmount <= 0) throw OpFail('استُنفدت هذه القسيمة');
     if (v.recipientUserId != null && v.recipientUserId != userId) {
       throw OpFail('هذه القسيمة مهدية لمستخدم آخر');
     }
@@ -1310,10 +1312,13 @@ class FinanceEngine {
     return v;
   }
 
-  /// استهلاك القسيمة في طلب: قيمتها تُصدر «رصيد مستحق» للتاجر
+  /// استهلاك القسيمة في طلب — v16.20 استخدام جزئي:
+  /// [appliedAmount] هو المبلغ المصروف فعلاً (بصيغة عملة القسيمة)؛
+  /// ما زاد يبقى رصيداً في القسيمة (حالة PARTIAL) والمنصرف يُصدر «رصيد مستحق» للتاجر.
   Future<int> consumeVoucherForOrder(
     DatabaseExecutor txn, {
     required Voucher voucher,
+    required int appliedAmount,
     required int orderId,
     required String orderCode,
     required int storeId,
@@ -1321,38 +1326,43 @@ class FinanceEngine {
     required int userId,
     DateTime? at,
   }) async {
+    final applied = appliedAmount.clamp(0, voucher.remainingAmount);
+    if (applied <= 0) throw OpFail('مبلغ القسيمة المطبق غير صالح');
+    final newUsed = voucher.usedAmount + applied;
+    final fullyRedeemed = newUsed >= voucher.amount;
     await txn.update('vouchers', {
-      'status': 'REDEEMED',
-      'redeemedAt': (at ?? DateTime.now()).toIso8601String(),
+      'usedAmount': newUsed,
+      'status': fullyRedeemed ? 'REDEEMED' : 'PARTIAL',
+      'redeemedAt': fullyRedeemed ? (at ?? DateTime.now()).toIso8601String() : voucher.redeemedAt,
       'redeemedUserId': userId,
-      'redeemedOrderId': orderId,
+      'redeemedOrderId': fullyRedeemed ? orderId : voucher.redeemedOrderId,
     }, where: 'id = ?', whereArgs: [voucher.id]);
     await Ledger.entry(txn,
         opType: Ops.voucherRedeem,
-        note: 'دفع بقسيمة ${voucher.code} للطلب $orderCode — رصيد مستحق للتاجر',
+        note: 'دفع بقسيمة ${voucher.code} للطلب $orderCode — ${fullyRedeemed ? "صُرفت كاملة" : "صرف جزئي: بقي ${Money.fmt(voucher.amount - newUsed, withSymbol: true, cur: voucher.currency)}"}',
         currency: voucher.currency,
-        amount: voucher.amount,
+        amount: applied,
         actorId: userId,
         refType: 'ORDER',
         refId: orderId,
         at: at,
         lines: [
-          (Acct.vouchersEscrow, 'DEBIT', voucher.amount),
-          (Acct.merchantPending, 'CREDIT', voucher.amount),
+          (Acct.vouchersEscrow, 'DEBIT', applied),
+          (Acct.merchantPending, 'CREDIT', applied),
         ]);
     await txn.insert('merchant_pending', {
       'merchantUserId': merchantUserId,
       'storeId': storeId,
       'orderId': orderId,
       'orderCode': orderCode,
-      'amount': voucher.amount,
+      'amount': applied,
       'currency': voucher.currency,
       'kind': 'CREDIT',
-      'sourceLabel': 'دفع بقسيمة ${voucher.code}',
+      'sourceLabel': 'دفع بقسيمة ${voucher.code} (جزئي: $applied من ${voucher.amount})',
       'status': 'PENDING',
       'createdAt': (at ?? DateTime.now()).toIso8601String(),
     });
-    return voucher.amount;
+    return applied;
   }
 
   // ==================== إهداء سلة مشتريات ====================

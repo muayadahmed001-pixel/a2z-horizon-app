@@ -12,10 +12,12 @@ import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
+import '../../core/format.dart' show Money;
 import '../../core/theme.dart';
 import '../../data/engine_finance.dart';
 import '../../data/models.dart';
@@ -38,8 +40,10 @@ class StoreChatPage extends StatefulWidget {
   final int storeId;
   final String storeName;
   final int? storeOwnerId; // صاحب المتجر — يستقبل رسالتك
+  // v16.20: رسالة أولى تُرسل تلقائياً عند فتح الدردشة (طلب السعر الخاص)
+  final String? initialMessage;
 
-  const StoreChatPage({super.key, required this.storeId, required this.storeName, this.storeOwnerId});
+  const StoreChatPage({super.key, required this.storeId, required this.storeName, this.storeOwnerId, this.initialMessage});
 
   @override
   State<StoreChatPage> createState() => _StoreChatPageState();
@@ -98,6 +102,12 @@ class _StoreChatPageState extends State<StoreChatPage> {
     _peerId = null;
     _threadKey = FinanceEngine.threadKeyStore(app.me!.id, widget.storeId);
     await _load();
+    // v16.20 — طلب السعر الخاص يفتح الدردشة مباشرة برسالة أولى جاهزة
+    final init = widget.initialMessage;
+    if (init != null && init.trim().isNotEmpty && mounted) {
+      _ctrl.text = init.trim();
+      await _send();
+    }
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -418,6 +428,8 @@ class _StoreChatPageState extends State<StoreChatPage> {
                         }
                       }),
                     )
+                  else if (m.isDiscount)
+                    _buildDiscountCard(m)
                   else if (m.isVoice && m.hasAttachment)
                     InkWell(
                       borderRadius: BorderRadius.circular(10),
@@ -465,6 +477,77 @@ class _StoreChatPageState extends State<StoreChatPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // v16.20 — بطاقة كود الخصم الشخصي من التاجر:
+  // يراها الزبون في الخيط ويستخدمها عند الدفع (نسخ بلمسة)
+  // ============================================================
+  Widget _buildDiscountCard(ChatMessage m) {
+    int amount = 0;
+    String? expires;
+    try {
+      final j = jsonDecode(m.attachment ?? '{}') as Map<String, dynamic>;
+      amount = (j['amount'] as num?)?.toInt() ?? 0;
+      expires = j['expiresAt'] as String?;
+    } catch (_) {}
+    final expDt = expires != null ? DateTime.tryParse(expires) : null;
+    final expLabel = expDt != null
+        ? '${expDt.day}/${expDt.month} ${expDt.hour.toString().padLeft(2, '0')}:${expDt.minute.toString().padLeft(2, '0')}'
+        : '٤٨ ساعة من الآن';
+    return Container(
+      width: 232,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: const LinearGradient(colors: [Color(0xFF0F7B3D), Color(0xFF0B5D2E)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.sell_rounded, color: Colors.white, size: 15),
+            const SizedBox(width: 5),
+            Text('🎁 كود خصم خصيصاً لك', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: 0.92))),
+          ]),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(m.body,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: Color(0xFF0B5D2E)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.ltr),
+                ),
+                InkWell(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: m.body));
+                    toast(context, 'نُسخ الكود ${m.body} — أدخله في خانة كود الخصم عند الدفع');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: const Color(0xFF0B5D2E), borderRadius: BorderRadius.circular(6)),
+                    child: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            amount > 0 ? 'خصم بقيمة ${Money.fmt(amount, withSymbol: true)} على طلبك من هذا المتجر' : 'خصم بمبلغ ثابت على طلبك',
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: 0.95)),
+          ),
+          Text('صالح حتى: $expLabel — مرة واحدة', style: TextStyle(fontSize: 9, color: Colors.white.withValues(alpha: 0.75))),
+        ],
       ),
     );
   }

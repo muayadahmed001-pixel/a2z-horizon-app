@@ -323,9 +323,23 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
       toast(context, 'يرجى تسجيل الدخول أولاً', error: true);
       return;
     }
-    final msg = kind == 'special'
-        ? 'طلب سعر خاص للمنتج «${p.displayName}» — الكمية المطلوبة: ${p.stepsLabel(qtySteps)}. يرجى الرد بسعر خاص.'
-        : 'طلب حجز موعد لخدمة «${p.displayName}» — الكمية: ${p.stepsLabel(qtySteps)}. يرجى الرد بالموعد المتاح.';
+    // v16.20 — طلب السعر الخاص بالكمية يفتح الدردشة المباشرة (نفس قاعدة _openProductInquiry)
+    if (kind == 'special') {
+      final first = 'طلب سعر خاص للمنتج «${p.displayName}» — الكمية المطلوبة: ${p.stepsLabel(qtySteps)}. كم آخر خصم ممكن؟';
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StoreChatPage(
+            storeId: widget.store.id,
+            storeName: widget.store.name,
+            storeOwnerId: widget.store.ownerId,
+            initialMessage: first,
+          ),
+        ),
+      );
+      return;
+    }
+    final msg = 'طلب حجز موعد لخدمة «${p.displayName}» — الكمية: ${p.stepsLabel(qtySteps)}. يرجى الرد بالموعد المتاح.';
     final r = await app.repo.createInquiry(storeId: widget.store.id, userId: app.me!.id, message: msg);
     if (!mounted) return;
     toast(context, r.message, error: !r.ok);
@@ -335,6 +349,66 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     final app = context.read<AppState>();
     if (app.me == null) {
       toast(context, 'يرجى تسجيل الدخول أولاً', error: true);
+      return;
+    }
+    // v16.20 — طلب السعر الخاص يفتح الدردشة المباشرة فوراً:
+    // يتحدث الزبون مع فريق المتجر في نفس الخيط، ويستطيع عضو الفريق
+    // إرسال كود خصم بمبلغ محدد داخل الدردشة يستخدمه الزبون قبل الدفع.
+    if (kind == 'special') {
+      final noteCtrl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Icon(Icons.local_offer_rounded, color: A2Z.royalBlue, size: 22),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('طلب سعر خاص', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'ستُفتح دردشة مباشرة مع «${widget.store.name}» — اكتب الكمية والتفاصيل وسيرد عليك أحد أعضاء الفريق بسعر خاص ومعه كود خصم إن وافق.',
+                style: TextStyle(fontSize: 12, height: 1.6, color: A2Z.inkSoftOf(ctx)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteCtrl,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: 'الكمية والتفاصيل',
+                  hintText: 'مثال: أريد 50 ${p.unit}',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('فتح الدردشة'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      final first = 'طلب سعر خاص للمنتج «${p.displayName}»${noteCtrl.text.trim().isNotEmpty ? ' — ${noteCtrl.text.trim()}' : ''}. كم آخر خصم ممكن؟';
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StoreChatPage(
+            storeId: widget.store.id,
+            storeName: widget.store.name,
+            storeOwnerId: widget.store.ownerId,
+            initialMessage: first,
+          ),
+        ),
+      );
       return;
     }
     final noteCtrl = TextEditingController();

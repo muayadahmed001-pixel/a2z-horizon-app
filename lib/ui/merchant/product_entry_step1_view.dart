@@ -2,7 +2,7 @@
 // A2Z HORIZON — الشاشة (١) إدخال المنتج — نظام ١-٢-٣ (v16.19)
 // شاشة Scaffold مستقلة تماماً تُفتح مباشرة من بطاقة (١) في الرئيسية،
 // بنفس سير عمل الملف المرجعي المحدّث A2Z_Horizon_Product_System_Updated:
-//  • تبدأ باختيار رمز المنتج من شبكة الرموز الـ 16.
+//  • تبدأ باختيار رمز المنتج من شبكة الرموز الـ 15.
 //  • v16.19: حقول مواصفات منفصلة لكل رمز (pills/نص/أرقام — مدة التحضير،
 //    نوع اللحم، درجة الطحن، الجهد، التركيز، الأبعاد…، كما في الملف المرجعي)
 //    تُحفظ في attributesJson وتظهر للزبون في جدول «المواصفات».
@@ -477,7 +477,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
       children: [
-        // ---------- شبكة الرموز الـ 16 ----------
+        // ---------- شبكة الرموز الـ 15 ----------
         Text('اختر رمز المنتج *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
         const SizedBox(height: 8),
         GridView.count(
@@ -550,7 +550,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                     Text(
                       sym.hasVariants
                           ? 'توليد التشكيلات مفعّل (المحاور × الألوان بصورها) — المخزون والسعر يبدآن بصفر.'
-                          : 'وحدة القياس الافتراضية لهذا الرمز: ${sym.defaultUnit}${sym.id == 'fuel' ? ' (الوقود باللتر)' : sym.id == 'meat' || sym.id == 'fish' || sym.id == 'spices' || sym.id == 'fruits' ? ' (الوزن بالكيلو)' : ''} — تُعدل في التسعير.',
+                          : 'وحدة القياس الافتراضية لهذا الرمز: ${sym.defaultUnit}${sym.id == 'fuel' ? ' (الوقود باللتر)' : sym.id == 'meat' || sym.id == 'spices' || sym.id == 'fruits' ? ' (الوزن بالكيلو)' : ''} — تُعدل في التسعير.',
                       style: TextStyle(fontSize: 10.5, height: 1.5, color: A2Z.ink3Of(context)),
                     ),
                     if (sym.fields.isNotEmpty)

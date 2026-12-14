@@ -40,6 +40,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   bool _reviewing = false;
   bool _submitting = false;
   String? _error;
+  // v16.20 — رسالة كود الخصم (تظهر منفصلة عن أخطاء الدفع كما في الخادم)
+  String? _couponError;
 
   // النظام المالي الموسع (REQ العميل 2/12):
   // وسائل الدفع المضافة + الدفع المباشر + سلة الإهداء + القسيمة
@@ -333,6 +335,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
       setState(() {
         _previewData = res;
+        _couponError = res['couponError'] as String?;
         _reviewing = false;
       });
     } catch (e) {
@@ -1124,6 +1127,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                         TextButton(
                           onPressed: () {
                             _previewData = null;
+                            _couponError = null;
                             _runReview();
                           },
                           child: const Text('تطبيق', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -1131,6 +1135,51 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       ],
                     ),
                   ),
+
+                  // v16.20 — رسالة كود الخصم: يظهر سبب الرفض فوراً (ربط المتجر/
+                  // الصلاحية/الحدود/الشخصي) — بدون التطبيق الصامت
+                  if (_couponError != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: A2Z.badSoftOf(context),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.sell_outlined, color: A2Z.destructiveOf(context), size: 17),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(_couponError!, style: TextStyle(fontSize: 11.5, color: A2Z.destructiveOf(context), fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (_previewData != null && (_previewData!['discount'] as int? ?? 0) > 0) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F7B3D).withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF0F7B3D).withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.verified_rounded, color: Color(0xFF0F7B3D), size: 17),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'كود الخصم مُطبّق — الخصم ${Money.fmt(_previewData!['discount'] as int, withSymbol: true)}',
+                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF0B5D2E), fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
 
                   if (_error != null) ...[
                     const SizedBox(height: 14),
