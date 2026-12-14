@@ -167,6 +167,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                       Expanded(
                         child: TextField(
                           controller: percentCtrl,
+                          onTap: () => selectAllOnTap(percentCtrl),
                           keyboardType: TextInputType.number,
                           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           decoration: InputDecoration(
@@ -182,6 +183,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                       Expanded(
                         child: TextField(
                           controller: maxDiscountCtrl,
+                          onTap: () => selectAllOnTap(maxDiscountCtrl),
                           keyboardType: TextInputType.number,
                           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           decoration: InputDecoration(
@@ -198,6 +200,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                 ] else ...[
                   TextField(
                     controller: amountCtrl,
+                    onTap: () => selectAllOnTap(amountCtrl),
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: InputDecoration(
@@ -214,6 +217,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                 // ---- الحد الأدنى للطلب ----
                 TextField(
                   controller: minOrderCtrl,
+                  onTap: () => selectAllOnTap(minOrderCtrl),
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
@@ -234,6 +238,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     Expanded(
                       child: TextField(
                         controller: maxUsesCtrl,
+                        onTap: () => selectAllOnTap(maxUsesCtrl),
                         keyboardType: TextInputType.number,
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         decoration: InputDecoration(
@@ -249,6 +254,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     Expanded(
                       child: TextField(
                         controller: perUserLimitCtrl,
+                        onTap: () => selectAllOnTap(perUserLimitCtrl),
                         keyboardType: TextInputType.number,
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         decoration: InputDecoration(
@@ -663,8 +669,8 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
               if (c.minOrder > 0) const SizedBox(height: 2),
               Text(
                 c.maxUses > 0
-                    ? 'استُخدم ${c.usedCount} — الحد الكلي ${c.usedCount}/${c.maxUses}'
-                    : 'استُخدم ${c.usedCount}',
+                    ? 'استُخدم ${c.usedCount} مرة — الحد الكلي ${c.usedCount}/${c.maxUses}'
+                    : 'استُخدم ${c.usedCount} مرة',
                 style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
               ),
               const SizedBox(height: 2),
@@ -711,11 +717,19 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              // v16.21: العدّاد أعلاه يغني عن التكرار هنا — رمز استخدام مختصر فقط
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
-                child: Text('استُخدم ${c.usedCount} مرة',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.redeem_outlined, size: 12, color: Color(0xFF475569)),
+                    const SizedBox(width: 3),
+                    Text(c.maxUses > 0 ? '${c.usedCount}/${c.maxUses}' : '${c.usedCount}',
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                  ],
+                ),
               ),
               IconButton(
                 onPressed: () async {

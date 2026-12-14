@@ -2091,6 +2091,22 @@ class Repo {
         : OpResultX(false, 'الإعلان غير موجود');
   }
 
+  /// v16.21 (تقرير اختبار UI): استئناف إعلان موقوف — يعود ACTIVE إن لم ينتهِ وقته،
+  /// وENDED إن انقضى أثناء الإيقاف (لا تُسترد النقاط — القاعدة ثابتة)
+  Future<OpResultX> resumeAd({required int storeId, required int adId}) async {
+    final d = await db;
+    final rows = await d.query('ad_campaigns', where: 'id = ? AND storeId = ?', whereArgs: [adId, storeId]);
+    if (rows.isEmpty) return OpResultX(false, 'الإعلان غير موجود');
+    final endsAt = (rows.first['endsAt'] ?? '') as String;
+    final ended = DateTime.tryParse(endsAt)?.isBefore(DateTime.now()) ?? true;
+    if (ended) {
+      await d.update('ad_campaigns', {'status': 'ENDED'}, where: 'id = ?', whereArgs: [adId]);
+      return OpResultX(false, 'انتهى وقت هذا الإعلان أثناء الإيقاف — لا يمكن استئنافه');
+    }
+    await d.update('ad_campaigns', {'status': 'ACTIVE'}, where: 'id = ?', whereArgs: [adId]);
+    return OpResultX(true, 'استؤنف الإعلان — يعمل الآن');
+  }
+
   /// سجل نقاط المتجر
   Future<List<PointsLog>> pointsLogsFor(int ownerId, int storeId) async {
     final d = await db;

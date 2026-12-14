@@ -78,6 +78,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
             children: [
               TextField(
                 controller: pointsCtrl,
+                onTap: () => selectAllOnTap(pointsCtrl),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
@@ -91,6 +92,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
               const SizedBox(height: 12),
               TextField(
                 controller: priceCtrl,
+                onTap: () => selectAllOnTap(priceCtrl),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
@@ -281,6 +283,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                   if (scopeType == 'RADIUS') ...[
                     TextField(
                       controller: radiusCtrl,
+                      onTap: () => selectAllOnTap(radiusCtrl),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}(\.\d{0,1})?$'))],
                       decoration: InputDecoration(
@@ -778,7 +781,8 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
           const Divider(height: 18),
 
           // إيقاف الإعلان — متاح لما يعمل الآن فقط (النقاط لا تُسترد)
-          if (ad.isRunning)
+          // v16.21: والإيقاف المؤقت قابل للاستئناف ما دام وقته لم ينتهِ
+          if (ad.isRunning) ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -814,8 +818,28 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                   label: const Text('إيقاف مؤقت', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.orange)),
                 ),
               ],
-            )
-          else
+            ),
+          ] else if (ad.status == 'PAUSED') ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('الإعلان موقوف مؤقتاً — استأنفه ليعمل بوقته المتبقي', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+                TextButton.icon(
+                  onPressed: () async {
+                    final res = await app.repo.resumeAd(storeId: widget.storeId!, adId: ad.id);
+                    if (!context.mounted) return;
+                    toast(context, res.message, error: !res.ok);
+                    if (res.ok) {
+                      setState(_reload);
+                      app.bump();
+                    }
+                  },
+                  icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: Color(0xFF059669)),
+                  label: const Text('استئناف', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF059669))),
+                ),
+              ],
+            ),
+          ] else
             const SizedBox.shrink(),
         ],
       ),

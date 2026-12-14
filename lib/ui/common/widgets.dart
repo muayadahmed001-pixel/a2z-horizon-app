@@ -1500,3 +1500,11 @@ class ErrorRetryCard extends StatelessWidget {
     );
   }
 }
+
+/// v16.21 (تقرير اختبار UI): تحديد النص كاملاً عند الضغط على حقل رقمي مُعبأ
+/// مسبقاً — الكتابة تستبدل بدل أن تُلحق بالنهاية (سلوك النماذج المألوف)
+void selectAllOnTap(TextEditingController c) {
+  if (c.text.isNotEmpty) {
+    c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
+  }
+}

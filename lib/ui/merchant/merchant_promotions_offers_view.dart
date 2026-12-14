@@ -359,6 +359,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   if (byQuantity) ...[
                     TextField(
                       controller: qtyLimitCtrl,
+                      onTap: () => selectAllOnTap(qtyLimitCtrl),
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: InputDecoration(
@@ -377,6 +378,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
 
                   TextField(
                     controller: badgeCtrl,
+                    onTap: () => selectAllOnTap(badgeCtrl),
                     decoration: InputDecoration(
                       labelText: 'شارة العرض البارزة',
                       hintText: 'مثال: عرض خاص 🔥 أو تخفيض حصري ⚡',
@@ -422,10 +424,13 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                       }
 
                       // حساب المدة والبداية من التواريخ (بلا تواريخ: نافذة 30 يوماً)
+                      // v16.21 (تقرير اختبار UI): منتقي التاريخ يعيد منتصف الليل —
+                      // الفرق من «الآن» يقسَّم بالأيام ويُقرَّب لأعلى حتى يشمل اليوم
+                      // الأخير كاملاً (اختيار ١٤→٢١ = ٧ أيام لا ٦)
                       final int durationDays = byDate
-                          ? (endAt!.difference(startAt).inDays < 1 ? 1 : endAt!.difference(startAt).inDays)
+                          ? ((endAt!.difference(DateTime.now()).inHours) / 24).ceil().clamp(1, 365)
                           : 30;
-                      final String? startsAtIso = byDate ? startAt.toIso8601String() : null;
+                      final String? startsAtIso = byDate ? DateTime.now().toIso8601String() : null;
 
                       // التحقق من أسعار العرض لكل منتج قبل الإرسال
                       final productMap = productsOf(selectedStoreId!);

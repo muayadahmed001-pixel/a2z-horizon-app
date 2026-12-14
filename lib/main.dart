@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'core/theme.dart';
 import 'state/app_state.dart';
@@ -39,6 +40,14 @@ class A2ZApp extends StatelessWidget {
             darkTheme: A2Z.darkTheme(),
             themeMode: app.isNight ? ThemeMode.dark : ThemeMode.light,
             locale: const Locale('ar'),
+            // v16.21 (تقرير اختبار UI): تعريب مكونات Material كلها — كان منتقي
+            // التواريخ يظهر بأزرار إنجليزية (OK/Cancel) في تطبيق عربي بالكامل
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('ar'), Locale('ar', 'YE'), Locale('en')],
             // v16.6 (REQ العميل): صفحات الرصيد وكل الصفحات داخل SafeArea —
             // حماية سفلية عامة فوق الـ Navigator: يرتفع كل المحتوى فوق شريط
             // الإيماءات/النقاط في كل الصفحات والورقات السفلية دفعة واحدة.

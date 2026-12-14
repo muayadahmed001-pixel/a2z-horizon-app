@@ -815,11 +815,14 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
           InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: _sending ? null : _pickImage,
-            child: Container(
-              width: 42,
-              height: 46,
-              alignment: Alignment.center,
-              child: Icon(Icons.add_photo_alternate_outlined, size: 22, color: cs.onSurfaceVariant),
+            child: Tooltip(
+              message: 'إرسال صورة',
+              child: Container(
+                width: 42,
+                height: 46,
+                alignment: Alignment.center,
+                child: Icon(Icons.add_photo_alternate_outlined, size: 22, color: cs.onSurfaceVariant),
+              ),
             ),
           ),
           Expanded(
@@ -841,11 +844,14 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
           InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: _sending ? null : _startRecording,
-            child: Container(
-              width: 42,
-              height: 46,
-              alignment: Alignment.center,
-              child: Icon(Icons.mic_none_rounded, size: 22, color: cs.onSurfaceVariant),
+            child: Tooltip(
+              message: 'رسالة صوتية',
+              child: Container(
+                width: 42,
+                height: 46,
+                alignment: Alignment.center,
+                child: Icon(Icons.mic_none_rounded, size: 22, color: cs.onSurfaceVariant),
+              ),
             ),
           ),
           const SizedBox(width: 4),
@@ -855,13 +861,16 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: _sending ? null : () => _send(),
-              child: Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                child: _sending
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                    : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
+              child: Tooltip(
+                message: 'إرسال',
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  child: _sending
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                      : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
+                ),
               ),
             ),
           ),
