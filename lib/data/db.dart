@@ -911,6 +911,9 @@ class Db {
         phone TEXT NOT NULL DEFAULT '',
         backgroundImage TEXT NOT NULL DEFAULT '',
         hoursJson TEXT NOT NULL DEFAULT '',
+        -- v16.21 (إصلاح جوهري): مدينة المتجر — كانت مفقودة من المخطط فكان
+        -- استعلام الإعلانات liveAds (s.city) يفشل بصمت فلا تظهر الإعلانات المدفوعة
+        city TEXT NOT NULL DEFAULT 'صنعاء',
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
@@ -1720,6 +1723,11 @@ class Db {
           createdAt TEXT NOT NULL
         )''');
     } catch (_) {}
+
+    // v16.21 (إصلاح جوهري): عمود مدينة المتجر للقواعد القديمة — كان مفقوداً
+    // من المخطط كلياً فكان استعلام إعلانات liveAds (s.city) يرمي استثناءاً
+    // يُبتلع صمتاً فلا تظهر الإعلانات المدفوعة للزبائن أبداً
+    try { await db.execute("ALTER TABLE stores ADD COLUMN city TEXT NOT NULL DEFAULT 'صنعاء'"); } catch (_) {}
 
     // ضمان وجود الجيوب النقدية الثلاثة (YER, SAR, USD) لكل عميل
     try {
