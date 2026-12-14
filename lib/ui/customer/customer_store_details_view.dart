@@ -2555,6 +2555,30 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                     style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context)),
                   ),
                 ),
+              // v16.21 (اختبار UI): طلب سعر خاص متاح لكل المنتجات عند الشراء
+              // بالكمية — يفتح الدردشة مباشرة ليتفاوض مع فريق المتجر (طلب العميل)
+              if (!priceMode)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.chat_bubble_outline_rounded, size: 13, color: A2Z.ink3Of(context)),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => widget.onSpecialRequest(_qty),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          child: Text(
+                            'تريد كمية أكبر؟ اطلب سعراً خاصاً في الدردشة ←',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.royalBlue, decoration: TextDecoration.underline, decorationColor: A2Z.royalBlue.withValues(alpha: 0.4)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ],
         ),

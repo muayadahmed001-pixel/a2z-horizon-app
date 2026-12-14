@@ -71,6 +71,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   void initState() {
     super.initState();
     _loadCart();
+    // v16.21: إفراغ خانة الكود يمسح خطأه فوراً — لا يبقى الخطأ بعد تصحيح الخانة
+    _couponCtrl.addListener(() {
+      if (_couponCtrl.text.trim().isEmpty && _couponError != null && mounted) {
+        setState(() => _couponError = null);
+      }
+    });
   }
 
   @override
@@ -351,6 +357,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     final app = context.read<AppState>();
     // إصلاح تدقيق: ضغطتان سريعتان على «تأكيد الطلب» يجب ألا تنشئا طلبين
     if (_submitting) return;
+    // v16.21 (اختبار UI): كود خصم غير صالح متبقٍّ في الخانة كان يحجب التأكيد
+    // بصمت — الآن رسالة واضحة تلفت النظر إلى الخانة قبل المحاولة
+    if (_couponCtrl.text.trim().isNotEmpty && _couponError != null) {
+      toast(context, 'كود الخصم غير صالح — أفرغ الخانة أو صحّح الكود ثم أعد التأكيد', error: true);
+      return;
+    }
     final problem = _validate();
     if (problem != null) {
       setState(() => _error = problem);
