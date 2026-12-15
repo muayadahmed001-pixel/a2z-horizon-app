@@ -812,6 +812,35 @@ class Db {
         }
       }
     } catch (_) {}
+
+    // ============================================================
+    // v16.23 (إصلاح جوهري — «الكميات تظهر ٠/نفد»): تزامن إجمالي مخزون
+    // منتجات التشكيلات. كان تعديل كمية التشكيلة (شاشة ٢) يحدّث
+    // product_variants.stockSteps فقط ويترك products.stock صفراً للأبد،
+    // فتعرض شاشة (٣) التسعير «الكمية: 0» ويعرض السوق للزبون «نفد»
+    // ويفشل الدفع بـ«نفد مخزون المنتج» رغم مخزون التشكيلات الحقيقي.
+    // الهجرة تعيد حساب stock = SUM(التشكيلات النشطة) لكل منتج له تشكيلات
+    // نشطة — تُصلح بيانات الأجهزة القائمة (قمصان العميل المخزنة) وتصبح
+    // لا-عملية (idempotent) بعدها. المنتجات بلا تشكيلات أو بلا تتبع كمية
+    // (ON_DEMAND/TIME) لا تُلمس إطلاقاً.
+    // ============================================================
+    try {
+      await db.execute('''
+        UPDATE products SET stock = (
+          SELECT COALESCE(SUM(pv.stockSteps), 0) FROM product_variants pv
+          WHERE pv.productId = products.id AND pv.active = 1
+        )
+        WHERE stockType IN ('STOCK', 'PREPARED')
+          AND EXISTS (
+            SELECT 1 FROM product_variants pv2
+            WHERE pv2.productId = products.id AND pv2.active = 1
+          )
+          AND COALESCE(stock, 0) != (
+            SELECT COALESCE(SUM(pv3.stockSteps), 0) FROM product_variants pv3
+            WHERE pv3.productId = products.id AND pv3.active = 1
+          )
+      ''');
+    } catch (_) {}
   }
 
   static Future<void> createSchema(Database db) async {

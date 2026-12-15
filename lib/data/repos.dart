@@ -1157,6 +1157,14 @@ class Repo {
         if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) return OpResultX(false, 'المنتج غير موجود أو لا يخص متاجرك');
         final p = rows.first;
         if (qtyUnits < 0) return OpResultX(false, 'الكمية غير صالحة');
+        // v16.23: حماية الثابت — منتج له تشكيلات نشطة يُدار مخزونه من تشكيلاته
+        // حصراً (شاشة ٢ لكل متغير). الكتابة المباشرة في products.stock كانت ستكسر
+        // الثابت «الإجمالي = مجموع التشكيلات» فتعود مشكلة «٠/نفد» من جديد.
+        final hasVariants = await txn.rawQuery(
+            'SELECT COUNT(*) AS c FROM product_variants WHERE productId = ? AND active = 1', [productId]);
+        if ((hasVariants.first['c'] as int? ?? 0) > 0) {
+          return OpResultX(false, 'هذا المنتج بتشكيلات — عدّل كمية كل تشكيلة من شاشة (٢) الكميات (المجموع يُحسب تلقائياً)');
+        }
         final step = ((p['unitStep'] ?? 1) as num).toDouble();
         final st = step <= 0 ? 1.0 : step;
         final steps = (qtyUnits / st).round();
@@ -1174,7 +1182,12 @@ class Repo {
 
   /// ② الكميات لكل تشكيلة — كما في الملف المرجعي المحدّث (renderStep2):
   /// متدرج −/+/ لكل متغير (مقاس×لون×سعة) يحدّث product_variants.stockSteps،
-  /// وإجمالي المنتج للعرض فقط. التاجر يملأ كل تشكيلة بمخزونها الحقيقي.
+  /// ثم يعاد في نفس المعاملة حساب إجمالي المنتج = مجموع التشكيلات النشطة
+  /// ويكتب في products.stock (إصلاح v16.23): كان الإجمالي «للعرض فقط» فبقي
+  /// stock=0 للأبد — شاشة (٣) التسعير تعرض «٠»، السوق يعرض «نفد»، والدفع
+  /// يرفض بـ«نفد مخزون المنتج» لأن خصم products.stock شرطي (stock >= qty)
+  /// رغم وجود مخزون التشكيلات فعلياً. أيضاً: إدخال رقم يفعّل تتبع الكمية
+  /// (ON_DEMAND/TIME → STOCK) تماماً كمسار المنتج الكامل setSymbolProductQty.
   Future<OpResultX> setSymbolVariantQty({
     required int ownerId,
     required int productId,
@@ -1185,7 +1198,7 @@ class Repo {
     try {
       return await d.transaction((txn) async {
         final rows = await txn.rawQuery('''
-            SELECT pv.*, s.ownerId AS ownerId, p.unitStep AS unitStep, p.name AS pname
+            SELECT pv.*, s.ownerId AS ownerId, p.unitStep AS unitStep, p.name AS pname, p.stockType AS stockType
             FROM product_variants pv JOIN products p ON p.id = pv.productId JOIN stores s ON s.id = p.storeId
             WHERE pv.id = ?''', [variantId]);
         if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) return OpResultX(false, 'التشكيلة غير موجودة أو لا تخص متاجرك');
@@ -1195,7 +1208,16 @@ class Repo {
         final st = step <= 0 ? 1.0 : step;
         final steps = (qtyUnits / st).round();
         await txn.update('product_variants', {'stockSteps': steps}, where: 'id = ?', whereArgs: [variantId]);
-        return OpResultX(true, 'حُدّثت كمية «${rows.first['label']}» إلى $steps');
+        // v16.23: تزامن الإجمالي — products.stock = مجموع مخزون التشكيلات النشطة
+        // (نفس ثابت خصم الدفع الذي ينقص عدّادي التشكيلة والمنتج معاً لكل بند)
+        final totalRow = await txn.rawQuery(
+            'SELECT COALESCE(SUM(stockSteps), 0) AS total FROM product_variants WHERE productId = ? AND active = 1', [productId]);
+        final total = (totalRow.first['total'] as int? ?? 0);
+        final data = <String, Object?>{'stock': total};
+        final stype = (rows.first['stockType'] as String?) ?? '';
+        if (stype == 'ON_DEMAND' || stype == 'TIME') data['stockType'] = 'STOCK';
+        await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(true, 'حُدّثت كمية «${rows.first['label']}» إلى $steps — إجمالي المنتج: $total');
       });
     } catch (e) {
       return OpResultX(false, 'تعذر تحديث كمية التشكيلة — السبب: ${Repo._briefDbError(e)}');

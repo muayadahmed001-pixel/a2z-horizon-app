@@ -954,6 +954,13 @@ class OrderEngine {
         // إرجاع المخزون
         final items = await txn.query('order_items', where: 'orderId = ?', whereArgs: [orderId]);
         for (final it in items) {
+          // v16.23: بند التشكيلة يُرجع لمخزون تشكيلته أيضاً — خصم الدفع أنقص
+          // عدّادي التشكيلة والمنتج معاً فالإرجاع يعيدهما معاً، وإلا انكسر
+          // ثابت «إجمالي المنتج = مجموع التشكيلات» بعد أول إلغاء
+          final vid = (it['variantId'] as int?) ?? 0;
+          if (vid > 0) {
+            await txn.rawUpdate('UPDATE product_variants SET stockSteps = stockSteps + ? WHERE id = ? AND active = 1', [it['qty'], vid]);
+          }
           await txn.rawUpdate('UPDATE products SET stock = stock + ? WHERE id = ?', [it['qty'], it['productId']]);
         }
         if (o.paymentMethod == 'WALLET') {
@@ -1715,6 +1722,13 @@ class OrderEngine {
         // إرجاع المخزون
         final items = await txn.query('order_items', where: 'orderId = ?', whereArgs: [orderId]);
         for (final it in items) {
+          // v16.23: بند التشكيلة يُرجع لمخزون تشكيلته أيضاً — خصم الدفع أنقص
+          // عدّادي التشكيلة والمنتج معاً فالإرجاع يعيدهما معاً، وإلا انكسر
+          // ثابت «إجمالي المنتج = مجموع التشكيلات» بعد أول إلغاء
+          final vid = (it['variantId'] as int?) ?? 0;
+          if (vid > 0) {
+            await txn.rawUpdate('UPDATE product_variants SET stockSteps = stockSteps + ? WHERE id = ? AND active = 1', [it['qty'], vid]);
+          }
           await txn.rawUpdate('UPDATE products SET stock = stock + ? WHERE id = ?', [it['qty'], it['productId']]);
         }
 
