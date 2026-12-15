@@ -1651,6 +1651,13 @@ class Repo {
             await txn.delete('product_variants', where: 'id = ?', whereArgs: [e.value['id']]);
           }
         }
+        // v16.24 (بلاغ العميل — استكمال إصلاح «لا يوجد»): تجميع مخزون
+        // التشكيلات في منتج الأب في هذا المسار أيضاً (حفظ أسعار التشكيلات من
+        // شاشة ٣ يحدّث stockSteps) حتى تظل كمية الأب = مجموع تشكيلاته النشطة.
+        final totals = await txn.rawQuery(
+            'SELECT COALESCE(SUM(stockSteps), 0) AS total FROM product_variants WHERE productId = ? AND active = 1', [productId]);
+        final parentStock = (totals.first['total'] as int?) ?? 0;
+        await txn.update('products', {'stock': parentStock}, where: 'id = ?', whereArgs: [productId]);
         return OpResultX(true, 'حُفظت ${variants.length} تشكيلة بمخزونها وأسعارها ✅');
       });
     } catch (e) {

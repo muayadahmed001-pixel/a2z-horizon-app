@@ -902,10 +902,9 @@ class _MerchantHomeState extends State<_MerchantHome> {
                         ),
 
                         // الشعار A2Z — لون واعٍ بالثيم (كان أزرقاً داكناً يختفي في الوضع الليلي)
-                        // v16.21 (إصلاح CI): Expanded+Center+FittedBox — بعد إضافة زر الخروج
-                        // السريع صار محتوى الترويسة أعرض من المساحة (تجاوز 0.104px على
-                        // شاشة 390) — الآن الشعار يتقلص قليلاً عند ضيق العرض ويتوسط في
-                        // المساحة المتبقية، والشكل على الشاشات الواسعة كما هو تماماً.
+                        // v16.21 (إصلاح CI): Expanded+Center+FittedBox — الشعار يتقلص
+                        // قليلاً عند ضيق العرض ويتوسط في المساحة المتبقية، والشكل
+                        // على الشاشات الواسعة كما هو تماماً.
                         Expanded(
                           child: Center(
                             child: FittedBox(
@@ -923,7 +922,10 @@ class _MerchantHomeState extends State<_MerchantHome> {
                           ),
                         ),
 
-                        // أيقونات اليمين: الإعدادات والإشعارات والخروج السريع
+                        // أيقونات اليمين: الإعدادات والإشعارات فقط
+                        // v16.24 (طلب العميل الصريح): حُذف زر الخروج السريع من
+                        // الترويسة — لم يطلبه العميل؛ الخروج يبقى في مكانه الأصلي
+                        // داخل صفحة الإعدادات كما في بقية البوابات.
                         Row(
                           children: [
                             _buildAppBarCircleBtn(
@@ -939,27 +941,6 @@ class _MerchantHomeState extends State<_MerchantHome> {
                               onTap: () async {
                                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
                                 app.bump();
-                              },
-                            ),
-                            const SizedBox(width: 12),
-                            // v16.21 (اختبار E2E): زر خروج سريع — كان الخروج
-                            // مدفوناً داخل الإعدادات والبوابة → إعدادات الزبون
-                            _buildAppBarCircleBtn(
-                              icon: Icons.logout_rounded,
-                              tooltip: 'تسجيل الخروج',
-                              onTap: () async {
-                                final ok = await A2ZDialogs.confirm(
-                                  context,
-                                  title: 'تسجيل الخروج',
-                                  message: 'ستعود لشاشة الدخول — بيانات متجرك محفوظة على جهازك.',
-                                  confirmLabel: 'خروج',
-                                  cancelLabel: 'تراجع',
-                                  danger: true,
-                                  icon: Icons.logout_rounded,
-                                );
-                                if (ok && context.mounted) {
-                                  await app.logout();
-                                }
                               },
                             ),
                           ],
@@ -2987,7 +2968,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                                   Row(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      ProductMediaImage(category: p.category, name: p.name, size: 52, borderRadius: 12),
+                                      ProductMediaImage(category: p.category, name: p.name, size: 52, borderRadius: 12, dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null),
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Column(
@@ -4097,7 +4078,7 @@ class _InventoryRow extends StatelessWidget {
           children: [
             Row(
               children: [
-                ProductMediaImage(category: p.category, name: p.name, size: 40, borderRadius: 10),
+                ProductMediaImage(category: p.category, name: p.name, size: 40, borderRadius: 10, dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

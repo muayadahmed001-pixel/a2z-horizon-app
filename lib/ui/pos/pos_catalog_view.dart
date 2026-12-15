@@ -277,6 +277,8 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                                       name: p.name,
                                       category: p.category,
                                       size: 80,
+                                      // v16.24: الصورة الحقيقية للمنتج أولاً — بدل الاحتياطية
+                                      dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
                                     ),
                                   ),
                                 ),
@@ -537,6 +539,8 @@ class _PosCartPanelState extends State<PosCartPanel> {
                           name: line.product.name,
                           category: line.product.category,
                           size: 40,
+                          // v16.24: الصورة الحقيقية للمنتج أولاً — بدل الاحتياطية
+                          dataImage: (line.product.displayImage.startsWith('data:') || line.product.displayImage.startsWith('http')) ? line.product.displayImage : null,
                         ),
                       ),
                       const SizedBox(width: 10),

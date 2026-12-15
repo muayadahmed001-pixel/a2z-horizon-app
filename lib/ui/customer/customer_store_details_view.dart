@@ -139,9 +139,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
 
   /// v16.19: سلوك زر الإضافة في صف المنتج — منتج التشكيلات يُفتح صفحة
   /// التفصيل لاختيار المقاس/اللون أولاً (كما في واجهة العميل المرجعية)،
-  /// وغيره يُضاف مباشرة — والفراغ عند النفاد/الحجز/السعر الخاص كما كان.
+  /// وغيره يُضاف مباشرة. v16.23: أُلغى تعطيل الزر عند النفاد — لا حالة
+  /// مخزون ظاهرة للزبون؛ المحرك يرفض الطلب برسالة واضحة إن نفد فعلاً.
   VoidCallback? _rowAddOnPressed(Product p) {
-    if (p.isOutOfStock) return null;
     if (p.hasSpecialPrice) return () => _openProductInquiry(p, 'special');
     if (p.isTimeBased) return () => _openProductInquiry(p, 'book');
     if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) return () => _openProductDetail(p);
@@ -150,7 +150,6 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
 
   /// v16.19: زر زيادة الكمية في صف المنتج — منتج التشكيلات يفتح التفصيل
   VoidCallback? _rowIncOnPressed(Product p, int qty) {
-    if (p.tracksQuantity && qty >= p.stock) return null;
     if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) return () => _openProductDetail(p);
     return () => _addToCart(p.id);
   }
@@ -1103,38 +1102,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                     borderRadius: 14,
                                     dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
                                   ),
-                                  // v16.18.4 (طلب العميل الصريح): لا أرقام كميات للعميل إطلاقاً —
-                                  // حتى لا يعرف المنافسون كم حضّر التاجر. تنبيه وصفي فقط عند النفاد.
-                                  if (p.tracksQuantity && p.stock > 0 && p.stock <= p.minStockAlert)
-                                    Positioned(
-                                      top: 4,
-                                      right: 4,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.amber[700],
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: const Text(
-                                          'قارب على النفاد',
-                                          style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
-                                        ),
-                                      ),
-                                    ),
-                                  if (p.isOutOfStock)
-                                    Positioned.fill(
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: Colors.black54,
-                                          borderRadius: BorderRadius.circular(14),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: const Text(
-                                          'انتهت الكمية',
-                                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
-                                        ),
-                                      ),
-                                    ),
+                                  // v16.24 (طلب العميل الصريح): لا شارات مخزون على صور المنتجات —
+                                  // لا «قارب على النفاد» ولا «انتهت الكمية»: الزبون يطلب فقط
+                                  // دون أن يعرف شيئاً عن الكميات، والتاجر يدير مخزونه بنفسه.
                                   if (p.hasSpecialPrice)
                                     Positioned(
                                       bottom: 4,
@@ -1164,12 +1134,16 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(
-                                      p.description ?? '${p.category} عالي الجودة',
-                                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                    // v16.24: الوصف الحقيقي فقط — كان البديل
+                                    // «<الفئة> عالي الجودة» يظهر نصوصاً لا معنى لها
+                                    // مثل «وجبات ومطاعم عالي الجودة» لمنتج ماء.
+                                    if (p.description != null)
+                                      Text(
+                                        p.description!,
+                                        style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     const SizedBox(height: 8),
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1209,46 +1183,29 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                 ],
                                               );
                                             }),
-                                            if (p.hasWholesale || p.hasBulk) ...[
-                                              const SizedBox(height: 3),
-                                              Wrap(
-                                                spacing: 4,
-                                                children: [
-                                                  if (p.hasWholesale)
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                                      decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFBBF7D0))),
-                                                      child: Text('جملة: ${Money.fmt(p.wholesalePrice)} (+${p.minWholesaleUnitsText})', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF166534))),
-                                                    ),
-                                                  if (p.hasBulk)
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                                      decoration: BoxDecoration(color: const Color(0xFFFAF5FF), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFE9D5FF))),
-                                                      child: Text('جملة الجملة: ${Money.fmt(p.bulkPrice)} (+${p.minBulkUnitsText})', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF7E22CE))),
-                                                    ),
-                                                ],
-                                              ),
-                                            ],
+                                            // v16.24 (طلب العميل الصريح): شارات «جملة/جملة الجملة»
+                                            // أُزيلت من بطاقة المنتج — كانت تظهر بشكل غير مناسب
+                                            // للزبون؛ تبقى أسعار الكميات تعمل تلقائياً عند الطلب
+                                            // (effectivePriceForQty) دون كشف عتباتها على البطاقة.
                                           ],
                                         ),
                                         if (qty == 0)
                                           ElevatedButton(
                                             onPressed: _rowAddOnPressed(p),
                                             style: ElevatedButton.styleFrom(
-                                              backgroundColor: p.isOutOfStock ? Colors.grey : (p.hasSpecialPrice ? const Color(0xFFB45309) : A2Z.royalBlue),
+                                              // v16.24: زر واحد نشط دائماً — بلا حالة «انتهت الكمية"
+                                              backgroundColor: p.hasSpecialPrice ? const Color(0xFFB45309) : A2Z.royalBlue,
                                               foregroundColor: Colors.white,
                                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                               elevation: 0,
                                             ),
                                             child: Text(
-                                              p.isOutOfStock
-                                                  ? 'انتهت الكمية'
-                                                  : p.hasSpecialPrice
-                                                      ? 'اطلب سعر خاص'
-                                                      : p.isTimeBased
-                                                          ? 'احجز موعد'
-                                                          : '+ أضف',
+                                              p.hasSpecialPrice
+                                                  ? 'اطلب سعر خاص'
+                                                  : p.isTimeBased
+                                                      ? 'احجز موعد'
+                                                      : '+ أضف',
                                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                                             ),
                                           )
@@ -1813,41 +1770,9 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                       borderRadius: 0,
                       dataImage: _pickedVariantImage ?? ((p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null),
                     ),
-                    Positioned(
-                      top: 10,
-                      right: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: p.isOutOfStock
-                              ? const Color(0xFFFEE2E2)
-                              : p.tracksQuantity && p.stock <= p.minStockAlert
-                                  ? const Color(0xFFFEF3C7)
-                                  : const Color(0xFFDCFCE7),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          p.isOutOfStock
-                              ? 'انتهت الكمية - غير متوفر اليوم'
-                              : p.isTimeBased
-                                  ? 'خدمة — حجز موعد'
-                                  : p.isOnDemand
-                                      ? 'متوفر عند الطلب'
-                                      : p.tracksQuantity && p.stock <= p.minStockAlert
-                                          ? 'قارب على النفاد'
-                                          : 'متوفر',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            color: p.isOutOfStock
-                                ? const Color(0xFF991B1B)
-                                : p.tracksQuantity && p.stock <= p.minStockAlert
-                                    ? const Color(0xFFB45309)
-                                    : const Color(0xFF166534),
-                          ),
-                        ),
-                      ),
-                    ),
+                    // v16.24 (طلب العميل الصريح): أُزيلت شارة حالة التوفر أعلى الصورة
+                    // («متوفر»/«قارب على النفاد»/«انتهت الكمية») — الزبون يطلب فقط
+                    // دون أي معلومة عن الكميات؛ خدمات الحجز تُعرف من زر «احجز موعد».
                   ],
                 ),
               ),
@@ -2253,7 +2178,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 ),
               ),
             ],
-            if (p.stepUnits != 1 && !p.isOutOfStock && !p.isTimeBased) ...[
+            if (p.stepUnits != 1 && !p.isTimeBased) ...[
               const SizedBox(height: 10),
               _priceTable(p),
             ],
@@ -2262,7 +2187,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
             // للمنتجات بالكيلو: الزبون إما بالكمية، أو يكتب المبلغ الذي يدفعه
             // (مثل حق الوقود) فيحسب النظام الكمية المساوية بالجرام فوراً،
             // مع خيار كتابة الأمر أو إدخاله صوتياً بالمايك — «بالفين سمك».
-            if (_isWeightProduct && !p.isOutOfStock && !p.isTimeBased) ...[
+            if (_isWeightProduct && !p.isTimeBased) ...[
               const SizedBox(height: 12),
               SegmentedButton<String>(
                 segments: const [
@@ -2393,42 +2318,10 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
             const SizedBox(height: 16),
 
             // ---------- شريط الكمية والإضافة — قواعد v16.11 + v16.12 ----------
-            if (p.isOutOfStock) ...[
-              // منتج المطعم المنتهي: شريط أحمر + زر مقفل + رسالة إشعار
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFFCA5A5)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.error_outline_rounded, color: Color(0xFF991B1B)),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'انتهت الكمية - غير متوفر اليوم\nهذا المنتج غير متوفر حالياً — سيتم إشعارك عند توفره، والطلب لا يعود إلا عندما يضيف التاجر كمية جديدة',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF991B1B), height: 1.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton.icon(
-                onPressed: null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.grey.shade300,
-                  foregroundColor: Colors.grey.shade600,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  disabledBackgroundColor: Colors.grey.shade300,
-                ),
-                icon: const Icon(Icons.lock_outline_rounded, size: 20),
-                label: const Text('الطلب مقفل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-              ),
-            ] else if (p.hasSpecialPrice) ...[
+            // v16.24 (طلب العميل الصريح): أُزيل فرع «انتهت الكمية» المقفل بالكامل —
+            // الزبون يرى مسار الطلب الطبيعي دائماً ولا يعرف شيئاً عن الكميات؛
+            // إن نفد المنتج فعلاً يرفض المحرك الإضافة برسالة واضحة وقت الطلب.
+            if (p.hasSpecialPrice) ...[
               // السعر الخاص: زر طلب بدل الإضافة — التاجر يرد بسعره
               Row(
                 children: [

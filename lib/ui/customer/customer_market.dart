@@ -1390,6 +1390,9 @@ class _MarketScreenState extends State<MarketScreen> {
                         size: double.infinity,
                         borderRadius: 0,
                         fit: BoxFit.cover,
+                        // v16.24 (بلاغ العميل): صورة المنتج الحقيقية أولاً — كانت الشبكة
+                        // تتجاهلها فتظهر صورة الدجاجة الاحتياطية لكل منتج جديد.
+                        dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
                       ),
                       // زر المفضلة (♥ / ♡)
                       Positioned(
@@ -1483,36 +1486,18 @@ class _MarketScreenState extends State<MarketScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            Money.fmt(p.price, withSymbol: true, cur: store?.currency ?? 'YER'),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 13,
-                              color: A2Z.primary,
-                              fontFamily: 'A2Z',
-                            ),
-                          ),
-                          // v16.18.3 (طلب العميل الصريح): لا تُعرض أرقام الكميات للعميل
-                          // إطلاقاً — حتى لا يعرف المنافسون كم حضّر كل تاجر. تنبيه وصفي فقط:
-                          // «قارب على النفاذ» عند الاقتراب (بحد التاجر minStockAlert)،
-                          // و«نفد» للمنتج المتبقي بلا كمية.
-                          if (p.tracksQuantity && p.stock <= 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: const Color(0xFFB91C1C).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
-                              child: const Text('نفد', style: TextStyle(color: Color(0xFFB91C1C), fontSize: 9.5, fontWeight: FontWeight.w900)),
-                            )
-                          else if (p.tracksQuantity && p.stock > 0 && p.stock <= p.minStockAlert)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: const Color(0xFFB45309).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
-                              child: const Text('قارب على النفاد', style: TextStyle(color: Color(0xFFB45309), fontSize: 9.5, fontWeight: FontWeight.w800)),
-                            ),
-                        ],
+                      Text(
+                        Money.fmt(p.price, withSymbol: true, cur: store?.currency ?? 'YER'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
+                          color: A2Z.primary,
+                          fontFamily: 'A2Z',
+                        ),
                       ),
+                      // v16.24 (طلب العميل الصريح): لا شارات مخزون للعميل إطلاقاً —
+                      // لا «قارب على النفاد» ولا «نفد» ولا أي رقم كمية؛ الزبون يطلب
+                      // فقط والتاجر يدير مخزونه من بوابة التاجر دون علم الزبون.
                     ],
                   ),
                 ),
@@ -2925,6 +2910,8 @@ class _MarketScreenState extends State<MarketScreen> {
                             category: p.category,
                             name: p.name,
                             size: 55,
+                            // v16.24: الصورة الحقيقية للمنتج أولاً — نفس إصلاح الشبكة
+                            dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
                           ),
                         ),
                         const SizedBox(width: 8),

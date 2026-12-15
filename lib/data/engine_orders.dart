@@ -125,22 +125,23 @@ class OrderEngine {
         final v = await txn.query('product_variants', where: 'id = ? AND productId = ? AND active = 1', whereArgs: [variantId, productId]);
         if (v.isEmpty) throw OpFail('التشكيلة غير متاحة');
         variant = v.first;
-        if ((variant['stockSteps'] as int?)! < 1) throw OpFail('نفدت هذه التشكيلة (${variant['label']})');
+        // v16.24 (طلب العميل): رسائل بلا أرقام مخزون — الزبون لا يعرف الكميات
+        if ((variant['stockSteps'] as int?)! < 1) throw OpFail('هذه التشكيلة غير متوفرة حالياً — اختر تشكيلة أخرى');
       } else if (_tracksStock(product) && ((product['stock'] as int?)! < 1)) {
-        throw OpFail('نفد مخزون المنتج');
+        throw OpFail('هذا المنتج غير متوفر حالياً — جرّب لاحقاً');
       }
       final ex = await txn.query('cart_items', where: 'userId = ? AND productId = ? AND variantId = ?', whereArgs: [userId, productId, variantId]);
       if (ex.isNotEmpty) {
         final newQty = ((ex.first['qty'] as int?) ?? 0) + qty;
-        if (variant != null && (variant['stockSteps'] as int?)! < newQty) throw OpFail('الكمية تتجاوز مخزون التشكيلة (${variant['stockSteps']})');
-        if (variant == null && _tracksStock(product) && newQty > (product['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${product['stock']})');
+        if (variant != null && (variant['stockSteps'] as int?)! < newQty) throw OpFail('الكمية المطلوبة أكبر من المتاح لهذه التشكيلة — خفّفها');
+        if (variant == null && _tracksStock(product) && newQty > (product['stock'] as int)) throw OpFail('الكمية المطلوبة أكبر من المتاح حالياً — خفّف الكمية');
         // الملاحظة الجديدة تُكتب فقط إن قُدمت — وإلا تبقى الملاحظة السابقة
         await txn.update('cart_items', {'qty': newQty, if (note.isNotEmpty) 'note': note.trim()}, where: 'id = ?', whereArgs: [ex.first['id']]);
         return newQty;
       }
       // v16.19 (تدقيق): حدّ المخزون كان يُفحص عند الزيادة على سطر موجود فقط،
       // فكانت أول إضافة تقبل أي كمية وتُكتشف المشكلة عند الدفع فقط
-      if (variant == null && _tracksStock(product) && qty > (product['stock'] as int)) throw OpFail('الكمية تتجاوز المخزون المتاح (${product['stock']})');
+      if (variant == null && _tracksStock(product) && qty > (product['stock'] as int)) throw OpFail('الكمية المطلوبة أكبر من المتاح حالياً — خفّف الكمية');
       await txn.insert('cart_items', {'userId': userId, 'productId': productId, 'qty': qty, 'note': note.trim(), 'variantId': variantId});
       return qty;
     });
@@ -157,9 +158,9 @@ class OrderEngine {
         if (variantId > 0) {
           final v = await txn.query('product_variants', where: 'id = ? AND productId = ? AND active = 1', whereArgs: [variantId, productId]);
           if (v.isEmpty) throw OpFail('التشكيلة غير متاحة');
-          if ((v.first['stockSteps'] as int?)! < qty) throw OpFail('الكمية تتجاوز مخزون التشكيلة (${v.first['stockSteps']})');
+          if ((v.first['stockSteps'] as int?)! < qty) throw OpFail('الكمية المطلوبة أكبر من المتاح لهذه التشكيلة — خفّفها');
         } else if (_tracksStock(p.first) && qty > (p.first['stock'] as int)) {
-          throw OpFail('الكمية تتجاوز المخزون المتاح (${p.first['stock']})');
+          throw OpFail('الكمية المطلوبة أكبر من المتاح حالياً — خفّف الكمية');
         }
         // v16.14: عملية «تعيين كمية» بمعنى upsert — إن كان الصف موجوداً
         // (نفس المنتج+التشكيلة) حُدّث، وإلا أُدرج (تشكيلة جديدة لنفس المنتج)

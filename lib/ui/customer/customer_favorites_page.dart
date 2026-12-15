@@ -263,6 +263,8 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                                     size: double.infinity,
                                     borderRadius: 0,
                                     fit: BoxFit.cover,
+                                    // v16.24: صورة المنتج الحقيقية أولاً (نفس إصلاح الشبكة)
+                                    dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
                                   ),
                                   // إزالة من المفضلة
                                   Positioned(

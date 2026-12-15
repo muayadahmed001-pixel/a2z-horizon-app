@@ -109,8 +109,11 @@ class MediaHelpers {
     return 'assets/images/stores/store_restaurant.png';
   }
 
-  /// استرجاع مسار الصورة المحلية للمنتج
-  static String getProductAssetPath(String name, [String category = '']) {
+  /// استرجاع مسار الصورة المحلية للمنتج — null عند غياب المطابقة (v16.24):
+  /// كان السقوط الأخير «صورة دجاج» تظهر لكل منتج جديد بلا مطابقة، فبلغ العميل
+  /// «أي منتج أضيفه يظهر بصورة دجاجة». الآن يظهر بديل أيقونة القسم المحايد
+  /// (والصورة الملتقطة للمنتج نفسه تعرض أولاً عبر dataImage).
+  static String? getProductAssetPath(String name, [String category = '']) {
     // 1. تطابق كامل بالاسم
     if (_productAssetMap.containsKey(name)) {
       return _productAssetMap[name]!;
@@ -168,16 +171,17 @@ class MediaHelpers {
     if (n.contains('حقيبة') || n.contains('شنطة')) return 'assets/images/products/school_bag.png';
     if (n.contains('ملفات') || n.contains('ملف')) return 'assets/images/products/plastic_folders.png';
 
-    // 3. تطابق بالفئة
+    // 3. تطابق بالفئة (بدون قاعدة المطاعم/الوجبات السابقة — كانت تفرض صورة
+    // دجاج على كل منتج غير مطابق في مطعم)
     final c = category.toLowerCase();
-    if (c.contains('مطاعم') || c.contains('وجبات')) return 'assets/images/products/chicken_kabsa.png';
     if (c.contains('مشروبات')) return 'assets/images/products/mango_juice.png';
     if (c.contains('صيدليات') || c.contains('أدوية')) return 'assets/images/products/paracetamol.png';
     if (c.contains('وقود')) return 'assets/images/products/fuel_pump_nozzle.png';
     if (c.contains('منزلية')) return 'assets/images/products/dish_soap.png';
     if (c.contains('قرطاسية') || c.contains('خدمات')) return 'assets/images/products/notebook.png';
 
-    return 'assets/images/products/chicken_kabsa.png';
+    // لا مطابقة — null: تُعرض أيقونة القسم المحايدة بدل صورة دجاج خاطئة
+    return null;
   }
 
   /// تحويل اسم الفئة إلى أيقونة فلاتر فخمة
@@ -307,6 +311,7 @@ class ProductMediaImage extends StatelessWidget {
     final data = dataImage?.trim() ?? '';
 
     // أولوية العرض: الصورة الملتقطة (Base64) ← رابط الشبكة ← صورة الأصل المحلية
+    // ← أيقونة القسم (v16.24: بديل محايد بدل صورة دجاج لأي منتج غير مطابق)
     Widget inner;
     if (data.startsWith('data:')) {
       try {
@@ -317,10 +322,14 @@ class ProductMediaImage extends StatelessWidget {
           height: size,
           fit: fit,
           gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon)),
+          errorBuilder: (_, __, ___) => assetPath != null
+              ? Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon))
+              : _buildFallback(icon),
         );
       } catch (_) {
-        inner = Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon));
+        inner = assetPath != null
+            ? Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon))
+            : _buildFallback(icon);
       }
     } else if (data.startsWith('http')) {
       inner = Image.network(
@@ -328,9 +337,11 @@ class ProductMediaImage extends StatelessWidget {
         width: size,
         height: size,
         fit: fit,
-        errorBuilder: (_, __, ___) => Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon)),
+        errorBuilder: (_, __, ___) => assetPath != null
+            ? Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon))
+            : _buildFallback(icon),
       );
-    } else {
+    } else if (assetPath != null) {
       inner = Image.asset(
         assetPath,
         width: size,
@@ -338,6 +349,8 @@ class ProductMediaImage extends StatelessWidget {
         fit: fit,
         errorBuilder: (_, __, ___) => _buildFallback(icon),
       );
+    } else {
+      inner = _buildFallback(icon);
     }
 
     return Container(
