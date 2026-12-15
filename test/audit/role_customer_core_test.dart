@@ -408,7 +408,8 @@ void main() {
       await openCheckout(t);
       // الرسالة توست يختفي بعد ≈2.8 ثانية: نختصر المهلة ونلتقطه فوراً
       await tapAt(t, stepBtn(Icons.add_rounded), settleMillis: 0);
-      final stockMsg = await catchToast(t, 'المخزون المتاح');
+      // v16.24: رسالة المحرك الجديدة بلا رقم المخزون (الزبون لا يعرف الكميات)
+      final stockMsg = await catchToast(t, 'أكبر من المتاح');
       expect((await cartRows(d)).first['qty'], stock, reason: 'الكمية لا تتجاوز المخزون');
       expect(stockMsg, isNotEmpty, reason: 'رسالة واضحة لتجاوز المخزون');
       expect(stockMsg, isNot(contains('Instance of')), reason: 'رسالة مفهومة لا اسم صنف برمجي');
@@ -542,7 +543,8 @@ void main() {
     await t.runAsync(() => eng.addToCart(8, pid, 1));
     final huge = await t.runAsync(() => fails(() => eng.addToCart(8, pid, 999999)));
     expect(huge, isNotNull, reason: 'الكمية الضخمة تُرفض');
-    expect('$huge', contains('المخزون'));
+    // v16.24: الرسالة الجديدة «أكبر من المتاح حالياً» بلا رقم مخزون للزبون
+    expect('$huge', contains('المتاح'));
     expect((await cartRows(d, 8)).first['qty'], 1);
     await t.runAsync(() => eng.setCartQty(8, pid, 0));
     expect(await cartRows(d, 8), isEmpty, reason: 'الصفر يزيل السطر');
@@ -556,7 +558,7 @@ void main() {
     if (stockOf < 999999) {
       final hugeFirst = await t.runAsync(() => fails(() => eng.addToCart(8, pid, 999999)));
       expect(hugeFirst, isNotNull, reason: 'كمية تتجاوز المخزون عند أول إضافة تُرفض');
-      expect('$hugeFirst', contains('المخزون'));
+      expect('$hugeFirst', contains('المتاح'));
       expect(await cartRows(d, 8), isEmpty);
     }
     await t.runAsync(() => eng.addToCart(8, pid, 1));
