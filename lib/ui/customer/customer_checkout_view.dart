@@ -30,6 +30,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   bool _loading = true;
   String _payMethod = 'DIGITAL'; // DIGITAL, CASH, OTHER
   String _fulfillmentType = 'DELIVERY'; // DELIVERY, PICKUP, DINE_IN
+  String _deliveryMode = 'MERCHANT_DELIVERY'; // MERCHANT_DELIVERY | PLATFORM_DELIVERY | SELF_SHOPPING
+  List<DeliveryOffice> _deliveryOffices = [];
+  DeliveryOffice? _selectedOffice;
+  bool _multiStoreCart = false;
   final TextEditingController _payerNameCtrl = TextEditingController();
   final TextEditingController _addressCtrl = TextEditingController();
   final TextEditingController _couponCtrl = TextEditingController();
@@ -137,13 +141,25 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       _addressCtrl.text = formatted;
     }
 
-    // وسائل الدفع المضافة + سلات الإهداء المستلمة (REQ العميل 2/12)
+    // وسائل الدفع المضافة + سلات الإهداء المستلمة + مكاتب توصيل المنصة
     List<PaymentMethod> pms = [];
     List<GiftBasket> gifts = [];
+    List<DeliveryOffice> offices = [];
     try {
       pms = await app.fin.listPaymentMethods(me.id);
       gifts = (await app.fin.myGiftBaskets(me.id)).where((g) => g.usable).toList();
+      offices = await app.repo.deliveryOffices(activeOnly: true);
     } catch (_) {}
+    final storeIds = list.map((e) => (e['storeId'] as int?) ?? 0).where((id) => id > 0).toSet();
+    final isMulti = storeIds.length > 1;
+    String resolvedMode = isMulti ? 'PLATFORM_DELIVERY' : app.shoppingMode;
+    if (resolvedMode == 'SELF_SHOPPING') {
+      _fulfillmentType = 'PICKUP';
+    }
+    DeliveryOffice? initialOffice;
+    if (offices.isNotEmpty) {
+      initialOffice = offices.where((o) => o.id == app.selectedDeliveryOfficeId).firstOrNull ?? offices.first;
+    }
 
     if (!mounted) return;
     setState(() {
@@ -152,6 +168,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       _selectedPocket = initialPocket;
       _paymentMethods = pms;
       _giftBaskets = gifts;
+      _deliveryOffices = offices;
+      _selectedOffice = initialOffice;
+      _multiStoreCart = isMulti;
+      _deliveryMode = resolvedMode;
       _loading = false;
     });
   }
@@ -174,14 +194,20 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
   /// v16.19 (تدقيق): نوع الطلب كما يُخزَّن في القاعدة — «استلام سفري» الشاشة
   /// هو TAKEAWAY (الاسم الذي تعرضه لوحة التاجر ونقطة البيع)
-  String get _orderType => switch (_fulfillmentType) {
-        'PICKUP' => 'TAKEAWAY',
-        'DINE_IN' => 'DINE_IN',
-        _ => 'DELIVERY',
-      };
+  String get _orderType {
+    if (_deliveryMode == 'SELF_SHOPPING') return 'TAKEAWAY';
+    return switch (_fulfillmentType) {
+      'PICKUP' => 'TAKEAWAY',
+      'DINE_IN' => 'DINE_IN',
+      _ => 'DELIVERY',
+    };
+  }
 
   int get _deliveryFeeYer {
-    if (_orderType != 'DELIVERY') return 0;
+    if (_deliveryMode == 'SELF_SHOPPING' || _orderType != 'DELIVERY') return 0;
+    if (_deliveryMode == 'PLATFORM_DELIVERY') {
+      return _selectedOffice?.fee ?? _deliveryFeeSetting ?? 100000;
+    }
     // نفس قاعدة المحرك: حدّ التوصيل المجاني يقارَن بالمجموع بعد الخصم
     final afterDiscount = _subtotalYer - ((_previewData?['discount'] as int?) ?? 0);
     if (widget.store != null && widget.store!.minFreeDelivery > 0 && afterDiscount >= widget.store!.minFreeDelivery) {
@@ -206,8 +232,15 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       await app.orders.setCartQty(app.me!.id, pid, next, variantId: vid);
       final list = await app.orders.cartDetailed(app.me!.id);
       if (!mounted) return;
+      final storeIds = list.map((e) => (e['storeId'] as int?) ?? 0).where((id) => id > 0).toSet();
+      final isMulti = storeIds.length > 1;
       setState(() {
         _items = list;
+        _multiStoreCart = isMulti;
+        if (isMulti) {
+          _deliveryMode = 'PLATFORM_DELIVERY';
+          _fulfillmentType = 'DELIVERY';
+        }
         // تغيّرت السلة بعد المعاينة → الفاتورة المعروضة لم تعد صحيحة
         _previewData = null;
         _reviewing = false;
@@ -272,7 +305,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   /// تحقق من اكتمال البيانات قبل المراجعة/الإرسال — رسائل واضحة بدل فشل صامت
   String? _validate() {
     if (_items.isEmpty) return 'سلتك فارغة — أضف أصنافاً أولاً';
-    if (_fulfillmentType == 'DELIVERY' && _addressCtrl.text.trim().length < 6) {
+    if (_deliveryMode == 'PLATFORM_DELIVERY' && _deliveryOffices.isNotEmpty && _selectedOffice == null) {
+      return 'اختر مكتب توصيل المنصة المعتمد لإتمام الطلب';
+    }
+    if (_multiStoreCart && _payMethod != 'DIGITAL' && _payMethod != 'CASH') {
+      return 'الطلبات متعددة المتاجر عبر مكاتب المنصة تدعم الدفع من المحفظة أو نقداً عند الاستلام';
+    }
+    if (_orderType == 'DELIVERY' && _deliveryMode != 'SELF_SHOPPING' && _addressCtrl.text.trim().length < 6) {
       return 'أدخل عنوان التوصيل بالتفصيل (المدينة — الحي — الشارع)';
     }
     if (_payMethod == 'DIGITAL' && _selectedPocket == null) {
@@ -328,6 +367,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         paymentMethod: _payMethod == 'CASH' ? 'CASH' : 'WALLET',
         couponCode: _couponCtrl.text.trim().isNotEmpty ? _couponCtrl.text.trim() : null,
         orderType: _orderType,
+        deliveryMode: _deliveryMode,
+        deliveryOfficeId: _deliveryMode == 'PLATFORM_DELIVERY' ? _selectedOffice?.id : null,
       );
 
       if (!mounted) return;
@@ -397,19 +438,17 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         pocketId: (_payMethod == 'DIGITAL' || _payMethod == 'VOUCHER') ? _selectedPocket?.id : null,
         paymentMethod: serverPayMethod,
         couponCode: _couponCtrl.text.trim().isNotEmpty ? _couponCtrl.text.trim() : null,
-        // v16.19 (تدقيق): نوع الطلب يُمرَّر للمحرك فيحسب الأجرة ويتحقق من العنوان
-        // بنفسه — كان العنوان يُستبدل هنا بنص ثابت والشاشة تحسب بلا أجرة بينما
-        // المحرك يخصمها
         orderType: _orderType,
-        address: _addressCtrl.text.trim(),
+        deliveryMode: _deliveryMode,
+        deliveryOfficeId: _deliveryMode == 'PLATFORM_DELIVERY' ? _selectedOffice?.id : null,
+        address: _deliveryMode == 'SELF_SHOPPING' ? 'تسوق ذاتي داخل المتجر' : _addressCtrl.text.trim(),
         deliveryLat: _deliveryLat,
         deliveryLng: _deliveryLng,
-        // الدفع المباشر (محفظة/بنك) + سلة الإهداء + القسيمة — REQ العميل 2/12
         directPayId: _directPayId,
         directPayCode: _directPayCode,
         giftBasketId: _selectedGift?.id,
         voucherCode: _voucherCtrl.text.trim().isNotEmpty ? _voucherCtrl.text.trim() : null,
-        note: '${_fulfillmentType == "PICKUP" ? "[استلام سفري من المحل] " : _fulfillmentType == "DINE_IN" ? "[حجز محلي / طاولة] " : "[توصيل] "}${_payMethod == "OTHER" ? "الدافع: ${_payerNameCtrl.text.trim()}" : ""}'.trim(),
+        note: '${_deliveryMode == "SELF_SHOPPING" ? "[تسوق ذاتي] " : _deliveryMode == "PLATFORM_DELIVERY" ? "[مكتب توصيل: ${_selectedOffice?.name ?? "المنصة"}] " : ""}${_fulfillmentType == "PICKUP" ? "[استلام سفري] " : _fulfillmentType == "DINE_IN" ? "[حجز محلي] " : "[توصيل] "}${_payMethod == "OTHER" ? "الدافع: ${_payerNameCtrl.text.trim()}" : ""}'.trim(),
       );
 
       if (!mounted) return;
@@ -651,7 +690,135 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                   ),
                   const SizedBox(height: 16),
 
+                  // آلية الشراء والتوصيل (توصيل التاجر / مكاتب توصيل المنصة / التسوق الذاتي)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: A2Z.surfaceOf(context),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: A2Z.lineOf(context)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.local_shipping_outlined, color: A2Z.royalBlue, size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              'آلية الشراء والتوصيل',
+                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (_multiStoreCart)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: A2Z.warnSoftOf(context),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.45)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.store_mall_directory_rounded, size: 17, color: A2Z.warnOf(context)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'سلتك تجمع منتجات من عدة متاجر — تم تفعيل «مكاتب توصيل المنصة» تلقائياً.',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        _buildDeliveryModeRow(
+                          mode: 'MERCHANT_DELIVERY',
+                          title: 'توصيل التاجر المباشر',
+                          sub: 'متجر واحد فقط — التوصيل بإدارة المتجر',
+                          icon: Icons.storefront_rounded,
+                          disabled: _multiStoreCart,
+                        ),
+                        const SizedBox(height: 8),
+                        _buildDeliveryModeRow(
+                          mode: 'PLATFORM_DELIVERY',
+                          title: 'مكاتب توصيل المنصة',
+                          sub: 'يدعم الشراء من عدة متاجر معاً برسوم المكتب المختار',
+                          icon: Icons.delivery_dining_rounded,
+                          disabled: false,
+                        ),
+                        const SizedBox(height: 8),
+                        _buildDeliveryModeRow(
+                          mode: 'SELF_SHOPPING',
+                          title: 'تسوق ذاتي داخل المتجر',
+                          sub: 'أنت داخل المتجر حالياً — 0 ر.ي رسوم توصيل',
+                          icon: Icons.qr_code_scanner_rounded,
+                          disabled: _multiStoreCart,
+                        ),
+                        if (_deliveryMode == 'PLATFORM_DELIVERY' && _deliveryOffices.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'اختر مكتب التوصيل المعتمد:',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+                          ),
+                          const SizedBox(height: 8),
+                          ..._deliveryOffices.map((off) {
+                            final sel = _selectedOffice?.id == off.id;
+                            final cs = Theme.of(context).colorScheme;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  context.read<AppState>().setSelectedDeliveryOffice(off.id);
+                                  setState(() {
+                                    _selectedOffice = off;
+                                    _previewData = null;
+                                  });
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: sel ? cs.primary.withValues(alpha: 0.08) : A2Z.bgOf(context),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: sel ? cs.primary : A2Z.lineOf(context), width: sel ? 1.5 : 1),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.business_rounded, size: 18, color: sel ? cs.primary : A2Z.ink3Of(context)),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(off.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                                            Text('${off.city} • ${off.estimatedTime} • ★ ${off.rating.toStringAsFixed(1)}',
+                                                style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        '${Money.fmt(off.fee)} ر.ي',
+                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: sel ? cs.primary : A2Z.inkOf(context), fontFamily: 'A2Z'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   // نوع استلام وتنفيذ الطلب (توصيل، سفري، محلي)
+                  if (_deliveryMode != 'SELF_SHOPPING')
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -700,6 +867,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       ],
                     ),
                   ),
+                  if (_deliveryMode != 'SELF_SHOPPING' && _orderType == 'DELIVERY') ...[
                   const SizedBox(height: 16),
 
                   // عنوان وموقع التوصيل
@@ -770,6 +938,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       ],
                     ),
                   ),
+                  ],
                   const SizedBox(height: 16),
 
                   // طريقة الدفع
@@ -1369,6 +1538,68 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildDeliveryModeRow({
+    required String mode,
+    required String title,
+    required String sub,
+    required IconData icon,
+    required bool disabled,
+  }) {
+    final active = _deliveryMode == mode;
+    final cs = Theme.of(context).colorScheme;
+    return Opacity(
+      opacity: disabled ? 0.48 : 1.0,
+      child: InkWell(
+        onTap: disabled
+            ? () => toast(context, 'السلة تحتوي منتجات من عدة متاجر — يتطلب مكاتب توصيل المنصة', error: true)
+            : () {
+                context.read<AppState>().setShoppingMode(mode);
+                setState(() {
+                  _deliveryMode = mode;
+                  if (mode == 'SELF_SHOPPING') {
+                    _fulfillmentType = 'PICKUP';
+                  } else if (_fulfillmentType == 'PICKUP' && mode == 'PLATFORM_DELIVERY') {
+                    _fulfillmentType = 'DELIVERY';
+                  }
+                  _previewData = null;
+                });
+              },
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: active ? cs.primary.withValues(alpha: 0.08) : A2Z.bgOf(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active ? cs.primary : A2Z.lineOf(context),
+              width: active ? 1.5 : 1.0,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: active ? cs.primary : A2Z.ink3Of(context)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: active ? cs.primary : A2Z.inkOf(context))),
+                    Text(sub, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                  ],
+                ),
+              ),
+              Icon(
+                active ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                size: 19,
+                color: active ? cs.primary : A2Z.mutedOf(context),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

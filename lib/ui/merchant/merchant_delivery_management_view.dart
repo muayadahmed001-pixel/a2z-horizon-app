@@ -27,8 +27,10 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
   int? _selectedStoreId;
   int _selectedTab = 0; // 0: الطلبات النشطة, 1: التوصيلات المكتملة
   final TextEditingController _minFreeCtrl = TextEditingController();
-  final double _deliveryRadiusKm = 12.0;
-  String _fleetMode = 'A2Z_FLEET'; // 'A2Z_FLEET' or 'SELF_FLEET'
+  double _deliveryRadiusKm = 15.0;
+  bool _supportsMerchantDelivery = true;
+  bool _supportsPlatformDelivery = true;
+  int? _syncedStoreId;
   bool _isSavingSettings = false;
   String _pricingPolicy = 'BOTH'; // 'FREE_ONLY', 'PAID_ONLY', 'BOTH'
   final TextEditingController _customFeeCtrl = TextEditingController(text: '1000');
@@ -89,6 +91,13 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
           final activeStore = _selectedStoreId != null
               ? stores.firstWhere((s) => s.id == _selectedStoreId, orElse: () => stores.first)
               : (stores.isNotEmpty ? stores.first : null);
+          if (activeStore != null && _syncedStoreId != activeStore.id) {
+            _syncedStoreId = activeStore.id;
+            _supportsMerchantDelivery = activeStore.supportsMerchantDelivery;
+            _supportsPlatformDelivery = activeStore.supportsPlatformDelivery;
+            _deliveryRadiusKm = activeStore.deliveryRadiusKm.clamp(3.0, 50.0);
+            _minFreeCtrl.text = (activeStore.minFreeDelivery ~/ 100).toString();
+          }
 
           final storeOrders = activeStore != null
               ? allOrders.where((o) => o.storeId == activeStore.id).toList()
@@ -216,7 +225,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         const SizedBox(width: 10),
                         const Text(
                           'إعدادات وسياسة التوصيل للمتجر',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF1E293B)),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
                         ),
                       ],
                     ),
@@ -286,112 +295,52 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     ),
                     const SizedBox(height: 16),
 
-                    // خيار أسطول التوصيل
-                    const Text('نمط أسطول التوصيل المعتمد:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                    // خيارات التوصيل المعتمدة للمتجر (توصيل التاجر / توصيل المنصة)
+                    Text('آليات التوصيل المتاحة لعملاء المتجر:',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(context))),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => setState(() => _fleetMode = 'A2Z_FLEET'),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: _fleetMode == 'A2Z_FLEET' ? const Color(0xFFEFF6FF) : Colors.white,
-                                border: Border.all(
-                                  color: _fleetMode == 'A2Z_FLEET' ? const Color(0xFF0D47A1) : const Color(0xFFCBD5E1),
-                                  width: _fleetMode == 'A2Z_FLEET' ? 1.8 : 1,
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                children: [
-                                  Icon(Icons.electric_moped_rounded,
-                                      color: _fleetMode == 'A2Z_FLEET' ? const Color(0xFF0D47A1) : Colors.grey.shade600,
-                                      size: 24),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'كباتن منصة A2Z',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 11.5,
-                                      color: _fleetMode == 'A2Z_FLEET' ? const Color(0xFF0D47A1) : Colors.grey.shade800,
-                                    ),
-                                  ),
-                                  const Text('توزيع آلي فوري', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => setState(() => _fleetMode = 'SELF_FLEET'),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: _fleetMode == 'SELF_FLEET' ? const Color(0xFFEFF6FF) : Colors.white,
-                                border: Border.all(
-                                  color: _fleetMode == 'SELF_FLEET' ? const Color(0xFF0D47A1) : const Color(0xFFCBD5E1),
-                                  width: _fleetMode == 'SELF_FLEET' ? 1.8 : 1,
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                children: [
-                                  Icon(Icons.store_mall_directory_rounded,
-                                      color: _fleetMode == 'SELF_FLEET' ? const Color(0xFF0D47A1) : Colors.grey.shade600,
-                                      size: 24),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'توصيل المتجر الذاتي',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 11.5,
-                                      color: _fleetMode == 'SELF_FLEET' ? const Color(0xFF0D47A1) : Colors.grey.shade800,
-                                    ),
-                                  ),
-                                  const Text('كباتن خاصين بالمتجر', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('تفعيل توصيل المتجر المباشر', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
+                      subtitle: Text('توصيل الطلبات بواسطة كباتن المتجر الخاصين (سلة متجر واحد)', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                      value: _supportsMerchantDelivery,
+                      activeThumbColor: A2Z.primary,
+                      onChanged: (v) => setState(() => _supportsMerchantDelivery = v),
                     ),
-                    const SizedBox(height: 16),
-
-                    // تنبيه ذكي لنطاق التاجر مقابل أسطول المنصة
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('تفعيل التوصيل عبر مكاتب المنصة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
+                      subtitle: Text('يتيح للعميل الجمع بين متجرك ومتاجر أخرى في طلب موحد', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                      value: _supportsPlatformDelivery,
+                      activeThumbColor: A2Z.primary,
+                      onChanged: (v) => setState(() => _supportsPlatformDelivery = v),
+                    ),
+                    const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: A2Z.softBgOf(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.info_outline, color: Color(0xFF1E40AF), size: 18),
+                          Icon(Icons.info_outline, color: A2Z.primaryOf(context), size: 18),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'داخل نطاق ${_deliveryRadiusKm.toStringAsFixed(0)} كم يغطيه أسطول المتجر، وخارج هذا النطاق أو للطلبات المجمعة يتولاه كباتن منصة A2Z تلقائياً.',
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF1E40AF), fontWeight: FontWeight.w700),
+                              'داخل نطاق ${_deliveryRadiusKm.toStringAsFixed(0)} كم يغطيه أسطول المتجر عند التفعيل، والطلبات متعددة المتاجر تُوجّه لمكاتب المنصة المعتمدة.',
+                              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 14),
-
-                    // نطاق التوصيل بالكيلومتر (عرض فقط — لا يوجد حقل مخزّن للنطاق بعد)
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('نطاق التغطية الجغرافية:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                        Text('نطاق التغطية الجغرافية للمتجر:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: A2Z.inkOf(context))),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                           decoration: BoxDecoration(
@@ -399,30 +348,23 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            'مرجعي: ${_deliveryRadiusKm.toStringAsFixed(0)} كم من المتجر',
+                            '${_deliveryRadiusKm.toStringAsFixed(0)} كم',
                             style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 11.5),
                           ),
                         ),
                       ],
                     ),
-                    // النطاق غير مدعوم في updateStoreDelivery (يحفظ minFreeDelivery فقط) — معطّل بصراحة
                     Slider(
                       value: _deliveryRadiusKm,
                       min: 3.0,
-                      max: 30.0,
-                      divisions: 27,
+                      max: 50.0,
+                      divisions: 47,
                       activeColor: const Color(0xFF0D47A1),
                       inactiveColor: A2Z.lineOf(context),
                       label: '${_deliveryRadiusKm.toInt()} كم',
-                      onChanged: null,
-                    ),
-                    Text(
-                      'تحديد نطاق التغطية من الخريطة سيُحفظ عند ربط الخريطة — الحد الأدنى للتوصيل المجاني أدناه يُحفظ فعلياً',
-                      style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context)),
+                      onChanged: (v) => setState(() => _deliveryRadiusKm = v),
                     ),
                     const SizedBox(height: 10),
-
-                    // الحد الأدنى للتوصيل المجاني
                     Row(
                       children: [
                         Expanded(
@@ -444,18 +386,20 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           onPressed: _isSavingSettings || activeStore == null
                               ? null
                               : () async {
-                                  final amountVal = int.tryParse(_minFreeCtrl.text.trim()) ?? 1000;
+                                  final amountVal = int.tryParse(_minFreeCtrl.text.trim()) ?? 0;
                                   final amountCents = amountVal * 100;
                                   setState(() => _isSavingSettings = true);
                                   await app.repo.updateStoreDelivery(
                                     ownerId: me.id,
                                     storeId: activeStore.id,
                                     minFreeDelivery: amountCents,
+                                    supportsMerchantDelivery: _supportsMerchantDelivery,
+                                    supportsPlatformDelivery: _supportsPlatformDelivery,
+                                    deliveryRadiusKm: _deliveryRadiusKm.round(),
                                   );
                                   if (!context.mounted) return;
                                   setState(() => _isSavingSettings = false);
-                                  // يُحفظ فعلياً الحد الأدنى للتوصيل المجاني فقط (لا يوجد حقل للنطاق/الأسطول بعد)
-                                  toast(context, 'تم حفظ الحد الأدنى للتوصيل المجاني للمتجر ✓');
+                                  toast(context, 'تم حفظ إعدادات التوصيل والنطاق بنجاح ✓');
                                   app.bump();
                                 },
                           icon: _isSavingSettings
@@ -485,7 +429,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: _selectedTab == 0 ? const Color(0xFF0D47A1) : Colors.white,
+                          color: _selectedTab == 0 ? const Color(0xFF0D47A1) : A2Z.surfaceOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: _selectedTab == 0 ? const Color(0xFF0D47A1) : const Color(0xFFCBD5E1),
@@ -511,7 +455,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: _selectedTab == 1 ? const Color(0xFF0D47A1) : Colors.white,
+                          color: _selectedTab == 1 ? const Color(0xFF0D47A1) : A2Z.surfaceOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: _selectedTab == 1 ? const Color(0xFF0D47A1) : const Color(0xFFCBD5E1),

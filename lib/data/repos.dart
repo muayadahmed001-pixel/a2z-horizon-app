@@ -1736,6 +1736,7 @@ class Repo {
         // إلغاء العرض الحي للمنتج (سحب العرض من الإدخال)
         await txn.update('merchant_offers', {'active': 0}, where: 'productId = ? AND storeId = ? AND active = 1', whereArgs: [productId, storeId]);
         if (remove) return OpResultX(true, 'أُلغي عرض المنتج «$pName» — عاد لسعره الأساسي');
+        if (pPrice <= 0) return OpResultX(false, 'سعر المنتج الأساسي صفر — حدد سعر المنتج أولاً');
         if (offerPrice <= 0) return OpResultX(false, 'سعر العرض غير صالح');
         if (pPrice > 0 && offerPrice >= pPrice) return OpResultX(false, 'سعر العرض يجب أن يكون أقل من السعر الأساسي (${pPrice ~/ 100} ر.ي)');
         final now = DateTime.now();
@@ -1786,7 +1787,14 @@ class Repo {
 
   Future<List<MerchantOffer>> allActiveOffers() async {
     final d = await db;
-    final rows = await d.query('merchant_offers', where: 'active = 1', orderBy: 'id DESC', limit: 20);
+    final nowIso = DateTime.now().toIso8601String();
+    final rows = await d.query(
+      'merchant_offers',
+      where: 'active = 1 AND startsAt <= ? AND expiresAt >= ? AND (quantityLimit IS NULL OR soldCount < quantityLimit)',
+      whereArgs: [nowIso, nowIso],
+      orderBy: 'id DESC',
+      limit: 60,
+    );
     return rows.map(MerchantOffer.fromMap).toList();
   }
 
@@ -1801,6 +1809,8 @@ class Repo {
     int durationDays = 7,
     String? startsAtIso,
     int? quantityLimit, // v16.20 — نفاد الكمية يوقف العرض
+    String offerMode = 'SINGLE',
+    String? bundleProductIds,
   }) async {
     final d = await db;
     try {
@@ -1821,6 +1831,8 @@ class Repo {
         'active': 1,
         'startsAt': (startsAtIso != null ? DateTime.tryParse(startsAtIso) ?? now : now).toIso8601String(),
         'expiresAt': now.add(Duration(days: durationDays)).toIso8601String(),
+        'offerMode': offerMode,
+        'bundleProductIds': bundleProductIds,
         'quantityLimit': quantityLimit,
         'soldCount': 0,
         'createdAt': now.toIso8601String(),
@@ -2251,13 +2263,92 @@ class Repo {
     });
   }
 
-  Future<void> updateStoreDelivery({required int ownerId, required int storeId, required int minFreeDelivery}) async {
+  Future<void> updateStoreDelivery({
+    required int ownerId,
+    required int storeId,
+    required int minFreeDelivery,
+    bool? supportsMerchantDelivery,
+    bool? supportsPlatformDelivery,
+    int? deliveryRadiusKm,
+  }) async {
     final d = await db;
     await d.transaction((txn) async {
       final s = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
       if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) return;
-      await txn.update('stores', {'minFreeDelivery': minFreeDelivery}, where: 'id = ?', whereArgs: [storeId]);
+      await txn.update('stores', {
+        'minFreeDelivery': minFreeDelivery,
+        if (supportsMerchantDelivery != null) 'supportsMerchantDelivery': supportsMerchantDelivery ? 1 : 0,
+        if (supportsPlatformDelivery != null) 'supportsPlatformDelivery': supportsPlatformDelivery ? 1 : 0,
+        if (deliveryRadiusKm != null) 'deliveryRadiusKm': deliveryRadiusKm,
+      }, where: 'id = ?', whereArgs: [storeId]);
     });
+  }
+
+  /// تتبع تفاعلات الإعلان (مشاهدة / نقرة / زيارة متجر)
+  Future<void> trackAdEvent(int adId, String event) async {
+    final d = await db;
+    final col = switch (event.toUpperCase()) {
+      'VIEW' => 'viewsCount',
+      'INTERACT' => 'clicksCount',
+      'STORE_VISIT' => 'storeVisitsCount',
+      _ => null,
+    };
+    if (col == null) return;
+    try {
+      await d.rawUpdate('UPDATE ad_campaigns SET $col = $col + 1 WHERE id = ?', [adId]);
+    } catch (_) {}
+  }
+
+  /// مكاتب التوصيل المعتمدة في المنصة
+  Future<List<DeliveryOffice>> deliveryOffices({bool activeOnly = true}) async {
+    final d = await db;
+    try {
+      final rows = await d.query(
+        'delivery_offices',
+        where: activeOnly ? 'isActive = 1' : null,
+        orderBy: 'rating DESC, id ASC',
+      );
+      return rows.map(DeliveryOffice.fromMap).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<OpResultX> saveDeliveryOffice({
+    int? id,
+    required String name,
+    String city = 'صنعاء',
+    String phone = '',
+    required int fee,
+    String estimatedTime = '30-45 دقيقة',
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return OpResultX(false, 'أدخل اسم مكتب التوصيل');
+    if (fee < 0) return OpResultX(false, 'رسوم التوصيل لا يمكن أن تكون سالبة');
+    final d = await db;
+    final data = {
+      'name': cleanName,
+      'city': city.trim().isEmpty ? 'صنعاء' : city.trim(),
+      'phone': phone.trim(),
+      'fee': fee,
+      'estimatedTime': estimatedTime.trim().isEmpty ? '30-45 دقيقة' : estimatedTime.trim(),
+    };
+    if (id != null) {
+      await d.update('delivery_offices', data, where: 'id = ?', whereArgs: [id]);
+      return OpResultX(true, 'تم تحديث بيانات مكتب التوصيل ✓');
+    }
+    await d.insert('delivery_offices', {
+      ...data,
+      'rating': 4.8,
+      'isActive': 1,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    return OpResultX(true, 'تم إضافة مكتب التوصيل بنجاح ✓');
+  }
+
+  Future<void> toggleDeliveryOffice(int id, bool active) async {
+    final d = await db;
+    await d.update('delivery_offices', {'isActive': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> createBranch({required int ownerId, required String name, required int parentId}) async {

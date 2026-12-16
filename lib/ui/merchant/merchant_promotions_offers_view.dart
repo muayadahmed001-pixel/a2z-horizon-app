@@ -1,3 +1,4 @@
+import 'dart:convert';
 // ============================================================
 // A2Z HORIZON — واجهة العروض الترويجية والصفقات (عروض لكل منتج)
 // شاشة مستقلة مخصصة لزر "العروض" في لوحة إدارة التاجر
@@ -57,6 +58,8 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
     // اختيار متعدد: معرّفات المنتجات المحددة + حقل سعر العرض لكل منتج
     final selectedProductIds = <int>{};
     final offerPriceCtrls = <int, TextEditingController>{};
+    String offerMode = 'SINGLE'; // SINGLE | BUNDLE
+    final bundlePriceCtrl = TextEditingController();
 
     // وضع مدة العرض: بالتاريخ و/أو بالكمية — يجوز الجمع بينهما
     bool byDate = true;
@@ -157,12 +160,39 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   ),
                   const SizedBox(height: 16),
 
+                  // ---- نوع العرض: منفرد أم باقة مجمعة ----
+                  Text('نوع العرض الترويجي:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(ctx))),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          selected: offerMode == 'SINGLE',
+                          label: const Center(child: Text('عرض لمنتجات منفردة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
+                          onSelected: (_) => setMState(() => offerMode = 'SINGLE'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ChoiceChip(
+                          selected: offerMode == 'BUNDLE',
+                          label: const Center(child: Text('باقة منتجات مجمّعة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
+                          onSelected: (_) => setMState(() => offerMode = 'BUNDLE'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
                   // ---- اختيار المنتجات (متعدد) مع السعر الأساسي ----
                   Text('المنتجات المشمولة بالعرض * (${selectedProductIds.length} محدد):',
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
                   const SizedBox(height: 4),
-                  const Text('حدد منتجاً أو أكثر — لكل منتج سعر عرض خاص، وينشأ عرض مستقل لكل منتج',
-                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  Text(
+                      offerMode == 'BUNDLE'
+                          ? 'حدد منتجين على الأقل لتجميعهما في باقة بسعر واحد خاص'
+                          : 'حدد منتجاً أو أكثر — لكل منتج سعر عرض خاص، وينشأ عرض مستقل لكل منتج',
+                      style: const TextStyle(fontSize: 11, color: Colors.grey)),
                   const SizedBox(height: 8),
                   if (storeProducts.isEmpty)
                     Container(
@@ -193,21 +223,27 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                                   CheckboxListTile(
                                     dense: true,
                                     controlAffinity: ListTileControlAffinity.leading,
-                                    value: selectedProductIds.contains(p.id),
-                                    onChanged: (checked) => setMState(() {
-                                      if (checked == true) {
-                                        selectedProductIds.add(p.id);
-                                        offerPriceCtrls[p.id] ??= TextEditingController();
-                                      } else {
-                                        selectedProductIds.remove(p.id);
-                                      }
-                                    }),
+                                    value: p.price > 0 && selectedProductIds.contains(p.id),
+                                    onChanged: p.price <= 0
+                                        ? (checked) => toast(ctx, '«${p.name}» سعره 0 — لا يمكن إنشاء عرض على صنف بلا سعر أساسي', error: true)
+                                        : (checked) => setMState(() {
+                                            if (checked == true) {
+                                              selectedProductIds.add(p.id);
+                                              offerPriceCtrls[p.id] ??= TextEditingController();
+                                            } else {
+                                              selectedProductIds.remove(p.id);
+                                            }
+                                          }),
                                     title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                                    subtitle: Text('السعر الأساسي: ${Money.fmt(p.price, withSymbol: true)}',
-                                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                    subtitle: Text(
+                                      p.price <= 0
+                                          ? 'السعر الأساسي 0 ر.ي — غير مؤهل للعروض'
+                                          : 'السعر الأساسي: ${Money.fmt(p.price, withSymbol: true)}',
+                                      style: TextStyle(fontSize: 11, color: p.price <= 0 ? Colors.redAccent : const Color(0xFF64748B)),
+                                    ),
                                   ),
-                                  // حقل سعر العرض + معاينة الخصم للمنتج المحدد
-                                  if (selectedProductIds.contains(p.id)) ...[
+                                  // حقل سعر العرض + معاينة الخصم للمنتج المحدد (في الوضع المنفرد)
+                                  if (offerMode == 'SINGLE' && selectedProductIds.contains(p.id)) ...[
                                     Padding(
                                       padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
                                       child: Row(
@@ -253,6 +289,34 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                     ),
                   const SizedBox(height: 16),
 
+                  if (offerMode == 'BUNDLE' && selectedProductIds.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Builder(builder: (_) {
+                      final pMap = productsOf(selectedStoreId!);
+                      final sumHalala = selectedProductIds.fold<int>(0, (s, id) => s + (pMap[id]?.price ?? 0));
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'مجموع أسعار المنتجات المختارة: ${Money.fmt(sumHalala, withSymbol: true)}',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(ctx)),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: bundlePriceCtrl,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            decoration: InputDecoration(
+                              labelText: 'سعر الباقة المجمّعة (ر.ي) *',
+                              hintText: 'أقل من ${Money.fmtInt(sumHalala ~/ 100)}',
+                              prefixIcon: const Icon(Icons.layers_rounded, color: Color(0xFF0D47A1)),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
+                  ],
                   // ---- طريقة إنهاء العرض: بالتاريخ و/أو بالكمية ----
                   const Text('طريقة تحديد مدة العرض (تحدد متى ينتهي):',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
@@ -432,65 +496,108 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                           : 30;
                       final String? startsAtIso = byDate ? DateTime.now().toIso8601String() : null;
 
-                      // التحقق من أسعار العرض لكل منتج قبل الإرسال
                       final productMap = productsOf(selectedStoreId!);
-                      final payloads = <({int productId, int offerPriceHalala, int percent})>[];
-                      for (final pid in selectedProductIds) {
-                        final p = productMap[pid];
-                        if (p == null) continue;
-                        final ctrl = offerPriceCtrls[pid];
-                        final v = int.tryParse((ctrl?.text ?? '').trim()) ?? 0;
-                        if (v <= 0) {
-                          toast(ctx, 'أدخل سعر العرض للمنتج «${p.name}»', error: true);
-                          return;
-                        }
-                        final offerHalala = v * 100;
-                        // قاعدة العرض: سعر العرض أقل من السعر الأساسي دائماً
-                        if (offerHalala >= p.price) {
-                          toast(ctx, 'سعر العرض يجب أن يكون أقل من السعر الأساسي — «${p.name}»', error: true);
-                          return;
-                        }
-                        final pct = ((1 - offerHalala / p.price) * 100).round();
-                        payloads.add((
-                          productId: pid,
-                          offerPriceHalala: offerHalala,
-                          percent: pct < 1 ? 1 : (pct > 99 ? 99 : pct),
-                        ));
-                      }
-                      if (payloads.isEmpty) {
-                        toast(ctx, 'تعذر تجهيز بيانات العرض — تحقق من المنتجات', error: true);
-                        return;
-                      }
-
-                      // إنشاء عرض مستقل لكل منتج (المحرك يبقي عرضاً واحداً حياً لكل منتج)
                       var okCount = 0;
+                      var totalToCreate = 0;
                       String? lastError;
-                      for (final pl in payloads) {
+
+                      if (offerMode == 'BUNDLE') {
+                        if (selectedProductIds.length < 2) {
+                          toast(ctx, 'الباقة المجمعة تتطلب اختيار منتجين على الأقل', error: true);
+                          return;
+                        }
+                        final sumHalala = selectedProductIds.fold<int>(0, (s, id) => s + (productMap[id]?.price ?? 0));
+                        final bundleVal = int.tryParse(bundlePriceCtrl.text.trim()) ?? 0;
+                        if (sumHalala <= 0 || bundleVal <= 0) {
+                          toast(ctx, 'أدخل سعر الباقة الصحيح (أكبر من صفر)', error: true);
+                          return;
+                        }
+                        final bundleHalala = bundleVal * 100;
+                        if (bundleHalala >= sumHalala) {
+                          toast(ctx, 'سعر الباقة يجب أن يكون أقل من مجموع أسعار الأصناف', error: true);
+                          return;
+                        }
+                        final pct = ((1 - bundleHalala / sumHalala) * 100).round().clamp(1, 99);
+                        totalToCreate = 1;
                         final res = await app.repo.createMerchantOffer(
                           storeId: selectedStoreId!,
                           title: titleCtrl.text.trim(),
                           desc: descCtrl.text.trim(),
-                          productId: pl.productId,
-                          discountPercent: pl.percent,
-                          offerPrice: pl.offerPriceHalala,
-                          badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'عرض خاص 🔥',
+                          productId: selectedProductIds.first,
+                          discountPercent: pct,
+                          offerPrice: bundleHalala,
+                          badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'باقة توفير 🔥',
                           durationDays: durationDays,
                           startsAtIso: startsAtIso,
                           quantityLimit: qtyLimit,
+                          offerMode: 'BUNDLE',
+                          bundleProductIds: jsonEncode(selectedProductIds.toList()),
                         );
                         if (res.ok) {
-                          okCount++;
+                          okCount = 1;
                         } else {
                           lastError = res.message;
+                        }
+                      } else {
+                        final payloads = <({int productId, int offerPriceHalala, int percent})>[];
+                        for (final pid in selectedProductIds) {
+                          final p = productMap[pid];
+                          if (p == null) continue;
+                          if (p.price <= 0) {
+                            toast(ctx, '«${p.name}» سعره 0 — لا يمكن إنشاء عرض عليه', error: true);
+                            return;
+                          }
+                          final ctrl = offerPriceCtrls[pid];
+                          final v = int.tryParse((ctrl?.text ?? '').trim()) ?? 0;
+                          if (v <= 0) {
+                            toast(ctx, 'أدخل سعر العرض للمنتج «${p.name}»', error: true);
+                            return;
+                          }
+                          final offerHalala = v * 100;
+                          if (offerHalala >= p.price) {
+                            toast(ctx, 'سعر العرض يجب أن يكون أقل من السعر الأساسي — «${p.name}»', error: true);
+                            return;
+                          }
+                          final pct = ((1 - offerHalala / p.price) * 100).round();
+                          payloads.add((
+                            productId: pid,
+                            offerPriceHalala: offerHalala,
+                            percent: pct < 1 ? 1 : (pct > 99 ? 99 : pct),
+                          ));
+                        }
+                        if (payloads.isEmpty) {
+                          toast(ctx, 'تعذر تجهيز بيانات العرض — تحقق من المنتجات', error: true);
+                          return;
+                        }
+                        totalToCreate = payloads.length;
+                        for (final pl in payloads) {
+                          final res = await app.repo.createMerchantOffer(
+                            storeId: selectedStoreId!,
+                            title: titleCtrl.text.trim(),
+                            desc: descCtrl.text.trim(),
+                            productId: pl.productId,
+                            discountPercent: pl.percent,
+                            offerPrice: pl.offerPriceHalala,
+                            badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'عرض خاص 🔥',
+                            durationDays: durationDays,
+                            startsAtIso: startsAtIso,
+                            quantityLimit: qtyLimit,
+                            offerMode: 'SINGLE',
+                          );
+                          if (res.ok) {
+                            okCount++;
+                          } else {
+                            lastError = res.message;
+                          }
                         }
                       }
 
                       if (!ctx.mounted) return;
                       Navigator.pop(ctx);
-                      if (okCount == payloads.length) {
+                      if (okCount == totalToCreate && totalToCreate > 0) {
                         toast(context, 'تم نشر $okCount ${okCount == 1 ? 'عرض' : 'عروض'} بنجاح 🎉');
                       } else if (okCount > 0) {
-                        toast(context, 'نجح $okCount و فشل ${payloads.length - okCount} — ${lastError ?? ''}', warning: true);
+                        toast(context, 'نجح $okCount و فشل ${totalToCreate - okCount} — ${lastError ?? ''}', warning: true);
                       } else {
                         toast(context, lastError ?? 'تعذر إنشاء العروض', error: true);
                       }
@@ -764,9 +871,9 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
             color: A2Z.inkOf(context).withValues(alpha: 0.03),
@@ -807,9 +914,22 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
           ),
           const SizedBox(height: 10),
 
-          Text(
-            o.title,
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF1E293B)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  o.title,
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
+                ),
+              ),
+              if (o.isBundle)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: const Color(0xFFEDE9FE), borderRadius: BorderRadius.circular(8)),
+                  child: Text('باقة (${o.bundleIdsList.length} أصناف)',
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF5B21B6))),
+                ),
+            ],
           ),
           if (product != null) ...[
             const SizedBox(height: 4),

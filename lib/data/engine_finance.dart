@@ -2484,6 +2484,48 @@ class FinanceEngine {
     return out;
   }
 
+  /// v16.25: صندوق محادثات العميل — المتاجر التي تواصل معها العميل مرتبة بالأحدث
+  Future<List<Map<String, Object?>>> chatCustomerThreads(int customerId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT cm.threadKey,
+             MAX(cm.id) AS lastId,
+             MAX(cm.storeId) AS storeId,
+             SUM(CASE WHEN cm.readAt IS NULL AND cm.fromUserId != ? THEN 1 ELSE 0 END) AS unread
+      FROM chat_messages cm
+      WHERE cm.threadKey LIKE ?
+      GROUP BY cm.threadKey
+      ORDER BY lastId DESC''', [customerId, 'u$customerId:s%']);
+    final out = <Map<String, Object?>>[];
+    for (final r in rows) {
+      final key = r['threadKey'] as String;
+      final last = await d.query('chat_messages', where: 'threadKey = ?', whereArgs: [key], orderBy: 'id DESC', limit: 1);
+      final lastRow = last.isNotEmpty ? last.first : null;
+      int? storeId = r['storeId'] as int?;
+      if (storeId == null && key.contains(':s')) {
+        storeId = int.tryParse(key.split(':s').last);
+      }
+      Map<String, Object?>? st;
+      if (storeId != null) {
+        final sRows = await d.query('stores', where: 'id = ?', whereArgs: [storeId], limit: 1);
+        if (sRows.isNotEmpty) st = sRows.first;
+      }
+      out.add({
+        'threadKey': key,
+        'storeId': storeId,
+        'storeName': st?['name'] ?? 'متجر #$storeId',
+        'storeEmoji': st?['emoji'] ?? '🏪',
+        'storeCategory': st?['category'] ?? '',
+        'storeBg': st?['backgroundImage'] ?? '',
+        'lastBody': lastRow?['body'] ?? '',
+        'lastKind': lastRow?['kind'] ?? 'text',
+        'lastAt': lastRow?['createdAt'] ?? '',
+        'unread': (r['unread'] as int?) ?? 0,
+      });
+    }
+    return out;
+  }
+
   // ==================== الرصيد المستحق للتاجر ====================
   // v16.9.14: الملخص والبنود والتسوية تُجلب من MySQL — الخادم مصدر الحقيقة
   // للرصيد المستحق، والبنود تُدمج في الكاش المحلي للعرض الأوفلاين.

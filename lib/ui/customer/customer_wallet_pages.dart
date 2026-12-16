@@ -4,6 +4,7 @@
 // ============================================================
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
@@ -1146,15 +1147,19 @@ class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStat
     );
   }
 
-  // ============ تبويب «قسائم 🎁» — قسائمي + مسح قسيمة للمطالبة ============
+  // ============ تبويب «قسائم 🎁» — قسائمي + أكواد خصم المتاجر + مسح قسيمة ============
   Widget _buildVouchersTab(BuildContext context, AppState app) {
-    return FutureBuilder<List<Voucher>>(
-      future: app.fin.myVouchers(app.me!.id),
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait([
+        app.fin.myVouchers(app.me!.id),
+        app.repo.allActiveCoupons().catchError((Object _) => <Coupon>[]),
+      ]),
       builder: (context, snap) {
         if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل القسائم', onRetry: () => app.bump());
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
         final me = app.me;
-        final items = snap.data ?? [];
+        final items = (snap.data?[0] as List<Voucher>?) ?? [];
+        final promoCoupons = (snap.data?[1] as List<Coupon>?) ?? [];
         return RefreshIndicator(
           onRefresh: () async => app.bump(),
           child: ListView(
@@ -1180,13 +1185,95 @@ class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStat
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              // أكواد الخصم والهدايا (نُقلت من السوق إلى المكافآت بناءً على طلب العميل)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.confirmation_number_rounded, size: 18, color: A2Z.primaryOf(context)),
+                      const SizedBox(width: 6),
+                      Text('أكواد الخصم والهدايا', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                    ],
+                  ),
+                  Text('${promoCoupons.length} متاحة', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (promoCoupons.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: A2Z.surfaceOf(context),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: A2Z.lineOf(context)),
+                  ),
+                  child: Text(
+                    'لا توجد أكواد خصم متاحة حالياً — تابع العروض الجديدة للحصول على قسائم حصرية',
+                    style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 102,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: promoCoupons.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (ctx, i) {
+                      final c = promoCoupons[i];
+                      return Container(
+                        width: 215,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFEF3C7), Colors.white],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(c.code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF92400E), fontFamily: 'monospace')),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(color: const Color(0xFFDC2626), borderRadius: BorderRadius.circular(6)),
+                                  child: Text('خصم ${c.discountPercent}%', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                            Text(c.title.isNotEmpty ? c.title : 'خصم خاص عند إتمام الطلب', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF451A03))),
+                            InkWell(
+                              onTap: () async {
+                                await Clipboard.setData(ClipboardData(text: c.code));
+                                if (!context.mounted) return;
+                                toast(context, 'تم نسخ الكود ${c.code} 🎟️');
+                              },
+                              child: const Text('نسخ الكود ←', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              const SizedBox(height: 18),
+              Text('قسائمي المالية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+              const SizedBox(height: 8),
               if (items.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  padding: const EdgeInsets.symmetric(vertical: 20),
                   child: EmptyState(
                     icon: Icons.redeem_rounded,
-                    title: 'لا قسائم',
+                    title: 'لا قسائم مالية بعد',
                     sub: 'امسح رمز قسيمة QR لتضيفها لرصيدك — أو اهدِ قسيمة من صفحة القسائم',
                   ),
                 )

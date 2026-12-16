@@ -174,6 +174,13 @@ class _AdminSettings extends StatelessWidget {
               onTap: () => _push(context, const AdminKycView()),
             ),
             A2ZSettingsTile(
+              icon: Icons.local_shipping_rounded,
+              title: 'مكاتب توصيل المنصة',
+              subtitle: 'إدارة مكاتب التوصيل المعتمدة، الرسوم، المدن وحالة التفعيل',
+              tint: const Color(0xFF0284C7),
+              onTap: () => _push(context, const _AdminDeliveryOfficesView()),
+            ),
+            A2ZSettingsTile(
               icon: Icons.storefront_rounded,
               title: 'طلبات الانضمام التجاري',
               subtitle: 'الطلبات المعلقة والمعالجة وتسجيلات مزودي الخدمات',
@@ -750,4 +757,179 @@ String _friendly(String? raw, String fallback) {
   if (m.isEmpty) return fallback;
   if (m.contains('_') && RegExp(r'^[A-Z0-9_:\- ]+$').hasMatch(m)) return fallback;
   return m;
+}
+
+
+class _AdminDeliveryOfficesView extends StatefulWidget {
+  const _AdminDeliveryOfficesView();
+
+  @override
+  State<_AdminDeliveryOfficesView> createState() => _AdminDeliveryOfficesViewState();
+}
+
+class _AdminDeliveryOfficesViewState extends State<_AdminDeliveryOfficesView> {
+  Future<List<DeliveryOffice>>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _future = context.read<AppState>().repo.deliveryOffices(activeOnly: false);
+  }
+
+  Future<void> _openEditor([DeliveryOffice? existing]) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final cityCtrl = TextEditingController(text: existing?.city ?? 'صنعاء');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final feeCtrl = TextEditingController(text: existing != null ? '${existing.fee ~/ 100}' : '1000');
+    final etaCtrl = TextEditingController(text: existing?.estimatedTime ?? '30-45 دقيقة');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(existing == null ? 'إضافة مكتب توصيل جديد' : 'تعديل مكتب التوصيل'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'اسم المكتب *')),
+              const SizedBox(height: 8),
+              TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'المدينة')),
+              const SizedBox(height: 8),
+              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
+              const SizedBox(height: 8),
+              TextField(
+                controller: feeCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(labelText: 'رسوم التوصيل (ر.ي) *'),
+              ),
+              const SizedBox(height: 8),
+              TextField(controller: etaCtrl, decoration: const InputDecoration(labelText: 'الوقت المتوقع للتوصيل')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () async {
+              final name = nameCtrl.text.trim();
+              final feeYer = int.tryParse(feeCtrl.text.trim()) ?? 0;
+              if (name.isEmpty || feeYer <= 0) {
+                toast(ctx, 'أدخل اسم المكتب ورسوماً صالحة', error: true);
+                return;
+              }
+              await context.read<AppState>().repo.saveDeliveryOffice(
+                    id: existing?.id,
+                    name: name,
+                    city: cityCtrl.text.trim().isEmpty ? 'صنعاء' : cityCtrl.text.trim(),
+                    phone: phoneCtrl.text.trim(),
+                    fee: feeYer * 100,
+                    estimatedTime: etaCtrl.text.trim().isEmpty ? '30-45 دقيقة' : etaCtrl.text.trim(),
+                    isActive: existing?.isActive ?? true,
+                  );
+              if (ctx.mounted) Navigator.pop(ctx, true);
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true && mounted) {
+      setState(_reload);
+      context.read<AppState>().bump();
+      toast(context, 'تم حفظ مكتب التوصيل بنجاح ✓');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const A2ZAppBar(
+        title: 'مكاتب توصيل المنصة',
+        subtitle: 'إدارة المكاتب المعتمدة للطلبات متعددة المتاجر',
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openEditor(),
+        icon: const Icon(Icons.add_business_rounded),
+        label: const Text('مكتب جديد', style: TextStyle(fontWeight: FontWeight.w900)),
+      ),
+      body: FutureBuilder<List<DeliveryOffice>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل مكاتب التوصيل', error: '${snap.error}', onRetry: () => setState(_reload));
+          }
+          if (!snap.hasData) return const LoadingView(label: 'جارٍ التحميل...');
+          final offices = snap.data!;
+          if (offices.isEmpty) {
+            return const EmptyState(
+              icon: Icons.local_shipping_outlined,
+              title: 'لا توجد مكاتب توصيل بعد',
+              sub: 'أضف أول مكتب توصيل من الزر بالأسفل',
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+            itemCount: offices.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (_, i) {
+              final o = offices[i];
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: A2Z.surfaceOf(context),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: A2Z.lineOf(context)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: A2Z.primaryOf(context).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.local_shipping_rounded, color: A2Z.primaryOf(context)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(o.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                          const SizedBox(height: 2),
+                          Text('${o.city} • ${Money.fmt(o.fee)} ر.ي • ${o.estimatedTime}',
+                              style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                          if (o.phone.isNotEmpty)
+                            Text(o.phone, style: TextStyle(fontSize: 11, color: A2Z.mutedOf(context))),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'تعديل',
+                      icon: const Icon(Icons.edit_outlined, size: 19),
+                      onPressed: () => _openEditor(o),
+                    ),
+                    Switch(
+                      value: o.isActive,
+                      onChanged: (v) async {
+                        await context.read<AppState>().repo.toggleDeliveryOffice(o.id, v);
+                        if (!mounted) return;
+                        setState(_reload);
+                        context.read<AppState>().bump();
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 }

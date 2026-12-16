@@ -188,4 +188,12 @@ class Endpoints {
   static const String financePendingSummary = '/finance/pending-summary';
   static const String financePendingItems = '/finance/pending-items';
   static const String financePendingSettle = '/finance/pending-settle';
+
+  // ---------- v16.25: عروض السوق + مكاتب التوصيل + تتبع الإعلانات ----------
+  static const String marketOffersList = '/market/offers-list';
+  static const String marketDeliveryOffices = '/market/delivery-offices';
+  static const String marketAdTrack = '/market/ad-track';
+  static const String adminDeliveryOffices = '/admin/delivery-offices';
+  static const String adminDeliveryOfficeSave = '/admin/delivery-office-save';
+  static const String adminDeliveryOfficeToggle = '/admin/delivery-office-toggle';
 }

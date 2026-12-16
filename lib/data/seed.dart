@@ -733,6 +733,44 @@ class Seed {
         ]);
       }
     } catch (_) {}
+
+    // 10. مكاتب التوصيل المعتمدة في المنصة
+    try {
+      final offRows = await d.query('delivery_offices');
+      if (offRows.isEmpty) {
+        final nowIso = DateTime.now().toIso8601String();
+        await d.insert('delivery_offices', {
+          'name': 'مكتب سبأ للتوصيل السريع',
+          'city': 'صنعاء',
+          'phone': '770100200',
+          'fee': 80000,
+          'estimatedTime': '25-40 دقيقة',
+          'rating': 4.9,
+          'isActive': 1,
+          'createdAt': nowIso,
+        });
+        await d.insert('delivery_offices', {
+          'name': 'مكتب صنعاء إكسبرس',
+          'city': 'صنعاء',
+          'phone': '770300400',
+          'fee': 100000,
+          'estimatedTime': '30-45 دقيقة',
+          'rating': 4.7,
+          'isActive': 1,
+          'createdAt': nowIso,
+        });
+        await d.insert('delivery_offices', {
+          'name': 'مكتب الأمانة الموحد',
+          'city': 'صنعاء',
+          'phone': '770500600',
+          'fee': 120000,
+          'estimatedTime': '20-35 دقيقة',
+          'rating': 4.8,
+          'isActive': 1,
+          'createdAt': nowIso,
+        });
+      }
+    } catch (_) {}
   }
 
   /// قائمة الحسابات التجريبية للوصول السريع (تُعرض في شاشة الدخول)

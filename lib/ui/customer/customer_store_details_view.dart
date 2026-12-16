@@ -154,14 +154,15 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     return () => _addToCart(p.id);
   }
 
-  Future<void> _addToCart(int productId, {String note = '', int variantId = 0}) async {
+  Future<void> _addToCart(int productId, {String note = '', int variantId = 0, String? overrideMode}) async {
     final app = context.read<AppState>();
     if (app.me == null) {
       toast(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة', error: true);
       return;
     }
+    final mode = overrideMode ?? app.shoppingMode;
     try {
-      await app.orders.addToCart(app.me!.id, productId, 1, note: note, variantId: variantId);
+      await app.orders.addToCart(app.me!.id, productId, 1, note: note, variantId: variantId, deliveryMode: mode);
       final updatedCart = await app.orders.cartDetailed(app.me!.id);
       if (!mounted) return;
       setState(() => _cartItems = updatedCart);
@@ -169,7 +170,47 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
       toast(context, 'أُضيف إلى السلة بنجاح ✓');
     } catch (e) {
       if (!mounted) return;
-      toast(context, e.toString(), error: true);
+      final msg = e.toString();
+      if (msg.contains('MERCHANT_DELIVERY_LOCK:') || msg.contains('SELF_SHOPPING_LOCK:')) {
+        final isSelf = msg.contains('SELF_SHOPPING_LOCK:');
+        final clean = msg.replaceAll(RegExp(r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:)'), '').trim();
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(isSelf ? 'السلة مقيدة بالتسوق الذاتي' : 'متجر مختلف في السلة'),
+            content: Text(clean.isNotEmpty ? clean : 'تحتوي سلتك على أصناف من متجر آخر. اختر التبديل لمكاتب توصيل المنصة للجمع بين عدة متاجر، أو أفرغ السلة السابقة.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
+              OutlinedButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await app.orders.clearCart(app.me!.id);
+                  if (!mounted) return;
+                  await _addToCart(productId, note: note, variantId: variantId, overrideMode: mode);
+                },
+                child: const Text('إفراغ السلة وإضافة الصنف'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  app.setShoppingMode('PLATFORM_DELIVERY');
+                  await _addToCart(productId, note: note, variantId: variantId, overrideMode: 'PLATFORM_DELIVERY');
+                },
+                child: const Text('التبديل لمكاتب توصيل المنصة'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      final cleanMsg = msg
+          .replaceFirst(RegExp(r'^.*?(MERCHANT_UNSUPPORTED:|OpFail:\s*)'), '')
+          .replaceFirst(RegExp(r'^Exception:\s*'), '')
+          .trim();
+      toast(context, cleanMsg.isNotEmpty ? cleanMsg : 'تعذر إضافة الصنف إلى السلة', error: true);
     }
   }
 

@@ -783,6 +783,18 @@ class Db {
         readAt TEXT
       )''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_chat_thread ON chat_messages(threadKey, createdAt)');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS delivery_offices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        city TEXT NOT NULL DEFAULT 'صنعاء',
+        phone TEXT NOT NULL DEFAULT '',
+        fee INTEGER NOT NULL DEFAULT 100000,
+        estimatedTime TEXT NOT NULL DEFAULT '30-45 دقيقة',
+        rating REAL NOT NULL DEFAULT 4.8,
+        isActive INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL
+      )''');
 
     // v16.18: المفضلة — منتجات ومحلات — لكل مستخدم من القاعدة لا إعدادات الجهاز
     try {
@@ -943,6 +955,12 @@ class Db {
         -- v16.21 (إصلاح جوهري): مدينة المتجر — كانت مفقودة من المخطط فكان
         -- استعلام الإعلانات liveAds (s.city) يفشل بصمت فلا تظهر الإعلانات المدفوعة
         city TEXT NOT NULL DEFAULT 'صنعاء',
+        currency TEXT NOT NULL DEFAULT 'YER',
+        lat REAL,
+        lng REAL,
+        deliveryRadiusKm INTEGER NOT NULL DEFAULT 15,
+        supportsMerchantDelivery INTEGER NOT NULL DEFAULT 1,
+        supportsPlatformDelivery INTEGER NOT NULL DEFAULT 1,
         createdAt TEXT NOT NULL
       )''');
     await db.execute('''
@@ -1058,6 +1076,8 @@ class Db {
         tableNumber INTEGER,
         address TEXT NOT NULL DEFAULT '',
         note TEXT NOT NULL DEFAULT '',
+        deliveryMode TEXT NOT NULL DEFAULT 'PLATFORM_DELIVERY',
+        deliveryOfficeId INTEGER,
         createdAt TEXT NOT NULL,
         updatedAt TEXT NOT NULL
       )''');
@@ -1342,6 +1362,9 @@ class Db {
         radiusKm REAL,
         durationDays INTEGER NOT NULL DEFAULT 1,
         costPoints INTEGER NOT NULL DEFAULT 0,
+        viewsCount INTEGER NOT NULL DEFAULT 0,
+        clicksCount INTEGER NOT NULL DEFAULT 0,
+        storeVisitsCount INTEGER NOT NULL DEFAULT 0,
         startsAt TEXT NOT NULL,
         endsAt TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'ACTIVE',
@@ -2329,6 +2352,38 @@ class Db {
           await db.insert('settings', {'key': e.key, 'value': e.value});
         }
       }
+    } catch (_) {}
+
+    for (final sql in const [
+      "ALTER TABLE stores ADD COLUMN currency TEXT NOT NULL DEFAULT 'YER'",
+      "ALTER TABLE stores ADD COLUMN lat REAL",
+      "ALTER TABLE stores ADD COLUMN lng REAL",
+      "ALTER TABLE stores ADD COLUMN deliveryRadiusKm INTEGER NOT NULL DEFAULT 15",
+      "ALTER TABLE stores ADD COLUMN supportsMerchantDelivery INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE stores ADD COLUMN supportsPlatformDelivery INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE orders ADD COLUMN deliveryMode TEXT NOT NULL DEFAULT 'PLATFORM_DELIVERY'",
+      "ALTER TABLE orders ADD COLUMN deliveryOfficeId INTEGER",
+      "ALTER TABLE merchant_offers ADD COLUMN offerMode TEXT NOT NULL DEFAULT 'SINGLE'",
+      "ALTER TABLE merchant_offers ADD COLUMN bundleProductIds TEXT",
+      "ALTER TABLE ad_campaigns ADD COLUMN viewsCount INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE ad_campaigns ADD COLUMN clicksCount INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE ad_campaigns ADD COLUMN storeVisitsCount INTEGER NOT NULL DEFAULT 0",
+    ]) {
+      try { await db.execute(sql); } catch (_) {}
+    }
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS delivery_offices (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          city TEXT NOT NULL DEFAULT 'صنعاء',
+          phone TEXT NOT NULL DEFAULT '',
+          fee INTEGER NOT NULL DEFAULT 100000,
+          estimatedTime TEXT NOT NULL DEFAULT '30-45 دقيقة',
+          rating REAL NOT NULL DEFAULT 4.8,
+          isActive INTEGER NOT NULL DEFAULT 1,
+          createdAt TEXT NOT NULL
+        )''');
     } catch (_) {}
 
     // بذر نزاعات تجريبية في حال كان الجدول فارغاً

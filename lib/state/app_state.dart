@@ -102,6 +102,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  // v16.25: وضع التسوق النشط ومكتب التوصيل المختار ومتجر التسوق الذاتي
+  String shoppingMode = 'MERCHANT_DELIVERY'; // MERCHANT_DELIVERY | PLATFORM_DELIVERY | SELF_SHOPPING
+  int? selectedDeliveryOfficeId;
+  int? selfShoppingStoreId;
+
+  void setShoppingMode(String mode, {int? deliveryOfficeId, int? selfStoreId}) {
+    shoppingMode = mode;
+    if (deliveryOfficeId != null) selectedDeliveryOfficeId = deliveryOfficeId;
+    if (selfStoreId != null) selfShoppingStoreId = selfStoreId;
+    if (mode != 'SELF_SHOPPING') selfShoppingStoreId = null;
+    notifyListeners();
+  }
+
+  void setSelectedDeliveryOffice(int? officeId) {
+    selectedDeliveryOfficeId = officeId;
+    notifyListeners();
+  }
+
+  void setSelfShoppingStore(int? storeId) {
+    selfShoppingStoreId = storeId;
+    notifyListeners();
+  }
+
   AppState()
       : eng = Engine(Db.instance),
         orders = OrderEngine(Engine(Db.instance)),

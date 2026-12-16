@@ -3,8 +3,11 @@
 // محفظة النقاط + شراء النقاط + إنشاء إعلان (نطاق × مدة) + سجل النقاط
 // قاعدة التكلفة: سعر النطاق في اليوم × عدد الأيام — تُخصم من رصيد النقاط
 // ============================================================
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import '../common/image_pick_sheet.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
@@ -175,6 +178,9 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
     final radiusCtrl = TextEditingController();
     String scopeType = 'CITY'; // نطاق الإعلان
     int durationDays = 1; // المدة بالأيام
+    String? mediaPath;
+    String mediaKind = 'image';
+    bool mediaBusy = false;
 
     showModalBottomSheet(
       context: context,
@@ -243,6 +249,107 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  // ---- وسائط الإعلان (صورة أو فيديو) ----
+                  Text('وسائط الإعلان (صورة أو فيديو قصير اختياري):',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: A2Z.inkOf(ctx))),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: mediaBusy
+                              ? null
+                              : () async {
+                                  setMState(() => mediaBusy = true);
+                                  try {
+                                    final f = await A2ZImagePick.pick(ctx, maxWidth: 1000, imageQuality: 72);
+                                    if (f != null) {
+                                      final bytes = await f.readAsBytes();
+                                      if (bytes.length > 2 * 1024 * 1024) {
+                                        if (ctx.mounted) toast(ctx, 'حجم الصورة يتجاوز 2 ميجا — اختر صورة أخف', error: true);
+                                      } else {
+                                        mediaPath = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+                                        mediaKind = 'image';
+                                      }
+                                    }
+                                  } finally {
+                                    if (ctx.mounted) setMState(() => mediaBusy = false);
+                                  }
+                                },
+                          icon: const Icon(Icons.image_outlined, size: 18),
+                          label: const Text('رفع صورة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: mediaBusy
+                              ? null
+                              : () async {
+                                  setMState(() => mediaBusy = true);
+                                  try {
+                                    final f = await ImagePicker().pickVideo(
+                                      source: ImageSource.gallery,
+                                      maxDuration: const Duration(seconds: 30),
+                                    );
+                                    if (f != null) {
+                                      final bytes = await f.readAsBytes();
+                                      if (bytes.length > 3 * 1024 * 1024) {
+                                        if (ctx.mounted) toast(ctx, 'حجم الفيديو يتجاوز 3 ميجا — اختر مقطعاً أقصر', error: true);
+                                      } else {
+                                        mediaPath = 'data:video/mp4;base64,${base64Encode(bytes)}';
+                                        mediaKind = 'video';
+                                      }
+                                    }
+                                  } catch (_) {
+                                    if (ctx.mounted) toast(ctx, 'تعذر اختيار الفيديو من المعرض', error: true);
+                                  } finally {
+                                    if (ctx.mounted) setMState(() => mediaBusy = false);
+                                  }
+                                },
+                          icon: const Icon(Icons.videocam_outlined, size: 18),
+                          label: const Text('رفع فيديو', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (mediaBusy) ...[
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(minHeight: 3),
+                  ],
+                  if (mediaPath != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: A2Z.okSoftOf(ctx),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: A2Z.okOf(ctx).withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(mediaKind == 'video' ? Icons.play_circle_fill_rounded : Icons.image_rounded,
+                              size: 20, color: A2Z.okOf(ctx)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              mediaKind == 'video' ? 'تم إرفاق فيديو ترويجي جاهز للنشر ✓' : 'تم إرفاق صورة الإعلان بنجاح ✓',
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.okOf(ctx)),
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () => setMState(() {
+                              mediaPath = null;
+                              mediaKind = 'image';
+                            }),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
                   // ---- نطاق الإعلان مع سعر كل نطاق باليوم ----
@@ -389,6 +496,8 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                         storeId: widget.storeId!,
                         title: cleanTitle,
                         body: bodyCtrl.text.trim(),
+                        mediaPath: mediaPath,
+                        mediaKind: mediaKind,
                         scopeType: scopeType,
                         scopeName: cleanScopeName,
                         radiusKm: radiusKm,
@@ -704,12 +813,12 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -724,10 +833,14 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
               Expanded(
                 child: Text(
                   ad.title,
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF1E293B)),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
                 ),
               ),
-              const SizedBox(width: 8),
+              if (ad.mediaPath != null && ad.mediaPath!.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                StatusChip(ad.mediaKind == 'video' ? 'فيديو' : 'صورة', tone: 'info', small: true),
+              ],
+              const SizedBox(width: 6),
               StatusChip(ad.statusLabel, tone: statusTone, small: true),
             ],
           ),
@@ -776,6 +889,50 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                 const SizedBox(width: 4),
                 Text('متبقي $daysLeft يوم', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
               ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          // إحصائيات أداء الحملة الإعلانية (مشاهدات / تفاعلات / زيارات المتجر)
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                  decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(10)),
+                  child: Column(
+                    children: [
+                      Text('${ad.viewsCount}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                      Text('مشاهدة', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                  decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(10)),
+                  child: Column(
+                    children: [
+                      Text('${ad.clicksCount}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                      Text('تفاعل', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                  decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(10)),
+                  child: Column(
+                    children: [
+                      Text('${ad.storeVisitsCount}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primaryOf(context))),
+                      Text('زيارة للمتجر', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
           const Divider(height: 18),

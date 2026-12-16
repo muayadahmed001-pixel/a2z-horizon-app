@@ -109,7 +109,7 @@ class OrderEngine {
     return {'ok': true, 'discount': discount, 'coupon': c};
   }
 
-  Future<int> addToCart(int userId, int productId, int qty, {String note = '', int variantId = 0}) async {
+  Future<int> addToCart(int userId, int productId, int qty, {String note = '', int variantId = 0, String deliveryMode = 'MERCHANT_DELIVERY'}) async {
     final d = await db;
     return d.transaction((txn) async {
       // v16.19 (تدقيق): كمية غير موجبة لا تُقبل — كانت تُدرج كما هي عند أول
@@ -119,6 +119,24 @@ class OrderEngine {
       if (p.isEmpty) throw OpFail('المنتج غير موجود');
       final product = p.first;
       if ((product['active'] as int?) != 1) throw OpFail('المنتج غير متاح');
+      final productStoreId = product['storeId'] as int;
+      final stRows = await txn.query('stores', where: 'id = ?', whereArgs: [productStoreId]);
+      if (stRows.isNotEmpty && deliveryMode == 'MERCHANT_DELIVERY' && (stRows.first['supportsMerchantDelivery'] as int? ?? 1) == 0) {
+        throw OpFail('MERCHANT_UNSUPPORTED:هذا المتجر لا يدعم توصيل التاجر المباشر — اختر توصيل المنصة');
+      }
+      if (deliveryMode != 'PLATFORM_DELIVERY') {
+        final existingRows = await txn.rawQuery('''
+          SELECT DISTINCT p.storeId FROM cart_items c
+          JOIN products p ON p.id = c.productId
+          WHERE c.userId = ?''', [userId]);
+        final otherStores = existingRows.map((r) => r['storeId'] as int).where((sid) => sid != productStoreId).toList();
+        if (otherStores.isNotEmpty) {
+          if (deliveryMode == 'SELF_SHOPPING') {
+            throw OpFail('SELF_SHOPPING_LOCK:التسوق الذاتي متاح لمتجر واحد فقط في الجلسة — أتمم سلتك الحالية أو أفرغها أولاً');
+          }
+          throw OpFail('MERCHANT_DELIVERY_LOCK:توصيل التاجر يدعم التسوق من متجر واحد فقط — يمكنك التحويل إلى مكاتب توصيل المنصة للتسوق من عدة متاجر برسوم التوصيل');
+        }
+      }
       // v16.14: تشكيلة محددة — فحص مخزون التشكيلة بدل مخزون المنتج الكلي
       Map<String, Object?>? variant;
       if (variantId > 0) {
@@ -172,6 +190,11 @@ class OrderEngine {
     });
   }
 
+  Future<void> clearCart(int userId) async {
+    final d = await db;
+    await d.delete('cart', where: 'userId = ?', whereArgs: [userId]);
+  }
+
   Future<List<Map<String, Object?>>> cartDetailed(int userId) async {
     final d = await db;
     final rows = await d.rawQuery('''
@@ -222,6 +245,8 @@ class OrderEngine {
     String? couponCode,
     // v16.19 (تدقيق): نوع الطلب — التوصيل وحده تُحسب عليه الأجرة
     String orderType = 'DELIVERY',
+    String deliveryMode = 'MERCHANT_DELIVERY',
+    int? deliveryOfficeId,
   }) async {
     final isDelivery = orderType == 'DELIVERY';
     final d = await db;
@@ -293,10 +318,19 @@ class OrderEngine {
         }
       }
       final finalTotal = total - discount;
+      final storeIdsCount = items.map((it) => it['storeId'] as int).toSet().length;
       final minFree = (items.first['minFreeDelivery'] as int?) ?? 0;
       final s = await eng.settings(txn);
       final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
-      final deliveryFee = !isDelivery ? 0 : ((minFree > 0 && finalTotal >= minFree) ? 0 : baseFee);
+      int deliveryFee;
+      if (deliveryMode == 'SELF_SHOPPING' || !isDelivery) {
+        deliveryFee = 0;
+      } else if (deliveryMode == 'PLATFORM_DELIVERY' && deliveryOfficeId != null) {
+        final offRows = await txn.query('delivery_offices', where: 'id = ? AND isActive = 1', whereArgs: [deliveryOfficeId]);
+        deliveryFee = offRows.isNotEmpty ? ((offRows.first['fee'] as int?) ?? baseFee) : baseFee;
+      } else {
+        deliveryFee = (minFree > 0 && finalTotal >= minFree && storeIdsCount <= 1) ? 0 : baseFee;
+      }
       final grandYer = finalTotal + deliveryFee;
 
       Pocket pocket;
@@ -338,6 +372,8 @@ class OrderEngine {
         'pocketBalance': pocket.balance,
         'balanceAfter': pocket.balance - debitAmount,
         'freeDeliveryApplied': deliveryFee == 0,
+        'storesCount': storeIdsCount,
+        'deliveryMode': deliveryMode,
         'lines': lines,
       };
     });
@@ -369,10 +405,12 @@ class OrderEngine {
     // محرك الطلب يحسب أجرة التوصيل على طلبات الاستلام من المتجر بينما الشاشة
     // تعرض إجمالياً بلا أجرة، فيُخصم من الجيب أكثر مما رأى الزبون.
     String orderType = 'DELIVERY',
+    String deliveryMode = 'MERCHANT_DELIVERY',
+    int? deliveryOfficeId,
   }) async {
     const knownTypes = {'DELIVERY', 'TAKEAWAY', 'DINE_IN'};
     if (!knownTypes.contains(orderType)) return OpResult(false, 'نوع الاستلام غير صالح');
-    final isDelivery = orderType == 'DELIVERY';
+    final isDelivery = orderType == 'DELIVERY' && deliveryMode != 'SELF_SHOPPING';
     if (isDelivery && address.trim().length < 5) return OpResult(false, 'اكتب عنوان التوصيل بشكل واضح');
     final d = await db;
     try {
@@ -388,11 +426,186 @@ class OrderEngine {
           WHERE c.userId = ?''', [userId]);
         if (items.isEmpty) throw OpFail('السلة فارغة');
 
-        // كل السلة من متجر واحد (السوق يفرض ذلك)
+        final storeGroups = <int, List<Map<String, Object?>>>{};
+        for (final it in items) {
+          final sid = it['storeId'] as int;
+          if ((it['isOpen'] as int? ?? 0) != 1) throw OpFail('المتجر «${it['storeName']}» مغلق حالياً — لا يستقبل طلبات');
+          (storeGroups[sid] ??= []).add(it);
+        }
+        if (storeGroups.length > 1 && deliveryMode != 'PLATFORM_DELIVERY') {
+          throw OpFail('السلة تحتوي على منتجات من أكثر من متجر — اختر توصيل المنصة أو أفرغ المنتجات الإضافية');
+        }
+        final s = await eng.settings(txn);
+        final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
+        int officeFee = baseFee;
+        if (deliveryMode == 'PLATFORM_DELIVERY' && deliveryOfficeId != null) {
+          final offRows = await txn.query('delivery_offices', where: 'id = ? AND isActive = 1', whereArgs: [deliveryOfficeId]);
+          if (offRows.isNotEmpty) {
+            officeFee = (offRows.first['fee'] as int?) ?? baseFee;
+          }
+        }
+
+        // ===== مسار متعدد المتاجر (توصيل المنصة عبر مكتب توصيل) =====
+        if (storeGroups.length > 1) {
+          if (paymentMethod != 'WALLET' && paymentMethod != 'CASH') {
+            throw OpFail('الطلبات متعددة المتاجر تدعم الدفع من المحفظة أو نقداً عند الاستلام');
+          }
+          final allPids = items.map((it) => it['productId'] as int).toSet().toList();
+          final offerPricesMulti = await _activeOfferPrices(txn, allPids);
+          final variantIdsMulti = items.map((it) => (it['variantId'] as int?) ?? 0).where((v) => v > 0).toSet();
+          final variantByIdMulti = <int, Map<String, Object?>>{};
+          for (final vid in variantIdsMulti) {
+            final v = await txn.query('product_variants', where: 'id = ?', whereArgs: [vid]);
+            if (v.isNotEmpty) variantByIdMulti[vid] = v.first;
+          }
+          final createdOrders = <Order>[];
+          int groupIdx = 0;
+          int grandAllYer = 0;
+          for (final entryGroup in storeGroups.entries) {
+            final gStoreId = entryGroup.key;
+            final gItems = entryGroup.value;
+            final gMerchantId = gItems.first['ownerId'] as int;
+            final gStoreName = gItems.first['storeName'] as String;
+            int gTotal = 0;
+            final gItemPrices = <int, int>{};
+            for (final it in gItems) {
+              final cartId = (it['cartId'] as int?) ?? 0;
+              final pId = it['productId'] as int;
+              final qty = (it['qty'] as int?) ?? 1;
+              final retail = (it['price'] as int?) ?? 0;
+              final vid = (it['variantId'] as int?) ?? 0;
+              final minSteps = (it['minOrderSteps'] as int?) ?? 0;
+              if (vid == 0 && minSteps > 0 && qty < minSteps) {
+                throw OpFail('«${it['name']}» — أقل كمية للطلب: ${minOrderUnitsText(it)}');
+              }
+              int unitPrice;
+              if (vid > 0 && variantByIdMulti.containsKey(vid)) {
+                final v = variantByIdMulti[vid]!;
+                unitPrice = (v['price'] as int?) ?? (retail + ((v['priceDelta'] as int?) ?? 0));
+              } else {
+                final wholesale = (it['wholesalePrice'] as int?) ?? 0;
+                final wholesaleMin = (it['wholesaleMinQty'] as int?) ?? 0;
+                final bulk = (it['bulkPrice'] as int?) ?? 0;
+                final bulkMin = (it['bulkMinQty'] as int?) ?? 0;
+                unitPrice = retail;
+                if (bulk > 0 && bulkMin > 0 && qty >= bulkMin) {
+                  unitPrice = bulk;
+                } else if (wholesale > 0 && wholesaleMin > 0 && qty >= wholesaleMin) {
+                  unitPrice = wholesale;
+                } else if (offerPricesMulti.containsKey(pId)) {
+                  unitPrice = offerPricesMulti[pId]!;
+                }
+              }
+              gItemPrices[cartId] = unitPrice;
+              gTotal += unitPrice * qty;
+              final st = (it['stockType'] ?? 'STOCK') as String;
+              if (st == 'PREPARED' || st == 'STOCK') {
+                if (vid > 0 && variantByIdMulti.containsKey(vid)) {
+                  final n = await txn.rawUpdate('UPDATE product_variants SET stockSteps = stockSteps - ? WHERE id = ? AND stockSteps >= ? AND active = 1', [qty, vid, qty]);
+                  if (n != 1) throw OpFail('نفدت التشكيلة «${variantByIdMulti[vid]!['label']}» أثناء المراجعة');
+                }
+                final n = await txn.rawUpdate('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ? AND active = 1', [qty, pId, qty]);
+                if (n != 1) throw OpFail('نفد مخزون «${it['name']}» أثناء المراجعة');
+              }
+            }
+            final gFee = groupIdx == 0 ? (isDelivery ? officeFee : 0) : 0;
+            final gComm = calculateTieredPlatformCommission(gTotal);
+            final code = await Ledger.nextCode(txn, SettingsKeys.ordCounter, 'ORD');
+            final deliveryPin = (1000 + ((DateTime.now().microsecondsSinceEpoch + groupIdx) % 9000)).toString();
+            final orderId = await txn.insert('orders', {
+              'code': code,
+              'customerId': userId,
+              'storeId': gStoreId,
+              'merchantId': gMerchantId,
+              'riderId': null,
+              'total': gTotal,
+              'deliveryFee': gFee,
+              'commission': gComm,
+              'paymentMethod': paymentMethod,
+              'status': OrderStatus.pending,
+              'stage': 'PENDING',
+              'deliveryPin': deliveryPin,
+              'orderType': orderType,
+              'deliveryMode': deliveryMode,
+              'deliveryOfficeId': deliveryOfficeId,
+              'address': address.trim(),
+              'note': '${(note ?? '').trim()} [رحلة متعددة المتاجر]'.trim(),
+              'createdAt': (at ?? DateTime.now()).toIso8601String(),
+              'updatedAt': (at ?? DateTime.now()).toIso8601String(),
+            });
+            for (final it in gItems) {
+              final pId = it['productId'] as int;
+              final cartId = (it['cartId'] as int?) ?? 0;
+              final vid = (it['variantId'] as int?) ?? 0;
+              final appliedPrice = gItemPrices[cartId] ?? (it['price'] as int? ?? 0);
+              final vLabel = vid > 0 && variantByIdMulti.containsKey(vid) ? (variantByIdMulti[vid]!['label'] ?? '') as String : '';
+              final lineName = vLabel.isNotEmpty ? '${it["name"]} ($vLabel)' : it['name'];
+              await txn.insert('order_items', {'orderId': orderId, 'productId': pId, 'name': lineName, 'price': appliedPrice, 'qty': it['qty'], 'note': (it['note'] ?? '') as String, 'variantId': vid > 0 ? vid : null});
+            }
+            if (paymentMethod == 'WALLET') {
+              final pocket = pocketId != null
+                  ? ((await txn.query('pockets', where: 'id = ? AND userId = ?', whereArgs: [pocketId, userId])).isNotEmpty
+                      ? Pocket.fromMap((await txn.query('pockets', where: 'id = ? AND userId = ?', whereArgs: [pocketId, userId])).first)
+                      : await eng.mainPocket(txn, userId))
+                  : await eng.mainPocket(txn, userId);
+              final grandYer = gTotal + gFee;
+              final pocketCur = pocket.currency ?? 'YER';
+              int grandInPocketCur = grandYer;
+              double exchangeRate = 1.0;
+              if (pocketCur != 'YER') {
+                final fx = double.tryParse(s['fx_$pocketCur'] ?? '') ?? (pocketCur == 'SAR' ? 665.0 : 2500.0);
+                exchangeRate = fx / 100.0;
+                grandInPocketCur = ((grandYer / fx) * 100).round();
+              }
+              if (pocket.balance < grandInPocketCur) {
+                throw OpFail('رصيد جيب $pocketCur غير كافٍ للطلب المجمع');
+              }
+              await Ledger.movePocket(txn, pocket.id, -grandInPocketCur);
+              final feeConverted = pocketCur != 'YER' ? (gFee / exchangeRate).round() : gFee;
+              final totalInPocketCur = grandInPocketCur - feeConverted;
+              await Ledger.entry(txn,
+                  opType: Ops.purchase,
+                  note: 'تسوق متعدد المتاجر ($gStoreName) — طلب $code',
+                  currency: pocketCur,
+                  amount: grandInPocketCur,
+                  actorId: userId,
+                  refType: 'ORDER',
+                  refId: orderId,
+                  at: at,
+                  lines: [
+                    (Acct.clientCash, 'DEBIT', grandInPocketCur),
+                    (Acct.merchantEscrow, 'CREDIT', totalInPocketCur),
+                    if (feeConverted > 0) (Acct.logisticsEscrow, 'CREDIT', feeConverted),
+                  ]);
+            }
+            final cashbackBps = int.tryParse(s[SettingsKeys.cashbackBps] ?? '') ?? 100;
+            await eng.earnPoints(txn, userId, gTotal * cashbackBps ~/ 10000, 'EARN_CASHBACK', 'كاش باك طلب $code', at: at);
+            await Ledger.notify(txn, gMerchantId, 'طلب جديد 🛎️', 'طلب $code من ${customer.name} ضمن توصيل المنصة', type: 'order', at: at);
+            final row = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
+            createdOrders.add(Order.fromMap(row.first));
+            grandAllYer += gTotal + gFee;
+            groupIdx++;
+          }
+          await txn.delete('cart_items', where: 'userId = ?', whereArgs: [userId]);
+          await Ledger.notify(txn, userId, 'تم إتمام طلبك من ${createdOrders.length} متاجر 🧾',
+              'الإجمالي ${Money.fmt(grandAllYer, withSymbol: true)} عبر مكاتب توصيل المنصة', type: 'order', at: at);
+          final firstOrd = createdOrders.first;
+          final res = OpResult(true, 'أُنشئت ${createdOrders.length} طلبات بنجاح عبر مكتب التوصيل', data: {
+            'order': firstOrd,
+            'orders': createdOrders,
+            'orderId': firstOrd.id,
+            'code': firstOrd.code,
+            'total': grandAllYer,
+            'deliveryFee': officeFee,
+          });
+          await eng.idemPut(txn, idemKey, Ops.purchase, userId, res.message);
+          return res;
+        }
+
+        // مسار المتجر الواحد (كل طرق الدفع)
         final storeId = items.first['storeId'] as int;
         final merchantId = items.first['ownerId'] as int;
         final storeName = items.first['storeName'] as String;
-        if ((items.first['isOpen'] as int? ?? 0) != 1) throw OpFail('المتجر مغلق حالياً — لا يستقبل طلبات');
 
         // v16.15: العروض النشطة الآن — السعر قبل/بعد الخصم يُطبق في الطلب نفسه
         final offerPrices = await _activeOfferPrices(txn, items.map((it) => it['productId'] as int).toSet().toList());
@@ -461,9 +674,14 @@ class OrderEngine {
         final finalTotal = total - discount;
 
         final minFree = (items.first['minFreeDelivery'] as int?) ?? 0;
-        final s = await eng.settings(txn);
-        final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
-        final deliveryFee = !isDelivery ? 0 : ((minFree > 0 && finalTotal >= minFree) ? 0 : baseFee);
+        int deliveryFee;
+        if (deliveryMode == 'SELF_SHOPPING' || !isDelivery) {
+          deliveryFee = 0;
+        } else if (deliveryMode == 'PLATFORM_DELIVERY' && deliveryOfficeId != null) {
+          deliveryFee = officeFee;
+        } else {
+          deliveryFee = (minFree > 0 && finalTotal >= minFree) ? 0 : baseFee;
+        }
         final commission = calculateTieredPlatformCommission(finalTotal);
 
         // خصم مخزون شرطي ذري (مطابق لإصلاح P-09 في الويب)
@@ -515,6 +733,8 @@ class OrderEngine {
           'stage': 'PENDING',
           'deliveryPin': deliveryPin,
           'orderType': orderType,
+          'deliveryMode': deliveryMode,
+          'deliveryOfficeId': deliveryOfficeId,
           // الاستلام من المتجر ليس له عنوان توصيل — يُحفظ وصف واضح بدلاً منه
           'address': isDelivery ? address.trim() : 'استلام من المتجر — $storeName',
           'note': (note ?? '').trim(),

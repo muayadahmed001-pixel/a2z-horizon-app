@@ -260,6 +260,13 @@ class Store {
   final String phone;
   final String backgroundImage;
   final String hoursJson;
+  final String city;
+  final String currency;
+  final double? lat;
+  final double? lng;
+  final int deliveryRadiusKm;
+  final bool supportsMerchantDelivery;
+  final bool supportsPlatformDelivery;
 
   Store({
     required this.id,
@@ -277,6 +284,13 @@ class Store {
     this.phone = '',
     this.backgroundImage = '',
     this.hoursJson = '',
+    this.city = 'صنعاء',
+    this.currency = 'YER',
+    this.lat,
+    this.lng,
+    this.deliveryRadiusKm = 15,
+    this.supportsMerchantDelivery = true,
+    this.supportsPlatformDelivery = true,
     required this.createdAt,
   });
 
@@ -296,16 +310,19 @@ class Store {
         phone: (m['phone'] ?? '') as String,
         backgroundImage: (m['backgroundImage'] ?? '') as String,
         hoursJson: (m['hoursJson'] ?? '') as String,
+        city: ((m['city'] ?? '') as String).trim().isEmpty ? 'صنعاء' : (m['city'] as String),
+        currency: ((m['currency'] ?? '') as String).trim().isEmpty ? 'YER' : (m['currency'] as String),
+        lat: m['lat'] != null ? (m['lat'] as num).toDouble() : 15.3694,
+        lng: m['lng'] != null ? (m['lng'] as num).toDouble() : 44.1910,
+        deliveryRadiusKm: ((m['deliveryRadiusKm'] ?? 15) as num).toInt(),
+        supportsMerchantDelivery: (m['supportsMerchantDelivery'] ?? 1) != 0 && m['supportsMerchantDelivery'] != false,
+        supportsPlatformDelivery: (m['supportsPlatformDelivery'] ?? 1) != 0 && m['supportsPlatformDelivery'] != false,
         createdAt: (m['createdAt'] ?? '') as String,
       );
 
   bool get active => status == 'ACTIVE' && isOpen == 1;
   bool get isBranch => type == 'BRANCH';
-  String get city => 'صنعاء';
-  String get currency => 'YER';
-  double? get lat => 15.3694;
-  double? get lng => 44.1910;
-  int get deliveryRadiusKm => 15;
+
 
   /// v16.13 هل المتجر مفتوح الآن حسب أوقات الدوام؟
   /// بلا دوام محفوظ = مفتوح دائماً. الإغلاق المؤقت (isOpen=0) منفصل عنه.
@@ -1022,6 +1039,8 @@ class Order {
   final String? pickedUpAt;
   final String address;
   final String note;
+  final String deliveryMode;
+  final int? deliveryOfficeId;
   final String createdAt;
   final String updatedAt;
 
@@ -1049,6 +1068,8 @@ class Order {
     this.pickedUpAt,
     required this.address,
     required this.note,
+    this.deliveryMode = 'PLATFORM_DELIVERY',
+    this.deliveryOfficeId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -1077,6 +1098,8 @@ class Order {
         pickedUpAt: m['pickedUpAt'] as String?,
         address: (m['address'] ?? '') as String,
         note: (m['note'] ?? '') as String,
+        deliveryMode: (m['deliveryMode'] ?? 'PLATFORM_DELIVERY') as String,
+        deliveryOfficeId: m['deliveryOfficeId'] as int?,
         createdAt: (m['createdAt'] ?? '') as String,
         updatedAt: (m['updatedAt'] ?? '') as String,
       );
@@ -1248,6 +1271,8 @@ class MerchantOffer {
   // v16.20 — حد الكمية: نفادها يوقف العرض ويرجع السعر الأصلي
   final int? quantityLimit; // null = بلا حد
   final int soldCount;
+  final String offerMode;
+  final String? bundleProductIds;
 
   MerchantOffer({
     required this.id,
@@ -1264,6 +1289,8 @@ class MerchantOffer {
     required this.createdAt,
     this.quantityLimit,
     this.soldCount = 0,
+    this.offerMode = 'SINGLE',
+    this.bundleProductIds,
   });
 
   factory MerchantOffer.fromMap(Map<String, Object?> m) => MerchantOffer(
@@ -1281,7 +1308,19 @@ class MerchantOffer {
         createdAt: (m['createdAt'] ?? '') as String,
         quantityLimit: m['quantityLimit'] as int?,
         soldCount: (m['soldCount'] ?? 0) as int,
+        offerMode: (m['offerMode'] ?? 'SINGLE') as String,
+        bundleProductIds: m['bundleProductIds'] as String?,
       );
+  bool get isBundle => offerMode == 'BUNDLE';
+  List<int> get bundleIdsList {
+    if (bundleProductIds == null || bundleProductIds!.trim().isEmpty) return const [];
+    try {
+      final raw = dart_convert.jsonDecode(bundleProductIds!) as List;
+      return raw.map((e) => (e as num).toInt()).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
 
   /// العرض حي الآن (الموعد يسمح + لم تنفد الكمية إن وُجد حد)
   bool get liveNow {
@@ -1322,6 +1361,9 @@ class AdCampaign {
   final String startsAt;
   final String endsAt;
   final String status; // PENDING | ACTIVE | ENDED | REJECTED | PAUSED
+  final int viewsCount;
+  final int clicksCount;
+  final int storeVisitsCount;
   final String createdAt;
 
   AdCampaign({
@@ -1341,6 +1383,9 @@ class AdCampaign {
     required this.startsAt,
     required this.endsAt,
     this.status = 'ACTIVE',
+    this.viewsCount = 0,
+    this.clicksCount = 0,
+    this.storeVisitsCount = 0,
     required this.createdAt,
   });
 
@@ -1361,6 +1406,9 @@ class AdCampaign {
         startsAt: (m['startsAt'] ?? '') as String,
         endsAt: (m['endsAt'] ?? '') as String,
         status: (m['status'] ?? 'ACTIVE') as String,
+        viewsCount: (m['viewsCount'] ?? 0) as int,
+        clicksCount: (m['clicksCount'] ?? 0) as int,
+        storeVisitsCount: (m['storeVisitsCount'] ?? 0) as int,
         createdAt: (m['createdAt'] ?? '') as String,
       );
 
@@ -4108,4 +4156,41 @@ class GiftCardTemplate {
     }
     return null;
   }
+}
+
+/// مكاتب التوصيل المعتمدة في المنصة (للطلبات متعددة المتاجر برسوم التوصيل)
+class DeliveryOffice {
+  final int id;
+  final String name;
+  final String city;
+  final String phone;
+  final int fee;
+  final String estimatedTime;
+  final double rating;
+  final bool isActive;
+  final String createdAt;
+
+  DeliveryOffice({
+    required this.id,
+    required this.name,
+    this.city = 'صنعاء',
+    this.phone = '',
+    this.fee = 100000,
+    this.estimatedTime = '30-45 دقيقة',
+    this.rating = 4.8,
+    this.isActive = true,
+    this.createdAt = '',
+  });
+
+  factory DeliveryOffice.fromMap(Map<String, Object?> m) => DeliveryOffice(
+        id: (m['id'] as num).toInt(),
+        name: (m['name'] ?? '') as String,
+        city: (m['city'] ?? 'صنعاء') as String,
+        phone: (m['phone'] ?? '') as String,
+        fee: ((m['fee'] ?? 100000) as num).toInt(),
+        estimatedTime: (m['estimatedTime'] ?? '30-45 دقيقة') as String,
+        rating: ((m['rating'] ?? 4.8) as num).toDouble(),
+        isActive: (m['isActive'] ?? 1) != 0 && m['isActive'] != false,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
 }

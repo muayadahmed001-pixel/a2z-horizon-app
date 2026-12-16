@@ -1,7 +1,7 @@
 name: a2z_horizon
 description: "A2Z Horizon - منصة تجارية ومالية متكاملة (5 بوابات) تعمل محلياً بدون إنترنت بقاعدة بيانات SQLite"
 publish_to: 'none'
-version: 16.24.0+102
+version: 16.25.0+103
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
