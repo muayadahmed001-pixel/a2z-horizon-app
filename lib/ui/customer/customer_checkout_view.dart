@@ -142,12 +142,19 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
 
     // وسائل الدفع المضافة + سلات الإهداء المستلمة + مكاتب توصيل المنصة
+    // v16.28 إصلاح جوهري: كانت try واحدة تجمع الثلاثة — أي فشل في أولها
+    // (كان listPaymentMethods يرمي لاستعلام بلا whereArgs) يُسقط تحميل
+    // مكاتب التوصيل كلها فلا تظهر في الدفع أبداً. الآن كل مصدر مستقل.
     List<PaymentMethod> pms = [];
     List<GiftBasket> gifts = [];
     List<DeliveryOffice> offices = [];
     try {
       pms = await app.fin.listPaymentMethods(me.id);
+    } catch (_) {}
+    try {
       gifts = (await app.fin.myGiftBaskets(me.id)).where((g) => g.usable).toList();
+    } catch (_) {}
+    try {
       offices = await app.repo.deliveryOffices(activeOnly: true);
     } catch (_) {}
     final storeIds = list.map((e) => (e['storeId'] as int?) ?? 0).where((id) => id > 0).toSet();

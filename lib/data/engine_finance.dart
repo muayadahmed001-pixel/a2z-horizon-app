@@ -300,8 +300,11 @@ class FinanceEngine {
     final d = await db;
     // جدول payment_methods قد يكون ناقصاً على قواعد الجهاز القديمة —
     // نُنشئه آلياً عند أول قراءة بدل رمي استثناء يظهر «تعذر تحميل حساباتك»
+    // v16.28 إصلاح: كان الاستعلام بلا whereArgs فيرمي
+    // «Expected 1 parameters, got 0» ويصعد ليعطّل تحميل مكاتب التوصيل
+    // وسلات الإهداء في صفحة الدفع (try واحدة تجمعها كلها)
     try {
-      final rows = await d.query('payment_methods', where: 'userId = ?', orderBy: 'isDefault DESC, id ASC');
+      final rows = await d.query('payment_methods', where: 'userId = ?', whereArgs: [userId], orderBy: 'isDefault DESC, id ASC');
       return rows.map(PaymentMethod.fromMap).toList();
     } catch (tableErr) {
       final dbObj = d;
@@ -327,7 +330,7 @@ class FinanceEngine {
           createdAt TEXT NOT NULL
         )''');
       await dbObj.execute('CREATE INDEX IF NOT EXISTS idx_pm_user ON payment_methods(userId)');
-      final rows = await d.query('payment_methods', where: 'userId = ?', orderBy: 'isDefault DESC, id ASC');
+      final rows = await d.query('payment_methods', where: 'userId = ?', whereArgs: [userId], orderBy: 'isDefault DESC, id ASC');
       return rows.map(PaymentMethod.fromMap).toList();
     }
   }
@@ -850,7 +853,8 @@ class FinanceEngine {
   Future<List<DirectPayIntent>> myDirectPays(int userId) async {
     await _syncDirectPays(userId);
     final d = await db;
-    final rows = await d.query('direct_pay_intents', where: 'userId = ?', orderBy: 'id DESC', limit: 30);
+    // v16.28 إصلاح: whereArgs الناقص كان يرمي استعلاماً معطوباً
+    final rows = await d.query('direct_pay_intents', where: 'userId = ?', whereArgs: [userId], orderBy: 'id DESC', limit: 30);
     return rows.map(DirectPayIntent.fromMap).toList();
   }
 
@@ -1932,7 +1936,8 @@ class FinanceEngine {
   Future<List<PfoAllowee>> pfoMyAllowees(int ownerUserId) async {
     await _syncPfoAllowees(ownerUserId);
     final d = await db;
-    final rows = await d.query('pfo_allowees', where: 'ownerUserId = ?', orderBy: 'id DESC');
+    // v16.28 إصلاح: whereArgs الناقص كان يرمي استعلاماً معطوباً
+    final rows = await d.query('pfo_allowees', where: 'ownerUserId = ?', whereArgs: [ownerUserId], orderBy: 'id DESC');
     return rows.map(PfoAllowee.fromMap).toList();
   }
 
@@ -2013,7 +2018,8 @@ class FinanceEngine {
   Future<List<PfoRequest>> pfoMyRequests(int requesterUserId) async {
     await _syncPfoRequests(requesterUserId);
     final d = await db;
-    final rows = await d.query('pfo_requests', where: 'requesterUserId = ?', orderBy: 'id DESC', limit: 50);
+    // v16.28 إصلاح: whereArgs الناقص كان يرمي استعلاماً معطوباً
+    final rows = await d.query('pfo_requests', where: 'requesterUserId = ?', whereArgs: [requesterUserId], orderBy: 'id DESC', limit: 50);
     return rows.map(PfoRequest.fromMap).toList();
   }
 

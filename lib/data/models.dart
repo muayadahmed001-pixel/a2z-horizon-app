@@ -345,8 +345,20 @@ class StoreHours {
 
   const StoreHours({this.alwaysOpen = false, this.from = '08:00', this.to = '22:00', Set<int>? days}) : days = days ?? const {};
 
+  /// v16.28: بلا دوام محفوظ — مفتوح دائماً (hasSchedule=false) لا دوام وهمي
+  const StoreHours._unscheduled()
+      : alwaysOpen = false,
+        from = '',
+        to = '',
+        days = const {};
+
   factory StoreHours.parse(String json) {
-    if (json.trim().isEmpty) return const StoreHours();
+    // v16.28 إصلاح جوهري (شاشة التسوق بلا منتجات): البذرة/المتاجر بلا دوام
+    // محفوظ كانت ترجع دواماً وهمياً 08:00→22:00 فيُخفى المتجر ومنتجاته كله
+    // من السوق خارج تلك الساعات — رغم التوثيق «بلا دوام محفوظ = مفتوح دائماً».
+    // الحل: فراغ النص = جدول فارغ (from/to فارغان) فيكون hasSchedule=false
+    // وisOpenNow يرجع true — والجدول الحقيقي المحفوظ يعمل كما هو.
+    if (json.trim().isEmpty) return const StoreHours._unscheduled();
     try {
       final m = (dart_convert.jsonDecode(json) as Map).cast<String, Object?>();
       return StoreHours(
@@ -356,7 +368,7 @@ class StoreHours {
         days: ((m['days'] as List?) ?? const []).map((e) => (e as num).toInt()).toSet(),
       );
     } catch (_) {
-      return const StoreHours();
+      return const StoreHours._unscheduled();
     }
   }
 

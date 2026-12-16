@@ -162,6 +162,9 @@ class _CustomerPortalState extends State<CustomerPortal> {
     // والأنشطة كان يُخرج من التطبيق بدل العودة إلى الرئيسية — شريط الأنشطة
     // بلا زر «الرئيسية»، فلا يعود المستخدم إلا بالسحب. الآن الرجوع إلى
     // الرئيسية أولاً، ومنها يخرج كما كان.
+    // v16.28 (طلب العميل): حُذف زر «الرئيسية» من ترويسة السوق والأنشطة —
+    // لا يريده العميل في الشريط؛ العودة للرئيسية تبقى بالإيماءة/زر الرجوع
+    // (PopScope أعلاه) والسحب الجانبي.
     return PopScope(
       canPop: _currentTab == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -169,13 +172,6 @@ class _CustomerPortalState extends State<CustomerPortal> {
       },
       child: Scaffold(
       appBar: A2ZHeader(
-        leading: _currentTab != 0
-            ? IconButton(
-                tooltip: 'الرئيسية',
-                icon: const Icon(Icons.home_rounded, color: Colors.white),
-                onPressed: () => _goTab(0),
-              )
-            : null,
         unreadCount: app.unread,
         // v16.9.12 (REQ العميل): حُذف النص المتغير تحت الشعار نهائياً —
         // الشعار وحده في المنتصف بلا شريحة العنوان
