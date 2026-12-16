@@ -78,7 +78,7 @@ void main() {
       phone: '777000111',
       fee: 80000,
       estimatedTime: '25-35 دقيقة',
-      isActive: true,
+      
     );
     final offices = await repo.deliveryOffices(activeOnly: true);
     expect(offices, isNotEmpty);
@@ -112,7 +112,7 @@ void main() {
       offerPrice: 160000,
       badgeText: 'باقة توفير ⚡',
       offerMode: 'BUNDLE',
-      bundleProductIds: '[%d, %d]' % (p1Id, p2Id),
+      bundleProductIds:  '[$p1Id, $p2Id]' ,
     );
     expect(bundleRes.ok, isTrue);
 
@@ -149,11 +149,12 @@ void main() {
     expect(liveAds.first['storeVisitsCount'], 1);
 
     // 5. اختبار خيط محادثات العميل مع المتاجر
-    await fin.sendMessage(
+    await fin.chatSend(
       fromUserId: clientId,
       toUserId: merchantId,
+      storeId: storeId,
       body: 'هل الوجبة متوفرة الآن؟',
-      threadKey: 'u$clientId:s$storeId',
+      threadKeyOverride: 'u$clientId:s$storeId',
     );
 
     final customerThreads = await fin.chatCustomerThreads(clientId);

@@ -95,7 +95,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
             _syncedStoreId = activeStore.id;
             _supportsMerchantDelivery = activeStore.supportsMerchantDelivery;
             _supportsPlatformDelivery = activeStore.supportsPlatformDelivery;
-            _deliveryRadiusKm = activeStore.deliveryRadiusKm.clamp(3.0, 50.0);
+            _deliveryRadiusKm = activeStore.deliveryRadiusKm.toDouble().clamp(3.0, 50.0);
             _minFreeCtrl.text = (activeStore.minFreeDelivery ~/ 100).toString();
           }
 
@@ -217,7 +217,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0D47A1).withValues(alpha: 0.1),
+                            color: Color(0xFF0D47A1).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(Icons.tune_rounded, color: Color(0xFF0D47A1), size: 20),
@@ -575,7 +575,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0D47A1).withValues(alpha: 0.1),
+                      color: Color(0xFF0D47A1).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.receipt_rounded, color: Color(0xFF0D47A1), size: 18),

@@ -828,7 +828,7 @@ class _AdminDeliveryOfficesViewState extends State<_AdminDeliveryOfficesView> {
                     phone: phoneCtrl.text.trim(),
                     fee: feeYer * 100,
                     estimatedTime: etaCtrl.text.trim().isEmpty ? '30-45 دقيقة' : etaCtrl.text.trim(),
-                    isActive: existing?.isActive ?? true,
+                    
                   );
               if (ctx.mounted) Navigator.pop(ctx, true);
             },

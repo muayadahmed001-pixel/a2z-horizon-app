@@ -36,6 +36,8 @@ class MarketScreen extends StatefulWidget {
 }
 
 class _MarketScreenState extends State<MarketScreen> {
+  Future<void> _addToCart(Product p) async => await _quickAdd(p, context.read<AppState>());
+
   // Navigation views: 'browse' | 'orders' | 'inquiries'
   String _view = 'browse';
 
