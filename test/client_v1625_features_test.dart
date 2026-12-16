@@ -90,13 +90,14 @@ void main() {
     final officeId = offices.first.id;
 
     // 3. اختبار عروض الباقات وGuard الصفر
+    // v16.26 CI: بلا createdAt — جدول products لا يملك هذا العمود أصلاً،
+    // وإدراجه يرمي SqliteException(1) عند تحضير العبارة فيفشل الاختبار كله
     final p1Id = await rawDb.insert('products', {
       'storeId': storeId,
       'name': 'برجر دجاج',
       'price': 150000,
       'stock': 50,
       'category': 'وجبات',
-      'createdAt': DateTime.now().toIso8601String(),
     });
     final p2Id = await rawDb.insert('products', {
       'storeId': storeId,
@@ -104,7 +105,6 @@ void main() {
       'price': 50000,
       'stock': 50,
       'category': 'وجبات',
-      'createdAt': DateTime.now().toIso8601String(),
     });
 
     // إنشاء عرض باقة
