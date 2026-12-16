@@ -549,7 +549,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 // v16.19 (تدقيق): في التسجيل تتبع البادئة دولة الإقامة المختارة
                                 // — كانت +967 ثابتة حتى مع اختيار السعودية أو الإمارات
                                 prefixIcon: const Icon(Icons.call_rounded, size: 18, color: A2Z.primary),
-                                prefixText: '‪${_mode == 'register' ? (Countries.dial[_country] ?? '+967') : '+967'}‬  ',
+                                prefixText: '${_mode == 'register' ? (Countries.dial[_country] ?? '+967') : '+967'}  ',
                                 prefixStyle: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontSize: 14, fontFamily: 'A2Z'),
                                 filled: true,
                                 fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),

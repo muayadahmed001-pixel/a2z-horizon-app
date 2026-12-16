@@ -1,3 +1,4 @@
+import '../../core/theme.dart';
 // ============================================================
 // A2Z HORIZON — شاشة وردية اليوم وجرد النقدية وتسليم العهدة
 // مطابقة دقيقة 1:1 لـ ShiftView في Next.js (pos-portal.tsx & merchant-portal.tsx)

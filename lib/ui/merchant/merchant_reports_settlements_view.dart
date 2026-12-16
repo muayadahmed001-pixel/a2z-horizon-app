@@ -1,3 +1,4 @@
+import '../../core/theme.dart';
 // ============================================================
 // A2Z HORIZON — شاشة التقارير الرقابية والتسويات المالية للتاجر
 // مطابقة دقيقة 1:1 لـ ReportsTab & Settlements في Next.js (merchant-portal.tsx)
@@ -638,7 +639,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),

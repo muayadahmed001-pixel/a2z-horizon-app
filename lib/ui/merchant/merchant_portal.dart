@@ -813,7 +813,6 @@ class _MerchantHome extends StatefulWidget {
 class _MerchantHomeState extends State<_MerchantHome> {
   static const Color kStorePrimaryBlue = Color(0xFF0D47A1);
   static const Color kStoreSkyBlue = Color(0xFF60A5FA);
-  static const Color kStoreDarkCard = Color(0xFF151515);
 
   String _elapsedLabel(DateTime dt) {
     final diff = DateTime.now().difference(dt);
