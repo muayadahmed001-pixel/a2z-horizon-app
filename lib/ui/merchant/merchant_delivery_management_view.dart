@@ -223,7 +223,9 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           child: const Icon(Icons.tune_rounded, color: Color(0xFF0D47A1), size: 20),
                         ),
                         const SizedBox(width: 10),
-                        const Text(
+                        // v16.26 CI: بلا const — A2Z.inkOf(context) استدعاء دالة
+                        // لا يُقيَّم في تعبير ثابت (const_eval_method_invocation)
+                        Text(
                           'إعدادات وسياسة التوصيل للمتجر',
                           style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
                         ),

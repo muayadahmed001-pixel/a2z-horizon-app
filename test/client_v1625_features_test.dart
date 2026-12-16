@@ -9,7 +9,6 @@ import 'package:a2z_horizon/data/db.dart';
 import 'package:a2z_horizon/data/engine.dart';
 import 'package:a2z_horizon/data/engine_orders.dart';
 import 'package:a2z_horizon/data/engine_finance.dart';
-import 'package:a2z_horizon/data/models.dart';
 import 'package:a2z_horizon/data/repos.dart';
 
 void main() {
@@ -71,18 +70,24 @@ void main() {
       'createdAt': DateTime.now().toIso8601String(),
     });
 
-    // 2. اختبار مكاتب التوصيل
-    final officeId = await repo.saveDeliveryOffice(
+    // v16.26 CI: جيب رئيسي YER برصيد كافٍ — checkout محفظةً يرفض عند نقص الرصيد
+    // وpreviewCheckout يطلب جيباً رئيسياً (pocketId=null → mainPocket)
+    await rawDb.insert('pockets', {'userId': clientId, 'number': 1, 'currency': 'YER', 'balance': 10000000});
+
+    // 2. اختبار مكاتب التوصيل — saveDeliveryOffice يُعيد OpResultX (ليس معرفاً)،
+    // والمعرف الصحيح يُقرأ من قائمة المكاتب النشطة
+    final officeRes = await repo.saveDeliveryOffice(
       name: 'مكتب سبأ للتوصيل السريع',
       city: 'صنعاء',
       phone: '777000111',
       fee: 80000,
       estimatedTime: '25-35 دقيقة',
-      
     );
+    expect(officeRes.ok, isTrue);
     final offices = await repo.deliveryOffices(activeOnly: true);
     expect(offices, isNotEmpty);
     expect(offices.first.fee, 80000);
+    final officeId = offices.first.id;
 
     // 3. اختبار عروض الباقات وGuard الصفر
     final p1Id = await rawDb.insert('products', {
@@ -149,9 +154,11 @@ void main() {
     expect(liveAds.first['storeVisitsCount'], 1);
 
     // 5. اختبار خيط محادثات العميل مع المتاجر
+    // v16.26 CI: بلا toUserId — رسالة الزبون إلى المتجر تُخزَّن بمفتاح
+    // u<customerId>:s<storeId> (threadKeyStore/threadKeyOverride) بينما
+    // toUserId يكتبها بخيط مستخدمين u:u فلا تجدها صندوق محادثات الزبون.
     await fin.chatSend(
       fromUserId: clientId,
-      toUserId: merchantId,
       storeId: storeId,
       body: 'هل الوجبة متوفرة الآن؟',
       threadKeyOverride: 'u$clientId:s$storeId',
@@ -166,6 +173,7 @@ void main() {
     await ord.addToCart(clientId, p1Id, 2, deliveryMode: 'PLATFORM_DELIVERY');
     final preview = await ord.previewCheckout(
       userId: clientId,
+      pocketId: null, // v16.26 CI: معامل إلزامي — الجيب الرئيسي يُختار آلياً
       paymentMethod: 'WALLET',
       deliveryMode: 'PLATFORM_DELIVERY',
       deliveryOfficeId: officeId,

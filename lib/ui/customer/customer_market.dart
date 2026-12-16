@@ -4,7 +4,7 @@
 // شريط علوي ذهبي • تصنيفات كبرى • شبكة منتجات بصور حقيقية • متاجر السوق • طلباتي • استفساراتي • فلترة ذكية
 // ============================================================
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+// v16.26 CI: حُذف import services.dart — material.dart يصدّر كل العناصر المستخدمة (unnecessary_import)
 import 'package:provider/provider.dart';
 // v16.21: بانر إعلانات السوق الحي — Timer للتدوير التلقائي وbase64 لصور الإعلان
 import 'dart:async';
