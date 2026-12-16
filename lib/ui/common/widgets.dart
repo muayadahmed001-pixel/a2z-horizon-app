@@ -172,7 +172,11 @@ class StatTile extends StatelessWidget {
             Icon(iconData, size: 18, color: cs.primary),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(label, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(label, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600), maxLines: 1),
+              ),
             ),
           ]),
           const SizedBox(height: 8),
@@ -712,6 +716,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
   /// v16.5 (REQ العميل): الإعدادات مكان جرس الإشعارات والإشعارات يرجع جنبه —
   /// زر الترس يفتح صفحة الإعدادات كاملة (اللغة داخلها) بدل تبويب سفلي
   final VoidCallback? onSettings;
+  final Widget? leading;
 
   const A2ZHeader({
     super.key,
@@ -721,6 +726,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
     this.onThemeToggle,
     this.isNight = false,
     this.onSettings,
+    this.leading,
   });
 
   @override
@@ -763,6 +769,10 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (leading != null) ...[
+                    leading!,
+                    const SizedBox(width: 8),
+                  ],
                   IconButton(
                     tooltip: 'الإشعارات',
                     onPressed: onNotifications,

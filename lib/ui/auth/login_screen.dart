@@ -367,7 +367,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Container(
                       padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white,
                         borderRadius: BorderRadius.circular(26),
                         boxShadow: [
                           BoxShadow(
@@ -399,10 +399,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            const Text(
+                            Text(
                               'أدخل رمز التحقق',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF153A60)),
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
                             ),
                             const SizedBox(height: 4),
                             // v16.19: حين يُعرض الرمز أدناه لم تُرسل رسالة إلى الرقم
@@ -446,7 +446,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 counterText: '',
                                 hintText: '••••••',
                                 filled: true,
-                                fillColor: const Color(0xFFF8FAFC),
+                                fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFCFD8DC))),
                               ),
                             ),
@@ -474,7 +474,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             Container(
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Row(
@@ -510,7 +510,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   labelText: 'الاسم الكامل',
                                   prefixIcon: const Icon(Icons.person_outline, color: A2Z.primary),
                                   filled: true,
-                                  fillColor: const Color(0xFFF8FAFC),
+                                  fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                                 ),
                               ),
@@ -549,10 +549,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 // v16.19 (تدقيق): في التسجيل تتبع البادئة دولة الإقامة المختارة
                                 // — كانت +967 ثابتة حتى مع اختيار السعودية أو الإمارات
                                 prefixIcon: const Icon(Icons.call_rounded, size: 18, color: A2Z.primary),
-                                prefixText: '${_mode == 'register' ? (Countries.dial[_country] ?? '+967') : '+967'}  ',
+                                prefixText: '‪${_mode == 'register' ? (Countries.dial[_country] ?? '+967') : '+967'}‬  ',
                                 prefixStyle: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontSize: 14, fontFamily: 'A2Z'),
                                 filled: true,
-                                fillColor: const Color(0xFFF8FAFC),
+                                fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               ),
                             ),
@@ -589,7 +589,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ],
                                 ),
                                 filled: true,
-                                fillColor: const Color(0xFFF8FAFC),
+                                fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               ),
                             ),

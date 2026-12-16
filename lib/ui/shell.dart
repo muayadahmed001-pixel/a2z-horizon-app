@@ -207,7 +207,7 @@ class _OfflineBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'وضع عدم الاتصال — تعمل الآن على بيانات الجهاز',
+                      'وضع عدم الاتصال — بياناتك محفوظة وتعمل محلياً بأمان',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSecondaryContainer),

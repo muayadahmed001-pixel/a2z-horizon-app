@@ -139,7 +139,7 @@ class _RiderHome extends StatelessWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 1.05,
+                  childAspectRatio: 0.95,
                   children: [
                     StatTile(icon: '🏁', label: 'تسليمات', value: Money.fmtInt(stats['delivered'] ?? 0)),
                     StatTile(icon: '📅', label: 'تسليم اليوم', value: Money.fmtInt(stats['today'] ?? 0)),
@@ -358,18 +358,18 @@ class _TaskCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: A2Z.primary.withValues(alpha: 0.08),
+                    color: A2Z.primaryOf(context).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: A2Z.primary.withValues(alpha: 0.3)),
+                    border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.3)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.route_outlined, color: A2Z.primary, size: 16),
-                          SizedBox(width: 6),
-             Expanded(child: Text('بيانات التوصيل ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primary))),
+                          Icon(Icons.route_outlined, color: A2Z.primaryOf(context), size: 16),
+                          const SizedBox(width: 6),
+             Expanded(child: Text('بيانات التوصيل ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)))),
                         ],
                       ),
                       const SizedBox(height: 8),

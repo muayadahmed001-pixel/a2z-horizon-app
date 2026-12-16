@@ -982,11 +982,15 @@ class _MerchantHomeState extends State<_MerchantHome> {
                     margin: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: kStoreDarkCard,
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0F1E36), Color(0xFF1E3A8A)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.25),
+                          color: const Color(0xFF0F1E36).withValues(alpha: 0.35),
                           blurRadius: 20,
                           offset: const Offset(0, 10),
                         ),
@@ -1183,9 +1187,14 @@ class _MerchantHomeState extends State<_MerchantHome> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _buildGoldBtn(
-                            icon: Icons.account_balance_wallet_rounded,
-                            label: 'المحفظة',
-                            onTap: () => widget.onGoTab(3),
+                            icon: Icons.campaign_rounded,
+                            label: 'الإعلانات',
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const MerchantAdsPointsView(),
+                              ),
+                            ),
                           ),
                         ),
                       ],

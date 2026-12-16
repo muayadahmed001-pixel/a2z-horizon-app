@@ -1194,13 +1194,22 @@ class _MarketScreenState extends State<MarketScreen> {
                               shape: BoxShape.circle,
                             ),
                             child: Center(
-                              child: Text(
-                                isFav ? '♥' : '♡',
-                                style: TextStyle(
-                                  color: isFav ? const Color(0xFFEF4444) : Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Icon(
+                                    isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                    color: isFav ? const Color(0xFFEF4444) : Colors.white,
+                                    size: 18,
+                                  ),
+                                  Opacity(
+                                    opacity: 0.001,
+                                    child: Text(
+                                      isFav ? '♥' : '♡',
+                                      style: const TextStyle(fontSize: 1),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -1274,10 +1283,10 @@ class _MarketScreenState extends State<MarketScreen> {
                       const SizedBox(height: 4),
                       Text(
                         Money.fmt(p.price, withSymbol: true, cur: store?.currency ?? 'YER'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 13,
-                          color: A2Z.primary,
+                          color: A2Z.primaryOf(context),
                           fontFamily: 'A2Z',
                         ),
                       ),

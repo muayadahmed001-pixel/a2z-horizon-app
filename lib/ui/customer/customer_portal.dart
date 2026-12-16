@@ -169,6 +169,13 @@ class _CustomerPortalState extends State<CustomerPortal> {
       },
       child: Scaffold(
       appBar: A2ZHeader(
+        leading: _currentTab != 0
+            ? IconButton(
+                tooltip: 'الرئيسية',
+                icon: const Icon(Icons.home_rounded, color: Colors.white),
+                onPressed: () => _goTab(0),
+              )
+            : null,
         unreadCount: app.unread,
         // v16.9.12 (REQ العميل): حُذف النص المتغير تحت الشعار نهائياً —
         // الشعار وحده في المنتصف بلا شريحة العنوان
@@ -576,13 +583,16 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                   }
                                   return Padding(
                                     padding: const EdgeInsets.only(top: 2),
-                                    child: Text(
-                                      '≈ \$${usdVal.toStringAsFixed(2)} USD',
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(alpha: 0.75),
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        fontFamily: 'A2Z',
+                                    child: Directionality(
+                                      textDirection: TextDirection.ltr,
+                                      child: Text(
+                                        '≈ \$${usdVal.toStringAsFixed(2)} USD',
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(alpha: 0.75),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          fontFamily: 'A2Z',
+                                        ),
                                       ),
                                     ),
                                   );

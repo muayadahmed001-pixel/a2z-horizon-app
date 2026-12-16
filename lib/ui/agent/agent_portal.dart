@@ -1273,6 +1273,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
   final _phoneCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
+  final _authCodeCtrl = TextEditingController();
   String _currency = 'YER';
   bool _busy = false;
 
@@ -1281,6 +1282,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
     _phoneCtrl.dispose();
     _amountCtrl.dispose();
     _noteCtrl.dispose();
+    _authCodeCtrl.dispose();
     super.dispose();
   }
 
@@ -1307,9 +1309,14 @@ class _DirectOpCardState extends State<_DirectOpCard> {
     );
     if (!okGo) return;
     setState(() => _busy = true);
+    final authCode = _authCodeCtrl.text.trim();
+    if (widget.mode != 'FUND' && authCode.length < 4) {
+      toast(context, 'أدخل رمز تفويض العميل (6 أرقام)', error: true);
+      return;
+    }
     final r = widget.mode == 'FUND'
         ? await app.agentFeedUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim())
-        : await app.agentRefundUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim());
+        : await app.agentRefundUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim(), authCode: authCode);
     if (!mounted) return;
     setState(() => _busy = false);
     toast(
@@ -1322,6 +1329,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
       _amountCtrl.clear();
       _noteCtrl.clear();
       _phoneCtrl.clear();
+      _authCodeCtrl.clear();
     }
   }
 
@@ -1381,6 +1389,25 @@ class _DirectOpCardState extends State<_DirectOpCard> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
             ),
           ),
+          if (!isFund) ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: _authCodeCtrl,
+              keyboardType: TextInputType.number,
+              textDirection: TextDirection.ltr,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              maxLength: 6,
+              decoration: InputDecoration(
+                labelText: 'رمز تفويض العميل (6 أرقام) *',
+                hintText: 'يطلبه العميل من تطبيقه لتفويض الاسترداد',
+                counterText: '',
+                prefixIcon: const Icon(Icons.key_rounded, size: 20),
+                filled: true,
+                fillColor: A2Z.softBgOf(context),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [

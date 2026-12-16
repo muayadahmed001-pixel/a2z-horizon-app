@@ -465,9 +465,9 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
       return Container(
         padding: const EdgeInsets.all(32),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: A2Z.lineOf(context)),
         ),
         child: Column(
           children: [
@@ -488,9 +488,9 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.grey.shade200),
+            border: Border.all(color: A2Z.lineOf(context)),
           ),
           child: Row(
             children: [

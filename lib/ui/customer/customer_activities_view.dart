@@ -64,6 +64,40 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump()),
                 ),
+              // ===== طلباتي والتوصيل الحي =====
+              _buildSectionHeader(
+                icon: Icons.local_shipping_outlined,
+                title: 'طلباتي والتوصيل',
+                sub: orders.isEmpty ? 'لا توجد طلبات بعد' : '${orders.length} طلب — اضغط لتتبع خط السير',
+                action: widget.onOpenMarket != null
+                    ? TextButton.icon(
+                        onPressed: widget.onOpenMarket,
+                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
+                        label: const Text('تسوق الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+                      )
+                    : null,
+              ),
+
+              if (orders.isEmpty)
+                _buildEmptyOrdersCard()
+              else
+                ...orders.map((o) => _buildOrderCard(context, o)),
+
+              const SizedBox(height: 18),
+
+              // ===== سجل القيود والعمليات الحية مع فلاتر =====
+              _buildSectionHeader(
+                icon: Icons.receipt_long_rounded,
+                title: 'العمليات وسجل الحركات',
+                sub: 'سجل كل حركاتك المالية',
+              ),
+              _buildFilterChips(),
+              const SizedBox(height: 10),
+
+              ..._filterEntries(entries).map((e) => _buildEntryTile(context, e)),
+
+              const SizedBox(height: 16),
+
               // ===== بطاقتان رئيسيتان (مطابقة Next.js 1:1 بأيقونات فلاتر أصلية) =====
               Row(
                 children: [
@@ -216,40 +250,6 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 ...myRegs.map((r) => _buildProviderRegCard(r)),
                 const SizedBox(height: 16),
               ],
-
-              // ===== طلباتي والتوصيل الحي =====
-              _buildSectionHeader(
-                icon: Icons.local_shipping_outlined,
-                title: 'طلباتي والتوصيل',
-                sub: orders.isEmpty ? 'لا توجد طلبات بعد' : '${orders.length} طلب — اضغط لتتبع خط السير',
-                action: widget.onOpenMarket != null
-                    ? TextButton.icon(
-                        onPressed: widget.onOpenMarket,
-                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                        label: const Text('تسوق الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
-                      )
-                    : null,
-              ),
-
-              if (orders.isEmpty)
-                _buildEmptyOrdersCard()
-              else
-                ...orders.map((o) => _buildOrderCard(context, o)),
-
-              const SizedBox(height: 18),
-
-              // ===== سجل القيود والعمليات الحية مع فلاتر =====
-              _buildSectionHeader(
-                icon: Icons.receipt_long_rounded,
-                title: 'العمليات وسجل الحركات',
-                sub: 'سجل كل حركاتك المالية',
-              ),
-              _buildFilterChips(),
-              const SizedBox(height: 10),
-
-              ..._filterEntries(entries).map((e) => _buildEntryTile(context, e)),
-
-              const SizedBox(height: 16),
 
               // شريط الثقة المؤسسي — نص مختصر واضح للعميل
               Container(

@@ -52,6 +52,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int unread = 0;
   int cartCount = 0;
   bool seeding = true;
+  final Completer<void> _seedCompleter = Completer<void>();
 
   String activePortal = 'client';
   List<String> availablePortals = ['client'];
@@ -364,6 +365,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_walletExtraInit());
 
     demoAccounts = await Seed.run(Db.instance);
+    if (!_seedCompleter.isCompleted) _seedCompleter.complete();
 
     // P0 مطابقة الأمانة: يجعل رصيد بنوك الأمانة مطابقاً تماماً للمستحقات لكل
     // عملة ويكتب أي فرق تاريخي قيداً تعويضياً على رأس المال — بعد ذلك تحافظ
@@ -574,6 +576,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       // تبقى قابلة للدخول محلياً كي تعمل تجربة الأدوار دون اعتماد على الخادم.
       final isDemoAccount = demoAccounts.any((a) => a['phone'] == phone.trim());
       if (e.statusCode == null || (e.statusCode == 401 && isDemoAccount)) {
+        if (seeding) await _seedCompleter.future;
         final localRes = await eng.login(phone, password);
         if (localRes.ok) {
           final u = User.fromMap(localRes.data['user'] as Map<String, Object?>);
@@ -602,6 +605,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return OpResult(false, ServerErrors.message(e));
     } catch (e) {
       try {
+        if (seeding) await _seedCompleter.future;
         final localRes = await eng.login(phone, password);
         if (localRes.ok) {
           final u = User.fromMap(localRes.data['user'] as Map<String, Object?>);
@@ -1945,6 +1949,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required String currency,
     required String amount,
     String? note,
+    String? authCode,
   }) async {
     try {
       final res = await ApiClient.instance.post(Endpoints.agentRefundUser, data: {
@@ -1952,6 +1957,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         'currency': currency,
         'amount': amount,
         if (note != null && note.isNotEmpty) 'note': note,
+        if (authCode != null && authCode.isNotEmpty) 'authCode': authCode,
       });
       final entry = ServerResponse.str(res['entryNumber']);
       bump();

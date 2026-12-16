@@ -352,7 +352,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       A2ZSettingRow(
                         icon: '🎁',
                         label: 'مكافآتي',
-                        sub: '$_rewardPoints نقطة ≈ ${Money.fmt(_rewardPoints)}\$',
+                        sub: '$_rewardPoints نقطة ≈ ${Money.fmt(_rewardPoints * 100, cur: 'USD')}\$',
                         onClick: () => Navigator.push(
                           context,
                           MaterialPageRoute(builder: (_) => const RewardsPage()),

@@ -353,16 +353,20 @@ class ProductMediaImage extends StatelessWidget {
       inner = _buildFallback(icon);
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF14151A) : const Color(0xFFF1F5F9);
+    final borderColor = isDark ? const Color(0x406090D0) : const Color(0xFFE2E8F0);
+
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF14151A),
+        color: bgColor,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: const Color(0x406090D0)),
+        border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -373,11 +377,11 @@ class ProductMediaImage extends StatelessWidget {
     );
   }
 
-  Widget _buildFallback(IconData icon) {
+  Widget _buildFallback(IconData icon, [bool isDark = true]) {
     return Container(
-      color: const Color(0xFF17181C),
+      color: isDark ? const Color(0xFF17181C) : const Color(0xFFF8FAFC),
       alignment: Alignment.center,
-      child: Icon(icon, color: A2Z.goldLight, size: size * 0.44),
+      child: Icon(icon, color: isDark ? A2Z.goldLight : const Color(0xFF1565C0), size: size * 0.44),
     );
   }
 }

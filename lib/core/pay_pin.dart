@@ -17,6 +17,8 @@ class PayPin {
   static const String _kHash = 'a2z.pay_pin_hash';
   static const String _kEnabled = 'a2z.pay_pin_enabled';
   static const String _kSetAt = 'a2z.pay_pin_set_at';
+  static int _failedAttempts = 0;
+  static DateTime? _blockedUntil;
 
   static String hash(String pin) => sha256.convert(utf8.encode('a2z-pin:$pin')).toString();
 
@@ -57,9 +59,19 @@ class PayPin {
     return ok;
   }
 
-  /// نافذة إدخال الرمز — محاولات غير محدودة (التحقق محلي) مع إظهار خطأ واضح
+  /// نافذة إدخال الرمز — محمية بحد 5 محاولات مع حظر مؤقت لمنع التخمين
   static Future<bool> prompt(BuildContext context, {String? reason, bool cancellable = true}) async {
     while (true) {
+      if (_blockedUntil != null && _blockedUntil!.isAfter(DateTime.now())) {
+        final remainingMins = _blockedUntil!.difference(DateTime.now()).inMinutes + 1;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('محاولات خاطئة متكررة — الحساب محمي مؤقتاً لمدة $remainingMins دقيقة'),
+            backgroundColor: const Color(0xFFB91C1C),
+          ),
+        );
+        return false;
+      }
       final entered = await showDialog<String>(
         context: context,
         barrierDismissible: cancellable,
@@ -71,10 +83,30 @@ class PayPin {
         ),
       );
       if (entered == null) return false;
-      if (await verify(entered)) return true;
+      if (await verify(entered)) {
+        _failedAttempts = 0;
+        _blockedUntil = null;
+        return true;
+      }
+      _failedAttempts++;
+      if (_failedAttempts >= 5) {
+        _blockedUntil = DateTime.now().add(const Duration(minutes: 5));
+        _failedAttempts = 0;
+        if (!context.mounted) return false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم إيقاف محاولات إدخال الرمز مؤقتاً لمدة 5 دقائق لحماية الحساب'),
+            backgroundColor: Color(0xFFB91C1C),
+          ),
+        );
+        return false;
+      }
       if (!context.mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('رمز الدفع غير صحيح — حاول مرة أخرى'), backgroundColor: Color(0xFFB91C1C)),
+        SnackBar(
+          content: Text('رمز الدفع غير صحيح — تبقى ${5 - _failedAttempts} محاولات'),
+          backgroundColor: const Color(0xFFB91C1C),
+        ),
       );
     }
   }

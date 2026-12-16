@@ -62,7 +62,11 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
   void _showBuyPointsDialog(BuildContext context) {
     final app = context.read<AppState>();
     final pointsCtrl = TextEditingController(text: '500');
-    final priceCtrl = TextEditingController(); // السعر بالريال
+    final priceCtrl = TextEditingController(text: '5000'); // السعر بالريال (10 ر.ي لكل نقطة)
+    pointsCtrl.addListener(() {
+      final pts = int.tryParse(pointsCtrl.text.trim()) ?? 0;
+      priceCtrl.text = '${pts * 10}';
+    });
 
     showDialog(
       context: context,
@@ -95,13 +99,12 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
               const SizedBox(height: 12),
               TextField(
                 controller: priceCtrl,
-                onTap: () => selectAllOnTap(priceCtrl),
+                readOnly: true,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   labelText: 'السعر المدفوع (ر.ي) *',
                   hintText: 'مثال: 5000',
-                  helperText: 'يُخصم من جيبك النقدي (YER) فوراً',
+                  helperText: 'سعر النقطة 10 ر.ي — يُخصم من جيبك النقدي (YER) فوراً',
                   prefixIcon: const Icon(Icons.payments_rounded, color: Color(0xFF0D47A1)),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),

@@ -375,7 +375,7 @@ class _PosSellState extends State<_PosSell> {
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(
-                              currentShift != null ? 'وردية الكاشير نشطة 🟢' : 'لا توجد وردية مفتوحة 🟡',
+                              currentShift != null ? 'وردية الكاشير نشطة' : 'لا توجد وردية مفتوحة',
                               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: currentShift != null ? A2Z.okOf(context) : A2Z.warnOf(context)),
                             ),
                             if (currentShift != null)
@@ -383,7 +383,7 @@ class _PosSellState extends State<_PosSell> {
                           ]),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.fullscreen, color: A2Z.primary, size: 20),
+                          icon: Icon(Icons.fullscreen, color: A2Z.primaryOf(context), size: 20),
                           tooltip: 'كشف الوردية الموسع والتسليم',
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const MerchantShiftHandoverView()),
@@ -757,7 +757,7 @@ class _PosSellState extends State<_PosSell> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 13)),
+                            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8)),
                             onPressed: () {
                               final amt = Money.parse(amount.text);
                               if (amt <= 0) {

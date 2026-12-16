@@ -321,9 +321,9 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -398,7 +398,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: b.equationHolds ? const Color(0xFFE2E8F0) : const Color(0xFFFDE68A),
@@ -564,9 +564,9 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         children: const [
@@ -639,7 +639,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
 
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset + 24),
