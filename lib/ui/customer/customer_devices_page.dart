@@ -91,8 +91,29 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
   }
 
   Future<void> _remove(RegisteredDevice dev) async {
+    // إزالة جهاز إجراء مدمر — تأكيد صريح قبل التنفيذ
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إزالة الجهاز؟', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: Text(
+          'سيُزال «${dev.deviceName}» من أجهزتك الموثوقة. إن كان هذا هو جهازك الحالي سيُطلب منك رمز تفعيل عند الدخول القادم.',
+          style: const TextStyle(fontSize: 13, height: 1.6),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(ctx)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('إزالة'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     final app = context.read<AppState>();
     final res = await app.wx.deviceRemove(userId: app.me!.id, deviceId: dev.id);
+    if (!mounted) return;
     _toast(res.message, ok: res.ok);
     await _load();
   }

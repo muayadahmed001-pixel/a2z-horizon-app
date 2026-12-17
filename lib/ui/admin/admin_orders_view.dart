@@ -102,7 +102,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       child: _buildMiniStat(
                         label: 'إجمالي الطلبات',
                         value: '${allOrders.length}',
-                        icon: '📦',
+                        icon: Icons.inventory_2_outlined,
                         context: context,
                         color: const Color(0xFF1976D2),
                         bg: const Color(0xFFE3F2FD),
@@ -113,7 +113,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       child: _buildMiniStat(
                         label: 'طلبات اليوم',
                         value: '$todayCount',
-                        icon: '🌤️',
+                        icon: Icons.wb_sunny_outlined,
                         context: context,
                         color: const Color(0xFF7C3AED),
                         bg: const Color(0xFFF3E8FF),
@@ -128,7 +128,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       child: _buildMiniStat(
                         label: 'نشطة الآن',
                         value: '$activeCount',
-                        icon: '⏱️',
+                        icon: Icons.timer_outlined,
                         context: context,
                         color: const Color(0xFFD97706),
                         bg: const Color(0xFFFEF3C7),
@@ -139,7 +139,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       child: _buildMiniStat(
                         label: 'تم تسليمها',
                         value: '$deliveredCount',
-                        icon: '✅',
+                        icon: Icons.check_circle_outline_rounded,
                         context: context,
                         color: const Color(0xFF10B981),
                         bg: const Color(0xFFD1FAE5),
@@ -153,9 +153,9 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context), // QA: أبيض ثابت كان يكسر الوضع الليلي
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Column(
                     children: [
@@ -218,13 +218,13 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                   Container(
                     padding: const EdgeInsets.all(32),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Column(
                       children: [
-                        Icon(SectionHead.iconForEmoji('📦'), size: 40, color: A2Z.primaryOf(context)),
+                        const Icon(Icons.inventory_2_outlined, size: 40, color: Color(0xFF1976D2)),
                         const SizedBox(height: 10),
                         Text('لا توجد طلبات مطابقة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
                         const SizedBox(height: 4),
@@ -239,7 +239,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     alignment: Alignment.center,
                     child: Text(
-                      'عرض ${filtered.length} من أصل ${allOrders.length} طلب • 🔒 قراءة فقط',
+                      'عرض ${filtered.length} من أصل ${allOrders.length} طلب • للقراءة فقط',
                       style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -256,7 +256,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
     required BuildContext context,
     required String label,
     required String value,
-    required String icon,
+    required IconData icon,
     required Color color,
     required Color bg,
   }) {
@@ -277,12 +277,13 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                  // QA: لون الإحصاء بدل inkOf — الخلفية пастيلية ثابتة فتضيع في الوضع الليلي
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color, fontFamily: 'monospace'),
                 ),
               ],
             ),
           ),
-          Text(icon, style: const TextStyle(fontSize: 22)),
+          Icon(icon, size: 22, color: color),
         ],
       ),
     );
@@ -448,9 +449,9 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
         maxChildSize: 0.95,
         minChildSize: 0.5,
         builder: (_, scroll) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(ctx),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: ListView(
             controller: scroll,

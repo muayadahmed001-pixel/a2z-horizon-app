@@ -99,12 +99,23 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
     return list.toList();
   }
 
-  Future<void> _setQty(Product p, num qtyUnits, {bool silent = true}) async {
+  /// v16.18.4 (QA): تُعيد القيمة المخزنة فعلاً (بوحدات البيع) ليُعرض نص الحقل كما خُزّن —
+  /// إدخال ١٫٥ قد يُخزَّن ٢ حسب دفعات الوحدة، فلا يصح أن يظل الحقل يعرض ١٫٥.
+  Future<num?> _setQty(Product p, num qtyUnits, {bool silent = true}) async {
     final app = context.read<AppState>();
     final r = await app.repo.setSymbolProductQty(ownerId: app.me!.id, productId: p.id, qtyUnits: qtyUnits);
-    if (!mounted) return;
+    if (!mounted) return null;
     if (!silent || !r.ok) toast(context, r.message, error: !r.ok);
     if (r.ok) await _reload();
+    if (!mounted) return null;
+    Product? updated;
+    for (final x in _products) {
+      if (x.id == p.id) {
+        updated = x;
+        break;
+      }
+    }
+    return updated?.stepsToUnits(updated.stock);
   }
 
   /// v16.19: كمية تشكيلة واحدة — متدرج −/+/ لكل متغير يحدث stockSteps مباشرة
@@ -187,6 +198,7 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
                   suffixIcon: _search.isEmpty
                       ? null
                       : IconButton(
+                          tooltip: 'مسح البحث',
                           icon: const Icon(Icons.close_rounded, size: 18),
                           onPressed: () {
                             _searchCtrl.clear();
@@ -197,19 +209,22 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
               ),
             ),
             const SizedBox(width: 8),
-            // زر كاميرا لمسح الباركود — كما في الملف المرجعي
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: _scanBarcode,
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: k123Emerald.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: k123Emerald.withValues(alpha: 0.5)),
+            // زر كاميرا لمسح الباركود — كما في الملف المرجعي (48×48 + تسمية v16.18.4)
+            Tooltip(
+              message: 'مسح الباركود بالكاميرا',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _scanBarcode,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: k123Emerald.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: k123Emerald.withValues(alpha: 0.5)),
+                  ),
+                  child: Icon(Icons.qr_code_scanner_rounded, size: 24, color: k123Emerald),
                 ),
-                child: Icon(Icons.qr_code_scanner_rounded, size: 24, color: k123Emerald),
               ),
             ),
           ],
@@ -224,7 +239,10 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
               InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () => setState(() => _filter = id),
+                // v16.18.4 (QA): هدف لمس ≥ 44 (كان ~31)
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
                     color: _filter == id ? k123Emerald : A2Z.surfaceOf(context),
@@ -266,7 +284,7 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
 class _QtyRow extends StatefulWidget {
   final Product product;
   final List<ProductVariant> variants; // v16.19 تشكيلات المنتج
-  final Future<void> Function(num qty, {bool silent}) onSetQty;
+  final Future<num?> Function(num qty, {bool silent}) onSetQty;
   final Future<void> Function(ProductVariant v, num qty, {bool silent}) onSetVariantQty;
 
   const _QtyRow({
@@ -288,10 +306,11 @@ class _QtyRowState extends State<_QtyRow> {
   @override
   void initState() {
     super.initState();
-    final p = widget.product;
-    final u = p.stepsToUnits(p.stock);
-    _ctrl = TextEditingController(text: u == u.roundToDouble() ? u.round().toString() : u.toString());
+    _ctrl = TextEditingController(text: _fmtUnits(widget.product.stepsToUnits(widget.product.stock)));
   }
+
+  /// v16.18.4 (QA): صياغة موحّدة لرقم الكمية — الصحيح بلا كسور والكسري كما هو (١٫٥)
+  static String _fmtUnits(num u) => u == u.roundToDouble() ? u.round().toString() : u.toString();
 
   @override
   void dispose() {
@@ -329,12 +348,17 @@ class _QtyRowState extends State<_QtyRow> {
     final q = double.tryParse(t);
     if (q == null || q < 0) {
       toast(context, 'أدخل رقماً صحيحاً — 0 تعني بدون كمية', error: true);
-      _ctrl.text = p.stepsToUnits(p.stock).toString();
+      _ctrl.text = _fmtUnits(p.stepsToUnits(p.stock));
       return;
     }
     setState(() => _busy = true);
-    await widget.onSetQty(q, silent: false);
-    if (mounted) setState(() => _busy = false);
+    final stored = await widget.onSetQty(q, silent: false);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      // v16.18.4 (QA): الحقل يعرض القيمة المخزنة فعلاً — إدخال ١٫٥ يُخزَّن ٢ فيظهر ٢
+      if (stored != null) _ctrl.text = _fmtUnits(stored);
+    });
   }
 
   @override
@@ -397,7 +421,7 @@ class _QtyRowState extends State<_QtyRow> {
               else if (p.tracksQuantity)
                 Row(
                   children: [
-                    _stepBtn(Icons.remove_rounded, A2Z.softBgOf(context), A2Z.inkOf(context), () => _change(-1)),
+                    _stepBtn(Icons.remove_rounded, A2Z.softBgOf(context), A2Z.inkOf(context), 'خصم وحدة واحدة من الكمية', () => _change(-1)),
                     const SizedBox(width: 6),
                     SizedBox(
                       width: 56,
@@ -410,6 +434,8 @@ class _QtyRowState extends State<_QtyRow> {
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
                         decoration: InputDecoration(
                           isDense: true,
+                          // v16.18.4 (QA): تسمية للحقل (كان بلا تسمية) — تظهر كتلميح عند الفراغ وتُقرأ في شجرة الدلالات
+                          hintText: 'الكمية',
                           contentPadding: const EdgeInsets.symmetric(vertical: 8),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                         ),
@@ -418,7 +444,7 @@ class _QtyRowState extends State<_QtyRow> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    _stepBtn(Icons.add_rounded, k123Emerald.withValues(alpha: 0.15), k123Emerald, () => _change(1)),
+                    _stepBtn(Icons.add_rounded, k123Emerald.withValues(alpha: 0.15), k123Emerald, 'إضافة وحدة واحدة للكمية', () => _change(1)),
                   ],
                 )
               else
@@ -471,7 +497,7 @@ class _QtyRowState extends State<_QtyRow> {
                               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: v.stockSteps > 0 ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
                             ),
                           ),
-                          _stepBtn(Icons.remove_rounded, A2Z.surfaceOf(context), A2Z.inkOf(context), () => _variantChange(v, -1)),
+                          _stepBtn(Icons.remove_rounded, A2Z.surfaceOf(context), A2Z.inkOf(context), 'خصم وحدة من تشكيلة «${v.label.isEmpty ? 'قياسي' : v.label}»', () => _variantChange(v, -1)),
                           SizedBox(
                             width: 40,
                             child: Text(
@@ -480,7 +506,7 @@ class _QtyRowState extends State<_QtyRow> {
                               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: v.stockSteps > 0 ? k123Emerald : A2Z.destructiveOf(context)),
                             ),
                           ),
-                          _stepBtn(Icons.add_rounded, k123Emerald.withValues(alpha: 0.15), k123Emerald, () => _variantChange(v, 1)),
+                          _stepBtn(Icons.add_rounded, k123Emerald.withValues(alpha: 0.15), k123Emerald, 'إضافة وحدة لتشكيلة «${v.label.isEmpty ? 'قياسي' : v.label}»', () => _variantChange(v, 1)),
                         ],
                       ),
                     ),
@@ -500,14 +526,24 @@ class _QtyRowState extends State<_QtyRow> {
     return '#64748B';
   }
 
-  Widget _stepBtn(IconData icon, Color bg, Color fg, VoidCallback onTap) => InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-          child: Icon(icon, size: 16, color: fg),
+  /// v16.18.4 (QA): هدف لمس 44×44 (كان 32×32) + تسمية tooltip — الشكل المرئي مضغوط 38×38 داخل الهدف
+  Widget _stepBtn(IconData icon, Color bg, Color fg, String tooltip, VoidCallback onTap) => Tooltip(
+        message: tooltip,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Center(
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+                child: Icon(icon, size: 18, color: fg),
+              ),
+            ),
+          ),
         ),
       );
 }

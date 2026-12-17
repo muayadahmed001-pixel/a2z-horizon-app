@@ -272,13 +272,14 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => _changeCartQty(it, -1),
-            child: const Padding(
-              padding: EdgeInsets.all(5),
-              child: Icon(Icons.remove_rounded, size: 16),
-            ),
+          // أزرار الكمية: تسمية وصول (tooltip) + هدف لمس 34 بدل 26 بلا تسمية
+          IconButton(
+            tooltip: 'تقليل الكمية',
+            onPressed: () => _changeCartQty(it, -1),
+            icon: const Icon(Icons.remove_rounded, size: 16),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
           ),
           SizedBox(
             width: 30,
@@ -288,13 +289,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
             ),
           ),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => _changeCartQty(it, 1),
-            child: const Padding(
-              padding: EdgeInsets.all(5),
-              child: Icon(Icons.add_rounded, size: 16, color: Color(0xFF059669)),
-            ),
+          IconButton(
+            tooltip: 'زيادة الكمية',
+            onPressed: () => _changeCartQty(it, 1),
+            icon: const Icon(Icons.add_rounded, size: 16, color: Color(0xFF059669)),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
           ),
         ],
       ),
@@ -773,51 +774,55 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
                           ),
                           const SizedBox(height: 8),
-                          ..._deliveryOffices.map((off) {
-                            final sel = _selectedOffice?.id == off.id;
-                            final cs = Theme.of(context).colorScheme;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: () {
-                                  context.read<AppState>().setSelectedDeliveryOffice(off.id);
-                                  setState(() {
-                                    _selectedOffice = off;
-                                    _previewData = null;
-                                  });
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: sel ? cs.primary.withValues(alpha: 0.08) : A2Z.bgOf(context),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: sel ? cs.primary : A2Z.lineOf(context), width: sel ? 1.5 : 1),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.business_rounded, size: 18, color: sel ? cs.primary : A2Z.ink3Of(context)),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(off.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
-                                            Text('${off.city} • ${off.estimatedTime} • ★ ${off.rating.toStringAsFixed(1)}',
-                                                style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
-                                          ],
+                          // (REQ العميل): أكثر من 3 مكاتب توصيل → قائمة منسدلة لتوفير ارتفاع الشاشة؛
+                          // ثلاثة فما أقل تبقى صفوف غنية بالمعلومات (الاسم • المدينة • الوقت • التقييم • الرسوم)
+                          if (_deliveryOffices.length > 3) _deliveryOfficeDropdown(),
+                          if (_deliveryOffices.length <= 3)
+                            ..._deliveryOffices.map((off) {
+                              final sel = _selectedOffice?.id == off.id;
+                              final cs = Theme.of(context).colorScheme;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () {
+                                    context.read<AppState>().setSelectedDeliveryOffice(off.id);
+                                    setState(() {
+                                      _selectedOffice = off;
+                                      _previewData = null;
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: sel ? cs.primary.withValues(alpha: 0.08) : A2Z.bgOf(context),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: sel ? cs.primary : A2Z.lineOf(context), width: sel ? 1.5 : 1),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.business_rounded, size: 18, color: sel ? cs.primary : A2Z.ink3Of(context)),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(off.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                                              Text('${off.city} • ${off.estimatedTime} • ★ ${off.rating.toStringAsFixed(1)}',
+                                                  style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                      Text(
-                                        '${Money.fmt(off.fee)} ر.ي',
-                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: sel ? cs.primary : A2Z.inkOf(context), fontFamily: 'A2Z'),
-                                      ),
-                                    ],
+                                        Text(
+                                          '${Money.fmt(off.fee)} ر.ي',
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: sel ? cs.primary : A2Z.inkOf(context), fontFamily: 'A2Z'),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            );
-                          }),
+                              );
+                            }),
                         ],
                       ],
                     ),
@@ -969,16 +974,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                         const SizedBox(height: 12),
                         // v16.9.3 (REQ العميل): عرض احترافي بصفوف اختيار بنمط التطبيقات
                         // الصحيحة — مجموعات: من محفظتك • عند الاستلام • دفع مباشر
-                        _payGroupLabel('الدفع من محفظتك'),
-                        _payMethodRow('DIGITAL', 'من رصيدي', 'خصم فوري من الجيب الذي تختاره', Icons.account_balance_wallet_rounded),
-                        _payMethodRow('GIFT', 'سلة الإهداء', 'الدفع من سلة هدية وصلتك', Icons.shopping_basket_rounded),
-                        _payMethodRow('VOUCHER', 'قسيمة', 'تغطي القسيمة جزءاً والباقي من جيبك', Icons.local_offer_rounded),
-                        _payGroupLabel('عند الاستلام'),
-                        _payMethodRow('CASH', 'نقدي', 'تدفع نقداً للكابتن أو التاجر', Icons.payments_rounded),
-                        _payMethodRow('OTHER', 'شخص آخر يدفع عني', 'يُكتب اسم الدافع ويُبلّغ به عند التسليم', Icons.people_alt_rounded),
-                        _payGroupLabel('دفع مباشر — بدون تغذية'),
-                        _payMethodRow('EWALLET', 'محفظتي الإلكترونية', 'جوالي / ون كاش / جيب — يصدر رصيد مستحق للتاجر', Icons.smartphone_rounded),
-                        _payMethodRow('BANK', 'حسابي البنكي', 'تحويل بنكي مباشر — يصدر رصيد مستحق للتاجر', Icons.account_balance_rounded),
+                        // (REQ العميل لاحقاً): سبع طرق الدفع في قائمة منسدلة —
+                        // صفوف الراديو كانت تستهلك نحو 600px من ارتفاع الشاشة
+                        _payMethodDropdown(),
                         if (_payMethod == 'OTHER') ...[
                           const SizedBox(height: 12),
                           TextField(
@@ -1201,7 +1199,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               spacing: 6,
                               runSpacing: 6,
                               children: _giftBaskets.map((g) => ChoiceChip(
-                                    label: Text('${g.giftNumber} • متبقي ${g.remaining ~/ 100} ر.ي'),
+                                    label: Text('${g.giftNumber} • متبقي ${Money.fmt(g.remaining)} ر.ي'),
                                     selected: _selectedGift?.id == g.id,
                                     onSelected: (_) => setState(() {
                                       _selectedGift = g;
@@ -1276,7 +1274,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'سيُخصم من جيب ${_selectedPocket!.currency} ما يعادل ${_totalYer ~/ 100} ر.ي بسعر الصرف المعتمد دون أي عمولة إضافية',
+                                      'سيُخصم من جيب ${_selectedPocket!.currency} ما يعادل ${Money.fmt(_totalYer)} ر.ي بسعر الصرف المعتمد دون أي عمولة إضافية',
                                       style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700),
                                     ),
                                   ),
@@ -1659,98 +1657,189 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
 
   // ============================================================
   // v16.9.3 (REQ العميل): عرض طرق الدفع بنمط التطبيقات الصحيحة —
-  // صفوف اختيار (Radio Rows) واعية بالثيم بدل البطاقات البيضاء المكسورة
+  // (REQ العميل لاحقاً) السبع طرق في قائمة منسقلة DropdownButtonFormField:
+  // صفوف الاختيار كانت تستهلك نحو 600px من ارتفاع الشاشة. عناوين المجموعات
+  // الثلاث تُعرض داخل القائمة كعناصر معطّلة (لا تُختار)، ووصف الخيار
+  // المحدد يظهر أسفل الحقل. الوظيفة كما هي: كل تبديل يُعيد ضبط الحقول
+  // التابعة (الوسيلة المضافة، السلة، الدفع المباشر، المعاينة) كما كان صف الراديو.
   // ============================================================
 
-  /// عنوان مجموعة داخل طرق الدفع
-  Widget _payGroupLabel(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 7),
-      child: Row(
-        children: [
-          Container(
-            width: 3,
-            height: 11,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(2),
+  /// خيارات الدفع: المعرّف + العنوان + الوصف + الأيقونة (بترتيب الراديو السابق)
+  static const List<(String id, String title, String sub, IconData icon)> _payMethods = [
+    ('DIGITAL', 'من رصيدي', 'خصم فوري من الجيب الذي تختاره', Icons.account_balance_wallet_rounded),
+    ('GIFT', 'سلة الإهداء', 'الدفع من سلة هدية وصلتك', Icons.shopping_basket_rounded),
+    ('VOUCHER', 'قسيمة', 'تغطي القسيمة جزءاً والباقي من جيبك', Icons.local_offer_rounded),
+    ('CASH', 'نقدي', 'تدفع نقداً للكابتن أو التاجر', Icons.payments_rounded),
+    ('OTHER', 'شخص آخر يدفع عني', 'يُكتب اسم الدافع ويُبلّغ به عند التسليم', Icons.people_alt_rounded),
+    ('EWALLET', 'محفظتي الإلكترونية', 'جوالي / ون كاش / جيب — يصدر رصيد مستحق للتاجر', Icons.smartphone_rounded),
+    ('BANK', 'حسابي البنكي', 'تحويل بنكي مباشر — يصدر رصيد مستحق للتاجر', Icons.account_balance_rounded),
+  ];
+
+  /// عنوان مجموعة يُدرج قبل خيار الدفع المفتاح به (كما كانت التسميات في صفوف الراديو)
+  static const Map<String, String> _payGroupHeaders = {
+    'DIGITAL': 'الدفع من محفظتك',
+    'CASH': 'عند الاستلام',
+    'EWALLET': 'دفع مباشر — بدون تغذية',
+  };
+
+  Widget _payMethodDropdown() {
+    final cs = Theme.of(context).colorScheme;
+    final current = _payMethods.firstWhere((m) => m.$1 == _payMethod, orElse: () => _payMethods.first);
+    final items = <DropdownMenuItem<String>>[];
+    for (final m in _payMethods) {
+      final header = _payGroupHeaders[m.$1];
+      if (header != null) {
+        items.add(
+          DropdownMenuItem<String>(
+            value: null, // عنوان مجموعة: غير قابل للاختار
+            enabled: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 2),
+              child: Row(
+                children: [
+                  Container(
+                    width: 3,
+                    height: 11,
+                    decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(2)),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      header,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 7),
-          Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
-        ],
-      ),
+        );
+      }
+      items.add(
+        DropdownMenuItem<String>(
+          value: m.$1,
+          child: Row(
+            children: [
+              Icon(m.$4, size: 18, color: cs.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  m.$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: _payMethod,
+          isExpanded: true,
+          borderRadius: BorderRadius.circular(14),
+          decoration: InputDecoration(
+            labelText: 'طريقة الدفع',
+            filled: true,
+            fillColor: A2Z.softBgOf(context),
+            prefixIcon: Icon(current.$4, size: 20, color: cs.primary),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          ),
+          items: items,
+          onChanged: (v) {
+            if (v == null) return;
+            setState(() {
+              _payMethod = v;
+              _directPayId = null;
+              _directPayCode = null;
+              _directPayNumber = null;
+              _selectedPm = null;
+              _selectedGift = null;
+              _previewData = null;
+            });
+          },
+        ),
+        const SizedBox(height: 6),
+        Text(
+          current.$3,
+          key: ValueKey('pay-sub-${current.$1}'),
+          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.35),
+        ),
+      ],
     );
   }
 
-  /// صف اختيار طريقة دفع — أيقونة صندوق ملوّن + عنوان ووصف + مؤشر اختيار دائري
-  Widget _payMethodRow(String id, String title, String sub, IconData icon) {
-    final active = _payMethod == id;
+  /// (REQ العميل): مكاتب التوصيل أكثر من 3 → قائمة منسقلة DropdownButtonFormField.
+  /// تحتفظ بكل معلومات المكتب (المدينة • مدة التوصيل • التقييم • الرسوم) داخل
+  /// القائمة وفي سطر التفاصيل أسفلها، وتُحدّث الاختيار في AppState كما كانت الصفوف.
+  Widget _deliveryOfficeDropdown() {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: active ? cs.primary.withValues(alpha: 0.06) : cs.surface,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: () => setState(() {
-            _payMethod = id;
-            _directPayId = null;
-            _directPayCode = null;
-            _directPayNumber = null;
-            _selectedPm = null;
-            _selectedGift = null;
-            _previewData = null;
-          }),
+    final off = _selectedOffice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<int>(
+          initialValue: off?.id,
+          isExpanded: true,
           borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: active ? cs.primary : cs.outline.withValues(alpha: 0.5),
-                width: active ? 1.5 : 1.0,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: (active ? cs.primary : A2Z.ink3Of(context)).withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(icon, size: 19, color: active ? cs.primary : A2Z.ink3Of(context)),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: active ? cs.primary : A2Z.inkOf(context))),
-                      const SizedBox(height: 1),
-                      Text(sub, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), height: 1.3)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // مؤشر الاختبار الدائري (نمط التطبيقات الصحيحة)
-                Container(
-                  width: 21,
-                  height: 21,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: active ? cs.primary : Colors.transparent,
-                    border: Border.all(color: active ? cs.primary : cs.outline.withValues(alpha: 0.7), width: active ? 0 : 1.6),
-                  ),
-                  child: active ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
-                ),
-              ],
-            ),
+          decoration: InputDecoration(
+            labelText: 'مكتب التوصيل',
+            filled: true,
+            fillColor: A2Z.softBgOf(context),
+            prefixIcon: Icon(Icons.business_rounded, size: 20, color: cs.primary),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           ),
+          items: _deliveryOffices
+              .map((o) => DropdownMenuItem<int>(
+                    value: o.id,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            o.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${Money.fmt(o.fee)} ر.ي',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            fontFamily: 'A2Z',
+                            color: o.id == off?.id ? cs.primary : A2Z.inkOf(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ))
+              .toList(),
+          onChanged: (id) {
+            if (id == null) return;
+            context.read<AppState>().setSelectedDeliveryOffice(id);
+            setState(() {
+              _selectedOffice = _deliveryOffices.where((o) => o.id == id).firstOrNull ?? _selectedOffice;
+              _previewData = null;
+            });
+          },
         ),
-      ),
+        if (off != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            '${off.city} • ${off.estimatedTime} • التقييم ${off.rating.toStringAsFixed(1)} من 5 • رسوم التوصيل ${Money.fmt(off.fee)} ر.ي',
+            key: ValueKey('office-sub-${off.id}'),
+            style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.35),
+          ),
+        ],
+      ],
     );
   }
 

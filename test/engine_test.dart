@@ -364,6 +364,44 @@ void main() {
       expect(r3.message, contains('سقف التفويض'));
     });
 
+    // v16.30 (QA — P0): البيع النقدي كان لا يخصم المخزون إطلاقاً (السلة للمبلغ فقط)
+    test('بيع نقدي مع أصناف السلة يخصم المخزون ويعيد رمز البيع', () async {
+      final r = await ord.posCashSale(
+        cashierId: cashier,
+        storeId: storeId,
+        amount: 300000,
+        items: [
+          {'productId': productId, 'qty': 2},
+        ],
+      );
+      expect(r.ok, isTrue);
+      expect((r.data['saleCode'] ?? '').toString(), isNotEmpty);
+      final d = await Db.instance();
+      final prod = (await d.query('products', where: 'id = ?', whereArgs: [productId])).first;
+      expect(prod['stock'], 8); // 10 - 2
+    });
+
+    // v16.30 (QA — P0): البيع الرقمي أيضاً كان لا يخصم المخزون
+    test('بيع رقمي مع أصناف السلة يخصم المخزون', () async {
+      final gen = await eng.createPosAuthCode(userId: ziad, amount: 500000);
+      final code = gen.data['code'] as String;
+      final r = await ord.posDigitalSale(
+        cashierId: cashier,
+        storeId: storeId,
+        customerPhone: '770000001',
+        amount: 200000,
+        authCode: code,
+        items: [
+          {'productId': productId, 'qty': 1},
+        ],
+      );
+      expect(r.ok, isTrue);
+      expect((r.data['saleCode'] ?? '').toString(), isNotEmpty);
+      final d = await Db.instance();
+      final prod = (await d.query('products', where: 'id = ?', whereArgs: [productId])).first;
+      expect(prod['stock'], 9); // 10 - 1
+    });
+
     test('بيع نقدي ثم إيداع بنكي يُودع للتاجر', () async {
       final r = await ord.posCashSale(cashierId: cashier, storeId: storeId, amount: 150000);
       expect(r.ok, isTrue);

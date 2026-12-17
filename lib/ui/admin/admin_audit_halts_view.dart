@@ -62,8 +62,8 @@ class _AdminAuditHaltsViewState extends State<AdminAuditHaltsView> with SingleTi
           indicatorWeight: 3,
           labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
           tabs: const [
-            Tab(text: 'قاطع الدائرة والتوقفات ⚡'),
-            Tab(text: 'سجل التدقيق الأمني 🛡️'),
+            Tab(text: 'قاطع الدائرة والتوقفات'),
+            Tab(text: 'سجل التدقيق الأمني'),
           ],
         ),
       ),
@@ -486,6 +486,9 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
               controller: noteCtrl,
               maxLines: 2,
               decoration: InputDecoration(
+                // QA: حقل بلا تسمية — أُضيفت تسمية واضحة
+                labelText: 'ملاحظة الإغلاق الرقابي',
+                alignLabelWithHint: true,
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -504,7 +507,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
               Navigator.pop(ctx);
               setState(() {});
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تمت معالجة التوقف بنجاح ✓'), backgroundColor: Color(0xFF16A34A)),
+                const SnackBar(content: Text('تمت معالجة التوقف واستئناف الخدمة'), backgroundColor: Color(0xFF16A34A)),
               );
             },
             child: const Text('تأكيد الاستئناف', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),

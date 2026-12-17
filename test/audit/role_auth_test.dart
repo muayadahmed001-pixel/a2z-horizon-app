@@ -123,7 +123,8 @@ void main() {
       expect(find.byType(JoinFlowSheet), findsNothing);
       expect(find.byType(LoginScreen), findsOneWidget);
       // لا أثر في القاعدة من تصفح شاشة الدخول
-      expect(await q(tester, () => d.count('users')), equals(12));
+      // v16.30: أُضيف حساب وكيل تغذية تجريبي (AGENT) — إجمالي 13 مستخدماً
+      expect(await q(tester, () => d.count('users')), equals(13));
 
       await finish(tester, restore);
     }));

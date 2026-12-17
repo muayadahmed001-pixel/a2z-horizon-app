@@ -117,9 +117,9 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<int>(
@@ -401,7 +401,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                                   );
                                   if (!context.mounted) return;
                                   setState(() => _isSavingSettings = false);
-                                  toast(context, 'تم حفظ إعدادات التوصيل والنطاق بنجاح ✓');
+                                  toast(context, 'تم حفظ إعدادات التوصيل والنطاق بنجاح');
                                   app.bump();
                                 },
                           icon: _isSavingSettings
@@ -431,10 +431,10 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: _selectedTab == 0 ? const Color(0xFF0D47A1) : A2Z.surfaceOf(context),
+                          color: _selectedTab == 0 ? A2Z.primaryOf(context) : A2Z.surfaceOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: _selectedTab == 0 ? const Color(0xFF0D47A1) : const Color(0xFFCBD5E1),
+                            color: _selectedTab == 0 ? A2Z.primaryOf(context) : A2Z.lineOf(context),
                           ),
                         ),
                         child: Text(
@@ -443,7 +443,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 12.5,
-                            color: _selectedTab == 0 ? Colors.white : const Color(0xFF334155),
+                            color: _selectedTab == 0 ? Colors.white : A2Z.inkOf(context),
                           ),
                         ),
                       ),
@@ -457,10 +457,10 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: _selectedTab == 1 ? const Color(0xFF0D47A1) : A2Z.surfaceOf(context),
+                          color: _selectedTab == 1 ? A2Z.primaryOf(context) : A2Z.surfaceOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: _selectedTab == 1 ? const Color(0xFF0D47A1) : const Color(0xFFCBD5E1),
+                            color: _selectedTab == 1 ? A2Z.primaryOf(context) : A2Z.lineOf(context),
                           ),
                         ),
                         child: Text(
@@ -469,7 +469,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 12.5,
-                            color: _selectedTab == 1 ? Colors.white : const Color(0xFF334155),
+                            color: _selectedTab == 1 ? Colors.white : A2Z.inkOf(context),
                           ),
                         ),
                       ),

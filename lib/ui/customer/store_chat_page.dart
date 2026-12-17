@@ -308,7 +308,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(widget.storeName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                  Text('سجل الدردشة محفوظ • متصل الآن • ${_msgs.length} رسالة', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                  Text('سجل الدردشة محفوظ • ${_msgs.length} رسالة', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                 ],
               ),
             ),

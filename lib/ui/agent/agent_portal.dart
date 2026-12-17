@@ -102,6 +102,7 @@ class _AgentPortalState extends State<AgentPortal> {
             AgentHomeTab(
               pendingCount: _pendingCount,
               onGoTab: _goTab,
+              onOpenWallet: _openWallet,
             ),
             AgentRequestsTab(
               filter: _requestFilter,
@@ -166,7 +167,9 @@ class _AgentPortalState extends State<AgentPortal> {
 class AgentHomeTab extends StatelessWidget {
   final int pendingCount;
   final ValueChanged<int> onGoTab;
-  const AgentHomeTab({super.key, required this.pendingCount, required this.onGoTab});
+  /// فتح المحفظة بوضع محدد (0 = تغذية، 1 = استرداد) — كان «استرداد الرصيد» يفتح وضع التغذية
+  final void Function(int mode) onOpenWallet;
+  const AgentHomeTab({super.key, required this.pendingCount, required this.onGoTab, required this.onOpenWallet});
 
   @override
   Widget build(BuildContext context) {
@@ -220,13 +223,13 @@ class AgentHomeTab extends StatelessWidget {
                         icon: Icons.south_west_rounded,
                         label: 'تغذية عميل',
                         tint: cs.primary,
-                        onTap: () => onGoTab(2),
+                        onTap: () => onOpenWallet(0),
                       ),
                       _HomeQuickAction(
                         icon: Icons.north_east_rounded,
                         label: 'استرداد الرصيد',
                         tint: const Color(0xFFB45309),
-                        onTap: () => onGoTab(2),
+                        onTap: () => onOpenWallet(1),
                       ),
                       _HomeQuickAction(
                         icon: Icons.pending_actions_rounded,
@@ -321,7 +324,11 @@ class _HomeQuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return GestureDetector(
+    // دلالة زر لقارئ الشاشة (GestureDetector وحده لا يُعلن كزر)
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
       onTap: () {
         HapticFeedback.lightImpact();
         onTap();
@@ -370,6 +377,7 @@ class _HomeQuickAction extends StatelessWidget {
             style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: cs.onSurface),
           ),
         ],
+      ),
       ),
     );
   }
@@ -834,7 +842,8 @@ class _RequestCardState extends State<_RequestCard> {
         content: TextField(
           controller: ctrl,
           maxLines: 2,
-          decoration: const InputDecoration(hintText: 'مثال: الجليبة غير كافية حالياً — جرب لاحقاً'),
+          maxLength: 300,
+          decoration: const InputDecoration(labelText: 'سبب الرفض (اختياري)', hintText: 'مثال: الجليبة غير كافية حالياً — جرب لاحقاً', counterText: ''),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
@@ -1287,49 +1296,56 @@ class _DirectOpCardState extends State<_DirectOpCard> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     final phone = _phoneCtrl.text.trim().replaceAll(RegExp(r'\D'), '');
     final amount = _amountCtrl.text.trim().replaceAll(',', '');
-    if (phone.length < 4) {
-      toast(context, 'أدخل رقم هاتف صحيحاً للمستخدم', error: true);
+    // التحقق كله قبل حوار التأكيد — كان رمز التفويض يُفحص بعده وبعد قفل الزر،
+    // فيبقى الزر معطلاً (busy) إلى الأبد عند نقص الرمز
+    if (phone.length < 9 || phone.length > 15) {
+      toast(context, 'أدخل رقم هاتف صحيحاً للمستخدم (9 أرقام على الأقل)', error: true);
       return;
     }
     final amt = double.tryParse(amount);
-    if (amt == null || amt <= 0) {
+    if (amt == null || !amt.isFinite || amt <= 0) {
       toast(context, 'أدخل مبلغاً صحيحاً أكبر من صفر', error: true);
       return;
     }
+    final authCode = _authCodeCtrl.text.trim();
+    if (widget.mode != 'FUND' && (authCode.length != 6 || !RegExp(r'^\d{6}$').hasMatch(authCode))) {
+      toast(context, 'أدخل رمز تفويض العميل المكون من 6 أرقام', error: true);
+      return;
+    }
     final app = context.read<AppState>();
+    final amtLabel = ServerAmt.fmt(amount, cur: _currency);
     final okGo = await confirmMoney(
       context,
       title: widget.mode == 'FUND' ? 'تأكيد التغذية المباشرة' : 'تأكيد الاسترداد النقدي',
       amountLine: widget.mode == 'FUND'
-          ? 'سيُخصم $amount $_currency من جليبتك ويُضاف لجيب العميل $phone'
-          : 'سيُخصم $amount $_currency من جيب العميل $phone وتصرفه نقداً',
+          ? 'سيُخصم $amtLabel $_currency من جليبتك ويُضاف لجيب العميل $phone'
+          : 'سيُخصم $amtLabel $_currency من جيب العميل $phone وتصرفه نقداً',
       confirmLabel: widget.mode == 'FUND' ? 'تنفيذ التغذية' : 'صرف الاسترداد',
     );
-    if (!okGo) return;
+    if (!okGo || !mounted) return;
     setState(() => _busy = true);
-    final authCode = _authCodeCtrl.text.trim();
-    if (widget.mode != 'FUND' && authCode.length < 4) {
-      toast(context, 'أدخل رمز تفويض العميل (6 أرقام)', error: true);
-      return;
-    }
-    final r = widget.mode == 'FUND'
-        ? await app.agentFeedUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim())
-        : await app.agentRefundUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim(), authCode: authCode);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    toast(
-      context,
-      _friendlyMsg(r.message, widget.mode == 'FUND' ? 'تعذر تنفيذ التغذية — تحقق من الاتصال أو رصيد جليبتك' : 'تعذر صرف الاسترداد — تحقق من الاتصال أو رصيد العميل'),
-      error: !r.ok,
-    );
-    if (r.ok) {
-      HapticFeedback.mediumImpact();
-      _amountCtrl.clear();
-      _noteCtrl.clear();
-      _phoneCtrl.clear();
-      _authCodeCtrl.clear();
+    try {
+      final r = widget.mode == 'FUND'
+          ? await app.agentFeedUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim())
+          : await app.agentRefundUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim(), authCode: authCode);
+      if (!mounted) return;
+      toast(
+        context,
+        _friendlyMsg(r.message, widget.mode == 'FUND' ? 'تعذر تنفيذ التغذية — تحقق من الاتصال أو رصيد جليبتك' : 'تعذر صرف الاسترداد — تحقق من الاتصال أو رصيد العميل'),
+        error: !r.ok,
+      );
+      if (r.ok) {
+        HapticFeedback.mediumImpact();
+        _amountCtrl.clear();
+        _noteCtrl.clear();
+        _phoneCtrl.clear();
+        _authCodeCtrl.clear();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -1435,6 +1451,8 @@ class _DirectOpCardState extends State<_DirectOpCard> {
                   controller: _amountCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textDirection: TextDirection.ltr,
+                  // أرقام فقط (وكسور عشرية للعملات غير اليمنية) — كانت الحروف تُقبل ثم يفشل التحليل
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(Money.allowsDecimals(_currency) ? r'[0-9.,]' : r'[0-9,]'))],
                   decoration: InputDecoration(
                     labelText: 'المبلغ',
                     prefixIcon: const Icon(Icons.payments_rounded, size: 20),
@@ -1515,28 +1533,30 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
   Future<void> _submit() async {
     final amount = _amountCtrl.text.trim().replaceAll(',', '');
     final amt = double.tryParse(amount);
-    if (amt == null || amt <= 0) {
+    if (amt == null || !amt.isFinite || amt <= 0) {
       toast(context, 'أدخل مبلغاً صحيحاً', error: true);
       return;
     }
     // REQ 30/11: حد التسوية الذاتي — لا تجاوز لما حدده الوكيل لنفسه
     final lim = _limits?.limitFor(_currency);
     final settleLimit = double.tryParse((lim?['settleLimit'] ?? '0').toString().replaceAll(',', '')) ?? 0;
+    final limitLabel = ServerAmt.fmt(settleLimit.toStringAsFixed(settleLimit.truncateToDouble() == settleLimit ? 0 : 2), cur: _currency);
     if (settleLimit > 0 && amt > settleLimit) {
-      setState(() => _limitError = 'يتجاوز حد التسوية الذي حددته (${settleLimit.toStringAsFixed(settleLimit.truncateToDouble() == settleLimit ? 0 : 2)} $_currency) — عدّله من «ضبط الحدود والعمولات»');
+      setState(() => _limitError = 'يتجاوز حد التسوية الذي حددته ($limitLabel $_currency) — عدّله من «ضبط الحدود والعمولات»');
       return;
     }
     setState(() => _limitError = null);
     final app = context.read<AppState>();
+    final amtLabel = ServerAmt.fmt(amount, cur: _currency);
     final okGo = await confirmMoney(
       context,
       title: 'تأكيد طلب التسوية',
       amountLine: _direction == 'IN'
-          ? 'سلّمت الإدارة $amount $_currency محصّلة — سترتفع جليبتك بعد اعتماد الإدارة'
-          : 'طلبت صرف $amount $_currency لك — ستنخفض الجليبة بعد صرفها',
+          ? 'سلّمت الإدارة $amtLabel $_currency محصّلة — سترتفع جليبتك بعد اعتماد الإدارة'
+          : 'طلبت صرف $amtLabel $_currency لك — ستنخفض الجليبة بعد صرفها',
       confirmLabel: 'إرسال الطلب',
     );
-    if (!okGo) return;
+    if (!okGo || !mounted) return;
     setState(() => _busy = true);
     final r = await app.agentSettleRequest(direction: _direction, currency: _currency, amount: amount, note: _noteCtrl.text.trim());
     if (!mounted) return;
@@ -1587,7 +1607,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
                   ),
                   items: Currencies.all
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5))))
+                      .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5))))
                       .toList(),
                   onChanged: (v) => setState(() => _currency = v ?? 'YER'),
                 ),
@@ -1599,6 +1619,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
                   controller: _amountCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textDirection: TextDirection.ltr,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(Money.allowsDecimals(_currency) ? r'[0-9.,]' : r'[0-9,]'))],
                   decoration: InputDecoration(
                     labelText: 'المبلغ',
                     filled: true,
@@ -1635,7 +1656,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
             const SizedBox(height: 8),
           ],
           if (_limitError != null) ...[
-            Text(_limitError!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFFB91C1C))),
+            Text(_limitError!, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context))),
             const SizedBox(height: 8),
           ],
           PremiumGradientButton(

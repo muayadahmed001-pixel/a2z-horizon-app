@@ -33,6 +33,8 @@ class A2ZBottomSheet {
     // وجسم A2ZSheetBody لا يرسم مقبضاً ثانياً — كان المقبض يظهر مرتين.
     return showModalBottomSheet<T>(
       context: context,
+      // v16.30 (QA): تسمية عربية واضحة لقارئ الشاشة بدل «رفض» الافتراضية
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       isDismissible: isDismissible,
       enableDrag: enableDrag,

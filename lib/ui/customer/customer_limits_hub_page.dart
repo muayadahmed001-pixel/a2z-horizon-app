@@ -102,7 +102,7 @@ class _CustomerLimitsHubPageState extends State<CustomerLimitsHubPage> {
                                         color: Colors.white.withValues(alpha: 0.18),
                                         borderRadius: BorderRadius.circular(20),
                                       ),
-                                      child: Text(verified ? 'موثق ✓' : 'غير موثق', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                                      child: Text(verified ? 'موثّق' : 'غير موثّق', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                                     ),
                                   ],
                                 ),

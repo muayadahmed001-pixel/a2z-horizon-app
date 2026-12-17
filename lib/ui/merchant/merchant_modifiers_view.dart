@@ -3,12 +3,21 @@
 // شاشة مستقلة مخصصة لزر "الإضافات" في لوحة إدارة التاجر
 // ============================================================
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../../core/theme.dart';
+
+/// صيغة عربية سليمة للعدد مع الكلمة (نفس منطق بوابة التاجر): 1 → one • 2 → two • 3-10 → "$n few" • غير ذلك → "$n many"
+String _countAr(int n, {required String one, required String two, required String few, required String many}) {
+  if (n == 1) return one;
+  if (n == 2) return two;
+  if (n >= 3 && n <= 10) return '$n $few';
+  return '$n $many';
+}
 
 class MerchantModifiersView extends StatefulWidget {
   final int? storeId;
@@ -33,6 +42,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
     final priceCtrl = TextEditingController(text: '300');
     String selectedCat = 'إضافات';
     int? selectedStoreId = _activeStoreId ?? (stores.isNotEmpty ? stores.first.id : null);
+    bool saving = false; // v16.18.4 (QA): منع الضغط المزدوج أثناء الحفظ
 
     final categories = ['إضافات', 'تغليف', 'أحجام', 'نكهات', 'عام'];
 
@@ -56,19 +66,19 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   child: Container(
                     width: 44,
                     height: 4,
-                    decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(color: A2Z.lineOf(ctx), borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.tune_rounded, color: Color(0xFF0D47A1), size: 24),
-                    SizedBox(width: 8),
-          Text('إضافة خيار تخصيص جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                    Icon(Icons.tune_rounded, color: A2Z.primaryOf(ctx), size: 24),
+                    const SizedBox(width: 8),
+                    Text('إضافة خيار تخصيص جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(ctx))),
                   ],
                 ),
                 const SizedBox(height: 6),
-                const Text('تتيح الإضافات للمتسوق تخصيص طلبه مثل التغليف والنكهات', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                Text('تتيح الإضافات للمتسوق تخصيص طلبه مثل التغليف والنكهات', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx))),
                 const Divider(height: 24),
 
                 if (stores.isNotEmpty) ...[
@@ -111,9 +121,11 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                 ),
                 const SizedBox(height: 12),
 
+                // v16.18.4 (QA): أرقام فقط (لا سالب ولا نص) + تحقق من السعر عند الحفظ
                 TextField(
                   controller: priceCtrl,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
                   decoration: InputDecoration(
                     labelText: 'سعر الإضافة الإضافي (ر.ي)',
                     hintText: '300 (أدخل 0 إذا كان مجانياً)',
@@ -124,34 +136,50 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                 const SizedBox(height: 22),
 
                 FilledButton.icon(
-                  onPressed: () async {
-                    if (titleCtrl.text.trim().isEmpty) {
-                      toast(ctx, 'يرجى كتابة اسم الإضافة', error: true);
-                      return;
-                    }
-                    if (selectedStoreId == null) {
-                      toast(ctx, 'يرجى اختيار المتجر', error: true);
-                      return;
-                    }
-                    final extraPriceVal = (int.tryParse(priceCtrl.text.trim()) ?? 0) * 100;
+                  // v16.18.4 (QA): تعطيل الزر أثناء الحفظ لمنع التكرار + مؤشر انتظار + بلا رموز
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final title = titleCtrl.text.trim();
+                          if (title.isEmpty) {
+                            toast(ctx, 'يرجى كتابة اسم الإضافة', error: true);
+                            return;
+                          }
+                          final sid = selectedStoreId;
+                          if (sid == null) {
+                            toast(ctx, 'يرجى اختيار المتجر', error: true);
+                            return;
+                          }
+                          final riyals = int.tryParse(priceCtrl.text.trim());
+                          if (riyals == null || riyals < 0) {
+                            toast(ctx, 'أدخل سعراً صحيحاً بالريال — 0 تعني مجاني', error: true);
+                            return;
+                          }
+                          setMState(() => saving = true);
+                          final extraPriceVal = riyals * 100;
 
-                    final res = await app.repo.createModifier(
-                      storeId: selectedStoreId!,
-                      title: titleCtrl.text.trim(),
-                      extraPrice: extraPriceVal,
-                      category: selectedCat,
-                    );
+                          final res = await app.repo.createModifier(
+                            storeId: sid,
+                            title: title,
+                            extraPrice: extraPriceVal,
+                            category: selectedCat,
+                          );
 
-                    if (!ctx.mounted) return;
-                    Navigator.pop(ctx);
-                    toast(context, res.message, error: !res.ok);
-                    if (res.ok) {
-                      setState(() {});
-                      app.bump();
-                    }
-                  },
-                  icon: const Icon(Icons.check_circle_rounded),
-                  label: const Text('حفظ وإتاحة الخيار للمتسوقين ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                          if (!ctx.mounted) return;
+                          if (!res.ok) {
+                            setMState(() => saving = false);
+                            toast(ctx, res.message, error: true);
+                            return;
+                          }
+                          Navigator.pop(ctx);
+                          toast(context, res.message);
+                          setState(() {});
+                          app.bump();
+                        },
+                  icon: saving
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.check_circle_rounded),
+                  label: const Text('حفظ وإتاحة الخيار للمتسوقين', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF0D47A1),
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -175,7 +203,8 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
     }
 
     return Scaffold(
-      appBar: A2ZAppBar(title: 'خيارات الإضافات والتخصيص (Modifiers)'),
+      // v16.18.4 (QA): عنوان عربي خالص (كان فيه «(Modifiers)» إنجليزية)
+      appBar: A2ZAppBar(title: 'خيارات الإضافات والتخصيص'),
       floatingActionButton: FutureBuilder<List<Store>>(
         future: app.repo.myStores(me.id),
         builder: (context, snap) {
@@ -221,9 +250,9 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<int>(
@@ -257,7 +286,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                       Expanded(
                         child: _buildMetric(
                           title: 'إجمالي الخيارات',
-                          value: '${modifiers.length}',
+                          value: Money.fmtInt(modifiers.length),
                           subtitle: 'خيارات مسجلة',
                           icon: Icons.tune_rounded,
                           color: const Color(0xFF0D47A1),
@@ -268,7 +297,8 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                       Expanded(
                         child: _buildMetric(
                           title: 'المتاحة للطلب',
-                          value: '$activeCount مفعلة',
+                          // v16.18.4 (QA): صياغة عربية للعدد + فواصل آلاف
+                          value: '${Money.fmtInt(activeCount)} ${_countAr(activeCount, one: 'مفعلة', two: 'مفعلتان', few: 'مفعلات', many: 'مفعلة')}',
                           subtitle: 'تظهر للمتسوقين',
                           icon: Icons.check_circle_outline_rounded,
                           color: const Color(0xFF059669),
@@ -284,7 +314,9 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('خيارات التخصيص للمتجر:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF1E293B))),
-                      Text('${modifiers.length} خيار', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+                      // v16.18.4 (QA): صياغة عربية للعدد + فواصل آلاف
+                      Text('${Money.fmtInt(modifiers.length)} ${_countAr(modifiers.length, one: 'خيار واحد', two: 'خياران', few: 'خيارات', many: 'خياراً')}',
+                          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), fontWeight: FontWeight.bold)),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -295,18 +327,19 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                       margin: const EdgeInsets.symmetric(vertical: 24),
                       padding: const EdgeInsets.all(32),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        // v16.18.4 (QA): ألوان السمة بدل الأبيض الثابت (وضع داكن)
+                        color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
-                      child: const Column(
+                      child: Column(
                         children: [
-                          Icon(Icons.tune_rounded, size: 48, color: Color(0xFF94A3B8)),
-                          SizedBox(height: 12),
-                          Text('لا توجد خيارات تخصيص حتى الآن', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF334155))),
-                          SizedBox(height: 6),
-                          Text('اضغط على "إضافة خيار جديد" لإضافة تغليف هدايا، نكهات إضافية، أو أحجام خاصة.',
-                              textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                          Icon(Icons.tune_rounded, size: 48, color: A2Z.mutedOf(context)),
+                          const SizedBox(height: 12),
+                          Text('لا توجد خيارات تخصيص حتى الآن', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context))),
+                          const SizedBox(height: 6),
+                          Text('اضغط على «إضافة خيار جديد» لإضافة تغليف هدايا، نكهات إضافية، أو أحجام خاصة.',
+                              textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                         ],
                       ),
                     )
@@ -361,9 +394,10 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        // v16.18.4 (QA): ألوان السمة بدل الأبيض الثابت (وضع داكن)
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
             color: A2Z.inkOf(context).withValues(alpha: 0.03),
@@ -389,18 +423,23 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      m.title,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: Color(0xFF1E293B)),
+                    // v16.18.4 (QA): Expanded لمنع overflow مع الأسماء الطويلة
+                    Expanded(
+                      child: Text(
+                        m.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.inkOf(context)),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: A2Z.softBgOf(context),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Text(m.category, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.bold)),
+                      child: Text(m.category, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -445,7 +484,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
               if (ok == true) {
                 await app.repo.deleteModifier(m.id);
                 if (!context.mounted) return;
-                toast(context, 'تم حذف الخيار بنجاح ✓');
+                toast(context, 'تم حذف الخيار «${m.title}»');
                 setState(() {});
                 app.bump();
               }

@@ -15,9 +15,7 @@ import '../common/widgets.dart';
 import '../common/sheets.dart';
 
 class RiderHistoryEarningsView extends StatefulWidget {
-  final VoidCallback? onBack;
-
-  const RiderHistoryEarningsView({super.key, this.onBack});
+  const RiderHistoryEarningsView({super.key});
 
   @override
   State<RiderHistoryEarningsView> createState() => _RiderHistoryEarningsViewState();
@@ -25,7 +23,6 @@ class RiderHistoryEarningsView extends StatefulWidget {
 
 class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
   String _timeFilter = 'ALL'; // ALL, TODAY, WEEK
-  bool _handingOver = false; // قفل الازدواج أثناء تسجيل توريد النقد
 
   @override
   Widget build(BuildContext context) {
@@ -37,21 +34,12 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'أرباحي وسجل التوصيلات',
-          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17),
-        ),
-        leading: widget.onBack != null
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                tooltip: 'رجوع',
-                onPressed: widget.onBack,
-              )
-            : null,
+      // شريط التطبيق الموحد (زر الثيم/تبديل البوابة كانا يختفيان في هذا التبويب)
+      appBar: A2ZAppBar(
+        title: 'أرباحي وسجل التوصيلات',
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             tooltip: 'تحديث',
             onPressed: () => setState(() {}),
           ),
@@ -97,6 +85,21 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           final totalCashCollected = cashDelivered.fold<int>(0, (sum, o) => sum + o.totalAmount);
           final settledCash = settlements.fold<int>(0, (sum, s) => sum + s.cashAmount);
           final cashInHand = totalCashCollected > settledCash ? (totalCashCollected - settledCash) : 0;
+          // العهدة لكل متجر على حدة (التسوية في المحرك تُسجَّل لمتجر واحد)
+          final collectedByStore = <int, int>{};
+          final ordersByStore = <int, int>{};
+          for (final o in cashDelivered) {
+            collectedByStore[o.storeId] = (collectedByStore[o.storeId] ?? 0) + o.totalAmount;
+            ordersByStore[o.storeId] = (ordersByStore[o.storeId] ?? 0) + 1;
+          }
+          for (final s in settlements) {
+            final left = (collectedByStore[s.storeId] ?? 0) - s.cashAmount;
+            collectedByStore[s.storeId] = left;
+          }
+          final pendingByStore = <int, int>{
+            for (final e in collectedByStore.entries)
+              if (e.value > 0) e.key: e.value,
+          };
 
           // Filter delivered orders
           List<Order> displayOrders;
@@ -333,19 +336,19 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'عهدة النقد المحصّل (الدفع عند الاستلام)',
                                   style: TextStyle(
                                     fontFamily: 'A2Z',
                                     fontWeight: FontWeight.w900,
                                     fontSize: 13.5,
-                                    color: Color(0xFF0F2038),
+                                    color: A2Z.inkOf(context),
                                   ),
                                 ),
                                 Text(
                                   cashInHand > 0
                                       ? 'مطلوب توريدها للكاشير / المتجر'
-                                      : 'تمت تسوية وتوريد جميع المبالغ بالكامل ✓',
+                                      : (cashDelivered.isEmpty ? 'لا توجد مبالغ نقدية محصلة لديك' : 'تمت تسوية وتوريد جميع المبالغ بالكامل ✓'),
                                   style: TextStyle(
                                     fontFamily: 'A2Z',
                                     fontSize: 11,
@@ -362,9 +365,9 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
+                          Text(
                             'المبلغ المعلق بيدك:',
-                            style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF64748B)),
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.ink3Of(context)),
                           ),
                           Text(
                             formatMoney(cashInHand, 'YER'),
@@ -386,10 +389,10 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
-                          onPressed: () => _openHandoverDialog(context, app, amount: cashInHand, cashDelivered: cashDelivered),
+                          onPressed: () => _openHandoverDialog(context, app, pendingByStore: pendingByStore, ordersByStore: ordersByStore),
                           icon: const Icon(Icons.handshake_outlined, size: 18),
                           label: const Text(
-                            'تسجيل توريد النقد للمتجر 🤝',
+                            'تسجيل توريد النقد للمتجر',
                             style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
                           ),
                         ),
@@ -429,7 +432,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                     ),
                     Text(
                       'اضغط للتفاصيل وقيد الأجرة',
-                      style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
                     ),
                   ],
                 ),
@@ -530,7 +533,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           fontFamily: 'A2Z',
           fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
           fontSize: 11.5,
-          color: sel ? Colors.white : const Color(0xFF475569),
+          color: sel ? Colors.white : A2Z.inkSoftOf(context),
         ),
       ),
       selectedColor: const Color(0xFF0D47A1),
@@ -616,7 +619,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                 ],
               ),
               const SizedBox(height: 10),
-              const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              Divider(height: 1, color: A2Z.lineOf(context)),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -624,7 +627,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                   Expanded(
                     child: Text(
                       'العنوان: ${o.deliveryAddress.isNotEmpty ? o.deliveryAddress : "صنعاء — تسليم مباشر"}',
-                      style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF475569)),
+                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.inkSoftOf(context)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -636,7 +639,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      isCash ? 'نقدي عند التسليم 💵' : 'دفع رقمي 💳',
+                      isCash ? 'نقدي عند التسليم' : 'دفع رقمي',
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontWeight: FontWeight.w800,
@@ -705,7 +708,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
             children: [
               KV('التاريخ', Dates.fmtFull(o.createdAt)),
               KV('العنوان', o.deliveryAddress.isNotEmpty ? o.deliveryAddress : 'صنعاء — تسليم مباشر'),
-              KV('طريقة الدفع', o.isPrepaid ? 'دفع رقمي 💳' : 'نقدي عند التسليم 💵'),
+              KV('طريقة الدفع', o.isPrepaid ? 'دفع رقمي' : 'نقدي عند التسليم'),
               KV('إجمالي المبلغ', formatMoney(o.grandTotal, o.currency), bold: true),
               KV('أجرة التوصيل (أتعابك)', formatMoney(o.deliveryFee, o.currency), bold: true),
               const SizedBox(height: 14),
@@ -790,12 +793,14 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
 
   // ============================================================
   // توريد النقد المحصّل للكاشير / المتجر — يُسجّل تسوية حقيقية (driver_settlements + قيد)
+  // التسوية في المحرك لكل متجر على حدة: كان كامل العهدة يُورَّد لمتجر أول طلب نقدي
+  // ولو توزعت الطلبات على عدة متاجر — الآن يختار الكابتن المتجر بمبلغه المعلق الفعلي
   // ============================================================
-  void _openHandoverDialog(BuildContext context, AppState app, {required int amount, required List<Order> cashDelivered}) {
-    // متجر أول طلب نقدي غير مسوّى — العهدة تُورَّد لمتجر واحد في كل عملية
-    final storeId = cashDelivered.isNotEmpty ? cashDelivered.first.storeId : null;
-    final orderCount = cashDelivered.length;
-    final storeName = cashDelivered.isNotEmpty ? 'طلب #${cashDelivered.first.id}' : '';
+  void _openHandoverDialog(BuildContext context, AppState app, {required Map<int, int> pendingByStore, required Map<int, int> ordersByStore}) {
+    int? storeId = pendingByStore.keys.isEmpty ? null : pendingByStore.keys.first;
+    bool handingOver = false;
+    final names = <int, String>{};
+    int orderCount = storeId == null ? 0 : (ordersByStore[storeId] ?? 0);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -805,67 +810,111 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
         title: 'توريد النقد المحصّل للكاشير / المتجر',
         subtitle: 'تسليم المبالغ النقدية المحصلة من عملاء الدفع عند الاستلام — يُسجّل تسوية ويُخصم من عهدتك',
         titleIcon: Icons.handshake_outlined,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: A2Z.warnSoftOf(context),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
+        child: StatefulBuilder(
+          builder: (ctx, setSheetState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: A2Z.warnSoftOf(ctx),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: A2Z.warnOf(ctx).withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('المبلغ المسلّم يداً بيد:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
+                    Text(formatMoney(storeId == null ? 0 : (pendingByStore[storeId] ?? 0), 'YER'), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16), textDirection: TextDirection.ltr),
+                  ],
+                ),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('المبلغ المسلّم يداً بيد:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
-                  Text(formatMoney(amount, 'YER'), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16), textDirection: TextDirection.ltr),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (storeId == null)
-              Text('لا يوجد طلب نقدي مرتبط بهذه العهدة', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.destructiveOf(context)))
-            else
-              Text(
-                'يشمل $orderCount طلباً نقدياً مسلّما ($storeName) — سيُخصم المبلغ من «المبلغ المعلق بيدك» ويُبلّغ المتجر.',
-                style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(context)),
-              ),
-            const SizedBox(height: 18),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: A2Z.primary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: _handingOver || storeId == null
-                  ? null
-                  : () async {
-                      setState(() => _handingOver = true);
-                      try {
-                        final r = await app.orders.driverSettleCash(
-                          driverId: app.me!.id,
-                          storeId: storeId,
-                          amount: amount,
-                          orderCount: orderCount,
-                          note: 'توريد نقد الدفع عند الاستلام من شاشة الأرباح',
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (!context.mounted) return;
-                        toast(context, r.message, error: !r.ok);
-                        if (r.ok) setState(() {}); // تحديث العهدة والتسويات فوراً
-                      } catch (_) {
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (!context.mounted) return;
-                        toast(context, 'تعذر تسجيل التوريد — حاول مرة أخرى', error: true);
-                      } finally {
-                        if (mounted) setState(() => _handingOver = false);
+              const SizedBox(height: 8),
+              if (storeId == null)
+                Text('لا توجد عهدة نقدية معلقة لمتجر محدد — إن أورّدتَ هذه المبالغ سابقاً فلا شيء مطلوب منك', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.destructiveOf(ctx)))
+              else
+                FutureBuilder<List<Store>>(
+                  future: Future.wait(pendingByStore.keys.map((id) => app.repo.store(id)).toList()),
+                  builder: (ctx, snap) {
+                    if (snap.hasData) {
+                      for (final s in snap.data!) {
+                        names[s.id] = s.name;
                       }
-                    },
-              child: Text(_handingOver ? 'جارٍ تسجيل التوريد…' : 'تأكيد التسليم والتوريد', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
-            ),
-          ],
+                    }
+                    final pendingStores = pendingByStore.keys.toList();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (pendingStores.length > 1)
+                          DropdownButtonFormField<int>(
+                            initialValue: storeId,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'المتجر المستلم للتوريد *',
+                              prefixIcon: Icon(Icons.storefront_outlined),
+                              border: OutlineInputBorder(),
+                            ),
+                            items: pendingStores
+                                .map((id) => DropdownMenuItem(
+                                      value: id,
+                                      child: Text('${names[id] ?? 'متجر #$id'} — ${formatMoney(pendingByStore[id] ?? 0, 'YER')}', style: const TextStyle(fontSize: 12.5)),
+                                    ))
+                                .toList(),
+                            onChanged: handingOver
+                                ? null
+                                : (v) => setSheetState(() {
+                                      storeId = v;
+                                      orderCount = ordersByStore[v ?? 0] ?? 0;
+                                    }),
+                          ),
+                        if (pendingStores.length > 1) const SizedBox(height: 8),
+                        Text(
+                          'يشمل $orderCount طلباً نقدياً مسلّماً لـ «${names[storeId!] ?? 'متجر #$storeId'}» — سيُخصم ${formatMoney(pendingByStore[storeId ?? 0] ?? 0, 'YER')} من «المبلغ المعلق بيدك» ويُبلّغ المتجر.',
+                          style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(ctx), height: 1.5),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              const SizedBox(height: 18),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: A2Z.primary,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: handingOver || storeId == null
+                    ? null
+                    : () async {
+                        final sid = storeId!;
+                        final amount = pendingByStore[sid] ?? 0;
+                        final count = ordersByStore[sid] ?? 1;
+                        setSheetState(() => handingOver = true);
+                        try {
+                          final r = await app.orders.driverSettleCash(
+                            driverId: app.me!.id,
+                            storeId: sid,
+                            amount: amount,
+                            orderCount: count,
+                            note: 'توريد نقد الدفع عند الاستلام من شاشة الأرباح',
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (!context.mounted) return;
+                          toast(context, r.message, error: !r.ok);
+                          if (r.ok) setState(() {}); // تحديث العهدة والتسويات فوراً
+                        } catch (_) {
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (!context.mounted) return;
+                          toast(context, 'تعذر تسجيل التوريد — حاول مرة أخرى', error: true);
+                        } finally {
+                          handingOver = false;
+                        }
+                      },
+                child: Text(handingOver ? 'جارٍ تسجيل التوريد…' : 'تأكيد التسليم والتوريد', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+              ),
+            ],
+          ),
         ),
       ),
     );

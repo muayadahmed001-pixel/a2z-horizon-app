@@ -145,7 +145,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
           const SizedBox(height: 8),
           Text(
             info.nextTier == null
-                ? 'وصلت أعلى مستوى — مبروك 🎉'
+                ? 'وصلت أعلى مستوى — مبروك'
                 : 'تحتاج ${Money.fmtInt((info.nextTierFloor! - info.points).clamp(0, 1 << 62))} نقطة إضافية للمستوى ${info.nextTierLabelAr}',
             style: const TextStyle(color: Colors.white, fontSize: 11.5),
           ),

@@ -1222,6 +1222,7 @@ class OrderEngine {
     required String authCode,
     String? idemKey,
     DateTime? at,
+    List<Map<String, dynamic>> items = const [],
   }) async {
     if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
     final d = await db;
@@ -1262,6 +1263,13 @@ class OrderEngine {
         await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
         await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, storeId]);
         await txn.update('pos_auth_codes', {'usedAt': (at ?? DateTime.now()).toIso8601String()}, where: 'id = ?', whereArgs: [codeRows.first['id']]);
+        // v16.30 (QA — P0): خصم المخزون في البيع الرقمي أيضاً — كان السلة تُستخدم
+        // للمبلغ فقط فلا يُخصم stock ولا يظهر الأثر في تقارير المخزون
+        for (final it in items) {
+          final pId = it['productId'] as int;
+          final qty = (it['qty'] as int?) ?? 1;
+          await txn.rawUpdate('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?', [qty, pId]);
+        }
         final saleCode = await Ledger.nextCode(txn, SettingsKeys.saleCounter, 'CS');
         await txn.insert('cashier_sales', {
           'code': saleCode,
@@ -1296,7 +1304,7 @@ class OrderEngine {
             'دُفع ${Money.fmt(amount, withSymbol: true)} في ${store.first['name']} — وفرت نقاط كاش باك',
             type: 'pos', at: at);
         await Ledger.notify(txn, merchantId, 'بيع رقمي جديد 💳', 'بيع $saleCode بمبلغ ${Money.fmt(netMerchant, withSymbol: true)} (بعد عمولة ${Money.fmt(fee, withSymbol: true)})', type: 'pos', at: at);
-        final res = OpResult(true, 'أُنجز البيع $saleCode — حُسم ${Money.fmt(amount, withSymbol: true)} من العميل');
+        final res = OpResult(true, 'أُنجز البيع $saleCode — حُسم ${Money.fmt(amount, withSymbol: true)} من العميل', data: {'saleCode': saleCode});
         await eng.idemPut(txn, idemKey, Ops.cashierSale, cashierId, res.message);
         return res;
       });
@@ -1307,7 +1315,13 @@ class OrderEngine {
     }
   }
 
-  Future<OpResult> posCashSale({required int cashierId, required int storeId, required int amount, DateTime? at}) async {
+  Future<OpResult> posCashSale({
+    required int cashierId,
+    required int storeId,
+    required int amount,
+    DateTime? at,
+    List<Map<String, dynamic>> items = const [],
+  }) async {
     if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
     final d = await db;
     try {
@@ -1318,6 +1332,12 @@ class OrderEngine {
         final role = await txn.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [storeId, cashierId]);
         if (role.isEmpty && (store.first['ownerId'] as int) != cashierId) throw OpFail('لست كاشيراً في هذا المتجر');
         final saleCode = await Ledger.nextCode(txn, SettingsKeys.saleCounter, 'CS');
+        // v16.30 (QA — P0): خصم المخزون في البيع النقدي — كان لا يُخصم إطلاقاً
+        for (final it in items) {
+          final pId = it['productId'] as int;
+          final qty = (it['qty'] as int?) ?? 1;
+          await txn.rawUpdate('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?', [qty, pId]);
+        }
         await txn.insert('cashier_sales', {
           'code': saleCode,
           'cashierId': cashierId,
@@ -1330,7 +1350,7 @@ class OrderEngine {
           'createdAt': (at ?? DateTime.now()).toIso8601String(),
         });
         await Ledger.notify(txn, store.first['ownerId'] as int, 'بيع نقدي جديد 💵', 'بيع $saleCode بمبلغ ${Money.fmt(amount, withSymbol: true)} — نقد في الدرج', type: 'pos', at: at);
-        return OpResult(true, 'سُجل بيع نقدي $saleCode — ${Money.fmt(amount, withSymbol: true)}');
+        return OpResult(true, 'سُجل بيع نقدي $saleCode — ${Money.fmt(amount, withSymbol: true)}', data: {'saleCode': saleCode});
       });
     } on OpFail catch (e) {
       return OpResult(false, e.message);

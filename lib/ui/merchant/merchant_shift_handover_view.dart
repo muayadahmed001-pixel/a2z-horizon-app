@@ -240,7 +240,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  hasOpen ? 'مفتوحة ✓' : 'مغلقة',
+                  hasOpen ? 'مفتوحة' : 'مغلقة',
                   style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -270,9 +270,11 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
+                    // v16.29.1 (QA): ألوان من الثيم (الوضع الليلي)
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0D47A1),
+                      backgroundColor: A2Z.surfaceOf(context),
+                      foregroundColor: A2Z.primaryOf(context),
+                      minimumSize: const Size.fromHeight(44),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -437,21 +439,28 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
           final isSelected = _filter == opt.$1;
           return Padding(
             padding: const EdgeInsets.only(left: 8),
-            child: FilterChip(
-              selected: isSelected,
-              label: Text(opt.$2),
-              labelStyle: TextStyle(
-                color: isSelected ? Colors.white : const Color(0xFF0A1F44),
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                fontSize: 12,
+            // v16.29.1 (QA): شريحة فلتر بارتفاع ≥44 (كانت 38) وألوان من الثيم للوضع الليلي
+            child: Tooltip(
+              message: 'تصفية العمليات: ${opt.$2}',
+              child: FilterChip(
+                selected: isSelected,
+                label: Text(opt.$2),
+                labelStyle: TextStyle(
+                  color: isSelected ? Colors.white : A2Z.inkOf(context),
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 12,
+                ),
+                backgroundColor: A2Z.surfaceOf(context),
+                selectedColor: A2Z.primaryOf(context),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  side: BorderSide(color: isSelected ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
+                ),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                visualDensity: VisualDensity.standard,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                onSelected: (_) => setState(() => _filter = opt.$1),
               ),
-              backgroundColor: Colors.white,
-              selectedColor: const Color(0xFF0D47A1),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: isSelected ? const Color(0xFF0D47A1) : Colors.grey.shade300),
-              ),
-              onSelected: (_) => setState(() => _filter = opt.$1),
             ),
           );
         }).toList(),
@@ -515,7 +524,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   children: [
                     Text(
                       'بيع ${isDigital ? 'رقمي' : 'نقدي'} #${s.code}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0A1F44)),
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: A2Z.inkOf(context)),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -545,7 +554,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      isDigital ? 'مقيد بالرصيد ✓' : 'نقد بالدرج',
+                      isDigital ? 'مقيد بالرصيد' : 'نقد بالدرج',
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.bold,

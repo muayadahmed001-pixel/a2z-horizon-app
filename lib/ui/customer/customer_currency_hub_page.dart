@@ -195,7 +195,8 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                 if (mounted) setState(() {});
                               },
                               icon: const Icon(Icons.add_rounded, size: 16),
-                              label: const Text('إضافة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                              // v16.20: تسمية واضحة لكل زر (كانت «إضافة» ×4 بلا تمييز في شجرة الدلالة)
+                              label: Text('إضافة ${e.code}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
                             ),
                           ],
                         ),
@@ -596,10 +597,14 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                   ],
                                 ),
                               ),
-                              Switch(
-                                value: mc.activeForPayment,
-                                activeThumbColor: const Color(0xFFB45309),
-                                onChanged: (v) => _toggleActive(mc, v),
+                              // v16.20: تسمية دلالية للمفتاح — كان «switch» بلا معنى لقارئ الشاشة
+                              Semantics(
+                                label: 'تفعيل ${mc.code} للدفع',
+                                child: Switch(
+                                  value: mc.activeForPayment,
+                                  activeThumbColor: const Color(0xFFB45309),
+                                  onChanged: (v) => _toggleActive(mc, v),
+                                ),
                               ),
                             ],
                           ),

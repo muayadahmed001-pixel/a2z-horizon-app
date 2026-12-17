@@ -538,9 +538,6 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
         if (!snap.hasData) return const LoadingView();
         final stores = snap.data![0] as List<Store>;
         final reqs = snap.data![1] as List<SupplyRequest>;
-        final pockets = snap.data![2] as List<Pocket>;
-        final mainPocket = pockets.isNotEmpty ? pockets.first : null;
-        final availableBal = mainPocket?.balance ?? 0;
 
         final branches = stores.where((s) => s.isBranch).toList();
         final hqs = stores.where((s) => !s.isBranch).toList();
@@ -551,6 +548,10 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
 
         _selectedBranchId ??= branches.isNotEmpty ? branches.first.id : (stores.isNotEmpty ? stores.first.id : null);
         _selectedHqId ??= hqs.isNotEmpty ? hqs.first.id : (stores.isNotEmpty ? stores.first.id : null);
+        // v16.30 (QA — P1): رصيد الفرع المصدر هو stores.balance — كان العرض والتحقق
+        // يعتمدان جيب التاجر الرئيسي فيُقبل طلب توريد أكبر من رصيد الفرع
+        final selectedBranch = stores.where((s) => s.id == _selectedBranchId).toList();
+        final int branchBal = selectedBranch.isNotEmpty ? selectedBranch.first.balance : 0;
 
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -613,7 +614,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                       decoration: InputDecoration(
                         labelText: 'مبلغ التوريد المطلوب',
                         suffixText: 'ر.ي',
-                        helperText: 'الرصيد المتاح بالمحفظة: ${Money.fmt(availableBal)} ر.ي',
+                        helperText: 'رصيد الفرع المصدر: ${Money.fmt(branchBal)} ر.ي',
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -644,6 +645,10 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                               }
                               if (_selectedBranchId == null || _selectedHqId == null) {
                                 toast(context, 'اختر الفرع والمركز', error: true);
+                                return;
+                              }
+                              if (amt > branchBal) {
+                                toast(context, 'المبلغ يتجاوز رصيد الفرع المصدر (${Money.fmt(branchBal)} ر.ي)', error: true);
                                 return;
                               }
                               setState(() => _busy = true);

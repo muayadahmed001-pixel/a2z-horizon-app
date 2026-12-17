@@ -137,6 +137,7 @@ class _RawBarcodeScannerDialogState extends State<RawBarcodeScannerDialog> {
                 top: 8,
                 right: 8,
                 child: IconButton(
+                  tooltip: 'إغلاق الماسح',
                   icon: const Icon(Icons.close_rounded, color: Colors.white),
                   onPressed: () => Navigator.pop(context),
                 ),

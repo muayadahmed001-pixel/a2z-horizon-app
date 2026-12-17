@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:image/image.dart' as imgpkg;
@@ -44,8 +45,12 @@ class PosPrinter {
   static String? get connectedName => _connectedName;
   static bool get hasRememberedDevice => _connectedMac != null;
 
-  /// هل البلوتوث مفعّل على الجهاز؟
+  /// البلوتوث والطباعة الحرارية غير مدعومين في المتصفح (لا تنفيذ ويب للحزمة)
+  static bool get isSupported => !kIsWeb;
+
+  /// هل البلوتوث مفعّل على الجهاز؟ (الويب: لا — بلا نداء منصة يفشل)
   static Future<bool> isBluetoothOn() async {
+    if (!isSupported) return false;
     try {
       return await PrintBluetoothThermal.bluetoothEnabled;
     } catch (_) {
@@ -70,6 +75,7 @@ class PosPrinter {
 
   /// الأجهزة المقترنة (الأزواج) المتاحة للطباعة
   static Future<List<PosPrinterDevice>> pairedDevices() async {
+    if (!isSupported) return [];
     try {
       final list = await PrintBluetoothThermal.pairedBluetooths;
       return list
@@ -216,6 +222,40 @@ class _PosPrinterSettingsSheetState extends State<PosPrinterSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    if (!PosPrinter.isSupported) {
+      // المتصفح: لا بلوتوث — رسالة صادقة بلا «فعّل البلوتوث» ولا زر تحديث بلا عمل
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: A2Z.warnSoftOf(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.print_disabled_rounded, color: A2Z.warnOf(context)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('الطباعة الحرارية غير متاحة في المتصفح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                    const SizedBox(height: 4),
+                    Text(
+                      'طباعة الفواتير عبر البلوتوث تعمل من تطبيق A2Z على الجوال أو التابلت. من المتصفح: بعد كل بيع انسخ نص الفاتورة أو شاركها عبر واتساب.',
+                      style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context), height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       child: Column(
@@ -299,11 +339,11 @@ class _PosPrinterSettingsSheetState extends State<PosPrinterSettingsSheet> {
                     trailing: FilledButton(
                       onPressed: () => _connect(d),
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 36),
+                        minimumSize: const Size(64, 44),
                         backgroundColor: cs.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
-                      child: const Text('توصيل', style: TextStyle(fontSize: 11.5)),
+                      child: const Text('توصيل', style: TextStyle(fontSize: 12)),
                     ),
                   ),
                 )),
@@ -337,7 +377,7 @@ void showPosPrinterSettingsSheet(BuildContext context) {
   A2ZBottomSheet.show(
     context: context,
     title: 'الطابعة الحرارية بلوتوث',
-    subtitle: 'اختر الطابعة المقترنة ووصّلها ثم جرّب طباعة تجريبية',
+    subtitle: PosPrinter.isSupported ? 'اختر الطابعة المقترنة ووصّلها ثم جرّب طباعة تجريبية' : 'تعمل من تطبيق الجوال/التابلت — المتصفح لا يدعم البلوتوث',
     titleIcon: Icons.print_rounded,
     builder: (_) => const PosPrinterSettingsSheet(),
   );

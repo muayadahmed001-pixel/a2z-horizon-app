@@ -49,29 +49,28 @@ class A2ZMiniScreen extends StatelessWidget {
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
         child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(bottom: BorderSide(color: Color(0xFFE4E7EC))),
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(context),
+            border: Border(bottom: BorderSide(color: A2Z.lineOf(context))),
           ),
           child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  InkWell(
-                    onTap: onBack ?? () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE4E7EC)),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
+                  // v16.30 (QA): زر رجوع 44×44 بتلميح — كان InkWell 40×40 بلا تسمية
+                  IconButton(
+                    tooltip: 'رجوع',
+                    onPressed: onBack ?? () => Navigator.pop(context),
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size(44, 44),
+                      minimumSize: const Size(44, 44),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: A2Z.surfaceOf(context),
+                      side: BorderSide(color: A2Z.lineOf(context)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
+                    icon: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -88,14 +87,15 @@ class A2ZMiniScreen extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE3F2FD),
+                      color: A2Z.softBgOf(context),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.center,
-                    child: Text(icon, style: const TextStyle(fontSize: 20)),
+                    // v16.30 (QA): أيقونة Material بدل نص الإيموجي (💬/ℹ️ كانت تظهر كنص)
+                    child: Icon(SectionHead.iconForEmoji(icon), size: 20, color: A2Z.primaryOf(context)),
                   ),
                 ],
               ),

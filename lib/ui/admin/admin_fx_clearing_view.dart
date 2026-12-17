@@ -228,7 +228,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              isZero ? 'مصفرة ✓' : 'غير مصفرة!',
+                              isZero ? 'مصفرة' : 'غير مصفرة',
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontSize: 10.5,
@@ -614,7 +614,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           Icon(Icons.lock_rounded, color: Color(0xFF065F46), size: 16),
                           SizedBox(width: 6),
                           Text(
-                            'تمت التسوية بنجاح وأُقفلت القيود المحاسبية بالكامل ✓',
+                            'تمت التسوية بنجاح وأُقفلت القيود المحاسبية بالكامل',
                             style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11.5, color: Color(0xFF065F46)),
                           ),
                         ],
@@ -652,17 +652,17 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
       bg = const Color(0xFFEFF6FF);
       border = const Color(0xFFBFDBFE);
       text = const Color(0xFF1D4ED8);
-      label = 'قُدمت للبنك 📤';
+      label = 'قُدمت للبنك';
     } else if (status == 'ACKNOWLEDGED') {
       bg = const Color(0xFFFAF5FF);
       border = const Color(0xFFE9D5FF);
       text = const Color(0xFF7E22CE);
-      label = 'معتمدة بالبنك 📝';
+      label = 'معتمدة بالبنك';
     } else if (status == 'SETTLED') {
       bg = const Color(0xFFECFDF5);
       border = const Color(0xFFA7F3D0);
       text = const Color(0xFF065F46);
-      label = 'مكتملة ومقفلة ✓';
+      label = 'مكتملة ومقفلة';
     }
 
     return Container(
@@ -794,7 +794,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              balanced ? 'ميزان المراجعة: مدين = دائن ✓' : 'ميزان المراجعة: خلل في التوازن المحاسبي ✗',
+                              balanced ? 'ميزان المراجعة: مدين = دائن' : 'ميزان المراجعة: خلل في التوازن المحاسبي',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: 'A2Z',
@@ -852,7 +852,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: hash));
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('تم نسخ البصمة الرقمية للحافظة ✓', style: TextStyle(fontFamily: 'A2Z'))),
+                              const SnackBar(content: Text('تم نسخ البصمة الرقمية للحافظة', style: TextStyle(fontFamily: 'A2Z'))),
                             );
                           },
                         ),
@@ -1019,6 +1019,11 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                       SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: const Color(0xFF10B981)),
                     );
                   }
+                } else {
+                  // QA: كان الفراغ يُتجاهل بصمت — رسالة واضحة الآن
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('أدخل المرجع البنكي الصادر من البنك أولاً'), backgroundColor: Colors.red),
+                  );
                 }
               },
               child: const Text('تأكيد الإقرار', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),

@@ -112,7 +112,7 @@ class TeamGateSheet extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+              IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
             ],
           ),
           const Divider(height: 24),
@@ -283,7 +283,7 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                   ],
                 ),
               ),
-              IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+              IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
             ],
           ),
           const Divider(height: 24),
@@ -310,6 +310,7 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
               fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               suffixIcon: IconButton(
+                tooltip: showPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور',
                 icon: Icon(showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                 onPressed: () => setState(() => showPass = !showPass),
               ),
@@ -329,6 +330,11 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                     final r = await app.login(phoneCtrl.text.trim(), passCtrl.text);
                     if (!mounted) return;
                     setState(() => busy = false);
+                    if (r.ok && r.data['needsOtp'] == true) {
+                      // استجابة الخادم: الرمز يُطلب من شاشة الدخول — لا توجيه صامت
+                      toast(context, r.message, warning: true);
+                      return;
+                    }
                     if (r.ok) {
                       // بوابة الفريق: موظفو المنشآت فقط (تاجر / نقطة بيع)
                       final routed = _RoleGate.routeTo(
@@ -339,8 +345,9 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                         rejectMsg: 'هذا الحساب لا يملك بوابة عمل (تاجر/نقطة بيع) — إن كنت كابتن توصيل استخدم «دخول مزودي الخدمات»',
                       );
                       if (routed) {
-                        if (context.mounted) Navigator.pop(context);
+                        // التخطير قبل الإغلاق — سياق الورقة يبطل بعد pop
                         toast(context, 'مرحباً بعودتك! ${app.me?.name}');
+                        if (context.mounted) Navigator.pop(context);
                       }
                     } else {
                       toast(context, r.message, error: true);
@@ -437,7 +444,7 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
                   ],
                 ),
               ),
-              IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+              IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
             ],
           ),
           const Divider(height: 24),
@@ -464,6 +471,7 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
               fillColor: A2Z.softBgOf(context),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               suffixIcon: IconButton(
+                tooltip: showPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور',
                 icon: Icon(showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                 onPressed: () => setState(() => showPass = !showPass),
               ),
@@ -483,6 +491,10 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
                     final r = await app.login(phoneCtrl.text.trim(), passCtrl.text);
                     if (!mounted) return;
                     setState(() => busy = false);
+                    if (r.ok && r.data['needsOtp'] == true) {
+                      toast(context, r.message, warning: true);
+                      return;
+                    }
                     if (r.ok) {
                       // بوابة مزودي الخدمات: حسابات التوصيل واللوجستيات فقط
                       final routed = _RoleGate.routeTo(
@@ -493,8 +505,8 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
                         rejectMsg: 'هذا الحساب ليس مزود خدمة — إن كنت موظف متجر استخدم «دخول الفريق»',
                       );
                       if (routed) {
-                        if (context.mounted) Navigator.pop(context);
                         toast(context, 'أهلاً بك في بوابة مزودي الخدمات');
+                        if (context.mounted) Navigator.pop(context);
                       }
                     } else {
                       toast(context, r.message, error: true);

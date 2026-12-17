@@ -28,12 +28,29 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
 
   static const _stages = [
     ('بانتظار تأكيد المتجر', Icons.storefront_rounded),
+    // مرحلة التحضير: تسميتها وأيقونتها تتبعان نشاط المتجر (انظر _prepStage)
     ('التحضير في المطبخ', Icons.restaurant_rounded),
     ('الكابتن في الطريق للمتجر', Icons.two_wheeler_rounded),
     ('استلام الطلب من المتجر', Icons.shopping_bag_rounded),
     ('الكابتن في الطريق لموقعك', Icons.local_shipping_rounded),
     ('تم التسليم واكتمال الضمان', Icons.check_circle_rounded),
   ];
+
+  /// مرحلة التحضير حسب نشاط المتجر — «المطبخ» للمطاعم فقط؛ الصيدلية والمتجر
+  /// العام نص عام (كان يظهر «التحضير في المطبخ» لطلب أقلام مثلاً)
+  static (String, IconData) _prepStage(String storeCategory) {
+    final c = storeCategory.toLowerCase();
+    const foodWords = ['مطعم', 'مطاعم', 'وجب', 'كافي', 'مخبز', 'حلو', 'طعام', 'مأكول', 'مشروب'];
+    if (foodWords.any(c.contains)) return ('التحضير في المطبخ', Icons.restaurant_rounded);
+    if (c.contains('صيدلي') || c.contains('دواء')) return ('تحضير الطلب في الصيدلية', Icons.local_pharmacy_rounded);
+    return ('تحضير الطلب في المتجر', Icons.inventory_2_rounded);
+  }
+
+  static List<(String, IconData)> _stagesFor(String storeCategory) {
+    final s = List<(String, IconData)>.from(_stages);
+    s[1] = _prepStage(storeCategory);
+    return s;
+  }
 
   int _computeStageIndex(Order o) {
     if (o.status == OrderStatus.cancelled) return -1;
@@ -107,7 +124,12 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  InkWell(
+                  // زر الرجوع: تسمية وصول صريحة (كان بلا اسم في شجرة الدلالات)
+                  Semantics(
+                    label: 'رجوع',
+                    button: true,
+                    excludeSemantics: true,
+                    child: InkWell(
                     onTap: () => Navigator.pop(context),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
@@ -120,6 +142,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                       ),
                       alignment: Alignment.center,
                       child: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
+                    ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -177,6 +200,8 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               final store = storeSnap.data;
               final storeName = store?.name ?? 'متجر المنصة';
               final storeCategory = store?.category ?? 'مطاعم';
+              // تسمية مرحلة التحضير تتبع نشاط المتجر الحقيقي (لا «مطبخ» لمتجر غير مطعم)
+              final stages = _stagesFor(store?.category ?? '');
 
               return ListView(
                 padding: const EdgeInsets.all(16),
@@ -203,7 +228,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   ],
 
                   // خط سير المراحل الست التفاعلي
-                  _buildStagesTimeline(currentStage, o.status == OrderStatus.cancelled),
+                  _buildStagesTimeline(currentStage, o.status == OrderStatus.cancelled, stages),
                   const SizedBox(height: 14),
 
                   // كرت كابتن التوصيل والتواصل
@@ -326,37 +351,41 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
           InkWell(
             onTap: () => _copy(pin, 'رمز الاستلام'),
             borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF60A5FA), width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    pin.split('').join('   '),
-                    style: const TextStyle(
-                      fontFamily: 'A2Z',
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF0D47A1),
-                      letterSpacing: 4,
+            child: Semantics(
+              label: 'نسخ رمز الاستلام',
+              button: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFF60A5FA), width: 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
-                    textDirection: TextDirection.ltr,
-                  ),
-                  const SizedBox(width: 14),
-                  const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF1D4ED8)),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      pin.split('').join('   '),
+                      style: const TextStyle(
+                        fontFamily: 'A2Z',
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0D47A1),
+                        letterSpacing: 4,
+                      ),
+                      textDirection: TextDirection.ltr,
+                    ),
+                    const SizedBox(width: 14),
+                    const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF1D4ED8)),
                 ],
+                ),
               ),
             ),
           ),
@@ -394,7 +423,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     );
   }
 
-  Widget _buildStagesTimeline(int currentStage, bool isCancelled) {
+  Widget _buildStagesTimeline(int currentStage, bool isCancelled, List<(String, IconData)> stages) {
     if (isCancelled) {
       return Container(
         padding: const EdgeInsets.all(16),
@@ -443,11 +472,11 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             ),
           ),
           const SizedBox(height: 16),
-          ...List.generate(_stages.length, (idx) {
-            final stage = _stages[idx];
+          ...List.generate(stages.length, (idx) {
+            final stage = stages[idx];
             final isDone = idx < currentStage;
             final isCurrent = idx == currentStage;
-            final isLast = idx == _stages.length - 1;
+            final isLast = idx == stages.length - 1;
 
             Color circleColor;
             Color iconColor;
@@ -635,7 +664,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
-                                '🗨 ${item.note}',
+                                'ملاحظة الزبون: ${item.note}',
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 10.5,

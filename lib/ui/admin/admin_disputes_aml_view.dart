@@ -48,8 +48,8 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
           controller: _tabController,
           indicatorWeight: 3,
           tabs: const [
-            Tab(text: 'تسوية النزاعات ⚖️'),
-            Tab(text: 'الامتثال المالي AML 🛡️'),
+            Tab(text: 'تسوية النزاعات'),
+            Tab(text: 'الامتثال المالي AML'),
           ],
         ),
       ),
@@ -688,7 +688,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
               ],
             ),
           ),
-          Text(icon, style: const TextStyle(fontSize: 22)),
+          Icon(SectionHead.iconForEmoji(icon), size: 22, color: color), // QA: أيقونة Material بدل إيموجي
         ],
       ),
     );

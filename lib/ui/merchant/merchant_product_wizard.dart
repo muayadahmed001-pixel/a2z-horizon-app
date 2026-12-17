@@ -1087,7 +1087,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                     children: [
                       Text('${axis.label}:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
                       const Spacer(),
-                      if (axis.withImage) Text('لكل قيمة صورة 🖼️', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
+                      if (axis.withImage) Text('لكل قيمة صورة', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -2077,7 +2077,7 @@ Future<void> showProductActionsSheet(BuildContext context, Product p, {required 
                 Navigator.pop(ctx);
                 final db = await app.repo.db;
                 await db.rawUpdate('UPDATE products SET active = ? WHERE id = ?', [p.active == 1 ? 0 : 1, p.id]);
-                toast(context, p.active == 1 ? 'أُخفي المنتج عن العملاء 🙈' : 'أُظهر المنتج للعملاء 👁️');
+                toast(context, p.active == 1 ? 'أُخفي المنتج عن العملاء' : 'أُظهر المنتج للعملاء');
                 onChanged();
               },
             ),

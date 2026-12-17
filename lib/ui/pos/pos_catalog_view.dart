@@ -148,7 +148,8 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
         // شرائح الفئات
         if (cats.isNotEmpty)
           SizedBox(
-            height: 38,
+            // 44dp: حد اللمس الأدنى (كانت الشرائح 38dp فلا تُنقر بسهولة)
+            height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
@@ -164,10 +165,11 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                       fontSize: 12,
                       color: _selectedCategory == '__ALL__' ? const Color(0xFF0D47A1) : A2Z.inkSoftOf(context),
                     ),
+                    // حافة سمة (كانت رمادية ثابتة بارزة في الوضع الداكن)
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
-                        color: _selectedCategory == '__ALL__' ? const Color(0xFF1976D2) : const Color(0xFFE2E8F0),
+                        color: _selectedCategory == '__ALL__' ? const Color(0xFF1976D2) : A2Z.lineOf(context),
                       ),
                     ),
                   ),
@@ -189,7 +191,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
-                          color: isSelected ? const Color(0xFF1976D2) : const Color(0xFFE2E8F0),
+                          color: isSelected ? const Color(0xFF1976D2) : A2Z.lineOf(context),
                         ),
                       ),
                     ),
@@ -303,10 +305,11 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                             // السعر
                             Text(
                               '${Money.fmt(p.price)} ر.ي',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 14,
-                                color: Color(0xFF1565C0),
+                                // لون سمة (الأزرق الداكن الثابت كان ضعيف التباين في الوضع الليلي)
+                                color: cs.primary,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -495,11 +498,11 @@ class _PosCartPanelState extends State<PosCartPanel> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _confirmClear ? const Color(0xFFDC2626) : const Color(0xFF64748B),
                       side: BorderSide(color: _confirmClear ? const Color(0xFFFCA5A5) : const Color(0xFFCBD5E1)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(64, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
                     onPressed: _handleClearTap,
-                    child: Text(_confirmClear ? '⚠ تأكيد المسح؟' : 'مسح'),
+                    child: Text(_confirmClear ? 'تأكيد المسح؟' : 'مسح'),
                   ),
               ],
             ),
@@ -564,7 +567,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                                 const SizedBox(width: 8),
                                 Text(
                                   '${Money.fmt(line.total)} ر.ي',
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0D47A1)),
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: cs.primary),
                                 ),
                               ],
                             ),
@@ -640,10 +643,10 @@ class _PosCartPanelState extends State<PosCartPanel> {
                       const Text('الإجمالي المستحق:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                       Text(
                         '${Money.fmt(_subtotal)} ر.ي',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 17,
-                          color: Color(0xFF1976D2),
+                          color: cs.primary,
                         ),
                       ),
                     ],
@@ -814,7 +817,9 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                         style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w900, fontSize: 15),
                       ),
                       Text(
-                        'مسدّس الباركود بلوتوث يكتب في الحقل ويرسل تلقائياً — أو امسح بكاميرا الجهاز',
+                        kIsWeb
+                            ? 'اكتب الباركود أو اسم الصنف أدناه ثم اضغط Enter — المسح بالكاميرا من تطبيق الجوال'
+                            : 'مسدّس الباركود بلوتوث يكتب في الحقل ويرسل تلقائياً — أو امسح بكاميرا الجهاز',
                         style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11),
                       ),
                     ],
@@ -860,6 +865,29 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
             ],
             const SizedBox(height: 12),
 
+            // الويب: لا كاميرا ولا قارئ — إطار الليزر الوهمي كان يوحي بأن الكاميرا تعمل
+            if (kIsWeb)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: A2Z.softBgOf(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: A2Z.lineOf(context)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.keyboard_rounded, color: A2Z.primaryOf(context), size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'المسح بالكاميرا والقارئ البلوتوث يعملان من تطبيق الجوال/التابلت — في المتصفح اكتب الباركود أو اسم الصنف في الحقل بالأسفل ثم اضغط Enter',
+                        style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context), height: 1.5),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
             // إطار المسح الضوئي مع الليزر
             Container(
               height: 180,

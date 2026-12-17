@@ -44,8 +44,8 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
           controller: _tabController,
           indicatorWeight: 3,
           tabs: const [
-            Tab(text: 'محافظ التجار والكاشير 🏪'),
-            Tab(text: 'العائلات عبر الدول 👨‍👩‍👧'),
+            Tab(text: 'محافظ التجار والكاشير'),
+            Tab(text: 'العائلات عبر الدول'),
           ],
         ),
       ),
@@ -102,7 +102,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: A2Z.surfaceOf(context), // QA: أبيض ثابت كان يكسر الوضع الليلي
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: const Color(0xFFBFDBFE)),
                       ),
@@ -129,15 +129,15 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                 Container(
                   padding: const EdgeInsets.all(32),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Column(
                     children: [
                       Icon(SectionHead.iconForEmoji('🏪'), size: 38, color: A2Z.primaryOf(context)),
                       SizedBox(height: 8),
-                      Text('لا توجد فروع تجارية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                      Text('لا توجد فروع تجارية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                       SizedBox(height: 4),
                       Text('ستظهر هنا معادلة كل فرع كاشير لحظة إنشائه واعتماده', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
                     ],
@@ -336,9 +336,9 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Row(
                   children: [
@@ -363,15 +363,15 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                 Container(
                   padding: const EdgeInsets.all(32),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: Column(
                     children: [
                       Icon(SectionHead.iconForEmoji('👨‍👩‍👧'), size: 38, color: A2Z.primaryOf(context)),
                       SizedBox(height: 8),
-                      Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                      Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                       SizedBox(height: 4),
                       Text('ستظهر هنا سقوف التحويلات العائلية عبر الدول فور تكوين المجموعات', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
                     ],
@@ -460,7 +460,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '${r.totalUsd.toStringAsFixed(2)}\$',
+                  '${Money.fmt((r.totalUsd * 100).round(), cur: 'USD')}\$',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 13,
@@ -469,7 +469,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   ),
                 ),
                 Text(
-                  'السقف: ${r.capUsd.toStringAsFixed(0)}\$',
+                  'السقف: ${Money.fmt((r.capUsd * 100).round(), cur: 'USD')}\$',
                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B), fontFamily: 'monospace'),
                 ),
               ],

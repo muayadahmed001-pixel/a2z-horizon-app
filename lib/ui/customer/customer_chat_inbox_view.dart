@@ -23,6 +23,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
   List<Map<String, Object?>> _storeThreads = [];
   List<Store> _stores = [];
   bool _loading = true;
+  bool _error = false;
 
   @override
   void initState() {
@@ -43,10 +44,26 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
         _storeThreads = results[0] as List<Map<String, Object?>>;
         _stores = results[1] as List<Store>;
         _loading = false;
+        _error = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      // الخطأ لا يُعرض كأنه «لا توجد محادثات» — بطاقة خطأ مع إعادة محاولة
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = true;
+        });
+      }
     }
+  }
+
+  /// صيغة عربية سليمة لعدد المحادثات (محادثة/محادثتان/محادثات)
+  String _countLabel(int n) {
+    if (n == 0) return 'لا محادثات';
+    if (n == 1) return 'محادثة واحدة';
+    if (n == 2) return 'محادثتان';
+    if (n <= 10) return '$n محادثات';
+    return '$n محادثة';
   }
 
   String _timeLabel(String iso) {
@@ -59,12 +76,18 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
     return '${at.day}/${at.month}';
   }
 
+  /// نص المعاينة — بلا إيموجي (النوع غير النصي يعرض كنص مع أيقونة)
   String _previewText(Map<String, Object?> t) {
     final kind = (t['lastKind'] ?? 'text').toString();
-    if (kind == 'image') return '📷 صورة';
-    if (kind == 'voice') return '🎤 رسالة صوتية';
+    if (kind == 'image') return 'صورة';
+    if (kind == 'voice') return 'رسالة صوتية';
     final body = (t['lastBody'] ?? '').toString().trim();
     return body.isEmpty ? 'محادثة متجر' : body;
+  }
+
+  bool _isMedia(Map<String, Object?> t) {
+    final kind = (t['lastKind'] ?? 'text').toString();
+    return kind == 'image' || kind == 'voice';
   }
 
   @override
@@ -77,7 +100,9 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
       ),
       body: _loading
           ? const LoadingView(label: 'جارٍ تحميل المحادثات…')
-          : RefreshIndicator(
+          : _error
+              ? ErrorRetryCard(label: 'تعذر تحميل المحادثات', onRetry: _load)
+              : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -152,7 +177,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                                           color: const Color(0xFF10B981).withValues(alpha: 0.14),
                                           borderRadius: BorderRadius.circular(8),
                                         ),
-                                        child: const Text('متصل الآن', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF059669))),
+                                        child: const Text('محادثة', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF059669))),
                                       ),
                                     ],
                                   ),
@@ -177,7 +202,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('محادثاتك مع المتاجر', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
-                      Text('${_storeThreads.length} محادثة', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                      Text(_countLabel(_storeThreads.length), style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -242,7 +267,13 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: Text(_previewText(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
+                                    child: Row(children: [
+                                    if (_isMedia(t)) ...[
+                                      Icon((t['lastKind'] ?? '') == 'voice' ? Icons.mic_none_rounded : Icons.image_outlined, size: 14, color: A2Z.ink3Of(context)),
+                                      const SizedBox(width: 4),
+                                    ],
+                                    Expanded(child: Text(_previewText(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)))),
+                                  ]),
                                   ),
                                   if (unread > 0)
                                     Container(

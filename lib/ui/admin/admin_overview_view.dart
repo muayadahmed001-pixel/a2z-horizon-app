@@ -56,11 +56,21 @@ class AdminOverviewView extends StatelessWidget {
                 children: [
                   const PortalSwitchPill(),
                   const Spacer(),
+                  // QA: الهدف اللمسي 44×44 صريحاً (افتراضي M3 = 40×40 مرئي ملاصق للحافة)
                   IconButton(
-                    icon: Icon(app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round),
+                    icon: Icon(app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round, size: 22),
                     tooltip: app.isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
                     onPressed: app.toggleTheme,
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size(44, 44),
+                      minimumSize: const Size(44, 44),
+                      maximumSize: const Size(44, 44),
+                      padding: const EdgeInsets.all(10),
+                      visualDensity: VisualDensity.standard,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                   ),
+                  const SizedBox(width: 4),
                 ],
               ),
               const SizedBox(height: 6),
@@ -281,8 +291,8 @@ class AdminOverviewView extends StatelessWidget {
           context,
           icon: Icons.people_alt_outlined,
           label: 'المستخدمون',
-          value: '${data.usersTotal}',
-          sub: 'جديد اليوم: ${data.usersNewToday} • موثق: ${data.kyc['VERIFIED'] ?? 0}',
+          value: Money.fmtInt(data.usersTotal),
+          sub: 'جديد اليوم: ${Money.fmtInt(data.usersNewToday)} • موثق: ${Money.fmtInt(data.kyc['VERIFIED'] ?? 0)}',
           color: const Color(0xFF1976D2),
           onTap: () => onNavigateTab(4), // Users tab
         ),
@@ -290,8 +300,8 @@ class AdminOverviewView extends StatelessWidget {
           context,
           icon: Icons.storefront_outlined,
           label: 'المتاجر',
-          value: '${data.storesTotal}',
-          sub: 'الفعّالة: ${data.storesActive} من أصل ${data.storesTotal}',
+          value: Money.fmtInt(data.storesTotal),
+          sub: 'الفعّالة: ${Money.fmtInt(data.storesActive)} من أصل ${Money.fmtInt(data.storesTotal)}',
           color: const Color(0xFF7C3AED),
           // المتاجر تُنشأ من طلبات الانضمام التجاري المعتمدة — قسم «الانضمام التجاري»
           // داخل تبويب «المزيد» (لا يوجد تبويب متاجر مستقل)
@@ -301,8 +311,8 @@ class AdminOverviewView extends StatelessWidget {
           context,
           icon: Icons.receipt_long_outlined,
           label: 'طلبات اليوم',
-          value: '${data.ordersToday}',
-          sub: 'من إجمالي ${data.ordersTotal} طلباً على المنصة',
+          value: Money.fmtInt(data.ordersToday),
+          sub: 'من إجمالي ${Money.fmtInt(data.ordersTotal)} طلباً على المنصة',
           color: const Color(0xFFD97706),
           onTap: () => onNavigateTab(3), // Orders
         ),
@@ -310,10 +320,11 @@ class AdminOverviewView extends StatelessWidget {
           context,
           icon: Icons.layers_outlined,
           label: 'قيود اليوم',
-          value: '${data.entriesToday}',
+          value: Money.fmtInt(data.entriesToday),
+          // QA: حجم اليوم بفواصل آلاف (كان 129971$ بلا فواصل)
           sub: data.todayVolumeUsd > 0
-              ? 'إجمالي ${data.entriesTotal} • حجم اليوم ≈ \$${data.todayVolumeUsd.toStringAsFixed(0)}'
-              : 'من إجمالي ${data.entriesTotal} قيداً دفترياً',
+              ? 'إجمالي ${Money.fmtInt(data.entriesTotal)} • حجم اليوم ≈ \$${Money.fmtInt(data.todayVolumeUsd.round())}'
+              : 'من إجمالي ${Money.fmtInt(data.entriesTotal)} قيداً دفترياً',
           color: const Color(0xFF059669),
           onTap: () => onNavigateTab(1), // Banking
         ),
@@ -483,7 +494,7 @@ class AdminOverviewView extends StatelessWidget {
                         Expanded(
                           child: Row(
                             children: [
-               Text(iconMap[c.id] ?? '', style: const TextStyle(fontSize: 13)),
+               Icon(SectionHead.iconForEmoji(iconMap[c.id] ?? ''), size: 14, color: c.passed ? A2Z.okOf(context) : A2Z.destructiveOf(context)), // QA: أيقونة Material بدل إيموجي
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(

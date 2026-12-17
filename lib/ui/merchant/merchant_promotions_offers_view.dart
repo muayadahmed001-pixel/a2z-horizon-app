@@ -52,7 +52,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
     final app = context.read<AppState>();
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    final badgeCtrl = TextEditingController(text: 'عرض خاص 🔥');
+    final badgeCtrl = TextEditingController(text: 'عرض خاص');
     final qtyLimitCtrl = TextEditingController(); // حد الكمية
     int? selectedStoreId = _activeStoreId ?? (stores.isNotEmpty ? stores.first.id : null);
     // اختيار متعدد: معرّفات المنتجات المحددة + حقل سعر العرض لكل منتج
@@ -445,7 +445,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                     onTap: () => selectAllOnTap(badgeCtrl),
                     decoration: InputDecoration(
                       labelText: 'شارة العرض البارزة',
-                      hintText: 'مثال: عرض خاص 🔥 أو تخفيض حصري ⚡',
+                      hintText: 'مثال: عرض خاص أو تخفيض حصري',
                       prefixIcon: const Icon(Icons.stars_rounded, color: Color(0xFF0D47A1)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -526,7 +526,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                           productId: selectedProductIds.first,
                           discountPercent: pct,
                           offerPrice: bundleHalala,
-                          badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'باقة توفير 🔥',
+                          badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'باقة توفير',
                           durationDays: durationDays,
                           startsAtIso: startsAtIso,
                           quantityLimit: qtyLimit,
@@ -578,7 +578,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                             productId: pl.productId,
                             discountPercent: pl.percent,
                             offerPrice: pl.offerPriceHalala,
-                            badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'عرض خاص 🔥',
+                            badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'عرض خاص',
                             durationDays: durationDays,
                             startsAtIso: startsAtIso,
                             quantityLimit: qtyLimit,
@@ -595,7 +595,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                       if (!ctx.mounted) return;
                       Navigator.pop(ctx);
                       if (okCount == totalToCreate && totalToCreate > 0) {
-                        toast(context, 'تم نشر $okCount ${okCount == 1 ? 'عرض' : 'عروض'} بنجاح 🎉');
+                        toast(context, 'تم نشر $okCount ${okCount == 1 ? 'عرض' : 'عروض'} بنجاح');
                       } else if (okCount > 0) {
                         toast(context, 'نجح $okCount و فشل ${totalToCreate - okCount} — ${lastError ?? ''}', warning: true);
                       } else {
@@ -691,7 +691,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
@@ -754,7 +754,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('قائمة العروض والصفقات الحالية:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF1E293B))),
+                  Text('قائمة العروض والصفقات الحالية:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context))),
                   Text('${storeOffers.length} عرض', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
                 ],
               ),
@@ -766,7 +766,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   margin: const EdgeInsets.symmetric(vertical: 24),
                   padding: const EdgeInsets.all(32),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
@@ -998,7 +998,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   if (ok == true) {
                     await app.repo.deleteMerchantOffer(o.id);
                     if (!context.mounted) return;
-                    toast(context, 'تم حذف العرض بنجاح ✓');
+                    toast(context, 'تم حذف العرض بنجاح');
                     setState(_reload);
                     app.bump();
                   }

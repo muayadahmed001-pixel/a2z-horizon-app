@@ -133,12 +133,12 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                     items: const [
-           DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text(' مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
-           DropdownMenuItem(value: 'SUPERVISOR', child: Text(' مشرف الفرع (متابعة وتشغيل)')),
-           DropdownMenuItem(value: 'TREASURER', child: Text(' أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
-           DropdownMenuItem(value: 'CASHIER', child: Text(' كاشير النشاط (نقطة البيع والطلبات)')),
-           DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text(' كابتن توصيل النشاط (توصيل الطلبات)')),
-           DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text(' مسؤول مخازن ومشتريات (المخزون والموردين)')),
+           DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text('مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
+           DropdownMenuItem(value: 'SUPERVISOR', child: Text('مشرف الفرع (متابعة وتشغيل)')),
+           DropdownMenuItem(value: 'TREASURER', child: Text('أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
+           DropdownMenuItem(value: 'CASHIER', child: Text('كاشير النشاط (نقطة البيع والطلبات)')),
+           DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text('كابتن توصيل النشاط (توصيل الطلبات)')),
+           DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text('مسؤول مخازن ومشتريات (المخزون والموردين)')),
                     ],
                     onChanged: (val) {
                       if (val != null) {
@@ -250,7 +250,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                         );
                         if (!ctx.mounted) return;
                         Navigator.pop(ctx);
-                        toast(context, 'تم إنشاء حساب الموظف وتفعيل الصلاحيات بنجاح ✓');
+                        toast(context, 'تم إنشاء حساب الموظف وتفعيل الصلاحيات بنجاح');
                         setState(() {});
                       } catch (e) {
                         if (!ctx.mounted) return;
@@ -268,10 +268,11 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: A2Z.royalBlue,
                       foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(48),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text('إنشاء حساب الموظف وتفعيل الصلاحيات ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    child: const Text('إنشاء حساب الموظف وتفعيل الصلاحيات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                   ),
                 ],
               ),
@@ -298,15 +299,15 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
 
     // نفس قائمة الأدوار/الملصقات المستخدمة في نافذة الإضافة — ونضيف كود الدور الحالي إن كان قديماً خارج القائمة
     final roleItems = <DropdownMenuItem<String>>[
-   const DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text(' مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
-   const DropdownMenuItem(value: 'SUPERVISOR', child: Text(' مشرف الفرع (متابعة وتشغيل)')),
-   const DropdownMenuItem(value: 'TREASURER', child: Text(' أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
-   const DropdownMenuItem(value: 'CASHIER', child: Text(' كاشير النشاط (نقطة البيع والطلبات)')),
-   const DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text(' كابتن توصيل النشاط (توصيل الطلبات)')),
-   const DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text(' مسؤول مخازن ومشتريات (المخزون والموردين)')),
+   const DropdownMenuItem(value: 'GENERAL_MANAGER', child: Text('مدير النشاط / إدارة عليا (كامل الصلاحيات)')),
+   const DropdownMenuItem(value: 'SUPERVISOR', child: Text('مشرف الفرع (متابعة وتشغيل)')),
+   const DropdownMenuItem(value: 'TREASURER', child: Text('أمين صندوق النشاط (خزينة وتسويات وتوريد)')),
+   const DropdownMenuItem(value: 'CASHIER', child: Text('كاشير النشاط (نقطة البيع والطلبات)')),
+   const DropdownMenuItem(value: 'DELIVERY_CAPTAIN', child: Text('كابتن توصيل النشاط (توصيل الطلبات)')),
+   const DropdownMenuItem(value: 'INVENTORY_MANAGER', child: Text('مسؤول مخازن ومشتريات (المخزون والموردين)')),
     ];
     if (!roleItems.any((it) => it.value == roleType)) {
-      roleItems.insert(0, DropdownMenuItem(value: roleType, child: Text('${_roleIcon(roleType)} ${_roleLabel(roleType)} — الدور الحالي')));
+      roleItems.insert(0, DropdownMenuItem(value: roleType, child: Text('${_roleLabel(roleType)} — الدور الحالي')));
     }
 
     showModalBottomSheet(
@@ -491,10 +492,12 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: A2Z.royalBlue,
                       foregroundColor: Colors.white,
+                      // v16.29.1 (QA): ارتفاع ≥44 صريح (كان 34)
+                      minimumSize: const Size.fromHeight(48),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text('حفظ تعديلات الموظف ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    child: const Text('حفظ تعديلات الموظف', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                   ),
                 ],
               ),
@@ -530,7 +533,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
       }
       await app.repo.removeStaffRole(entryId);
       if (!context.mounted) return;
-      toast(context, 'أُزيل دور الموظف من ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"} ✓');
+      toast(context, 'أُزيل دور الموظف من ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"}');
       app.bump();
       setState(() {});
     } catch (_) {
@@ -595,16 +598,21 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                         ],
                       ),
                     ),
-                    ElevatedButton.icon(
-                      onPressed: () => _showAddStaffModal(context, stores),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: A2Z.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    // v16.29.1 (QA): زر «إضافة موظف» بارتفاع لمس ≥44 و tooltip (كان 32) + تسمية واضحة
+                    Tooltip(
+                      message: 'إضافة موظف جديد وتحديد صلاحياته',
+                      child: ElevatedButton.icon(
+                        onPressed: () => _showAddStaffModal(context, stores),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: A2Z.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(44, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                        label: const Text('إضافة موظف', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
                       ),
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('إضافة +', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -646,7 +654,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       const SizedBox(height: 12),
                       const Text('لا يوجد موظفون مسجلون حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                       const SizedBox(height: 6),
-                      Text('اضغط على "إضافة +" لإنشاء حسابات الكاشير والمشرفين', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
+                      Text('اضغط على «إضافة موظف» لإنشاء حسابات الكاشير والمشرفين', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 )
@@ -669,7 +677,8 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                             children: [
                               CircleAvatar(
                                 backgroundColor: A2Z.softBgOf(context),
-                                child: Text(_roleIcon(s.roleType), style: const TextStyle(fontSize: 18)),
+                                // v16.29.1 (QA): أيقونة Material بدل الإيموجي
+                                child: Icon(_roleIcon(s.roleType), size: 18, color: A2Z.brandTextOf(context)),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -801,27 +810,28 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
     }
   }
 
-  String _roleIcon(String role) {
+  // v16.29.1 (QA): أيقونات Material بدل الإيموجي لأدوار الموظفين
+  IconData _roleIcon(String role) {
     switch (role) {
       case 'GENERAL_MANAGER':
-        return '👔';
+        return Icons.admin_panel_settings_rounded;
       case 'SUPERVISOR':
       case 'MANAGER':
-        return '📋';
+        return Icons.assignment_ind_rounded;
       case 'TREASURER':
-        return '💰';
+        return Icons.savings_rounded;
       case 'CASHIER':
-        return '🖥️';
+        return Icons.point_of_sale_rounded;
       case 'DRIVER':
       case 'DELIVERY_CAPTAIN':
-        return '🛵';
+        return Icons.two_wheeler_rounded;
       case 'OWNER':
-        return '🏅';
+        return Icons.workspace_premium_rounded;
       case 'INVENTORY_MANAGER':
       case 'INVENTORY':
-        return '📦';
+        return Icons.inventory_2_rounded;
       default:
-        return '👤';
+        return Icons.person_rounded;
     }
   }
 }

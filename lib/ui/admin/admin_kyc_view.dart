@@ -215,9 +215,9 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                       spacing: 6,
                                       runSpacing: 4,
                                       children: [
-                                        _badge('📍 ${u.country}', const Color(0xFFF1F5F9), const Color(0xFF475569)),
+                                        _badge(u.country, const Color(0xFFF1F5F9), const Color(0xFF475569)),
                                         if (u.submittedAt.isNotEmpty)
-                                          _badge('🕒 ${u.submittedAt.split("T").first}', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
+                                          _badge('قُدمّ ${u.submittedAt.split("T").first}', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
                                         if (u.local) _badge('على الجهاز', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
                                       ],
                                     ),
@@ -242,7 +242,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                       spacing: 6,
                                       runSpacing: 4,
                                       children: [
-                                        _badge('🪪 ${u.docTypeLabel}', const Color(0xFFE3F2FD), const Color(0xFF0D47A1)),
+                                        _badge(u.docTypeLabel, const Color(0xFFE3F2FD), const Color(0xFF0D47A1)),
                                         if (u.documentNumber.isNotEmpty)
                                           _badge('الرقم: ${u.documentNumber}', const Color(0xFFF1F5F9), const Color(0xFF475569)),
                                       ],
@@ -302,7 +302,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                   ),
                                   onPressed: () => _showReviewConfirmation(context, u, true),
                                   icon: const Icon(Icons.verified_user_rounded, size: 16),
-                                  label: const Text('توثيق (تحقق حيوي ✓)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                                  label: const Text('توثيق (تحقق حيوي)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                                 ),
                               ),
                             ],
@@ -595,7 +595,7 @@ class _KycSelfieBox extends StatelessWidget {
         if (_hasImage)
           TextButton.icon(
             onPressed: () => _open(context),
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D47A1), minimumSize: const Size(44, 36), padding: const EdgeInsets.symmetric(horizontal: 6)),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D47A1), minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 8)), // QA: هدف لمسي 44
             icon: const Icon(Icons.zoom_in_rounded, size: 16),
             label: const Text('فتح الصورة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
           ),
@@ -629,6 +629,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
         future: app.repo.users(),
         builder: (context, snap) {
           if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب المستخدمين…');
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل دليل المستخدمين', error: snap.error, onRetry: () => app.bump()); // QA: دوّار أبدي عند الخطأ
           final allUsers = snap.data ?? [];
 
           // الفلترة الفورية
@@ -765,9 +766,10 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                           backgroundColor: const Color(0xFFF1F5F9),
                           foregroundColor: const Color(0xFF0D47A1),
                           elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          // QA: كان Size.zero + shrinkWrap (هدف لمسي ~28dp) → 44dp
+                          minimumSize: const Size(44, 44),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         onPressed: () => _showUserDetailSheet(context, u.id),
                         child: const Text('عرض', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
@@ -862,10 +864,10 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                     spacing: 6,
                                     runSpacing: 4,
                                     children: [
-                                      _pill('🌍 ${u.country}'),
-                                      _pill('🛡️ ${u.role == "ADMIN" ? "مدير" : "عميل"}'),
-                                      _pill('🧾 ${d.ordersCount} طلباً'),
-                                      _pill('🗓️ انضم ${u.createdAt.split("T").first}'),
+                                      _pill('الدولة: ${u.country}'),
+                                      _pill('الصفة: ${u.role == "ADMIN" ? "مدير" : "عميل"}'),
+                                      _pill('${Money.fmtInt(d.ordersCount)} طلباً'),
+                                      _pill('انضم ${u.createdAt.split("T").first}'),
                                     ],
                                   ),
                                 ],
@@ -1018,7 +1020,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
         decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: BorderRadius.circular(14), border: Border.all(color: A2Z.lineOf(context))),
         child: Row(
           children: [
-            Text(icon, style: const TextStyle(fontSize: 22)),
+            Icon(SectionHead.iconForEmoji(icon), size: 22, color: color), // QA: أيقونة Material بدل إيموجي
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -309,7 +309,7 @@ void showStoreInfoDialog(BuildContext context, Store store) {
           Expanded(
             child: Text('بيانات المتجر', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context))),
           ),
-          StatusChip(store.isOpen == 1 ? 'مفتوح 🟢' : 'مغلق 🔴', tone: store.isOpen == 1 ? 'ok' : 'bad', small: true),
+          StatusChip(store.isOpen == 1 ? 'مفتوح' : 'مغلق', tone: store.isOpen == 1 ? 'ok' : 'bad', small: true),
         ],
       ),
       content: Column(
@@ -777,7 +777,7 @@ void showCreateHqDialog(BuildContext context, AppState app, User me) {
                   }
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx);
-                  toast(context, enteredStreet.isEmpty ? 'أُنشئ الفرع «$branchName» تحت المركز الرئيسي ✓' : 'أُنشئ الفرع «$branchName» ✓ — الشارع/الحي لم يُحفظ بعد، أبلغ الإدارة بالعنوان');
+                  toast(context, enteredStreet.isEmpty ? 'أُنشئ الفرع «$branchName» تحت المركز الرئيسي' : 'أُنشئ الفرع «$branchName» — الشارع/الحي لم يُحفظ بعد، أبلغ الإدارة بالعنوان');
                   app.bump();
                 },
         child: const Text('تأكيد فتح وتسجيل الفرع '),
@@ -1204,7 +1204,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
                   // الملف المرجعي للعميل: ثلاث بطاقات منفصلة بعدادات حية
                   _build123Section(context, app, storeProducts123, activeStore),
 
-                  // ============ 4) الشبكة البيضاء (3 أعمدة / 12 زر) ============
+                  // ============ 4) الشبكة البيضاء (3 أعمدة / 9 أزرار = 3×3) ============
+                  // v16.29.1 (QA): أُزيل زر «الإعلانات» المكرر منها — الزر الذهبي أعلاه هو المسار الوحيد
                   Container(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     child: GridView.count(
@@ -1258,20 +1259,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             ),
                           ),
                         ),
-                        // v16.20 — الإعلانات بالنقاط: زر بارز بجوار الخصومات والعروض
-                        _buildWhiteBtn(
-                          icon: Icons.campaign_rounded,
-                          label: 'الإعلانات',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MerchantAdsPointsView(
-                                storeId: activeStore?.id,
-                                storeName: activeStore?.name ?? '',
-                              ),
-                            ),
-                          ),
-                        ),
+                        // v16.20 — زر «الإعلانات» بالنقاط: زر ذهبي واحد أعلاه (بجوار الفروع/التقارير/المبيعات)
+                        // — أُزيل النسخة البيضاء المكررة (QA)
                         _buildWhiteBtn(
                           icon: Icons.delivery_dining_outlined,
                           label: 'الموردين',
@@ -1338,7 +1327,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '💰 مبيعات اليوم — ${now.day}/${now.month}/${now.year}',
+                                'مبيعات اليوم — ${now.day}/${now.month}/${now.year}',
                                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context)),
                               ),
                               const SizedBox(height: 4),
@@ -1374,7 +1363,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
                                 child: Text(
-                                  activeNowCount == 0 ? 'لا طلبات نشطة ⚡' : (activeNowCount == 1 ? 'طلب واحد نشط الآن ⚡' : '$activeNowCount نشطة الآن ⚡'),
+                                  activeNowCount == 0 ? 'لا طلبات نشطة الآن' : (activeNowCount == 1 ? 'طلب واحد نشط الآن' : '$activeNowCount طلبات نشطة الآن'),
                                   style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w800, fontSize: 11),
                                 ),
                               ),
@@ -1400,7 +1389,15 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             Text('أحدث الطلبات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                           ],
                         ),
-                        TextButton(onPressed: () => widget.onGoTab(1), child: const Text('عرض الكل ←')),
+                        Tooltip(
+                          message: 'عرض كل طلبات المتجر',
+                          child: TextButton(
+                            // v16.29.1 (QA): ارتفاع لمس ≥44 مع tooltip
+                            style: TextButton.styleFrom(minimumSize: const Size(64, 44), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                            onPressed: () => widget.onGoTab(1),
+                            child: const Text('عرض الكل ←'),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1621,7 +1618,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                 }
               },
               icon: const Icon(Icons.add_business_rounded),
-              label: const Text('إضافة فرع تجاري جديد ＋'),
+              label: const Text('إضافة فرع تجاري جديد'),
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
             ),
           ],
@@ -1953,6 +1950,9 @@ class _MerchantHomeState extends State<_MerchantHome> {
     String backgroundImage = store.backgroundImage;
     bool bgBusy = false;
     bool saving = false;
+    // v16.29.1 (QA): أخطاء صيغة وقت الدوام تظهر تحت الحقل ولا تُحفظ بصمت
+    String? hoursFromErr;
+    String? hoursToErr;
 
     await showModalBottomSheet(
       context: context,
@@ -2000,7 +2000,17 @@ class _MerchantHomeState extends State<_MerchantHome> {
                       child: TextField(
                         controller: fromCtrl,
                         keyboardType: TextInputType.datetime,
-                        decoration: const InputDecoration(labelText: 'الفتح — مثال: 08:00', border: OutlineInputBorder(), isDense: true, prefixIcon: Icon(Icons.wb_sunny_outlined, size: 18)),
+                        // v16.29.1 (QA): تسمية صريحة بصيغة HH:mm + خطأ تحت الحقل
+                        decoration: InputDecoration(
+                          labelText: 'وقت الفتح (HH:mm)',
+                          hintText: '08:00',
+                          errorText: hoursFromErr,
+                          errorMaxLines: 2,
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.wb_sunny_outlined, size: 18),
+                        ),
+                        onChanged: (_) => setSheet(() => hoursFromErr = null),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -2008,7 +2018,16 @@ class _MerchantHomeState extends State<_MerchantHome> {
                       child: TextField(
                         controller: toCtrl,
                         keyboardType: TextInputType.datetime,
-                        decoration: const InputDecoration(labelText: 'الإغلاق — مثال: 22:00', border: OutlineInputBorder(), isDense: true, prefixIcon: Icon(Icons.nightlight_round, size: 18)),
+                        decoration: InputDecoration(
+                          labelText: 'وقت الإغلاق (HH:mm)',
+                          hintText: '22:00',
+                          errorText: hoursToErr,
+                          errorMaxLines: 2,
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.nightlight_round, size: 18),
+                        ),
+                        onChanged: (_) => setSheet(() => hoursToErr = null),
                       ),
                     ),
                   ],
@@ -2050,6 +2069,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
                   ),
                   const SizedBox(width: 10),
                   TextButton.icon(
+                    // v16.29.1 (QA): ارتفاع لمس ≥44 (كان 32)
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
                     onPressed: bgBusy
                         ? null
                         : () async {
@@ -2078,12 +2099,14 @@ class _MerchantHomeState extends State<_MerchantHome> {
                             }
                           },
                     icon: bgBusy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.upload_rounded, size: 17),
-                    label: const Text('اختيار الخلفية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    label: const Text('اختيار الخلفية', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
+                // v16.29.1 (QA): ارتفاع ≥44 صريح (كان 42)
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), tapTargetSize: MaterialTapTargetSize.padded),
                 icon: saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_rounded, size: 18),
                 label: const Text('حفظ الإعدادات', style: TextStyle(fontWeight: FontWeight.w900)),
                 onPressed: saving
@@ -2098,10 +2121,19 @@ class _MerchantHomeState extends State<_MerchantHome> {
                         if (alwaysOpen) {
                           hours = const StoreHours(alwaysOpen: true).encode();
                         } else {
-                          final f = fromCtrl.text.trim();
-                          final t = toCtrl.text.trim();
-                          final valid = RegExp(r'^\d{1,2}:\d{2}$').hasMatch(f) && RegExp(r'^\d{1,2}:\d{2}$').hasMatch(t);
-                          if (valid) hours = StoreHours(from: f, to: t).encode();
+                          // v16.29.1 (QA/P1): صيغة الوقت HH:mm تُتحقق فعلياً — القيمة الخاطئة
+                          // (مثل «8») كانت تُحفظ كنص دوام فارغ فيُلغى الدوام مع توست نجاح
+                          final f = _tryNormalizeHour(fromCtrl.text.trim());
+                          final t = _tryNormalizeHour(toCtrl.text.trim());
+                          if (f == null || t == null) {
+                            setSheet(() {
+                              hoursFromErr = f == null ? 'صيغة خاطئة — مثال: 08:00' : null;
+                              hoursToErr = t == null ? 'صيغة خاطئة — مثال: 22:00' : null;
+                            });
+                            toast(ctx, 'لم يُحفظ الدوام: أدخل وقتي الفتح والإغلاق بصيغة الساعة:الدقائق (HH:mm) مثل 08:00 و 22:00', error: true);
+                            return;
+                          }
+                          hours = StoreHours(from: f, to: t).encode();
                         }
                         setSheet(() => saving = true);
                         final r = await app.repo.updateStoreProfile(
@@ -2217,17 +2249,22 @@ class _MerchantHomeState extends State<_MerchantHome> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('إدارة المنتجات (١ - ٢ - ٣)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
-              InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: _showHowItWorks123,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  child: Row(
-                    children: [
-                      Icon(Icons.help_outline_rounded, size: 14, color: A2Z.primaryOf(context)),
-                      const SizedBox(width: 3),
-                      Text('كيف يعمل؟', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
-                    ],
+              // v16.29.1 (QA): مساحة لمس ≥44dp مع tooltip (كانت padding 6/3 ≈ 22dp)
+              Tooltip(
+                message: 'شرح نظام إدارة المنتجات ١ - ٢ - ٣',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: _showHowItWorks123,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.help_outline_rounded, size: 16, color: A2Z.primary),
+                        SizedBox(width: 4),
+                        Text('كيف يعمل؟', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.primary)),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -2358,22 +2395,30 @@ class _LatestOrderTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 3),
+                  // v16.29.1 (QA): توحيد المبلغ مع بطاقة الطلب — grandTotal (شامل التوصيل) بتسمية صريحة
                   Text(
-                    '${Money.fmt(order.total, withSymbol: true)} • ${order.isPrepaid ? "محفظة" : "نقدي"}',
+                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true)}',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
                   ),
+                  Text('الدفع: ${order.isPrepaid ? "محفظة" : "نقدي"}', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                 ],
               ),
             ),
             if (order.status == OrderStatus.pending)
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: A2Z.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              Tooltip(
+                message: 'تأكيد استلام الطلب وبدء تحضيره',
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: A2Z.primary,
+                    // v16.29.1 (QA): ارتفاع ≥44 وتسمية بلا رموز
+                    minimumSize: const Size(72, 44),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: onQuickConfirm,
+                  child: const Text('تأكيد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                 ),
-                onPressed: onQuickConfirm,
-                child: const Text('✓ تأكيد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
               ),
           ],
         ),
@@ -2410,7 +2455,7 @@ class _MerchantInquiriesListState extends State<_MerchantInquiriesList> {
             children: [
               ChoiceChip(label: const Text('الكل'), selected: _filter == null, onSelected: (_) => setState(() => _filter = null)),
               const SizedBox(width: 8),
-              ChoiceChip(label: const Text('بانتظار الرد ⏳'), selected: _filter == 'OPEN', onSelected: (_) => setState(() => _filter = 'OPEN')),
+              ChoiceChip(label: const Text('بانتظار الرد'), selected: _filter == 'OPEN', onSelected: (_) => setState(() => _filter = 'OPEN')),
               const SizedBox(width: 8),
        ChoiceChip(label: const Text('تم الرد '), selected: _filter == 'ANSWERED', onSelected: (_) => setState(() => _filter = 'ANSWERED')),
             ],
@@ -2454,7 +2499,7 @@ class _MerchantInquiriesListState extends State<_MerchantInquiriesList> {
                                 ),
                               ),
                               StatusChip(
-                                answered ? 'تم الرد ✅' : (q.status == 'CLOSED' ? 'مغلق' : 'بانتظار الرد ⏳'),
+                                answered ? 'تم الرد' : (q.status == 'CLOSED' ? 'مغلق' : 'بانتظار الرد'),
                                 tone: answered ? 'ok' : 'warn',
                                 small: true,
                               ),
@@ -2612,6 +2657,17 @@ int _moneyOrZero(String input) {
   return v < 0 ? 0 : v;
 }
 
+/// v16.29.1 (QA/P1): تحقق صارم من وقت الدوام بصيغة HH:mm (ساعة 00-23 ودقائق 00-59).
+/// يقبل «8:00» ويرجّعه «08:00»؛ يرفض «8» أو «25:00» أو «08:60» ويرجع null.
+String? _tryNormalizeHour(String input) {
+  final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(input.trim());
+  if (m == null) return null;
+  final h = int.parse(m.group(1)!);
+  final min = int.parse(m.group(2)!);
+  if (h > 23 || min > 59) return null;
+  return '${h.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
+}
+
 /// صيغة عربية سليمة للعدد مع الكلمة: 1 → one • 2 → two • 3-10 → "$n few" • غير ذلك → "$n many"
 /// مثال: countAr(3, one: 'منتج واحد', two: 'منتجان', few: 'منتجات', many: 'منتجاً') = "3 منتجات"
 String countAr(int n, {required String one, required String two, required String few, required String many}) {
@@ -2724,7 +2780,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                         await Clipboard.setData(ClipboardData(text: text));
                         if (!ctx.mounted) return;
                         Navigator.pop(ctx);
-                        toast(context, 'نُسخت ${countAr(barcodeItems.length, one: 'كود واحد', two: 'كودان', few: 'أكواد', many: 'كوداً')} إلى الحافظة ✓');
+                        toast(context, 'نُسخت ${countAr(barcodeItems.length, one: 'كود واحد', two: 'كودان', few: 'أكواد', many: 'كوداً')} إلى الحافظة');
                       } catch (_) {
                         if (!ctx.mounted) return;
                         toast(ctx, 'تعذر النسخ إلى الحافظة على هذا الجهاز', error: true);
@@ -2749,6 +2805,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
+      // v16.18.4 (QA): أُزيل زر AppBar «إضافة صنف جديد» المكرر — يبقى FAB «منتج جديد» وحده (مسار واحد للإضافة)
       appBar: A2ZAppBar(title: 'قائمة المنتجات والتسعير', actions: [
         IconButton(
           icon: const Icon(Icons.print_outlined),
@@ -2757,19 +2814,6 @@ class _MerchantMenuState extends State<_MerchantMenu> {
             final prods = await app.repo.allMerchantProducts(app.me!.id);
             if (!context.mounted) return;
             _showPrintBarcodeDialog(context, prods);
-          },
-        ),
-        IconButton(
-          icon: const Icon(Icons.add_circle, color: A2Z.primary),
-          tooltip: 'إضافة صنف جديد',
-          onPressed: () async {
-            final stores = await app.repo.myStores(app.me!.id);
-            if (!context.mounted) return;
-            if (stores.isEmpty) {
-              toast(context, 'لا يوجد متجر مسجل لك حالياً', error: true);
-              return;
-            }
-            _editProduct(context, null, stores, stores.first.category);
           },
         ),
       ]),
@@ -3256,7 +3300,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                         if (ok) {
                           await app.repo.deleteMerchantOffer(off.id);
                           if (!context.mounted) return;
-                          toast(context, 'حُذف العرض ✓');
+                          toast(context, 'حُذف العرض');
                           app.bump();
                         }
                       },
@@ -3375,7 +3419,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                         if (ok) {
                           await app.repo.deleteMerchantCoupon(c.id);
                           if (!context.mounted) return;
-                          toast(context, 'حُذفت القسيمة ✓');
+                          toast(context, 'حُذفت القسيمة');
                           app.bump();
                         }
                       },
@@ -3396,7 +3440,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
     final descCtrl = TextEditingController();
     final discountPercentCtrl = TextEditingController();
     final offerPriceCtrl = TextEditingController();
-    final badgeCtrl = TextEditingController(text: 'عرض خاص ⚡');
+    final badgeCtrl = TextEditingController(text: 'عرض خاص');
     int durationDays = 7;
 
     showModalBottomSheet(
@@ -3501,7 +3545,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                       productId: selectedProductId,
                       discountPercent: pct,
                       offerPrice: offerPrice,
-                      badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'عرض خاص 🔥',
+                      badgeText: badgeCtrl.text.trim().isNotEmpty ? badgeCtrl.text.trim() : 'عرض خاص',
                       durationDays: durationDays,
                     );
                     if (!ctx.mounted) return;
@@ -3694,8 +3738,22 @@ class _MerchantMenuState extends State<_MerchantMenu> {
             constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.90),
             child: ListView(
               children: [
-                Text(p == null ? 'إضافة منتج وتحديد شرائح التسعير' : 'تعديل الصنف وشرائح الأسعار',
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+                // v16.18.4 (QA): زر إغلاق واضح للورقة (كان بلا إغلاق صريح) + تسمية tooltip
+                Row(
+                  children: [
+                    // محاذاة وسطية للعنوان (قائد بنفس عرض زر الإغلاق)
+                    const SizedBox(width: 48),
+                    Expanded(
+                      child: Text(p == null ? 'إضافة منتج وتحديد شرائح التسعير' : 'تعديل الصنف وشرائح الأسعار',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+                    ),
+                    IconButton(
+                      tooltip: 'إغلاق بدون حفظ',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 14),
 
                 if (stores.length > 1) ...[
@@ -4122,7 +4180,8 @@ class _InventoryRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 StatusChip(
-                  p.stock == 0 ? 'نفد ❌' : (p.isLowStock ? 'قرب النفاد ⚠️' : 'متوفر ✅'),
+                  // v16.18.4 (QA): بلا إيموجي — اللون (tone) يعبّر عن الحالة
+                  p.stock == 0 ? 'نفد' : (p.isLowStock ? 'قرب النفاد' : 'متوفر'),
                   tone: p.stock == 0 ? 'bad' : (p.isLowStock ? 'warn' : 'ok'),
                   small: true,
                 ),
@@ -4327,10 +4386,17 @@ class _MerchantOrdersState extends State<_MerchantOrders> {
   Widget _buildFilterChip(String key, String label) {
     return Padding(
       padding: const EdgeInsets.only(left: 6),
-      child: ChoiceChip(
-        label: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-        selected: _filter == key,
-        onSelected: (_) => setState(() => _filter = key),
+      child: Tooltip(
+        message: 'تصفية الطلبات: $label',
+        child: ChoiceChip(
+          label: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+          selected: _filter == key,
+          onSelected: (_) => setState(() => _filter = key),
+          // v16.29.1 (QA): ارتفاع بصري ولمس ≥44 (كان 38)
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.standard,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        ),
       ),
     );
   }
@@ -4497,7 +4563,7 @@ class _FullOrderCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(6)),
                   child: Text(
-                    order.orderType == 'DINE_IN' ? 'طاولة #${order.tableNumber ?? 1} 🪑' : (order.orderType == 'TAKEAWAY' ? 'سفري 🛍️' : 'توصيل 🛵'),
+                    order.orderType == 'DINE_IN' ? 'طاولة #${order.tableNumber ?? 1}' : (order.orderType == 'TAKEAWAY' ? 'سفري' : 'توصيل'),
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.brandTextOf(context)),
                   ),
                 ),
@@ -4538,7 +4604,7 @@ class _FullOrderCard extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 3),
                           child: Text(
-                            '🗨 ${i.name}: ${i.note}',
+                            'ملاحظة ${i.name}: ${i.note}',
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
                           ),
                         ),
@@ -4549,22 +4615,26 @@ class _FullOrderCard extends StatelessWidget {
             const SizedBox(height: 8),
 
             // الإجمالي وعمولة المنصة — عمولة المنصة داخل Expanded حتى لا تتجاوز الصف
+            // v16.29.1 (QA): تسمية موحّدة «الإجمالي شامل التوصيل» (grandTotal) وسطران بلا اقتطاع
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Flexible(
+                Expanded(
+                  flex: 3,
                   child: Text(
-                    'الإجمالي: ${Money.fmt(order.grandTotal, withSymbol: true)}',
+                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true)}',
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primary),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
+                  flex: 2,
                   child: Text(
                     'عمولة المنصة: ${Money.fmt(order.commission, withSymbol: true)}',
                     style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context)),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
                   ),
@@ -4694,12 +4764,12 @@ class _KitchenCardState extends State<_KitchenCard> {
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(6)),
                   child: Text(
-                    o.orderType == 'DINE_IN' ? 'طاولة #${o.tableNumber ?? 1} 🪑' : (o.orderType == 'TAKEAWAY' ? 'سفري 🛍️' : 'توصيل 🛵'),
+                    o.orderType == 'DINE_IN' ? 'طاولة #${o.tableNumber ?? 1}' : (o.orderType == 'TAKEAWAY' ? 'سفري' : 'توصيل'),
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.brandTextOf(context)),
                   ),
                 ),
                 const Spacer(),
-                StatusChip(isPrep ? 'قيد التحضير 🍳' : (isReady ? 'جاهز 🛍️' : 'جديد'),
+                StatusChip(isPrep ? 'قيد التحضير' : (isReady ? 'جاهز' : 'جديد'),
                     tone: isPrep ? 'warn' : (isReady ? 'ok' : 'info'), small: true),
               ],
             ),
@@ -4734,7 +4804,7 @@ class _KitchenCardState extends State<_KitchenCard> {
                       // v16.12: أمر الزبون على هذا البند (كتابة أو صوت)
                       subtitle: it.note.isNotEmpty
                           ? Text(
-                              '🗨 ${it.note}',
+                              'ملاحظة: ${it.note}',
                               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
                             )
                           : null,
@@ -5016,11 +5086,16 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                       labelText: 'المبلغ المطلوب سحبه (ر.ي) *',
-                      suffixIcon: TextButton(
-                        onPressed: () {
-                          amountCtrl.text = (store.balance / 100).toStringAsFixed(0);
-                        },
-                        child: const Text('كامل الرصيد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      suffixIcon: Tooltip(
+                        message: 'تعبئة كامل الرصيد المتاح',
+                        // v16.29.1 (QA): ارتفاع لمس ≥44 (كان 40)
+                        child: TextButton(
+                          style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                          onPressed: () {
+                            amountCtrl.text = (store.balance / 100).toStringAsFixed(0);
+                          },
+                          child: const Text('كامل الرصيد', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
                       ),
                     ),
                   ),
@@ -5135,11 +5210,16 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                       labelText: 'مبلغ التوريد (ر.ي) *',
-                      suffixIcon: TextButton(
-                        onPressed: () {
-                          amountCtrl.text = (branchStore.balance / 100).toStringAsFixed(0);
-                        },
-                        child: const Text('كامل المبيعات', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      suffixIcon: Tooltip(
+                        message: 'تعبئة كامل مبيعات الفرع المتاحة',
+                        // v16.29.1 (QA): ارتفاع لمس ≥44 (كان 40)
+                        child: TextButton(
+                          style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                          onPressed: () {
+                            amountCtrl.text = (branchStore.balance / 100).toStringAsFixed(0);
+                          },
+                          child: const Text('كامل المبيعات', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
                       ),
                     ),
                   ),
@@ -5172,8 +5252,12 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                         toast(ctx, 'أدخل مبلغ التوريد بشكل صحيح', error: true);
                         return;
                       }
-                      if (val > branchStore.balance) {
-                        toast(ctx, 'المبلغ المطلوب توريده أكبر من رصيد الفرع', error: true);
+                      // v16.29.1 (QA/P1): رصيد الفرع يُقرأ طازجاً من قاعدة البيانات قبل الإرسال
+                      // (رصيد الكائن الممرَّر قد يكون قديماً بعد توريد أو عملية سابقة)
+                      final freshBranch = await app.repo.store(branchStore.id);
+                      if (val > freshBranch.balance) {
+                        if (!ctx.mounted) return;
+                        toast(ctx, 'المبلغ المطلوب توريده (${Money.fmt(val, withSymbol: true)}) يتجاوز رصيد الفرع المتاح (${Money.fmt(freshBranch.balance, withSymbol: true)})', error: true);
                         return;
                       }
                       final targetName = eligibleHqs.where((s) => s.id == targetHqId).firstOrNull?.name ?? 'الفرع المستلم';
@@ -5831,7 +5915,7 @@ class _MerchantMore extends StatelessWidget {
                                   title: Text('طلب تسوية ${Money.fmt(r.amount, withSymbol: true)}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
                                   subtitle: Text('${r.bankName} • ${r.accountIban}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                   trailing: StatusChip(
-                                    r.status == 'APPROVED' ? 'تم الصرف ✅' : (r.status == 'REJECTED' ? 'مرفوض ❌' : 'قيد التدقيق ⏳'),
+                                    r.status == 'APPROVED' ? 'تم الصرف' : (r.status == 'REJECTED' ? 'مرفوض' : 'قيد التدقيق'),
                                     tone: r.status == 'APPROVED' ? 'ok' : (r.status == 'REJECTED' ? 'bad' : 'warn'),
                                     small: true,
                                   ),
@@ -5883,7 +5967,7 @@ class _MerchantMore extends StatelessWidget {
                     // v16.20 — الإعلانات بالنقاط: صفحة كاملة بالمحفظة والإعلانات
                     A2ZSettingsTile(
                       icon: Icons.campaign_rounded,
-                      title: 'الإعلانات بالنقاط 📣',
+                      title: 'الإعلانات بالنقاط',
                       subtitle: 'محفظة النقاط وإعلانات بميزان النطاق والمدة',
                       onTap: push(MerchantAdsPointsView(storeId: primaryStore.id, storeName: primaryStore.name)),
                     ),
@@ -5951,7 +6035,7 @@ class _MerchantMore extends StatelessWidget {
       }
       await app.repo.removeStaffRole(entryId);
       if (!context.mounted) return;
-      toast(context, 'أُزيل دور الموظف من ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"} ✓');
+      toast(context, 'أُزيل دور الموظف من ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"}');
       app.bump();
     } catch (_) {
       if (!context.mounted) return;

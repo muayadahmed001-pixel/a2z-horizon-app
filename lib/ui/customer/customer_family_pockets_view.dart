@@ -257,7 +257,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
               onPressed: () => setState(() => _showCreateGroup = !_showCreateGroup),
               icon: Icon(_showCreateGroup ? Icons.close : Icons.add, size: 18),
               label: Text(
-                _showCreateGroup ? 'إلغاء' : 'مجموعة ➕',
+                _showCreateGroup ? 'إلغاء' : 'مجموعة جديدة',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -675,7 +675,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  m.name.isNotEmpty ? m.name.characters.first : '👤',
+                  m.name.isNotEmpty ? m.name.characters.first : '؟',
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),
@@ -706,8 +706,8 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 ),
                 child: Text(
                   m.isFamilyRestricted
-                      ? 'مؤقت — غير موثق 🔒'
-                      : (m.isVerified ? 'موثق ✓' : 'غير موثق ⚠️'),
+                      ? 'مؤقت — غير موثق'
+                      : (m.isVerified ? 'موثق' : 'غير موثق'),
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.bold,
@@ -723,12 +723,13 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0D47A1),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    minimumSize: const Size(56, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     elevation: 0,
                   ),
                   onPressed: () => _showFundMemberModal(m),
-                  child: const Text('تغذية', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
+                  child: const Text('تغذية', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                 ),
                 if (m.isFamilyRestricted || !m.isVerified) ...[
                   const SizedBox(width: 4),
@@ -736,11 +737,12 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFFDC2626),
                       side: const BorderSide(color: Color(0xFFDC2626)),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                     onPressed: () => _showReclaimMemberModal(m),
-                    child: const Text('استرداد ⤓', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                    child: const Text('استرداد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ],
@@ -784,7 +786,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'استهلاك الشهر: ${m.monthlyUsd.toInt()}\$ / حد ${m.monthlyLimitUsd.toInt()}\$',
+                'استهلاك الشهر: ${Money.fmtInt(m.monthlyUsd.toInt())}\$ من حد ${Money.fmtInt(m.monthlyLimitUsd.toInt())}\$ (بالدولار)',
                 style: TextStyle(fontSize: 10, color: Colors.grey.shade600, fontFamily: 'A2Z'),
               ),
               Text(
@@ -868,7 +870,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                         children: [
                           _receiptRow('المستفيد', member.name),
                           const Divider(height: 12),
-                          _receiptRow('المبلغ المودع', formatMoney(num.tryParse(amtCtrl.text) ?? 0, cur)),
+                          _receiptRow('المبلغ المودع', formatMoney(Money.parseCur(amtCtrl.text, cur: cur), cur)),
                           const Divider(height: 12),
                           _receiptRow('الحساب الوسيط', '1103 مقاصة دولية وتسويات عائلية'),
                         ],
@@ -1021,10 +1023,11 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () async {
-                        final amt = int.tryParse(amtCtrl.text.replaceAll(',', '')) ?? 0;
+                        // الوحدات الصغرى (0.01) — النص 1000 يعني 1,000 ر.ي (كان يُرسل 1000 وحدة = 10 ر.ي)
+                        final amt = Money.parseCur(amtCtrl.text, cur: cur);
                         if (amt <= 0) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('الرجاء إدخال مبلغ صحيح')),
+                            const SnackBar(content: Text('الرجاء إدخال مبلغ صحيح أكبر من صفر')),
                           );
                           return;
                         }
@@ -1124,8 +1127,14 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () async {
-                  final amt = int.tryParse(amtCtrl.text.replaceAll(',', '')) ?? 0;
-                  if (amt <= 0) return;
+                  // الوحدات الصغرى (0.01) — تصحيح: كان يُرسل رقم صحيحاً كوحدات صغرى (100× أصغر)
+                  final amt = Money.parseCur(amtCtrl.text);
+                  if (amt <= 0) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('الرجاء إدخال مبلغ صحيح أكبر من صفر')),
+                    );
+                    return;
+                  }
                   final res = await app.eng.familyWithdraw(
                     headUserId: me.id,
                     memberUserId: member.userId,
@@ -1144,7 +1153,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                     );
                   }
                 },
-                child: const Text('تأكيد الاسترداد لمحفظتك ⤓', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: const Text('تأكيد الاسترداد لمحفظتك', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),

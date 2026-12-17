@@ -513,6 +513,16 @@ class _AdminSanctionsView extends StatelessWidget {
             FutureBuilder<List<Sanction>>(
               future: app.repo.sanctions(),
               builder: (ctx, snap) {
+                // QA: «لا توجد» كان يظهر أثناء التحميل أو عند فشل الاستعلام
+                if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: LoadingView(label: 'جارٍ تحميل قائمة العقوبات…'),
+                  );
+                }
+                if (snap.hasError) {
+                  return ErrorRetryCard(label: 'تعذر تحميل قائمة العقوبات', onRetry: () => app.bump());
+                }
                 final list = snap.data ?? [];
                 if (list.isEmpty) {
                   return PremiumCard(
@@ -644,6 +654,16 @@ class _AdminProviderSettleView extends StatelessWidget {
             FutureBuilder<List<BillProvider>>(
               future: app.repo.providers(),
               builder: (ctx, snap) {
+                // QA: «لا يوجد» كان يظهر أثناء التحميل أو عند فشل الاستعلام
+                if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: LoadingView(label: 'جارٍ تحميل المزودين…'),
+                  );
+                }
+                if (snap.hasError) {
+                  return ErrorRetryCard(label: 'تعذر تحميل مزودي الفواتير', onRetry: () => app.bump());
+                }
                 final providers = snap.data ?? [];
                 if (providers.isEmpty) {
                   return PremiumCard(
@@ -840,7 +860,7 @@ class _AdminDeliveryOfficesViewState extends State<_AdminDeliveryOfficesView> {
     if (saved == true && mounted) {
       setState(_reload);
       context.read<AppState>().bump();
-      toast(context, 'تم حفظ مكتب التوصيل بنجاح ✓');
+      toast(context, 'تم حفظ مكتب التوصيل بنجاح');
     }
   }
 

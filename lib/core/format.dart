@@ -86,14 +86,22 @@ class Dates {
 
   static String fmtFull(String iso) => '${fmtDate(iso)} • ${fmtTime(iso)}';
 
-  /// منذ كم — عرض إنساني
+  /// منذ كم — عرض إنساني (تصريف عربي صحيح: دقيقة/دقيقتين/دقائق)
   static String ago(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return '';
     final diff = DateTime.now().difference(d);
     if (diff.inMinutes < 1) return 'الآن';
-    if (diff.inMinutes < 60) return 'قبل ${diff.inMinutes} دقيقة';
-    if (diff.inHours < 24) return 'قبل ${diff.inHours} ساعة';
+    if (diff.inMinutes < 60) {
+      final m = diff.inMinutes;
+      final String word = m == 1 ? 'دقيقة' : (m == 2 ? 'دقيقتين' : (m <= 10 ? 'دقائق' : 'دقيقة'));
+      return 'قبل $m $word';
+    }
+    if (diff.inHours < 24) {
+      final h = diff.inHours;
+      final String word = h == 1 ? 'ساعة' : (h == 2 ? 'ساعتين' : (h <= 10 ? 'ساعات' : 'ساعة'));
+      return 'قبل $h $word';
+    }
     return fmtDate(iso);
   }
 }

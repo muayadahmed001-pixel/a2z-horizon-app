@@ -85,7 +85,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             );
           }
           final list = snap.data ?? [];
-     if (list.isEmpty) return const EmptyState(icon: '', title: 'لا إشعارات بعد', sub: 'كل حركة مالية أو طلب ستصلك هنا فوراً');
+          if (list.isEmpty) {
+            return const EmptyState(
+              icon: Icons.notifications_none_rounded,
+              title: 'لا إشعارات بعد',
+              sub: 'كل حركة مالية أو طلب ستصلك هنا فوراً',
+            );
+          }
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(
@@ -97,7 +103,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         child: ListTile(
                           // لمس الإشعار يعلمه مقروءاً (محلياً + الخادم)
                           onTap: () => _open(n),
-                          leading: Text(_emoji(n.type), style: const TextStyle(fontSize: 20)),
+                          // أيقونة مادية بدل الإيموجي (قاعدة: لا إيموجي في الواجهة)
+                          leading: _leadingIcon(n.type, n.read == 1),
                           title: Text(n.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -121,12 +128,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  String _emoji(String type) => switch (type) {
-        'order' => '📦',
-        'wallet' => '💰',
-        'pos' => '🧾',
-        'refund' => '↩️',
-        'family' => '👨‍👩‍👧',
-        _ => '🔔',
+  (IconData, Color) _iconFor(String type) => switch (type) {
+        'order' => (Icons.inventory_2_outlined, const Color(0xFF7C3AED)),
+        'wallet' => (Icons.account_balance_wallet_outlined, const Color(0xFF059669)),
+        'pos' => (Icons.point_of_sale_outlined, const Color(0xFF0284C7)),
+        'refund' => (Icons.undo_rounded, const Color(0xFFD97706)),
+        'family' => (Icons.family_restroom_rounded, const Color(0xFFDB2777)),
+        'reward' => (Icons.emoji_events_outlined, const Color(0xFFB45309)),
+        'device' => (Icons.devices_rounded, const Color(0xFF334155)),
+        _ => (Icons.notifications_outlined, const Color(0xFF2563EB)),
       };
+
+  /// أيقونة الإشعار: دائرة ملونة باهتة للقراءة، أقوى للمقروء
+  Widget _leadingIcon(String type, bool read) {
+    final (icon, tint) = _iconFor(type);
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: read ? 0.10 : 0.18),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, color: read ? tint.withValues(alpha: 0.7) : tint, size: 22),
+    );
+  }
 }

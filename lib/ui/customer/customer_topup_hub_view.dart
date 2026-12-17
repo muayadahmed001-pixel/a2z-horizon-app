@@ -84,6 +84,31 @@ class _TopupTab extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => PayBillScreen(provider: p)));
   }
 
+  // v16.20 (P1 تكرار عنصر): مزودو الاتصالات يُزرعون من مصدرين (db.dart + seed.dart)
+  // بأسماء متقاربة — «يمن موبايل» و«يمن موبايل 4G/5G»، «سبأفون» و«سبأفون (SabaFon)»
+  // فيظهر المشغّل مرتين. نُبقي نسخة واحدة لكل مشغّل: الأكثر استخداماً ثم صاحبة تلميح البادئات.
+  static List<BillProvider> _dedupeTelecom(List<BillProvider> list) {
+    String key(String n) => n
+        .replaceAll(RegExp(r'\s*\([^)]*\)'), '')
+        .replaceAll(RegExp(r'\s*\dG/\dG'), '')
+        .replaceAll(' ', '')
+        .trim();
+    final byKey = <String, List<BillProvider>>{};
+    for (final p in list) {
+      byKey.putIfAbsent(key(p.name), () => []).add(p);
+    }
+    final out = <BillProvider>[];
+    for (final g in byKey.values) {
+      final withHint = g.where((p) => _operatorPrefixes.containsKey(p.name)).toList();
+      final pool = withHint.isNotEmpty ? withHint : g;
+      pool.sort((a, b) => b.myUsage.compareTo(a.myUsage));
+      out.add(pool.first);
+    }
+    // نحافظ على ترتيب المعرفات الأصلي (المعروض للعميل)
+    out.sort((a, b) => a.id.compareTo(b.id));
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -99,7 +124,7 @@ class _TopupTab extends StatelessWidget {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const LoadingView(label: 'جارٍ تحميل مشغّلي الاتصالات…');
         }
-        final telecom = (snap.data ?? []).where((p) => p.category == 'اتصالات').toList();
+        final telecom = _dedupeTelecom((snap.data ?? []).where((p) => p.category == 'اتصالات').toList());
         final mostUsed = [...telecom]..sort((a, b) => b.myUsage.compareTo(a.myUsage));
 
         return ListView(

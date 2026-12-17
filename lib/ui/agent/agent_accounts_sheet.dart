@@ -759,8 +759,9 @@ class _ManageAccountRow extends StatelessWidget {
                   onPressed: saving ? null : onEdit,
                   style: TextButton.styleFrom(
                     foregroundColor: cs.primary,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    // هدف لمس 44dp (كان VisualDensity.compact ≈ 32dp)
+                    minimumSize: const Size(64, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                   icon: const Icon(Icons.edit_rounded, size: 15),
                   label: const Text('تعديل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
@@ -770,8 +771,8 @@ class _ManageAccountRow extends StatelessWidget {
                   onPressed: saving ? null : onToggle,
                   style: TextButton.styleFrom(
                     foregroundColor: toggleColor,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(64, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                   icon: Icon(active ? Icons.block_rounded : Icons.check_circle_outline_rounded, size: 15),
                   label: Text(

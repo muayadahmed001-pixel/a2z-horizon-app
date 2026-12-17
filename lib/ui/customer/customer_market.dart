@@ -26,6 +26,34 @@ import 'customer_chat_inbox_view.dart';
 // v16.9.3 (REQ العميل): صفحة المفضلة المستقلة — دخول من شريط السوق ومن قسم المفضلة
 import 'customer_favorites_page.dart';
 
+// ============================================================
+// فلتر الدولة في السوق (إصلاح: كان الخيار معروضاً بلا أي أثر على النتائج)
+// جدول stores لا يحمل عمود دولة (القاعدة يمنية افتراضاً: city = صنعاء)،
+// لذلك تُشتق دولة المتجر من مدينته المعلنة — المدن السعودية مفردة صراحةً،
+// وكل مدينة أخرى تُعد يمنية ما لم يُسعّر المتجر بالريال السعودي.
+// ============================================================
+const List<String> _kYemenStoreCities = [
+  'صنعاء', 'عدن', 'تعز', 'حضرموت', 'المكلا', 'إب', 'الحديدة', 'ذمار', 'مأرب', 'سيئون', 'شبوة', 'البيضاء', 'لحج', 'أبين', 'الجوف', 'ريمة', 'المحويت', 'عمران', 'سقطرى', 'المهرة',
+];
+const List<String> _kSaudiStoreCities = [
+  'الرياض', 'جدة', 'مكة', 'مكة المكرمة', 'المدينة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الظهران', 'القطيف', 'الطائف', 'تبوك', 'أبها', 'حائل', 'بريدة', 'عنيزة', 'القصيم', 'ينبع', 'الجبيل', 'الأحساء', 'الهفوف', 'جازان', 'نجران', 'سكاكا', 'القنفذة', 'الليث', 'الزلفي',
+];
+// مناطق/مدن كل دولة تُعرض في ورقة التخصيص — قائمة «الكل» تجمع الدولتين
+const Map<String, List<String>> _kRegionsByCountry = {
+  'الكل': ['صنعاء', 'عدن', 'تعز', 'حضرموت', 'إب', 'الحديدة', 'الرياض', 'جدة', 'مكة', 'المدينة', 'الدمام'],
+  'اليمن': ['صنعاء', 'عدن', 'تعز', 'حضرموت', 'إب', 'الحديدة'],
+  'السعودية': ['الرياض', 'جدة', 'مكة', 'المدينة', 'الدمام'],
+};
+
+/// دولة المتجر المستنتجة من مدينته (انظر الملاحظة أعلاه)
+String _storeCountryOf(Store s) {
+  final city = s.city.trim();
+  if (_kSaudiStoreCities.contains(city)) return 'السعودية';
+  // احتياط: مدينة مجهولة مع تسعير بالريال السعودي دالة على نشاط سعودي
+  if (s.currency == 'SAR' && !_kYemenStoreCities.contains(city)) return 'السعودية';
+  return 'اليمن';
+}
+
 class MarketScreen extends StatefulWidget {
   // v16.9.11: حُذف onGoToPage مع مؤشر النقاط — التنقل بين الواجهات الثلاث
   // بالسحب يمين/يسار مباشرة (REQ العميل) وشريط كل واجهة خاص به موحد التصميم
@@ -337,6 +365,8 @@ class _MarketScreenState extends State<MarketScreen> {
           if (_topRatedOnly && s.rating < 4.5) return false;
           if (_merchantCurrency != 'الكل' && s.currency != _merchantCurrency) return false;
           if (_selectedRegion != 'الكل' && s.city != _selectedRegion) return false;
+          // فلتر الدولة — يُشتق من مدينة المتجر (انظر _storeCountryOf)
+          if (_selectedCountry != 'الكل' && _storeCountryOf(s) != _selectedCountry) return false;
           if (_searchQ.isNotEmpty && !s.name.contains(_searchQ) && !s.category.contains(_searchQ)) {
             return false;
           }
@@ -533,6 +563,7 @@ class _MarketScreenState extends State<MarketScreen> {
   // ============================================================
   Widget _buildTopGoldBar(AppState app, User? me, List<Store> stores) {
     final hasCustomFilter = _productCat != 'الكل' ||
+        _selectedCountry != 'الكل' ||
         _selectedRegion != 'الكل' ||
         _verifiedStoreOnly ||
         _topRatedOnly ||
@@ -756,6 +787,7 @@ class _MarketScreenState extends State<MarketScreen> {
   void _openCategoriesSheet() {
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: A2Z.surfaceOf(context),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
@@ -994,11 +1026,14 @@ class _MarketScreenState extends State<MarketScreen> {
       },
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerChatInboxView())),
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 54,
+        child: Semantics(
+          button: true,
+          label: 'المحادثات',
+          child: InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerChatInboxView())),
+            customBorder: const CircleBorder(),
+            child: Container(
+              width: 54,
             height: 54,
             decoration: BoxDecoration(
               gradient: const LinearGradient(colors: [Color(0xFF1565C0), Color(0xFF0A1F44)]),
@@ -1007,6 +1042,7 @@ class _MarketScreenState extends State<MarketScreen> {
               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5))],
             ),
             child: const Icon(Icons.chat_rounded, color: Colors.white, size: 24),
+          ),
           ),
         ),
       ),
@@ -1180,36 +1216,39 @@ class _MarketScreenState extends State<MarketScreen> {
                         // تتجاهلها فتظهر صورة الدجاجة الاحتياطية لكل منتج جديد.
                         dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
                       ),
-                      // زر المفضلة (♥ / ♡)
+                      // زر المفضلة (♥ / ♡) — v16.30 (QA): تسمية وصولية + tooltip
                       Positioned(
-                        top: 6,
-                        left: 6,
-                        child: GestureDetector(
+                        top: 4,
+                        left: 4,
+                        child: Semantics(
+                          button: true,
+                          label: isFav ? 'إزالة «${p.name}» من المفضلة' : 'إضافة «${p.name}» إلى المفضلة',
+                          excludeSemantics: true,
                           onTap: () => _toggleFavorite(p.id),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Stack(
+                          child: Tooltip(
+                            message: isFav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة',
+                            child: GestureDetector(
+                              onTap: () => _toggleFavorite(p.id),
+                              child: Container(
+                                width: 44,
+                                height: 44,
+                                color: Colors.transparent,
                                 alignment: Alignment.center,
-                                children: [
-                                  Icon(
-                                    isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                    color: isFav ? const Color(0xFFEF4444) : Colors.white,
-                                    size: 18,
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    shape: BoxShape.circle,
                                   ),
-                                  Opacity(
-                                    opacity: 0.001,
-                                    child: Text(
-                                      isFav ? '♥' : '♡',
-                                      style: const TextStyle(fontSize: 1),
+                                  child: Center(
+                                    child: Icon(
+                                      isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                      color: isFav ? const Color(0xFFEF4444) : Colors.white,
+                                      size: 18,
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -1236,11 +1275,17 @@ class _MarketScreenState extends State<MarketScreen> {
                       Positioned(
                         bottom: 6,
                         left: 6,
-                        child: GestureDetector(
+                        child: Semantics(
+                          // تسمية وصولية + إجراء دلالات (كان زراً بلا اسم) — والحجم 36 بدل 32
+                          label: 'إضافة «${p.name}» إلى السلة',
+                          button: true,
+                          excludeSemantics: true,
+                          onTap: () => _quickAdd(p, app),
+                          child: GestureDetector(
                           onTap: () => _quickAdd(p, app),
                           child: Container(
-                            width: 32,
-                            height: 32,
+                            width: 36,
+                            height: 36,
                             decoration: BoxDecoration(
                               color: isAdded ? const Color(0xFF10B981) : A2Z.gold,
                               shape: BoxShape.circle,
@@ -1263,6 +1308,7 @@ class _MarketScreenState extends State<MarketScreen> {
                               ),
                             ),
                           ),
+                        ),
                         ),
                       ),
                     ],
@@ -1808,7 +1854,6 @@ class _MarketScreenState extends State<MarketScreen> {
   // ============================================================
   void _openFilterSheet(AppState app) {
     final countries = ['الكل', 'اليمن', 'السعودية'];
-    final regions = ['الكل', 'صنعاء', 'عدن', 'تعز', 'حضرموت', 'إب', 'الحديدة'];
     final currencies = ['الكل', 'YER', 'SAR', 'USD'];
 
     A2ZDialogs.sheet(
@@ -1817,6 +1862,8 @@ class _MarketScreenState extends State<MarketScreen> {
       subTitle: 'حدّد الدولة، المنطقة، التوثيق، التقييم، وعملة التاجر',
       child: StatefulBuilder(
         builder: (ctx, setSheetState) {
+          // المناطق تتبع الدولة المختارة وتُحسب داخل الباني لتُحدّث مع الورقة
+          final regions = ['الكل', ..._kRegionsByCountry[_selectedCountry]!];
           return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -1828,12 +1875,29 @@ class _MarketScreenState extends State<MarketScreen> {
                 Row(
                   children: countries.map((c) {
                     final isSel = _selectedCountry == c;
+                    // تسمية وصولية تميّز المجموعات الثلاث (كانت كلها «الكل») — والإجراء مشترك
+                    // بين الدلالات واللمس
+                    void selectCountry() {
+                      setState(() {
+                        _selectedCountry = c;
+                        // المناطق تتبع الدولة: إن لم تعد المنطقة المختارة ضمنها عادت إلى «الكل»
+                        if (!_kRegionsByCountry[c]!.contains(_selectedRegion)) {
+                          _selectedRegion = 'الكل';
+                          _activeSearchLocation = 'صنعاء، اليمن';
+                        }
+                      });
+                      setSheetState(() {});
+                    }
+
                     return Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() => _selectedCountry = c);
-                          setSheetState(() {});
-                        },
+                      child: Semantics(
+                        label: 'الدولة: $c',
+                        button: true,
+                        selected: isSel,
+                        excludeSemantics: true,
+                        onTap: selectCountry,
+                        child: GestureDetector(
+                        onTap: selectCountry,
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1853,81 +1917,102 @@ class _MarketScreenState extends State<MarketScreen> {
                           ),
                         ),
                       ),
+                      ),
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'دولة المتجر تُعرف من مدينته المعلنة',
+                    style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                  ),
+                ),
+                const SizedBox(height: 12),
 
                 // 2. المنطقة / المحافظة
                 Text('المنطقة / المحافظة:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: regions.map((r) {
-                    final isSel = _selectedRegion == r;
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedRegion = r;
-                          if (r != 'الكل') _activeSearchLocation = r;
-                        });
-                        setSheetState(() {});
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isSel ? A2Z.primary : A2Z.softBgOf(context),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: isSel ? A2Z.primary : A2Z.lineOf(context)),
-                        ),
+                // v16.30 (QA — طلب العميل): 12 خياراً كشرائح تستهلك ارتفاعاً كبيراً
+                // → قائمة منسدلة توفر المساحة وتحافظ على الوظيفة
+                DropdownButtonFormField<String>(
+                  key: ValueKey('region-$_selectedCountry-$_selectedRegion'),
+                  initialValue: _selectedRegion,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(12),
+                  decoration: InputDecoration(
+                    labelText: 'المنطقة / المحافظة',
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: A2Z.lineOf(context)),
+                    ),
+                  ),
+                  items: [
+                    for (final r in regions)
+                      DropdownMenuItem(
+                        value: r,
                         child: Text(
                           r,
                           style: TextStyle(
-                            color: isSel ? Colors.white : A2Z.inkOf(context),
-                            fontSize: 11,
-                            fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
+                            color: A2Z.inkOf(context),
+                            fontSize: 12.5,
+                            fontWeight: _selectedRegion == r ? FontWeight.w900 : FontWeight.w600,
                           ),
                         ),
                       ),
-                    );
-                  }).toList(),
+                  ],
+                  onChanged: (r) {
+                    if (r == null) return;
+                    setState(() {
+                      _selectedRegion = r;
+                      // تسمية موقع الخريطة تتبع آخر اختيار موقعي (منطقة ثم دولة ثم الافتراضي)
+                      _activeSearchLocation = r != 'الكل'
+                          ? r
+                          : (_selectedCountry != 'الكل' ? _selectedCountry : 'صنعاء، اليمن');
+                    });
+                    setSheetState(() {});
+                  },
                 ),
                 const SizedBox(height: 16),
 
                 // 3. عملة بيع التاجر
                 Text('سياق عملة بيع التاجر:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
-                Row(
-                  children: currencies.map((curr) {
-                    final isSel = _merchantCurrency == curr;
-                    return Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() => _merchantCurrency = curr);
-                          setSheetState(() {});
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSel ? A2Z.primary : A2Z.softBgOf(context),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isSel ? A2Z.primary : A2Z.lineOf(context)),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            curr,
-                            style: TextStyle(
-                              color: isSel ? Colors.white : A2Z.inkOf(context),
-                              fontSize: 11,
-                              fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
-                            ),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('cur-$_merchantCurrency'),
+                  initialValue: _merchantCurrency,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(12),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: A2Z.lineOf(context)),
+                    ),
+                  ),
+                  items: [
+                    for (final curr in currencies)
+                      DropdownMenuItem(
+                        value: curr,
+                        child: Text(
+                          curr,
+                          style: TextStyle(
+                            color: A2Z.inkOf(context),
+                            fontSize: 12.5,
+                            fontWeight: _merchantCurrency == curr ? FontWeight.w900 : FontWeight.w600,
                           ),
                         ),
                       ),
-                    );
-                  }).toList(),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _merchantCurrency = v);
+                    setSheetState(() {});
+                  },
                 ),
                 const SizedBox(height: 16),
 
@@ -2142,9 +2227,13 @@ class _MarketScreenState extends State<MarketScreen> {
                       _storeCat = 'الكل';
                       _sortMode = 'newest';
                       _deliveryOnly = false;
+                      _offersOnly = false;
+                      _merchantDeliveryOnly = false;
+                      _platformDeliveryOnly = false;
                       _favOnly = false;
                       _selectedCountry = 'الكل';
                       _selectedRegion = 'الكل';
+                      _activeSearchLocation = 'صنعاء، اليمن';
                       _verifiedStoreOnly = false;
                       _topRatedOnly = false;
                       _nearYouOnly = false;
@@ -2289,86 +2378,128 @@ class _MarketScreenState extends State<MarketScreen> {
   // ============================================================
   void _openSelfShoppingSheet(AppState app, List<Store> stores) {
     final codeCtrl = TextEditingController();
+    // التسوق الذاتي داخل المتجر لا يُعرض إلا للمتاجر المفتوحة الآن
+    final openStores = stores.where((s) => s.active && s.openByHours).toList();
     A2ZDialogs.sheet(
       context,
       title: 'التسوق الذاتي داخل المتجر',
-      subTitle: 'امسح كود QR للمتجر أو أدخل رقم المتجر/الطاولة لبدء سلة تسوق ذاتية فورية',
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              height: 120,
-              decoration: BoxDecoration(
-                color: A2Z.softBgOf(context),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: A2Z.primaryOf(context), width: 1.2),
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.qr_code_scanner_rounded, size: 38, color: A2Z.primaryOf(context)),
-                    const SizedBox(height: 6),
-                    Text('امسح كود QR عند مدخل المتجر أو الطاولة', style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 11)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
+      subTitle: 'امسح كود QR للمتجر أو أدخل رقم المتجر/اسمه لبدء سلة تسوق ذاتية فورية',
+      child: StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          // المطابقة تتطلب نصاً غير فارغ — النص الفارغ كان يطابق أول متجر دائماً
+          final text = codeCtrl.text.trim();
+          final storeId = int.tryParse(text);
+          final candidates = text.isEmpty
+              ? openStores
+              : openStores
+                  .where((s) => s.id == storeId || s.name.contains(text) || s.category.contains(text))
+                  .toList();
+          void enterStore(Store s) {
+            Navigator.pop(ctx);
+            _openStoreDetails(s);
+            A2ZToast.success(context, 'بدء التسوق الذاتي في متجر «${s.name}»');
+          }
+
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: codeCtrl,
-                    style: TextStyle(color: A2Z.inkOf(context)),
-                    decoration: InputDecoration(
-                      hintText: 'أو أدخل رقم المتجر (مثال: 1 أو سوبرماركت)…',
-                      hintStyle: TextStyle(color: A2Z.mutedOf(context), fontSize: 11.5),
-                      filled: true,
-                      fillColor: A2Z.softBgOf(context),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                Container(
+                  height: 120,
+                  decoration: BoxDecoration(
+                    color: A2Z.softBgOf(context),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: A2Z.primaryOf(context), width: 1.2),
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.qr_code_scanner_rounded, size: 38, color: A2Z.primaryOf(context)),
+                        const SizedBox(height: 6),
+                        Text('امسح كود QR عند مدخل المتجر أو الطاولة', style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 11)),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () {
-                    final text = codeCtrl.text.trim();
-                    final storeId = int.tryParse(text);
-                    final found = stores.where((s) => s.id == storeId || s.name.contains(text)).firstOrNull;
-                    if (found != null) {
-                      Navigator.pop(context);
-                      _openStoreDetails(found);
-                      A2ZToast.success(context, 'بدء التسوق الذاتي في متجر «${found.name}»');
-                    } else {
-                      A2ZToast.error(context, 'لم يتم العثور على المتجر المطلوب');
+                const SizedBox(height: 14),
+                TextField(
+                  controller: codeCtrl,
+                  style: TextStyle(color: A2Z.inkOf(context)),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) {
+                    if (text.isEmpty) {
+                      A2ZToast.warning(ctx, 'أدخل رقم المتجر أو جزءاً من اسمه أولاً');
+                      return;
                     }
+                    if (candidates.isNotEmpty) enterStore(candidates.first);
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
-                  child: const Text('دخول', style: TextStyle(fontWeight: FontWeight.w900)),
+                  onChanged: (_) => setSheetState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'رقم المتجر أو اسمه',
+                    hintText: 'مثال: 1 أو سوبرماركت',
+                    hintStyle: TextStyle(color: A2Z.mutedOf(context), fontSize: 11.5),
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
                 ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 46,
+                  child: FilledButton(
+                    onPressed: () {
+                      if (text.isEmpty) {
+                        A2ZToast.warning(ctx, 'أدخل رقم المتجر أو جزءاً من اسمه أولاً، أو اختر متجراً من القائمة أدناه');
+                        return;
+                      }
+                      if (candidates.isEmpty) {
+                        A2ZToast.error(ctx, 'لا يوجد متجر مفتوح يطابق «$text»');
+                        return;
+                      }
+                      enterStore(candidates.first);
+                    },
+                    style: FilledButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
+                    child: const Text('دخول', style: TextStyle(fontWeight: FontWeight.w900)),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  text.isEmpty
+                      ? 'المتاجر المفتوحة الآن للتسوق الذاتي (${openStores.length}):'
+                      : 'نتائج المطابقة (${candidates.length}):',
+                  style: TextStyle(color: A2Z.brandTextOf(context), fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                if (openStores.isEmpty)
+                  Text('لا توجد متاجر مفتوحة حالياً', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)))
+                else if (candidates.isEmpty)
+                  Text('لا يوجد متجر مفتوح يطابق «$text» — جرّب رقم المتجر أو اسماً مختصراً',
+                      style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)))
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: candidates.take(8).map((s) => ActionChip(
+                      avatar: Icon(SectionHead.iconForEmoji(s.emoji), size: 16, color: A2Z.primaryOf(context)),
+                      label: Text(s.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      onPressed: () => enterStore(s),
+                    )).toList(),
+                  ),
+                if (candidates.length > 8)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'تظهر أول 8 نتائج فقط — اكتب حروفاً أكثر لتضييق القائمة',
+                      style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                    ),
+                  ),
               ],
             ),
-            const SizedBox(height: 14),
-            Text('المتاجر المتاحة للتسوق الذاتي السريع:', style: TextStyle(color: A2Z.brandTextOf(context), fontSize: 11, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: stores.take(4).map((s) => ActionChip(
-                avatar: Icon(SectionHead.iconForEmoji(s.emoji), size: 16, color: A2Z.primaryOf(context)),
-                label: Text(s.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                onPressed: () {
-                  Navigator.pop(context);
-                  _openStoreDetails(s);
-                },
-              )).toList(),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -2405,120 +2536,165 @@ class _MarketScreenState extends State<MarketScreen> {
           ),
         ],
       ),
-      child: Stack(
-        children: [
-          // خلفية شبيهة بالخريطة والشوارع (Stylized Map Canvas)
-          Positioned.fill(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: CustomPaint(
-                painter: _MapGridPainter(),
+      child: LayoutBuilder(
+        builder: (_, c) {
+          // الشبكة تُحسب من عرض الحاوية الفعلي كي لا يخرج أي دبوس عنها
+          final pins = _buildMapPins(stores, c.maxWidth);
+          return Stack(
+            children: [
+              // خلفية شبيهة بالخريطة والشوارع (Stylized Map Canvas)
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: CustomPaint(
+                    painter: _MapGridPainter(),
+                  ),
+                ),
               ),
-            ),
-          ),
 
-          // مؤشر الموقع الحالي للعميل
-          const Positioned(
-            left: 20,
-            top: 20,
-            child: Row(
-              children: [
-                Icon(Icons.my_location_rounded, color: Colors.blue, size: 20),
-                SizedBox(width: 4),
-                Text('موقعك الحالي', style: TextStyle(color: Color(0xFF1E3A8A), fontSize: 10.5, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-
-          // دبابيس المتاجر على الخريطة
-          ...stores.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final s = entry.value;
-            final double left = 30.0 + (idx % 3) * 110.0;
-            final double top = 60.0 + (idx ~/ 3) * 85.0;
-            final double dist = 0.8 + idx * 0.7;
-
-            return Positioned(
-              left: left,
-              top: top,
-              child: GestureDetector(
-                onTap: () => _openStoreDetails(s),
-                child: Column(
+              // مؤشر الموقع الحالي للعميل
+              const Positioned(
+                left: 20,
+                top: 20,
+                child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: A2Z.surfaceOf(context),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF0D47A1), width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(SectionHead.iconForEmoji(s.emoji), size: 12, color: A2Z.primaryOf(context)),
-                          const SizedBox(width: 4),
-                          Text(
-                            s.name,
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
-                          ),
-                          const SizedBox(width: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(6)),
-                            child: Text('${dist.toStringAsFixed(1)} كم', style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFF166534))),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.location_on, color: Color(0xFFDC2626), size: 24),
+                    Icon(Icons.my_location_rounded, color: Colors.blue, size: 20),
+                    SizedBox(width: 4),
+                    Text('موقعك الحالي', style: TextStyle(color: Color(0xFF1E3A8A), fontSize: 10.5, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
-            );
-          }),
 
-          // بطاقة سفلية بالخريطة توضح عدد المتاجر
-          Positioned(
-            bottom: 12,
-            left: 12,
-            right: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: A2Z.surfaceOf(context).withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: A2Z.lineOf(context)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${stores.length} متجراً على خريطة $_activeSearchLocation',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              // دبابيس المتاجر على الخريطة — شبكة محسوبة بقيد عرض وقطع آمن للاسم
+              ...pins.widgets,
+
+              // بطاقة سفلية بالخريطة توضح عدد المتاجر المعروضة
+              Positioned(
+                bottom: 12,
+                left: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: A2Z.surfaceOf(context).withValues(alpha: 0.95),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
-                  TextButton(
-                    onPressed: () => setState(() => _isMapView = false),
-                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
-                    child: const Text('العودة للشبكة ←', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.royalBlue)),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          stores.length > pins.capacity
+                              ? 'يظهر ${pins.capacity} من ${stores.length} متجراً على خريطة $_activeSearchLocation — العودة للشبكة تعرض الكل'
+                              : '${stores.length} متجراً على خريطة $_activeSearchLocation',
+                          key: ValueKey('map-count-${stores.length}-${pins.capacity}'),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _isMapView = false),
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
+                        child: const Text('العودة للشبكة ←', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.royalBlue)),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
+  }
+
+  // ثوابت شبكة دبابيس الخريطة (ارتفاع الحاوية 380 ثابت أعلاه)
+  static const double _mapPinWidth = 104;
+  static const double _mapPinGapX = 8;
+  static const double _mapPinTop = 52;
+  static const double _mapPinRowH = 82;
+  static const double _mapPinBottomReserve = 62;
+  static const double _mapHeight = 380;
+
+  /// يبني دبابيس المتاجر في شبكة من صفوف وأعمدة محسوبة من عرض الخريطة وارتفاعها:
+  /// لكل دبوس عرض ثابت مع قطع اسم المتجر بنقاط (…) بدل خرجه عن الحاوية،
+  /// وعدد الدبابيس لا يتجاوز سعة الشبكة — الفائض يُذكَّر في البطاقة السفلية.
+  ({List<Widget> widgets, int capacity}) _buildMapPins(List<Store> stores, double width) {
+    final w = (width.isFinite && width > 0) ? width : 358.0;
+    final cols = (w / (_mapPinWidth + _mapPinGapX)).floor().clamp(1, 4);
+    final rows = ((_mapHeight - _mapPinTop - _mapPinBottomReserve) / _mapPinRowH).floor().clamp(1, 4);
+    final capacity = cols * rows;
+    final startX = ((w - (cols * _mapPinWidth + (cols - 1) * _mapPinGapX)) / 2).clamp(0.0, double.infinity);
+    final widgets = <Widget>[];
+    for (final entry in stores.take(capacity).toList().asMap().entries) {
+      final idx = entry.key;
+      final s = entry.value;
+      final left = startX + (idx % cols) * (_mapPinWidth + _mapPinGapX);
+      final top = _mapPinTop + (idx ~/ cols) * _mapPinRowH;
+      final dist = 0.8 + idx * 0.7;
+      widgets.add(
+        Positioned(
+          left: left,
+          top: top,
+          width: _mapPinWidth,
+          child: GestureDetector(
+            onTap: () => _openStoreDetails(s),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: _mapPinWidth,
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
+                  decoration: BoxDecoration(
+                    color: A2Z.surfaceOf(context),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF0D47A1), width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(SectionHead.iconForEmoji(s.emoji), size: 12, color: A2Z.primaryOf(context)),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              s.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'على بُعد ${dist.toStringAsFixed(1)} كم',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.location_on, color: Color(0xFFDC2626), size: 24),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return (widgets: widgets, capacity: capacity);
   }
 
   // ============================================================
@@ -3025,6 +3201,7 @@ class _AdBannerSlide extends StatelessWidget {
     final isVideo = (ad['mediaKind'] ?? 'image').toString() == 'video';
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: A2Z.surfaceOf(context),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),

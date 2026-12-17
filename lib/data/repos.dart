@@ -2965,11 +2965,34 @@ class Repo {
     for (final r in usageRows) {
       usageMap[(r['providerId'] as int?) ?? 0] = (r['cnt'] as int?) ?? 0;
     }
-    return provRows.map((m) {
+    // v16.30 (QA): إزالة مزودي الاتصالات المكررين — تُزرع من مصدرين بأسماء مختلفة
+    // («يمن موبايل» و«يمن موبايل 4G/5G»)، فتظهر كل شركة مرتين في كل شاشة.
+    // نوحّد المفتاح (اسم نظيف بلا 4G/5G والأقواس) ونُبقي صاحب الاستخدام الأعلى.
+    final out = <BillProvider>[];
+    final seen = <String, int>{};
+    for (final m in provRows) {
       final pid = m['id'] as int;
       final usage = usageMap[pid] ?? 0;
-      return BillProvider.fromMap(m, myUsage: usage);
-    }).toList();
+      final p = BillProvider.fromMap(m, myUsage: usage);
+      final key = _providerKey(p.name);
+      final prevIdx = seen[key];
+      if (prevIdx == null) {
+        seen[key] = out.length;
+        out.add(p);
+      } else if (p.myUsage > out[prevIdx].myUsage) {
+        out[prevIdx] = p;
+      }
+    }
+    return out;
+  }
+
+  /// مفتاح توحيد اسم مزود الخدمة (إزالة 4G/5G والأقواس والمسافات)
+  static String _providerKey(String name) {
+    var k = name.toLowerCase();
+    k = k.replaceAll(RegExp(r'4\s*g|5\s*g'), '');
+    k = k.replaceAll(RegExp(r'[\s\(\)\-\._]'), '');
+    k = k.replaceAll(RegExp(r'(sabafon|you|ytelecom)'), '');
+    return k.trim();
   }
 
   Future<List<BillFavorite>> billFavorites(int userId) async {
@@ -3999,6 +4022,14 @@ class Repo {
   }) async {
     if (amount <= 0) return OpResult(false, 'المبلغ غير صالح');
     final d = await db;
+    // v16.30 (QA — P1): التحقق من رصيد الفرع المصدر عند الطلب — كان يُقبل أي مبلغ
+    // ويُكتشف العجز عند الموافقة فقط، فتُبنى سجلات مرفوضة بلا معنى
+    final branchRows = await d.query('stores', where: 'id = ?', whereArgs: [branchStoreId]);
+    if (branchRows.isEmpty) return OpResult(false, 'الفرع المصدر غير موجود');
+    final branchBal = (branchRows.first['balance'] as int?) ?? 0;
+    if (amount > branchBal) {
+      return OpResult(false, 'المبلغ يتجاوز رصيد الفرع المصدر (${Money.fmt(branchBal, withSymbol: true)})');
+    }
     final at = DateTime.now().toIso8601String();
     final id = await d.insert('supply_requests', {
       'branchStoreId': branchStoreId,

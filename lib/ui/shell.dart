@@ -79,46 +79,34 @@ class _ShellState extends State<Shell> {
       _ => const CustomerPortal(),
     };
 
-    // شريط رفيع أعلى المحتوى عند العمل على بيانات الجهاز (بلا خادم)
-    if (!app.serverOnline) {
-      return Column(
-        children: [
-          _OfflineBanner(
-            onRetry: () {
-              // إعادة المحاولة الحقيقية: تصفير نافذة الأوفلاين قبل التحديث
-              // حتى لا يفشل الطلب فوراً برسالة «تعذر الاتصال» دون محاولة فعلية
-              ApiClient.markServerOnline();
-              context.read<AppState>().bump();
-            },
-          ),
-          // الشريط استهلك حشوة شريط الحالة بالفعل — لا تُطبَّق مرة أخرى داخل البوابة
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: portal,
-            ),
-          ),
-        ],
-      );
-    }
-    // v16.9: لافتات الأمان والموسم أعلى أي بوابة (حارس الجهاز + التكوين المُدار)
+    // v16.30 (QA): تثبيت موقع البوابة في الشجرة — كانت البوابة تُبنى في موضعين
+    // مختلفين (Column مع شريط الأوفلاين مقابل إرجاعها مباشرة) فيُفقد كل حالة
+    // داخلها (التبويب والفرع والنماذج) عند أي bump أو تغيّر حالة الخادم.
+    // الآن: Column واحد بثلاثة خانات ثابتة، والخانة الثالثة دائماً هي البوابة.
     final banners = _securitySeasonBanners(app);
-    if (banners != null) {
-      return Column(
-        children: [
-          banners,
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: portal,
-            ),
+    final bool offline = !app.serverOnline;
+    return Column(
+      children: [
+        offline
+            ? _OfflineBanner(
+                onRetry: () {
+                  // إعادة المحاولة الحقيقية: تصفير نافذة الأوفلاين قبل التحديث
+                  // حتى لا يفشل الطلب فوراً برسالة «تعذر الاتصال» دون محاولة فعلية
+                  ApiClient.markServerOnline();
+                  context.read<AppState>().bump();
+                },
+              )
+            : const SizedBox.shrink(),
+        banners ?? const SizedBox.shrink(),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: offline || banners != null,
+            child: portal,
           ),
-        ],
-      );
-    }
-    return portal;
+        ),
+      ],
+    );
   }
 }
 
@@ -230,6 +218,11 @@ class _OfflineBanner extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'إعادة المحاولة',
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(44, 44),
+                  minimumSize: const Size(44, 44),
+                  padding: EdgeInsets.zero,
+                ),
                 icon: Icon(Icons.refresh_rounded, size: 20, color: cs.onSecondaryContainer),
                 onPressed: onRetry,
               ),

@@ -321,7 +321,7 @@ class AdminAmanahView extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(icon, style: const TextStyle(fontSize: 16)),
+              Icon(SectionHead.iconForEmoji(icon), size: 16, color: color), // QA: أيقونة Material بدل إيموجي
               const SizedBox(width: 6),
               Expanded(
                 child: Column(

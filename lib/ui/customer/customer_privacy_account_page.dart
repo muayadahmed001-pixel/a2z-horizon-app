@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -49,13 +50,10 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
     }
   }
 
+  /// توست موحّد مع هوية التطبيق (كان SnackBar محلياً بلونين ثابتين)
   void _toast(String msg, {bool ok = true}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
-      backgroundColor: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
-      behavior: SnackBarBehavior.floating,
-    ));
+    toast(context, msg, error: !ok);
   }
 
   Future<void> _toggleAlias(bool enable) async {
@@ -71,16 +69,19 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
     final selected = <String>{};
     final otherCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
+    // الخطأ يظهر داخل الورقة — كان SnackBar يظهر خلف الورقة فلا يراه المستخدم
+    final confirmErr = ValueNotifier<String?>(null);
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      isDismissible: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
           child: Container(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             decoration: BoxDecoration(
               color: Theme.of(ctx).colorScheme.surface,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
@@ -94,7 +95,11 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                     children: [
                       Icon(Icons.warning_amber_rounded, color: A2Z.destructiveOf(ctx), size: 22),
                       const SizedBox(width: 8),
-                      Text('حذف الحساب نهائياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.destructiveOf(ctx))),
+                      Expanded(
+                        child: Text('حذف الحساب نهائياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.destructiveOf(ctx))),
+                      ),
+                      // إغلاق واضح للورقة — كانت تُغلق بال scrim فقط
+                      IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.pop(ctx, false)),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -105,12 +110,27 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                   const SizedBox(height: 14),
                   Text('لماذا تحذف حسابك؟ (يساعدنا لنتحسن)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(ctx))),
                   const SizedBox(height: 8),
-                  ...DeletionReasons.all.map((r) => CheckboxListTile(
-                        dense: true,
-                        value: selected.contains(r.$1),
-                        onChanged: (v) => setSheet(() => v == true ? selected.add(r.$1) : selected.remove(r.$1)),
-                        title: Text(DeletionReasons.labelOf(r.$1), style: TextStyle(fontSize: 12.5, color: A2Z.inkOf(ctx))),
-                      )),
+                  // أسباب الحذف كرقائق مضغوطة (طلب العميل: قوائم اختيار طويلة → عنصر مضمّن)
+                  // — كانت 8 CheckboxListTile تستهلك ~400dp من ارتفاع الورقة
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final r in DeletionReasons.all)
+                        FilterChip(
+                          label: Text(DeletionReasons.labelOf(r.$1), style: TextStyle(fontSize: 12, color: A2Z.inkOf(ctx))),
+                          selected: selected.contains(r.$1),
+                          selectedColor: A2Z.destructiveOf(ctx).withValues(alpha: 0.14),
+                          checkmarkColor: A2Z.destructiveOf(ctx),
+                          backgroundColor: A2Z.softBgOf(ctx),
+                          side: BorderSide(color: selected.contains(r.$1) ? A2Z.destructiveOf(ctx).withValues(alpha: 0.6) : A2Z.lineOf(ctx)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onSelected: (v) => setSheet(() => v ? selected.add(r.$1) : selected.remove(r.$1)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: otherCtrl,
                     maxLines: 2,
@@ -119,16 +139,42 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                   const SizedBox(height: 12),
                   TextField(
                     controller: confirmCtrl,
-                    decoration: const InputDecoration(labelText: 'اكتب «حذف» للتأكيد', border: OutlineInputBorder()),
+                    onChanged: (_) {
+                      if (confirmErr.value != null) confirmErr.value = null;
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'اكتب «حذف» للتأكيد',
+                      border: const OutlineInputBorder(),
+                      errorMaxLines: 2,
+                    ),
+                  ),
+                  ValueListenableBuilder<String?>(
+                    valueListenable: confirmErr,
+                    builder: (_, err, __) => err == null
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Row(
+                              children: [
+                                Icon(Icons.error_outline_rounded, size: 16, color: A2Z.destructiveOf(ctx)),
+                                const SizedBox(width: 6),
+                                Expanded(child: Text(err, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.destructiveOf(ctx)))),
+                              ],
+                            ),
+                          ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB91C1C)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFB91C1C),
+                        minimumSize: const Size.fromHeight(48),
+                      ),
                       onPressed: () {
                         if (confirmCtrl.text.trim() != 'حذف') {
-                          _toast('اكتب «حذف» بالضبط للتأكيد', ok: false);
+                          // الخطأ داخل الورقة — كان SnackBar خلف الورقة غير مرئي
+                          confirmErr.value = 'اكتب «حذف» بالضبط للتأكيد';
                           return;
                         }
                         Navigator.pop(ctx, true);
@@ -250,7 +296,7 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'لديك طلب حذف قيد المراجعة (${_deletionReq!.createdAt.substring(0, 10)}) — الأسباب: ${_deletionReq!.reasonList.map(DeletionReasons.labelOf).join('، ')}',
+                                    'لديك طلب حذف قيد المراجعة (${Dates.fmtDate(_deletionReq!.createdAt)}) — الأسباب: ${_deletionReq!.reasonList.map(DeletionReasons.labelOf).join('، ')}',
                                     style: TextStyle(fontSize: 11.5, color: A2Z.inkOf(context), height: 1.5),
                                   ),
                                 ),

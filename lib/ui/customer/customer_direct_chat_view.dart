@@ -61,20 +61,25 @@ class _CustomerDirectChatViewState extends State<CustomerDirectChatView> {
       if (!mounted) return;
       setState(() {
         _msgs = raw.map((e) {
-          // كل عنصر مخزّن كسلسلة JSON مبسطة t|me|at
-          final parts = e.split('\u241F'); // فاصل ∻ نادر
-          if (parts.length < 3) return null;
+          // كل عنصر مخزّن كسلسلة مبسطة t|me|at — الفاصل ∻ نادر
+          // كان فاصل الرسالة نفسه (إن ورد في نص المستخدم) يفسد التحليل:
+          // النص يُقرأ حتى الفاصل قبل الأخير، والعلمون الأخيران ثابتان
+          final i1 = e.lastIndexOf('\u241F');
+          if (i1 < 0) return null;
+          final rest = e.substring(0, i1);
+          final i0 = rest.lastIndexOf('\u241F');
+          if (i0 < 0) return null;
           return _ChatMsg(
-            text: parts[0],
-            fromMe: parts[1] == '1',
-            at: DateTime.tryParse(parts[2]) ?? DateTime.now(),
+            text: rest.substring(0, i0),
+            fromMe: rest.substring(i0 + 1) == '1',
+            at: DateTime.tryParse(e.substring(i1 + 1)) ?? DateTime.now(),
           );
         }).whereType<_ChatMsg>().toList();
         _loading = false;
       });
       if (_msgs.isEmpty) {
         _appendLocal(_ChatMsg(
-          text: 'أهلاً بك في المحادثة المباشرة مع دعم A2Z 👋 اكتب استفسارك وسيتابع معك فريق الدعم فوراً.',
+          text: 'أهلاً بك في المحادثة المباشرة مع دعم A2Z — اكتب استفسارك وسيتابع معك فريق الدعم فوراً.',
           fromMe: false,
           at: DateTime.now(),
         ));
@@ -117,7 +122,7 @@ class _CustomerDirectChatViewState extends State<CustomerDirectChatView> {
     await Future.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
     await _appendLocal(_ChatMsg(
-      text: 'تم استلام رسالتك ✓ فريق دعم A2Z يتابع موضوعك الآن — سيصلك الرد هنا وعبر الإشعارات.',
+      text: 'تم استلام رسالتك — فريق دعم A2Z يتابع موضوعك الآن، وسيصلك الرد هنا وعبر الإشعارات.',
       fromMe: false,
       at: DateTime.now(),
     ));
@@ -141,7 +146,7 @@ class _CustomerDirectChatViewState extends State<CustomerDirectChatView> {
               height: 34,
               decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
               alignment: Alignment.center,
-              child: const Icon(Icons.support_agent_rounded, size: 19, color: A2Z.primary),
+              child: Icon(Icons.support_agent_rounded, size: 19, color: cs.primary),
             ),
             const SizedBox(width: 8),
             Column(
@@ -224,7 +229,14 @@ class _CustomerDirectChatViewState extends State<CustomerDirectChatView> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Material(
+                      // هدف لمس 46dp مع تسمية واضحة لقارئ الشاشة (كان الزر بلا تسمية)
+                      Semantics(
+                        label: _sending ? 'جارٍ الإرسال' : 'إرسال الرسالة',
+                        button: true,
+                        excludeSemantics: true,
+                        child: Tooltip(
+                          message: 'إرسال',
+                          child: Material(
                         color: cs.primary,
                         borderRadius: BorderRadius.circular(14),
                         child: InkWell(
@@ -238,6 +250,8 @@ class _CustomerDirectChatViewState extends State<CustomerDirectChatView> {
                                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                                 : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
                           ),
+                        ),
+                      ),
                         ),
                       ),
                     ],

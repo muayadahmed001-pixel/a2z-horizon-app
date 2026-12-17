@@ -232,6 +232,12 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
                   },
                   child: const Text('حفظ', style: TextStyle(fontWeight: FontWeight.w900)),
                 ),
+                // إغلاق واضح للورقة — كانت تُغلق بال scrim فقط
+                IconButton(
+                  tooltip: 'إغلاق',
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
               ],
             ),
             Text('اسحب أي خدمة وأفلتها في المكان الذي تريده — نمط محفظتي', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
@@ -241,13 +247,16 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
                 shrinkWrap: true,
                 itemCount: items.length,
                 onReorder: (oldIndex, newIndex) {
-                  setState(() {});
+                  // الترتيب داخل قائمة الورقة نفسها — لا setState على صفحة الخدمات
+                  // (كان يعيد بناء الصفحة بلا داعٍ ولا يحدّث الورقة)
                   if (newIndex > oldIndex) newIndex--;
                   final moved = items.removeAt(oldIndex);
                   items.insert(newIndex, moved);
                 },
+                // مفاتيح ثابتة على نص الخدمة — كان الفهرس داخل المفتاح فيتغير
+                // بعد كل سحب فتفقد القائمة هوية العناصر
                 itemBuilder: (ctx, i) => Container(
-                  key: ValueKey('svc_$i-${items[i]}'),
+                  key: ValueKey('svc_${items[i]}'),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                   child: Row(
                     children: [
@@ -537,6 +546,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
                   suffixIcon: _q.isEmpty
                       ? null
                       : IconButton(
+                          tooltip: 'مسح البحث',
                           icon: const Icon(Icons.close_rounded, size: 18),
                           onPressed: () => setState(() => _q = ''),
                         ),
@@ -624,28 +634,35 @@ class _ReorderPill extends StatelessWidget {
     if (labels.length < 2) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
     return Center(
-      child: Material(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          onTap: onOpen,
+      child: Semantics(
+        button: true,
+        label: 'ترتيب الخدمات بالسحب',
+        excludeSemantics: true,
+        child: Material(
+          color: cs.surface,
           borderRadius: BorderRadius.circular(22),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: cs.outline.withValues(alpha: 0.6)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.swap_vert_rounded, size: 16, color: cs.primary),
-                const SizedBox(width: 7),
-                Text(
-                  'ترتيب الخدمات بالسحب',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface),
-                ),
-              ],
+          child: InkWell(
+            onTap: onOpen,
+            borderRadius: BorderRadius.circular(22),
+            child: Container(
+              // هدف لمس ≥ 44dp (كان ~36dp)
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: cs.outline.withValues(alpha: 0.6)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.swap_vert_rounded, size: 16, color: cs.primary),
+                  const SizedBox(width: 7),
+                  Text(
+                    'ترتيب الخدمات بالسحب',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

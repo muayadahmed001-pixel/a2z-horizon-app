@@ -27,6 +27,29 @@ class CustomerActivitiesView extends StatefulWidget {
 class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
   String _activeFilter = 'ALL';
 
+  /// مستقبل البيانات يُنشأ مرة واحدة ويُعاد إنشاؤه عند السحب للتحديث فقط —
+  /// كان يُنشأ داخل build فيُعاد جلب 4 استعلامات + نداءا API (طلبات الانضمام
+  /// وتسجيلات المزودين) عند كل setState أو notifyListeners من أي شاشة.
+  Future<List<dynamic>>? _future;
+  int? _lastUserId;
+
+  Future<List<dynamic>> _fetch(AppState app, int uid) => Future.wait([
+        app.fetchMyJoinRequests(),
+        app.repo.orders(customerId: uid, limit: 10),
+        app.repo.entries(actorId: uid, limit: 40),
+        app.fetchMyProviderRegs(),
+      ]);
+
+  void _reload() {
+    final app = context.read<AppState>();
+    final uid = app.me?.id;
+    if (uid == null) return;
+    setState(() {
+      _lastUserId = uid;
+      _future = _fetch(app, uid);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -36,24 +59,37 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    // أول بناء أو تغيّر المستخدم (دخول فريق) → جلب جديد
+    if (_future == null || _lastUserId != me.id) {
+      _lastUserId = me.id;
+      _future = _fetch(app, me.id);
+    }
+
     final hasMerchantAccess = app.availablePortals.contains('merchant') ||
         app.availablePortals.contains('pos') ||
         app.availablePortals.contains('driver');
 
     return RefreshIndicator(
-      onRefresh: () async => app.bump(),
+      onRefresh: () async => _reload(),
       child: FutureBuilder<List<dynamic>>(
-        future: Future.wait([
-          app.fetchMyJoinRequests(),
-          app.repo.orders(customerId: me.id, limit: 10),
-          app.repo.entries(actorId: me.id, limit: 40),
-          app.fetchMyProviderRegs(),
-        ]),
+        future: _future,
         builder: (context, snap) {
           final joinReqs = snap.hasData ? (snap.data![0] as List<JoinRequest>) : <JoinRequest>[];
           final orders = snap.hasData ? (snap.data![1] as List<Order>) : <Order>[];
           final entries = snap.hasData ? (snap.data![2] as List<JournalEntry>) : <JournalEntry>[];
           final myRegs = snap.hasData && snap.data!.length > 3 ? (snap.data![3] as List<ProviderReg>) : <ProviderReg>[];
+          final loading = snap.connectionState == ConnectionState.waiting && !snap.hasData;
+
+          // أثناء التحميل: مؤشر تحميل بدل عرض «لا توجد طلبات» ومحتوى فارغ
+          if (loading) {
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: const [
+                SizedBox(height: 160),
+                LoadingView(label: 'جارٍ تحميل أنشطتك…'),
+              ],
+            );
+          }
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -62,7 +98,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               if (snap.hasError)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump()),
+                  child: ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: _reload),
                 ),
               // ===== طلباتي والتوصيل الحي =====
               _buildSectionHeader(
@@ -95,6 +131,19 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               const SizedBox(height: 10),
 
               ..._filterEntries(entries).map((e) => _buildEntryTile(context, e)),
+
+              // حالة فارغة واضحة: بلا قيود أصلاً، أو الفلتر لا يطابق شيئاً —
+              // كان القسم يظهر فارغاً تماماً تحت الفلاتر
+              if (entries.isEmpty)
+                _buildEmptyEntriesCard(
+                  'لا توجد حركات مالية بعد',
+                  'كل إيداع أو تحويل أو شراء يصدر قيداً موثقاً يظهر هنا.',
+                )
+              else if (_filterEntries(entries).isEmpty)
+                _buildEmptyEntriesCard(
+                  'لا نتائج ضمن هذا التصنيف',
+                  'جرّب تصنيفاً آخر أو اختر «الكل» لعرض كل حركاتك.',
+                ),
 
               const SizedBox(height: 16),
 
@@ -561,6 +610,48 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
     );
   }
 
+  Widget _buildEmptyEntriesCard(String title, String sub) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            alignment: Alignment.center,
+            child: Icon(Icons.receipt_long_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  sub,
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 11, height: 1.45, color: A2Z.ink3Of(context)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEmptyOrdersCard() {
     return Container(
       padding: const EdgeInsets.all(24),
@@ -889,7 +980,8 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
 
   void _openJoinFlow(BuildContext context) {
     JoinFlowSheet.show(context, onDone: () {
-      setState(() {});
+      // إعادة جلب حقيقية بعد تقديم الطلب — كان setState بلا إعادة جلب
+      if (mounted) _reload();
     });
   }
 

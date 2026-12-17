@@ -83,6 +83,9 @@ class Seed {
     final wafa = await mkUser(username: 'wafa', phone: '770000008', password: 'Wafa@2026', name: 'مركز الوفاء', role: Roles.merchant, avatar: '🛒');
     final fahd = await mkUser(username: 'fahd', phone: '770000009', password: 'Fahd@2026', name: 'كابتن فهد', role: Roles.driver, avatar: '🏍️');
     final laila = await mkUser(username: 'laila', phone: '770000010', password: 'Laila@2026', name: 'كاشير ليلى', role: Roles.cashier, avatar: '👩‍💼');
+    // v16.30 (QA): حساب وكيل تغذية تجريبي — كانت بوابة الوكيل معطلة لأنه لا يوجد
+    // أي مستخدم AGENT في البذور، فلا يمكن تجربة الوساطة/التسوية إطلاقاً
+    final qasim = await mkUser(username: 'agent', phone: '770000011', password: 'Agent@2026', name: 'وكيل التغذية — قاسم', role: Roles.agent, avatar: '🤝');
     // تاجر بانتظار موافقة الإدارة (لتجربة دورة الموافقة)
     final newMerchant = await mkUser(username: 'tajir', phone: '771111111', password: 'New@2026', name: 'مطعم البركة', role: Roles.merchant, status: 'PENDING', avatar: '🏪');
 
@@ -110,6 +113,8 @@ class Seed {
     await pocket(wafa, 'YER', 250000000); // 2,500,000
     await pocket(fahd, 'YER', 9000000);
     await pocket(laila, 'YER', 0);
+    await pocket(qasim, 'YER', 50000000); // 500,000 — رصيد وكيل التغذية
+    await pocket(qasim, 'USD', 100000, number: 2); // 1,000.00 دولار
     await pocket(newMerchant, 'YER', 0);
 
     // جيب المعادن لزياد (4): ذهب 25غ + فضة 500غ
@@ -775,7 +780,7 @@ class Seed {
 
   /// قائمة الحسابات التجريبية للوصول السريع (تُعرض في شاشة الدخول)
   static Future<List<Map<String, String>>> demoAccounts(Database d) async {
-    final rows = await d.query('users', where: "role IN ('ADMIN','CLIENT','MERCHANT','CASHIER','DRIVER')", orderBy: "CASE role WHEN 'ADMIN' THEN 0 WHEN 'CLIENT' THEN 1 WHEN 'MERCHANT' THEN 2 WHEN 'CASHIER' THEN 3 ELSE 4 END, id");
+    final rows = await d.query('users', where: "role IN ('ADMIN','CLIENT','MERCHANT','CASHIER','DRIVER','AGENT')", orderBy: "CASE role WHEN 'ADMIN' THEN 0 WHEN 'CLIENT' THEN 1 WHEN 'MERCHANT' THEN 2 WHEN 'CASHIER' THEN 3 WHEN 'DRIVER' THEN 4 ELSE 5 END, id");
     return rows.map((r) => {
           'name': r['name'] as String,
           'phone': r['phone'] as String,
@@ -799,6 +804,7 @@ class Seed {
       '770000008': 'Wafa@2026',
       '770000009': 'Fahd@2026',
       '770000010': 'Laila@2026',
+      '770000011': 'Agent@2026',
       '771111111': 'New@2026',
     };
     return phones[acc['phone']] ?? 'Ziad@2026';

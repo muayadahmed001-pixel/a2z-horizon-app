@@ -161,7 +161,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
           _colorImages[colorName] = 'data:image/jpeg;base64,${base64Encode(bytes)}';
           _colorImgBusy = false;
         });
-        toast(context, 'تم رفع صورة اللون ($colorName) ✅');
+        toast(context, 'تم رفع صورة اللون ($colorName)');
       }
     } catch (_) {
       if (mounted) setState(() => _colorImgBusy = false);
@@ -388,11 +388,11 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
   Future<void> _openEditSheet(Product p) async {
     _editNameCtrl.text = p.name;
     _editSerialCtrl.text = p.barcode;
+    // v16.18.4 (QA P0): imagesJson قد يكون '' (منتج بلا صور) — كان JsonDecoder().convert('')
+    // يرمي FormatException ولا تُفتح ورقة التعديل. نستخدم getter الآمن p.images (يتحقق من الفراغ والصيغة).
     _editImages
       ..clear()
-      ..addAll(const JsonDecoder().convert(p.imagesJson) is List
-          ? (const JsonDecoder().convert(p.imagesJson) as List).map((e) => e.toString()).where((e) => e.startsWith('data:')).toList()
-          : const <String>[]);
+      ..addAll(p.images.where((e) => e.startsWith('data:')));
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -791,7 +791,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('📸 صورة خاصة لكل لون (اختياري — تتغير تلقائياً عند اختيار العميل للون):', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
+                        Text('صورة خاصة لكل لون (اختياري — تتغير تلقائياً عند اختيار العميل للون):', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
                         const SizedBox(height: 6),
                         for (final cName in _colors)
                           Padding(
@@ -956,15 +956,27 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                         borderRadius: BorderRadius.circular(10),
                         onTap: () => setState(() => _preps.contains(pr) ? _preps.remove(pr) : _preps.add(pr)),
                         child: Container(
+                          // v16.18.4 (QA): هدف لمس ≥ 44 (كان ~29) + علامة الاختيار أيقونة بدل رمز نصي
+                          constraints: const BoxConstraints(minHeight: 44),
+                          alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: _preps.contains(pr) ? k123Emerald : A2Z.surfaceOf(context),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: _preps.contains(pr) ? k123Emerald : A2Z.lineOf(context)),
                           ),
-                          child: Text(
-                            _preps.contains(pr) ? '✓ $pr' : pr,
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _preps.contains(pr) ? Colors.white : A2Z.inkSoftOf(context)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_preps.contains(pr)) ...[
+                                const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                                const SizedBox(width: 3),
+                              ],
+                              Text(
+                                pr,
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _preps.contains(pr) ? Colors.white : A2Z.inkSoftOf(context)),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -1213,7 +1225,11 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                 Expanded(
                   child: Text('تعديل المنتج — ${p.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
                 ),
-                IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(context).pop()),
+                IconButton(
+                  tooltip: 'إغلاق نافذة التعديل',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
               ],
             ),
             const SizedBox(height: 12),

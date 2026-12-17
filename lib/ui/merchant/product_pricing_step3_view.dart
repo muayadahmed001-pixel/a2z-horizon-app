@@ -216,7 +216,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
       children: [
         Banner123(
           title: 'سعّر كل منتج بوحدة البيع — والحفظ يُفعّل البيع ويظهر المنتج للزبائن',
-          sub: 'الوجبات 🍔 تُسعّر بأحجامها وإضافاتها، ورموز الوزن والبقالة بوحدات متعددة أو بالمبلغ المرجعي، وسعر التجزئة إجباري لبقية الرموز.',
+          sub: 'الوجبات تُسعّر بأحجامها وإضافاتها، ورموز الوزن والبقالة بوحدات متعددة أو بالمبلغ المرجعي، وسعر التجزئة إجباري لبقية الرموز.',
           color: k123Amber,
         ),
         const SizedBox(height: 10),
@@ -235,6 +235,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
                   suffixIcon: _search.isEmpty
                       ? null
                       : IconButton(
+                          tooltip: 'مسح البحث',
                           icon: const Icon(Icons.close_rounded, size: 18),
                           onPressed: () {
                             _searchCtrl.clear();
@@ -245,19 +246,22 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
               ),
             ),
             const SizedBox(width: 8),
-            // زر كاميرا لمسح الباركود — كما في شاشة الكميات (٢)
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: _scanBarcode,
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: k123Amber.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: k123Amber.withValues(alpha: 0.5)),
+            // زر كاميرا لمسح الباركود — كما في شاشة الكميات (٢) (+ تسمية v16.18.4)
+            Tooltip(
+              message: 'مسح الباركود بالكاميرا',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _scanBarcode,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: k123Amber.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: k123Amber.withValues(alpha: 0.5)),
+                  ),
+                  child: Icon(Icons.qr_code_scanner_rounded, size: 24, color: k123Amber),
                 ),
-                child: Icon(Icons.qr_code_scanner_rounded, size: 24, color: k123Amber),
               ),
             ),
           ],
@@ -273,6 +277,9 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
                 borderRadius: BorderRadius.circular(12),
                 onTap: () => setState(() => _filter = id),
                 child: Container(
+                  // v16.18.4 (QA): هدف لمس ≥ 44 (كان ~31)
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
                     color: _filter == id ? k123Amber : A2Z.surfaceOf(context),
@@ -592,7 +599,10 @@ class _PricingCardState extends State<_PricingCard> {
     }
     _retailCtrl.text = Money.fmt(minPrice);
     _savedVariantPrices = true;
-    toast(context, 'حُفظت أسعار ${priced.length} تشكيلة ✅ — سعر البيع = الأقل');
+    // v16.18.4 (QA): صياغة عربية سليمة للعدد بلا إيموجي (١ تشكيلة، ٢ تشكيلتان، ٣–١٠ تشكيلات، غير ذلك تشكيلة)
+    final n = priced.length;
+    final word = n == 1 ? 'تشكيلة واحدة' : (n == 2 ? 'تشكيلتان' : (n >= 3 && n <= 10 ? 'تشكيلات' : 'تشكيلة'));
+    toast(context, n == 1 || n == 2 ? 'حُفظت أسعار $word — سعر البيع = الأقل' : 'حُفظت أسعار ${Money.fmtInt(n)} $word — سعر البيع = الأقل');
     return true;
   }
 
@@ -811,17 +821,20 @@ class _PricingCardState extends State<_PricingCard> {
                     ),
                   ),
                   const SizedBox(width: 6),
+                  // v16.18.4 (QA): شريحة السعر أصبحت ≥ 44 (كانت ~28) وبلا إيموجي — اللون الأخضر يدل على «مسعّر»
                   InkWell(
                     borderRadius: BorderRadius.circular(10),
                     onTap: () => setState(() => _expanded = !_expanded),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      constraints: const BoxConstraints(minHeight: 44),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
                         color: priced ? k123Emerald.withValues(alpha: 0.10) : k123Amber.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        priced ? '${Money.fmt(p.price)} ر.ي ✅' : 'اضغط للتسعير',
+                        priced ? '${Money.fmt(p.price)} ر.ي' : 'اضغط للتسعير',
                         style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: priced ? k123Emerald : k123Amber),
                       ),
                     ),
@@ -980,8 +993,9 @@ class _PricingCardState extends State<_PricingCard> {
             ],
           ),
         ),
+      // v16.18.4 (QA): ارتفاع ≥ 44 (كان 38)
       OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38), textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
         onPressed: () => setState(() => _sizes.add(_SzRow('', ''))),
         icon: const Icon(Icons.add_rounded, size: 16),
         label: const Text('إضافة حجم'),
@@ -1057,8 +1071,13 @@ class _PricingCardState extends State<_PricingCard> {
             ),
           ),
           const SizedBox(width: 6),
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: k123Blue.withValues(alpha: 0.10)),
+          // v16.18.4 (QA): «+ إضافة» ← أيقونة + نص «إضافة»، وارتفاع ≥ 44 (كان 40)
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              backgroundColor: k123Blue.withValues(alpha: 0.10),
+            ),
             onPressed: () {
               final n = _newAdNameCtrl.text.trim();
               if (n.isEmpty) {
@@ -1071,7 +1090,8 @@ class _PricingCardState extends State<_PricingCard> {
                 _newAdPriceCtrl.clear();
               });
             },
-            child: const Text('+ إضافة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: k123Blue)),
+            icon: const Icon(Icons.add_rounded, size: 16, color: k123Blue),
+            label: const Text('إضافة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: k123Blue)),
           ),
         ],
       ),
@@ -1189,8 +1209,13 @@ class _PricingCardState extends State<_PricingCard> {
               ),
             ),
             const SizedBox(width: 6),
-            FilledButton.tonal(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: k123Blue.withValues(alpha: 0.10)),
+            // v16.18.4 (QA): «+ وحدة» ← أيقونة + نص «وحدة»، وارتفاع ≥ 44 (كان 40)
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                backgroundColor: k123Blue.withValues(alpha: 0.10),
+              ),
               onPressed: () {
                 final n = _newUnitNameCtrl.text.trim();
                 final priceTxt = _newUnitPriceCtrl.text.trim();
@@ -1204,7 +1229,8 @@ class _PricingCardState extends State<_PricingCard> {
                   _newUnitPriceCtrl.clear();
                 });
               },
-              child: const Text('+ وحدة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: k123Blue)),
+              icon: const Icon(Icons.add_rounded, size: 16, color: k123Blue),
+              label: const Text('وحدة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: k123Blue)),
             ),
           ],
         ),
@@ -1233,6 +1259,9 @@ class _PricingCardState extends State<_PricingCard> {
               borderRadius: BorderRadius.circular(10),
               onTap: () => setState(() => _unit = u),
               child: Container(
+                // v16.18.4 (QA): ارتفاع الشرائح ≥ 44 (كان 37)
+                constraints: const BoxConstraints(minHeight: 44),
+                alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: _unit == u ? k123Blue : A2Z.surfaceOf(context),

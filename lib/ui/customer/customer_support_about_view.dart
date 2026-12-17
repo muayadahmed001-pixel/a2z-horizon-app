@@ -119,12 +119,12 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
+                          Text(
                             'فريق الدعم متاح يومياً 8ص - 10م',
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 11,
-                              color: Color(0xFF64748B),
+                              color: A2Z.ink3Of(context),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -174,12 +174,12 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              const Text(
+                              Text(
                                 'مجاني من كل الشبكات — اضغط للاتصال',
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 10.5,
-                                  color: Color(0xFF94A3B8),
+                                  color: A2Z.ink3Of(context),
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -189,16 +189,16 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Text(
+                          child: Text(
                             '800-8005',
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 14,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF2563EB),
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                             textDirection: TextDirection.ltr,
                           ),
@@ -248,12 +248,12 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              const Text(
+                              Text(
                                 'رد سريع خلال دقائق — اضغط للفتح',
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 10.5,
-                                  color: Color(0xFF94A3B8),
+                                  color: A2Z.ink3Of(context),
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -263,16 +263,16 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFECFDF5),
+                            color: A2Z.okSoftOf(context),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Text(
+                          child: Text(
                             '+967 800 8005',
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 13,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF059669),
+                              color: A2Z.okOf(context),
                             ),
                             textDirection: TextDirection.ltr,
                           ),
@@ -341,7 +341,12 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        InkWell(
+                        // حالة التوسيع معلنة لقارئ الشاشة (كانت InkWell بلا دلالة)
+                        Semantics(
+                          container: true,
+                          button: true,
+                          expanded: isExp,
+                          child: InkWell(
                           onTap: () => setState(() => _expandedFaq[idx] = !isExp),
                           borderRadius: BorderRadius.circular(14),
                           child: Padding(
@@ -362,26 +367,27 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                                 AnimatedRotation(
                                   duration: const Duration(milliseconds: 200),
                                   turns: isExp ? 0.5 : 0,
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.keyboard_arrow_down,
                                     size: 20,
-                                    color: Color(0xFF94A3B8),
+                                    color: A2Z.ink3Of(context),
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
+                        ),
                         if (isExp) ...[
                           Padding(
                             padding: const EdgeInsets.only(left: 14, right: 14, bottom: 12),
                             child: Text(
                               item.$2,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontSize: 11.5,
                                 height: 1.55,
-                                color: Color(0xFF64748B),
+                                color: A2Z.ink3Of(context),
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -523,12 +529,12 @@ class CustomerAboutView extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
+                          Text(
                             'المعادلة التي لا تُكسر',
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 11,
-                              color: Color(0xFF64748B),
+                              color: A2Z.ink3Of(context),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -567,7 +573,7 @@ class CustomerAboutView extends StatelessWidget {
                           fontFamily: 'A2Z',
                           fontSize: 11,
                           height: 1.5,
-                          color: Color(0xFF64748B),
+                          color: A2Z.ink3Of(context),
                           fontWeight: FontWeight.w500,
                         ),
                         textAlign: TextAlign.center,
@@ -577,14 +583,14 @@ class CustomerAboutView extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
 
-                // شبكة المبادئ الثلاثة
+                // شبكة المبادئ الثلاثة — أيقونات مادية بدل الإيموجي
                 Row(
                   children: [
-                    _buildPillarBox(context, '🚫', 'لا إقراض'),
+                    _buildPillarBox(context, Icons.block_rounded, 'لا إقراض', A2Z.destructiveOf(context)),
                     const SizedBox(width: 8),
-                    _buildPillarBox(context, '🚫', 'لا فوائد'),
+                    _buildPillarBox(context, Icons.block_rounded, 'لا فوائد', A2Z.destructiveOf(context)),
                     const SizedBox(width: 8),
-                    _buildPillarBox(context, '✅', 'أموالك محفوظة بالكامل'),
+                    _buildPillarBox(context, Icons.verified_rounded, 'أموالك محفوظة بالكامل', A2Z.okOf(context)),
                   ],
                 ),
               ],
@@ -601,14 +607,14 @@ class CustomerAboutView extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: A2Z.lineOf(context)),
             ),
-            child: const Column(
+            child: Column(
               children: [
-                A2ZKVRow(label: 'تسجيل العمليات', value: 'توثيق دقيق لكل عملية'),
-                Divider(height: 1, color: Color(0xFFF1F5F9)),
-                A2ZKVRow(label: 'دقة المبالغ', value: 'Decimal دقيقة — لا Float'),
-                Divider(height: 1, color: Color(0xFFF1F5F9)),
-                A2ZKVRow(label: 'الحماية من التكرار', value: 'Idempotency لكل عملية'),
-                Divider(height: 1, color: Color(0xFFF1F5F9)),
+                const A2ZKVRow(label: 'تسجيل العمليات', value: 'توثيق دقيق لكل عملية'),
+                Divider(height: 1, color: A2Z.lineOf(context)),
+                const A2ZKVRow(label: 'دقة المبالغ', value: 'Decimal دقيقة — لا Float'),
+                Divider(height: 1, color: A2Z.lineOf(context)),
+                const A2ZKVRow(label: 'الحماية من التكرار', value: 'Idempotency لكل عملية'),
+                Divider(height: 1, color: A2Z.lineOf(context)),
                 A2ZKVRow(label: 'الفحص الرقابي', value: '8 فحوص يومية'),
               ],
             ),
@@ -618,7 +624,7 @@ class CustomerAboutView extends StatelessWidget {
     );
   }
 
-  Widget _buildPillarBox(BuildContext context, String icon, String title) {
+  Widget _buildPillarBox(BuildContext context, IconData icon, String title, Color tint) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
@@ -629,7 +635,16 @@ class CustomerAboutView extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text(icon, style: const TextStyle(fontSize: 20)),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 20, color: tint),
+            ),
             const SizedBox(height: 6),
             Text(
               title,

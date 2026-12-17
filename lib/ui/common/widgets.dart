@@ -386,11 +386,22 @@ class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(
           icon: const Icon(Icons.swap_horiz_rounded),
           tooltip: 'تبديل البوابة',
+          style: IconButton.styleFrom(
+            fixedSize: const Size(44, 44),
+            minimumSize: const Size(44, 44),
+            padding: EdgeInsets.zero,
+          ),
           onPressed: () => const PortalSwitchPill().openPortalSheet(context),
         ),
       IconButton(
         icon: Icon(app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round),
         tooltip: app.isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
+        // v16.30 (QA): كان زر الثيم 40x40 ملاصقاً لحافة الشاشة في كل الصفحات
+        style: IconButton.styleFrom(
+          fixedSize: const Size(44, 44),
+          minimumSize: const Size(44, 44),
+          padding: EdgeInsets.zero,
+        ),
         onPressed: app.toggleTheme,
       ),
       if (actions != null) ...actions!,
@@ -1152,20 +1163,16 @@ class SubPageHeader extends StatelessWidget {
       child: Row(
         children: [
           // زر رجوع حقيقي (IconButton) بهدف لمس 44dp + tooltip — بدل GestureDetector شفاف
-          Semantics(
-            button: true,
-            label: 'رجوع',
-            child: IconButton.filledTonal(
-              tooltip: 'رجوع',
-              onPressed: onBack,
-              style: IconButton.styleFrom(
-                fixedSize: const Size(44, 44),
-                padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              // arrow_back يُعكس تلقائياً في RTL ليشير إلى اليمين (اتجاه الرجوع)
-              icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          IconButton.filledTonal(
+            tooltip: 'رجوع',
+            onPressed: onBack,
+            style: IconButton.styleFrom(
+              fixedSize: const Size(44, 44),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
+            // arrow_back يُعكس تلقائياً في RTL ليشير إلى اليمين (اتجاه الرجوع)
+            icon: const Icon(Icons.arrow_back_rounded, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(

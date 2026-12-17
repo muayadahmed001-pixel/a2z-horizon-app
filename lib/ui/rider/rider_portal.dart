@@ -3,6 +3,7 @@
 // (مطابقة driver-portal.tsx: طابور المهام + تسليم + أتعاب فورية)
 // ============================================================
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
@@ -123,7 +124,14 @@ class _RiderHome extends StatelessWidget {
                   decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(20)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
-                      Text(me.avatar, style: const TextStyle(fontSize: 30)),
+                      // أفاتار حرفي (كان إيموجي من بيانات الحساب)
+                      Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
+                        child: Text(me.name.isNotEmpty ? me.name.characters.first : 'ك', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                      ),
                       const SizedBox(width: 10),
            Expanded(child: Text('أهلاً ${me.name} ', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16))),
                     ]),
@@ -141,9 +149,9 @@ class _RiderHome extends StatelessWidget {
                   crossAxisSpacing: 10,
                   childAspectRatio: 0.95,
                   children: [
-                    StatTile(icon: '🏁', label: 'تسليمات', value: Money.fmtInt(stats['delivered'] ?? 0)),
-                    StatTile(icon: '📅', label: 'تسليم اليوم', value: Money.fmtInt(stats['today'] ?? 0)),
-          StatTile(icon: '', label: 'إجمالي الأتعاب', value: Money.fmt(stats['earned'] ?? 0, withSymbol: true), tone: A2Z.okOf(context)),
+                    StatTile(icon: Icons.flag_rounded, label: 'تسليمات', value: Money.fmtInt(stats['delivered'] ?? 0)),
+                    StatTile(icon: Icons.today_rounded, label: 'تسليم اليوم', value: Money.fmtInt(stats['today'] ?? 0)),
+                    StatTile(icon: Icons.payments_rounded, label: 'إجمالي الأتعاب', value: Money.fmt(stats['earned'] ?? 0, withSymbol: true), tone: A2Z.okOf(context)),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -243,6 +251,9 @@ class _TaskCard extends StatelessWidget {
         // الخمس كاملة بدل زر PIN وحده — نفس حماية serverStatusToStage في repos
         const deliveryStages = {'ACCEPTED', 'HEADING_TO_STORE', 'ARRIVED_STORE', 'PICKED_UP', 'HEADING_TO_CLIENT', 'ARRIVED_CLIENT', 'DELIVERED'};
         final currentStage = deliveryStages.contains(o.stage) ? o.stage : 'HEADING_TO_STORE';
+        // بلاغ تعثر مفتوح: المرحلة الخامدة تُعاد للبداية، لكن البطاقة تعرض تنبيهاً
+        // صريحاً وتتيح استئناف التوصيل بدل الظهور كأن شيئاً لم يحدث
+        final issueReported = o.stage == 'ISSUE_REPORTED';
 
         return Card(
           margin: const EdgeInsets.only(bottom: 14),
@@ -393,7 +404,7 @@ class _TaskCard extends StatelessWidget {
                       const Divider(height: 16),
                       Row(
                         children: [
-                          const Text('أتعاب المهمة', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          const Text('أتعاب المهمة', style: TextStyle(fontSize: 11)),
                           const Spacer(),
                           Text(Money.fmt(o.deliveryFee, withSymbol: true), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.okOf(context), fontFamily: 'A2Z')),
                         ],
@@ -435,6 +446,29 @@ class _TaskCard extends StatelessWidget {
                 ),
               ],
 
+              if (mode == 'deliver' && issueReported)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: A2Z.warnSoftOf(context),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
+                    ),
+                    child: Row(children: [
+                      Icon(Icons.report_problem_rounded, color: A2Z.warnOf(context), size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'بلاغ تعثر تسليم مفتوح — بانتظار مراجعة العمليات. يمكنك استئناف التوصيل إن ظهر العميل، وتُسجَّل المراحل من جديد.',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.warnOf(context), height: 1.4),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+
               const SizedBox(height: 8),
               Row(children: [
                 Text('أتعابك الصافية: ${Money.fmt(o.deliveryFee, withSymbol: true)}',
@@ -469,6 +503,8 @@ class _TaskCard extends StatelessWidget {
                   icon: const Icon(Icons.two_wheeler),
                   label: const Text('أقبل مهمة التوصيل', style: TextStyle(fontWeight: FontWeight.w800)),
                 )
+              else if (issueReported)
+                _buildIssueResumeActions(context, app, o)
               else ...[
                 // شريط مراحل التوصيل التفاعلي
                 _buildStageIndicator(context, currentStage),
@@ -479,6 +515,35 @@ class _TaskCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// استئناف التوصيل بعد بلاغ تعثر: المرحلة الخامدة (ISSUE_REPORTED) لا تحمل
+  /// موقع الكابتن الحقيقي — يختار نقطة الاستئناف بنفسه بدل افتراضها
+  Widget _buildIssueResumeActions(BuildContext context, AppState app, Order o) {
+    Future<void> resume(String stage) async {
+      final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: stage);
+      if (!context.mounted) return;
+      toast(context, r.message, error: !r.ok);
+      app.bump();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
+          onPressed: () => resume('ARRIVED_CLIENT'),
+          icon: const Icon(Icons.place_rounded),
+          label: const Text('العميل حاضر الآن — متابعة التوصيل', style: TextStyle(fontWeight: FontWeight.w900)),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => resume('HEADING_TO_STORE'),
+          icon: const Icon(Icons.restart_alt_rounded, size: 18),
+          label: const Text('إعادة مراحل التوصيل من المتجر', style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+      ],
     );
   }
 
@@ -601,142 +666,118 @@ class _TaskCard extends StatelessWidget {
     }
   }
 
+  /// ورقة إثبات التسليم برمز PIN — أرقام فقط، إغلاق واضح، ولا تُغلق إلا عند النجاح
+  /// (كانت تُغلق قبل فحص النتيجة فيضطر الكابتن لفتحها من جديد بعد كل خطأ)
   void _showPinDeliveryDialog(BuildContext context, AppState app, Order o, User? customer) {
     final pinCtrl = TextEditingController();
+    bool busy = false;
+    String? errorText;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-       const Text('إثبات التسليم السري (PIN) ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
-              const SizedBox(height: 6),
-              Text(
-                'اطلب من العميل «${customer?.name ?? "العميل"}» رمز الـ PIN المكون من 4 أرقام من تطبيقه لتأكيد استلامه الفعلي',
-                style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), height: 1.6),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              if (!o.isPrepaid)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(12)),
-                  child: Row(children: [
-                    Icon(Icons.payments, color: A2Z.warnOf(context)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true)} نقداً أولاً!',
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.warnOf(context))),
-                    ),
-                  ]),
-                ),
-              TextField(
-                controller: pinCtrl,
-                keyboardType: TextInputType.number,
-                maxLength: 4,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 14, fontFamily: 'A2Z'),
-                decoration: const InputDecoration(
-                  labelText: 'رمز التسليم PIN (4 أرقام)',
-                  counterText: '',
-                  hintText: '••••',
-                ),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
-                onPressed: () async {
-                  if (pinCtrl.text.trim().length != 4) {
-                    toast(ctx, 'أدخل الرمز المكون من 4 أرقام', error: true);
-                    return;
-                  }
-                  // طلبات الخادم تُسلَّم عبر الخادم (قيد 2105 الحقيقي هناك) وإلا المحرك المحلي
-                  final sr = await app.serverOrderAction(o.id, 'deliver');
-                  final res = sr ??
-                      await app.orders.deliver(
-                        riderId: app.me!.id,
-                        orderId: o.id,
-                        pin: pinCtrl.text.trim(),
-                      );
-                  if (!ctx.mounted) return;
-                  Navigator.pop(ctx);
-                  toast(context, res.message, error: !res.ok);
-                  if (res.ok) {
-                    app.bump();
-                  }
-                },
-        child: const Text('تحقق وإنهاء الطلب وحصاد الأتعاب ', style: TextStyle(fontWeight: FontWeight.w800)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showReportIssueDialog(BuildContext context, AppState app, Order o) {
-    final reasonCtrl = TextEditingController();
-    final commonReasons = [
-      'العميل لا يرد على الهاتف',
-      'العنوان غير دقيق أو خارج نطاق التوصيل',
-      'العميل طلب إلغاء الطلب عند الوصول',
-      'عطل طارئ في مركبة التوصيل',
-      'تأخر تسليم الأصناف من المتجر',
-    ];
-    String selectedReason = commonReasons.first;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Padding(
+        builder: (ctx, setSheetState) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
           child: Container(
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-        const Text('إبلاغ عن مشكلة تسليم ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('إثبات التسليم السري (PIN) ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(ctx)), textAlign: TextAlign.center),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: 'إغلاق',
+                      onPressed: busy ? null : () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 6),
-                Text('طلب رقم ${o.code}', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
-                const SizedBox(height: 14),
-                const Text('اختر سبب المشكلة:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                const SizedBox(height: 8),
-                ...commonReasons.map((r) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        selectedReason == r ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: selectedReason == r ? A2Z.destructiveOf(context) : A2Z.ink3Of(context),
-                        size: 20,
-                      ),
-                      title: Text(r, style: const TextStyle(fontSize: 12.5)),
-                      onTap: () => setDialogState(() => selectedReason = r),
-                    )),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: reasonCtrl,
-                  decoration: const InputDecoration(labelText: 'ملاحظات وتفاصيل إضافية (اختياري)'),
+                Text(
+                  'اطلب من العميل «${customer?.name ?? "العميل"}» رمز الـ PIN المكون من 4 أرقام من تطبيقه لتأكيد استلامه الفعلي',
+                  style: TextStyle(fontSize: 12, color: A2Z.ink3Of(ctx), height: 1.6),
+                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
-                  onPressed: () async {
-                    final finalReason = reasonCtrl.text.trim().isNotEmpty ? '$selectedReason — ${reasonCtrl.text.trim()}' : selectedReason;
-                    final r = await app.orders.reportDeliveryIssue(riderId: app.me!.id, orderId: o.id, reason: finalReason);
-                    if (!ctx.mounted) return;
-                    Navigator.pop(ctx);
-                    toast(context, r.message, error: !r.ok);
-                    if (r.ok) app.bump();
-                  },
-         child: const Text('إرسال البلاغ لغرفة العمليات '),
+                if (!o.isPrepaid)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(color: A2Z.warnSoftOf(ctx), borderRadius: BorderRadius.circular(12)),
+                    child: Row(children: [
+                      Icon(Icons.payments, color: A2Z.warnOf(ctx)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true)} نقداً أولاً!',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.warnOf(ctx))),
+                      ),
+                    ]),
+                  ),
+                TextField(
+                  controller: pinCtrl,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  textAlign: TextAlign.center,
+                  enabled: !busy,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 14, fontFamily: 'A2Z', color: A2Z.inkOf(ctx)),
+                  decoration: InputDecoration(
+                    labelText: 'رمز التسليم PIN (4 أرقام)',
+                    counterText: '',
+                    hintText: '••••',
+                    errorText: errorText,
+                    errorMaxLines: 2,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(ctx), foregroundColor: Colors.white),
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final pin = pinCtrl.text.trim();
+                          if (pin.length != 4) {
+                            setSheetState(() => errorText = 'أدخل الرمز المكون من 4 أرقام');
+                            return;
+                          }
+                          setSheetState(() {
+                            busy = true;
+                            errorText = null;
+                          });
+                          // طلبات الخادم تُسلَّم عبر الخادم (قيد 2105 الحقيقي هناك) وإلا المحرك المحلي
+                          final sr = await app.serverOrderAction(o.id, 'deliver');
+                          final res = sr ??
+                              await app.orders.deliver(
+                                riderId: app.me!.id,
+                                orderId: o.id,
+                                pin: pin,
+                              );
+                          if (!ctx.mounted) return;
+                          if (!res.ok) {
+                            // تبقى الورقة مفتوحة مع سبب الرفض داخل الحقل
+                            setSheetState(() {
+                              busy = false;
+                              errorText = res.message;
+                            });
+                            HapticFeedback.heavyImpact();
+                            return;
+                          }
+                          Navigator.pop(ctx);
+                          toast(context, res.message);
+                          app.bump();
+                        },
+                  icon: const Icon(Icons.verified_user),
+                  label: Text(busy ? 'جارٍ التحقق والتسليم…' : 'تحقق وإنهاء الطلب وحصاد الأتعاب ', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: busy ? null : () => Navigator.pop(ctx),
+                  child: const Text('تراجع — إغلاق', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
@@ -745,6 +786,105 @@ class _TaskCard extends StatelessWidget {
       ),
     );
   }
+
+  /// بلاغ تعثر التوصيل — الأسباب في قائمة منسدلة (كانت 5 أسطر راديو تستهلك الارتفاع
+  /// ولا تُظهر حالتها لقارئ الشاشة) مع إغلاق واضح وقفل ازدواج
+  void _showReportIssueDialog(BuildContext context, AppState app, Order o) {
+    final reasonCtrl = TextEditingController();
+    const commonReasons = [
+      'العميل لا يرد على الهاتف',
+      'العنوان غير دقيق أو خارج نطاق التوصيل',
+      'العميل طلب إلغاء الطلب عند الوصول',
+      'عطل طارئ في مركبة التوصيل',
+      'تأخر تسليم الأصناف من المتجر',
+    ];
+    String selectedReason = commonReasons.first;
+    bool busy = false;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      barrierLabel: 'إغلاق',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('إبلاغ عن مشكلة تسليم ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(ctx)), textAlign: TextAlign.center),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: 'إغلاق',
+                      onPressed: busy ? null : () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text('طلب رقم ${o.code}', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedReason,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'سبب المشكلة *',
+                    prefixIcon: Icon(Icons.report_problem_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                  items: commonReasons
+                      .map((r) => DropdownMenuItem(value: r, child: Text(r, style: const TextStyle(fontSize: 12.5))))
+                      .toList(),
+                  onChanged: busy ? null : (v) => setDialogState(() => selectedReason = v ?? commonReasons.first),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: reasonCtrl,
+                  enabled: !busy,
+                  maxLines: 2,
+                  maxLength: 300,
+                  decoration: const InputDecoration(labelText: 'ملاحظات وتفاصيل إضافية (اختياري)', counterText: ''),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(ctx)),
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          setDialogState(() => busy = true);
+                          final note = reasonCtrl.text.trim();
+                          final finalReason = note.isNotEmpty ? '$selectedReason — $note' : selectedReason;
+                          final r = await app.orders.reportDeliveryIssue(riderId: app.me!.id, orderId: o.id, reason: finalReason);
+                          if (!ctx.mounted) return;
+                          if (!r.ok) {
+                            setDialogState(() => busy = false);
+                            toast(ctx, r.message, error: true);
+                            return;
+                          }
+                          Navigator.pop(ctx);
+                          toast(context, r.message);
+                          app.bump();
+                        },
+                  icon: const Icon(Icons.send_outlined),
+                  label: Text(busy ? 'جارٍ إرسال البلاغ…' : 'إرسال البلاغ لغرفة العمليات ', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: busy ? null : () => Navigator.pop(ctx),
+                  child: const Text('تراجع — إغلاق', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
 }
 
 // Note: RiderEarnings migrated to dedicated RiderHistoryEarningsView (Screen 35)
@@ -907,9 +1047,9 @@ class _RiderProfileState extends State<_RiderProfile> {
             tiles: [
               A2ZSettingsTile(
                 icon: Icons.moped_rounded,
+                // نوع المركبة يُختار من الرقائق أسفله — كان البلاط يفتح حوار اللوحة/النطاق بلا حقل نوع
                 title: 'نوع المركبة',
-                subtitle: _vehicleType,
-                onTap: _editVehicleDetails,
+                subtitle: _vehicleLabel(_vehicleType),
               ),
               A2ZSettingsTile(
                 icon: Icons.pin_outlined,
@@ -923,10 +1063,10 @@ class _RiderProfileState extends State<_RiderProfile> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _vehicleChip('🛵', 'دراجة نارية', 'دراجة نارية (Motorcycle)'),
-                    _vehicleChip('🚗', 'سيارة', 'سيارة (Car)'),
-                    _vehicleChip('🚲', 'دراجة هوائية', 'دراجة هوائية (Bicycle)'),
-                    _vehicleChip('⚡', 'سكوتر كهربائي', 'سكوتر كهربائي (E-Scooter)'),
+                    _vehicleChip(Icons.two_wheeler_rounded, 'دراجة نارية', 'دراجة نارية (Motorcycle)'),
+                    _vehicleChip(Icons.directions_car_rounded, 'سيارة', 'سيارة (Car)'),
+                    _vehicleChip(Icons.pedal_bike_rounded, 'دراجة هوائية', 'دراجة هوائية (Bicycle)'),
+                    _vehicleChip(Icons.electric_scooter_rounded, 'سكوتر كهربائي', 'سكوتر كهربائي (E-Scooter)'),
                   ],
                 ),
               ),
@@ -945,7 +1085,7 @@ class _RiderProfileState extends State<_RiderProfile> {
                     icon: Icons.flag_rounded,
                     title: 'الطلبات المنجزة',
                     subtitle: 'كل طلب سُلّم برمز PIN منذ انضمامك',
-                    trailing: Text('${s['delivered'] ?? 0}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
+                    trailing: Text(Money.fmtInt(s['delivered'] ?? 0), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
                   ),
                   A2ZSettingsTile(
                     icon: Icons.payments_rounded,
@@ -970,13 +1110,28 @@ class _RiderProfileState extends State<_RiderProfile> {
     );
   }
 
-  Widget _vehicleChip(String emoji, String label, String value) {
+  Widget _vehicleChip(IconData icon, String label, String value) {
     final selected = _vehicleType == value;
     return ChoiceChip(
-      avatar: Text(emoji),
+      avatar: Icon(icon, size: 18, color: selected ? null : A2Z.inkSoftOf(context)),
       label: Text(label),
       selected: selected,
+      showCheckmark: false,
       onSelected: (_) => _setVehicle(value),
     );
   }
+
+  /// عرض عربي خالص لنوع المركبة (القيمة المخزنة تبقى كما هي للتوافق)
+  static String _vehicleLabel(String stored) {
+    for (final entry in const {
+      'دراجة نارية (Motorcycle)': 'دراجة نارية',
+      'سيارة (Car)': 'سيارة',
+      'دراجة هوائية (Bicycle)': 'دراجة هوائية',
+      'سكوتر كهربائي (E-Scooter)': 'سكوتر كهربائي',
+    }.entries) {
+      if (entry.key == stored) return entry.value;
+    }
+    return stored;
+  }
 }
+

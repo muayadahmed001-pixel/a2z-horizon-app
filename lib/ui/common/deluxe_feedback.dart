@@ -430,6 +430,7 @@ class A2ZDialogs {
                               child: OutlinedButton(
                                 onPressed: () => Navigator.pop(ctx, false),
                                 style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                   side: BorderSide(color: A2Z.lineOf(ctx)),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -461,6 +462,7 @@ class A2ZDialogs {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
+                                    minimumSize: const Size(0, 44),
                                     padding: const EdgeInsets.symmetric(vertical: 12),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                   ),
@@ -501,6 +503,8 @@ class A2ZDialogs {
   }) {
     return showModalBottomSheet<T>(
       context: context,
+      // v16.30 (QA): تسمية عربية لقارئ الشاشة بدل «رفض» الافتراضية
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {

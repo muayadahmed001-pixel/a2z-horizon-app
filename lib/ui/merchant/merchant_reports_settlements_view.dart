@@ -113,14 +113,14 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
                             'التقارير الرقابية والتسويات',
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontWeight: FontWeight.w900,
                               fontSize: 16,
-                              color: Color(0xFF0A1F44),
+                              color: A2Z.inkOf(context),
                             ),
                           ),
                           Text(
@@ -376,21 +376,28 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
 
   Widget _buildFilterChip(String key, String label) {
     final sel = _filter == key;
-    return ChoiceChip(
-      selected: sel,
-      label: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'A2Z',
-          fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
-          fontSize: 11.5,
-          color: sel ? Colors.white : const Color(0xFF475569),
+    // v16.29.1 (QA): شريحة فلتر الحالة بارتفاع ≥44 (كانت 38) وألوان من الثيم (الوضع الليلي)
+    return Tooltip(
+      message: 'تصفية السجلات: $label',
+      child: ChoiceChip(
+        selected: sel,
+        label: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'A2Z',
+            fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
+            fontSize: 11.5,
+            color: sel ? Colors.white : A2Z.inkOf(context),
+          ),
         ),
+        selectedColor: A2Z.primaryOf(context),
+        backgroundColor: A2Z.surfaceOf(context),
+        side: BorderSide(color: sel ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.standard,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        onSelected: (_) => setState(() => _filter = key),
       ),
-      selectedColor: const Color(0xFF0D47A1),
-      backgroundColor: Colors.white,
-      side: BorderSide(color: sel ? const Color(0xFF0D47A1) : const Color(0xFFE2E8F0)),
-      onSelected: (_) => setState(() => _filter = key),
     );
   }
 
@@ -426,11 +433,11 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                   children: [
                     Text(
                       b.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontWeight: FontWeight.w900,
                         fontSize: 14.5,
-                        color: Color(0xFF0A1F44),
+                        color: A2Z.inkOf(context),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -464,7 +471,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      b.equationHolds ? 'مطابقة ✓' : 'تحقق يدوي ⚠️',
+                      b.equationHolds ? 'مطابقة' : 'تحقق يدوي',
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontWeight: FontWeight.w900,
@@ -510,7 +517,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                   label: 'رصيد الفرع',
                   amount: b.balance,
                   currency: b.currency,
-                  color: const Color(0xFF0A1F44),
+                  color: A2Z.inkOf(context),
                 ),
               ),
               Expanded(
@@ -570,14 +577,14 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
         border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
-        children: const [
-          Icon(Icons.query_stats_outlined, size: 48, color: Color(0xFF94A3B8)),
-          SizedBox(height: 12),
+        children: [
+          const Icon(Icons.query_stats_outlined, size: 48, color: Color(0xFF94A3B8)),
+          const SizedBox(height: 12),
           Text(
             'لا توجد فروع مسجلة',
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44)),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
             'ستظهر التقارير الرقابية هنا بمجرد إنشاء فروعك الأولى واستقبال المبيعات.',
             textAlign: TextAlign.center,
@@ -678,11 +685,11 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                     children: [
                       Text(
                         _mode == 'SETTLE' ? 'تسوية البيع — سحب باقي الرصيد' : 'تغذية حساب المركز',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w900,
                           fontSize: 16,
-                          color: Color(0xFF0A1F44),
+                          color: A2Z.inkOf(context),
                         ),
                       ),
                       Text(
@@ -727,7 +734,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          'تسوية للبيع (سحب) 🏦',
+                          'تسوية للبيع (سحب)',
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontWeight: FontWeight.w900,

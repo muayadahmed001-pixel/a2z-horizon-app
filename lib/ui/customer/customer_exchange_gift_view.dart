@@ -15,6 +15,7 @@
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/network/api_client.dart';
@@ -94,13 +95,16 @@ class _ExchangeTabState extends State<_ExchangeTab> {
   late Timer _quoteTimer;
   int _quoteCountdown = 240; // 4 minutes
 
-  // العملات الإضافية المتاحة للتحويل وفتح جيب جديد
-  static const List<({String code, String name, String flag})> _extraCurrencies = [
-    (code: 'AED', name: 'درهم إماراتي', flag: '🇦🇪'),
-    (code: 'KWD', name: 'دينار كويتي', flag: '🇰🇼'),
-    (code: 'YER-N', name: 'ريال يمني جديد', flag: '🇾🇪'),
-    (code: 'EGP', name: 'جنيه مصري', flag: '🇪🇬'),
+  // العملات الإضافية المتاحة للتحويل وفتح جيب جديد (بلا رموز علم — نصوص فقط)
+  static const List<({String code, String name})> _extraCurrencies = [
+    (code: 'AED', name: 'درهم إماراتي'),
+    (code: 'KWD', name: 'دينار كويتي'),
+    (code: 'YER-N', name: 'ريال يمني جديد'),
+    (code: 'EGP', name: 'جنيه مصري'),
   ];
+
+  // v16.20: عدّاد لإعادة تهيئة القائمة المنسوطة للمصدر عند اختيار عملة غير مفعّلة
+  int _srcReset = 0;
 
   @override
   void initState() {
@@ -314,8 +318,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // v16.9.7: المصدر = الدفع منه — يظهر فيه المفعّلة فقط للدفع (تفعيل العملات)
-                    Text('من جيب (المصدر) — المفعّلة للدفع فقط', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
-                    const SizedBox(height: 8),
+                    // v16.20: القائمة المنسوطة تحمل تسميتها الخاصة فلا حاجة لعنوان مكرر فوقها
                     _buildPocketSelector(
                       pockets: pockets,
                       selected: _fromPocket!,
@@ -334,50 +337,10 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         ),
                       ),
                     ),
-                    Text('إلى جيب أو عملة جديدة (الوجهة)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ...pockets.map((p) {
-                          final active = _targetNewCurrency == null && _toPocket?.id == p.id;
-                          return ChoiceChip(
-                            label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
-                            selected: active,
-                            onSelected: (_) => setState(() {
-                              _toPocket = p;
-                              _targetNewCurrency = null;
-                              _previewing = false;
-                            }),
-                            selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
-                            labelStyle: TextStyle(
-                              fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                              color: active ? A2Z.brandTextOf(context) : A2Z.inkOf(context),
-                            ),
-                          );
-                        }),
-                        ..._extraCurrencies.map((c) {
-                          final active = _targetNewCurrency == c.code;
-                          return ChoiceChip(
-                            label: Text('${c.flag} ${c.code} (${c.name})'),
-                            selected: active,
-                            onSelected: (_) => setState(() {
-                              _targetNewCurrency = c.code;
-                              _toPocket = null;
-                              _fullBalance = true;
-                              _amountCtrl.text = (_fromPocket!.balance / 100).toStringAsFixed(0);
-                              _previewing = false;
-                            }),
-                            selectedColor: A2Z.warnSoftOf(context),
-                            labelStyle: TextStyle(
-                              fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                              color: active ? A2Z.warnOf(context) : A2Z.inkOf(context),
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
+                    // v16.20 (REQ العميل P2): كانت 8 شرائط اختيار (جيوب + عملات جديدة) تستهلك
+                    // ارتفاعاً كبيراً — صارت قائمة منسوطة واحدة بوضوح الرصيد لكل جيب (تسميتها مدمجة)
+                    const SizedBox(height: 4),
+                    _destSelector(pockets),
                     if (_targetNewCurrency != null) ...[
                       const SizedBox(height: 10),
                       Container(
@@ -493,22 +456,24 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('المبلغ المراد تحويله', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
-                          Text(
-                            'المتاح: ${Money.fmt(_fromPocket!.balance)} ${_fromPocket!.currency}',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.royalBlue),
-                          ),
-                        ],
+                      // v16.20: التسمية انتقلت إلى الحقل (labelText) — يبقى سطر الرصيد المتاح فقط
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          'المتاح للتبديل: ${Money.fmt(_fromPocket!.balance)} ${_fromPocket!.currency}',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.royalBlue),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: _amountCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.right,
                         onChanged: (_) => setState(() => _previewing = false),
                         decoration: InputDecoration(
+                          labelText: 'المبلغ المراد تحويله',
                           hintText: '0.00',
                           suffixText: _fromPocket!.currency,
                           suffixStyle: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
@@ -677,7 +642,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         ),
                         child: _loading
                             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Text('تأكيد التبديل الآن ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                            : const Text('تأكيد التبديل الآن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                       ),
                     ),
                   ],
@@ -689,49 +654,115 @@ class _ExchangeTabState extends State<_ExchangeTab> {
     );
   }
 
+  // v16.20 (REQ العميل P2): محدد الوجهة — قائمة منسوطة بدل 8 شرائط
+  Widget _destSelector(List<Pocket> pockets) {
+    final destValue = _targetNewCurrency != null
+        ? 'n:$_targetNewCurrency'
+        : (_toPocket != null ? 'p:${_toPocket!.id}' : null);
+    return DropdownButtonFormField<String>(
+      key: ValueKey('dest-$destValue'),
+      initialValue: destValue,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(16),
+      decoration: InputDecoration(
+        labelText: 'إلى جيب أو عملة جديدة (الوجهة)',
+        prefixIcon: const Icon(Icons.swap_vert_rounded, size: 20),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ),
+      items: [
+        for (final p in pockets)
+          DropdownMenuItem(
+            value: 'p:${p.id}',
+            child: Text(
+              '${p.currency} • ${Money.fmt(p.balance)} ${p.currency}',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        for (final c in _extraCurrencies)
+          DropdownMenuItem(
+            value: 'n:${c.code}',
+            child: Text(
+              '${c.code} — ${c.name} (جيب جديد)',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.warnOf(context)),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (v) {
+        if (v == null) return;
+        setState(() {
+          _previewing = false;
+          if (v.startsWith('p:')) {
+            _toPocket = pockets.firstWhere((p) => 'p:${p.id}' == v);
+            _targetNewCurrency = null;
+          } else {
+            _targetNewCurrency = v.substring(2);
+            _toPocket = null;
+            _fullBalance = true;
+            _amountCtrl.text = (_fromPocket!.balance / 100).toStringAsFixed(0);
+          }
+        });
+      },
+    );
+  }
+
   Widget _buildPocketSelector({
     required List<Pocket> pockets,
     required Pocket selected,
     required ValueChanged<Pocket> onSelect,
   }) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: pockets.map((p) {
-        final active = selected.id == p.id;
-        // v16.9.7 (تفعيل العملات): العملة غير المفعّلة لا تُقبل كمصدر للدفع —
-        // تظهر بقفل ويُعاد اختيار المفعّلة عند محاولة اختيارها
-        final payable = WalletCurrencyPrefs.payable(p.currency!);
-        return ChoiceChip(
-          label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
-          selected: active,
-          onSelected: (_) {
-            if (!payable) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text('عملة ${p.currency} غير مفعّلة للدفع — فعّلها من «العملات الرئيسية» لتدفع منها',
-                    style: const TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w700)),
-                action: SnackBarAction(
-                  label: 'التفعيل',
-                  onPressed: () => openCurrencyHubPage(context),
-                ),
-              ));
-              return;
-            }
-            onSelect(p);
-          },
-          selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
-          labelStyle: TextStyle(
-            fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-            color: !payable
-                ? A2Z.ink3Of(context)
-                : active
-                    ? A2Z.brandTextOf(context)
-                    : A2Z.inkOf(context),
+    // v16.20 (REQ العميل P2): محدّد المصدر — قائمة منسوطة بدل شرائط؛ العملة غير
+    // المفعّلة تظهر بلون باهت مع «غير مفعّلة» واختيارها يعرض تنبيهاً ولا يغيّر المصدر
+    return DropdownButtonFormField<int>(
+      key: ValueKey('src-${selected.id}-$_srcReset'),
+      initialValue: selected.id,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(16),
+      decoration: InputDecoration(
+        labelText: 'من جيب (المصدر) — المفعّلة للدفع فقط',
+        prefixIcon: const Icon(Icons.account_balance_wallet_rounded, size: 20),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ),
+      items: [
+        for (final p in pockets)
+          DropdownMenuItem(
+            value: p.id,
+            child: Text(
+              payableLabel(p),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: WalletCurrencyPrefs.payable(p.currency!) ? null : A2Z.ink3Of(context),
+              ),
+            ),
           ),
-        );
-      }).toList(),
+      ],
+      onChanged: (id) {
+        if (id == null) return;
+        final p = pockets.firstWhere((p) => p.id == id);
+        if (!WalletCurrencyPrefs.payable(p.currency!)) {
+          setState(() => _srcReset++);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('عملة ${p.currency} غير مفعّلة للدفع — فعّلها من «العملات الرئيسية» لتدفع منها',
+                style: const TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w700)),
+            action: SnackBarAction(
+              label: 'التفعيل',
+              onPressed: () => openCurrencyHubPage(context),
+            ),
+          ));
+          return;
+        }
+        onSelect(p);
+      },
     );
   }
+
+  String payableLabel(Pocket p) =>
+      '${p.currency} • ${Money.fmt(p.balance)} ${p.currency}${WalletCurrencyPrefs.payable(p.currency!) ? '' : ' • غير مفعّلة للدفع'}';
 }
 
 // ============================================================
@@ -747,7 +778,7 @@ class _GiftEidiyaTab extends StatefulWidget {
 class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _amountCtrl = TextEditingController();
-  final TextEditingController _greetingCtrl = TextEditingController(text: 'عيدية مباركة وكل عام وأنت بخير بمناسبة العيد 🎉');
+  final TextEditingController _greetingCtrl = TextEditingController(text: 'عيدية مباركة وكل عام وأنت بخير بمناسبة العيد');
   Pocket? _selectedPocket;
   User? _recipientUser;
   bool _searchingUser = false;
@@ -774,9 +805,25 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
   String? _toPocketServerId;
   bool _recipientFromServer = false;
 
+  // v16.20: إزالة الرموز التعبيرية من نص القالب قبل إدراجه في رسالة التهنئة
+  static final RegExp _emojiRe = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2705}\u{274C}\u{FE0F}\u{1F000}-\u{1F2FF}]', unicode: true);
+  static String _stripEmoji(String s) => s
+      .replaceAll(_emojiRe, '')
+      .replaceAll(RegExp(r'\s{2,}'), ' ')
+      .replaceAll(RegExp(r'\s+([-–—،.!])'), r'\1')
+      .trim();
+
   Future<void> _lookupUser() async {
     final input = _phoneCtrl.text.trim();
-    if (input.isEmpty) return;
+    // v16.20 (تحقق ناقص): فراغ أو حروف أو أقل من 6 أرقام — رسالة فورية بدل تجاهل صامت
+    if (input.isEmpty) {
+      setState(() => _error = 'أدخل رقم هاتف المستلم أولاً');
+      return;
+    }
+    if (!RegExp(r'^\d{6,15}$').hasMatch(input)) {
+      setState(() => _error = 'رقم الهاتف يجب أن يتكوّن من 6 إلى 15 رقماً دون حروف أو رموز');
+      return;
+    }
     setState(() {
       _searchingUser = true;
       _recipientUser = null;
@@ -831,7 +878,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
           status: 'ACTIVE',
           kyc: 'VERIFIED',
           country: '',
-          avatar: '👤',
+          avatar: '',
           createdAt: '',
         );
       });
@@ -964,7 +1011,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              _greetingCtrl.text.isNotEmpty ? _greetingCtrl.text : 'كل عام وأنتم بخير 🎉',
+                              _greetingCtrl.text.isNotEmpty ? _greetingCtrl.text : 'كل عام وأنتم بخير',
                               style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
                               maxLines: 2,
                             ),
@@ -988,15 +1035,19 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('رقم هاتف المستلم', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         Expanded(
                           child: TextField(
                             controller: _phoneCtrl,
                             keyboardType: TextInputType.phone,
+                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9]'))],
+                            textDirection: TextDirection.ltr,
+                            textAlign: TextAlign.right,
+                            onChanged: (_) => setState(() => _error = null),
                             decoration: InputDecoration(
+                              labelText: 'رقم هاتف المستلم',
                               hintText: 'مثال: 771234567',
                               prefixIcon: Icon(Icons.phone_android, color: A2Z.ink3Of(context), size: 20),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -1085,17 +1136,33 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: pockets.map((p) {
-                        final active = _selectedPocket?.id == p.id;
-                        return ChoiceChip(
-                          label: Text('${p.currency} • ${Money.fmt(p.balance)}'),
-                          selected: active,
-                          onSelected: (_) => setState(() => _selectedPocket = p),
-                          selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
-                        );
-                      }).toList(),
+                    // v16.20 (REQ العميل P2): اختيار الجيب — قائمة منسوطة بدل 4 شرائط
+                    DropdownButtonFormField<int>(
+                      key: ValueKey('gift-pocket-${_selectedPocket!.id}'),
+                      initialValue: _selectedPocket!.id,
+                      isExpanded: true,
+                      borderRadius: BorderRadius.circular(16),
+                      decoration: InputDecoration(
+                        labelText: 'جيب الإرسال (رصيده مذكور)',
+                        prefixIcon: const Icon(Icons.account_balance_wallet_rounded, size: 20),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                      items: [
+                        for (final p in pockets)
+                          DropdownMenuItem(
+                            value: p.id,
+                            child: Text(
+                              '${p.currency} • ${Money.fmt(p.balance)} ${p.currency}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                            ),
+                          ),
+                      ],
+                      onChanged: (id) {
+                        if (id == null) return;
+                        setState(() => _selectedPocket = pockets.firstWhere((p) => p.id == id));
+                      },
                     ),
                     const SizedBox(height: 14),
                     Text('مبلغ الإهداء والعيدية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
@@ -1104,8 +1171,11 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       controller: _amountCtrl,
                       // v16.9.19 (إصلاح P2): إعادة بناء عند الكتابة اليدوية —
                       // كانت حالة زر الإرسال والمبالغ تتجمد حتى تفاعل آخر
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) => setState(() => _error = null),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.right,
                       decoration: InputDecoration(
                         hintText: '0.00',
                         suffixText: _selectedPocket!.currency,
@@ -1156,7 +1226,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       runSpacing: 6,
                       children: _giftTemplates.map((t) {
                         return InkWell(
-                          onTap: () => setState(() => _greetingCtrl.text = t.message),
+                          onTap: () => setState(() => _greetingCtrl.text = _stripEmoji(t.message)),
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1168,7 +1238,8 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(t.icon, style: const TextStyle(fontSize: 12)),
+                                // v16.20: أيقونة مادية بلون القالب بدل رمز تعبيري في النص
+                                Icon(Icons.card_giftcard_rounded, size: 14, color: Color(t.color)),
                                 const SizedBox(width: 4),
                                 Text(t.title, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
                               ],
@@ -1190,6 +1261,12 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
               ElevatedButton.icon(
                 onPressed: (amount > 0 && _recipientUser != null && !_loading)
                     ? () async {
+                        // v16.20 (تحقق ناقص): مبلغ > رصيد الجيب — قبل أي اتصال بالخادم
+                        if (_selectedPocket != null && amount > _selectedPocket!.balance) {
+                          setState(() => _error =
+                              'المبلغ يتجاوز رصيد الجيب المتاح (${Money.fmt(_selectedPocket!.balance)} ${_selectedPocket!.currency})');
+                          return;
+                        }
                         setState(() => _loading = true);
 
                         // ===== v16.9.19 (إصلاح P0): الخادم أولاً عند استلام

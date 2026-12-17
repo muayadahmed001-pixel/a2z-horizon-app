@@ -131,7 +131,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
@@ -237,7 +237,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
@@ -320,7 +320,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
@@ -386,22 +386,28 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
   Widget _buildTimeChip(String range, String label) {
     final active = _timeRange == range;
     return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _timeRange = range),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: active ? A2Z.royalBlue : const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-              color: active ? Colors.white : const Color(0xFF475569),
+      // v16.29.1 (QA): شرائح الفترة بارتفاع ≥44 (كانت 37-39) + tooltip + ألوان من الثيم (الوضع الليلي)
+      child: Tooltip(
+        message: 'عرض مبيعات: $label',
+        child: InkWell(
+          onTap: () => setState(() => _timeRange = range),
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: active ? A2Z.royalBlue : A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: active ? A2Z.royalBlue : A2Z.lineOf(context)),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                color: active ? Colors.white : A2Z.inkOf(context),
+              ),
             ),
           ),
         ),
@@ -420,7 +426,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [

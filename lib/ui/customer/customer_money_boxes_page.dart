@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -172,8 +173,9 @@ class _MoneyBoxesPageState extends State<MoneyBoxesPage> {
                     .map((e) => GestureDetector(
                           onTap: () => setSheet(() => color = e.key),
                           child: Container(
-                            width: 40,
-                            height: 40,
+                            // هدف لمس 44×44 (الحد الأدنى للمس)
+                            width: 44,
+                            height: 44,
                             decoration: BoxDecoration(
                               color: e.value,
                               shape: BoxShape.circle,
@@ -210,8 +212,22 @@ class _MoneyBoxesPageState extends State<MoneyBoxesPage> {
                 icon: const Icon(Icons.check_rounded),
                 label: const Text('إنشاء الحصالة', style: TextStyle(fontWeight: FontWeight.w800)),
                 onPressed: () async {
-                  final goal = int.tryParse(goalCtrl.text.trim()) ?? 0;
-                  final autoAmt = int.tryParse(autoAmountCtrl.text.trim()) ?? 0;
+                  // تحقق قبل الإرسال — المحرك يتعامل بالوحدات الصغرى (0.01)
+                  final cur = selected.currency ?? 'YER';
+                  final goal = Money.parseCur(goalCtrl.text, cur: cur);
+                  final autoAmt = autoMode == 'MANUAL' ? 0 : Money.parseCur(autoAmountCtrl.text, cur: cur);
+                  if (nameCtrl.text.trim().isEmpty) {
+                    _toast('اكتب اسم الهدف أولاً', ok: false);
+                    return;
+                  }
+                  if (goal <= 0) {
+                    _toast('حدد مبلغ الهدف (رقم أكبر من صفر)', ok: false);
+                    return;
+                  }
+                  if (autoMode != 'MANUAL' && autoAmt <= 0) {
+                    _toast('حدد مبلغ الإدخار الآلي (رقم أكبر من صفر)', ok: false);
+                    return;
+                  }
                   final fin = context.read<AppState>().fin;
                   final uid = context.read<AppState>().me!.id;
                   final res = await fin.moneyBoxCreate(
@@ -224,9 +240,11 @@ class _MoneyBoxesPageState extends State<MoneyBoxesPage> {
                     autoAmount: autoAmt,
                   );
                   if (!ctx.mounted) return;
-                  Navigator.pop(ctx);
                   _toast(res.message, ok: res.ok);
-                  if (res.ok) _load();
+                  if (res.ok) {
+                    Navigator.pop(ctx);
+                    _load();
+                  }
                 },
               ),
               const SizedBox(height: 8),
@@ -247,6 +265,22 @@ class _BoxCard extends StatelessWidget {
   const _BoxCard({required this.box, required this.logs, required this.onChanged, required this.toast});
 
   Color get _color => _boxColors[box.color] ?? _boxColors['GOLD']!;
+
+  /// عملة جيب الحصالة (للوحدات الصغرى والرمز المعروض)
+  Future<String?> _currencyOf(BuildContext context) async {
+    try {
+      final app = context.read<AppState>();
+      final cached = app.userPockets.where((p) => p.id == box.pocketId);
+      if (cached.isNotEmpty) return cached.first.currency;
+      final list = await app.repo.pockets(app.me!.id);
+      for (final p in list) {
+        if (p.id == box.pocketId) return p.currency;
+      }
+      return 'YER';
+    } catch (_) {
+      return 'YER';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -371,6 +405,8 @@ class _BoxCard extends StatelessWidget {
 
   Future<void> _openFundSheet(BuildContext context) async {
     final amountCtrl = TextEditingController();
+    final boxCurrency = await _currencyOf(context);
+    if (!context.mounted) return;
     await A2ZBottomSheet.show(
       context: context,
       title: 'تغذية حصالة «${box.name}»',
@@ -384,14 +420,19 @@ class _BoxCard extends StatelessWidget {
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'المبلغ', suffixText: 'ر.ي'),
+            decoration: InputDecoration(labelText: 'المبلغ', suffixText: Currencies.symbolOf(boxCurrency ?? 'YER')),
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
             icon: const Icon(Icons.add_rounded),
             label: const Text('تغذية الآن', style: TextStyle(fontWeight: FontWeight.w800)),
             onPressed: () async {
-              final amt = int.tryParse(amountCtrl.text.trim()) ?? 0;
+              // الوحدات الصغرى (0.01) — النص 1000 يعني 1,000 من عملة الجيب
+              final amt = Money.parseCur(amountCtrl.text, cur: boxCurrency ?? 'YER');
+              if (amt <= 0) {
+                toast('أدخل مبلغاً صحيحاً أكبر من صفر', ok: false);
+                return;
+              }
               final app = context.read<AppState>();
               final res = await app.fin.moneyBoxFund(userId: app.me!.id, boxId: box.id, amount: amt);
               if (!ctx.mounted) return;
@@ -411,6 +452,7 @@ class _BoxCard extends StatelessWidget {
     final amountCtrl = TextEditingController();
     final otpCtrl = TextEditingController();
     String? otp;
+    final boxCurrency = await _currencyOf(context);
     try {
       otp = await app.fin.moneyBoxWithdrawOtp(userId: app.me!.id, boxId: box.id);
     } catch (_) {}
@@ -445,7 +487,10 @@ class _BoxCard extends StatelessWidget {
             controller: amountCtrl,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'المبلغ المسحوب', suffixText: 'ر.ي'),
+            decoration: InputDecoration(
+                labelText: 'المبلغ المسحوب',
+                suffixText: Currencies.symbolOf(boxCurrency ?? 'YER'),
+                helperText: 'المحفوظ حالياً: ${Money.fmt(box.savedAmount, withSymbol: true, cur: boxCurrency ?? 'YER')}'),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -460,7 +505,20 @@ class _BoxCard extends StatelessWidget {
             icon: const Icon(Icons.lock_open_rounded),
             label: const Text('تأكيد السحب', style: TextStyle(fontWeight: FontWeight.w800)),
             onPressed: () async {
-              final amt = int.tryParse(amountCtrl.text.trim()) ?? 0;
+              final cur = boxCurrency ?? 'YER';
+              final amt = Money.parseCur(amountCtrl.text, cur: cur);
+              if (amt <= 0) {
+                toast('أدخل مبلغاً صحيحاً أكبر من صفر', ok: false);
+                return;
+              }
+              if (amt > box.savedAmount) {
+                toast('المبلغ يتجاوز المحفوظ في الحصالة (${Money.fmt(box.savedAmount, withSymbol: true, cur: cur)})', ok: false);
+                return;
+              }
+              if (otpCtrl.text.trim().length < 4) {
+                toast('أدخل رمز التحقق الظاهر أعلاه', ok: false);
+                return;
+              }
               final res = await context.read<AppState>().fin.moneyBoxWithdraw(
                     userId: context.read<AppState>().me!.id,
                     boxId: box.id,

@@ -420,7 +420,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
@@ -483,7 +483,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('قسائم المتجر الحالية:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF1E293B))),
+                  Text('قسائم المتجر الحالية:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context))),
                   Text('${coupons.length} قسيمة', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
                 ],
               ),
@@ -495,7 +495,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   margin: const EdgeInsets.symmetric(vertical: 24),
                   padding: const EdgeInsets.all(32),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
@@ -561,7 +561,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFCBD5E1)),
         boxShadow: [
@@ -621,7 +621,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
           ),
           if (c.title.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF1E293B))),
+            Text(c.title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
           ],
           const SizedBox(height: 8),
 
@@ -703,7 +703,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     children: [
                       Icon(Icons.person_pin_rounded, size: 13, color: Color(0xFF9D174D)),
                       SizedBox(width: 4),
-                      Text('كود شخصي من دردشة — زبون واحد فقط 👤',
+                      Text('كود شخصي من دردشة — زبون واحد فقط',
                           style: TextStyle(color: Color(0xFF9D174D), fontWeight: FontWeight.w700, fontSize: 10.5)),
                     ],
                   ),
@@ -751,7 +751,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   if (ok == true) {
                     await app.repo.deleteMerchantCoupon(c.id);
                     if (!context.mounted) return;
-                    toast(context, 'تم حذف القسيمة بنجاح ✓');
+                    toast(context, 'تم حذف القسيمة بنجاح');
                     setState(_reload);
                     app.bump();
                   }

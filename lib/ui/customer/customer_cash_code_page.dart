@@ -57,13 +57,29 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
 
   Future<void> _createCode() async {
     final amountCtrl = TextEditingController();
+    String? err; // رسالة الخطأ تحت الحقل — الورقة لا تُغلق عند نقص البيانات
+    // رصيد جيب العملة النشطة للتحقق قبل الإرسال (مبلغ > الرصيد)
+    int pocketBalance = -1;
+    String pocketCur = 'YER';
+    try {
+      final app0 = context.read<AppState>();
+      final pockets = await app0.repo.pockets(app0.me!.id);
+      final matches = pockets.where((p) => p.currency == app0.activePocketCurrency && p.currency != null).toList();
+      final p = matches.isNotEmpty ? matches[app0.activePocketIndex.clamp(0, matches.length - 1)] : (pockets.isNotEmpty ? pockets.first : null);
+      if (p != null) {
+        pocketBalance = p.balance;
+        pocketCur = p.currency ?? 'YER';
+      }
+    } catch (_) {}
+    if (!mounted) return;
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
+        child: StatefulBuilder(
+          builder: (ctx, setS) => Container(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           decoration: BoxDecoration(
             color: Theme.of(ctx).colorScheme.surface,
@@ -75,29 +91,61 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
             children: [
               Text('كود استرداد نقدي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(ctx))),
               const SizedBox(height: 4),
-              Text('يجمّد المبلغ فوراً وينشئ كوداً لوكيل التغذية — صالح 6 ساعات، مضاعفات 5، سقف يومي', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx))),
+              Text('يجمّد المبلغ فوراً وينشئ كوداً لوكيل التغذية — صالح 6 ساعات، أدنى مبلغ 20، مضاعفات 5، سقف يومي 1,000,000 ر.ي',
+                  style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx))),
+              if (pocketBalance >= 0) ...[
+                const SizedBox(height: 6),
+                Text('الرصيد المتاح في الجيب: ${Money.fmt(pocketBalance, withSymbol: true, cur: pocketCur)}',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.okOf(ctx))),
+              ],
               const SizedBox(height: 14),
               TextField(
                 controller: amountCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
-                decoration: InputDecoration(labelText: 'المبلغ (ر.ي)', border: const OutlineInputBorder()),
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.right,
+                decoration: InputDecoration(
+                  labelText: 'المبلغ (ر.ي)',
+                  border: const OutlineInputBorder(),
+                  errorText: err,
+                  errorMaxLines: 2,
+                ),
+                onChanged: (_) => setS(() => err = null),
               ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   icon: const Icon(Icons.key_rounded, size: 18),
                   label: const Text('إنشاء الكود', style: TextStyle(fontWeight: FontWeight.w800)),
                   onPressed: () {
                     final amount = Money.parse(amountCtrl.text);
-                    Navigator.pop(ctx);
+                    if (amountCtrl.text.trim().isEmpty || amount <= 0) {
+                      setS(() => err = 'أدخل مبلغاً أكبر من صفر');
+                      return;
+                    }
+                    if (amount % 500 != 0) {
+                      setS(() => err = 'المبلغ يجب أن يكون من مضاعفات 5');
+                      return;
+                    }
+                    if (amount < 2000) {
+                      setS(() => err = 'أدنى مبلغ للاسترداد النقدي هو 20 ر.ي');
+                      return;
+                    }
+                    if (pocketBalance >= 0 && amount > pocketBalance) {
+                      setS(() => err = 'المبلغ يتجاوز رصيد الجيب المتاح (${Money.fmt(pocketBalance, withSymbol: true, cur: pocketCur)})');
+                      return;
+                    }
+                    Navigator.pop(ctx, true);
                     _submitCreate(amount);
                   },
                 ),
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -158,6 +206,31 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
 
   Future<void> _cancelCode(CashCode cc) async {
     final app = context.read<AppState>();
+    // تأكيد قبل إلغاء كود مفتوح — إجراء مالي يُجمّد مبلغاً ويعيده
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Theme.of(ctx).colorScheme.surface,
+        title: Text('إلغاء الكود؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(ctx))),
+        content: Text(
+          'سيُلغى الكود #${cc.code} بمبلغ ${Money.fmt(cc.amount, withSymbol: true, cur: cc.currency)} ويعود المبلغ إلى جيبك فوراً.',
+          style: TextStyle(fontSize: 13, color: A2Z.inkSoftOf(ctx), height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('تراجع'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(ctx), minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('نعم، ألغِ الكود'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     final res = await app.wx.cashCodeCancel(userId: app.me!.id, codeId: cc.id);
     _toast(res.message, ok: res.ok);
     await _load();
@@ -204,6 +277,7 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                         children: [
                           FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                             icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
                             label: const Text('إنشاء كود جديد', style: TextStyle(fontWeight: FontWeight.w800)),
                             onPressed: _createCode,
@@ -244,6 +318,7 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
                                       Align(
                                         alignment: AlignmentDirectional.centerEnd,
                                         child: TextButton.icon(
+                                          style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
                                           icon: Icon(Icons.close_rounded, size: 16, color: A2Z.destructiveOf(context)),
                                           label: Text('إلغاء واستعادة المبلغ', style: TextStyle(color: A2Z.destructiveOf(context), fontSize: 12, fontWeight: FontWeight.w700)),
                                           onPressed: () => _cancelCode(cc),
@@ -267,6 +342,7 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
   String _fmtTime(String iso) {
     final t = DateTime.tryParse(iso);
     if (t == null) return iso;
-    return '${t.year}/${t.month.toString().padLeft(2, '0')}/${t.day.toString().padLeft(2, '0')} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    // يوم/شهر • ساعة:دقيقة بنظام 24 ساعة بتوقيت الجهاز — صيغة قصيرة تناسب بطاقة الكود
+    return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')} • ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   }
 }

@@ -10,6 +10,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/format.dart';
 import '../../core/product_templates.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -221,7 +222,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text('السقف الأعلى المسموح:', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
-                                Text('${r.maxAmountUsd.toInt()}\$ أمريكي', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
+                                Text('${Money.fmtInt(r.maxAmountUsd.round())}\$ أمريكي', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
                               ],
                             ),
                             if (r.minAmountUsd > 0)
@@ -229,7 +230,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   const Text('الحد الأدنى للعملية:', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
-                                  Text('${r.minAmountUsd.toInt()}\$ (One Cash)', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFFB45309))),
+                                  Text('${Money.fmtInt(r.minAmountUsd.round())}\$ (One Cash)', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFFB45309))),
                                 ],
                               ),
                             ElevatedButton.icon(
@@ -336,15 +337,30 @@ class _LimitsTabState extends State<_LimitsTab> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () async {
-                    final maxVal = double.tryParse(maxCtrl.text.trim()) ?? r.maxAmountUsd;
-                    final minVal = double.tryParse(minCtrl.text.trim()) ?? r.minAmountUsd;
+                    // QA: كان الإدخال الفارغ/الخاطئ يُحفظ بصمت بالقيمة القديمة مع رسالة نجاح
+                    final maxVal = double.tryParse(maxCtrl.text.trim().replaceAll(',', ''));
+                    final minTxt = minCtrl.text.trim().replaceAll(',', '');
+                    final minVal = minTxt.isEmpty ? null : double.tryParse(minTxt);
+                    if (maxVal == null || maxVal <= 0) {
+                      toast(ctx, 'أدخل السقف الأعلى رقماً موجباً بالدولار', error: true);
+                      return;
+                    }
+                    if (minTxt.isNotEmpty && minVal == null) {
+                      toast(ctx, 'الحد الأدنى غير صالح — اتركه فارغاً أو أدخل رقماً', error: true);
+                      return;
+                    }
+                    if (minVal != null && (minVal < 0 || minVal > maxVal)) {
+                      toast(ctx, 'الحد الأدنى لا يمكن أن يكون سالباً ولا أن يتجاوز السقف', error: true);
+                      return;
+                    }
+                    final minStored = minVal ?? r.minAmountUsd;
                     Navigator.pop(ctx);
                     final messenger = ScaffoldMessenger.of(context);
                     try {
                       final res = await app.repo.updateLimitRule(
                         id: r.id,
                         maxAmountUsd: maxVal,
-                        minAmountUsd: minVal,
+                        minAmountUsd: minStored,
                         active: active,
                         adminId: app.me?.id ?? 1,
                       );
@@ -371,7 +387,7 @@ class _LimitsTabState extends State<_LimitsTab> {
         decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.lineOf(context))),
         child: Column(
           children: [
-            Text(icon, style: const TextStyle(fontSize: 20)),
+            Icon(SectionHead.iconForEmoji(icon), size: 20, color: col), // QA: أيقونة Material بدل إيموجي
             const SizedBox(height: 4),
             Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: col), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(label, style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
@@ -413,6 +429,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
         future: app.repo.sanctions(),
         builder: (context, snap) {
           if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب قائمة العقوبات…');
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل قائمة العقوبات', error: snap.error, onRetry: () => app.bump()); // QA: دوّار أبدي عند الخطأ
           final list = snap.data ?? [];
 
           return ListView(
@@ -706,8 +723,11 @@ class _RatesTabState extends State<_RatesTab> {
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primaryOf(context), foregroundColor: Colors.white),
                         onPressed: () async {
-                          final rVal = double.tryParse(_fxRateCtrl.text.trim()) ?? 0;
-                          if (rVal <= 0) return;
+                          final rVal = double.tryParse(_fxRateCtrl.text.trim().replaceAll(',', ''));
+                          if (rVal == null || rVal <= 0) {
+                            toast(context, 'أدخل سعر صرف موجباً أولاً', error: true); // QA: كان رجوعاً صامتاً
+                            return;
+                          }
                           final messenger = ScaffoldMessenger.of(context);
                           try {
                             final res = await app.repo.updateFxRate(
@@ -787,8 +807,11 @@ class _RatesTabState extends State<_RatesTab> {
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(backgroundColor: A2Z.warnOf(context), foregroundColor: Colors.white),
                         onPressed: () async {
-                          final pVal = double.tryParse(_metalPriceCtrl.text.trim()) ?? 0;
-                          if (pVal <= 0) return;
+                          final pVal = double.tryParse(_metalPriceCtrl.text.trim().replaceAll(',', ''));
+                          if (pVal == null || pVal <= 0) {
+                            toast(context, 'أدخل سعر الغرام رقماً موجباً أولاً', error: true); // QA: كان رجوعاً صامتاً
+                            return;
+                          }
                           final messenger = ScaffoldMessenger.of(context);
                           try {
                             final res = await app.repo.updateMetalPrice(
@@ -849,7 +872,7 @@ class _RatesTabState extends State<_RatesTab> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              '${m.metalType == "GOLD" ? "🥇 ذهب" : "🥈 فضة"} (${m.currency}): ${m.pricePerGram.toStringAsFixed(1)}',
+                              '${m.metalType == "GOLD" ? "ذهب" : "فضة"} (${m.currency}): ${Money.fmt((m.pricePerGram * 100).round(), cur: m.currency)}',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -887,6 +910,7 @@ class _HaltsTab extends StatelessWidget {
         future: app.repo.systemHalts(),
         builder: (context, snap) {
           if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب سجل التوقف…');
+          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل سجل التوقفات', error: snap.error, onRetry: () => app.bump()); // QA: دوّار أبدي عند الخطأ
           final halts = snap.data ?? [];
 
           return ListView(
@@ -1368,7 +1392,7 @@ class _ProductTemplatesCardState extends State<_ProductTemplatesCard> {
     final app = context.read<AppState>();
     await app.repo.setSystemSetting('photos.$kind', value.toString());
     if (!mounted) return;
-    toast(context, 'حد صور «$kind» أصبح $value صورة ✓');
+    toast(context, 'حد صور «$kind» أصبح $value صورة');
     _load();
   }
 
@@ -1422,8 +1446,10 @@ class _ProductTemplatesCardState extends State<_ProductTemplatesCard> {
                   ),
                   const SizedBox(width: 10),
                   IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.remove_circle_outline_rounded, size: 18),
+                    // QA: كان compact (هدف ~32dp) → 44dp
+                    tooltip: 'تقليل حد الصور',
+                    style: IconButton.styleFrom(fixedSize: const Size(44, 44), minimumSize: const Size(44, 44), padding: const EdgeInsets.all(10)),
+                    icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
                     onPressed: () {
                       final cur = photoLimitForTemplate(t.id, settings);
                       if (cur > 1) _setLimit(t.id, cur - 1);
@@ -1434,8 +1460,9 @@ class _ProductTemplatesCardState extends State<_ProductTemplatesCard> {
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context)),
                   ),
                   IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                    tooltip: 'زيادة حد الصور',
+                    style: IconButton.styleFrom(fixedSize: const Size(44, 44), minimumSize: const Size(44, 44), padding: const EdgeInsets.all(10)),
+                    icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
                     onPressed: () {
                       final cur = photoLimitForTemplate(t.id, settings);
                       if (cur < 12) _setLimit(t.id, cur + 1);

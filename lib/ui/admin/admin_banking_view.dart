@@ -5,6 +5,7 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -53,15 +54,15 @@ class _AdminBankingViewState extends State<AdminBankingView> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _tabChip('المحافظ الرقابية الست 🛡️', 0),
+                  _tabChip('المحافظ الرقابية الست', 0),
                   const SizedBox(width: 8),
-                  _tabChip('سجل البنوك والحسابات 🏛️', 1),
+                  _tabChip('سجل البنوك والحسابات', 1),
                   const SizedBox(width: 8),
-                  _tabChip('دفعات التسوية 📤', 2),
+                  _tabChip('دفعات التسوية', 2),
                   const SizedBox(width: 8),
-                  _tabChip('المطابقة البنكية 🔍', 3),
+                  _tabChip('المطابقة البنكية', 3),
                   const SizedBox(width: 8),
-                  _tabChip('المقاصة وسحب الأرباح ⚡', 4),
+                  _tabChip('المقاصة وسحب الأرباح', 4),
                 ],
               ),
             ),
@@ -209,7 +210,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: const [
                   Text(
-                    '🛡️ المحافظ الرقابية الست — عين الإدارة على كل ريال',
+                    'المحافظ الرقابية الست — عين الإدارة على كل ريال',
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
                   ),
                   SizedBox(height: 4),
@@ -702,7 +703,13 @@ class _BanksRegistryTab extends StatelessWidget {
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0A1F44), padding: const EdgeInsets.symmetric(vertical: 14)),
               onPressed: () async {
-                final val = double.tryParse(ctrl.text.replaceAll(',', '').trim()) ?? 0.0;
+                final txt = ctrl.text.replaceAll(',', '').trim();
+                final val = double.tryParse(txt);
+                if (txt.isEmpty || val == null) {
+                  // QA: كان الفراغ يُحفظ صفراً بصمت
+                  toast(ctx, 'أدخل رصيد كشف الحساب أولاً', error: true);
+                  return;
+                }
                 final minor = (val * 100).round();
                 final res = await app.repo.updateBankAccountStatement(a.id, minor);
                 if (!ctx.mounted) return;
@@ -802,13 +809,32 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 ],
               ),
               const SizedBox(height: 12),
+              // QA: حقل عمولة البنك كان مفقوداً من الواجهة (_feeCtrl بلا حقل) — يُعرض الآن بتسمية واضحة
+              TextField(
+                controller: _feeCtrl,
+                keyboardType: TextInputType.number,
+                textDirection: TextDirection.ltr,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+                decoration: const InputDecoration(
+                  labelText: 'عمولة البنك (نقطة أساس — 100 = 1%)',
+                  prefixIcon: Icon(Icons.percent_rounded, size: 20),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0A1F44), padding: const EdgeInsets.symmetric(vertical: 12)),
                 onPressed: _building
                     ? null
                     : () async {
                         setState(() => _building = true);
-                        final feeBps = int.tryParse(_feeCtrl.text.trim()) ?? 0;
+                        final feeTxt = _feeCtrl.text.trim();
+                        final feeBps = int.tryParse(feeTxt);
+                        if (feeTxt.isEmpty || feeBps == null || feeBps < 0 || feeBps > 10000) {
+                          // QA: قيم سالبة/فارغة كانت تُمرَّر كصفر بصمت
+                          toast(context, 'أدخل عمولة البنك كنقطة أساس بين 0 و10000 (100 = 1%)', error: true);
+                          return;
+                        }
                         final res = await app.repo.buildSettlementBatch(country: _country, currency: _currency, bankFeeBps: feeBps);
                         setState(() => _building = false);
                         if (!context.mounted) return;
@@ -828,6 +854,13 @@ class _SettlementsTabState extends State<_SettlementsTab> {
         FutureBuilder<List<SettlementBatch>>(
           future: app.repo.settlementBatches(),
           builder: (context, snap) {
+            // QA: «لا توجد» كان يظهر أثناء التحميل أو عند فشل الاستعلام
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              return const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: LoadingView(label: 'جارٍ التحميل…'));
+            }
+            if (snap.hasError) {
+              return ErrorRetryCard(label: 'تعذر تحميل دفعات التسوية', onRetry: () => app.bump());
+            }
             final batches = snap.data ?? [];
             if (batches.isEmpty) {
               return const Card(
@@ -854,7 +887,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
       'PENDING': {'text': 'بانتظار التقديم', 'tone': 'muted'},
       'SUBMITTED': {'text': 'مُقدَّم للبنك', 'tone': 'info'},
       'ACKNOWLEDGED': {'text': 'إقرار البنك', 'tone': 'warn'},
-      'SETTLED': {'text': 'مُسوّى نهائياً ✅', 'tone': 'ok'},
+      'SETTLED': {'text': 'مُسوّى نهائياً', 'tone': 'ok'},
     };
     final sInfo = statusMap[b.status] ?? {'text': b.status, 'tone': 'muted'};
 
@@ -1073,6 +1106,13 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
         FutureBuilder<List<ReconciliationRun>>(
           future: app.repo.reconciliationRuns(),
           builder: (context, snap) {
+            // QA: «لا توجد» كان يظهر أثناء التحميل أو عند فشل الاستعلام
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              return const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: LoadingView(label: 'جارٍ التحميل…'));
+            }
+            if (snap.hasError) {
+              return ErrorRetryCard(label: 'تعذر تحميل تشغيلات المطابقة', onRetry: () => app.bump());
+            }
             final runs = snap.data ?? [];
             if (runs.isEmpty) {
               return const Card(
@@ -1109,7 +1149,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(r.runNumber, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'monospace')),
-                StatusChip(isMatched ? 'مكتملة ومطابقة ✓' : 'تتطلب مراجعة ⚠️', tone: isMatched ? 'ok' : 'warn', small: true),
+                StatusChip(isMatched ? 'مكتملة ومطابقة' : 'تتطلب مراجعة', tone: isMatched ? 'ok' : 'warn', small: true),
               ],
             ),
             const SizedBox(height: 6),
@@ -1267,7 +1307,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                     context,
                     title: 'تشغيل دورة المقاصة الآلية',
                     amountLine: 'تصفية وتسوية مبيعات اليوم لجميع المتاجر النشطة',
-                    confirmLabel: 'بدء دورة المقاصة الآن ⚡',
+                    confirmLabel: 'بدء دورة المقاصة الآن',
                   );
                   if (!ok || !context.mounted) return;
                   final r = await app.orders.runAutomatedClearing(adminId: app.me!.id);
@@ -1303,6 +1343,13 @@ class _PayoutsAndClearingTab extends StatelessWidget {
         FutureBuilder<List<StorePayoutRequest>>(
           future: app.repo.storePayoutRequests(status: 'PENDING'),
           builder: (ctx, snap) {
+            // QA: «لا توجد» كان يظهر أثناء التحميل أو عند فشل الاستعلام
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              return const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: LoadingView(label: 'جارٍ التحميل…'));
+            }
+            if (snap.hasError) {
+              return ErrorRetryCard(label: 'تعذر تحميل طلبات سحب الأرباح', onRetry: () => app.bump());
+            }
             final list = snap.data ?? [];
             if (list.isEmpty) {
               return Card(
@@ -1361,7 +1408,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                                   context,
                                   title: 'رفض طلب السحب #${req.id}',
                                   amountLine: 'هل أنت متأكد من رفض طلب تحويل ${Money.fmt(req.amount, cur: req.currency, withSymbol: true)}؟',
-                                  confirmLabel: 'تأكيد الرفض ❌',
+                                  confirmLabel: 'تأكيد الرفض',
                                 );
                                 if (!ok || !context.mounted) return;
                                 final r = await app.orders.adminApproveStorePayout(adminId: app.me!.id, payoutId: req.id, approve: false);
@@ -1382,7 +1429,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                                   context,
                                   title: 'اعتماد وصرف الأرباح #${req.id}',
                                   amountLine: 'تحويل ${Money.fmt(req.amount, cur: req.currency, withSymbol: true)} إلى ${req.bankName}',
-                                  confirmLabel: 'اعتماد وصرف بنكي ✅',
+                                  confirmLabel: 'اعتماد وصرف بنكي',
                                 );
                                 if (!ok || !context.mounted) return;
                                 final r = await app.orders.adminApproveStorePayout(adminId: app.me!.id, payoutId: req.id, approve: true);

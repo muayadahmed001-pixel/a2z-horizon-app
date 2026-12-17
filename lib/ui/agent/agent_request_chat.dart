@@ -130,13 +130,12 @@ class _AgentRequestChatSheetState extends State<_AgentRequestChatSheet> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // final isDark = Theme.of(context).brightness == Brightness.dark;
     final rq = widget.request;
     final mq = MediaQuery.of(context);
     final listHeight = math.min(360.0, mq.size.height * 0.45);
     final mismatch = rq['nameMatchOk'] == false;
-    // final badColor = isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context);
-    final meta = '${_reqTypeLabel(rq['type']?.toString())} ${rq['requestNumber'] ?? ''} • ${rq['amount'] ?? ''} ${rq['currency'] ?? ''}'
+    // المبلغ بفواصل آلاف (كان نصاً خاماً مثل 2500000)
+    final meta = '${_reqTypeLabel(rq['type']?.toString())} ${rq['requestNumber'] ?? ''} • ${ServerAmt.withCur('${rq['amount'] ?? '0'}', '${rq['currency'] ?? 'YER'}')}'
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
 
@@ -233,8 +232,10 @@ class _AgentRequestChatSheetState extends State<_AgentRequestChatSheet> {
                 minLines: 1,
                 maxLines: 3,
                 textCapitalization: TextCapitalization.sentences,
+                maxLength: 500,
                 decoration: InputDecoration(
-                  hintText: 'اكتب رسالة محفوظة للعميل…',
+                  labelText: 'رسالتك للعميل',
+                  counterText: '',
                   prefixIcon: const Icon(Icons.edit_note_rounded, size: 20),
                   filled: true,
                   fillColor: A2Z.softBgOf(context),
@@ -270,7 +271,6 @@ class _SendButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // final cs = Theme.of(context).colorScheme;
     final enabled = onPressed != null && !busy;
     return Semantics(
       button: true,

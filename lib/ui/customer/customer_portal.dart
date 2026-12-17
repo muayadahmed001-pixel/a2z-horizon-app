@@ -521,14 +521,17 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                           ],
                         ),
 
-                        // الرصيد
-                        Column(
+                        // الرصيد — v16.30 (QA): Flexible + FittedBox يمنع تجاوز الصف (كان overflow 25px)
+                        Flexible(
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
                               noPockets
                                   ? 'رصيدك الحالي'
                                   : 'رصيدك الحالي (${activePocket?.currency == 'YER' ? 'YER-N' : (activePocket?.currency ?? '—')})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: Color(0xFF90CAF9), fontSize: 11.5, fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 4),
@@ -548,15 +551,19 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                 ),
                               )
                             else
-                              Text(
-                                _hideBalance
-                                    ? '••••••••'
-                                    : Money.fmt(activePocket?.balance ?? 0, withSymbol: true, cur: activePocket?.currency ?? 'YER'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 26,
-                                  fontFamily: 'A2Z',
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  _hideBalance
+                                      ? '••••••••'
+                                      : Money.fmt(activePocket?.balance ?? 0, withSymbol: true, cur: activePocket?.currency ?? 'YER'),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 26,
+                                    fontFamily: 'A2Z',
+                                  ),
                                 ),
                               ),
                             if (!_hideBalance && !noPockets)
@@ -582,7 +589,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                     child: Directionality(
                                       textDirection: TextDirection.ltr,
                                       child: Text(
-                                        '≈ \$${usdVal.toStringAsFixed(2)} USD',
+                                        // v16.30 (QA): المبلغ بفواصل آلاف — كان "63106.47" بلا فواصل
+                                        '≈ \$${Money.fmt((usdVal * 100).round(), cur: 'USD')} USD',
                                         style: TextStyle(
                                           color: Colors.white.withValues(alpha: 0.75),
                                           fontSize: 11,
@@ -595,6 +603,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                 },
                               ),
                           ],
+                        ),
                         ),
                       ],
                     ),

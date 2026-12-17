@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
@@ -184,7 +185,9 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                   final v = double.tryParse(raw);
                   Navigator.pop(ctx);
                   if (v == null || v < min || v > max) {
-                    toast(context, 'قيمة خارج النطاق المسموح ($min — $max $suffix)', error: true);
+                    // QA: حدود النطاق بفواصل آلاف + رسالة واضحة
+                    String rng(num x) => x == x.truncateToDouble() ? Money.fmtInt(x.toInt()) : x.toString();
+                    toast(context, 'القيمة المدخلة غير صالحة — النطاق المسموح: ${rng(min)} إلى ${rng(max)} $suffix', error: true);
                     return;
                   }
                   final out = integer ? v.round().toString() : v.toString();
@@ -284,6 +287,10 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                     Navigator.pop(ctx);
                     if (maxRaw == null || maxRaw <= 0) {
                       toast(context, 'السقف يجب أن يكون رقماً موجباً', error: true);
+                      return;
+                    }
+                    if (minRaw != null && minRaw < 0) {
+                      toast(context, 'الحد الأدنى لا يمكن أن يكون سالباً — اتركه فارغاً أو أدخل صفراً', error: true);
                       return;
                     }
                     if (minRaw != null && minRaw > maxRaw) {

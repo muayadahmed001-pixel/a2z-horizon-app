@@ -90,7 +90,7 @@ class _MerchantChatInboxViewState extends State<MerchantChatInboxView> {
               icon: const Icon(Icons.help_outline_rounded, size: 18),
               label: const Text('الاستفسارات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
             ),
-          IconButton(icon: const Icon(Icons.refresh_rounded, size: 20), onPressed: _load),
+          IconButton(tooltip: 'تحديث الدردشات', icon: const Icon(Icons.refresh_rounded, size: 20), onPressed: _load),
         ],
       ),
       body: _loading
@@ -499,6 +499,8 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
               top: 36,
               left: 12,
               child: IconButton(
+                // v16.29.1 (QA): زر بلا تسمية في شجرة الدلالات — أُضيف tooltip
+                tooltip: 'إغلاق معاينة الصورة',
                 icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -538,7 +540,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
         ),
         elevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.refresh_rounded, size: 20), onPressed: () => _load()),
+          IconButton(tooltip: 'تحديث الدردشات', icon: const Icon(Icons.refresh_rounded, size: 20), onPressed: () => _load()),
         ],
       ),
       body: _loading
@@ -625,7 +627,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
                           return const SizedBox(
                             width: 190,
                             height: 60,
-                            child: Center(child: Text('📷 صورة', style: TextStyle(fontSize: 12))),
+                            child: Center(child: Text('صورة', style: TextStyle(fontSize: 12))),
                           );
                         }
                       }),
@@ -703,7 +705,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: A2Z.surfaceOf(context),
               borderRadius: BorderRadius.circular(9),
             ),
             child: Row(
