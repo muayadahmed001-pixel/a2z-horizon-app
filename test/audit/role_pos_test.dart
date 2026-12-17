@@ -119,7 +119,7 @@ void main() {
         // (2) بيع نقدي 1,000 ر.ي من الدرج
         await tapAt(tester, find.text('نقدي').first);
         await enterText(tester, fieldByLabel('المبلغ الإجمالي للفاتورة (ر.ي)'), '1000');
-        await tapAt(tester, find.text('تنفيذ البيع '), settleMillis: 1200);
+        await tapAt(tester, find.text('تنفيذ البيع'), settleMillis: 1200);
         await tapAt(tester, find.text('تنفيذ البيع').last, settleMillis: 1800);
         await settle(tester, rounds: 10);
         await tapAt(tester, find.text('إغلاق').last, settleMillis: 900); // إغلاق حوار الفاتورة
@@ -177,7 +177,7 @@ void main() {
         await enterText(tester, fieldByLabel('رقم هاتف العميل'), '770000001');
         await enterText(tester, fieldByLabel('رمز التفويض (6 خانات من المحفظة)'), code);
         await enterText(tester, fieldByLabel('المبلغ الإجمالي للفاتورة (ر.ي)'), '2000');
-        await tapAt(tester, find.text('تنفيذ البيع '), settleMillis: 1200);
+        await tapAt(tester, find.text('تنفيذ البيع'), settleMillis: 1200);
         await settle(tester, rounds: 6);
         // زر تأكيد الحوار المالي داخل Dialog — نصه بلا مسافة زائدة
         await tapAt(tester, find.descendant(of: find.byType(Dialog), matching: find.text('تنفيذ البيع')), settleMillis: 1800);
@@ -249,7 +249,7 @@ void main() {
         // بيع نقدي 250 ر.ي عبر الواجهة (تأكيد الحوار المالي بنصه الحرفي)
         await tapAt(tester, find.text('نقدي').first);
         await enterText(tester, fieldByLabel('المبلغ الإجمالي للفاتورة (ر.ي)'), '250');
-        await tapAt(tester, find.text('تنفيذ البيع '), settleMillis: 1200);
+        await tapAt(tester, find.text('تنفيذ البيع'), settleMillis: 1200);
         await tapAt(tester, find.text('تنفيذ البيع').last, settleMillis: 1800);
         await settle(tester, rounds: 10);
         for (var i = 0; i < 3; i++) {
@@ -364,7 +364,7 @@ void main() {
         expect(c.ok, isTrue, reason: 'طلب الاستلام يُنشأ: ${c.message}');
         final orderId = c.data['orderId'] as int;
         await _goSell(tester);
-        await tapAt(tester, find.text('الطلبات عبر النظام 📦'));
+        await tapAt(tester, find.text('الطلبات عبر النظام'));
         await settle(tester, rounds: 12);
         await _snap(tester, 'P08 system-orders');
 

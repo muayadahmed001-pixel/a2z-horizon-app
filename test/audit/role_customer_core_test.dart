@@ -435,7 +435,9 @@ void main() {
     await openCheckout(t);
     var o = await oracle(d);
     debugPrint('ORACLE delivery: $o');
-    if (find.text('من رصيدي').evaluate().isNotEmpty) await tapAt(t, find.text('من رصيدي').first);
+    // v16.30: طريقة الدفع صارت قائمة منسدلة وقيمتها الافتراضية «من رصيدي» —
+    // لا حاجة لفتحها وإلا حجبت القائمة زر «مراجعة الطلب» فلم تُفتح الفاتورة
+    expect(find.text('من رصيدي'), findsWidgets, reason: 'الدفع من الرصيد هو الافتراضي');
     await snap(t, 'customer_checkout_wallet_form');
     final orders0 = await d.count('orders');
     final bal0 = await pocket(d);
