@@ -796,6 +796,20 @@ class Db {
         createdAt TEXT NOT NULL
       )''');
 
+    // v16.31 (طلب العميل): مناطق توصيل المتجر — توصيل مجاني/مدفوع لكل منطقة
+    // برسومها وحدّ الطلب الذي يجعل التوصيل مجانياً والوقت التقريبي بالدقائق
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS delivery_zones (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        storeId INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        fee INTEGER NOT NULL DEFAULT 0,
+        minFree INTEGER NOT NULL DEFAULT 0,
+        etaMinutes INTEGER NOT NULL DEFAULT 30,
+        isActive INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL
+      )''');
+
     // v16.18: المفضلة — منتجات ومحلات — لكل مستخدم من القاعدة لا إعدادات الجهاز
     try {
       await db.execute('''
@@ -2384,6 +2398,19 @@ class Db {
           isActive INTEGER NOT NULL DEFAULT 1,
           createdAt TEXT NOT NULL
         )''');
+
+        // v16.31: مناطق توصيل المتجر — تُنشأ هنا أيضاً لأجهزة الترقية
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS delivery_zones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            storeId INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            fee INTEGER NOT NULL DEFAULT 0,
+            minFree INTEGER NOT NULL DEFAULT 0,
+            etaMinutes INTEGER NOT NULL DEFAULT 30,
+            isActive INTEGER NOT NULL DEFAULT 1,
+            createdAt TEXT NOT NULL
+          )''');
     } catch (_) {}
 
     // بذر نزاعات تجريبية في حال كان الجدول فارغاً

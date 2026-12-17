@@ -32,6 +32,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   String _fulfillmentType = 'DELIVERY'; // DELIVERY, PICKUP, DINE_IN
   String _deliveryMode = 'MERCHANT_DELIVERY'; // MERCHANT_DELIVERY | PLATFORM_DELIVERY | SELF_SHOPPING
   List<DeliveryOffice> _deliveryOffices = [];
+  // v16.31 (طلب العميل): مناطق توصيل المتجر — الرسوم وحد الطلب المجاني
+  // والوقت التقريبي لكل منطقة يحددها التاجر من إعدادات التوصيل
+  List<DeliveryZone> _deliveryZones = [];
+  DeliveryZone? _selectedZone;
   DeliveryOffice? _selectedOffice;
   bool _multiStoreCart = false;
   final TextEditingController _payerNameCtrl = TextEditingController();
@@ -159,6 +163,15 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     } catch (_) {}
     final storeIds = list.map((e) => (e['storeId'] as int?) ?? 0).where((id) => id > 0).toSet();
     final isMulti = storeIds.length > 1;
+    // v16.31: مناطق توصيل المتجر (إن حددها التاجر) — لطلب متجر واحد:
+    // متجر الشاشة إن فُتحت منه، أو متجر السلة عند القدوم من السوق
+    List<DeliveryZone> zones = [];
+    final zoneStoreId = widget.store?.id ?? (isMulti ? null : (storeIds.isEmpty ? null : storeIds.first));
+    if (zoneStoreId != null) {
+      try {
+        zones = await app.repo.deliveryZones(zoneStoreId, activeOnly: true);
+      } catch (_) {}
+    }
     String resolvedMode = isMulti ? 'PLATFORM_DELIVERY' : app.shoppingMode;
     if (resolvedMode == 'SELF_SHOPPING') {
       _fulfillmentType = 'PICKUP';
@@ -177,6 +190,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       _giftBaskets = gifts;
       _deliveryOffices = offices;
       _selectedOffice = initialOffice;
+      _deliveryZones = zones;
+      _selectedZone = zones.isNotEmpty ? zones.first : null;
       _multiStoreCart = isMulti;
       _deliveryMode = resolvedMode;
       _loading = false;
@@ -217,12 +232,21 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
     // نفس قاعدة المحرك: حدّ التوصيل المجاني يقارَن بالمجموع بعد الخصم
     final afterDiscount = _subtotalYer - ((_previewData?['discount'] as int?) ?? 0);
+    // v16.31: للمنطقة رسومها وحدّها المجاني — تتقدم على إعداد المتجر العام
+    if (_selectedZone != null) {
+      final z = _selectedZone!;
+      if (z.minFree > 0 && afterDiscount >= z.minFree) return 0;
+      return z.fee;
+    }
     if (widget.store != null && widget.store!.minFreeDelivery > 0 && afterDiscount >= widget.store!.minFreeDelivery) {
       return 0;
     }
     // v16.18: أجرة التوصيل من إعدادات القاعدة (delivery_fee) — لا ثابت في التطبيق
     return _deliveryFeeSetting ?? 100000;
   }
+
+  /// v16.31: الوقت التقريبي للتوصيل حسب المنطقة (0 = غير محدد)
+  int get _deliveryEtaMinutes => _selectedZone?.etaMinutes ?? 0;
 
   int get _totalYer => _subtotalYer + _deliveryFeeYer - ((_previewData?['discount'] as int?) ?? 0);
 
@@ -376,6 +400,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         couponCode: _couponCtrl.text.trim().isNotEmpty ? _couponCtrl.text.trim() : null,
         orderType: _orderType,
         deliveryMode: _deliveryMode,
+        // v16.31: منطقة التوصيل المختارة — رسومها تُحتسب في المعاينة
+        deliveryZoneId: _deliveryMode == 'MERCHANT_DELIVERY' ? _selectedZone?.id : null,
         deliveryOfficeId: _deliveryMode == 'PLATFORM_DELIVERY' ? _selectedOffice?.id : null,
       );
 
@@ -449,6 +475,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         orderType: _orderType,
         deliveryMode: _deliveryMode,
         deliveryOfficeId: _deliveryMode == 'PLATFORM_DELIVERY' ? _selectedOffice?.id : null,
+        // v16.31: منطقة التوصيل — الرسوم وحد الطلب المجاني من المنطقة نفسها
+        deliveryZoneId: _deliveryMode == 'MERCHANT_DELIVERY' ? _selectedZone?.id : null,
         address: _deliveryMode == 'SELF_SHOPPING' ? 'تسوق ذاتي داخل المتجر' : _addressCtrl.text.trim(),
         deliveryLat: _deliveryLat,
         deliveryLng: _deliveryLng,
@@ -456,7 +484,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         directPayCode: _directPayCode,
         giftBasketId: _selectedGift?.id,
         voucherCode: _voucherCtrl.text.trim().isNotEmpty ? _voucherCtrl.text.trim() : null,
-        note: '${_deliveryMode == "SELF_SHOPPING" ? "[تسوق ذاتي] " : _deliveryMode == "PLATFORM_DELIVERY" ? "[مكتب توصيل: ${_selectedOffice?.name ?? "المنصة"}] " : ""}${_fulfillmentType == "PICKUP" ? "[استلام سفري] " : _fulfillmentType == "DINE_IN" ? "[حجز محلي] " : "[توصيل] "}${_payMethod == "OTHER" ? "الدافع: ${_payerNameCtrl.text.trim()}" : ""}'.trim(),
+        note: '${_deliveryMode == "SELF_SHOPPING" ? "[تسوق ذاتي] " : _deliveryMode == "PLATFORM_DELIVERY" ? "[مكتب توصيل: ${_selectedOffice?.name ?? "المنصة"}] " : _selectedZone != null ? "[منطقة توصيل: ${_selectedZone!.name}] " : ""}${_fulfillmentType == "PICKUP" ? "[استلام سفري] " : _fulfillmentType == "DINE_IN" ? "[حجز محلي] " : "[توصيل] "}${_payMethod == "OTHER" ? "الدافع: ${_payerNameCtrl.text.trim()}" : ""}'.trim(),
       );
 
       if (!mounted) return;
@@ -662,9 +690,20 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text('أجرة التوصيل', style: TextStyle(fontSize: 13, color: A2Z.ink2)),
-                            _deliveryFeeYer == 0
-                                ? Text('مجاني ✓', style: TextStyle(color: A2Z.okOf(context), fontWeight: FontWeight.w900, fontSize: 13))
-                                : Text('${Money.fmt(_deliveryFeeYer)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_deliveryEtaMinutes > 0 && _orderType == 'DELIVERY')
+                                  Text(
+                                    '($_deliveryEtaMinutes دقيقة تقريباً)',
+                                    style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
+                                  ),
+                                const SizedBox(width: 6),
+                                _deliveryFeeYer == 0
+                                    ? Text('مجاني', style: TextStyle(color: A2Z.okOf(context), fontWeight: FontWeight.w900, fontSize: 13))
+                                    : Text('${Money.fmt(_deliveryFeeYer)} ر.ي', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                              ],
+                            ),
                           ],
                         ),
                         if (widget.store != null && widget.store!.minFreeDelivery > 0 && _subtotalYer < widget.store!.minFreeDelivery)
@@ -947,6 +986,55 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             ),
                           ),
                         ),
+                        // v16.31 (طلب العميل): مناطق التوصيل التي يغطيها المتجر —
+                        // رسوم كل منطقة وحدّها المجاني ووقتها التقريبي
+                        if (_deliveryMode == 'MERCHANT_DELIVERY' && _deliveryZones.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int>(
+                            key: ValueKey('zone-${_selectedZone?.id}'),
+                            initialValue: _selectedZone?.id,
+                            isExpanded: true,
+                            borderRadius: BorderRadius.circular(14),
+                            decoration: InputDecoration(
+                              labelText: 'منطقة التوصيل',
+                              filled: true,
+                              fillColor: A2Z.softBgOf(context),
+                              prefixIcon: Icon(Icons.map_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            items: [
+                              for (final z in _deliveryZones)
+                                DropdownMenuItem<int>(
+                                  value: z.id,
+                                  child: Text(
+                                    '${z.name}${z.isFree ? ' (مجاني)' : ' (${Money.fmt(z.fee)} ر.ي)'} • ${z.etaMinutes} دقيقة',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() {
+                              _selectedZone = _deliveryZones.where((z) => z.id == v).firstOrNull;
+                              _previewData = null; // الفاتورة تعاد بمعاينة رسوم المنطقة الجديدة
+                            }),
+                          ),
+                          if (_selectedZone != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              _selectedZone!.isFree
+                                  ? (_selectedZone!.minFree > 0
+                                      ? 'توصيل مجاني في ${_selectedZone!.name} — عند طلب من ${Money.fmt(_selectedZone!.minFree, withSymbol: true)}'
+                                      : 'توصيل مجاني في ${_selectedZone!.name}')
+                                  : 'رسوم التوصيل لـ${_selectedZone!.name}: ${Money.fmt(_selectedZone!.fee, withSymbol: true)}${_selectedZone!.minFree > 0 ? ' — مجاني عند طلب من ${Money.fmt(_selectedZone!.minFree, withSymbol: true)}' : ''}',
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: _selectedZone!.isFree ? A2Z.okOf(context) : A2Z.primaryOf(context)),
+                            ),
+                            Text(
+                              'الوقت التقريبي للتوصيل: ${_selectedZone!.etaMinutes} دقيقة',
+                              style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ],
                       ],
                     ),
                   ),

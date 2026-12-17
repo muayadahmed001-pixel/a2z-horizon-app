@@ -577,7 +577,8 @@ void main() {
     // استلام سفري
     await tapAt(t, find.text('استلام سفري').first);
     await rest(t, rounds: 4);
-    expect(find.text('مجاني ✓'), findsOneWidget, reason: 'الاستلام بلا أجرة توصيل على الشاشة');
+    // v16.31: رمز ✓ أُزيل من نص «مجاني» في صف أجرة التوصيل
+    expect(find.text('مجاني'), findsOneWidget, reason: 'الاستلام بلا أجرة توصيل على الشاشة');
     await tapAt(t, find.text('مراجعة الطلب والمحاسبة →').first);
     await rest(t, rounds: 8);
     expect(find.text('تفاصيل الفاتورة'), findsOneWidget);

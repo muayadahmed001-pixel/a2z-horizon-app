@@ -406,6 +406,9 @@ class Repo {
     String? variantsJson, // v16.13 صور التشكيلات والألوان الأخرى
     String? attributesJson, // v16.14 سمات القالب (خامة/ماركة/ضمان/أبعاد…)
     int? spin360, // v16.15 عارض 360 درجة (أثاث/أرائك)
+    // v16.31: ورقة تعديل المنتج (١) لا تلمس التسعير — منتجات الخطوة ١ سعرها
+    // صفر حتى يُسعّرها التاجر من (٣)؛ رفض «السعر غير صالح» كان يعطل التعديل كله
+    bool skipPricingValidation = false,
   }) async {
     final d = await db;
     try {
@@ -451,18 +454,22 @@ class Repo {
         if (effStock < 0) return OpResultX(false, 'الكمية غير صالحة');
 
         // ---------- التحقق من طريقة التسعير ----------
+        // v16.31: skipPricingValidation — تعديل بيانات منتج غير مُسعّر بعد
+        // (منتج الخطوة ١ سعره ٠ حتى يُملأ من شاشة ٣) لا يرفضه هذا الحارس
         var effPriceFinal = effPrice;
-        if (effPricingType == 'WEIGHT') {
-          // سعر الوحدة × خطوة الزيادة = سعر الخطوة (نصف كيلو × سعر الكيلو)
-          if (effUnitPrice <= 0) return OpResultX(false, 'سعر الوحدة (الكيلو) مطلوب للتسعير بالوزن');
-          effPriceFinal = (effUnitPrice * effUnitStep).round();
-          if (effPriceFinal <= 0) return OpResultX(false, 'سعر الوحدة غير صالح');
-        } else if (effPricingType == 'OPTIONS') {
-          if (effPriceFinal <= 0) return OpResultX(false, 'السعر الأساسي مطلوب للتسعير حسب الخيارات');
-          final effOptions = optionsJson ?? (existingValue('optionsJson') as String?) ?? '';
-          if (effOptions.trim().isEmpty) return OpResultX(false, 'أضف مجموعات الخيارات والإضافات — طريقة التسعير المختارة تتطلبها');
-        } else {
-          if (effPriceFinal <= 0) return OpResultX(false, 'السعر غير صالح');
+        if (!skipPricingValidation) {
+          if (effPricingType == 'WEIGHT') {
+            // سعر الوحدة × خطوة الزيادة = سعر الخطوة (نصف كيلو × سعر الكيلو)
+            if (effUnitPrice <= 0) return OpResultX(false, 'سعر الوحدة (الكيلو) مطلوب للتسعير بالوزن');
+            effPriceFinal = (effUnitPrice * effUnitStep).round();
+            if (effPriceFinal <= 0) return OpResultX(false, 'سعر الوحدة غير صالح');
+          } else if (effPricingType == 'OPTIONS') {
+            if (effPriceFinal <= 0) return OpResultX(false, 'السعر الأساسي مطلوب للتسعير حسب الخيارات');
+            final effOptions = optionsJson ?? (existingValue('optionsJson') as String?) ?? '';
+            if (effOptions.trim().isEmpty) return OpResultX(false, 'أضف مجموعات الخيارات والإضافات — طريقة التسعير المختارة تتطلبها');
+          } else {
+            if (effPriceFinal <= 0) return OpResultX(false, 'السعر غير صالح');
+          }
         }
 
         // ---------- قاعدة قفل «طلب سعر خاص» ----------
@@ -1138,6 +1145,71 @@ class Repo {
       });
     } catch (e) {
       return OpResultX(false, 'تعذر حفظ المنتج — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// v16.31 (طلب العميل): مزامنة تشكيلات منتج قائم بعد التعديل الكامل.
+  /// تُستدعى من ورقة التعديل في (١) بعد upsertProduct:
+  ///  • إن تطابقت التشكيلات الجديدة مع القائمة القائمة (نفس الملصقات) → لا شيء
+  ///    (المخزون والسعر المحفوظان في (٢) و(٣) يبقيان كما هما).
+  ///  • إن اختلف الملصقات → [regenerate=true] فقط: تُحذف القديمة وتُولَّد
+  ///    الجديدة بمخزون ٠ وسعر فارغ (كما عند الإنشاء — يملؤها التاجر من ٢ و٣).
+  Future<OpResultX> syncSymbolProductVariants({
+    required int ownerId,
+    required int productId,
+    required List<({Map<String, String> options, String label, String image})> variantSpecs,
+    bool regenerate = false,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery(
+            'SELECT p.*, s.ownerId AS ownerId FROM products p JOIN stores s ON s.id = p.storeId WHERE p.id = ?', [productId]);
+        if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) {
+          return OpResultX(false, 'المنتج غير موجود أو لا يخص متاجرك');
+        }
+        final oldRows = await txn.query('product_variants', where: 'productId = ? AND active = 1', whereArgs: [productId]);
+        final oldLabels = oldRows.map((r) => (r['label'] ?? '') as String).toSet();
+        final newLabels = variantSpecs.map((v) => v.label).toSet();
+        final same = oldLabels.length == newLabels.length && oldLabels.containsAll(newLabels);
+        if (same && !regenerate) {
+          // تطابق كامل — فقط حدّث صور التشكيلات (تتغير برفع صورة للون)
+          for (final spec in variantSpecs) {
+            if (spec.image.trim().isEmpty) continue;
+            final color = spec.options['اللون'] ?? '';
+            if (color.isEmpty) continue;
+            await txn.rawUpdate(
+                'UPDATE product_variants SET image = ? WHERE productId = ? AND active = 1 AND label LIKE ?',
+                [spec.image.trim(), productId, '%$color%']);
+          }
+          return OpResultX(true, 'التشكيلات كما هي — المخزون والأسعار محفوظة', entityId: productId);
+        }
+        if (!regenerate) {
+          return OpResultX(false, 'CHANGED:${newLabels.length}');
+        }
+        // إعادة توليد: القديمة تُحذف والجديدة تبدأ من الصفر
+        await txn.delete('product_variants', where: 'productId = ?', whereArgs: [productId]);
+        for (final v in variantSpecs) {
+          await txn.insert('product_variants', {
+            'productId': productId,
+            'storeId': rows.first['storeId'] as int,
+            'optionsJson': jsonEncode(v.options),
+            'label': v.label,
+            'price': null,
+            'priceDelta': 0,
+            'stockSteps': 0,
+            'barcode': '',
+            'image': v.image.trim(),
+            'active': 1,
+            'createdAt': DateTime.now().toIso8601String(),
+          });
+        }
+        // منتج التشكيلات: المخزون الكلي = مجموع التشكيلات (الآن صفر)
+        await txn.rawUpdate('UPDATE products SET stock = 0 WHERE id = ?', [productId]);
+        return OpResultX(true, 'أُعيد توليد ${variantSpecs.length} تشكيلة بمخزون وسعر تبدآن من الصفر — املأهما من (٢) و(٣)', entityId: productId);
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر تحديث التشكيلات — السبب: ${Repo._briefDbError(e)}');
     }
   }
 
@@ -2349,6 +2421,85 @@ class Repo {
   Future<void> toggleDeliveryOffice(int id, bool active) async {
     final d = await db;
     await d.update('delivery_offices', {'isActive': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ============================================================
+  // v16.31 (طلب العميل): مناطق توصيل المتجر — توصيل مجاني/مدفوع لكل
+  // منطقة: الرسوم + حد الطلب المجاني + الوقت التقريبي بالدقائق
+  // ============================================================
+  Future<List<DeliveryZone>> deliveryZones(int storeId, {bool activeOnly = true}) async {
+    final d = await db;
+    try {
+      final rows = await d.query(
+        'delivery_zones',
+        where: activeOnly ? 'storeId = ? AND isActive = 1' : 'storeId = ?',
+        whereArgs: [storeId],
+        orderBy: 'id ASC',
+      );
+      return rows.map(DeliveryZone.fromMap).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<OpResultX> upsertDeliveryZone({
+    int? id,
+    required int ownerId,
+    required int storeId,
+    required String name,
+    required int fee,
+    required int minFree,
+    required int etaMinutes,
+    bool isActive = true,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return OpResultX(false, 'أدخل اسم المنطقة أو المحافظة');
+    if (fee < 0) return OpResultX(false, 'رسوم التوصيل لا يمكن أن تكون سالبة');
+    if (minFree < 0) return OpResultX(false, 'حد الطلب لا يمكن أن يكون سالباً');
+    if (etaMinutes < 5 || etaMinutes > 240) return OpResultX(false, 'الوقت التقريبي بين 5 و240 دقيقة');
+    final d = await db;
+    // ملكية المتجر — لا يُقبل إلا لمالكه
+    final st = await d.query('stores', where: 'id = ?', whereArgs: [storeId]);
+    if (st.isEmpty || (st.first['ownerId'] as int) != ownerId) return OpResultX(false, 'لا تملك هذا المتجر');
+    // لا تكرار لاسم المنطقة في نفس المتجر
+    final dup = await d.query(
+      'delivery_zones',
+      where: 'storeId = ? AND name = ? AND id != ?',
+      whereArgs: [storeId, cleanName, id ?? -1],
+    );
+    if (dup.isNotEmpty) return OpResultX(false, 'منطقة بنفس الاسم مضافة بالفعل لهذا المتجر');
+    final data = {
+      'storeId': storeId,
+      'name': cleanName,
+      'fee': fee,
+      'minFree': minFree,
+      'etaMinutes': etaMinutes,
+      'isActive': isActive ? 1 : 0,
+    };
+    if (id != null) {
+      await d.update('delivery_zones', data, where: 'id = ?', whereArgs: [id]);
+      return OpResultX(true, 'تم تحديث منطقة «$cleanName»');
+    }
+    await d.insert('delivery_zones', {
+      ...data,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    return OpResultX(true, 'تمت إضافة منطقة «$cleanName»');
+  }
+
+  Future<void> toggleDeliveryZone(int id, bool active) async {
+    final d = await db;
+    await d.update('delivery_zones', {'isActive': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteDeliveryZone(int id, int ownerId) async {
+    final d = await db;
+    final rows = await d.rawQuery(
+      'SELECT z.id FROM delivery_zones z JOIN stores s ON s.id = z.storeId WHERE z.id = ? AND s.ownerId = ?',
+      [id, ownerId],
+    );
+    if (rows.isEmpty) return;
+    await d.delete('delivery_zones', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> createBranch({required int ownerId, required String name, required int parentId}) async {

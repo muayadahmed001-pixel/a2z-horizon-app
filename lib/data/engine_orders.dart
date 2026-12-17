@@ -247,6 +247,8 @@ class OrderEngine {
     String orderType = 'DELIVERY',
     String deliveryMode = 'MERCHANT_DELIVERY',
     int? deliveryOfficeId,
+    // v16.31: منطقة توصيل المتجر — الرسوم من المنطقة لا الإعداد العام
+    int? deliveryZoneId,
   }) async {
     final isDelivery = orderType == 'DELIVERY';
     final d = await db;
@@ -323,11 +325,22 @@ class OrderEngine {
       final s = await eng.settings(txn);
       final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
       int deliveryFee;
+      int deliveryEta = 0; // v16.31: الوقت التقريبي للتوصيل (منطقة) — 0 = غير محدد
       if (deliveryMode == 'SELF_SHOPPING' || !isDelivery) {
         deliveryFee = 0;
       } else if (deliveryMode == 'PLATFORM_DELIVERY' && deliveryOfficeId != null) {
         final offRows = await txn.query('delivery_offices', where: 'id = ? AND isActive = 1', whereArgs: [deliveryOfficeId]);
         deliveryFee = offRows.isNotEmpty ? ((offRows.first['fee'] as int?) ?? baseFee) : baseFee;
+      } else if (deliveryZoneId != null) {
+        // v16.31: توصيل التاجر عبر منطقه المحددة — الرسوم من المنطقة،
+        // وتصبح مجانية إذا بلغ الطلب حد المنطقة المجاني (minFree)
+        final zRows = await txn.query('delivery_zones',
+            where: 'id = ? AND storeId = ? AND isActive = 1', whereArgs: [deliveryZoneId, items.first['storeId'] as int]);
+        if (zRows.isEmpty) throw OpFail('منطقة التوصيل غير متاحة لهذا المتجر');
+        final zoneFee = (zRows.first['fee'] as int?) ?? 0;
+        final zoneMinFree = (zRows.first['minFree'] as int?) ?? 0;
+        deliveryEta = (zRows.first['etaMinutes'] as int?) ?? 0;
+        deliveryFee = (zoneMinFree > 0 && finalTotal >= zoneMinFree) ? 0 : zoneFee;
       } else {
         deliveryFee = (minFree > 0 && finalTotal >= minFree && storeIdsCount <= 1) ? 0 : baseFee;
       }
@@ -374,6 +387,8 @@ class OrderEngine {
         'freeDeliveryApplied': deliveryFee == 0,
         'storesCount': storeIdsCount,
         'deliveryMode': deliveryMode,
+        'deliveryEtaMinutes': deliveryEta, // v16.31: الوقت التقريبي للتوصيل (منطقة) — 0 = غير محدد
+        'deliveryZoneId': deliveryZoneId,
         'lines': lines,
       };
     });
@@ -407,6 +422,9 @@ class OrderEngine {
     String orderType = 'DELIVERY',
     String deliveryMode = 'MERCHANT_DELIVERY',
     int? deliveryOfficeId,
+    // v16.31 (طلب العميل): منطقة توصيل المتجر — الرسوم وحد الطلب المجاني
+    // والوقت التقريبي تُقرأ من delivery_zones وليس من إعداد المنصة العام
+    int? deliveryZoneId,
   }) async {
     const knownTypes = {'DELIVERY', 'TAKEAWAY', 'DINE_IN'};
     if (!knownTypes.contains(orderType)) return OpResult(false, 'نوع الاستلام غير صالح');
@@ -675,10 +693,20 @@ class OrderEngine {
 
         final minFree = (items.first['minFreeDelivery'] as int?) ?? 0;
         int deliveryFee;
+        int deliveryEta = 0; // v16.31: الوقت التقريبي للتوصيل (منطقة)
         if (deliveryMode == 'SELF_SHOPPING' || !isDelivery) {
           deliveryFee = 0;
         } else if (deliveryMode == 'PLATFORM_DELIVERY' && deliveryOfficeId != null) {
           deliveryFee = officeFee;
+        } else if (deliveryZoneId != null) {
+          // v16.31: توصيل التاجر عبر منطقه المحددة — رسوم المنطقة وحدّها المجاني
+          final zRows = await txn.query('delivery_zones',
+              where: 'id = ? AND storeId = ? AND isActive = 1', whereArgs: [deliveryZoneId, items.first['storeId'] as int]);
+          if (zRows.isEmpty) throw OpFail('منطقة التوصيل غير متاحة لهذا المتجر');
+          final zoneFee = (zRows.first['fee'] as int?) ?? 0;
+          final zoneMinFree = (zRows.first['minFree'] as int?) ?? 0;
+          deliveryEta = (zRows.first['etaMinutes'] as int?) ?? 0;
+          deliveryFee = (zoneMinFree > 0 && finalTotal >= zoneMinFree) ? 0 : zoneFee;
         } else {
           deliveryFee = (minFree > 0 && finalTotal >= minFree) ? 0 : baseFee;
         }
@@ -963,6 +991,8 @@ class OrderEngine {
           'code': code,
           'total': finalTotal,
           'deliveryFee': deliveryFee,
+          // v16.31: الوقت التقريبي للتوصيل من المنطقة (0 = غير محدد)
+          'deliveryEtaMinutes': deliveryEta,
         });
         await eng.idemPut(txn, idemKey, Ops.purchase, userId, res.message);
         return res;

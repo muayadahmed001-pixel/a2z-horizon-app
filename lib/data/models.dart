@@ -4171,6 +4171,44 @@ class GiftCardTemplate {
 }
 
 /// مكاتب التوصيل المعتمدة في المنصة (للطلبات متعددة المتاجر برسوم التوصيل)
+/// v16.31 (طلب العميل): منطقة توصيل خاصة بالمتجر — التوصيل بالمحافظات
+/// والمناطق: الرسوم (٠ = مجاني)، حد الطلب الذي يُصبح عنده التوصيل مجانياً،
+/// والوقت التقريبي للتوصيل بالدقائق.
+class DeliveryZone {
+  final int id;
+  final int storeId;
+  final String name; // المنطقة / المحافظة
+  final int fee; // 0 = توصيل مجاني
+  final int minFree; // حد الطلب الذي يجعل التوصيل مجانياً (0 = بلا حد)
+  final int etaMinutes; // الوقت التقريبي للتوصيل
+  final bool isActive;
+  final String createdAt;
+
+  DeliveryZone({
+    required this.id,
+    required this.storeId,
+    required this.name,
+    this.fee = 0,
+    this.minFree = 0,
+    this.etaMinutes = 30,
+    this.isActive = true,
+    this.createdAt = '',
+  });
+
+  factory DeliveryZone.fromMap(Map<String, Object?> m) => DeliveryZone(
+        id: (m['id'] as num).toInt(),
+        storeId: (m['storeId'] as num).toInt(),
+        name: (m['name'] ?? '') as String,
+        fee: ((m['fee'] ?? 0) as num).toInt(),
+        minFree: ((m['minFree'] ?? 0) as num).toInt(),
+        etaMinutes: ((m['etaMinutes'] ?? 30) as num).toInt(),
+        isActive: (m['isActive'] ?? 1) != 0 && m['isActive'] != false,
+        createdAt: (m['createdAt'] ?? '') as String,
+      );
+
+  bool get isFree => fee <= 0;
+}
+
 class DeliveryOffice {
   final int id;
   final String name;

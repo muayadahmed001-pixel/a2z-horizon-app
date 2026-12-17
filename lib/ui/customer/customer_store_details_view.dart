@@ -2176,11 +2176,15 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              p.description ?? 'منتج فاخر طازج ومعد بأعلى معايير الجودة في متاجر ${widget.store.name}.',
-              style: const TextStyle(fontSize: 13, color: A2Z.ink2, height: 1.5),
-            ),
+            // v16.31 (طلب العميل): بلا وصف → لا نص تسويقي عام («منتج فاخر طازج»
+            // كان يظهر لمنتج الملابس وغيرها) — الوصف يُعرض فقط إن كتبه التاجر
+            if (p.description != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                p.description!,
+                style: const TextStyle(fontSize: 13, color: A2Z.ink2, height: 1.5),
+              ),
+            ],
             if (p.isTimeBased) ...[
               const SizedBox(height: 8),
               Container(
