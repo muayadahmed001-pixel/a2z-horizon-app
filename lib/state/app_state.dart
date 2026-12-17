@@ -542,29 +542,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               return OpResult(true, 'تم تسجيل الدخول بنجاح', data: {'token': token, 'user': meRes['user']});
             }
           } catch (_) {
-            me = User(
-              id: 1,
-              username: phone,
-              phone: phone,
-              name: res['fullName']?.toString() ?? 'المستخدم',
-              role: res['role']?.toString() ?? Roles.client,
-              status: 'ACTIVE',
-              kyc: 'UNVERIFIED',
-              country: 'YE',
-              avatar: '👤',
-              createdAt: DateTime.now().toIso8601String(),
-            );
-            // إصلاح P0: الخادم أعاد الدور في استجابة الدخول — نستخدمه للتوجيه
-            apiMerchantRoles = res['role'] != null
-                ? [
-                    {'role': res['role'].toString().toUpperCase(), 'merchantName': ''},
-                  ]
-                : [];
-            await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
-            _pendingAutoRoute = true;
-            await refresh();
-            notifyListeners();
-            return OpResult(true, 'تم تسجيل الدخول بنجاح', data: {'token': token});
+            // v16.28 إصلاح أمني جوهري (B1): كان هذا السقوط يختلق مستخدماً محلياً
+            // بمعرّف 1 — وفي كل قاعدة users.id=1 هو حساب الإدارة المزروع، فكان
+            // فشل /auth/me العابر بعد توكن صحيح يفتح بوابة الإدارة محلياً.
+            // الآن: بعد توكن خادمي صحيح نحاول الدخول المحلي بنفس بيانات الاعتماد
+            // (مطابقة الهاتف+كلمة المرور) — وإن لم يوجد ظل محلي نرفض الدخول برسالة
+            // واضحة بدل اختلاق هوية. لا معرّفات مصطنعة أبداً.
+            if (seeding) await _seedCompleter.future;
+            final localRes = await eng.login(phone, password);
+            if (localRes.ok) {
+              final u = User.fromMap(localRes.data['user'] as Map<String, Object?>);
+              if (!_localLoginAllowed(u)) {
+                return OpResult(false, 'دخول الإدارة يتطلب الاتصال بالخادم');
+              }
+              me = u;
+              serverOnline = true; // التوكن الخادمي صحيح — الخادم متصل
+              final prefs2 = await SharedPreferences.getInstance();
+              await prefs2.setInt(ApiConfig.sessionUserIdKey, me!.id);
+              _pendingAutoRoute = true;
+              await refresh();
+              notifyListeners();
+              return OpResult(true, 'تم تسجيل الدخول بنجاح', data: {'token': token});
+            }
+            return OpResult(false, 'تم التحقق من حسابك لكن تعذر إكمال تحميل الملف — أعد المحاولة');
           }
         }
       }

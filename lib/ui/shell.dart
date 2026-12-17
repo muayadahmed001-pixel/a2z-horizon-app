@@ -207,8 +207,10 @@ class _OfflineBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'وضع عدم الاتصال — بياناتك محفوظة وتعمل محلياً بأمان',
-                      maxLines: 1,
+                      // v16.28 UI: كان نصاً أطول بسطر واحد يُقص بنقاط على شاشات 360
+                      // — اختصرناه وسمحنا بسطرين فلا يُقطع أبداً
+                      'وضع عدم الاتصال — بياناتك محفوظة محلياً بأمان',
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSecondaryContainer),
                     ),

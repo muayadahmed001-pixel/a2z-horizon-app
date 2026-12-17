@@ -1272,6 +1272,13 @@ class FinanceEngine {
     if (rows.isEmpty) return OpResult(false, 'القسيمة غير موجودة');
     final v = Voucher.fromMap(rows.first);
     final rid = v.remoteId;
+    // v16.28 إصلاح أمني (B2): فحص ملكية قبل أي مسار — كان مسار الخادم
+    // (والسقوط الأوفلاين بعد فشله) يخصم ويقيّد بلا أي تحقق من أن الطالب
+    // يملك القسيمة، فيإلغاء قسيمة غيرك وهو أوفلاين يضخّم جيبك نقدياً.
+    final isIssuer = v.senderUserId == userId;
+    final isOwner = v.ownerUserId == userId;
+    if (!isIssuer && !isOwner) return OpResult(false, 'الإلغاء متاح لمُصدر القسيمة فقط');
+    if (v.status != 'ACTIVE') return OpResult(false, 'لا يمكن إلغاء قسيمة مستعملة أو منتهية');
     if (rid != null && rid.isNotEmpty) {
       // صف خادمي — ألغه في MySQL أولاً ثم النسخة المرآة
       try {
@@ -1650,6 +1657,9 @@ class FinanceEngine {
     if (rows.isEmpty) return OpResult(false, 'سلة الإهداء غير موجودة');
     final g = GiftBasket.fromMap(rows.first);
     final rid = g.remoteId;
+    // v16.28 إصلاح أمني (B2): فحص ملكية قبل أي مسار — كذلك سلال الإهداء
+    if (g.senderUserId != userId) return OpResult(false, 'الإلغاء متاح للمرسل فقط');
+    if (g.status != 'ACTIVE') return OpResult(false, 'لا يمكن إلغاء سلة مستعملة أو منتهية');
     if (rid != null && rid.isNotEmpty) {
       // صف خادمي — ألغه في MySQL أولاً
       try {
