@@ -78,6 +78,11 @@ class A2ZNetworkBanner extends StatelessWidget {
           Expanded(
             child: Text(
               text,
+              // سطران بحد أقصى بنقاط — الشريط مؤشر حالة لا يُتاح له النمو
+              // غير المحدود: رسالة طويلة واحدة تزحزح المحتوى تحتها على
+              // الشاشات الصغيرة (شاهدنا بطاقة مهمة الكابتن تختفي عن الرسم).
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
