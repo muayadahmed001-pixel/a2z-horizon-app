@@ -1,0 +1,434 @@
+// ============================================================
+// A2Z HORIZON — الشاشة (٢) الكميات والمخزون — مطابقة لملف HTML المرجعي
+// (بحث + شرائح تصنيفات + متدرج كمية لكل منتج أو لكل تشكيلة)
+// ============================================================
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/sale_methods.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../common/widgets.dart';
+import 'method_flow_shared.dart';
+import 'method_step3_view.dart';
+import 'step123_shared.dart';
+
+class MethodStep2View extends StatefulWidget {
+  final int? initialStoreId;
+  const MethodStep2View({super.key, this.initialStoreId});
+
+  @override
+  State<MethodStep2View> createState() => _MethodStep2ViewState();
+}
+
+class _MethodStep2ViewState extends State<MethodStep2View> {
+  int? _storeId;
+  bool _loading = true;
+  List<Product> _products = [];
+  final Map<int, List<ProductVariant>> _variants = {};
+  final _searchCtrl = TextEditingController();
+  String _search = '';
+  String _filter = 'الكل';
+
+  @override
+  void initState() {
+    super.initState();
+    _bootstrap();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _bootstrap() async {
+    final app = context.read<AppState>();
+    int? sid = widget.initialStoreId;
+    if (sid == null) {
+      try {
+        final stores = await app.repo.myStores(app.me!.id);
+        if (stores.isNotEmpty) sid = stores.first.id;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    _storeId = sid;
+    await _load();
+  }
+
+  Future<void> _load() async {
+    final sid = _storeId;
+    if (sid == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    final app = context.read<AppState>();
+    final list = await app.repo.products(sid, onlyActive: false);
+    final vars = <int, List<ProductVariant>>{};
+    for (final p in list) {
+      vars[p.id] = await app.repo.variantsOf(p.id);
+    }
+    if (!mounted) return;
+    setState(() {
+      _products = list;
+      _variants
+        ..clear()
+        ..addAll(vars);
+      _loading = false;
+    });
+  }
+
+  num _totalOf(Product p) {
+    final vs = _variants[p.id] ?? const <ProductVariant>[];
+    if (vs.isNotEmpty) {
+      return p.stepsToUnits(vs.fold<int>(0, (s, v) => s + v.stockSteps));
+    }
+    return p.stepsToUnits(p.stock);
+  }
+
+  String _qtyText(num v) => v == v.roundToDouble() ? v.round().toString() : v.toString();
+
+  Future<void> _setProductQty(Product p, num qty) async {
+    final app = context.read<AppState>();
+    final r = await app.repo.setSymbolProductQty(ownerId: app.me!.id, productId: p.id, qtyUnits: qty);
+    if (!mounted) return;
+    if (!r.ok) toast(context, r.message, error: true);
+    await _load();
+  }
+
+  Future<void> _setVariantQty(Product p, ProductVariant v, num qty) async {
+    final app = context.read<AppState>();
+    final r = await app.repo.setSymbolVariantQty(ownerId: app.me!.id, productId: p.id, variantId: v.id, qtyUnits: qty);
+    if (!mounted) return;
+    if (!r.ok) toast(context, r.message, error: true);
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = <String>{for (final p in _products) if (p.category.trim().isNotEmpty) p.category.trim()}.toList();
+    final q = normalizeArabic(_search);
+    final list = _products.where((p) {
+      if (_filter != 'الكل' && p.category != _filter) return false;
+      if (q.isEmpty) return true;
+      final hay = normalizeArabic('${p.name} ${p.category} ${p.barcode}');
+      return hay.contains(q);
+    }).toList();
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: const BoxDecoration(color: k123Emerald, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: const Text('٢', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(width: 8),
+            const Text('الكميات والمخزون', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: ActionChip(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: k123Amber.withValues(alpha: 0.12),
+              side: BorderSide(color: k123Amber.withValues(alpha: 0.35)),
+              label: const Text('٣. التسعير', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+              onPressed: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => MethodStep3View(initialStoreId: _storeId)));
+              },
+            ),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _storeId == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('لا يوجد متجر تاجر محدد — افتح الشاشة من بوابة التاجر',
+                        textAlign: TextAlign.center, style: TextStyle(color: A2Z.ink3Of(context))),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
+                    children: [
+                      // ---------- البحث ----------
+                      TextField(
+                        controller: _searchCtrl,
+                        style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+                        decoration: methodInputDecoration(
+                          context,
+                          hint: 'ابحث عن صنف لتعديل كميته...',
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                          suffixIcon: _search.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear_rounded, size: 18),
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    setState(() => _search = '');
+                                  },
+                                )
+                              : null,
+                        ),
+                        onChanged: (v) => setState(() => _search = v),
+                      ),
+                      const SizedBox(height: 10),
+                      // ---------- شرائح التصنيفات ----------
+                      SizedBox(
+                        height: 36,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            for (final c in ['الكل', ...categories])
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: FlowChoiceChip(
+                                  label: c,
+                                  selected: _filter == c,
+                                  color: k123Emerald,
+                                  onTap: () => setState(() => _filter = c),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (list.isEmpty)
+                        FlowCard(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 26),
+                            child: Column(
+                              children: [
+                                Icon(Icons.inventory_rounded, size: 38, color: A2Z.ink3Of(context)),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _products.isEmpty ? 'لا توجد منتجات بعد — أضف منتجك من (١) إدخال المنتج' : 'لا توجد أصناف مطابقة للبحث أو التصنيف',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        for (final p in list) _productCard(p),
+                    ],
+                  ),
+                ),
+    );
+  }
+
+  Widget _productCard(Product p) {
+    final info = ProductMethodInfo.fromProduct(p);
+    final vs = _variants[p.id] ?? const <ProductVariant>[];
+    final total = _totalOf(p);
+    final hasVariants = vs.isNotEmpty;
+    final unitLabel = p.unit.isEmpty ? info.method.defaultUnit : p.unit;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: FlowCard(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                MethodThumb(product: p, size: 48),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${p.category.isEmpty ? info.method.shortName : p.category} • المتوفر: ',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+                            ),
+                          ),
+                          Text(
+                            '${_qtyText(total)} $unitLabel',
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: total <= 0 ? A2Z.destructiveOf(context) : k123Emerald),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (!hasVariants) _qtyStepper(
+                  value: total,
+                  onChanged: (v) => _setProductQty(p, v),
+                ),
+              ],
+            ),
+            if (hasVariants) ...[
+              const SizedBox(height: 10),
+              for (final v in vs)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            v.label.isEmpty ? v.options.values.join(' • ') : v.options.values.join(' • '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                          ),
+                        ),
+                        _qtyStepper(
+                          value: p.stepsToUnits(v.stockSteps),
+                          width: 58,
+                          onChanged: (nq) => _setVariantQty(p, v, nq),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _qtyStepper({required num value, required ValueChanged<num> onChanged, double width = 64}) {
+    return _QtyStepperBox(value: value, width: width, onChanged: onChanged);
+  }
+}
+
+/// متدرج كمية (− / إدخال رقمي / +) — يحفظ فوراً عند كل تغيير
+class _QtyStepperBox extends StatefulWidget {
+  final num value;
+  final double width;
+  final ValueChanged<num> onChanged;
+  const _QtyStepperBox({required this.value, required this.width, required this.onChanged});
+
+  @override
+  State<_QtyStepperBox> createState() => _QtyStepperBoxState();
+}
+
+class _QtyStepperBoxState extends State<_QtyStepperBox> {
+  late final TextEditingController _ctrl;
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: _fmt(widget.value));
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _submit();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _QtyStepperBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_focus.hasFocus && oldWidget.value != widget.value) {
+      _ctrl.text = _fmt(widget.value);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  String _fmt(num v) => v == v.roundToDouble() ? v.round().toString() : v.toString();
+
+  num _parse() {
+    final t = _ctrl.text.trim();
+    final d = double.tryParse(t);
+    if (d == null || d < 0) return 0;
+    return d == d.roundToDouble() ? d.round() : d;
+  }
+
+  void _submit() {
+    final v = _parse();
+    if (v != widget.value) widget.onChanged(v);
+  }
+
+  void _bump(int dir) {
+    final cur = _parse();
+    final next = cur + dir;
+    if (next < 0) return;
+    _ctrl.text = _fmt(next);
+    widget.onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      padding: const EdgeInsets.all(3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _bump(-1),
+            child: Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(8)),
+              child: Text('−', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+            ),
+          ),
+          SizedBox(
+            width: widget.width,
+            child: TextField(
+              controller: _ctrl,
+              focusNode: _focus,
+              textAlign: TextAlign.center,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+              decoration: const InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _bump(1),
+            child: Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(8)),
+              child: const Text('+', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: k123Emerald)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

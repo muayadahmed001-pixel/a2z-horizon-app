@@ -1,0 +1,177 @@
+// اختبارات وحدة لطرق البيع الست (lib/core/sale_methods.dart) — v16.32
+import 'dart:convert';
+
+import 'package:a2z_horizon/core/sale_methods.dart';
+import 'package:a2z_horizon/data/models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Product _p({
+  String name = 'منتج',
+  String category = '',
+  int price = 0,
+  int active = 0,
+  int stock = 0,
+  String pricingType = 'FIXED',
+  String unit = 'حبة',
+  String attributesJson = '',
+}) =>
+    Product(
+      id: 1,
+      storeId: 1,
+      name: name,
+      desc: '',
+      category: category,
+      price: price,
+      stock: stock,
+      unit: unit,
+      pricingType: pricingType,
+      emoji: '',
+      active: active,
+      attributesJson: attributesJson,
+    );
+
+void main() {
+  group('طرق البيع الست', () {
+    test('عدد الطرق ومعرفاتها', () {
+      expect(kSaleMethods.length, 6);
+      expect(kSaleMethods.map((m) => m.id).toList(), [
+        'food_cafe',
+        'weight_price',
+        'variants_color',
+        'meter_price',
+        'liter_price',
+        'unit_general',
+      ]);
+      expect(saleMethodById('unknown').id, 'unit_general');
+    });
+
+    test('استنتاج الطريقة من الاسم (تجهيز تلقائي)', () {
+      expect(suggestSaleMethod('بروست دجاج')?.id, 'food_cafe');
+      expect(suggestSaleMethod('لحم مفروم')?.id, 'weight_price');
+      expect(suggestSaleMethod('قميص قطني')?.id, 'variants_color');
+      expect(suggestSaleMethod('سجاد موكيت')?.id, 'meter_price');
+      expect(suggestSaleMethod('زيت طعام')?.id, 'liter_price');
+      expect(suggestSaleMethod('سكر ناعم')?.id, 'unit_general');
+      expect(suggestSaleMethod(''), isNull);
+    });
+
+    test('استنتاج الطريقة من القسم عند غياب كلمات الاسم', () {
+      expect(inferSaleMethod('صنف ١', 'لحوم طازجة').id, 'weight_price');
+      expect(inferSaleMethod('صنف ٢', 'ملابس رجالية ونسائية').id, 'variants_color');
+      expect(inferSaleMethod('صنف ٣', 'سجاد وموكيت').id, 'meter_price');
+      expect(inferSaleMethod('صنف ٤', 'وقود ومشتقات').id, 'liter_price');
+      expect(inferSaleMethod('صنف ٥', 'أدوية ومستلزمات').id, 'unit_general');
+      expect(inferSaleMethod('صنف ٦', 'قسم غير معروف').id, 'unit_general');
+    });
+  });
+
+  group('ProductMethodInfo', () {
+    test('blank يُهيّئ الحقول لكل طريقة كما في المرجع', () {
+      final food = ProductMethodInfo.blank(saleMethodById('food_cafe'), name: 'بروست');
+      expect(food.mealOptions.map((o) => o.name).toList(), ['ربع', 'نص', 'نفر / كامل']);
+      expect(food.multiUnits, isEmpty);
+      expect(food.sellMode, 'unit');
+
+      final weight = ProductMethodInfo.blank(saleMethodById('weight_price'), name: 'لحم');
+      expect(weight.sellMode, 'both');
+      expect(weight.minAmount, 100000);
+      expect(weight.multiUnits.where((u) => u.enabled).map((u) => u.name).toList(), ['كيلو', 'نص كيلو', 'ربع كيلو']);
+      expect(weight.multiUnits.first.stockFactor, 1);
+      expect(weight.multiUnits[1].stockFactor, 0.5);
+      expect(weight.multiUnits[2].stockFactor, 0.25);
+
+      final cloth = ProductMethodInfo.blank(saleMethodById('variants_color'), name: 'حذاء رياضي');
+      expect(cloth.axis1.take(3).toList(), ['38', '39', '40']);
+      expect(cloth.axis2, ['أسود', 'أبيض']);
+
+      final unit = ProductMethodInfo.blank(saleMethodById('unit_general'), name: 'سكر');
+      expect(unit.multiUnits.where((u) => u.enabled).length, 1);
+    });
+
+    test('الترميز والعكس يحافظ على كل البيانات', () {
+      final info = ProductMethodInfo.blank(saleMethodById('food_cafe'), name: 'بيتزا');
+      info.priced = true;
+      info.price4 = 250000;
+      info.mealOptions[0].price = 100000;
+      info.mealOptions[1].price = 180000;
+      info.mealOptions[2].price = 320000;
+      info.addons = [
+        MethodOption(id: 'a1', name: 'جبن إضافي', price: 20000, enabled: true),
+        MethodOption(id: 'a2', name: 'صوص', price: 0, enabled: false),
+      ];
+      info.prepOptions = ['حار', 'سادة'];
+
+      final p = _p(name: 'بيتزا', category: 'بيتزا ومعجنات', price: 100000, active: 1, attributesJson: jsonEncode({'x': '1', ProductMethodInfo.attrKey: info.encode()}));
+
+      final back = ProductMethodInfo.fromProduct(p);
+      expect(back.explicitMethod, isTrue);
+      expect(back.method.id, 'food_cafe');
+      expect(back.priced, isTrue);
+      expect(back.price4, 250000);
+      expect(back.mealOptions.map((o) => o.price).toList(), [100000, 180000, 320000]);
+      expect(back.addons.map((o) => o.name).toList(), ['جبن إضافي', 'صوص']);
+      expect(back.addons[1].enabled, isFalse);
+      expect(back.prepOptions, ['حار', 'سادة']);
+      expect(p.attributes['x'], '1');
+    });
+
+    test('التوافق الخلفي: المنتجات القديمة بلا _meth تُستنتج طريقتها', () {
+      final legacy = _p(name: 'لحم مفروم', category: 'لحوم طازجة', price: 500000, active: 1, stock: 5, unit: 'كيلو');
+      final info = ProductMethodInfo.fromProduct(legacy);
+      expect(info.explicitMethod, isFalse);
+      expect(info.method.id, 'weight_price');
+      expect(info.priced, isTrue);
+      expect(info.mealOptions, isEmpty);
+      expect(info.customerStartingPrice(legacy), 500000);
+    });
+
+    test('customerStartingPrice: أقل خيار/تشكيلة/وحدة مفعّلة', () {
+      final info = ProductMethodInfo.blank(saleMethodById('food_cafe'), name: 'بروست');
+      info.mealOptions[0].price = 120000;
+      info.mealOptions[1].price = 90000;
+      info.mealOptions[2].price = 0;
+      final p = _p(name: 'بروست', price: 150000, active: 1);
+      expect(info.customerStartingPrice(p), 90000);
+
+      final unitInfo = ProductMethodInfo.blank(saleMethodById('unit_general'), name: 'سكر');
+      unitInfo.multiUnits = [
+        MethodUnit(name: 'حبة', price: 5000, enabled: true),
+        MethodUnit(name: 'درزن', price: 50000, enabled: true),
+        MethodUnit(name: 'كرتون', price: 10000, enabled: false),
+      ];
+      expect(unitInfo.customerStartingPrice(p), 5000);
+    });
+
+    test('weightMinInfo يحسب الحد الأدنى بالوزن أو بالمبلغ', () {
+      final info = ProductMethodInfo.blank(saleMethodById('weight_price'), name: 'لحم');
+      final p = _p(name: 'لحم', price: 1000000, active: 1); // 10,000 ر.ي للكيلو
+      info.minMode = 'amount';
+      info.minAmount = 100000; // 1,000 ر.ي
+      var w = info.weightMinInfo(p);
+      expect(w.mode, 'amount');
+      expect(w.minGrams, 100);
+      expect(w.minAmount, 100000);
+
+      info.minMode = 'grams';
+      info.minGrams = 250;
+      w = info.weightMinInfo(p);
+      expect(w.mode, 'grams');
+      expect(w.minGrams, 250);
+      expect(w.minAmount, 250000);
+    });
+
+    test('مساعدات التنسيق والحساب', () {
+      expect(calcApproxQtyLabel(50000, 100000, 'weight'), '500 جرام');
+      expect(calcApproxQtyLabel(200000, 100000, 'weight'), '2 كيلو');
+      expect(calcApproxQtyLabel(150000, 100000, 'meter'), '1.5 متر');
+      expect(calcApproxQtyLabel(50000, 100000, 'meter'), '50 سم');
+      expect(calcApproxQtyLabel(150000, 100000, 'liter'), '1.5 دبة / لتر');
+      expect(calcApproxQtyLabel(50000, 100000, 'liter'), '500 مل');
+      expect(formatWeightLabel(500), '500 جرام');
+      expect(formatWeightLabel(1500), '1.5 كيلو (1500 جم)');
+      expect(normalizeArabic('أحمد  ـ  علي'), 'احمد علي');
+      expect(defaultUnitFactor(saleMethodById('meter_price'), 'نص متر'), 0.5);
+      expect(defaultUnitFactor(saleMethodById('liter_price'), 'دبة'), isNull);
+    });
+  });
+}

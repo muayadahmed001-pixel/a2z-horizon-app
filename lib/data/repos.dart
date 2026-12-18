@@ -1049,7 +1049,7 @@ class Repo {
           if (dup.isNotEmpty) return OpResultX(false, 'الرقم التسلسلي/الباركود مستخدم لمنتج آخر في هذا المتجر');
         }
         final imgs = images.where((e) => e.trim().isNotEmpty).toList();
-        final effEmoji = symbolEmoji.trim().isEmpty ? '📦' : symbolEmoji.trim();
+        final effEmoji = symbolEmoji.trim(); // v16.32: يُسمح بتركه فارغاً (منتجات طرق البيع الست بلا رموز)
         // v16.19: صور الألوان → variantsJson بصيغة v16.13 [{"c":"أسود","i":"data:…"}]
         final colorImgs = <Map<String, String>>[
           for (final v in variantSpecs)
@@ -1397,6 +1397,169 @@ class Repo {
       });
     } catch (e) {
       return OpResultX(false, 'تعذر حفظ التسعير — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// v16.32 — دمج مسار «طرق البيع الست» (من الملف المرجعي المعتمد):
+  /// حفظ التسعير الكامل لمنتج (الأسعار الأربعة + التكلفة + بيانات الطريقة
+  /// داخل attributesJson['_meth'] + تفعيل المنتج للزبون) في معاملة واحدة.
+  /// يعمل مع المنتجات الجديدة والقديمة على حد سواء (بيانات الطريقة تُدمج
+  /// مع السمات القائمة دون فقدان أي منها).
+  Future<OpResultX> saveMethodPricing({
+    required int ownerId,
+    required int productId,
+    required int retailPrice,
+    required String unit,
+    int wholesalePrice = 0,
+    int wholesaleMinQty = 1,
+    int bulkPrice = 0,
+    int bulkMinQty = 1,
+    bool isSpecialPrice = false,
+    int costPrice = -1,
+    Map<String, Object?> methodMeta = const {},
+    bool activate = true,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery(
+            'SELECT p.*, s.ownerId AS ownerId FROM products p JOIN stores s ON s.id = p.storeId WHERE p.id = ?', [productId]);
+        if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) {
+          return OpResultX(false, 'المنتج غير موجود أو لا يخص متاجرك');
+        }
+        final u = unit.trim();
+        if (u.isEmpty) return OpResultX(false, 'وحدة البيع مطلوبة');
+        if (retailPrice <= 0) return OpResultX(false, 'سعر التجزئة مطلوب ويجب أن يكون أكبر من صفر');
+        var effWholesaleMin = wholesaleMinQty < 1 ? 1 : wholesaleMinQty;
+        var effBulkMin = bulkMinQty < 1 ? 1 : bulkMinQty;
+        if (bulkPrice > 0 && wholesalePrice > 0 && effBulkMin < effWholesaleMin) {
+          return OpResultX(false, 'أدنى كمية جملة الجملة يجب أن تكون ≥ أدنى كمية الجملة');
+        }
+        final tierCount = 1 + (wholesalePrice > 0 ? 1 : 0) + (bulkPrice > 0 ? 1 : 0);
+        final special = (isSpecialPrice && tierCount >= 2) ? 1 : 0;
+        // دمج بيانات الطريقة داخل attributesJson مع الحفاظ على السمات القديمة
+        Map<String, dynamic> attrs = {};
+        final oldAttrs = (rows.first['attributesJson'] ?? '') as String;
+        if (oldAttrs.trim().isNotEmpty) {
+          try {
+            final dec = jsonDecode(oldAttrs);
+            if (dec is Map) attrs = dec.map((k, v) => MapEntry('$k', v));
+          } catch (_) {}
+        }
+        if (methodMeta.isNotEmpty) {
+          final meta = Map<String, Object?>.from(methodMeta);
+          meta['priced'] = activate;
+          attrs['_meth'] = jsonEncode(meta);
+        }
+        final data = <String, Object?>{
+          'unit': u,
+          'price': retailPrice,
+          'wholesalePrice': wholesalePrice,
+          'wholesaleMinQty': effWholesaleMin,
+          'bulkPrice': bulkPrice,
+          'bulkMinQty': effBulkMin,
+          'isSpecialPrice': special,
+          'attributesJson': attrs.isEmpty ? '' : jsonEncode(attrs),
+          'active': activate ? 1 : 0,
+        };
+        if (costPrice >= 0) data['costPrice'] = costPrice;
+        final st = (rows.first['stockType'] ?? 'STOCK') as String;
+        if (activate && (st == 'ON_DEMAND' || st == 'TIME')) data['stockType'] = 'STOCK';
+        await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
+        return OpResultX(
+          true,
+          activate
+              ? 'حُفظ التسعير ✅ والمنتج الآن ظاهر للزبون'
+              : 'حُفظت مسودة التسعير — المنتج غير مفعّل للزبون بعد',
+          entityId: productId,
+        );
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر حفظ التسعير — السبب: ${Repo._briefDbError(e)}');
+    }
+  }
+
+  /// تحديث بيانات طريقة البيع وبيانات أساسية للمنتج من ورقة التعديل (١)
+  Future<OpResultX> updateMethodProductBasics({
+    required int ownerId,
+    required int productId,
+    required String name,
+    String? desc,
+    String? category,
+    String? barcode,
+    String? unit,
+    Map<String, Object?>? methodMeta,
+    String? variantsText,
+    List<({Map<String, String> options, String label, String image})>? variantSpecs,
+    String? imagesJson,
+    String? image,
+    String? stockType,
+  }) async {
+    final d = await db;
+    try {
+      return await d.transaction((txn) async {
+        final rows = await txn.rawQuery(
+            'SELECT p.*, s.ownerId AS ownerId FROM products p JOIN stores s ON s.id = p.storeId WHERE p.id = ?', [productId]);
+        if (rows.isEmpty || (rows.first['ownerId'] as int) != ownerId) {
+          return OpResultX(false, 'المنتج غير موجود أو لا يخص متاجرك');
+        }
+        final trimmed = name.trim();
+        if (trimmed.length < 2) return OpResultX(false, 'اسم المنتج قصير جداً — حرفان على الأقل');
+        if (barcode != null && barcode.trim().isNotEmpty) {
+          final dup = await txn.query('products',
+              where: 'storeId = ? AND barcode = ? AND id != ?', whereArgs: [rows.first['storeId'], barcode.trim(), productId]);
+          if (dup.isNotEmpty) return OpResultX(false, 'الرقم التسلسلي/الباركود مستخدم لمنتج آخر في هذا المتجر');
+        }
+        Map<String, dynamic> attrs = {};
+        final oldAttrs = (rows.first['attributesJson'] ?? '') as String;
+        if (oldAttrs.trim().isNotEmpty) {
+          try {
+            final dec = jsonDecode(oldAttrs);
+            if (dec is Map) attrs = dec.map((k, v) => MapEntry('$k', v));
+          } catch (_) {}
+        }
+        if (methodMeta != null) attrs['_meth'] = jsonEncode(methodMeta);
+        final data = <String, Object?>{
+          'name': trimmed,
+          'attributesJson': attrs.isEmpty ? '' : jsonEncode(attrs),
+          if (desc != null) 'desc': desc.trim(),
+          if (category != null) 'category': category.trim(),
+          if (barcode != null) 'barcode': barcode.trim(),
+          if (unit != null && unit.trim().isNotEmpty) 'unit': unit.trim(),
+          if (variantsText != null) 'variants': variantsText.trim(),
+          if (imagesJson != null) 'imagesJson': imagesJson,
+          if (image != null) 'image': image,
+          if (stockType != null && (stockType == 'PREPARED' || stockType == 'STOCK')) 'stockType': stockType,
+        };
+        await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
+        if (variantSpecs != null) {
+          final oldRows = await txn.query('product_variants', where: 'productId = ?', whereArgs: [productId]);
+          final oldLabels = oldRows.map((r) => (r['label'] ?? '') as String).toSet();
+          final newLabels = variantSpecs.map((v) => v.label).toSet();
+          if (oldLabels.length != newLabels.length || !oldLabels.containsAll(newLabels)) {
+            await txn.delete('product_variants', where: 'productId = ?', whereArgs: [productId]);
+            for (final v in variantSpecs) {
+              await txn.insert('product_variants', {
+                'productId': productId,
+                'storeId': rows.first['storeId'],
+                'optionsJson': jsonEncode(v.options),
+                'label': v.label,
+                'price': null,
+                'priceDelta': 0,
+                'stockSteps': 0,
+                'barcode': '',
+                'image': v.image.trim(),
+                'active': 1,
+                'createdAt': DateTime.now().toIso8601String(),
+              });
+            }
+            await txn.rawUpdate('UPDATE products SET stock = 0 WHERE id = ?', [productId]);
+          }
+        }
+        return OpResultX(true, 'حُدّث «$trimmed» ✅', entityId: productId);
+      });
+    } catch (e) {
+      return OpResultX(false, 'تعذر تحديث المنتج — السبب: ${Repo._briefDbError(e)}');
     }
   }
 

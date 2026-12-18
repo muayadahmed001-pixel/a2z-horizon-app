@@ -29,9 +29,10 @@ import 'merchant_staff_view.dart';
 // v16.18: صندوق وارد دردشات الزبائن — ردود الفريق بصلاحيات المالك
 import 'merchant_chat_inbox_view.dart';
 // v16.17.1 نظام ١-٢-٣: ثلاث شاشات Scaffold مستقلة تماماً — لا شاشة مدمجة
-import 'product_entry_step1_view.dart';
-import 'product_quantities_step2_view.dart';
-import 'product_pricing_step3_view.dart';
+// v16.32 — مسار طرق البيع الست المطابق للملف المرجعي المعتمد (١ إدخال، ٢ كميات، ٣ تسعير)
+import 'method_step1_view.dart';
+import 'method_step2_view.dart';
+import 'method_step3_view.dart';
 import 'step123_shared.dart' show k123Blue, k123Emerald, k123Amber;
 import 'merchant_delivery_management_view.dart';
 import 'merchant_coupons_management_view.dart';
@@ -2186,10 +2187,10 @@ class _MerchantHomeState extends State<_MerchantHome> {
               // v16.17.1: كل بطاقة تفتح شاشة Scaffold مستقلة بذاتها مباشرة —
               // لا شاشة مدمجة ولا TabBar ولا مرور عبر خطوة أخرى
               builder: (_) => step == 1
-                  ? ProductEntryStep1View(initialStoreId: store?.id)
+                  ? MethodStep1View(initialStoreId: store?.id)
                   : step == 2
-                      ? ProductQuantitiesStep2View(initialStoreId: store?.id)
-                      : ProductPricingStep3View(initialStoreId: store?.id),
+                      ? MethodStep2View(initialStoreId: store?.id)
+                      : MethodStep3View(initialStoreId: store?.id),
             ),
           ),
           child: Container(

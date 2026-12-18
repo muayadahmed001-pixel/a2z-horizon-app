@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/arabic_command_parser.dart';
 import '../../core/constants.dart' show SettingsKeys;
 import '../../core/format.dart';
+import '../../core/sale_methods.dart' show ProductMethodInfo;
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -28,6 +29,7 @@ import 'customer_self_shopping_scanner_dialog.dart';
 import 'store_chat_page.dart';
 import 'store_reviews_card.dart';
 import 'gas_station_fuel_fill_card.dart';
+import 'method_storefront_view.dart';
 
 class CustomerStoreDetailsView extends StatefulWidget {
   final Store store;
@@ -48,6 +50,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
   List<Map<String, Object?>> _cartItems = [];
   Map<int, MerchantOffer> _offersByProduct = {}; // v16.15 العروض النشطة: productId → العرض
   bool _isFavStore = false; // v16.18: قلب المفضلة للمتجر
+  // v16.32: هل يحتوي المتجر على منتجات مسجّلة بمسار طرق البيع الست (attributesJson._meth)؟
+  // إن نعم تُعرض واجهة «متجر A2Z» المطابقة للمرجع، وإلا تبقى الواجهة القديمة كما هي.
+  bool? _methodFlow;
   // v16.19 (تدقيق): أجرة التوصيل من إعدادات المنصة (delivery_fee) — كانت قيمة
   // ثابتة مكتوبة في الواجهة (100000) فتخالف ما يحسبه محرك الطلب فعلياً
   int _deliveryFee = 100000;
@@ -90,6 +95,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
       _cartItems = cart;
       _offersByProduct = offers;
       _deliveryFee = fee;
+      _methodFlow = prods.any((p) => p.attributes.containsKey(ProductMethodInfo.attrKey));
       _loading = false;
     });
   }
@@ -505,6 +511,11 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
 
   @override
   Widget build(BuildContext context) {
+    // v16.32: واجهة العميل الجديدة المطابقة للملف المرجعي للمتاجر التي تستخدم مسار طرق البيع الست
+    if (_methodFlow == true) return MethodStorefrontView(store: widget.store);
+    if (_methodFlow == null) {
+      return Scaffold(backgroundColor: A2Z.bgOf(context), body: const Center(child: LoadingView()));
+    }
     // خدمة الأقسام: شرائح التصفية تبدأ بأقسام التاجر بترتيبه المحفوظ،
     // ثم الفئات النصية القديمة للمنتجات التي لم تُسند لأقسام بعد (توافق خلفي كامل)
     final sectionNames = _sections.map((s) => s.name).toSet();
