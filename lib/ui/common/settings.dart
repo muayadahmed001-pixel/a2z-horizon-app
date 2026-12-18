@@ -1,20 +1,19 @@
 // ============================================================
 // A2Z — صفحة الإعدادات الموحّدة (كل الأدوار)
-// العميل / التاجر / نقطة البيع / الكابتن / الوكيل / الإدارة تستخدم نفس
-// المكونات: ترويسة حساب، مجموعات إعدادات، عناصر موحّدة، وإعدادات عامة مشتركة
-// (الثيم، الإشعارات، تبديل البوابة، الدعم، الخروج) — هوية واحدة في كل البوابات.
+// v16.40 (المرحلة أ): مبنية على نظام التصميم A2Z Design Language 2.0
+// (A2ZSectionHeader + A2ZCard + A2ZListTile + A2ZBadge + A2ZPageScaffold)
+// مع دعم كامل للوضع الفاتح والليلي وRTL — نفس الهوية في كل البوابات.
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
-import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../customer/customer_support_about_view.dart';
+import '../design/a2z_design.dart';
 import '../notifications_screen.dart';
-import 'premium.dart';
 import 'security_center.dart';
-import 'widgets.dart';
+import 'widgets.dart' hide A2ZAppBar;
 
 /// ترويسة الحساب في أعلى صفحة الإعدادات — نفس التصميم في كل الأدوار
 class A2ZProfileHeader extends StatelessWidget {
@@ -41,91 +40,141 @@ class A2ZProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final verified = kyc == 'VERIFIED';
-    final pending = kyc == 'SUBMITTED';
+    final bool verified = kyc == 'VERIFIED';
+    final bool pending = kyc == 'SUBMITTED';
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: A2ZSpace.lg),
       decoration: BoxDecoration(
         gradient: A2Z.royalBlueGradient,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [BoxShadow(color: A2Z.primary.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8))],
+        borderRadius: BorderRadius.circular(A2ZRadius.xl),
+        boxShadow: [
+          BoxShadow(
+            color: A2Z.primary.withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
-          child: Row(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+          borderRadius: BorderRadius.circular(A2ZRadius.xl),
+          child: Padding(
+            padding: const EdgeInsets.all(A2ZSpace.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(A2ZRadius.lg),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.32)),
+                  ),
+                  child: Icon(
+                    avatar is IconData
+                        ? (avatar as IconData)
+                        : SectionHead.iconForEmoji(avatar.toString()),
+                    size: 28,
+                    color: Colors.white,
+                  ),
                 ),
-                child: Icon(
-                  avatar is IconData ? (avatar as IconData) : SectionHead.iconForEmoji(avatar.toString()),
-                  size: 28,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name,
+                const SizedBox(width: A2ZSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'A2Z')),
-                    const SizedBox(height: 4),
-                    Text(phone,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.8), fontFamily: 'A2Z')),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(roleLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          fontFamily: 'A2Z',
                         ),
-                        if (kyc != null) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: verified
-                                  ? const Color(0xFF22C55E).withValues(alpha: 0.28)
-                                  : pending
-                                      ? const Color(0xFFF59E0B).withValues(alpha: 0.28)
-                                      : Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              verified ? 'موثّق ✓' : pending ? 'توثيق قيد المراجعة' : 'غير موثّق',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: 0.95)),
-                            ),
+                      ),
+                      const SizedBox(height: A2ZSpace.xs),
+                      Text(
+                        phone,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white.withValues(alpha: 0.82),
+                          fontFamily: 'A2Z',
+                        ),
+                      ),
+                      const SizedBox(height: A2ZSpace.sm),
+                      Wrap(
+                        spacing: A2ZSpace.sm,
+                        runSpacing: A2ZSpace.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _headerPill(
+                            label: roleLabel,
+                            bg: Colors.white.withValues(alpha: 0.18),
                           ),
+                          if (kyc != null)
+                            _headerPill(
+                              label: verified
+                                  ? 'موثّق ✓'
+                                  : pending
+                                      ? 'توثيق قيد المراجعة'
+                                      : 'غير موثّق',
+                              bg: verified
+                                  ? A2Z.ok.withValues(alpha: 0.32)
+                                  : pending
+                                      ? A2Z.warn.withValues(alpha: 0.32)
+                                      : Colors.white.withValues(alpha: 0.12),
+                            ),
                         ],
+                      ),
+                      if (balanceLine != null) ...[
+                        const SizedBox(height: A2ZSpace.sm),
+                        Text(
+                          balanceLine!,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFFDE68A),
+                            fontFamily: 'A2Z',
+                          ),
+                        ),
                       ],
-                    ),
-                    if (balanceLine != null) ...[
-                      const SizedBox(height: 8),
-                      Text(balanceLine!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFFFDE68A), fontFamily: 'A2Z')),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: Colors.white.withValues(alpha: 0.7)),
-            ],
+                if (onTap != null)
+                  Icon(
+                    a2zChevron(context),
+                    color: Colors.white.withValues(alpha: 0.72),
+                  ),
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _headerPill({required String label, required Color bg}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(A2ZRadius.full),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+          fontFamily: 'A2Z',
         ),
       ),
     );
@@ -139,28 +188,47 @@ class A2ZSettingsGroup extends StatelessWidget {
   final String? subtitle;
   final List<Widget> tiles;
 
-  const A2ZSettingsGroup({super.key, required this.icon, required this.title, this.subtitle, required this.tiles});
+  const A2ZSettingsGroup({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.tiles,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PremiumSectionHead(icon: icon, title: title, sub: subtitle),
-        PremiumCard(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          radius: 20,
+        A2ZSectionHeader(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          padding: const EdgeInsets.only(top: A2ZSpace.xs, bottom: A2ZSpace.sm),
+        ),
+        A2ZCard(
+          shadow: A2ZShadowLevel.card,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          radius: A2ZRadius.lg,
           child: Column(
             children: [
               for (int i = 0; i < tiles.length; i++) ...[
                 tiles[i],
                 if (i < tiles.length - 1)
-                  Divider(height: 1, thickness: 0.6, indent: 62, endIndent: 12, color: A2Z.lineOf(context)),
+                  Divider(
+                    height: 1,
+                    thickness: 0.6,
+                    indent: 58,
+                    endIndent: 12,
+                    color: cs.outlineVariant.withValues(alpha: 0.55),
+                  ),
               ],
             ],
           ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: A2ZSpace.lg),
       ],
     );
   }
@@ -195,47 +263,53 @@ class A2ZSettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final color = danger
-        ? (dark ? const Color(0xFFF87171) : A2Z.destructiveOf(context))
-        : (tint ?? A2Z.primary);
-    final soft = danger ? color.withValues(alpha: 0.12) : color.withValues(alpha: 0.10);
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final A2ZTokens t = A2ZTokens.of(context);
+    final Color color = danger
+        ? t.danger
+        : (tint ?? cs.primary);
+    final Color soft = color.withValues(alpha: 0.12);
 
     Widget? tr;
     if (toggleValue != null) {
-      tr = Switch(value: toggleValue!, onChanged: onToggle, activeThumbColor: color);
+      tr = Switch(
+        value: toggleValue!,
+        onChanged: onToggle,
+      );
     } else if (trailing != null) {
       tr = trailing;
     } else if (badge != null) {
-      tr = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
-        child: Text(badge!, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cs.onPrimaryContainer)),
+      tr = A2ZBadge(
+        label: badge!,
+        tone: danger ? A2ZTone.danger : A2ZTone.primary,
       );
-    } else if (onTap != null) {
-      tr = Icon(Icons.chevron_right_rounded, color: A2Z.inkSoftOf(context));
     }
 
-    return ListTile(
+    return A2ZListTile(
       onTap: toggleValue != null ? null : onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      minLeadingWidth: 44,
+      danger: danger,
+      dense: true,
+      title: title,
+      subtitle: subtitle,
+      trailing: tr,
+      chevron: onTap != null &&
+          trailing == null &&
+          toggleValue == null &&
+          badge == null,
+      padding: const EdgeInsets.symmetric(
+        horizontal: A2ZSpace.sm,
+        vertical: A2ZSpace.xs,
+      ),
       leading: Container(
         width: 42,
         height: 42,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(13)),
+        decoration: BoxDecoration(
+          color: soft,
+          borderRadius: BorderRadius.circular(A2ZRadius.md),
+        ),
         child: Icon(icon, size: 22, color: color),
       ),
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
-      subtitle: subtitle == null
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context), height: 1.35, fontFamily: 'A2Z')),
-            ),
-      trailing: tr,
     );
   }
 }
@@ -249,10 +323,15 @@ class A2ZCommonSettings extends StatelessWidget {
   final bool showAccount;
   final VoidCallback? onOpenAccount;
 
-  const A2ZCommonSettings({super.key, this.portalLabel = '', this.showAccount = true, this.onOpenAccount});
+  const A2ZCommonSettings({
+    super.key,
+    this.portalLabel = '',
+    this.showAccount = true,
+    this.onOpenAccount,
+  });
 
   Future<void> _logout(BuildContext context) async {
-    final ok = await A2ZDialogs.confirm(
+    final bool ok = await A2ZDialogs.confirm(
       context,
       title: 'تسجيل الخروج',
       message: 'هل تريد تسجيل الخروج من حسابك؟',
@@ -284,13 +363,17 @@ class A2ZCommonSettings extends StatelessWidget {
           title: 'الإشعارات',
           subtitle: 'كل حركة مالية أو طلب تصل هنا',
           badge: app.unread > 0 ? '${app.unread} جديد' : null,
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+          ),
         ),
         if (app.availablePortals.length > 1)
           A2ZSettingsTile(
             icon: Icons.swap_horiz_rounded,
             title: 'تبديل البوابة',
-            subtitle: 'الانتقال بين ${app.availablePortals.map(_portalName).where((n) => n.isNotEmpty).join(' • ')}',
+            subtitle:
+                'الانتقال بين ${app.availablePortals.map(_portalName).where((n) => n.isNotEmpty).join(' • ')}',
             onTap: () => const PortalSwitchPill().openPortalSheet(context),
           ),
         if (showAccount)
@@ -299,13 +382,19 @@ class A2ZCommonSettings extends StatelessWidget {
             title: 'الحساب والأمان',
             subtitle: 'رمز الدفع السري، كلمة المرور، توثيق الهوية، والجلسة',
             onTap: onOpenAccount ??
-                () => Navigator.push(context, MaterialPageRoute(builder: (_) => const A2ZSecurityCenter())),
+                () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const A2ZSecurityCenter()),
+                    ),
           ),
         A2ZSettingsTile(
           icon: Icons.support_agent_rounded,
           title: 'الدعم والمساعدة',
           subtitle: 'الأسئلة الشائعة، تواصل معنا، عن المنصة',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerSupportView())),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const CustomerSupportView()),
+          ),
         ),
         A2ZSettingsTile(
           icon: Icons.logout_rounded,
@@ -335,38 +424,57 @@ class A2ZVersionFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
     return FutureBuilder<PackageInfo>(
       future: PackageInfo.fromPlatform(),
-      builder: (context, snap) {
-        final info = snap.data;
-        final text = info == null ? 'A2Z Horizon' : 'A2Z Horizon • v${info.version} (${info.buildNumber})';
+      builder: (BuildContext context, AsyncSnapshot<PackageInfo> snap) {
+        final PackageInfo? info = snap.data;
+        final String text = info == null
+            ? 'A2Z Horizon'
+            : 'A2Z Horizon • v${info.version} (${info.buildNumber})';
         return Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 28),
-          child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context), fontFamily: 'A2Z')),
+          padding: const EdgeInsets.only(top: A2ZSpace.xs, bottom: A2ZSpace.xxl),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: cs.onSurfaceVariant,
+              fontFamily: 'A2Z',
+            ),
+          ),
         );
       },
     );
   }
 }
 
-/// لفّة صفحة الإعدادات القياسية: خلفية + تمرير + مساحة آمنة
+/// لفّة صفحة الإعدادات القياسية: A2ZPageScaffold + شريط علوي موحد + تمرير
 class A2ZSettingsScaffold extends StatelessWidget {
   final String title;
   final List<Widget> children;
   final List<Widget>? actions;
 
-  const A2ZSettingsScaffold({super.key, required this.title, required this.children, this.actions});
+  const A2ZSettingsScaffold({
+    super.key,
+    required this.title,
+    required this.children,
+    this.actions,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return A2ZPageScaffold(
       appBar: A2ZAppBar(title: title, actions: actions),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: children,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          A2ZSpace.lg,
+          A2ZSpace.lg,
+          A2ZSpace.lg,
+          A2ZSpace.xxl,
         ),
+        children: children,
       ),
     );
   }

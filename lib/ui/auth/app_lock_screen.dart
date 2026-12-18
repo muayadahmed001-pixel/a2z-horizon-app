@@ -9,7 +9,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_lock.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
-import '../common/widgets.dart';
+import '../design/a2z_dialog.dart';
 
 class AppLockScreen extends StatefulWidget {
   const AppLockScreen({super.key});
@@ -50,11 +50,12 @@ class _AppLockScreenState extends State<AppLockScreen> {
   }
 
   Future<void> _logoutFallback() async {
-    final ok = await A2ZDialogs.confirm(
+    final ok = await showA2ZConfirmDialog(
       context,
       title: 'تسجيل الدخول بحساب آخر',
       message: 'سيتم إنهاء الجلسة المحفوظة على هذا الجهاز وحذف إمكانية الدخول بالبصمة/الرمز لهذا الحساب، ثم العودة لشاشة الدخول.',
       confirmLabel: 'خروج ومتابعة',
+      cancelLabel: 'إلغاء',
       danger: true,
       icon: Icons.lock_outline_rounded,
     );

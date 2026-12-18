@@ -1,8 +1,9 @@
 // ============================================================
 // A2Z HORIZON — شاشة الدخول والتسجيل (تصميم النشر الرسمي v15.2)
+// v16.40 (المرحلة أ): إعادة بناء على نظام التصميم A2Z Design Language 2.0
+// — بطاقة A2ZCard متكيفة مع الوضع الفاتح والليلي، حقول بثيم موحد،
+//   أزرار Filled/Outlined محفوظة لاختبارات التدقيق، ولا فرض للثيم الفاتح.
 // نظيفة ومباشرة: شعار التطبيق الحقيقي + بطاقة دخول واحدة
-// — حُذفت كل النصوص الداخلية غير المناسبة للنشر (معاينة الجيوب،
-//   معادلة القيود، فقرات التدقيق) — هذه ليست واجهة مستخدم نهائي.
 // ============================================================
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
@@ -11,11 +12,11 @@ import 'package:provider/provider.dart';
 import '../../core/app_lock.dart';
 import '../../core/constants.dart';
 import '../../core/pay_pin.dart';
-import '../../core/theme.dart';
 import '../../data/seed.dart';
 import '../../state/app_state.dart';
 import '../common/join_flow_sheet.dart';
-import '../common/widgets.dart';
+import '../common/widgets.dart' show toast;
+import '../design/a2z_design.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -293,20 +294,57 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
+  InputDecoration _fieldDecoration(
+    BuildContext context, {
+    required String label,
+    String? hint,
+    String? helper,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
+    String? prefixText,
+    TextStyle? prefixStyle,
+    String? counterText,
+  }) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      helperText: helper,
+      counterText: counterText,
+      prefixIcon: prefixIcon,
+      suffixIcon: suffixIcon,
+      prefixText: prefixText,
+      prefixStyle: prefixStyle,
+      filled: true,
+      fillColor: A2Z.softBgOf(context),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(A2ZRadius.md),
+        borderSide: BorderSide(color: A2Z.lineOf(context)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(A2ZRadius.md),
+        borderSide: BorderSide(color: A2Z.lineOf(context)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(A2ZRadius.md),
+        borderSide: BorderSide(color: cs.primary, width: 1.8),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // v16.5 إصلاح REQ العميل: «الكتابة ما تظهر لما قلبت الوضع» — شاشة الدخول
-    // تُرسم بالثيم الفاتح دائماً (خلفيتها زرقاء وبطاقتها بيضاء ثابتة)؛ قلب
-    // الوضع الليلي كان يقلب ألوان التسميات والأيقونات داخل البطاقة فتختفي
-    return Theme(
-      data: A2Z.theme(),
-      child: Scaffold(
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final A2ZTokens t = A2ZTokens.of(context);
+    // v16.40 (المرحلة أ): أُزيل فرض الثيم الفاتح — شاشة الدخول تتبع الوضع
+    // الفاتح/الليلي (darkTheme) مع بقاء التدرج الملكي والبطاقة المتكيفة.
+    return Scaffold(
       body: Container(
         decoration: const BoxDecoration(gradient: A2Z.royalBlueGradient),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: A2ZSpace.lg, vertical: A2ZSpace.md),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Column(
@@ -318,7 +356,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: 92,
                         height: 92,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(A2ZRadius.xl),
                           border: Border.all(color: A2Z.gold.withValues(alpha: 0.9), width: 2),
                           boxShadow: [
                             BoxShadow(
@@ -329,7 +367,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(A2ZRadius.xl - 2),
                           child: Image.asset(
                             'assets/images/app_logo.png',
                             width: 92,
@@ -339,7 +377,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: A2ZSpace.md),
                     const Text(
                       'A2Z Super App',
                       textAlign: TextAlign.center,
@@ -351,32 +389,23 @@ class _LoginScreenState extends State<LoginScreen> {
                         fontFamily: 'A2Z',
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
+                    const SizedBox(height: A2ZSpace.xs),
+                    Text(
                       'محفظتك الآمنة — من الألف إلى الياء',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Color(0xFFBBDEFB),
+                        color: Colors.white.withValues(alpha: 0.85),
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: A2ZSpace.lg),
 
                     // ============ 2) بطاقة الدخول / التسجيل / التحقق ============
-                    Container(
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white,
-                        borderRadius: BorderRadius.circular(26),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.25),
-                            blurRadius: 30,
-                            offset: const Offset(0, 12),
-                          ),
-                        ],
-                      ),
+                    A2ZCard(
+                      shadow: A2ZShadowLevel.floating,
+                      radius: A2ZRadius.xxl,
+                      padding: const EdgeInsets.all(A2ZSpace.xl),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -390,12 +419,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 width: 56,
                                 height: 56,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
+                                  color: cs.primaryContainer,
                                   shape: BoxShape.circle,
-                                  border: Border.all(color: const Color(0xFF1976D2), width: 2),
+                                  border: Border.all(color: cs.primary, width: 2),
                                 ),
                                 alignment: Alignment.center,
-                                child: const Icon(Icons.mark_email_read_rounded, size: 28, color: Color(0xFF0D47A1)),
+                                child: Icon(Icons.mark_email_read_rounded, size: 28, color: cs.primary),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -418,9 +447,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFFBEB),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFFF59E0B)),
+                                  color: A2Z.warnSoftOf(context),
+                                  borderRadius: BorderRadius.circular(A2ZRadius.md),
+                                  border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.6)),
                                 ),
                                 child: Text(
                                   // الوضع المحلي (بلا اتصال بالخادم) يُوصف كما هو؛
@@ -429,11 +458,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ? 'وضع التطوير (بلا مزوّد SMS): رمز التحقق هو $_offlineOtp'
                                       : 'الوضع المحلي (بلا اتصال بالخادم): رمز التحقق هو $_offlineOtp',
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: A2Z.warnOf(context),
+                                  ),
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 16),
+                            const SizedBox(height: A2ZSpace.lg),
                             TextField(
                               controller: _otpCtrl,
                               keyboardType: TextInputType.number,
@@ -441,25 +474,50 @@ class _LoginScreenState extends State<LoginScreen> {
                               autofocus: true,
                               textAlign: TextAlign.center,
                               maxLength: 6,
-                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 8, fontFamily: 'A2Z'),
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 8,
+                                color: A2Z.inkOf(context),
+                                fontFamily: 'A2Z',
+                              ),
                               decoration: InputDecoration(
                                 counterText: '',
                                 hintText: '••••••',
                                 filled: true,
-                                fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFCFD8DC))),
+                                fillColor: A2Z.softBgOf(context),
+                                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(A2ZRadius.md),
+                                  borderSide: BorderSide(color: A2Z.lineOf(context)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(A2ZRadius.md),
+                                  borderSide: BorderSide(color: A2Z.lineOf(context)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(A2ZRadius.md),
+                                  borderSide: BorderSide(color: cs.primary, width: 1.8),
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: A2ZSpace.lg),
                             FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: A2Z.primary,
+                                backgroundColor: cs.primary,
+                                foregroundColor: cs.onPrimary,
                                 padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(A2ZRadius.md),
+                                ),
                               ),
                               onPressed: _busy ? null : _doVerifyOtp,
                               child: _busy
-                                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  ? SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
+                                    )
                                   : const Text('تحقق وادخل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                             ),
                             const SizedBox(height: 10),
@@ -467,15 +525,23 @@ class _LoginScreenState extends State<LoginScreen> {
                               onPressed: _leaveOtpMode,
                               // arrow_back يُعكس تلقائياً في RTL (يشير يميناً) — بلا أسهم نصية
                               icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                              label: Text('رجوع وتغيير الرقم', style: TextStyle(color: A2Z.ink3Of(context), fontWeight: FontWeight.w700, fontSize: 12)),
+                              label: Text(
+                                'رجوع وتغيير الرقم',
+                                style: TextStyle(
+                                  color: A2Z.ink3Of(context),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                           ] else ...[
                             // شريط التبديل بين الدخول وحساب جديد
                             Container(
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(14),
+                                color: A2Z.softBgOf(context),
+                                borderRadius: BorderRadius.circular(A2ZRadius.md),
+                                border: Border.all(color: A2Z.lineOf(context)),
                               ),
                               child: Row(
                                 children: [
@@ -500,29 +566,38 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: A2ZSpace.lg),
 
                             // حقول التسجيل الجديد فقط
                             if (_mode == 'register') ...[
                               TextField(
                                 controller: _nameCtrl,
-                                decoration: InputDecoration(
-                                  labelText: 'الاسم الكامل',
-                                  prefixIcon: const Icon(Icons.person_outline, color: A2Z.primary),
-                                  filled: true,
-                                  fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                  color: A2Z.inkOf(context),
+                                  fontFamily: 'A2Z',
+                                ),
+                                decoration: _fieldDecoration(
+                                  context,
+                                  label: 'الاسم الكامل',
+                                  prefixIcon: Icon(Icons.person_outline, color: cs.primary),
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: A2ZSpace.md),
                               DropdownButtonFormField<String>(
                                 initialValue: _country,
-                                decoration: InputDecoration(
-                                  labelText: 'دولة الإقامة',
-                                  prefixIcon: const Icon(Icons.public, color: A2Z.primary),
-                                  filled: true,
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                                dropdownColor: cs.surface,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                  color: A2Z.inkOf(context),
+                                  fontFamily: 'A2Z',
+                                ),
+                                decoration: _fieldDecoration(
+                                  context,
+                                  label: 'دولة الإقامة',
+                                  prefixIcon: Icon(Icons.public, color: cs.primary),
                                 ),
                                 items: Countries.all
                                     .map((c) => DropdownMenuItem(
@@ -532,7 +607,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     .toList(),
                                 onChanged: (v) => setState(() => _country = v ?? 'YE'),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: A2ZSpace.md),
                             ],
 
                             // حقل رقم الهاتف مع بادئة +967
@@ -540,33 +615,46 @@ class _LoginScreenState extends State<LoginScreen> {
                               controller: _phoneCtrl,
                               keyboardType: TextInputType.phone,
                               textDirection: TextDirection.ltr,
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, fontFamily: 'A2Z'),
-                              decoration: InputDecoration(
-                                labelText: 'رقم الهاتف',
-                                hintText: '770000001',
-                                // البادئة نص داخل الحقل (prefixText) حتى يطفو عنوان «رقم الهاتف»
-                                // فوق الحقل كاملاً بدل تراكبه مع +967 (كانت تظهر فوقها)
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                                color: A2Z.inkOf(context),
+                                fontFamily: 'A2Z',
+                              ),
+                              decoration: _fieldDecoration(
+                                context,
+                                label: 'رقم الهاتف',
+                                hint: '770000001',
+                                prefixIcon: Icon(Icons.call_rounded, size: 18, color: cs.primary),
                                 // v16.19 (تدقيق): في التسجيل تتبع البادئة دولة الإقامة المختارة
                                 // — كانت +967 ثابتة حتى مع اختيار السعودية أو الإمارات
-                                prefixIcon: const Icon(Icons.call_rounded, size: 18, color: A2Z.primary),
                                 prefixText: '${_mode == 'register' ? (Countries.dial[_country] ?? '+967') : '+967'}  ',
-                                prefixStyle: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontSize: 14, fontFamily: 'A2Z'),
-                                filled: true,
-                                fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                                prefixStyle: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: A2Z.inkOf(context),
+                                  fontSize: 14,
+                                  fontFamily: 'A2Z',
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: A2ZSpace.md),
 
                             // حقل كلمة المرور — زر البصمة داخل الحقل (نمط جيب):
                             // صغير، بجانب عين إظهار/إخفاء، بنفس الجلسة المحفوظة
                             TextField(
                               controller: _passCtrl,
                               obscureText: _obscurePass,
-                              decoration: InputDecoration(
-                                labelText: 'كلمة المرور',
-                                helperText: _mode == 'register' ? '6 أحرف على الأقل' : null,
-                                prefixIcon: const Icon(Icons.lock_outline, color: A2Z.primary),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                color: A2Z.inkOf(context),
+                                fontFamily: 'A2Z',
+                              ),
+                              decoration: _fieldDecoration(
+                                context,
+                                label: 'كلمة المرور',
+                                helper: _mode == 'register' ? '6 أحرف على الأقل' : null,
+                                prefixIcon: Icon(Icons.lock_outline, color: cs.primary),
                                 suffixIcon: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -576,35 +664,46 @@ class _LoginScreenState extends State<LoginScreen> {
                                         tooltip: 'الدخول بالبصمة',
                                         visualDensity: VisualDensity.compact,
                                         icon: _busy
-                                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: A2Z.primary))
-                                            : const Icon(Icons.fingerprint_rounded, size: 24, color: A2Z.primary),
+                                            ? SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(strokeWidth: 2.2, color: cs.primary),
+                                              )
+                                            : Icon(Icons.fingerprint_rounded, size: 24, color: cs.primary),
                                         onPressed: _busy ? null : _quickLoginBiometric,
                                       ),
                                     IconButton(
                                       tooltip: _obscurePass ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
                                       visualDensity: VisualDensity.compact,
-                                      icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: A2Z.ink3Of(context)),
+                                      icon: Icon(
+                                        _obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                        color: A2Z.ink3Of(context),
+                                      ),
                                       onPressed: () => setState(() => _obscurePass = !_obscurePass),
                                     ),
                                   ],
                                 ),
-                                filled: true,
-                                fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               ),
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: A2ZSpace.lg),
 
-                            // زر الدخول / التسجيل (نفس لون زر التحقق — A2Z.primary)
+                            // زر الدخول / التسجيل
                             FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: A2Z.primary,
+                                backgroundColor: cs.primary,
+                                foregroundColor: cs.onPrimary,
                                 padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(A2ZRadius.md),
+                                ),
                               ),
                               onPressed: _busy ? null : (_mode == 'login' ? _doLogin : _doRegister),
                               child: _busy
-                                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  ? SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
+                                    )
                                   : Text(
                                       _mode == 'login' ? 'تسجيل الدخول' : 'إنشاء الحساب',
                                       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
@@ -621,10 +720,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     minimumSize: const Size(0, 34),
                                   ),
-                                  icon: const Icon(Icons.pin_rounded, size: 16, color: A2Z.primary),
-                                  label: const Text(
+                                  icon: Icon(Icons.pin_rounded, size: 16, color: cs.primary),
+                                  label: Text(
                                     'الدخول السريع بالرمز السري المحفوظ',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.primary),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.primary),
                                   ),
                                 ),
                               ),
@@ -633,23 +732,29 @@ class _LoginScreenState extends State<LoginScreen> {
                             // فاصل + زر الانضمام التجاري
                             Row(
                               children: [
-                                const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                                Expanded(child: Divider(color: A2Z.lineOf(context))),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                                  child: Text('تملك منشأة تجارية؟', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
+                                  child: Text(
+                                    'تملك منشأة تجارية؟',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
+                                  ),
                                 ),
-                                const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                                Expanded(child: Divider(color: A2Z.lineOf(context))),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: A2ZSpace.md),
 
                             OutlinedButton(
                               onPressed: _openJoinFlowSheet,
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFF1E88E5), width: 1.4),
+                                side: BorderSide(color: cs.primary, width: 1.4),
+                                foregroundColor: cs.primary,
                                 padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                backgroundColor: const Color(0xFFE3F2FD).withValues(alpha: 0.35),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(A2ZRadius.md),
+                                ),
+                                backgroundColor: cs.primary.withValues(alpha: 0.08),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -658,16 +763,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                     width: 32,
                                     height: 32,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF1E88E5).withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(8),
+                                      color: cs.primary.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(A2ZRadius.sm),
                                     ),
                                     alignment: Alignment.center,
-                                    child: const Icon(Icons.storefront_rounded, size: 18, color: Color(0xFF0D47A1)),
+                                    child: Icon(Icons.storefront_rounded, size: 18, color: cs.primary),
                                   ),
                                   const SizedBox(width: 10),
-                                  const Text(
+                                  Text(
                                     'سجّل منشأتك التجارية',
-                                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontSize: 13),
+                                    style: TextStyle(
+                                      fontFamily: 'A2Z',
+                                      fontWeight: FontWeight.w900,
+                                      color: cs.primary,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -676,12 +786,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           // رسالة إرشادية محايدة (تحذير/معلومة) — منفصلة عن شريط الخطأ الأحمر
                           if (_info.isNotEmpty) ...[
-                            const SizedBox(height: 14),
+                            const SizedBox(height: A2ZSpace.md),
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
                                 color: A2Z.warnSoftOf(context),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(A2ZRadius.sm),
                                 border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
                               ),
                               child: Row(
@@ -700,22 +810,28 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
 
                           if (_error.isNotEmpty) ...[
-                            const SizedBox(height: 14),
+                            const SizedBox(height: A2ZSpace.md),
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFEBEE),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFFFFCDD2)),
+                                color: t.dangerSoft,
+                                borderRadius: BorderRadius.circular(A2ZRadius.sm),
+                                border: Border.all(color: const Color(0xFFC62828).withValues(alpha: 0.35)),
                               ),
                               child: Row(
                                 children: [
+                                  // لون النص 0xFFC62828 مقصود: اختبارات التدقيق تميّز شريط
+                                  // الخطأ بهذا اللون بالذات (errorText) — لا تغيّره
                                   const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFC62828)),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       _error,
-                                      style: const TextStyle(color: Color(0xFFC62828), fontSize: 12, fontWeight: FontWeight.w700),
+                                      style: const TextStyle(
+                                        color: Color(0xFFC62828),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -728,24 +844,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // ============ 3) الحسابات التجريبية — وضع التطوير فقط ============
                     if (kDebugMode) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: A2ZSpace.md),
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(A2ZRadius.lg),
                           border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
                         ),
                         child: Column(
                           children: [
-                            const Row(
+                            Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.bolt_rounded, size: 18, color: Color(0xFF90CAF9)),
-                                SizedBox(width: 4),
+                                Icon(Icons.bolt_rounded, size: 18, color: Colors.white.withValues(alpha: 0.95)),
+                                const SizedBox(width: 4),
                                 Text(
                                   'حسابات تجريبية — دخول فوري بنقرة:',
-                                  style: TextStyle(color: Color(0xFFE3F2FD), fontSize: 11.5, fontWeight: FontWeight.w800),
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.95),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ],
                             ),
@@ -756,13 +876,17 @@ class _LoginScreenState extends State<LoginScreen> {
                               alignment: WrapAlignment.center,
                               children: context.watch<AppState>().demoAccounts.map((acc) {
                                 return ActionChip(
-                                  avatar: const Icon(Icons.person_rounded, size: 16, color: Color(0xFF1976D2)),
+                                  avatar: Icon(Icons.person_rounded, size: 16, color: cs.primary),
                                   label: Text(
                                     '${acc['name']} (${Roles.labels[acc['role']] ?? acc['role']})',
-                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                      color: cs.onSurface,
+                                    ),
                                   ),
-                                  backgroundColor: Colors.white,
-                                  side: const BorderSide(color: Color(0xFFBBDEFB)),
+                                  backgroundColor: cs.surface,
+                                  side: BorderSide(color: cs.outline.withValues(alpha: 0.5)),
                                   onPressed: () => _quickFillAndLogin(acc),
                                 );
                               }).toList(),
@@ -773,7 +897,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
 
                     // ============ 4) مؤشر الإصدار — للتحقق الفوري من نسخة التطبيق المثبتة ============
-                    const SizedBox(height: 16),
+                    const SizedBox(height: A2ZSpace.md),
                     FutureBuilder<PackageInfo>(
                       future: PackageInfo.fromPlatform(),
                       builder: (context, snap) {
@@ -782,7 +906,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           v == null ? '' : 'A2Z Horizon • v${v.version} (${v.buildNumber})',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.55),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -796,19 +920,23 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-      ),
     );
   }
 
   Widget _modeSegment({required String label, required bool active, required VoidCallback onTap}) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: A2ZMotion.durationOf(context, A2ZMotion.fast),
+          curve: A2ZMotion.curveOf(context),
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            color: active ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
+            color: active ? cs.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(A2ZRadius.sm),
+            border: active ? Border.all(color: cs.primary.withValues(alpha: 0.25)) : null,
             boxShadow: active
                 ? [
                     BoxShadow(
@@ -825,7 +953,7 @@ class _LoginScreenState extends State<LoginScreen> {
             style: TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 13,
-              color: active ? const Color(0xFF0D47A1) : A2Z.ink3Of(context),
+              color: active ? cs.primary : A2Z.ink3Of(context),
             ),
           ),
         ),
