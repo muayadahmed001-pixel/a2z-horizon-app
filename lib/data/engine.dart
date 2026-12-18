@@ -19,7 +19,7 @@ class Engine {
   final Future<Database> Function() open;
   Engine(this.open);
 
-  // v16.7: وصول محرك التمويل الموسع (سلفة/حصالات/بطاقة افتراضية) من داخل المحرك
+  // v16.7: وصول محرك التمويل الموسع (سلفة شحن الرصيد) من داخل المحرك
   late final FinanceEngine fin = FinanceEngine(this);
 
   Future<Database> get db async => await open();

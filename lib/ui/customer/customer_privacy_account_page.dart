@@ -326,7 +326,7 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                'بشرط صفر الرصيد (نمط كاش ONE): اسحب أو حوّل كل رصيدك وبِع معادنك وأغلق حصالاتك وضماناتك أولاً. طلبك يُراجع خلال 24 ساعة.',
+                                'بشرط صفر الرصيد (نمط كاش ONE): اسحب أو حوّل كل رصيدك وبِع معادنك وأغلق ضماناتك أولاً. طلبك يُراجع خلال 24 ساعة.',
                                 style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.6),
                               ),
                               const SizedBox(height: 10),

@@ -751,8 +751,6 @@ class WalletExtraEngine {
         }
         final openEscrows = await txn.query('escrow_links', where: 'creatorUserId = ? AND status = ?', whereArgs: [userId, 'ACTIVE']);
         if (openEscrows.isNotEmpty) throw OpFail('لديك ضمانات مالية مفتوحة — أغلقها قبل الحذف');
-        final openBoxes = await txn.query('money_boxes', where: 'userId = ? AND status = ?', whereArgs: [userId, 'OPEN']);
-        if (openBoxes.isNotEmpty) throw OpFail('لديك حصالات إدخار مفتوحة — اسحبها وأغلقها قبل الحذف');
 
         final now = (at ?? DateTime.now()).toIso8601String();
         final id = await txn.insert('deletion_requests', {

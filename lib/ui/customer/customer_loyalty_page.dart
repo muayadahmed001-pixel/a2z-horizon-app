@@ -222,7 +222,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
           _ruleRow(context, Icons.shopping_bag_outlined, 'كل عملية شراء من السوق', 'نقاط حسب قيمة العملية'),
           _ruleRow(context, Icons.mobile_friendly_rounded, 'شحن الرصيد والسداد', 'نقاط على كل عملية'),
           _ruleRow(context, Icons.group_add_rounded, 'دعوة صديق جديد', 'نقاط مكافأة على التفعيل'),
-          _ruleRow(context, Icons.savings_rounded, 'الالتزام بحصالة الإدخار', 'نقاط على الانتظام الشهري'),
+          _ruleRow(context, Icons.star_rounded, 'الترقية إلى مستوى أعلى', 'مزايا أكثر مع كل مستوى'),
           const SizedBox(height: 8),
           Text('النقاط لا تُستبدل نقداً — تُجمع من مشترياتك (كاش باك 1%) وتُستخدم داخل المنصة فقط.',
               style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),

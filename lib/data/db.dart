@@ -370,63 +370,8 @@ class Db {
     // ============================================================
     try { await db.execute("ALTER TABLE cart_items ADD COLUMN note TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     try { await db.execute("ALTER TABLE order_items ADD COLUMN note TEXT NOT NULL DEFAULT ''"); } catch (_) {}
-    // v16.7 (هندسة عكسية للمحافظ اليمنية): حصالات الإدخار — نمط جيب
+    // v16.7 (هندسة عكسية للمحافظ اليمنية): إخفاء الاسم عند التحويل
     try { await db.execute("ALTER TABLE users ADD COLUMN hideName INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
-    try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS money_boxes (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          userId INTEGER NOT NULL,
-          pocketId INTEGER NOT NULL,
-          name TEXT NOT NULL,
-          goalAmount INTEGER NOT NULL,
-          savedAmount INTEGER NOT NULL DEFAULT 0,
-          color TEXT NOT NULL DEFAULT 'GOLD',
-          status TEXT NOT NULL DEFAULT 'OPEN',
-          autoMode TEXT NOT NULL DEFAULT 'MANUAL',
-          autoAmount INTEGER NOT NULL DEFAULT 0,
-          targetDate TEXT,
-          createdAt TEXT NOT NULL,
-          closedAt TEXT
-        )''');
-    } catch (_) {}
-    try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS money_box_logs (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          boxId INTEGER NOT NULL,
-          amount INTEGER NOT NULL,
-          type TEXT NOT NULL,
-          note TEXT,
-          createdAt TEXT NOT NULL
-        )''');
-    } catch (_) {}
-    // v16.7: البطاقة الافتراضية — نمط محفظتي وجيب
-    try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS virtual_cards (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          userId INTEGER NOT NULL,
-          pocketId INTEGER NOT NULL,
-          cardNumber TEXT NOT NULL,
-          cvv TEXT NOT NULL,
-          holderName TEXT NOT NULL,
-          color TEXT NOT NULL DEFAULT 'GOLD',
-          status TEXT NOT NULL DEFAULT 'ACTIVE',
-          createdAt TEXT NOT NULL
-        )''');
-    } catch (_) {}
-    try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS virtual_card_logs (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          cardId INTEGER NOT NULL,
-          amount INTEGER NOT NULL,
-          type TEXT NOT NULL,
-          note TEXT,
-          createdAt TEXT NOT NULL
-        )''');
-    } catch (_) {}
     // v16.7: سلفة شحن الرصيد — نمط جيب وكاش ONE
     try {
       await db.execute('''
@@ -441,32 +386,16 @@ class Db {
           repaidAt TEXT
         )''');
     } catch (_) {}
-    // v16.8: إدارة المصروفات (REQ العميل) — تسجيل وتصنيف وميزانية شهرية
+    // حذف نهائي للميزات الملغاة: البطاقة الافتراضية وصناديق الادخار وإدارة المصروفات —
+    // إزالة جداولها القديمة من الأجهزة المرقّاة بأمان (تعمل على كل فتح إن وُجدت)
     try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS expenses (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          userId INTEGER NOT NULL,
-          category TEXT NOT NULL,
-          amount INTEGER NOT NULL,
-          currency TEXT NOT NULL DEFAULT 'YER',
-          note TEXT,
-          spentAt TEXT NOT NULL,
-          createdAt TEXT NOT NULL
-        )''');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_expenses_user_month ON expenses(userId, spentAt)');
-    } catch (_) {}
-    // v16.8: موازنة المصروفات الشهرية — سقف كلي وسقف لكل فئة (category='__ALL__' للسقف الكلي)
-    try {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS expense_budgets (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          userId INTEGER NOT NULL,
-          monthKey TEXT NOT NULL,
-          category TEXT NOT NULL DEFAULT '__ALL__',
-          cap INTEGER NOT NULL,
-          UNIQUE(userId, monthKey, category)
-        )''');
+      await db.execute('DROP INDEX IF EXISTS idx_expenses_user_month');
+      await db.execute('DROP TABLE IF EXISTS money_boxes');
+      await db.execute('DROP TABLE IF EXISTS money_box_logs');
+      await db.execute('DROP TABLE IF EXISTS virtual_cards');
+      await db.execute('DROP TABLE IF EXISTS virtual_card_logs');
+      await db.execute('DROP TABLE IF EXISTS expenses');
+      await db.execute('DROP TABLE IF EXISTS expense_budgets');
     } catch (_) {}
     await db.execute('''
       CREATE TABLE IF NOT EXISTS referral_packs (
