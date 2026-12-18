@@ -1,21 +1,20 @@
 // ============================================================
-// A2Z HORIZON — صفحة المفضلة (v16.18 — REQ العميل)
+// A2Z HORIZON — صفحة المفضلة (v16.40 — المرحلة ب1)
 // «بدل واحدة من الدردشات أعمل قلب أضافة الى المفضله —
 //  يعني المفضلة منتجات ومحلات»
+// v16.40: إعادة بناء على نظام التصميم A2Z Design Language 2.0
+// (A2ZPageScaffold + A2ZAppBar + A2ZSectionHeader + A2ZCard + A2ZListTile
+//  + A2ZEmptyState / A2ZErrorState / A2ZLoadingView) — وضع فاتح/ليلي.
 // قسمين: المحلات ♥ والمنتجات ♥ — مخزّنة في قاعدة البيانات
-// (جدول favorites لكل مستخدم) لا في إعدادات الجهاز، مع الإضافة
-// السريعة للسلة والفتح المباشر للمتجر — تُفتح من شريط السوق السفلي
-// ومن قلب المتجر في صفحة المتجر.
+// (جدول favorites لكل مستخدم) مع الإضافة السريعة للسلة والفتح المباشر.
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
-import '../common/widgets.dart';
+import '../design/a2z_design.dart';
 import 'customer_store_details_view.dart';
 
 class CustomerFavoritesPage extends StatefulWidget {
@@ -55,6 +54,11 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
     });
   }
 
+  Future<void> _reload() async {
+    await _loadFavs();
+    if (mounted) context.read<AppState>().bump();
+  }
+
   Future<void> _toggleFavorite(String kind, int refId) async {
     final app = context.read<AppState>();
     if (app.me == null) return;
@@ -67,38 +71,39 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
         added ? _favStoreIds.add(refId) : _favStoreIds.remove(refId);
       }
     });
-    A2ZToast.info(context, added ? 'تمت الإضافة إلى المفضلة ♥' : 'تمت الإزالة من المفضلة');
+    showA2ZToast(
+      context,
+      added ? 'تمت الإضافة إلى المفضلة ♥' : 'تمت الإزالة من المفضلة',
+      type: added ? A2ZToastType.success : A2ZToastType.info,
+    );
     app.bump();
   }
 
   Future<void> _quickAdd(Product p, AppState app) async {
     if (app.me == null) {
-      A2ZToast.error(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة');
+      showA2ZToast(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة', type: A2ZToastType.warning);
       return;
     }
     try {
       await app.orders.addToCart(app.me!.id, p.id, 1);
       if (!mounted) return;
       setState(() => _addedFlashId = p.id);
-      A2ZToast.success(context, 'أُضيف «${p.name}» إلى السلة بنجاح ✓');
+      showA2ZToast(context, 'أُضيف «${p.name}» إلى السلة بنجاح ✓', type: A2ZToastType.success);
       app.bump();
       Future.delayed(const Duration(milliseconds: 1400), () {
         if (mounted && _addedFlashId == p.id) setState(() => _addedFlashId = null);
       });
     } catch (_) {
-      A2ZToast.error(context, 'تعذر إضافة «${p.name}» إلى السلة — حاول مرة أخرى');
+      if (!mounted) return;
+      showA2ZToast(context, 'تعذر إضافة «${p.name}» إلى السلة — حاول مرة أخرى', type: A2ZToastType.error);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    return Scaffold(
-      backgroundColor: A2Z.bgOf(context),
-      appBar: AppBar(
-        title: const Text('المفضلة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-        elevation: 0,
-      ),
+    return A2ZPageScaffold(
+      appBar: const A2ZAppBar(title: 'المفضلة'),
       body: FutureBuilder<List<dynamic>>(
         future: Future.wait([
           app.repo.allMarketProducts(),
@@ -106,10 +111,13 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
         ]),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const A2ZLoadingView(label: 'جارٍ تحميل المفضلة…');
           }
           if (snap.hasError) {
-            return ErrorRetryCard(label: 'تعذر تحميل المفضلة', onRetry: () => app.bump());
+            return A2ZErrorState(
+              message: 'تعذر تحميل المفضلة — تحقق من الاتصال وحاول مجدداً',
+              onRetry: _reload,
+            );
           }
           final allProducts = (snap.data?[0] as List<Product>?) ?? [];
           final stores = (snap.data?[1] as List<Store>?) ?? [];
@@ -117,120 +125,103 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
           final favStores = stores.where((s) => _favStoreIds.contains(s.id)).toList();
 
           if (favProducts.isEmpty && favStores.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.favorite_border_rounded, size: 52, color: A2Z.ink3Of(context)),
-                    const SizedBox(height: 14),
-                    Text(
-                      'لا توجد عناصر في المفضلة بعد',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
+            return RefreshIndicator(
+              onRefresh: _reload,
+              color: Theme.of(context).colorScheme.primary,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: const A2ZEmptyState(
+                      icon: Icons.favorite_border_rounded,
+                      title: 'لا توجد عناصر في المفضلة بعد',
+                      message:
+                          'انقر على القلب ♥ بجانب أي منتج في السوق لحفظه هنا، أو على قلب «المفضلة» في صفحة أي متجر لحفظ المحل نفسه',
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'انقر على القلب ♥ بجانب أي منتج في السوق لحفظه هنا، أو على قلب «المفضلة» في صفحة أي متجر لحفظ المحل نفسه',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), height: 1.6),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );
           }
 
           return RefreshIndicator(
-            onRefresh: _loadFavs,
-            color: A2Z.primary,
+            onRefresh: _reload,
+            color: Theme.of(context).colorScheme.primary,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(A2ZSpace.lg, A2ZSpace.md, A2ZSpace.lg, A2ZSpace.xxl),
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.favorite_rounded, size: 16, color: A2Z.destructiveOf(context)),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${favStores.length + favProducts.length} عنصر محفوظ (${favStores.length} محل • ${favProducts.length} منتج)',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context)),
-                    ),
-                  ],
+                // ملخص العدد المحفوظ
+                A2ZCard(
+                  padding: const EdgeInsets.symmetric(horizontal: A2ZSpace.md, vertical: A2ZSpace.sm),
+                  child: Row(
+                    children: [
+                      Icon(Icons.favorite_rounded, size: 18, color: A2Z.destructiveOf(context)),
+                      const SizedBox(width: A2ZSpace.sm),
+                      Expanded(
+                        child: Text(
+                          '${favStores.length + favProducts.length} عنصر محفوظ',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                        ),
+                      ),
+                      A2ZBadge(
+                        label: '${favStores.length} محل',
+                        tone: A2ZTone.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      A2ZBadge(
+                        label: '${favProducts.length} منتج',
+                        tone: A2ZTone.success,
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: A2ZSpace.md),
 
                 // ================== المحلات المفضلة ♥ ==================
                 if (favStores.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      Icon(Icons.storefront_rounded, size: 15, color: A2Z.primary),
-                      const SizedBox(width: 6),
-                      Text('المحلات المفضلة', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
-                    ],
+                  A2ZSectionHeader(
+                    title: 'المحلات المفضلة',
+                    icon: Icons.storefront_rounded,
+                    padding: const EdgeInsets.only(bottom: A2ZSpace.sm),
                   ),
-                  const SizedBox(height: 8),
                   for (final s in favStores)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: A2Z.surfaceOf(context),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: A2Z.lineOf(context)),
-                      ),
-                      child: ListTile(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        leading: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: A2Z.primary.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(12),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: A2ZSpace.sm),
+                      child: A2ZCard(
+                        padding: EdgeInsets.zero,
+                        child: A2ZListTile(
+                          leading: A2ZAvatar(name: s.name, size: 44, circle: false),
+                          title: s.name,
+                          subtitle: '${s.category} • تقييم ${s.rating.toStringAsFixed(1)} ★',
+                          trailing: IconButton(
+                            tooltip: 'إزالة من المفضلة',
+                            icon: Icon(Icons.favorite_rounded, size: 20, color: A2Z.destructiveOf(context)),
+                            onPressed: () => _toggleFavorite('STORE', s.id),
                           ),
-                          alignment: Alignment.center,
-                          child: Text(s.emoji, style: const TextStyle(fontSize: 22)),
+                          onTap: () {
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerStoreDetailsView(store: s)));
+                          },
                         ),
-                        title: Text(
-                          s.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
-                        ),
-                        subtitle: Text(
-                          '${s.category} • تقييم ${s.rating.toStringAsFixed(1)} ★',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'إزالة من المفضلة',
-                          icon: const Icon(Icons.favorite_rounded, size: 20, color: Color(0xFFEF4444)),
-                          onPressed: () => _toggleFavorite('STORE', s.id),
-                        ),
-                        onTap: () {
-                          Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerStoreDetailsView(store: s)));
-                        },
                       ),
                     ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: A2ZSpace.md),
                 ],
 
                 // ================== المنتجات المفضلة ♥ ==================
                 if (favProducts.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      Icon(Icons.inventory_2_outlined, size: 15, color: A2Z.primary),
-                      const SizedBox(width: 6),
-                      Text('المنتجات المفضلة', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
-                    ],
+                  A2ZSectionHeader(
+                    title: 'المنتجات المفضلة',
+                    icon: Icons.inventory_2_outlined,
+                    padding: const EdgeInsets.only(bottom: A2ZSpace.sm),
                   ),
-                  const SizedBox(height: 8),
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
+                      mainAxisSpacing: A2ZSpace.md,
+                      crossAxisSpacing: A2ZSpace.md,
                       childAspectRatio: 0.74,
                     ),
                     itemCount: favProducts.length,
@@ -238,18 +229,18 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                       final p = favProducts[i];
                       final store = stores.where((s) => s.id == p.storeId).firstOrNull;
                       final isAdded = _addedFlashId == p.id;
-                      return GestureDetector(
-                        onTap: () {
-                          if (store == null) return;
-                          Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerStoreDetailsView(store: store)));
-                        },
-                        child: Container(
-                        decoration: BoxDecoration(
-                          color: A2Z.surfaceOf(context),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: A2Z.lineOf(context)),
-                        ),
-                        clipBehavior: Clip.antiAlias,
+                      final ColorScheme cs = Theme.of(ctx).colorScheme;
+                      return A2ZCard(
+                        padding: EdgeInsets.zero,
+                        radius: A2ZRadius.lg,
+                        onTap: store == null
+                            ? null
+                            : () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => CustomerStoreDetailsView(store: store)),
+                                );
+                              },
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -257,78 +248,93 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  ProductMediaImage(
-                                    category: p.category,
-                                    name: p.name,
-                                    size: double.infinity,
-                                    borderRadius: 0,
-                                    fit: BoxFit.cover,
-                                    // v16.24: صورة المنتج الحقيقية أولاً (نفس إصلاح الشبكة)
-                                    dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
+                                  ClipRRect(
+                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(A2ZRadius.lg - 1)),
+                                    child: ProductMediaImage(
+                                      category: p.category,
+                                      name: p.name,
+                                      size: double.infinity,
+                                      borderRadius: 0,
+                                      fit: BoxFit.cover,
+                                      // v16.24: صورة المنتج الحقيقية أولاً (نفس إصلاح الشبكة)
+                                      dataImage: (p.displayImage.startsWith('data:') ||
+                                              p.displayImage.startsWith('http'))
+                                          ? p.displayImage
+                                          : null,
+                                    ),
                                   ),
                                   // إزالة من المفضلة
                                   Positioned(
                                     top: 6,
                                     left: 6,
-                                    child: GestureDetector(
-                                      onTap: () => _toggleFavorite('PRODUCT', p.id),
-                                      child: Container(
-                                        width: 30,
-                                        height: 30,
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(alpha: 0.45),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.favorite_rounded, size: 15, color: Color(0xFFEF4444)),
+                                    child: Material(
+                                      color: cs.surface.withValues(alpha: 0.92),
+                                      shape: const CircleBorder(),
+                                      elevation: 1,
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => _toggleFavorite('PRODUCT', p.id),
+                                        child: Tooltip(
+                                          message: 'إزالة من المفضلة',
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(5),
+                                            child: Icon(
+                                              Icons.favorite_rounded,
+                                              size: 16,
+                                              color: A2Z.destructiveOf(ctx),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                   // اسم المتجر
-                                  Positioned(
-                                    bottom: 6,
-                                    right: 6,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.65),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        store?.name ?? 'متجر',
-                                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700),
-                                        maxLines: 1,
+                                  if ((store?.name ?? '').isNotEmpty)
+                                    Positioned(
+                                      bottom: 6,
+                                      right: 6,
+                                      left: 44,
+                                      child: Align(
+                                        alignment: AlignmentDirectional.centerStart,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.62),
+                                            borderRadius: BorderRadius.circular(A2ZRadius.sm),
+                                          ),
+                                          child: Text(
+                                            store!.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
                                   // إضافة سريعة للسلة
                                   Positioned(
                                     bottom: 6,
                                     left: 6,
-                                    child: GestureDetector(
-                                      onTap: () => _quickAdd(p, app),
-                                      child: Container(
-                                        width: 32,
-                                        height: 32,
-                                        decoration: BoxDecoration(
-                                          color: isAdded ? const Color(0xFF10B981) : A2Z.gold,
-                                          shape: BoxShape.circle,
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.25),
-                                              blurRadius: 6,
-                                              offset: const Offset(0, 2),
-                                            ),
-                                          ],
-                                        ),
-                                        child: Center(
-                                          child: Text(
-                                            isAdded ? '✓' : '+',
-                                            style: TextStyle(
+                                    child: Material(
+                                      color: isAdded ? cs.tertiary : A2Z.gold,
+                                      shape: const CircleBorder(),
+                                      elevation: 2,
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => _quickAdd(p, app),
+                                        child: Tooltip(
+                                          message: 'إضافة إلى السلة',
+                                          child: SizedBox(
+                                            width: 34,
+                                            height: 34,
+                                            child: Icon(
+                                              isAdded ? Icons.check_rounded : Icons.add_rounded,
+                                              size: 20,
                                               color: isAdded ? Colors.white : const Color(0xFF141005),
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.w900,
                                             ),
                                           ),
                                         ),
@@ -345,20 +351,29 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                                 children: [
                                   Text(
                                     p.name,
-                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: A2Z.inkOf(ctx),
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 3),
-                                  Text(
-                                    Money.fmt(p.price, withSymbol: true, cur: store?.currency ?? 'YER'),
-                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.primary, fontFamily: 'A2Z'),
+                                  A2ZMoneyText(
+                                    p.price,
+                                    currency: store?.currency ?? 'YER',
+                                    tone: A2ZTone.primary,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w900,
+                                      fontFamily: 'A2Z',
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                           ],
-                        ),
                         ),
                       );
                     },

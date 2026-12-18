@@ -316,7 +316,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
           IconButton(
             tooltip: 'زيادة الكمية',
             onPressed: () => _changeCartQty(it, 1),
-            icon: const Icon(Icons.add_rounded, size: 16, color: Color(0xFF059669)),
+            icon: Icon(Icons.add_rounded, size: 16, color: A2Z.okOf(context)),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
             style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
@@ -1436,18 +1436,18 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F7B3D).withValues(alpha: 0.08),
+                        color: A2Z.okSoftOf(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF0F7B3D).withValues(alpha: 0.35)),
+                        border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.verified_rounded, color: Color(0xFF0F7B3D), size: 17),
+                          Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 17),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'كود الخصم مُطبّق — الخصم ${Money.fmt(_previewData!['discount'] as int, withSymbol: true)}',
-                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF0B5D2E), fontWeight: FontWeight.w800),
+                              style: TextStyle(fontSize: 11.5, color: A2Z.okOf(context), fontWeight: FontWeight.w800),
                             ),
                           ),
                         ],

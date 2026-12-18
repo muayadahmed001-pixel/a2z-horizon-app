@@ -1,19 +1,23 @@
 // ============================================================
 // A2Z HORIZON — شاشة تتبع الطلب ودورة حياة التوصيل الحية
 // activities-screen.tsx: LiveTracker & OrderTrackingCard
+// v16.40 (المرحلة ب1): إعادة بناء على نظام التصميم A2Z Design Language 2.0
+// (A2ZPageScaffold + A2ZAppBar + A2ZCard + A2ZSectionHeader + A2ZEmptyState
+//  + A2ZErrorState + A2ZLoadingView + رموز الثيم) — وضع فاتح/ليلي.
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../core/constants.dart';
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
-import '../common/media_helpers.dart';
-import '../common/widgets.dart';
 import '../common/geo_qr_views.dart';
+import '../common/media_helpers.dart';
+import '../common/widgets.dart' hide A2ZAppBar;
+import '../design/a2z_design.dart';
 
 class CustomerOrderTrackingView extends StatefulWidget {
   final int orderId;
@@ -64,14 +68,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
 
   void _copy(String text, String label) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم نسخ $label: $text', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF0A1F44),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    showA2ZToast(context, 'تم نسخ $label: $text', type: A2ZToastType.success);
   }
 
   /// أرقام واتساب: نزع كل ما ليس رقماً وإضافة مفتاح اليمن (967) للرقم المحلي التسعة أرقام
@@ -95,15 +92,15 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     if (!mounted) return;
     final phone = rider?.phone.trim() ?? '';
     if (phone.isEmpty) {
-      toast(context, 'لم يُعيَّن كابتن بعد', error: true);
+      showA2ZToast(context, 'لم يُعيَّن كابتن بعد', type: A2ZToastType.error);
       return;
     }
     final uri = whatsapp ? Uri.parse('https://wa.me/${_waDigits(phone)}') : Uri(scheme: 'tel', path: phone);
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) toast(context, 'لا يوجد تطبيق لإتمام الاتصال', error: true);
+      if (!ok && mounted) showA2ZToast(context, 'لا يوجد تطبيق لإتمام الاتصال', type: A2ZToastType.error);
     } catch (_) {
-      if (mounted) toast(context, 'لا يوجد تطبيق لإتمام الاتصال', error: true);
+      if (mounted) showA2ZToast(context, 'لا يوجد تطبيق لإتمام الاتصال', type: A2ZToastType.error);
     }
   }
 
@@ -111,67 +108,28 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
 
-    return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(60),
-        child: Container(
-          decoration: BoxDecoration(
-            color: A2Z.surfaceOf(context),
-            border: Border(bottom: BorderSide(color: A2Z.lineOf(context))),
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  // زر الرجوع: تسمية وصول صريحة (كان بلا اسم في شجرة الدلالات)
-                  Semantics(
-                    label: 'رجوع',
-                    button: true,
-                    excludeSemantics: true,
-                    child: InkWell(
-                    onTap: () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: A2Z.surfaceOf(context),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: A2Z.lineOf(context)),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
-                    ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'تتبع الطلب والتسليم',
-                      style: TextStyle(
-                        fontFamily: 'A2Z',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: A2Z.inkOf(context),
-                      ),
-                    ),
-                  ),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.location_on_rounded, color: Color(0xFF2563EB), size: 22),
-                  ),
-                ],
+    return A2ZPageScaffold(
+      appBar: A2ZAppBar(
+        title: 'تتبع الطلب والتسليم',
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: A2ZSpace.sm),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: a2zToneColors(context, A2ZTone.primary).bg,
+                borderRadius: BorderRadius.circular(A2ZRadius.md),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.location_on_rounded,
+                color: a2zToneColors(context, A2ZTone.primary).fg,
+                size: 22,
               ),
             ),
           ),
-        ),
+        ],
       ),
       body: FutureBuilder<List<dynamic>>(
         future: Future.wait([
@@ -180,15 +138,22 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
         ]),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const A2ZLoadingView(label: 'جارٍ تحميل تفاصيل الطلب…');
           }
           // إصلاح: الفشل كان يُبقي المؤشر دوّاماً بلا مخرج
           if (snap.hasError) {
-            return ErrorRetryCard(label: 'تعذر تحميل الطلب', onRetry: () => context.read<AppState>().bump());
+            return A2ZErrorState(
+              message: 'تعذر تحميل الطلب — تحقّق من الاتصال وحاول مجدداً',
+              onRetry: () => context.read<AppState>().bump(),
+            );
           }
           final rawOrder = snap.data![0];
           if (rawOrder == null || rawOrder is! Order) {
-            return const Center(child: Text('الطلب غير موجود أو تم حذفه'));
+            return const A2ZEmptyState(
+              icon: Icons.receipt_long_rounded,
+              title: 'الطلب غير موجود أو تم حذفه',
+              message: 'ربما حُذف الطلب أو لم يعد متاحاً في سجلّك',
+            );
           }
           final o = rawOrder;
           final items = (snap.data![1] as List<OrderItem>?) ?? [];
@@ -202,50 +167,51 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               final storeCategory = store?.category ?? 'مطاعم';
               // تسمية مرحلة التحضير تتبع نشاط المتجر الحقيقي (لا «مطبخ» لمتجر غير مطعم)
               final stages = _stagesFor(store?.category ?? '');
+              final bool isActive = o.status != OrderStatus.cancelled && o.status != OrderStatus.delivered;
 
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(A2ZSpace.lg, A2ZSpace.md, A2ZSpace.lg, A2ZSpace.xxl),
                 children: [
                   // بطاقة ترويسة المتجر والطلب
                   _buildStoreHeaderCard(o, storeName, storeCategory),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: A2ZSpace.md),
 
                   // خريطة التوصيل الحية التفاعلية (REQ: Map-Kit Parity)
-                  if (o.status != OrderStatus.cancelled && o.status != OrderStatus.delivered) ...[
+                  if (isActive) ...[
                     A2ZDeliveryMapView(
                       orderCode: 'ORD-${o.id}',
                       storeName: storeName,
                       customerAddress: o.address,
                       onCallDriver: () => _contactRider(o, whatsapp: false),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: A2ZSpace.md),
                   ],
 
                   // كرت الرمز السري PIN للتسليم
-                  if (o.status != OrderStatus.cancelled && o.status != OrderStatus.delivered) ...[
+                  if (isActive) ...[
                     _buildDeliveryPinCard(o, o.deliveryPin),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: A2ZSpace.md),
                   ],
 
                   // خط سير المراحل الست التفاعلي
                   _buildStagesTimeline(currentStage, o.status == OrderStatus.cancelled, stages),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: A2ZSpace.md),
 
                   // كرت كابتن التوصيل والتواصل
                   _buildDriverDispatchCard(o),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: A2ZSpace.md),
 
                   // قائمة تفاصيل ومحتويات الطلب
                   _buildOrderDetailsCard(o, items),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: A2ZSpace.md),
 
                   // تقييم الخدمة عند الاكتمال
                   if (o.status == OrderStatus.delivered) ...[
                     _buildRatingCard(o),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: A2ZSpace.md),
                   ],
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: A2ZSpace.lg),
                 ],
               );
             },
@@ -256,24 +222,11 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
   }
 
   Widget _buildStoreHeaderCard(Order o, String storeName, String storeCategory) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: A2Z.surfaceOf(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: A2Z.lineOf(context)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return A2ZCard(
       child: Row(
         children: [
           StoreMediaAvatar(category: storeCategory, name: storeName, size: 54, borderRadius: 16),
-          const SizedBox(width: 14),
+          const SizedBox(width: A2ZSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,89 +264,81 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
   }
 
   Widget _buildDeliveryPinCard(Order o, String pin) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ({Color fg, Color bg, Color border}) tone = a2zToneColors(context, A2ZTone.primary);
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(A2ZSpace.lg),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
+        gradient: LinearGradient(
+          colors: [tone.bg, cs.primaryContainer.withValues(alpha: 0.65)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFF93C5FD), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1D4ED8).withValues(alpha: 0.12),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(A2ZRadius.xl),
+        border: Border.all(color: tone.border, width: 1.2),
+        boxShadow: A2ZShadow.card(context),
       ),
       child: Column(
         children: [
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.vpn_key_rounded, color: Color(0xFF1D4ED8), size: 20),
-              SizedBox(width: 8),
-              Text(
-                'رمز استلامك السري (Delivery PIN)',
-                style: TextStyle(
-                  fontFamily: 'A2Z',
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF1E3A8A),
+              Icon(Icons.vpn_key_rounded, color: tone.fg, size: 20),
+              const SizedBox(width: A2ZSpace.sm),
+              Flexible(
+                child: Text(
+                  'رمز استلامك السري (Delivery PIN)',
+                  style: TextStyle(
+                    fontFamily: 'A2Z',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w900,
+                    color: cs.onPrimaryContainer,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: A2ZSpace.md),
           InkWell(
             onTap: () => _copy(pin, 'رمز الاستلام'),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(A2ZRadius.lg),
             child: Semantics(
               label: 'نسخ رمز الاستلام',
               button: true,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF60A5FA), width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: cs.surface,
+                  borderRadius: BorderRadius.circular(A2ZRadius.lg),
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.65), width: 1.5),
+                  boxShadow: A2ZShadow.card(context),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       pin.split('').join('   '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 28,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0D47A1),
+                        color: cs.primary,
                         letterSpacing: 4,
                       ),
                       textDirection: TextDirection.ltr,
                     ),
-                    const SizedBox(width: 14),
-                    const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF1D4ED8)),
-                ],
+                    const SizedBox(width: A2ZSpace.md),
+                    Icon(Icons.copy_rounded, size: 18, color: cs.primary),
+                  ],
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: A2ZSpace.sm),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF1D4ED8),
-              side: const BorderSide(color: Color(0xFF3B82F6)),
+              foregroundColor: tone.fg,
+              side: BorderSide(color: tone.border),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             ),
             onPressed: () {
@@ -406,14 +351,14 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             icon: const Icon(Icons.qr_code_2_rounded, size: 20),
             label: const Text('عرض رمز وكود QR الدوار', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            '🔒 أعطِ هذا الرمز للكابتن فقط عند استلام طلبك يداً بيد للإفراج عن الضمان المالي',
+          const SizedBox(height: A2ZSpace.sm),
+          Text(
+            'أعطِ هذا الرمز للكابتن فقط عند استلام طلبك يداً بيد للإفراج عن الضمان المالي',
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF1E40AF),
+              color: cs.onPrimaryContainer,
               height: 1.45,
             ),
             textAlign: TextAlign.center,
@@ -424,18 +369,22 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
   }
 
   Widget _buildStagesTimeline(int currentStage, bool isCancelled, List<(String, IconData)> stages) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final A2ZTokens t = A2ZTokens.of(context);
+
     if (isCancelled) {
+      final ({Color fg, Color bg, Color border}) danger = a2zToneColors(context, A2ZTone.danger);
       return Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(A2ZSpace.lg),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFFECACA)),
+          color: danger.bg,
+          borderRadius: BorderRadius.circular(A2ZRadius.xl),
+          border: Border.all(color: danger.border),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Icon(Icons.cancel_rounded, color: Color(0xFFDC2626), size: 26),
-            SizedBox(width: 12),
+            Icon(Icons.cancel_rounded, color: danger.fg, size: 26),
+            const SizedBox(width: A2ZSpace.md),
             Expanded(
               child: Text(
                 'تم إلغاء هذا الطلب وإعادة المبلغ المحجوز بالكامل إلى محفظتك.',
@@ -443,7 +392,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   fontFamily: 'A2Z',
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF991B1B),
+                  color: danger.fg,
                 ),
               ),
             ),
@@ -452,44 +401,41 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: A2Z.surfaceOf(context),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: A2Z.lineOf(context)),
-      ),
+    return A2ZCard(
+      padding: const EdgeInsets.all(A2ZSpace.lg),
+      radius: A2ZRadius.xl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'مراحل التوصيل الحية',
-            style: TextStyle(
-              fontFamily: 'A2Z',
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              color: A2Z.inkOf(context),
-            ),
+          Row(
+            children: [
+              Icon(Icons.timeline_rounded, size: 18, color: cs.primary),
+              const SizedBox(width: A2ZSpace.sm),
+              Text(
+                'مراحل التوصيل الحية',
+                style: TextStyle(
+                  fontFamily: 'A2Z',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                  color: A2Z.inkOf(context),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: A2ZSpace.lg),
           ...List.generate(stages.length, (idx) {
             final stage = stages[idx];
             final isDone = idx < currentStage;
             final isCurrent = idx == currentStage;
             final isLast = idx == stages.length - 1;
 
-            Color circleColor;
-            Color iconColor;
-            if (isDone) {
-              circleColor = const Color(0xFF10B981);
-              iconColor = Colors.white;
-            } else if (isCurrent) {
-              circleColor = const Color(0xFF2563EB);
-              iconColor = Colors.white;
-            } else {
-              circleColor = const Color(0xFFE2E8F0);
-              iconColor = const Color(0xFF94A3B8);
-            }
+            final Color circleColor = isDone
+                ? t.success
+                : isCurrent
+                    ? cs.primary
+                    : A2Z.softBgOf(context);
+            final Color iconColor = isDone || isCurrent ? cs.surface : A2Z.ink3Of(context);
+            final Color lineColor = isDone ? t.success : A2Z.lineOf(context);
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -505,10 +451,10 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                         boxShadow: isCurrent
                             ? [
                                 BoxShadow(
-                                  color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                                  color: cs.primary.withValues(alpha: 0.35),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
-                                )
+                                ),
                               ]
                             : null,
                       ),
@@ -523,11 +469,11 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                       Container(
                         width: 2.5,
                         height: 28,
-                        color: isDone ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
+                        color: lineColor,
                       ),
                   ],
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: A2ZSpace.md),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -538,7 +484,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                         fontSize: isCurrent ? 13 : 12,
                         fontWeight: isCurrent ? FontWeight.w900 : (isDone ? FontWeight.w700 : FontWeight.w500),
                         color: isCurrent
-                            ? const Color(0xFF2563EB)
+                            ? cs.primary
                             : (isDone ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
                       ),
                     ),
@@ -553,27 +499,23 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
   }
 
   Widget _buildDriverDispatchCard(Order o) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: A2Z.surfaceOf(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: A2Z.lineOf(context)),
-      ),
+    final ({Color fg, Color bg, Color border}) primary = a2zToneColors(context, A2ZTone.primary);
+    final ({Color fg, Color bg, Color border}) success = a2zToneColors(context, A2ZTone.success);
+    return A2ZCard(
       child: Row(
         children: [
           Container(
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFDBEAFE)),
+              color: primary.bg,
+              borderRadius: BorderRadius.circular(A2ZRadius.lg),
+              border: Border.all(color: primary.border),
             ),
             alignment: Alignment.center,
-            child: const Icon(Icons.two_wheeler_rounded, color: Color(0xFF2563EB), size: 26),
+            child: Icon(Icons.two_wheeler_rounded, color: primary.fg, size: 26),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: A2ZSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -600,19 +542,15 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               ],
             ),
           ),
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'اتصال بالكابتن',
-                icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFF2563EB), size: 22),
-                onPressed: () => _contactRider(o, whatsapp: false),
-              ),
-              IconButton(
-                tooltip: 'واتساب الكابتن',
-                icon: const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF10B981), size: 22),
-                onPressed: () => _contactRider(o, whatsapp: true),
-              ),
-            ],
+          IconButton(
+            tooltip: 'اتصال بالكابتن',
+            icon: Icon(Icons.phone_in_talk_rounded, color: primary.fg, size: 22),
+            onPressed: () => _contactRider(o, whatsapp: false),
+          ),
+          IconButton(
+            tooltip: 'واتساب الكابتن',
+            icon: Icon(Icons.chat_bubble_outline_rounded, color: success.fg, size: 22),
+            onPressed: () => _contactRider(o, whatsapp: true),
           ),
         ],
       ),
@@ -620,13 +558,8 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
   }
 
   Widget _buildOrderDetailsCard(Order o, List<OrderItem> items) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: A2Z.surfaceOf(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: A2Z.lineOf(context)),
-      ),
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return A2ZCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -639,13 +572,13 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               color: A2Z.inkOf(context),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: A2ZSpace.md),
           ...items.map((item) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
                   children: [
                     ProductMediaImage(category: '', name: item.name, size: 40, borderRadius: 10),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: A2ZSpace.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -676,6 +609,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: A2ZSpace.sm),
                     Text(
                       Money.fmt(item.price * item.qty, withSymbol: true, cur: o.currency),
                       style: TextStyle(
@@ -689,16 +623,16 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   ],
                 ),
               )),
-          const Divider(height: 20, color: Color(0xFFE2E8F0)),
+          Divider(height: 20, color: A2Z.lineOf(context)),
           _buildRow('أجرة التوصيل', Money.fmt(o.deliveryFee, withSymbol: true, cur: o.currency)),
           const SizedBox(height: 6),
           _buildRow(
             'الإجمالي النهائي',
             Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency),
             bold: true,
-            color: A2Z.primary,
+            color: cs.primary,
           ),
-          const Divider(height: 20, color: Color(0xFFE2E8F0)),
+          Divider(height: 20, color: A2Z.lineOf(context)),
           _buildRow('طريقة الدفع', o.isPrepaid ? 'محفظة (ضمان مالي)' : 'نقداً عند التسليم'),
           const SizedBox(height: 6),
           _buildRow('عنوان التوصيل', o.address),
@@ -724,6 +658,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        const SizedBox(width: A2ZSpace.sm),
         Flexible(
           child: Text(
             value,
@@ -746,13 +681,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
   Widget _buildRatingCard(Order o) {
     final rating = _selectedRating ?? o.clientRating?.toInt() ?? 5;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: A2Z.surfaceOf(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: A2Z.lineOf(context)),
-      ),
+    return A2ZCard(
       child: Column(
         children: [
           Text(
@@ -764,7 +693,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               color: A2Z.inkOf(context),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: A2ZSpace.sm),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(
@@ -777,7 +706,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                 },
                 icon: Icon(
                   i < rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                  color: Colors.amber,
+                  color: A2Z.gold,
                   size: 32,
                 ),
               ),
