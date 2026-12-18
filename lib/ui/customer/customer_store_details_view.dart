@@ -17,7 +17,7 @@ import '../../core/arabic_command_parser.dart';
 import '../../core/constants.dart' show SettingsKeys;
 import '../../core/format.dart';
 import '../../core/sale_methods.dart' show ProductMethodInfo;
-import '../../core/theme.dart';
+import '../design/a2z_design.dart' hide A2ZAppBar;
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/geo_qr_views.dart';
@@ -787,7 +787,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.delivery_dining, color: A2Z.royalBlue, size: 18),
+                            const Icon(Icons.delivery_dining, size: 18),
                             const SizedBox(width: 6),
                             // v16.19 (تدقيق): النص داخل Flexible — الصف كان يتجاوز
                             // حدّ البطاقة على الشاشات الضيقة ومع تكبير خط النظام
@@ -801,7 +801,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
-                                  color: widget.store.minFreeDelivery > 0 ? const Color(0xFF166534) : A2Z.inkOf(context),
+                                  color: widget.store.minFreeDelivery > 0 ? A2Z.okOf(context) : A2Z.inkOf(context),
                                 ),
                               ),
                             ),
@@ -819,7 +819,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                             Icon(
                               widget.store.openByHours ? Icons.schedule_rounded : Icons.schedule_outlined,
                               size: 15,
-                              color: widget.store.openByHours ? Color(0xFF166534) : A2Z.destructiveOf(context),
+                              color: widget.store.openByHours ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                             ),
                             const SizedBox(width: 5),
                             Expanded(
@@ -828,7 +828,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
-                                  color: widget.store.openByHours ? Color(0xFF166534) : A2Z.destructiveOf(context),
+                                  color: widget.store.openByHours ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                                 ),
                               ),
                             ),
@@ -839,7 +839,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                             padding: const EdgeInsets.only(top: 4),
                             child: Row(
                               children: [
-                                const Icon(Icons.phone_rounded, size: 15, color: A2Z.royalBlue),
+                                Icon(Icons.phone_rounded, size: 15, color: A2Z.primaryOf(context)),
                                 const SizedBox(width: 5),
                                 Expanded(
                                   child: Text('هاتف المتجر: ${widget.store.phone}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
@@ -858,10 +858,10 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(8), border: Border.all(color: A2Z.okOf(context), width: 1)),
                                     child: Row(
-                                      children: const [
-                                        Icon(Icons.call_rounded, size: 13, color: Color(0xFF166534)),
-                                        SizedBox(width: 4),
-                                        Text('اتصال', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF166534))),
+                                      children: [
+                                        Icon(Icons.call_rounded, size: 13, color: A2Z.okOf(context)),
+                                        const SizedBox(width: 4),
+                                        Text('اتصال', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
                                       ],
                                     ),
                                   ),
@@ -875,8 +875,8 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                   OutlinedButton.icon(
                     onPressed: _openStoreMap,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: A2Z.royalBlue,
-                      side: const BorderSide(color: Color(0xFFBFDBFE)),
+                      foregroundColor: A2Z.primaryOf(context),
+                      side: BorderSide(color: A2Z.primaryOf(context).withValues(alpha: 0.35)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     ),
@@ -1017,16 +1017,17 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                         ? _products.where((p) => p.sectionId == chip['sectionId']).length
                         : (cat == 'الكل' ? _products.length : _products.where((p) => p.category == cat).length);
                     final active = cat == _selectedCategory;
+                    final Color activeFg = Theme.of(ctx).colorScheme.onPrimary;
                     return GestureDetector(
                       onTap: () => setState(() => _selectedCategory = cat),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          color: active ? A2Z.royalBlue : A2Z.surfaceOf(context),
+                          color: active ? A2Z.primaryOf(ctx) : A2Z.surfaceOf(ctx),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: active ? A2Z.royalBlue : A2Z.lineOf(context)),
+                          border: Border.all(color: active ? A2Z.primaryOf(ctx) : A2Z.lineOf(ctx)),
                           boxShadow: active
-                              ? [BoxShadow(color: A2Z.royalBlue.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3))]
+                              ? [BoxShadow(color: A2Z.primaryOf(ctx).withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3))]
                               : null,
                         ),
                         child: Row(
@@ -1038,7 +1039,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                 Icon(
                                   MediaHelpers.getCategoryIcon(cat),
                                   size: 14,
-                                  color: active ? Colors.white : A2Z.ink3Of(context),
+                                  color: active ? activeFg : A2Z.ink3Of(ctx),
                                 ),
                               const SizedBox(width: 6),
                             ],
@@ -1047,7 +1048,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                                color: active ? Colors.white : A2Z.inkOf(context),
+                                color: active ? activeFg : A2Z.inkOf(ctx),
                               ),
                             ),
                             if (cat != 'الكل') ...[
@@ -1055,7 +1056,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: active ? Colors.white.withValues(alpha: 0.25) : (isSection ? A2Z.royalBlue.withValues(alpha: 0.08) : const Color(0xFFF1F5F9)),
+                                  color: active ? activeFg.withValues(alpha: 0.25) : (isSection ? A2Z.primaryOf(ctx).withValues(alpha: 0.10) : A2Z.softBgOf(ctx)),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
@@ -1063,7 +1064,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w900,
-                                    color: active ? Colors.white : A2Z.ink3Of(context),
+                                    color: active ? activeFg : A2Z.ink3Of(ctx),
                                   ),
                                 ),
                               ),
@@ -1090,11 +1091,11 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.search_off_rounded, size: 64, color: Color(0xFFCBD5E1)),
+                      Icon(Icons.search_off_rounded, size: 64, color: A2Z.lineOf(context)),
                       const SizedBox(height: 12),
                       Text(
                         _searchQuery.isNotEmpty ? 'لا نتائج مطابقة لـ «$_searchQuery»' : 'لا منتجات متوفرة في هذه الفئة',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: A2Z.ink2),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
                       ),
                       const SizedBox(height: 8),
                       TextButton(
@@ -1126,12 +1127,12 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                         color: A2Z.surfaceOf(ctx),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: qty > 0 ? const Color(0xFF93C5FD) : A2Z.lineOf(ctx),
+                          color: qty > 0 ? A2Z.primaryOf(ctx).withValues(alpha: 0.55) : A2Z.lineOf(ctx),
                           width: qty > 0 ? 1.5 : 1.0,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: qty > 0 ? A2Z.royalBlue.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.02),
+                            color: qty > 0 ? A2Z.primaryOf(ctx).withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.02),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
@@ -1163,10 +1164,18 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                       right: 4,
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                        decoration: BoxDecoration(color: const Color(0xFFB45309), borderRadius: BorderRadius.circular(6)),
-                                        child: const Text(
+                                        decoration: BoxDecoration(
+                                          color: a2zToneColors(ctx, A2ZTone.warning).bg,
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: a2zToneColors(ctx, A2ZTone.warning).border),
+                                        ),
+                                        child: Text(
                                           'سعر خاص',
-                                          style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
+                                          style: TextStyle(
+                                            color: a2zToneColors(ctx, A2ZTone.warning).fg,
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.w900,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1214,7 +1223,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                   Text(
                                                     '${Money.fmt(hasOffer ? offerPrice : p.advertisedUnitPrice)} ر.ي${p.stepUnits != 1 ? ' / ${p.stepUnits == p.stepUnits.roundToDouble() ? p.stepUnits.round() : p.stepUnits} ${p.unit}' : ''}',
                                                     style: TextStyle(
-                                                      color: hasOffer ? Colors.deepOrange : A2Z.royalBlue,
+                                                      color: hasOffer ? a2zToneColors(context, A2ZTone.danger).fg : A2Z.primaryOf(context),
                                                       fontWeight: FontWeight.w900,
                                                       fontSize: 14,
                                                     ),
@@ -1228,8 +1237,19 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                     const SizedBox(width: 5),
                                                     Container(
                                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                                      decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFFDBA74))),
-                                                      child: Text(off.badgeText, style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFF9A3412))),
+                                                      decoration: BoxDecoration(
+                                                        color: a2zToneColors(ctx, A2ZTone.warning).bg,
+                                                        borderRadius: BorderRadius.circular(4),
+                                                        border: Border.all(color: a2zToneColors(ctx, A2ZTone.warning).border),
+                                                      ),
+                                                      child: Text(
+                                                        off.badgeText,
+                                                        style: TextStyle(
+                                                          fontSize: 8.5,
+                                                          fontWeight: FontWeight.w900,
+                                                          color: a2zToneColors(ctx, A2ZTone.warning).fg,
+                                                        ),
+                                                      ),
                                                     ),
                                                   ],
                                                 ],
@@ -1246,8 +1266,12 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                             onPressed: _rowAddOnPressed(p),
                                             style: ElevatedButton.styleFrom(
                                               // v16.24: زر واحد نشط دائماً — بلا حالة «انتهت الكمية"
-                                              backgroundColor: p.hasSpecialPrice ? const Color(0xFFB45309) : A2Z.royalBlue,
-                                              foregroundColor: Colors.white,
+                                              backgroundColor: p.hasSpecialPrice
+                                                  ? A2ZTokens.of(ctx).warning
+                                                  : A2Z.primaryOf(ctx),
+                                              foregroundColor: p.hasSpecialPrice
+                                                  ? (Theme.of(ctx).brightness == Brightness.dark ? Colors.black : Colors.white)
+                                                  : Theme.of(ctx).colorScheme.onPrimary,
                                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                               elevation: 0,
@@ -1264,16 +1288,16 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                         else
                                           Container(
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFEFF6FF),
+                                              color: A2Z.softBgOf(ctx),
                                               borderRadius: BorderRadius.circular(12),
-                                              border: Border.all(color: const Color(0xFFBFDBFE)),
+                                              border: Border.all(color: A2Z.primaryOf(ctx).withValues(alpha: 0.30)),
                                             ),
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 IconButton(
                                                   tooltip: 'تقليل الكمية',
-                                                  icon: const Icon(Icons.remove, size: 16, color: A2Z.royalBlue),
+                                                  icon: Icon(Icons.remove, size: 16, color: A2Z.primaryOf(ctx)),
                                                   onPressed: () => _updateQty(p.id, qty - 1),
                                                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                                   padding: EdgeInsets.zero,
@@ -1284,7 +1308,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                                 ),
                                                 IconButton(
                                                   tooltip: 'زيادة الكمية',
-                                                  icon: const Icon(Icons.add, size: 16, color: A2Z.royalBlue),
+                                                  icon: Icon(Icons.add, size: 16, color: A2Z.primaryOf(ctx)),
                                                   onPressed: _rowIncOnPressed(p, qty),
                                                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                                   padding: EdgeInsets.zero,
@@ -1343,28 +1367,28 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                     elevation: 6,
                   ),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: A2Z.royalBlue,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '$_cartCount',
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          const Text(
-                            'عرض السلة وإتمام الطلب',
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-                          ),
-                        ],
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: A2Z.royalBlue,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '$_cartCount',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Colors.white),
+                        ),
                       ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          'عرض السلة وإتمام الطلب',
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Text(
                         '${Money.fmt(_cartTotalYer)} ر.ي',
                         style: const TextStyle(
@@ -1647,16 +1671,16 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: isActive ? const Color(0xFFEFF6FF) : Colors.white,
+        color: isActive ? A2Z.primaryOf(context).withValues(alpha: 0.10) : A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isActive ? A2Z.royalBlue : const Color(0xFFCBD5E1), width: isActive ? 1.5 : 1.0),
+        border: Border.all(color: isActive ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: isActive ? 1.5 : 1.0),
       ),
       child: Text(
         '$label: ${Money.fmt(price)} ر.ي ($minQty)',
         style: TextStyle(
           fontSize: 10.5,
           fontWeight: isActive ? FontWeight.w900 : FontWeight.w600,
-          color: isActive ? A2Z.royalBlue : A2Z.ink2,
+          color: isActive ? A2Z.primaryOf(context) : A2Z.inkOf(context),
         ),
       ),
     );
@@ -1677,14 +1701,14 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               flex: 2,
               child: Text(
                 p.stepsLabel(q),
-                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.royalBlue : A2Z.ink2),
+                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.primaryOf(context) : A2Z.inkOf(context)),
               ),
             ),
             Expanded(
               flex: 2,
               child: Text(
                 '${Money.fmt(perStep)} ر.ي / ${p.unit}',
-                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.royalBlue : A2Z.ink2),
+                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.primaryOf(context) : A2Z.inkOf(context)),
               ),
             ),
             Expanded(
@@ -1692,7 +1716,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               child: Text(
                 '${Money.fmt(perStep * q)} ر.ي',
                 textAlign: TextAlign.left,
-                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.royalBlue : A2Z.ink2),
+                style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w900 : FontWeight.w600, color: active ? A2Z.primaryOf(context) : A2Z.inkOf(context)),
               ),
             ),
           ],
@@ -1702,14 +1726,14 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: A2Z.softBgOf(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: A2Z.lineOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('جدول الحسبة — السعر يتغير مع الكمية تلقائياً:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF1E40AF))),
+          Text('جدول الحسبة — السعر يتغير مع الكمية تلقائياً:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
           const SizedBox(height: 4),
           ...rows,
         ],
@@ -1954,7 +1978,13 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                   ),
                 Text(
                   '${Money.fmt(_selectedVariant == null && _offer?.offerPrice != null && _offer!.offerPrice! < p.advertisedUnitPrice ? _offer!.offerPrice! : (_variantUnitMinor ?? p.advertisedUnitPrice))} ر.ي',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _selectedVariant == null && _offer?.offerPrice != null && _offer!.offerPrice! < p.advertisedUnitPrice ? Colors.deepOrange : A2Z.royalBlue),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: _selectedVariant == null && _offer?.offerPrice != null && _offer!.offerPrice! < p.advertisedUnitPrice
+                        ? a2zToneColors(context, A2ZTone.danger).fg
+                        : A2Z.primaryOf(context),
+                  ),
                 ),
               ],
             ),
@@ -1964,7 +1994,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 alignment: AlignmentDirectional.centerEnd,
                 child: Text(
                   'العرض ساري حتى ${_offer!.expiresAt.substring(0, 10)}${_offer!.badgeText.isNotEmpty ? ' • ${_offer!.badgeText}' : ''}',
-                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.deepOrange.shade700),
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: a2zToneColors(context, A2ZTone.warning).fg),
                 ),
               ),
 
@@ -1985,10 +2015,18 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                         children: [
                           for (final val in {for (final v in _variants) v.options[axis] ?? ''}.where((e) => e.isNotEmpty))
                             ChoiceChip(
-                              label: Text(val, style: TextStyle(fontSize: 11.5, fontWeight: _selected[axis] == val ? FontWeight.w900 : FontWeight.w600, color: _selected[axis] == val ? Colors.white : null)),
+                              label: Text(
+                                val,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: _selected[axis] == val ? FontWeight.w900 : FontWeight.w600,
+                                  color: _selected[axis] == val ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
+                                ),
+                              ),
                               selected: _selected[axis] == val,
                               onSelected: (_) => setState(() => _selected[axis] = val),
-                              selectedColor: A2Z.royalBlue,
+                              selectedColor: A2Z.primaryOf(context),
+                              backgroundColor: A2Z.softBgOf(context),
                             ),
                         ],
                       ),
@@ -2034,9 +2072,9 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
+                  color: A2Z.okSoftOf(context),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                  border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.32)),
                 ),
                 child: Row(
                   children: [
@@ -2045,7 +2083,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                     Expanded(
                       child: Text(
                         'وفرت لأنك طلبت $tierLabel — انخفض السعر تلقائياً إلى ${Money.fmt(p.effectivePriceForQty(_qty))} ر.ي للـ${p.unit}',
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context)),
                       ),
                     ),
                   ],
@@ -2057,20 +2095,20 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.auto_graph, size: 14, color: A2Z.royalBlue),
+                        Icon(Icons.auto_graph, size: 14, color: A2Z.primaryOf(context)),
                         const SizedBox(width: 6),
                         Text(
                           'شرائح خصم الكميات (ينخفض السعر آلياً حسب الكمية):',
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: Colors.grey.shade800),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.inkOf(context)),
                         ),
                       ],
                     ),
@@ -2099,9 +2137,9 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _selectedOptions.containsKey(gi) ? A2Z.primaryOf(context).withValues(alpha: 0.08) : A2Z.softBgOf(context),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _selectedOptions.containsKey(gi) ? A2Z.royalBlue : const Color(0xFFE2E8F0), width: _selectedOptions.containsKey(gi) ? 1.4 : 1),
+                    border: Border.all(color: _selectedOptions.containsKey(gi) ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: _selectedOptions.containsKey(gi) ? 1.4 : 1),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2110,14 +2148,14 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                         children: [
                           Text(
                             groups[gi].title,
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900),
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
                           ),
                           const SizedBox(width: 6),
                           if (groups[gi].requiredGroup)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(4)),
-                              child: const Text('إجباري', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFF991B1B))),
+                              decoration: BoxDecoration(color: A2Z.badSoftOf(context), borderRadius: BorderRadius.circular(4)),
+                              child: Text('إجباري', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context))),
                             ),
                         ],
                       ),
@@ -2139,16 +2177,16 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: _selectedOptions[gi] == oi ? const Color(0xFFEFF6FF) : Colors.white,
+                                  color: _selectedOptions[gi] == oi ? A2Z.primaryOf(context).withValues(alpha: 0.10) : A2Z.surfaceOf(context),
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: _selectedOptions[gi] == oi ? A2Z.royalBlue : const Color(0xFFCBD5E1), width: _selectedOptions[gi] == oi ? 1.5 : 1),
+                                  border: Border.all(color: _selectedOptions[gi] == oi ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: _selectedOptions[gi] == oi ? 1.5 : 1),
                                 ),
                                 child: Text(
                                   '${groups[gi].options[oi].name}${groups[gi].options[oi].extraMinor > 0 ? ' +${Money.fmt(groups[gi].options[oi].extraMinor)}' : ''}',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: _selectedOptions[gi] == oi ? FontWeight.w900 : FontWeight.w600,
-                                    color: _selectedOptions[gi] == oi ? A2Z.royalBlue : A2Z.ink2,
+                                    color: _selectedOptions[gi] == oi ? A2Z.primaryOf(context) : A2Z.inkOf(context),
                                   ),
                                 ),
                               ),
@@ -2201,18 +2239,18 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: a2zToneColors(context, A2ZTone.primary).bg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                  border: Border.all(color: a2zToneColors(context, A2ZTone.primary).border),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.schedule_rounded, size: 15, color: Color(0xFF1E40AF)),
+                    Icon(Icons.schedule_rounded, size: 15, color: a2zToneColors(context, A2ZTone.primary).fg),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         ServiceAvailability.parse(p.availableTimesJson)?.humanLabel() ?? 'أوقات التوفر تُحدد بالاتفاق مع التاجر عبر الحجز',
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF1E40AF)),
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: a2zToneColors(context, A2ZTone.primary).fg),
                       ),
                     ),
                   ],
@@ -2224,13 +2262,13 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: a2zToneColors(context, A2ZTone.primary).bg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                  border: Border.all(color: a2zToneColors(context, A2ZTone.primary).border),
                 ),
-                child: const Text(
+                child: Text(
                   '🔄 متوفر عند الطلب — نموذج A2Z: يُجهّز المنتج عند طلبك، اطلب وسيتم التوفير',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF1E40AF)),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: a2zToneColors(context, A2ZTone.primary).fg),
                 ),
               ),
             ],
@@ -2253,8 +2291,8 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 selected: {_orderMode},
                 onSelectionChanged: (sel) => setState(() => _orderMode = sel.first),
                 style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor: const Color(0xFFEFF6FF),
-                  selectedForegroundColor: A2Z.royalBlue,
+                  selectedBackgroundColor: A2Z.primaryOf(context).withValues(alpha: 0.14),
+                  selectedForegroundColor: A2Z.primaryOf(context),
                 ),
               ),
               if (priceMode) ...[
@@ -2276,21 +2314,21 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: A2Z.okSoftOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.32)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.scale_rounded, size: 15, color: Color(0xFF166534)),
+                            Icon(Icons.scale_rounded, size: 15, color: A2Z.okOf(context)),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 'تحصل على: ${p.stepsLabel(priceSteps)}${p.unit.contains('كيلو') || p.unit.contains('كجم') ? ' (${(priceSteps * p.stepUnits * 1000).round()} جرام)' : ''}',
-                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context)),
                               ),
                             ),
                           ],
@@ -2300,7 +2338,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                           priceActual != Money.parse(_amountCtrl.text)
                               ? 'القيمة الفعلية: ${Money.fmt(priceActual)} ر.ي — تقريب لأقرب ${p.stepsLabel(1)}${p.effectivePriceForQty(priceSteps) != p.price ? ' • ${p.tierLabelForQty(priceSteps)}' : ''}'
                               : p.tierLabelForQty(priceSteps),
-                          style: const TextStyle(fontSize: 10.5, color: Color(0xFF166534)),
+                          style: TextStyle(fontSize: 10.5, color: A2Z.okOf(context)),
                         ),
                         if (p.tracksQuantity && priceSteps > maxSteps)
                           Text('تتجاوز المتاح حالياً — خفّف الكمية أو المبلغ', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context))),
@@ -2329,12 +2367,12 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFB91C1C)),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : Icon(
                             Icons.mic_rounded,
                             size: 22,
-                            color: _speechReady ? const Color(0xFFB91C1C) : A2Z.ink3Of(context),
+                            color: _speechReady ? A2Z.destructiveOf(context) : A2Z.ink3Of(context),
                           ),
                     onPressed: _toggleMic,
                   ),
@@ -2343,18 +2381,18 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 ),
               ),
               if (_listening)
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text('🎙️ اسمعك الآن… تحدث بوضوح: «بالفين سمك» أو «خمس ألف فواكه»', style: TextStyle(fontSize: 10.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w800)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('🎙️ اسمعك الآن… تحدث بوضوح: «بالفين سمك» أو «خمس ألف فواكه»', style: TextStyle(fontSize: 10.5, color: A2Z.destructiveOf(context), fontWeight: FontWeight.w800)),
                 ),
               if (_detectedAmount != null && _noteCtrl.text.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: a2zToneColors(context, A2ZTone.primary).bg,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                    border: Border.all(color: a2zToneColors(context, A2ZTone.primary).border),
                   ),
                   child: Row(
                     children: [
@@ -2363,7 +2401,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                       Expanded(
                         child: Text(
                           'اكتُشف المبلغ «$_detectedAmount ر.ي» من أمرك${_orderMode == 'price' && priceSteps != null ? ' — الكمية المحسوبة: ${p.stepsLabel(priceSteps)}' : ''}',
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF1E40AF)),
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: a2zToneColors(context, A2ZTone.primary).fg),
                         ),
                       ),
                     ],
@@ -2383,9 +2421,9 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: A2Z.softBgOf(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Row(
                       children: [
@@ -2408,8 +2446,8 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                     child: ElevatedButton.icon(
                       onPressed: () => widget.onSpecialRequest(_qty),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFB45309),
-                        foregroundColor: Colors.white,
+                        backgroundColor: A2ZTokens.of(context).warning,
+                        foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
@@ -2420,18 +2458,18 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'أرسل الكمية والتاجر يرد عليك بسعر خاص — التفاوض مباشر بينكما',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 10.5, color: Color(0xFFB45309)),
+                style: TextStyle(fontSize: 10.5, color: a2zToneColors(context, A2ZTone.warning).fg),
               ),
             ] else if (p.isTimeBased) ...[
               // الخدمة: حجز موعد — لا عداد كمية
               ElevatedButton.icon(
                 onPressed: widget.onBook,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E40AF),
-                  foregroundColor: Colors.white,
+                  backgroundColor: A2Z.primaryOf(context),
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
@@ -2446,14 +2484,14 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
+                        color: A2Z.okSoftOf(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                        border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.32)),
                       ),
                       child: Column(
                         children: [
                           Text('الكمية المحسوبة', style: TextStyle(fontSize: 9, color: A2Z.ink3Of(context))),
-                          Text(p.stepsLabel(priceSteps), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: const Color(0xFF166534))),
+                          Text(p.stepsLabel(priceSteps), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
                           Text('${Money.fmt(p.effectivePriceForQty(priceSteps))} ر.ي / ${p.unit}', style: TextStyle(fontSize: 9, color: A2Z.inkSoftOf(context))),
                         ],
                       ),
@@ -2461,9 +2499,9 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                   else
                     Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: A2Z.softBgOf(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       child: Row(
                         children: [
@@ -2490,8 +2528,8 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                               widget.onUpdateQty(effectiveSteps, _noteCtrl.text.trim(), variantId: _selectedVariant?.id ?? 0);
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: A2Z.royalBlue,
-                        foregroundColor: Colors.white,
+                        backgroundColor: A2Z.primaryOf(context),
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
@@ -2536,7 +2574,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                           child: Text(
                             'تريد كمية أكبر؟ اطلب سعراً خاصاً في الدردشة ←',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.royalBlue, decoration: TextDecoration.underline, decorationColor: A2Z.royalBlue.withValues(alpha: 0.4)),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context), decoration: TextDecoration.underline, decorationColor: A2Z.primaryOf(context).withValues(alpha: 0.4)),
                           ),
                         ),
                       ),

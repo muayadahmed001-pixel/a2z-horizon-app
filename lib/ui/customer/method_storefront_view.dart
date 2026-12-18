@@ -41,6 +41,17 @@ const Color _kBrandSoft2 = Color(0xFFFFF1E9);
 const Color _kBrandLine = Color(0xFFFFD8C7);
 const Color _kMuted = Color(0xFF8490A2);
 const Color _kOk = Color(0xFF16845B);
+
+/// خلفيات/حدود العلامة البرتقالية تتكيف مع الثيم الليلي (لا خلفيات فاتحة ساطعة).
+Color _kBrandSoftOf(BuildContext c) => Theme.of(c).brightness == Brightness.dark
+    ? Color.alphaBlend(_kBrand.withValues(alpha: 0.16), A2Z.surfaceOf(c))
+    : _kBrandSoft;
+Color _kBrandSoft2Of(BuildContext c) => Theme.of(c).brightness == Brightness.dark
+    ? Color.alphaBlend(_kBrand.withValues(alpha: 0.12), A2Z.surfaceOf(c))
+    : _kBrandSoft2;
+Color _kBrandLineOf(BuildContext c) => Theme.of(c).brightness == Brightness.dark
+    ? _kBrand.withValues(alpha: 0.45)
+    : _kBrandLine;
 const LinearGradient _kCtaGrad = LinearGradient(
   begin: Alignment.topRight,
   end: Alignment.bottomLeft,
@@ -449,9 +460,9 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(horizontal: 13),
                       decoration: BoxDecoration(
-                        color: selected ? _kBrandSoft2 : surface,
+                        color: selected ? _kBrandSoft2Of(context) : surface,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: selected ? const Color(0xFFFFD3BF) : line),
+                        border: Border.all(color: selected ? _kBrandLineOf(context) : line),
                       ),
                       child: Text(
                         label,
@@ -480,9 +491,9 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
         height: 39,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? _kBrandSoft : A2Z.surfaceOf(context),
+          color: active ? _kBrandSoftOf(context) : A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: active ? const Color(0xFFFFD4C2) : A2Z.lineOf(context)),
+          border: Border.all(color: active ? _kBrandLineOf(context) : A2Z.lineOf(context)),
         ),
         child: Icon(icon, size: 18, color: active ? const Color(0xFFF04408) : A2Z.inkOf(context)),
       ),
@@ -938,7 +949,7 @@ class _ProductCard extends StatelessWidget {
                             width: 32,
                             height: 32,
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: const Color(0xFFFFF0E8), borderRadius: BorderRadius.circular(11)),
+                            decoration: BoxDecoration(color: _kBrandSoftOf(context), borderRadius: BorderRadius.circular(11)),
                             child: const Icon(Icons.add_rounded, size: 17, color: _kBrandAccent),
                           ),
                         ),
@@ -1637,7 +1648,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                               m.isVariants
                                   ? 'متوفر ${widget.variants.where((v) => v.stockSteps > 0).length} خياراً من المقاسات والألوان'
                                   : 'المتوفر: ${Money.fmtInt(p.stock)} $unit',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF047857)),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.okOf(context)),
                             ),
                             const SizedBox(height: 16),
                             Row(
@@ -1873,7 +1884,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: orange ? _kBrandSoft : Colors.transparent,
+        color: orange ? _kBrandSoftOf(context) : Colors.transparent,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -1966,7 +1977,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
       children.add(const SizedBox(height: 12));
       final inStock = widget.variants.where((v) => v.stockSteps > 0).toList();
       if (inStock.isEmpty) {
-        children.add(const Text('لا توجد خيارات متاحة حالياً.', style: TextStyle(fontSize: 12, color: Colors.red)));
+        children.add(Text('لا توجد خيارات متاحة حالياً.', style: TextStyle(fontSize: 12, color: A2Z.destructiveOf(context))));
       } else {
         children.add(LayoutBuilder(
           builder: (ctx, box) {
@@ -2287,7 +2298,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: active ? _kBrandSoft : A2Z.surfaceOf(context),
+                              color: active ? _kBrandSoftOf(context) : A2Z.surfaceOf(context),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: active ? _kBrand : line),
                             ),
@@ -2319,8 +2330,8 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                                           )),
                                     ),
                                     if (belowMin)
-                                      const Text('أقل من الحد',
-                                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: Color(0xFFB45309))),
+                                      Text('أقل من الحد',
+                                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: A2ZTokens.of(context).warning)),
                                   ],
                                 ),
                               ],
@@ -2513,16 +2524,16 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF111827) : A2Z.surfaceOf(context),
+          color: active ? A2Z.primaryOf(context) : A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? const Color(0xFF111827) : A2Z.lineOf(context)),
+          border: Border.all(color: active ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: active ? Colors.white : A2Z.inkOf(context),
+            color: active ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
           ),
         ),
       ),
@@ -2537,9 +2548,9 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
         height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: brand ? _kBrandSoft : A2Z.softBgOf(context),
+          color: brand ? _kBrandSoftOf(context) : A2Z.softBgOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: brand ? _kBrandLine : A2Z.lineOf(context)),
+          border: Border.all(color: brand ? _kBrandLineOf(context) : A2Z.lineOf(context)),
         ),
         child: Text(
           label,
