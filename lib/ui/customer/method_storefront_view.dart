@@ -1404,12 +1404,49 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
     final noteTxt = _noteCtrl.text.trim();
     final note = [if (summary.isNotEmpty) summary, if (noteTxt.isNotEmpty) noteTxt].join(' • ');
     final variantId = m.isVariants ? (_variantId ?? 0) : 0;
+    // المرحلة ج: تسعير سطر السلة من خيارات طريقة البيع — السعر الفعلي للوحدة
+    // (وجبة+إضافات، وزن بالجرام، مبلغ+طباخة، وحدة مستقلة) وكمية المخزون الفعلية
+    // (الجرامات للوزن، عامل الوحدة كالدرزن) وخيارات السطر للعرض والتفريق بين الأسطر.
+    final usage = _stockUsage();
+    final lineStockUnits = (!m.isFood && !m.isVariants && usage > 0) ? usage : null;
+    final chosenAddons = _activeAddons.where((a) => _addons.contains(a.id)).map((a) => a.name).toList();
+    final optionsJson = jsonEncode({
+      'v': 1,
+      'method': m.id,
+      'summary': summary,
+      'qty': cartQty,
+      'unitPrice': calc.unitTotal,
+      if (m.isFood) 'mealOption': calc.chosenOpt?.name,
+      if (chosenAddons.isNotEmpty) 'addons': chosenAddons,
+      if (m.isMeasured) 'subMode': _subMode,
+      if (m.isMeasured && _subMode == 'amount') 'amount': _amountMinor,
+      if (m.isWeight && _subMode != 'amount') 'grams': _gramsVal,
+      if (m.isMeasured && _subMode != 'amount') 'unit': _unitName,
+      if (calc.cookObj != null) 'cook': calc.cookObj!.name,
+      if (m.isMeasured && _prep.isNotEmpty) 'prep': _prep,
+      if (lineStockUnits != null) 'stockUnits': lineStockUnits,
+    });
 
     setState(() => _adding = true);
-    await _performAdd(cartQty: cartQty, note: note, variantId: variantId);
+    await _performAdd(
+      cartQty: cartQty,
+      note: note,
+      variantId: variantId,
+      unitPrice: calc.unitTotal,
+      stockUnits: lineStockUnits,
+      optionsJson: optionsJson,
+    );
   }
 
-  Future<void> _performAdd({required int cartQty, required String note, required int variantId, String? overrideMode}) async {
+  Future<void> _performAdd({
+    required int cartQty,
+    required String note,
+    required int variantId,
+    required int unitPrice,
+    double? stockUnits,
+    required String optionsJson,
+    String? overrideMode,
+  }) async {
     final app = context.read<AppState>();
     if (app.me == null) {
       if (mounted) setState(() => _adding = false);
@@ -1423,6 +1460,9 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
         note: note,
         variantId: variantId,
         deliveryMode: overrideMode ?? app.shoppingMode,
+        unitPrice: unitPrice,
+        stockUnits: stockUnits,
+        optionsJson: optionsJson,
       );
       if (!mounted) return;
       toast(context, 'تمت إضافة «${p.name}» للسلة');
@@ -1430,11 +1470,27 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _adding = false);
-      await _handleAddError(e, cartQty: cartQty, note: note, variantId: variantId);
+      await _handleAddError(
+        e,
+        cartQty: cartQty,
+        note: note,
+        variantId: variantId,
+        unitPrice: unitPrice,
+        stockUnits: stockUnits,
+        optionsJson: optionsJson,
+      );
     }
   }
 
-  Future<void> _handleAddError(Object e, {required int cartQty, required String note, required int variantId}) async {
+  Future<void> _handleAddError(
+    Object e, {
+    required int cartQty,
+    required String note,
+    required int variantId,
+    required int unitPrice,
+    double? stockUnits,
+    required String optionsJson,
+  }) async {
     final msg = e.toString();
     final app = context.read<AppState>();
     if (msg.contains('MERCHANT_DELIVERY_LOCK:') || msg.contains('SELF_SHOPPING_LOCK:')) {
@@ -1456,7 +1512,14 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                 await app.orders.clearCart(app.me!.id);
                 if (!mounted) return;
                 setState(() => _adding = true);
-                await _performAdd(cartQty: cartQty, note: note, variantId: variantId);
+                await _performAdd(
+                  cartQty: cartQty,
+                  note: note,
+                  variantId: variantId,
+                  unitPrice: unitPrice,
+                  stockUnits: stockUnits,
+                  optionsJson: optionsJson,
+                );
               },
               child: const Text('إفراغ السلة وإضافة الصنف'),
             ),
@@ -1470,6 +1533,9 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                   cartQty: cartQty,
                   note: note,
                   variantId: variantId,
+                  unitPrice: unitPrice,
+                  stockUnits: stockUnits,
+                  optionsJson: optionsJson,
                   overrideMode: 'PLATFORM_DELIVERY',
                 );
               },

@@ -205,6 +205,10 @@ String inferVariantPreset(String name) {
 
 double? defaultUnitFactor(SaleMethod method, String unitName) {
   final u = normalizeArabic(unitName);
+  if (method.id == 'unit_general') {
+    if (u.contains('درزن')) return 12;
+    if (u == 'حبه') return 1;
+  }
   if (method.calcType == 'weight') {
     if (u.contains('نص كيلو') || u.contains('500 جم')) return 0.5;
     if (u.contains('ربع كيلو') || u.contains('250 جم')) return 0.25;

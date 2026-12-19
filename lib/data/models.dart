@@ -699,7 +699,7 @@ class Product {
         wholesaleMinQty: (m['wholesaleMinQty'] ?? 6) as int,
         bulkPrice: (m['bulkPrice'] ?? 0) as int,
         bulkMinQty: (m['bulkMinQty'] ?? 24) as int,
-        stock: (m['stock'] ?? 0) as int,
+        stock: ((m['stock'] as num?) ?? 0).toInt(),
         unit: (m['unit'] ?? 'قطعة') as String,
         unitStep: ((m['unitStep'] ?? 1) as num).toDouble(),
         pricingType: (m['pricingType'] ?? 'FIXED') as String,
@@ -1019,14 +1019,30 @@ class CartItem {
   final int userId;
   final int productId;
   final int qty;
+  /// المرحلة ج: تسعير سطر السلة (اختياري) — سعر الوحدة الفعلي بالفلس من خيارات
+  /// طريقة البيع، كمية المخزون الفعلية للخصم (وزن/عامل وحدة)، وخيارات السطر JSON.
+  final int? unitPrice;
+  final double? stockUnits;
+  final String optionsJson;
 
-  CartItem({required this.id, required this.userId, required this.productId, required this.qty});
+  CartItem({
+    required this.id,
+    required this.userId,
+    required this.productId,
+    required this.qty,
+    this.unitPrice,
+    this.stockUnits,
+    this.optionsJson = '',
+  });
 
   factory CartItem.fromMap(Map<String, Object?> m) => CartItem(
         id: m['id'] as int,
         userId: m['userId'] as int,
         productId: m['productId'] as int,
         qty: (m['qty'] ?? 1) as int,
+        unitPrice: m['unitPrice'] as int?,
+        stockUnits: (m['stockUnits'] as num?)?.toDouble(),
+        optionsJson: (m['optionsJson'] ?? '') as String,
       );
 }
 

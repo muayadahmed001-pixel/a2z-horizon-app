@@ -355,9 +355,12 @@ class Db {
             productId INTEGER NOT NULL,
             qty INTEGER NOT NULL DEFAULT 1,
             note TEXT NOT NULL DEFAULT '',
-            variantId INTEGER NOT NULL DEFAULT 0
+            variantId INTEGER NOT NULL DEFAULT 0,
+            unitPrice INTEGER,
+            stockUnits REAL,
+            optionsJson TEXT NOT NULL DEFAULT ''
           )''');
-        await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_user_product_variant ON cart_items(userId, productId, variantId)');
+        await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_user_product_variant_opt ON cart_items(userId, productId, variantId, optionsJson)');
         await db.execute("INSERT INTO cart_items(id, userId, productId, qty, note, variantId) SELECT id, userId, productId, qty, note, 0 FROM cart_items_old_v14");
         await db.execute('DROP TABLE cart_items_old_v14');
       }
@@ -370,6 +373,17 @@ class Db {
     // ============================================================
     try { await db.execute("ALTER TABLE cart_items ADD COLUMN note TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     try { await db.execute("ALTER TABLE order_items ADD COLUMN note TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    // المرحلة ج (19 ديسمبر 2026): تسعير سطر السلة من خيارات طرق البيع الست —
+    // حقول اختيارية: unitPrice بالفلس، stockUnits (كمية المخزون الفعلية للخصم:
+    // جرامات/كيلوغرامات أو عامل الوحدة كالدرزن)، optionsJson (خيارات السطر للعرض
+    // وللتفريق بين سطرين لنفس المنتج بخيارات مختلفة).
+    try { await db.execute('ALTER TABLE cart_items ADD COLUMN unitPrice INTEGER'); } catch (_) {}
+    try { await db.execute('ALTER TABLE cart_items ADD COLUMN stockUnits REAL'); } catch (_) {}
+    try { await db.execute("ALTER TABLE cart_items ADD COLUMN optionsJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    try {
+      await db.execute('DROP INDEX IF EXISTS idx_cart_user_product_variant');
+      await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_user_product_variant_opt ON cart_items(userId, productId, variantId, optionsJson)');
+    } catch (_) {}
     // v16.7 (هندسة عكسية للمحافظ اليمنية): إخفاء الاسم عند التحويل
     try { await db.execute("ALTER TABLE users ADD COLUMN hideName INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     // v16.7: سلفة شحن الرصيد — نمط جيب وكاش ONE
@@ -994,9 +1008,12 @@ class Db {
         productId INTEGER NOT NULL,
         qty INTEGER NOT NULL DEFAULT 1,
         note TEXT NOT NULL DEFAULT '',
-        variantId INTEGER NOT NULL DEFAULT 0
+        variantId INTEGER NOT NULL DEFAULT 0,
+        unitPrice INTEGER,
+        stockUnits REAL,
+        optionsJson TEXT NOT NULL DEFAULT ''
       )''');
-    await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_user_product_variant ON cart_items(userId, productId, variantId)');
+    await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_user_product_variant_opt ON cart_items(userId, productId, variantId, optionsJson)');
     await db.execute('''
       CREATE TABLE IF NOT EXISTS orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

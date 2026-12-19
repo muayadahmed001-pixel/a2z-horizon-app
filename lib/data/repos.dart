@@ -605,7 +605,7 @@ class Repo {
         final st = step <= 0 ? 1.0 : step;
         final steps = (quantityUnits / st).round();
         if (steps < 1) return OpResultX(false, 'الكمية يجب أن تكون خطوة واحدة على الأقل');
-        final current = (p['stock'] ?? 0) as int;
+        final current = ((p['stock'] ?? 0) as num).round();
         await txn.update('products', {'stock': replace ? steps : current + steps, 'active': 1}, where: 'id = ?', whereArgs: [productId]);
         return OpResultX(true, replace ? 'حُدّث المخزون إلى $steps خطوة ✅' : 'أُضيف المخزون الجديد — أصبح ${current + steps} خطوة ✅');
       });
@@ -2468,7 +2468,7 @@ class Repo {
         if (p.isEmpty) return OpResultX(false, 'المنتج غير موجود');
         final s = await txn.query('stores', where: 'id = ?', whereArgs: [p.first['storeId']]);
         if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) return OpResultX(false, 'غير مصرح');
-        final cur = (p.first['stock'] as int?) ?? 0;
+        final cur = ((p.first['stock'] as num?) ?? 0).round();
         final next = (cur + delta).clamp(0, 999999);
         await txn.update('products', {'stock': next}, where: 'id = ?', whereArgs: [productId]);
         return OpResultX(true, 'تم تحديث المخزون إلى $next');

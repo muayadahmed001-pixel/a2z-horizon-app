@@ -234,10 +234,11 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
     if (app.me == null) return;
     final pid = (it['productId'] as int?) ?? 0;
     final vid = (it['variantId'] as int?) ?? 0;
+    final cid = (it['cartId'] as int?) ?? 0;
     final cur = (it['qty'] as int?) ?? 0;
     final next = (cur + delta).clamp(0, 999);
     try {
-      await app.orders.setCartQty(app.me!.id, pid, next, variantId: vid);
+      await app.orders.setCartQty(app.me!.id, pid, next, variantId: vid, cartId: cid);
       await _refreshCart();
       app.bump();
       widget.onCartUpdated?.call();
