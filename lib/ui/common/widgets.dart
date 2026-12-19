@@ -355,6 +355,8 @@ Future<bool> confirmMoney(
 void toast(BuildContext context, String msg, {bool error = false, bool warning = false}) {
   // v16.9.16 (REQ العميل «ليس انه يقول تم الحفظ ولم يحفظ»): التحذير ينوع الرسالة —
   // نجاح كامل (أخضر) / حُفظ محلياً فقط بانتظار الخادم (برتقالي) / فشل (أحمر)
+  // مدة القراءة: رسائل الرفض المالي تبقى أطول (4.5 ثانية) حتى يقرأها الكاشير
+  // قبل أن تختفي — كانت 2.8 ثانية فتضيع رسالة «لا يوجد نقد غير مودَع» سريعاً.
   A2ZToast.show(
     context,
     msg,
@@ -363,6 +365,11 @@ void toast(BuildContext context, String msg, {bool error = false, bool warning =
         : warning
             ? ToastType.warning
             : ToastType.success,
+    duration: error
+        ? const Duration(milliseconds: 4500)
+        : warning
+            ? const Duration(milliseconds: 3800)
+            : const Duration(milliseconds: 2800),
   );
 }
 

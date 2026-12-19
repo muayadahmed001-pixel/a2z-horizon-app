@@ -62,19 +62,19 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
       child: Scaffold(
         appBar: AppBar(
           elevation: 0,
-          backgroundColor: const Color(0xFF0D47A1),
-          foregroundColor: Colors.white,
+          backgroundColor: A2Z.primaryOf(context),
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           title: Row(
             children: [
-              Icon(Icons.currency_exchange_rounded, color: A2Z.primaryOf(context), size: 22),
+              Icon(Icons.currency_exchange_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 22),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'المقاصة والتسوية البنكية الآلية (ACH)',
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontWeight: FontWeight.w900,
                   fontSize: 15.5,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onPrimary,
                 ),
               ),
             ],
@@ -88,10 +88,10 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
           ],
           bottom: TabBar(
             controller: _tabController,
-            indicatorColor: A2Z.primaryOf(context),
+            indicatorColor: Theme.of(context).colorScheme.onPrimary,
             indicatorWeight: 3.5,
-            labelColor: Colors.white,
-            unselectedLabelColor: const Color(0xFFBBDEFB),
+            labelColor: Theme.of(context).colorScheme.onPrimary,
+            unselectedLabelColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8),
             labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
             unselectedLabelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12),
             tabs: const [
@@ -148,17 +148,17 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: allZero ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                  color: allZero ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: allZero ? const Color(0xFFA7F3D0) : const Color(0xFFFECACA),
+                    color: allZero ? A2Z.okOf(context).withValues(alpha: 0.35) : A2Z.destructiveOf(context).withValues(alpha: 0.35),
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       allZero ? Icons.check_circle_rounded : Icons.warning_rounded,
-                      color: allZero ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                      color: allZero ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                       size: 24,
                     ),
                     const SizedBox(width: 10),
@@ -171,7 +171,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w800,
                           fontSize: 12.5,
-                          color: allZero ? const Color(0xFF065F46) : const Color(0xFF991B1B),
+                          color: allZero ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                         ),
                       ),
                     ),
@@ -192,19 +192,13 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                       margin: const EdgeInsets.symmetric(horizontal: 4),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isZero ? Colors.white : const Color(0xFFFFF1F2),
+                        color: isZero ? A2Z.surfaceOf(context) : A2Z.badSoftOf(context),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: isZero ? const Color(0xFFE2E8F0) : const Color(0xFFFDA4AF),
+                          color: isZero ? A2Z.lineOf(context) : A2Z.destructiveOf(context).withValues(alpha: 0.40),
                           width: isZero ? 1 : 1.5,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        boxShadow: A2Z.shadowCardOf(context),
                       ),
                       child: Column(
                         children: [
@@ -216,7 +210,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                               fontFamily: 'A2Z',
                               fontWeight: FontWeight.w900,
                               fontSize: 18,
-                              color: isZero ? const Color(0xFF0A1F44) : const Color(0xFFE11D48),
+                              color: isZero ? A2Z.inkOf(context) : A2Z.destructiveOf(context),
                             ),
                             textDirection: TextDirection.ltr,
                           ),
@@ -224,7 +218,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isZero ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                              color: isZero ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -233,7 +227,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                                 fontFamily: 'A2Z',
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
-                                color: isZero ? const Color(0xFF065F46) : const Color(0xFFDC2626),
+                                color: isZero ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                               ),
                             ),
                           ),
@@ -249,16 +243,16 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: A2Z.infoSoftOf(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                  border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.info_outline_rounded, color: Color(0xFF1D4ED8), size: 20),
+                        Icon(Icons.info_outline_rounded, color: A2Z.primaryOf(context), size: 20),
                         SizedBox(width: 8),
                         Text(
                           'طبيعة حساب المقاصة 1103 (Trust Clearing)',
@@ -266,18 +260,18 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                             fontFamily: 'A2Z',
                             fontWeight: FontWeight.w900,
                             fontSize: 13.5,
-                            color: Color(0xFF1E3A8A),
+                            color: A2Z.primaryOf(context),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'حساب الأصول 1103 يعمل كجسر تسوية فوري بين البنوك ومحافظ الشركاء. أي حركة دخول تتبعها حركة خروج مطابقة في نفس قيد اليومية (Atomic Journal Entry)، مما يجعل رصيده المحاسبي صفراً في جميع الأوقات.\nإذا ظهر أي رصيد غير صفري، فهذا يعني وجود قيد غير متوازن أو معلق يستوجب التدقيق.',
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 11.5,
-                        color: Color(0xFF334155),
+                        color: A2Z.inkSoftOf(context),
                         height: 1.5,
                       ),
                     ),
@@ -287,9 +281,9 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
               const SizedBox(height: 20),
 
               // حركات المقاصة الأخيرة في دفتر اليومية
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.history_rounded, size: 20, color: Color(0xFF0D47A1)),
+                  Icon(Icons.history_rounded, size: 20, color: A2Z.primaryOf(context)),
                   SizedBox(width: 8),
                   Text(
                     'آخر قيود اليومية المرتبطة بالمقاصة (1103)',
@@ -297,7 +291,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                       fontFamily: 'A2Z',
                       fontWeight: FontWeight.w900,
                       fontSize: 14,
-                      color: Color(0xFF0A1F44),
+                      color: A2Z.inkOf(context),
                     ),
                   ),
                 ],
@@ -312,13 +306,13 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                       padding: const EdgeInsets.all(20),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: A2Z.lineOf(context)),
                       ),
-                      child: const Text(
+                      child: Text(
                         'لا توجد قيود مقاصة مسجلة بعد',
-                        style: TextStyle(fontFamily: 'A2Z', color: Color(0xFF64748B), fontSize: 12),
+                        style: TextStyle(fontFamily: 'A2Z', color: A2Z.inkSoftOf(context), fontSize: 12),
                       ),
                     );
                   }
@@ -330,7 +324,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                          side: BorderSide(color: A2Z.lineOf(context)),
                         ),
                         child: ListTile(
                           dense: true,
@@ -338,11 +332,11 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                             children: [
                               Text(
                                 e.code,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontWeight: FontWeight.w900,
                                   fontSize: 12.5,
-                                  color: Color(0xFF0D47A1),
+                                  color: A2Z.primaryOf(context),
                                 ),
                                 textDirection: TextDirection.ltr,
                               ),
@@ -350,7 +344,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
+                                  color: A2Z.softBgOf(context),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -362,15 +356,15 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           ),
                           subtitle: Text(
                             '${e.note.isNotEmpty ? e.note : "قيد مقاصة فوري"} • ${e.createdAt.split("T").first}',
-                            style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.inkSoftOf(context)),
                           ),
                           trailing: Text(
                             '${Money.fmt(e.amount)} ${e.currency}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'A2Z',
                               fontWeight: FontWeight.w900,
                               fontSize: 13,
-                              color: Color(0xFF0F172A),
+                              color: A2Z.inkOf(context),
                             ),
                           ),
                         ),
@@ -394,12 +388,12 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
+        color: A2Z.infoSoftOf(context),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         '$flag $cur',
-        style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF1E40AF)),
+        style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
       ),
     );
   }
@@ -420,9 +414,9 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
         return Scaffold(
           backgroundColor: Colors.transparent,
           floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: const Color(0xFF0D47A1),
-            foregroundColor: Colors.white,
-            icon: Icon(Icons.flash_on_rounded, color: A2Z.primaryOf(context)),
+            backgroundColor: A2Z.primaryOf(context),
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            icon: Icon(Icons.flash_on_rounded, color: Theme.of(context).colorScheme.onPrimary),
             label: const Text(
               'بدء دورة مقاصة ACH جديدة',
               style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
@@ -440,37 +434,37 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           width: 64,
                           height: 64,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: A2Z.infoSoftOf(context),
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFBFDBFE)),
+                            border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                           ),
-                          child: const Icon(Icons.sync_alt_rounded, color: Color(0xFF1976D2), size: 32),
+                          child: Icon(Icons.sync_alt_rounded, color: A2Z.primaryOf(context), size: 32),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
+                        Text(
                           'لا توجد دفعات تسوية ACH بعد',
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontWeight: FontWeight.w900,
                             fontSize: 15,
-                            color: Color(0xFF0A1F44),
+                            color: A2Z.inkOf(context),
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'يمكنك إطلاق دورة تسوية جديدة لتجميع مستحقات التجار ومطابقة الأرصدة عبر البنوك الشريكة.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF64748B)),
+                          style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context)),
                         ),
                         const SizedBox(height: 18),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0D47A1),
-                            foregroundColor: Colors.white,
+                            backgroundColor: A2Z.primaryOf(context),
+                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                           ),
-                          icon: Icon(Icons.flash_on_rounded, color: A2Z.primaryOf(context), size: 18),
+                          icon: Icon(Icons.flash_on_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 18),
                           label: const Text('إطلاق دورة تسوية الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
                           onPressed: () => _openBuildBatchDialog(context, app, me),
                         ),
@@ -498,7 +492,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: b.status == 'SETTLED' ? const Color(0xFFA7F3D0) : const Color(0xFFCBD5E1),
+          color: b.status == 'SETTLED' ? A2Z.okOf(context).withValues(alpha: 0.40) : A2Z.lineOf(context),
         ),
       ),
       child: Padding(
@@ -512,11 +506,11 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: A2Z.infoSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.account_tree_rounded, color: Color(0xFF0D47A1), size: 22),
+                  child: Icon(Icons.account_tree_rounded, color: A2Z.primaryOf(context), size: 22),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -535,7 +529,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                       ),
                       Text(
                         'دولة ${b.countryFrom} • عدد ${b.merchantCount} تاجر • أنشئت ${b.createdAt.split("T").first}',
-                        style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.inkSoftOf(context)),
                       ),
                     ],
                   ),
@@ -547,16 +541,16 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: A2Z.lineOf(context)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _statCol('إجمالي المبيعات', '${Money.fmt(b.grossAmount)} ${b.currencyFrom}', const Color(0xFF0A1F44)),
-                  _statCol('عمولة المنصة', '${Money.fmt(b.platformCommission)} ${b.currencyFrom}', const Color(0xFFD97706)),
-                  _statCol('صافي التحويل البنكي', '${Money.fmt(b.netAmount)} ${b.currencyFrom}', const Color(0xFF10B981)),
+                  _statCol('إجمالي المبيعات', '${Money.fmt(b.grossAmount)} ${b.currencyFrom}', A2Z.inkOf(context)),
+                  _statCol('عمولة المنصة', '${Money.fmt(b.platformCommission)} ${b.currencyFrom}', A2Z.warnOf(context)),
+                  _statCol('صافي التحويل البنكي', '${Money.fmt(b.netAmount)} ${b.currencyFrom}', A2Z.okOf(context)),
                 ],
               ),
             ),
@@ -564,7 +558,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
               const SizedBox(height: 8),
               Text(
                 'المرجع البنكي المعتمد: ${b.batchReference}',
-                style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.primaryOf(context)),
               ),
             ],
             const SizedBox(height: 12),
@@ -574,7 +568,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                 if (b.status == 'PENDING') ...[
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+                      style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                       icon: const Icon(Icons.send_rounded, size: 16),
                       label: const Text('تقديم للبنك (Submit)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
                       onPressed: () => _submitBatch(b.id, app),
@@ -583,7 +577,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                 ] else if (b.status == 'SUBMITTED') ...[
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                      style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                       icon: const Icon(Icons.approval_rounded, size: 16),
                       label: const Text('إقرار استلام البنك (Acknowledge)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
                       onPressed: () => _acknowledgeBatchDialog(b.id, app),
@@ -592,7 +586,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                 ] else if (b.status == 'ACKNOWLEDGED') ...[
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+                      style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
                       icon: const Icon(Icons.verified_rounded, size: 16),
                       label: const Text('تسوية وإقفال دفتري نهائي (Settle)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12)),
                       onPressed: () => _settleBatch(b.id, app, me),
@@ -604,18 +598,18 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFECFDF5),
+                        color: A2Z.okSoftOf(context),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                        border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.lock_rounded, color: Color(0xFF065F46), size: 16),
+                          Icon(Icons.lock_rounded, color: A2Z.okOf(context), size: 16),
                           SizedBox(width: 6),
                           Text(
                             'تمت التسوية بنجاح وأُقفلت القيود المحاسبية بالكامل',
-                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11.5, color: Color(0xFF065F46)),
+                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11.5, color: A2Z.okOf(context)),
                           ),
                         ],
                       ),
@@ -633,7 +627,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
   Widget _statCol(String title, String val, Color c) {
     return Column(
       children: [
-        Text(title, style: const TextStyle(fontFamily: 'A2Z', fontSize: 10, color: Color(0xFF64748B))),
+        Text(title, style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.inkSoftOf(context))),
         const SizedBox(height: 2),
         Text(val, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: c)),
       ],
@@ -641,27 +635,27 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
   }
 
   Widget _batchStatusBadge(String status) {
-    Color bg = const Color(0xFFFFFBEB);
-    Color border = const Color(0xFFFDE68A);
-    Color text = const Color(0xFFB45309);
+    Color bg = A2Z.warnSoftOf(context);
+    Color border = A2Z.warnOf(context).withValues(alpha: 0.35);
+    Color text = A2Z.warnOf(context);
     String label = status;
 
     if (status == 'PENDING') {
       label = 'بانتظار التقديم ⏳';
     } else if (status == 'SUBMITTED') {
-      bg = const Color(0xFFEFF6FF);
-      border = const Color(0xFFBFDBFE);
-      text = const Color(0xFF1D4ED8);
+      bg = A2Z.infoSoftOf(context);
+      border = A2Z.infoOf(context).withValues(alpha: 0.35);
+      text = A2Z.primaryOf(context);
       label = 'قُدمت للبنك';
     } else if (status == 'ACKNOWLEDGED') {
-      bg = const Color(0xFFFAF5FF);
-      border = const Color(0xFFE9D5FF);
-      text = const Color(0xFF7E22CE);
+      bg = A2Z.primaryOf(context).withValues(alpha: 0.06);
+      border = A2Z.primaryOf(context).withValues(alpha: 0.18);
+      text = A2Z.primaryOf(context);
       label = 'معتمدة بالبنك';
     } else if (status == 'SETTLED') {
-      bg = const Color(0xFFECFDF5);
-      border = const Color(0xFFA7F3D0);
-      text = const Color(0xFF065F46);
+      bg = A2Z.okSoftOf(context);
+      border = A2Z.okOf(context).withValues(alpha: 0.35);
+      text = A2Z.okOf(context);
       label = 'مكتملة ومقفلة';
     }
 
@@ -712,14 +706,14 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                 elevation: 1,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFF0D47A1), width: 1.5),
+                  side: BorderSide(color: A2Z.primaryOf(context), width: 1.5),
                 ),
                 child: Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    gradient: const LinearGradient(
-                      colors: [Colors.white, Color(0xFFF8FAFC)],
+                    gradient: LinearGradient(
+                      colors: [A2Z.surfaceOf(context), A2Z.softBgOf(context)],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                     ),
@@ -730,54 +724,54 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE3F2FD),
+                          color: A2Z.infoSoftOf(context),
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF0D47A1), width: 1.5),
+                          border: Border.all(color: A2Z.primaryOf(context), width: 1.5),
                         ),
-                        child: const Icon(Icons.verified_rounded, color: Color(0xFF0D47A1), size: 32),
+                        child: Icon(Icons.verified_rounded, color: A2Z.primaryOf(context), size: 32),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'شهادة التسوية والمقاصة الرقمية المعتمدة',
                         style: TextStyle(
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w900,
                           fontSize: 16,
-                          color: Color(0xFF0A1F44),
+                          color: A2Z.inkOf(context),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'وثيقة إثبات النزاهة المحاسبية ومطابقة القاعدة الذهبية',
-                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: Color(0xFF64748B)),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(context)),
                       ),
                       const SizedBox(height: 16),
-                      const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      Divider(height: 1, color: A2Z.lineOf(context)),
                       const SizedBox(height: 16),
 
                       // معادلة القاعدة الذهبية — بالأسماء لا بأرقام الحسابات
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0D47A1).withValues(alpha: 0.04),
+                          color: A2Z.primaryOf(context).withValues(alpha: 0.04),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFBFDBFE)),
+                          border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                         ),
                         child: Column(
                           children: [
-                            const Text(
+                            Text(
                               'معادلة التوازن اللحظي الشامل:',
-                              style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF1E3A8A)),
+                              style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.primaryOf(context)),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               'بنوك الأمانة = أمانة العملاء + المقاصة + خزائن المعادن + أمانة التجار',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13.5,
-                                color: Color(0xFF0D47A1),
+                                color: A2Z.primaryOf(context),
                                 height: 1.4,
                               ),
                             ),
@@ -789,7 +783,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                                 fontFamily: 'A2Z',
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: clearingOk ? const Color(0xFF10B981) : const Color(0xFFB45309),
+                                color: clearingOk ? A2Z.okOf(context) : A2Z.warnOf(context),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -800,7 +794,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                                 fontFamily: 'A2Z',
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: balanced ? const Color(0xFF10B981) : const Color(0xFFDC2626),
+                                color: balanced ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                               ),
                             ),
                           ],
@@ -811,25 +805,25 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'بصمة النزاهة الرقمية للدفتر (SHA-256 Hash):',
-                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF334155)),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context)),
                       ),
                       const SizedBox(height: 6),
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
+                          color: A2Z.softBgOf(context),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                          border: Border.all(color: A2Z.lineOf(context)),
                         ),
                         child: SelectableText(
                           hash,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
+                            color: A2Z.inkOf(context),
                           ),
                         ),
                       ),
@@ -842,8 +836,8 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF0D47A1),
-                            side: const BorderSide(color: Color(0xFF0D47A1)),
+                            foregroundColor: A2Z.primaryOf(context),
+                            side: BorderSide(color: A2Z.primaryOf(context)),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
@@ -884,9 +878,9 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
           textDirection: TextDirection.rtl,
           child: AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.flash_on_rounded, color: Color(0xFF0D47A1), size: 24),
+                Icon(Icons.flash_on_rounded, color: A2Z.primaryOf(context), size: 24),
                 SizedBox(width: 8),
                 Text('بدء دورة مقاصة ACH جديدة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
               ],
@@ -895,9 +889,9 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'سيقوم المحرك بتجميع كافة المبيعات المحققة للشركاء والتجار وحساب صافي التسوية البنكية بعد خصم رسوم المنصة والبنك.',
-                  style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                  style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context), height: 1.4),
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
@@ -937,7 +931,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                 child: const Text('إلغاء', style: TextStyle(fontFamily: 'A2Z')),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+                style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                 onPressed: () async {
                   Navigator.pop(ctx);
 
@@ -950,11 +944,11 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                   if (res.ok) {
                     _reload();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(res.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: const Color(0xFF10B981)),
+                      SnackBar(content: Text(res.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.ok),
                     );
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(res.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: Colors.red),
+                      SnackBar(content: Text(res.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.destructive),
                     );
                   }
                 },
@@ -974,11 +968,11 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
     if (r.ok) {
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: const Color(0xFF10B981)),
+        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.ok),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: Colors.red),
+        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.destructive),
       );
     }
   }
@@ -1007,7 +1001,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'A2Z'))),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
               onPressed: () async {
                 final ref = refCtrl.text.trim();
                 if (ref.isNotEmpty) {
@@ -1016,13 +1010,13 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                   if (mounted) {
                     _reload();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: const Color(0xFF10B981)),
+                      SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.ok),
                     );
                   }
                 } else {
                   // QA: كان الفراغ يُتجاهل بصمت — رسالة واضحة الآن
                   ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('أدخل المرجع البنكي الصادر من البنك أولاً'), backgroundColor: Colors.red),
+                    const SnackBar(content: Text('أدخل المرجع البنكي الصادر من البنك أولاً'), backgroundColor: A2Z.destructive),
                   );
                 }
               },
@@ -1046,9 +1040,9 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
           textDirection: TextDirection.rtl,
           child: AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 26),
+                Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 26),
                 SizedBox(width: 8),
                 Text('تمت التسوية البنكية بنجاح', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
               ],
@@ -1059,7 +1053,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
             ),
             actions: [
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+                style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                 onPressed: () => Navigator.pop(dCtx),
                 child: const Text('إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
               ),
@@ -1069,7 +1063,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: Colors.red),
+        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.destructive),
       );
     }
   }

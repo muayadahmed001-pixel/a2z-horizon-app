@@ -282,7 +282,7 @@ class _TaskCard extends StatelessWidget {
               // مسار التوصيل (متجر -> عميل)
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
                 child: Column(children: [
                   Row(children: [
                     Icon(SectionHead.iconForEmoji('🏪'), size: 16, color: A2Z.primaryOf(context)),
@@ -580,7 +580,7 @@ class _TaskCard extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Text(
                     isDone ? '✓' : '${i + 1}',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white),
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onPrimary),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -621,7 +621,7 @@ class _TaskCard extends StatelessWidget {
       );
     } else if (stage == 'ARRIVED_STORE') {
       return ElevatedButton.icon(
-        style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent, foregroundColor: Colors.white),
+        style: ElevatedButton.styleFrom(backgroundColor: A2Z.primaryOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
         onPressed: () async {
           final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'PICKED_UP');
           if (!context.mounted) return;
@@ -645,7 +645,7 @@ class _TaskCard extends StatelessWidget {
       );
     } else if (stage == 'HEADING_TO_CLIENT') {
       return ElevatedButton.icon(
-        style: ElevatedButton.styleFrom(backgroundColor: Colors.teal, foregroundColor: Colors.white),
+        style: ElevatedButton.styleFrom(backgroundColor: A2Z.infoOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
         onPressed: () async {
           final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'ARRIVED_CLIENT');
           if (!context.mounted) return;
@@ -658,7 +658,7 @@ class _TaskCard extends StatelessWidget {
     } else {
       // ARRIVED_CLIENT -> التسليم برمز PIN
       return FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context), foregroundColor: Colors.white),
+        style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
         onPressed: () => _showPinDeliveryDialog(context, app, o, customer),
         icon: const Icon(Icons.verified_user),
     label: const Text('تأكيد التسليم برمز PIN ', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -736,7 +736,7 @@ class _TaskCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(ctx), foregroundColor: Colors.white),
+                  style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(ctx), foregroundColor: Theme.of(ctx).colorScheme.onPrimary),
                   onPressed: busy
                       ? null
                       : () async {

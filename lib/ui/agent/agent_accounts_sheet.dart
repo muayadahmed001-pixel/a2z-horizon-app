@@ -31,7 +31,7 @@ String _acctNumber(Map<String, dynamic> a) {
   return (a['walletNumber'] ?? '').toString();
 }
 
-Color _kindTint(bool bank) => bank ? const Color(0xFF0F766E) : const Color(0xFFB45309);
+Color _kindTint(bool bank, BuildContext context) => bank ? A2Z.infoOf(context) : A2Z.warnOf(context);
 
 String _kindLabel(bool bank) => bank ? 'حساب بنكي' : 'محفظة إلكترونية';
 
@@ -160,7 +160,7 @@ class _AccountRow extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final bank = _acctIsBank(account);
     final active = _acctActive(account);
-    final tint = _kindTint(bank);
+    final tint = _kindTint(bank, context);
     final cur = (account['currency'] ?? '').toString();
     final curName = Currencies.nameOf(cur);
     final number = _acctNumber(account);
@@ -247,9 +247,8 @@ class ActiveChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = active
-        ? (isDark ? const Color(0xFF4ADE80) : A2Z.okOf(context))
+        ? A2Z.okOf(context)
         : cs.onSurfaceVariant;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: small ? 7 : 8, vertical: 3),
@@ -682,16 +681,15 @@ class _ManageAccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bank = _acctIsBank(account);
     final active = _acctActive(account);
-    final tint = _kindTint(bank);
+    final tint = _kindTint(bank, context);
     final cur = (account['currency'] ?? '').toString();
     final curName = Currencies.nameOf(cur);
     final number = _acctNumber(account);
     final toggleColor = active
-        ? (isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context))
-        : (isDark ? const Color(0xFF4ADE80) : A2Z.okOf(context));
+        ? A2Z.destructiveOf(context)
+        : A2Z.okOf(context);
     return Opacity(
       opacity: active ? 1 : 0.7,
       child: Container(

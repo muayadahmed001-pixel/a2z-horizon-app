@@ -127,12 +127,12 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDCFCE7),
+                              color: A2Z.okSoftOf(context),
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFF86EFAC)),
+                              border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.40)),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(Icons.payments_rounded, color: Color(0xFF15803D), size: 24),
+                            child: Icon(Icons.payments_rounded, color: A2Z.okOf(context), size: 24),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -166,16 +166,16 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE3F2FD),
+                        color: A2Z.infoSoftOf(context),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         '${delivered.length} توصيلة',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w900,
                           fontSize: 11,
-                          color: Color(0xFF0D47A1),
+                          color: A2Z.primaryOf(context),
                         ),
                       ),
                     ),
@@ -195,7 +195,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF059669).withValues(alpha: 0.25),
+                        color: A2Z.okOf(context).withValues(alpha: 0.25),
                         blurRadius: 12,
                         offset: const Offset(0, 5),
                       ),
@@ -208,8 +208,8 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
-                            children: const [
-                              Icon(Icons.bolt_rounded, color: Color(0xFFFDE047), size: 20),
+                            children: [
+                              const Icon(Icons.bolt_rounded, color: Color(0xFFFDE047), size: 20),
                               SizedBox(width: 6),
                               Text(
                                 'أرباح اليوم الفورية',
@@ -252,11 +252,11 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         textDirection: TextDirection.ltr,
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'تُودع في جيبك تلقائياً وبشكل فوري لحظة تأكيد التسليم مع العميل.',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          color: Color(0xFFA7F3D0),
+                          color: Colors.white.withValues(alpha: 0.85),
                           fontSize: 11,
                           height: 1.4,
                         ),
@@ -275,8 +275,8 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         val: formatMoney(weekFees, 'YER'),
                         count: '${weekOrders.length} توصيلة',
                         icon: Icons.calendar_today_rounded,
-                        color: const Color(0xFF0D47A1),
-                        bgColor: const Color(0xFFEFF6FF),
+                        color: A2Z.primaryOf(context),
+                        bgColor: A2Z.infoSoftOf(context),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -286,8 +286,8 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         val: formatMoney(totalFees, 'YER'),
                         count: '${delivered.length} توصيلة',
                         icon: Icons.account_balance_wallet_rounded,
-                        color: const Color(0xFF7C3AED),
-                        bgColor: const Color(0xFFF5F3FF),
+                        color: A2Z.warnOf(context),
+                        bgColor: A2Z.warnSoftOf(context),
                       ),
                     ),
                   ],
@@ -301,16 +301,10 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                     color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: cashInHand > 0 ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
+                      color: cashInHand > 0 ? A2Z.warnOf(context).withValues(alpha: 0.45) : A2Z.lineOf(context),
                       width: cashInHand > 0 ? 1.6 : 1,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.02),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    boxShadow: A2Z.shadowCardOf(context),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -321,13 +315,13 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: cashInHand > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7),
+                              color: cashInHand > 0 ? A2Z.warnSoftOf(context) : A2Z.okSoftOf(context),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             alignment: Alignment.center,
                             child: Icon(
                               Icons.price_check_rounded,
-                              color: cashInHand > 0 ? const Color(0xFFB45309) : const Color(0xFF15803D),
+                              color: cashInHand > 0 ? A2Z.warnOf(context) : A2Z.okOf(context),
                               size: 22,
                             ),
                           ),
@@ -352,7 +346,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                                   style: TextStyle(
                                     fontFamily: 'A2Z',
                                     fontSize: 11,
-                                    color: cashInHand > 0 ? const Color(0xFFB45309) : const Color(0xFF15803D),
+                                    color: cashInHand > 0 ? A2Z.warnOf(context) : A2Z.okOf(context),
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -375,7 +369,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                               fontFamily: 'A2Z',
                               fontWeight: FontWeight.w900,
                               fontSize: 17,
-                              color: cashInHand > 0 ? const Color(0xFFB45309) : const Color(0xFF15803D),
+                              color: cashInHand > 0 ? A2Z.warnOf(context) : A2Z.okOf(context),
                             ),
                             textDirection: TextDirection.ltr,
                           ),
@@ -385,7 +379,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF0D47A1),
+                            backgroundColor: A2Z.primaryOf(context),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
@@ -465,13 +459,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: A2Z.lineOf(context)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -511,11 +499,11 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           const SizedBox(height: 2),
           Text(
             count,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF94A3B8),
+              color: A2Z.ink3Of(context),
             ),
           ),
         ],
@@ -533,12 +521,12 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           fontFamily: 'A2Z',
           fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
           fontSize: 11.5,
-          color: sel ? Colors.white : A2Z.inkSoftOf(context),
+          color: sel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkSoftOf(context),
         ),
       ),
-      selectedColor: const Color(0xFF0D47A1),
+      selectedColor: A2Z.primaryOf(context),
       backgroundColor: A2Z.surfaceOf(context),
-      side: BorderSide(color: sel ? const Color(0xFF0D47A1) : A2Z.lineOf(context)),
+      side: BorderSide(color: sel ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
       onSelected: (_) => setState(() => _timeFilter = key),
     );
   }
@@ -570,11 +558,11 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE3F2FD),
+                          color: A2Z.infoSoftOf(context),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         alignment: Alignment.center,
-                        child: const Icon(Icons.two_wheeler_rounded, color: Color(0xFF0D47A1), size: 20),
+                        child: Icon(Icons.two_wheeler_rounded, color: A2Z.primaryOf(context), size: 20),
                       ),
                       const SizedBox(width: 10),
                       Column(
@@ -602,17 +590,17 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                     children: [
                       Text(
                         '+ ${formatMoney(o.deliveryFee, o.currency)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w900,
                           fontSize: 14,
-                          color: Color(0xFF16A34A),
+                          color: A2Z.okOf(context),
                         ),
                         textDirection: TextDirection.ltr,
                       ),
-                      const Text(
+                      Text(
                         'أجرة التوصيل',
-                        style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: Color(0xFF16A34A), fontWeight: FontWeight.w700),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.okOf(context), fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -635,7 +623,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                     decoration: BoxDecoration(
-                      color: isCash ? const Color(0xFFFEF3C7) : const Color(0xFFEFF6FF),
+                      color: isCash ? A2Z.warnSoftOf(context) : A2Z.infoSoftOf(context),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -644,7 +632,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         fontFamily: 'A2Z',
                         fontWeight: FontWeight.w800,
                         fontSize: 9.5,
-                        color: isCash ? const Color(0xFFB45309) : const Color(0xFF1E40AF),
+                        color: isCash ? A2Z.warnOf(context) : A2Z.primaryOf(context),
                       ),
                     ),
                   ),

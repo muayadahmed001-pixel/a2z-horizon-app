@@ -206,15 +206,7 @@ class AgentHomeTab extends StatelessWidget {
                     color: cs.surface,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: cs.outline.withValues(alpha: 0.6)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.black.withValues(alpha: 0.25)
-                            : Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    boxShadow: A2Z.shadowCardOf(context),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -228,26 +220,26 @@ class AgentHomeTab extends StatelessWidget {
                       _HomeQuickAction(
                         icon: Icons.north_east_rounded,
                         label: 'استرداد الرصيد',
-                        tint: const Color(0xFFB45309),
+                        tint: A2Z.warnOf(context),
                         onTap: () => onOpenWallet(1),
                       ),
                       _HomeQuickAction(
                         icon: Icons.pending_actions_rounded,
                         label: 'الطلبات',
-                        tint: const Color(0xFF0284C7),
+                        tint: A2Z.infoOf(context),
                         badge: pendingCount,
                         onTap: () => onGoTab(1),
                       ),
                       _HomeQuickAction(
                         icon: Icons.key_rounded,
                         label: 'صرف كود نقدي',
-                        tint: const Color(0xFF7C3AED),
+                        tint: A2Z.primaryOf(context),
                         onTap: () => showAgentCashCodeSheet(context),
                       ),
                       _HomeQuickAction(
                         icon: Icons.sync_alt_rounded,
                         label: 'التسويات',
-                        tint: const Color(0xFF2E7D32),
+                        tint: A2Z.okOf(context),
                         onTap: () => onGoTab(2),
                       ),
                     ],
@@ -358,14 +350,14 @@ class _HomeQuickAction extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     constraints: const BoxConstraints(minWidth: 18),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444),
+                      color: A2Z.destructiveOf(context),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: cs.surface, width: 1.4),
                     ),
                     child: Text(
                       '$badge',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white, height: 1.2),
+                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.surface, height: 1.2),
                     ),
                   ),
                 ),
@@ -467,10 +459,10 @@ class _HomeWalletSummary extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: active
                           ? (Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF4ADE80).withValues(alpha: 0.14)
+                              ? A2Z.okOf(context).withValues(alpha: 0.14)
                               : A2Z.okSoftOf(context))
                           : (Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFFF87171).withValues(alpha: 0.14)
+                              ? A2Z.destructiveOf(context).withValues(alpha: 0.14)
                               : A2Z.badSoftOf(context)),
                       borderRadius: BorderRadius.circular(9),
                     ),
@@ -480,8 +472,8 @@ class _HomeWalletSummary extends StatelessWidget {
                         fontSize: 9.5,
                         fontWeight: FontWeight.w900,
                         color: active
-                            ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF4ADE80) : A2Z.okOf(context))
-                            : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF87171) : A2Z.destructiveOf(context)),
+                            ? (Theme.of(context).brightness == Brightness.dark ? A2Z.okOf(context) : A2Z.okOf(context))
+                            : (Theme.of(context).brightness == Brightness.dark ? A2Z.destructiveOf(context) : A2Z.destructiveOf(context)),
                       ),
                     ),
                   ),
@@ -532,7 +524,7 @@ class _MiniPendingChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final c = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final c = A2Z.warnOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -780,18 +772,17 @@ class _RequestCardState extends State<_RequestCard> {
     }
   }
 
-  Color _statusColor(String s, bool dark) {
+  Color _statusColor(String s, BuildContext context) {
     switch (s) {
       case 'PENDING':
-        return dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+        return A2Z.warnOf(context);
       case 'APPROVED':
-        return dark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32);
+        return A2Z.okOf(context);
       case 'REJECTED':
-        return dark ? const Color(0xFFF87171) : const Color(0xFFC62828);
+        return A2Z.destructiveOf(context);
       case 'CANCELLED':
-        return dark ? const Color(0xFF9FB3D1) : const Color(0xFF64748B);
       default:
-        return dark ? const Color(0xFFC9D7EC) : const Color(0xFF475569);
+        return A2Z.inkSoftOf(context);
     }
   }
 
@@ -866,10 +857,8 @@ class _RequestCardState extends State<_RequestCard> {
     final isFund = r['type'] == 'FUND';
     final status = (r['status'] ?? '').toString();
     final customer = Map<String, dynamic>.from((r['customer'] as Map?) ?? {});
-    final accent = isFund
-        ? cs.primary
-        : (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309));
-    final sColor = _statusColor(status, isDark);
+    final accent = isFund ? cs.primary : A2Z.warnOf(context);
+    final sColor = _statusColor(status, context);
 
     return PremiumCard(
       padding: const EdgeInsets.all(14),
@@ -973,9 +962,9 @@ class _RequestCardState extends State<_RequestCard> {
               decoration: BoxDecoration(
                 color: (r['nameMatchOk'] == false)
                     ? A2Z.destructiveOf(context).withValues(alpha: 0.08)
-                    : (isDark ? const Color(0xFF0F766E).withValues(alpha: 0.12) : const Color(0xFFECFDF5)),
+                    : A2Z.okSoftOf(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: (r['nameMatchOk'] == false) ? A2Z.destructiveOf(context).withValues(alpha: 0.45) : const Color(0xFFA7F3D0)),
+                border: Border.all(color: (r['nameMatchOk'] == false) ? A2Z.destructiveOf(context).withValues(alpha: 0.45) : A2Z.okOf(context).withValues(alpha: 0.35)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -983,7 +972,7 @@ class _RequestCardState extends State<_RequestCard> {
                   Text('رقم العملية/السند: ${r['operationRef'] ?? '—'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: cs.onSurface)),
                   Text('اسم المُحوّل: ${r['senderName'] ?? '—'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cs.onSurface)),
                   if (r['nameMatchOk'] == false)
-                    Text('تحذير: اسم المُحوّل لا يطابق اسم العميل المسجل — لا تعتمد قبل التأكد (الإيقاف أو الغرامة)', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFFB91C1C), height: 1.4)),
+                    Text('تحذير: اسم المُحوّل لا يطابق اسم العميل المسجل — لا تعتمد قبل التأكد (الإيقاف أو الغرامة)', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context), height: 1.4)),
                 ],
               ),
             ),
@@ -1019,8 +1008,8 @@ class _RequestCardState extends State<_RequestCard> {
                   child: OutlinedButton.icon(
                     onPressed: _busy ? null : () => _decide(false),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context),
-                      side: BorderSide(color: (isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context)).withValues(alpha: 0.45)),
+                      foregroundColor: A2Z.destructiveOf(context),
+                      side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.45)),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -1354,7 +1343,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
     final isFund = widget.mode == 'FUND';
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isFund ? cs.primary : (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309));
+    final accent = isFund ? cs.primary : A2Z.warnOf(context);
 
     return PremiumCard(
       radius: 20,
@@ -1704,10 +1693,8 @@ class _SettlementsList extends StatelessWidget {
             final dir = s['direction'] == 'IN';
             final status = (s['status'] ?? '').toString();
             final color = status == 'PENDING'
-                ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
-                : (status == 'APPROVED'
-                    ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32))
-                    : (isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context)));
+                ? A2Z.warnOf(context)
+                : (status == 'APPROVED' ? A2Z.okOf(context) : A2Z.destructiveOf(context));
             final statusLabel = status == 'PENDING' ? 'بانتظار الإدارة' : (status == 'APPROVED' ? 'نُفذت' : 'مرفوضة');
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -1955,8 +1942,8 @@ class _HistoryTile extends StatelessWidget {
     final color = !directed
         ? cs.onSurface
         : isOut
-            ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
-            : (isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32));
+            ? A2Z.warnOf(context)
+            : A2Z.okOf(context);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: dense ? 12 : 14, vertical: dense ? 9 : 7),
@@ -2043,9 +2030,8 @@ class AgentSettingsTab extends StatelessWidget {
     if (me == null) {
       return const Scaffold(body: LoadingView(label: 'جارٍ تحميل حسابك…'));
     }
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final cs = Theme.of(context).colorScheme;
-    final refundTint = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final refundTint = A2Z.warnOf(context);
 
     return A2ZSettingsScaffold(
       title: 'الإعدادات',
@@ -2086,7 +2072,7 @@ class AgentSettingsTab extends StatelessWidget {
               icon: Icons.sync_alt_rounded,
               title: 'التسويات مع الإدارة',
               subtitle: 'سلّمت سيولة محصّلة أو طلبت صرفاً — تابع حالة طلباتك',
-              tint: isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32),
+              tint: A2Z.okOf(context),
               onTap: () => onOpenWallet(0),
             ),
             A2ZSettingsTile(
@@ -2130,7 +2116,7 @@ class AgentSettingsTab extends StatelessWidget {
               icon: Icons.pending_actions_rounded,
               title: 'طلباتي المعلقة',
               subtitle: 'راجع واعتمد أو ارفض — التنفيذ فوري بقيد مزدوج',
-              tint: const Color(0xFF0284C7),
+              tint: A2Z.infoOf(context),
               badge: pendingCount > 0 ? '$pendingCount معلق' : null,
               onTap: () => onGoTab(1),
             ),
@@ -2154,7 +2140,7 @@ class AgentSettingsTab extends StatelessWidget {
               icon: Icons.chat_bubble_rounded,
               title: 'دعم الوكلاء ومحادثة الإدارة',
               subtitle: 'إشعارات وردود الإدارة — تابع حالة طلباتك',
-              tint: isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32),
+              tint: A2Z.okOf(context),
               onTap: () => _showSupportSheet(context),
             ),
           ],

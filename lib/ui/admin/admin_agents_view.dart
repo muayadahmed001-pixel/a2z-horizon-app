@@ -145,7 +145,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                     child: SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: promote,
-                      activeThumbColor: const Color(0xFF047857),
+                      activeThumbColor: A2Z.okOf(context),
                       title: Text('ترقية حساب قائم', style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
                       onChanged: (v) => setS(() => promote = v),
                     ),
@@ -162,7 +162,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                   Navigator.pop(ctx, true);
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF047857),
+                  backgroundColor: A2Z.okOf(context),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                 ),
@@ -257,7 +257,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                   Navigator.pop(ctx, true);
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF047857),
+                  backgroundColor: A2Z.okOf(context),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                 ),
@@ -466,7 +466,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       value: canFeed,
-                      activeThumbColor: const Color(0xFF047857),
+                      activeThumbColor: A2Z.okOf(context),
                       title: Text('تغذية العملاء عبر الوكيل', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx))),
                       subtitle: Text(canFeed ? 'مسموحة' : 'موقوفة — التطبيق سيرفض التغذية من الخادم', style: TextStyle(fontSize: 10, color: canFeed ? A2Z.okOf(ctx) : A2Z.destructiveOf(ctx))),
                       onChanged: (v) => setS(() => canFeed = v),
@@ -475,7 +475,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       value: canRefund,
-                      activeThumbColor: const Color(0xFF047857),
+                      activeThumbColor: A2Z.okOf(context),
                       title: Text('الاسترداد النقدي عبر الوكيل', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx))),
                       subtitle: Text(canRefund ? 'مسموح' : 'موقوف — التطبيق سيرفض الاسترداد من الخادم', style: TextStyle(fontSize: 10, color: canRefund ? A2Z.okOf(ctx) : A2Z.destructiveOf(ctx))),
                       onChanged: (v) => setS(() => canRefund = v),
@@ -484,7 +484,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       value: canSettle,
-                      activeThumbColor: const Color(0xFF047857),
+                      activeThumbColor: A2Z.okOf(context),
                       title: Text('طلبات التسوية مع الإدارة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx))),
                       subtitle: Text(canSettle ? 'مسموحة' : 'موقوفة — الوكيل لا يستطيع طلب تسويات', style: TextStyle(fontSize: 10, color: canSettle ? A2Z.okOf(ctx) : A2Z.destructiveOf(ctx))),
                       onChanged: (v) => setS(() => canSettle = v),
@@ -527,7 +527,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                     if (r.ok) _reload();
                   },
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF047857),
+                    backgroundColor: A2Z.okOf(context),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                   ),
@@ -581,7 +581,6 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return RefreshIndicator(
       onRefresh: () async => _reload(),
       child: ListView(
@@ -660,7 +659,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
               FilledButton.icon(
                 onPressed: _createAgent,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF047857),
+                  backgroundColor: A2Z.okOf(context),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -766,8 +765,8 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                               child: OutlinedButton.icon(
                                 onPressed: () => _resolveSettlement(s, false),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
-                                  side: BorderSide(color: (isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C)).withValues(alpha: 0.5)),
+                                  foregroundColor: A2Z.destructiveOf(context),
+                                  side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.5)),
                                   // هدف لمس ≥ 44dp
                                   minimumSize: const Size(44, 44),
                                   padding: const EdgeInsets.symmetric(vertical: 8),
@@ -782,7 +781,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                               child: FilledButton.icon(
                                 onPressed: () => _resolveSettlement(s, true),
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF047857),
+                                  backgroundColor: A2Z.okOf(context),
                                   minimumSize: const Size(44, 44),
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
@@ -843,7 +842,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                     ),
                     child: Row(
                       children: [
-                        Icon(isFund ? Icons.south_west_rounded : Icons.north_east_rounded, color: isFund ? const Color(0xFF059669) : const Color(0xFFB45309), size: 18),
+                        Icon(isFund ? Icons.south_west_rounded : Icons.north_east_rounded, color: isFund ? A2Z.okOf(context) : A2Z.warnOf(context), size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
@@ -1023,7 +1022,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 child: _actionBtn(
                   label: 'تمويل',
                   icon: Icons.add_card_rounded,
-                  color: const Color(0xFF047857),
+                  color: A2Z.okOf(context),
                   onTap: (a['walletId'] ?? '').toString().isNotEmpty ? () => _fundAgent(a) : null,
                 ),
               ),
@@ -1050,7 +1049,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
                 child: _actionBtn(
                   label: 'السجل',
                   icon: Icons.history_rounded,
-                  color: const Color(0xFF6A1B9A),
+                  color: A2Z.primaryOf(context),
                   onTap: (a['walletId'] ?? '').toString().isNotEmpty ? () => _openAgentHistory(a) : null,
                 ),
               ),
@@ -1125,7 +1124,7 @@ class _AdminAgentsViewState extends State<AdminAgentsView> {
   Widget _agentAccountRow(Map<String, dynamic> acc) {
     final isBank = _s(acc['kind']).toUpperCase() == 'BANK';
     final isActive = acc['active'] != false;
-    final color = isBank ? const Color(0xFF0F766E) : const Color(0xFFB45309);
+    final color = isBank ? A2Z.infoOf(context) : A2Z.warnOf(context);
     final number = _s(acc['accountNumber']);
     final iban = _s(acc['iban']);
     final wallet = _s(acc['walletNumber']);
@@ -1366,11 +1365,10 @@ class _AgentHistoryPageState extends State<AgentHistoryPage> {
 
   Widget _entryTile(Map<String, dynamic> e) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     // قراءة آمنة: الخادم قد يرسل effect كـ int أو String — cast الصلب كان يُسقط الصفحة
     final effect = _asInt(e['effect']);
     final isUp = effect > 0;
-    final color = isUp ? A2Z.okOf(context) : (isDark ? const Color(0xFFFBBF24) : A2Z.warnOf(context));
+    final color = isUp ? A2Z.okOf(context) : A2Z.warnOf(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -1416,13 +1414,12 @@ class _AgentHistoryPageState extends State<AgentHistoryPage> {
 
   Widget _settlementTile(Map<String, dynamic> s) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isIn = s['direction'] == 'IN';
     final status = '${s['status']}';
     final (statusLabel, statusColor) = switch (status) {
-      'PENDING' => ('معلقة', isDark ? const Color(0xFFFBBF24) : A2Z.warnOf(context)),
+      'PENDING' => ('معلقة', A2Z.warnOf(context)),
       'APPROVED' => ('معتمدة', A2Z.okOf(context)),
-      'REJECTED' => ('مرفوضة', isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context)),
+      'REJECTED' => ('مرفوضة', A2Z.destructiveOf(context)),
       _ => ('غير معروفة', cs.onSurfaceVariant),
     };
     return Container(
@@ -1435,7 +1432,7 @@ class _AgentHistoryPageState extends State<AgentHistoryPage> {
       ),
       child: Row(
         children: [
-          Icon(isIn ? Icons.upload_rounded : Icons.download_rounded, color: isIn ? A2Z.okOf(context) : (isDark ? const Color(0xFFFBBF24) : A2Z.warnOf(context)), size: 18),
+          Icon(isIn ? Icons.upload_rounded : Icons.download_rounded, color: isIn ? A2Z.okOf(context) : A2Z.warnOf(context), size: 18),
           const SizedBox(width: 9),
           Expanded(
             child: Column(

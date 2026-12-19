@@ -168,7 +168,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                     margin: const EdgeInsets.only(bottom: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      side: BorderSide(color: A2Z.lineOf(context)),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -190,7 +190,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                   borderRadius: BorderRadius.circular(12),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF0D47A1).withValues(alpha: 0.25),
+                                      color: A2Z.primaryOf(context).withValues(alpha: 0.25),
                                       blurRadius: 8,
                                       offset: const Offset(0, 3),
                                     ),
@@ -215,10 +215,10 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                       spacing: 6,
                                       runSpacing: 4,
                                       children: [
-                                        _badge(u.country, const Color(0xFFF1F5F9), const Color(0xFF475569)),
+                                        _badge(u.country, A2Z.softBgOf(context), A2Z.inkSoftOf(context)),
                                         if (u.submittedAt.isNotEmpty)
-                                          _badge('قُدمّ ${u.submittedAt.split("T").first}', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
-                                        if (u.local) _badge('على الجهاز', const Color(0xFFF8FAFC), const Color(0xFF64748B)),
+                                          _badge('قُدمّ ${u.submittedAt.split("T").first}', A2Z.softBgOf(context), A2Z.inkSoftOf(context)),
+                                        if (u.local) _badge('على الجهاز', A2Z.softBgOf(context), A2Z.inkSoftOf(context)),
                                       ],
                                     ),
                                   ],
@@ -242,9 +242,9 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                       spacing: 6,
                                       runSpacing: 4,
                                       children: [
-                                        _badge(u.docTypeLabel, const Color(0xFFE3F2FD), const Color(0xFF0D47A1)),
+                                        _badge(u.docTypeLabel, A2Z.infoSoftOf(context), A2Z.primaryOf(context)),
                                         if (u.documentNumber.isNotEmpty)
-                                          _badge('الرقم: ${u.documentNumber}', const Color(0xFFF1F5F9), const Color(0xFF475569)),
+                                          _badge('الرقم: ${u.documentNumber}', A2Z.softBgOf(context), A2Z.inkSoftOf(context)),
                                       ],
                                     ),
                                     if (u.documentRef.isNotEmpty && u.documentRef != '${u.documentType}:${u.documentNumber}')
@@ -296,7 +296,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                 child: ElevatedButton.icon(
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: A2Z.okOf(context),
-                                    foregroundColor: Colors.white,
+                                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                     padding: const EdgeInsets.symmetric(vertical: 12),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                   ),
@@ -339,7 +339,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
-                child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+                child: Container(width: 40, height: 4, decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(2))),
               ),
               const SizedBox(height: 16),
               Row(
@@ -399,7 +399,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: approve ? A2Z.okOf(context) : A2Z.destructiveOf(context),
-                        foregroundColor: Colors.white,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       ),
                       onPressed: () async {
                         Navigator.pop(ctx);
@@ -510,12 +510,12 @@ class _KycSelfieBox extends StatelessWidget {
   }
 
   /// الصورة نفسها بأي مقاس — مشتركة بين الصندوق والحوار
-  static Widget imageFor(String ref, {BoxFit fit = BoxFit.cover}) {
+  static Widget imageFor(BuildContext context, String ref, {BoxFit fit = BoxFit.cover}) {
     final r = ref.trim();
     Widget fallback() => Container(
-          color: const Color(0xFFE3F2FD),
+          color: A2Z.infoSoftOf(context),
           alignment: Alignment.center,
-          child: const Icon(Icons.person_off_rounded, color: Color(0xFF0D47A1), size: 28),
+          child: Icon(Icons.person_off_rounded, color: A2Z.primaryOf(context), size: 28),
         );
     final bytes = _decodeDataUrl(r);
     if (bytes != null) {
@@ -542,7 +542,7 @@ class _KycSelfieBox extends StatelessWidget {
                 maxScale: 4,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
-                  child: imageFor(ref),
+                  child: imageFor(context, ref),
                 ),
               ),
             ),
@@ -574,19 +574,19 @@ class _KycSelfieBox extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: A2Z.lineOf(context)),
             ),
             child: _hasImage
-                ? imageFor(ref)
+                ? imageFor(context, ref)
                 : Container(
-                    color: const Color(0xFFF1F5F9),
+                    color: A2Z.softBgOf(context),
                     alignment: Alignment.center,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.no_photography_outlined, color: Color(0xFF94A3B8), size: 26),
+                        Icon(Icons.no_photography_outlined, color: A2Z.ink3Of(context), size: 26),
                         const SizedBox(height: 4),
-                        const Text('لا صورة', style: TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                        Text('لا صورة', style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
@@ -595,7 +595,7 @@ class _KycSelfieBox extends StatelessWidget {
         if (_hasImage)
           TextButton.icon(
             onPressed: () => _open(context),
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D47A1), minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 8)), // QA: هدف لمسي 44
+            style: TextButton.styleFrom(foregroundColor: A2Z.primaryOf(context), minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 8)), // QA: هدف لمسي 44
             icon: const Icon(Icons.zoom_in_rounded, size: 16),
             label: const Text('فتح الصورة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
           ),
@@ -659,7 +659,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
               // إحصاءات المستخدمين المصغرة (MiniStats)
               Row(
                 children: [
-                  _statCard('إجمالي المستخدمين', '$statsTotal', '👥', const Color(0xFF1976D2)),
+                  _statCard('إجمالي المستخدمين', '$statsTotal', '👥', A2Z.primaryOf(context)),
                   const SizedBox(width: 8),
                   _statCard('موثّقون (KYC)', '$statsVerified', '✅', A2Z.okOf(context)),
                 ],
@@ -669,7 +669,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                 children: [
                   _statCard('قيد المراجعة', '$statsSubmitted', '⏳', A2Z.warnOf(context)),
                   const SizedBox(width: 8),
-                  _statCard('مديرو المنصة', '$statsAdmins', '🛡️', Colors.deepPurple),
+                  _statCard('مديرو المنصة', '$statsAdmins', '🛡️', A2Z.primaryOf(context)),
                 ],
               ),
               const SizedBox(height: 14),
@@ -735,12 +735,12 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                       leading: CircleAvatar(
                         radius: 20,
-                        backgroundColor: u.role == 'ADMIN' ? Colors.deepPurple.shade100 : const Color(0xFFE3F2FD),
+                        backgroundColor: u.role == 'ADMIN' ? A2Z.primaryOf(context).withValues(alpha: 0.14) : A2Z.infoSoftOf(context),
                         child: Text(
                           u.name.isNotEmpty ? u.name.substring(0, 1) : '👤',
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
-                            color: u.role == 'ADMIN' ? Colors.deepPurple : const Color(0xFF0D47A1),
+                            color: u.role == 'ADMIN' ? A2Z.primaryOf(context) : A2Z.infoOf(context),
                           ),
                         ),
                       ),
@@ -763,8 +763,8 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                       ),
                       trailing: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFF1F5F9),
-                          foregroundColor: const Color(0xFF0D47A1),
+                          backgroundColor: A2Z.softBgOf(context),
+                          foregroundColor: A2Z.primaryOf(context),
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           // QA: كان Size.zero + shrinkWrap (هدف لمسي ~28dp) → 44dp
@@ -814,7 +814,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                     padding: const EdgeInsets.all(20),
                     children: [
                       Center(
-                        child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+                        child: Container(width: 40, height: 4, decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(2))),
                       ),
                       const SizedBox(height: 14),
 
@@ -823,22 +823,22 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [const Color(0xFFE3F2FD), Colors.blue.shade50],
+                            colors: [A2Z.infoSoftOf(context), A2Z.softBgOf(context)],
                             begin: Alignment.topRight,
                             end: Alignment.bottomLeft,
                           ),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFBBDEFB)),
+                          border: Border.all(color: A2Z.lineOf(context)),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             CircleAvatar(
                               radius: 26,
-                              backgroundColor: u.role == 'ADMIN' ? Colors.deepPurple : const Color(0xFF0D47A1),
+                              backgroundColor: u.role == 'ADMIN' ? A2Z.primaryOf(context) : A2Z.infoOf(context),
                               child: Text(
                                 u.name.isNotEmpty ? u.name.substring(0, 1) : '👤',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22),
+                                style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w900, fontSize: 22),
                               ),
                             ),
                             const SizedBox(width: 14),
@@ -914,12 +914,12 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                       final s = p['silverGrams'] as double? ?? 0.0;
                                       return Container(
                                         padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFDE68A))),
+                                        decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35))),
                                         child: Column(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-           const Text('خزنة المعادن ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
-                                            Text('${g.toStringAsFixed(2)}g ذهب • ${s.toStringAsFixed(2)}g فضة', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+           Text('خزنة المعادن ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.warnOf(context))),
+                                            Text('${g.toStringAsFixed(2)}g ذهب • ${s.toStringAsFixed(2)}g فضة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.warnOf(context))),
                                           ],
                                         ),
                                       );
@@ -928,12 +928,12 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                     final bal = (p['cashBalance'] as int?) ?? 0;
                                     return Container(
                                       padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE2E8F0))),
+                                      decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.lineOf(context))),
                                       child: Column(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
                                           Text('جيب $cur', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
-                                          Text(Money.fmt(bal, withSymbol: true, cur: cur), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0A1F44))),
+                                          Text(Money.fmt(bal, withSymbol: true, cur: cur), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
                                         ],
                                       ),
                                     );
@@ -974,8 +974,8 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
-                                      child: Text(e['entryNumber'] as String, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 10, color: Color(0xFF1976D2))),
+                                      decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(4)),
+                                      child: Text(e['entryNumber'] as String, style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 10, color: A2Z.primaryOf(context))),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -989,7 +989,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                     ),
                                     Text(
                                       Money.fmt((e['amountFrom'] as int?) ?? 0, withSymbol: true, cur: (e['currencyFrom'] as String?) ?? 'YER'),
-                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: Color(0xFF0A1F44)),
+                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.inkOf(context)),
                                     ),
                                   ],
                                 ),
@@ -998,7 +998,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                       const SizedBox(height: 20),
 
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF1F5F9), foregroundColor: const Color(0xFF0A1F44)),
+                        style: ElevatedButton.styleFrom(backgroundColor: A2Z.softBgOf(context), foregroundColor: A2Z.inkOf(context)),
                         onPressed: () => Navigator.pop(ctx),
                         child: const Text('إغلاق ملف المستخدم', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
@@ -1054,20 +1054,20 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
     Color fg;
     String label;
     if (status == 'VERIFIED') {
-      bg = const Color(0xFFD1FAE5);
-      fg = const Color(0xFF065F46);
+      bg = A2Z.okSoftOf(context);
+      fg = A2Z.okOf(context);
       label = 'موثّق';
     } else if (status == 'SUBMITTED') {
-      bg = const Color(0xFFFEF3C7);
-      fg = const Color(0xFF92400E);
+      bg = A2Z.warnSoftOf(context);
+      fg = A2Z.warnOf(context);
       label = 'قيد المراجعة';
     } else if (status == 'REJECTED') {
-      bg = const Color(0xFFFFE4E6);
-      fg = const Color(0xFF9F1239);
+      bg = A2Z.badSoftOf(context);
+      fg = A2Z.destructiveOf(context);
       label = 'مرفوض';
     } else {
-      bg = const Color(0xFFF1F5F9);
-      fg = const Color(0xFF475569);
+      bg = A2Z.softBgOf(context);
+      fg = A2Z.inkSoftOf(context);
       label = 'بانتظار';
     }
     return Container(

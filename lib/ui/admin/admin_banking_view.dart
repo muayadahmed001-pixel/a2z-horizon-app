@@ -48,7 +48,7 @@ class _AdminBankingViewState extends State<AdminBankingView> {
           ),
           // شريط التبويبات العلوي الأنيق
           Container(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -67,7 +67,7 @@ class _AdminBankingViewState extends State<AdminBankingView> {
               ),
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          Divider(height: 1, color: A2Z.lineOf(context)),
 
           // محتوى التبويب المختار
           Expanded(
@@ -95,9 +95,9 @@ class _AdminBankingViewState extends State<AdminBankingView> {
     return ChoiceChip(
       label: Text(label),
       selected: selected,
-      selectedColor: const Color(0xFF1976D2),
+      selectedColor: A2Z.primaryOf(context),
       labelStyle: TextStyle(
-        color: selected ? Colors.white : const Color(0xFF0A1F44),
+        color: selected ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
         fontWeight: FontWeight.w800,
         fontSize: 12,
       ),
@@ -226,22 +226,23 @@ class _CustodyPocketsTab extends StatelessWidget {
             // البطاقات الست
             // 1) رصيد قابل للتسوية — التجار
             _buildPocketCard(
+                        context: context,
               icon: Icons.storefront,
-              color: const Color(0xFF059669),
+              color: A2Z.okOf(context),
               title: 'رصيد قابل للتسوية — التجار',
               content: Column(
                 children: data.merchantSettleable.isEmpty
-                    ? [const Text('لا مستحقات حالياً', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    ? [Text('لا مستحقات حالياً', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11))]
                     : data.merchantSettleable.map((m) {
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('${m['wallets']} مركز تاجر', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                              Text('${m['wallets']} مركز تاجر', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                               Text(
                                 Money.fmt((m['amount'] as int? ?? 0), cur: m['currency'] as String, withSymbol: true),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                               ),
                             ],
                           ),
@@ -253,12 +254,13 @@ class _CustodyPocketsTab extends StatelessWidget {
 
             // 2) رصيد مزودي الخدمات
             _buildPocketCard(
+                        context: context,
               icon: Icons.account_balance,
-              color: const Color(0xFF1976D2),
+              color: A2Z.primaryOf(context),
               title: 'رصيد مزودي الخدمات (فواتير)',
               content: Column(
                 children: data.providerBalances.isEmpty
-                    ? [const Text('لا أرصدة مزودين', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    ? [Text('لا أرصدة مزودين', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11))]
                     : data.providerBalances.map((p) {
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -268,7 +270,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                               StatusChip('قابل للتسديد', tone: 'ok', small: true),
                               Text(
                                 Money.fmt((p['settleable'] as int? ?? 0), cur: p['currency'] as String, withSymbol: true),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                               ),
                             ],
                           ),
@@ -280,22 +282,23 @@ class _CustodyPocketsTab extends StatelessWidget {
 
             // 3) إجمالي التسويات المنفذة
             _buildPocketCard(
+                        context: context,
               icon: Icons.check_circle_outline,
-              color: const Color(0xFF10B981),
+              color: A2Z.okOf(context),
               title: 'إجمالي التسويات المنفذة (المحروقة)',
               content: Column(
                 children: data.totalSettled.isEmpty
-                    ? [const Text('لا تسويات منفذة بعد', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    ? [Text('لا تسويات منفذة بعد', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11))]
                     : data.totalSettled.map((s) {
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('${s['batches']} دفعة بنكية', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                              Text('${s['batches']} دفعة بنكية', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                               Text(
                                 Money.fmt((s['amount'] as int? ?? 0), cur: s['currency'] as String, withSymbol: true),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF059669), fontFamily: 'monospace'),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.okOf(context), fontFamily: 'monospace'),
                               ),
                             ],
                           ),
@@ -307,12 +310,13 @@ class _CustodyPocketsTab extends StatelessWidget {
 
             // 4) إجمالي التغذية والاسترداد
             _buildPocketCard(
+                        context: context,
               icon: Icons.swap_vert,
-              color: const Color(0xFF2563EB),
+              color: A2Z.primaryOf(context),
               title: 'إجمالي التغذية والاسترداد (دائن مقابل مدين)',
               content: Column(
                 children: data.totalDepositWithdraw.isEmpty
-                    ? [const Text('لا حركات بعد', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    ? [Text('لا حركات بعد', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11))]
                     : data.totalDepositWithdraw.map((d) {
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -321,10 +325,10 @@ class _CustodyPocketsTab extends StatelessWidget {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text('تغذية (دائن)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                                  Text('تغذية (دائن)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                                   Text(
                                     '+${Money.fmt((d['deposits'] as int? ?? 0), cur: d['currency'] as String, withSymbol: true)}',
-                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF1D4ED8), fontFamily: 'monospace'),
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
                                   ),
                                 ],
                               ),
@@ -332,10 +336,10 @@ class _CustodyPocketsTab extends StatelessWidget {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text('استرداد (مدين)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                                  Text('استرداد (مدين)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                                   Text(
                                     '-${Money.fmt((d['withdraws'] as int? ?? 0), cur: d['currency'] as String, withSymbol: true)}',
-                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.red, fontFamily: 'monospace'),
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context), fontFamily: 'monospace'),
                                   ),
                                 ],
                               ),
@@ -349,12 +353,13 @@ class _CustodyPocketsTab extends StatelessWidget {
 
             // 5) المبدَّل والمصروف
             _buildPocketCard(
+                        context: context,
               icon: Icons.currency_exchange,
-              color: const Color(0xFF7C3AED),
+              color: A2Z.primaryOf(context),
               title: 'المبدَّل والمصروف من الجيوب',
               content: Column(
                 children: data.exchangedSpent.isEmpty
-                    ? [const Text('لا حركات بعد', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))]
+                    ? [Text('لا حركات بعد', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11))]
                     : data.exchangedSpent.map((e) {
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -363,10 +368,10 @@ class _CustodyPocketsTab extends StatelessWidget {
                             children: [
                               Flexible(
                                 child: Text('تبديل: ${Money.fmt((e['exchanged'] as int? ?? 0), cur: e['currency'] as String, withSymbol: true)}',
-                                    style: const TextStyle(fontSize: 11, color: Color(0xFF7C3AED), fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    style: TextStyle(fontSize: 11, color: A2Z.primaryOf(context), fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                               ),
                               Text('صرف: ${Money.fmt((e['spent'] as int? ?? 0), cur: e['currency'] as String, withSymbol: true)}',
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                                  style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                             ],
                           ),
                         );
@@ -377,17 +382,18 @@ class _CustodyPocketsTab extends StatelessWidget {
 
             // 6) المدخرات بالجرامات مقابل القيمة
             _buildPocketCard(
+                        context: context,
               icon: Icons.savings_outlined,
-              color: const Color(0xFFD97706),
+              color: A2Z.warnOf(context),
               title: 'رصيد المدخرات — جرامات وقيمة حية',
               content: Column(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
+                      color: A2Z.warnSoftOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
+                      border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -395,8 +401,8 @@ class _CustodyPocketsTab extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-              const Text(' ذهب العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF92400E), fontSize: 12)),
-                            Text('${goldGrams.toStringAsFixed(3)} غ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF92400E), fontFamily: 'monospace')),
+              Text(' ذهب العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.warnOf(context), fontSize: 12)),
+                            Text('${goldGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.warnOf(context), fontFamily: 'monospace')),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -405,7 +411,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                           children: goldVals.map((v) {
                             return Text(
                               '${Money.fmtInt((v['value'] as int? ?? 0))} ${v['currency']}',
-                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
                             );
                           }).toList(),
                         ),
@@ -416,9 +422,9 @@ class _CustodyPocketsTab extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: A2Z.softBgOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -426,8 +432,8 @@ class _CustodyPocketsTab extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-              const Text(' فضة العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF475569), fontSize: 12)),
-                            Text('${silverGrams.toStringAsFixed(3)} غ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF475569), fontFamily: 'monospace')),
+              Text(' فضة العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context), fontSize: 12)),
+                            Text('${silverGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -436,7 +442,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                           children: silVals.map((v) {
                             return Text(
                               '${Money.fmtInt((v['value'] as int? ?? 0))} ${v['currency']}',
-                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B)),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context)),
                             );
                           }).toList(),
                         ),
@@ -452,9 +458,9 @@ class _CustodyPocketsTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: A2Z.infoSoftOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                  border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   children: [
@@ -463,7 +469,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'الأموال المحجوزة حالياً لخدمات قيد الإغلاق: ${data.reservedTotal.map((r) => "${Money.fmt((r['amount'] as int? ?? 0), cur: r['currency'] as String, withSymbol: true)} (${r['count']} حجز)").join(" • ")} — محمية من أي صرف آخر',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF1D4ED8), fontWeight: FontWeight.w700),
+                        style: TextStyle(fontSize: 11, color: A2Z.primaryOf(context), fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
@@ -472,10 +478,10 @@ class _CustodyPocketsTab extends StatelessWidget {
             ],
 
             const SizedBox(height: 14),
-            const Center(
+            Center(
               child: Text(
                 'أرصدة مجمَّعة من الدفتر المحاسبي مباشرة — لا مصدر ثاني',
-                style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -485,6 +491,7 @@ class _CustodyPocketsTab extends StatelessWidget {
   }
 
   Widget _buildPocketCard({
+    required BuildContext context,
     required IconData icon,
     required Color color,
     required String title,
@@ -492,10 +499,10 @@ class _CustodyPocketsTab extends StatelessWidget {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+        border: Border.all(color: A2Z.lineOf(context)),
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -509,11 +516,11 @@ class _CustodyPocketsTab extends StatelessWidget {
                 child: Icon(icon, color: color, size: 18),
               ),
               const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0A1F44))),
+              Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
             ],
           ),
           const SizedBox(height: 10),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          Divider(height: 1, color: A2Z.softBgOf(context)),
           const SizedBox(height: 8),
           content,
         ],
@@ -545,18 +552,18 @@ class _BanksRegistryTab extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFCBD5E1)),
+                border: Border.all(color: A2Z.lineOf(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-         Text(' الحسابات البنكية بالأغراض المعتمدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                children: [
+         Text(' الحسابات البنكية بالأغراض المعتمدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                   SizedBox(height: 4),
-                  Text('أمانة العملاء / تسوية محلي / تسوية عابر للحدود / تشغيل المنصة — أرقام مقنعة فقط', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                  Text('أمانة العملاء / تسوية محلي / تسوية عابر للحدود / تشغيل المنصة — أرقام مقنعة فقط', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                 ],
               ),
             ),
@@ -570,18 +577,18 @@ class _BanksRegistryTab extends StatelessWidget {
                 'OPERATING': 'تشغيل الشركة',
               };
               final purposeColors = {
-                'TRUST': const Color(0xFF059669),
-                'LOCAL_SETTLEMENT': const Color(0xFF1976D2),
-                'CROSS_BORDER_SETTLEMENT': const Color(0xFF7C3AED),
-                'OPERATING': const Color(0xFFD97706),
+                'TRUST': A2Z.okOf(context),
+                'LOCAL_SETTLEMENT': A2Z.primaryOf(context),
+                'CROSS_BORDER_SETTLEMENT': A2Z.primaryOf(context),
+                'OPERATING': A2Z.warnOf(context),
               };
-              final pColor = purposeColors[a.accountPurpose] ?? const Color(0xFF64748B);
+              final pColor = purposeColors[a.accountPurpose] ?? A2Z.inkSoftOf(context);
 
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: BorderSide(color: A2Z.lineOf(context)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -594,12 +601,12 @@ class _BanksRegistryTab extends StatelessWidget {
                           Expanded(
                             child: Row(
                               children: [
-                                const Icon(Icons.account_balance, color: Color(0xFF1565C0), size: 20),
+                                Icon(Icons.account_balance, color: A2Z.primaryOf(context), size: 20),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     a.bankName,
-                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44)),
+                                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context)),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -625,7 +632,7 @@ class _BanksRegistryTab extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('الدولة: ${a.countryCode} • رقم: ${a.maskedAccountNumber}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          Text('الدولة: ${a.countryCode} • رقم: ${a.maskedAccountNumber}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                           StatusChip(a.connectionStatus == 'CONNECTED' ? 'متصل' : 'غير متصل', tone: a.connectionStatus == 'CONNECTED' ? 'ok' : 'muted', small: true),
                         ],
                       ),
@@ -636,10 +643,10 @@ class _BanksRegistryTab extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('رصيد كشف البنك الرسمي', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+                              Text('رصيد كشف البنك الرسمي', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                               Text(
                                 Money.fmt(a.currentBalance, cur: a.currency, withSymbol: true),
-                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                               ),
                             ],
                           ),
@@ -675,7 +682,7 @@ class _BanksRegistryTab extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.account_balance, color: Color(0xFF1976D2)),
+                Icon(Icons.account_balance, color: A2Z.primaryOf(context)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -688,7 +695,7 @@ class _BanksRegistryTab extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'أدخل الرصيد الفعلي من كشف البنك الرسمي (${a.currency}) — يُستخدم مدخلاً للمطابقة البنكية، ولا يعدل أي قيد دفتري',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -701,7 +708,7 @@ class _BanksRegistryTab extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0A1F44), padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: FilledButton.styleFrom(backgroundColor: A2Z.inkOf(context), padding: const EdgeInsets.symmetric(vertical: 14)),
               onPressed: () async {
                 final txt = ctrl.text.replaceAll(',', '').trim();
                 final val = double.tryParse(txt);
@@ -754,10 +761,10 @@ class _SettlementsTabState extends State<_SettlementsTab> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+            border: Border.all(color: A2Z.lineOf(context)),
+            boxShadow: A2Z.shadowCardOf(context),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -766,11 +773,11 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 children: [
                   Icon(SectionHead.iconForEmoji('📤'), size: 18, color: A2Z.primaryOf(context)),
                   SizedBox(width: 8),
-                  Text('بناء دفعة تسوية تجار', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                  Text('بناء دفعة تسوية تجار', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                 ],
               ),
               const SizedBox(height: 4),
-              const Text('تجميع المستحقات القابلة للتسوية لكل تاجر بربط تفصيلي — لا تلمس الأرصدة حتى مرحلة التنفيذ', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              Text('تجميع المستحقات القابلة للتسوية لكل تاجر بربط تفصيلي — لا تلمس الأرصدة حتى مرحلة التنفيذ', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -823,7 +830,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0A1F44), padding: const EdgeInsets.symmetric(vertical: 12)),
+                style: FilledButton.styleFrom(backgroundColor: A2Z.inkOf(context), padding: const EdgeInsets.symmetric(vertical: 12)),
                 onPressed: _building
                     ? null
                     : () async {
@@ -863,11 +870,11 @@ class _SettlementsTabState extends State<_SettlementsTab> {
             }
             final batches = snap.data ?? [];
             if (batches.isEmpty) {
-              return const Card(
+              return Card(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(
-                    child: Text('لا توجد دفعات تسوية بعد — ابنِ أول دفعة من مستحقات التجار أعلاه', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                    child: Text('لا توجد دفعات تسوية بعد — ابنِ أول دفعة من مستحقات التجار أعلاه', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 12)),
                   ),
                 ),
               );
@@ -910,26 +917,26 @@ class _SettlementsTabState extends State<_SettlementsTab> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('${b.merchantCount} تاجر • إجمالي:', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                Text('${b.merchantCount} تاجر • إجمالي:', style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
                 Text(
                   Money.fmt(b.grossAmount, cur: b.currencyFrom, withSymbol: true),
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                 ),
               ],
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('صافي الصرف لبنوك التجار:', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                Text('صافي الصرف لبنوك التجار:', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                 Text(
                   Money.fmt(b.netAmount, cur: b.currencyFrom, withSymbol: true),
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF059669), fontFamily: 'monospace'),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.okOf(context), fontFamily: 'monospace'),
                 ),
               ],
             ),
             if (b.batchReference != null) ...[
               const SizedBox(height: 4),
-              Text('مرجع البنك: ${b.batchReference}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8), fontFamily: 'monospace')),
+              Text('مرجع البنك: ${b.batchReference}', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontFamily: 'monospace')),
             ],
             const Divider(height: 16),
 
@@ -939,7 +946,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 if (b.status == 'PENDING')
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1976D2)),
+                      style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                       onPressed: () async {
                         final res = await app.repo.submitSettlementBatch(b.id);
                         if (!context.mounted) return;
@@ -953,7 +960,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 if (b.status == 'SUBMITTED')
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD97706)),
+                      style: FilledButton.styleFrom(backgroundColor: A2Z.warnOf(context)),
                       onPressed: () async {
                         final ref = 'ACK-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
                         final res = await app.repo.acknowledgeSettlementBatch(b.id, ref);
@@ -968,7 +975,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 if (b.status == 'ACKNOWLEDGED')
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                      style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
                       onPressed: () async {
                         final ok = await confirmMoney(
                           context,
@@ -987,9 +994,9 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                     ),
                   ),
                 if (b.status == 'SETTLED')
-                  const Expanded(
+                  Expanded(
                     child: Center(
-                      child: Text('تمت التسوية بنجاح واستقرت القيود بالدفتر', style: TextStyle(color: Color(0xFF059669), fontSize: 11, fontWeight: FontWeight.w800)),
+                      child: Text('تمت التسوية بنجاح واستقرت القيود بالدفتر', style: TextStyle(color: A2Z.okOf(context), fontSize: 11, fontWeight: FontWeight.w800)),
                     ),
                   ),
               ],
@@ -1026,10 +1033,10 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+            border: Border.all(color: A2Z.lineOf(context)),
+            boxShadow: A2Z.shadowCardOf(context),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1038,11 +1045,11 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
                 children: [
                   Icon(SectionHead.iconForEmoji('🔍'), size: 18, color: A2Z.primaryOf(context)),
                   SizedBox(width: 8),
-                  Text('تشغيل مطابقة بنكية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                  Text('تشغيل مطابقة بنكية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                 ],
               ),
               const SizedBox(height: 4),
-              const Text('رصيد الدفتر (1101) مقابل كشف البنك — كل فرق يولّد بنداً مصنفاً بمسؤول وسبب وحالة معالجة', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              Text('رصيد الدفتر (1101) مقابل كشف البنك — كل فرق يولّد بنداً مصنفاً بمسؤول وسبب وحالة معالجة', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
               const SizedBox(height: 12),
               FutureBuilder<List<BankAccount>>(
                 future: app.repo.bankAccounts(),
@@ -1081,7 +1088,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0A1F44), padding: const EdgeInsets.symmetric(vertical: 12)),
+                style: FilledButton.styleFrom(backgroundColor: A2Z.inkOf(context), padding: const EdgeInsets.symmetric(vertical: 12)),
                 onPressed: _running
                     ? null
                     : () async {
@@ -1115,11 +1122,11 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
             }
             final runs = snap.data ?? [];
             if (runs.isEmpty) {
-              return const Card(
+              return Card(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(
-                    child: Text('لا توجد تشغيلات سابقة — شغّل أول مطابقة أعلاه', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                    child: Text('لا توجد تشغيلات سابقة — شغّل أول مطابقة أعلاه', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 12)),
                   ),
                 ),
               );
@@ -1153,29 +1160,29 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
               ],
             ),
             const SizedBox(height: 6),
-            Text('${r.bankName} • فترة حتى ${r.periodEnd}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+            Text('${r.bankName} • فترة حتى ${r.periodEnd}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
             const SizedBox(height: 10),
 
             // شبكة الإحصائيات الأربعة
             Row(
               children: [
-                _miniStatTile('رصيد الدفتر (1101)', Money.fmt(r.systemBalance, cur: r.currency, withSymbol: true), const Color(0xFF1976D2)),
+                _miniStatTile('رصيد الدفتر (1101)', Money.fmt(r.systemBalance, cur: r.currency, withSymbol: true), A2Z.primaryOf(context)),
                 const SizedBox(width: 8),
-                _miniStatTile('رصيد كشف البنك', Money.fmt(r.bankBalance, cur: r.currency, withSymbol: true), const Color(0xFF0A1F44)),
+                _miniStatTile('رصيد كشف البنك', Money.fmt(r.bankBalance, cur: r.currency, withSymbol: true), A2Z.inkOf(context)),
               ],
             ),
             if (!isMatched) ...[
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFECACA))),
+                decoration: BoxDecoration(color: A2Z.badSoftOf(context), borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.35))),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('فرق المطابقة المرصود:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5, color: Colors.red)),
+                    Text('فرق المطابقة المرصود:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5, color: A2Z.destructiveOf(context))),
                     Text(
                       Money.fmt(r.differenceAmount.abs(), cur: r.currency, withSymbol: true),
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.red, fontFamily: 'monospace'),
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.destructiveOf(context), fontFamily: 'monospace'),
                     ),
                   ],
                 ),
@@ -1189,7 +1196,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
                 ),
               ] else ...[
                 const SizedBox(height: 8),
-                Text('مبرر المراجعة: ${r.reviewNote} (${r.reviewedBy})', style: const TextStyle(fontSize: 10.5, color: Color(0xFF059669), fontWeight: FontWeight.w700)),
+                Text('مبرر المراجعة: ${r.reviewNote} (${r.reviewedBy})', style: TextStyle(fontSize: 10.5, color: A2Z.okOf(context), fontWeight: FontWeight.w700)),
               ],
             ],
           ],
@@ -1202,11 +1209,11 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE2E8F0))),
+        decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(10), border: Border.all(color: A2Z.lineOf(context))),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+            Text(label, style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context))),
             const SizedBox(height: 2),
             Text(val, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: c, fontFamily: 'monospace')),
           ],
@@ -1275,7 +1282,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
               end: Alignment.bottomLeft,
             ),
             borderRadius: BorderRadius.circular(16),
-            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+            boxShadow: A2Z.shadowCardOf(context),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1298,8 +1305,8 @@ class _PayoutsAndClearingTab extends StatelessWidget {
               const SizedBox(height: 14),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFF59E0B),
-                  foregroundColor: Colors.black,
+                  backgroundColor: A2Z.warnOf(context),
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 onPressed: () async {
@@ -1354,12 +1361,12 @@ class _PayoutsAndClearingTab extends StatelessWidget {
             if (list.isEmpty) {
               return Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.all(16),
                   child: Row(
-                    children: const [
-                      Icon(Icons.check_circle_outline, color: Color(0xFF059669), size: 20),
+                    children: [
+                      Icon(Icons.check_circle_outline, color: A2Z.okOf(context), size: 20),
                       SizedBox(width: 10),
-                      Text('لا توجد طلبات سحب أرباح معلقة حالياً — الحسابات مستقرة', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      Text('لا توجد طلبات سحب أرباح معلقة حالياً — الحسابات مستقرة', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 ),
@@ -1378,22 +1385,22 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                         children: [
                           Container(
                             padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(10)),
-                            child: const Icon(Icons.account_balance, color: Color(0xFF1D4ED8), size: 20),
+                            decoration: BoxDecoration(color: A2Z.infoSoftOf(context), borderRadius: BorderRadius.circular(10)),
+                            child: Icon(Icons.account_balance, color: A2Z.primaryOf(context), size: 20),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('${req.bankName} • IBAN: ${req.accountIban}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF0A1F44))),
-                                Text('طلب سحب رقم #${req.id} • ${Dates.ago(req.createdAt)}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                Text('${req.bankName} • IBAN: ${req.accountIban}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
+                                Text('طلب سحب رقم #${req.id} • ${Dates.ago(req.createdAt)}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                               ],
                             ),
                           ),
                           Text(
                             Money.fmt(req.amount, cur: req.currency, withSymbol: true),
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, fontFamily: 'monospace', color: Color(0xFF1565C0)),
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, fontFamily: 'monospace', color: A2Z.primaryOf(context)),
                           ),
                         ],
                       ),
@@ -1402,7 +1409,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                              style: OutlinedButton.styleFrom(foregroundColor: A2Z.destructiveOf(context)),
                               onPressed: () async {
                                 final ok = await confirmMoney(
                                   context,
@@ -1423,7 +1430,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: FilledButton.icon(
-                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                              style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
                               onPressed: () async {
                                 final ok = await confirmMoney(
                                   context,

@@ -80,13 +80,13 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFE3F2FD), Color(0xFFF0FDF4)],
+                  gradient: LinearGradient(
+                    colors: [A2Z.infoSoftOf(context), A2Z.okSoftOf(context)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFF90CAF9)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,7 +95,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                       children: [
                         Icon(SectionHead.iconForEmoji('⚖️'), size: 20, color: A2Z.primaryOf(context)),
                         SizedBox(width: 8),
-                        Text('المعادلة الرقابية لفروع المتاجر والكاشير', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44))),
+                        Text('المعادلة الرقابية لفروع المتاجر والكاشير', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -104,20 +104,20 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                       decoration: BoxDecoration(
                         color: A2Z.surfaceOf(context), // QA: أبيض ثابت كان يكسر الوضع الليلي
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                        border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Text(
                           'الداخل (مبيعات رقمية + نقدي بالدرج) = الخارج (رصيد الفرع + مسحوب ومورّد)',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF1976D2)),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
                           textAlign: TextAlign.center,
                         ),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'تُفحص المعادلة لكل فرع ونقطة بيع لحظياً لضمان عدم وجود عجز نقدي أو مبيعات غير مقيدة بالدفتر',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -139,7 +139,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                       SizedBox(height: 8),
                       Text('لا توجد فروع تجارية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                       SizedBox(height: 4),
-                      Text('ستظهر هنا معادلة كل فرع كاشير لحظة إنشائه واعتماده', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      Text('ستظهر هنا معادلة كل فرع كاشير لحظة إنشائه واعتماده', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 )
@@ -147,8 +147,8 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                 ...rows.map((r) => _buildMerchantCard(r)),
 
               const SizedBox(height: 8),
-              const Center(
-        child: Text(' قراءة فقط — التعديل يتم عبر أقسام التشغيل وبوابات الكاشير', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
+              Center(
+        child: Text(' قراءة فقط — التعديل يتم عبر أقسام التشغيل وبوابات الكاشير', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -163,7 +163,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
+        side: BorderSide(color: A2Z.lineOf(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -176,9 +176,9 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
+                    color: A2Z.infoSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF90CAF9)),
+                    border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.35)),
                   ),
                   child: Center(child: Icon(SectionHead.iconForEmoji('🏪'), size: 20, color: A2Z.primaryOf(context))),
                 ),
@@ -187,23 +187,23 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(r.branch, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                      Text(r.branch, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                       const SizedBox(height: 2),
-                      Text('تابع لـ ${r.hq}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                      Text('تابع لـ ${r.hq}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: r.equationHolds ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                    color: r.equationHolds ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: r.equationHolds ? const Color(0xFF34D399) : const Color(0xFFFBBF24)),
+                    border: Border.all(color: r.equationHolds ? A2Z.okOf(context).withValues(alpha: 0.40) : A2Z.warnOf(context).withValues(alpha: 0.50)),
                   ),
                   child: Text(
                     r.equationHolds ? 'المعادلة مطابقة ✓' : 'تحقق فوري!',
                     style: TextStyle(
-                      color: r.equationHolds ? const Color(0xFF065F46) : const Color(0xFF92400E),
+                      color: r.equationHolds ? A2Z.okOf(context) : A2Z.warnOf(context),
                       fontWeight: FontWeight.w900,
                       fontSize: 10.5,
                     ),
@@ -220,17 +220,17 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
+                      color: A2Z.infoSoftOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                      border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       children: [
-                        const Text('مبيعات رقمية', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF1E40AF))),
+                        Text('مبيعات رقمية', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.primaryOf(context))),
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt((r.digitalSales * 100).round(), withSymbol: true),
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF1D4ED8), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -242,17 +242,17 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
+                      color: A2Z.warnSoftOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
+                      border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       children: [
-                        const Text('نقدي بالدرج', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
+                        Text('نقدي بالدرج', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.warnOf(context))),
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt((r.cashPending * 100).round(), withSymbol: true),
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFFB45309), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.warnOf(context), fontFamily: 'monospace'),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -268,17 +268,17 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: A2Z.softBgOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                      border: Border.all(color: A2Z.lineOf(context)),
                     ),
                     child: Column(
                       children: [
-                        const Text('رصيد الفرع', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                        Text('رصيد الفرع', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt((r.balance * 100).round(), withSymbol: true),
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0A1F44), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -290,17 +290,17 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: A2Z.okSoftOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       children: [
-                        const Text('مسحوب / مورد', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF166534))),
+                        Text('مسحوب / مورد', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.okOf(context))),
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt((r.suppliedOut * 100).round(), withSymbol: true),
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF15803D), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.okOf(context), fontFamily: 'monospace'),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -348,9 +348,9 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('سقوف التحويلات العائلية عبر الدول', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF0A1F44))),
+                          Text('سقوف التحويلات العائلية عبر الدول', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
                           SizedBox(height: 2),
-                          Text('الحدود الشهرية: 2,000\$ للحسابات العادية و 5,000\$ للحسابات الموثقة كلياً (KYC)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          Text('الحدود الشهرية: 2,000\$ للحسابات العادية و 5,000\$ للحسابات الموثقة كلياً (KYC)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                         ],
                       ),
                     ),
@@ -373,7 +373,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                       SizedBox(height: 8),
                       Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                       SizedBox(height: 4),
-                      Text('ستظهر هنا سقوف التحويلات العائلية عبر الدول فور تكوين المجموعات', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      Text('ستظهر هنا سقوف التحويلات العائلية عبر الدول فور تكوين المجموعات', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 )
@@ -381,8 +381,8 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                 ...rows.map((r) => _buildFamilyCard(r)),
 
               const SizedBox(height: 8),
-              const Center(
-        child: Text(' قراءة فقط — الرقابة على التحويلات العائلية للامتثال المالي الدولي', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700)),
+              Center(
+        child: Text(' قراءة فقط — الرقابة على التحويلات العائلية للامتثال المالي الدولي', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -402,7 +402,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: exceeded ? const Color(0xFFFCA5A5) : const Color(0xFFE2E8F0),
+          color: exceeded ? A2Z.destructiveOf(context).withValues(alpha: 0.40) : A2Z.lineOf(context),
           width: exceeded ? 1.5 : 1,
         ),
       ),
@@ -417,22 +417,22 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(r.member, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0A1F44))),
+                      Text(r.member, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                       const SizedBox(height: 2),
-           Text(' ${r.group} • ${r.phone}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+           Text(' ${r.group} • ${r.phone}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: r.verified ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                    color: r.verified ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     r.verified ? '✔ موثق' : '⏳ غير موثق',
                     style: TextStyle(
-                      color: r.verified ? const Color(0xFF065F46) : const Color(0xFF92400E),
+                      color: r.verified ? A2Z.okOf(context) : A2Z.warnOf(context),
                       fontWeight: FontWeight.w900,
                       fontSize: 10.5,
                     ),
@@ -448,9 +448,9 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
               child: LinearProgressIndicator(
                 value: pct,
                 minHeight: 8,
-                backgroundColor: const Color(0xFFF1F5F9),
+                backgroundColor: A2Z.softBgOf(context),
                 valueColor: AlwaysStoppedAnimation<Color>(
-                  exceeded ? const Color(0xFFDC2626) : const Color(0xFF1976D2),
+                  exceeded ? A2Z.destructiveOf(context) : A2Z.primaryOf(context),
                 ),
               ),
             ),
@@ -464,34 +464,34 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 13,
-                    color: exceeded ? const Color(0xFFDC2626) : const Color(0xFF0A1F44),
+                    color: exceeded ? A2Z.destructiveOf(context) : A2Z.inkOf(context),
                     fontFamily: 'monospace',
                   ),
                 ),
                 Text(
                   'السقف: ${Money.fmt((r.capUsd * 100).round(), cur: 'USD')}\$',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B), fontFamily: 'monospace'),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context), fontFamily: 'monospace'),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            Divider(height: 1, color: A2Z.softBgOf(context)),
             const SizedBox(height: 8),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('${r.opsThisMonth} عملية هذا الشهر', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                Text('${r.opsThisMonth} عملية هذا الشهر', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: r.withinCap ? const Color(0xFFD1FAE5) : const Color(0xFFFFE4E6),
+                    color: r.withinCap ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     r.withinCap ? 'ضمن السقف' : 'تجاوز السقف!',
                     style: TextStyle(
-                      color: r.withinCap ? const Color(0xFF065F46) : const Color(0xFF9F1239),
+                      color: r.withinCap ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                       fontWeight: FontWeight.w900,
                       fontSize: 10,
                     ),
