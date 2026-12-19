@@ -186,7 +186,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
               height: 22,
               decoration: const BoxDecoration(color: k123Amber, shape: BoxShape.circle),
               alignment: Alignment.center,
-              child: const Text('٣', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+              child: const Text('٣', style: TextStyle(color: A2Z.ink, fontSize: 11, fontWeight: FontWeight.w900)),
             ),
             const SizedBox(width: 8),
             const Text('التسعير والبيع', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
@@ -286,7 +286,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _filter == id ? k123Amber : A2Z.lineOf(context)),
                   ),
-                  child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _filter == id ? Colors.white : A2Z.inkSoftOf(context))),
+                  child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _filter == id ? A2Z.ink : A2Z.inkSoftOf(context))),
                 ),
               ),
           ],
@@ -814,7 +814,7 @@ class _PricingCardState extends State<_PricingCard> {
                               'طريقة البيع${typeBadge.replaceAll(' • ', ': ')}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF0D9488)),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.infoOf(context)),
                             ),
                           ),
                       ],
@@ -984,7 +984,7 @@ class _PricingCardState extends State<_PricingCard> {
               ),
               IconButton(
                 tooltip: 'حذف الحجم',
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFB91C1C)),
+                icon: Icon(Icons.delete_outline_rounded, size: 18, color: A2Z.destructiveOf(context)),
                 onPressed: () => setState(() {
                   _sizes[i].dispose();
                   _sizes.removeAt(i);
@@ -1041,7 +1041,7 @@ class _PricingCardState extends State<_PricingCard> {
               ),
               IconButton(
                 tooltip: 'حذف الإضافة',
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFB91C1C)),
+                icon: Icon(Icons.delete_outline_rounded, size: 18, color: A2Z.destructiveOf(context)),
                 onPressed: () => setState(() {
                   _addons[i].dispose();
                   _addons.removeAt(i);

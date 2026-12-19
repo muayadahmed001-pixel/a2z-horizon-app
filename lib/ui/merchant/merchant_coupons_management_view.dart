@@ -89,21 +89,21 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   child: Container(
                     width: 44,
                     height: 4,
-                    decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.confirmation_number_rounded, color: Color(0xFF0D47A1), size: 24),
+                    Icon(Icons.confirmation_number_rounded, color: A2Z.primaryOf(context), size: 24),
                     SizedBox(width: 8),
                     Text('إنشاء قسيمة تخفيض جديدة ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                   ],
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'كود خاص بمتجرك فقط، لا يُقبل في متجر آخر — يُطبَّق على طلبات هذا المتجر وحده',
-                  style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                  style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
                 ),
                 const Divider(height: 24),
 
@@ -130,7 +130,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     labelText: 'كود القسيمة (بالأحرف اللاتينية أو الأرقام) *',
                     hintText: 'مثال: RAMADAN20 أو SAVE15',
                     helperText: 'يُحوَّل تلقائياً إلى أحرف كبيرة — ٣ أحرف على الأقل',
-                    prefixIcon: const Icon(Icons.tag_rounded, color: Color(0xFF0D47A1)),
+                    prefixIcon: Icon(Icons.tag_rounded, color: A2Z.primaryOf(context)),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -142,7 +142,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   decoration: InputDecoration(
                     labelText: 'اسم القسيمة أو المناسبة',
                     hintText: 'مثال: خصم موسم العيد للزبائن المميزين',
-                    prefixIcon: const Icon(Icons.edit_note_rounded, color: Color(0xFF0D47A1)),
+                    prefixIcon: Icon(Icons.edit_note_rounded, color: A2Z.primaryOf(context)),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -174,7 +174,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                             labelText: 'نسبة الخصم % *',
                             hintText: '15',
                             helperText: 'من 1% إلى 90% — من قيمة الطلب',
-                            prefixIcon: const Icon(Icons.percent_rounded, color: Color(0xFF0D47A1)),
+                            prefixIcon: Icon(Icons.percent_rounded, color: A2Z.primaryOf(context)),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                         ),
@@ -190,7 +190,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                             labelText: 'الحد الأقصى للخصم (ر.ي)',
                             hintText: '2000',
                             helperText: 'فارغ = حد تلقائي 5000 ر.ي',
-                            prefixIcon: const Icon(Icons.safety_check_rounded, color: Color(0xFF0D47A1)),
+                            prefixIcon: Icon(Icons.safety_check_rounded, color: A2Z.primaryOf(context)),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                         ),
@@ -207,7 +207,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                       labelText: 'مبلغ الخصم الثابت (ر.ي) *',
                       hintText: '1000',
                       helperText: 'خصم مباشر من قيمة الطلب بالريال',
-                      prefixIcon: const Icon(Icons.attach_money_rounded, color: Color(0xFF0D47A1)),
+                      prefixIcon: Icon(Icons.attach_money_rounded, color: A2Z.primaryOf(context)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -224,7 +224,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     labelText: 'الحد الأدنى للطلب (ر.ي)',
                     hintText: '0 = بلا حد أدنى',
                     helperText: 'لا يُطبَّق الكود إلا إذا بلغ الطلب هذا المبلغ',
-                    prefixIcon: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF0D47A1)),
+                    prefixIcon: Icon(Icons.shopping_bag_outlined, color: A2Z.primaryOf(context)),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -245,7 +245,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                           labelText: 'الحد الكلي للاستخدام',
                           hintText: '0',
                           helperText: '0 = بلا حد كلي',
-                          prefixIcon: const Icon(Icons.all_inclusive_rounded, color: Color(0xFF0D47A1)),
+                          prefixIcon: Icon(Icons.all_inclusive_rounded, color: A2Z.primaryOf(context)),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
@@ -261,7 +261,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                           labelText: 'حد الاستخدام لكل زبون',
                           hintText: '0',
                           helperText: '0 = بلا حد لكل زبون',
-                          prefixIcon: const Icon(Icons.person_outline_rounded, color: Color(0xFF0D47A1)),
+                          prefixIcon: Icon(Icons.person_outline_rounded, color: A2Z.primaryOf(context)),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
@@ -277,7 +277,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   initialValue: expiryDays,
                   decoration: InputDecoration(
                     helperText: 'تبدأ الصلاحية من لحظة الإنشاء',
-                    prefixIcon: const Icon(Icons.event_available_rounded, color: Color(0xFF0D47A1)),
+                    prefixIcon: Icon(Icons.event_available_rounded, color: A2Z.primaryOf(context)),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   ),
@@ -343,7 +343,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   icon: const Icon(Icons.check_circle_rounded),
                   label: const Text('اعتماد وطرح القسيمة الآن ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D47A1),
+                    backgroundColor: A2Z.primaryOf(context),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -373,7 +373,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
           return FloatingActionButton.extended(
             onPressed: stores.isEmpty ? null : () => _showAddCouponModal(context, stores),
             backgroundColor: A2Z.primaryOf(context),
-            foregroundColor: Colors.white,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
             icon: const Icon(Icons.add),
             label: const Text('قسيمة جديدة', style: TextStyle(fontWeight: FontWeight.w800)),
           );
@@ -422,7 +422,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   decoration: BoxDecoration(
                     color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<int>(
@@ -433,7 +433,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                           value: s.id,
                           child: Row(
                             children: [
-                              const Icon(Icons.storefront_rounded, size: 18, color: Color(0xFF0D47A1)),
+                              Icon(Icons.storefront_rounded, size: 18, color: A2Z.primaryOf(context)),
                               const SizedBox(width: 8),
                               Text('${s.name} (${s.isBranch ? "فرع" : "المركز الرئيسي"})',
                                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
@@ -460,8 +460,8 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                       value: '$activeCount',
                       subtitle: 'من أصل ${coupons.length} قسيمة',
                       icon: Icons.confirmation_number_outlined,
-                      color: const Color(0xFF0D47A1),
-                      bgColor: const Color(0xFFEFF6FF),
+                      color: A2Z.primaryOf(context),
+                      bgColor: A2Z.infoSoftOf(context),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -471,8 +471,8 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                       value: '$totalUsage عملية',
                       subtitle: 'تم تطبيق الخصم',
                       icon: Icons.people_outline_rounded,
-                      color: const Color(0xFF059669),
-                      bgColor: const Color(0xFFECFDF5),
+                      color: A2Z.okOf(context),
+                      bgColor: A2Z.okSoftOf(context),
                     ),
                   ),
                 ],
@@ -484,7 +484,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('قسائم المتجر الحالية:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context))),
-                  Text('${coupons.length} قسيمة', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+                  Text('${coupons.length} قسيمة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -497,16 +497,16 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   decoration: BoxDecoration(
                     color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: [
-                      Icon(Icons.confirmation_number_outlined, size: 48, color: Color(0xFF94A3B8)),
+                      Icon(Icons.confirmation_number_outlined, size: 48, color: A2Z.ink3Of(context)),
                       SizedBox(height: 12),
-                      Text('لا توجد قسائم تخفيض حالية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF334155))),
+                      Text('لا توجد قسائم تخفيض حالية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkSoftOf(context))),
                       SizedBox(height: 6),
                       Text('اضغط على "قسيمة جديدة" لإنشاء كود خصم ترويجي لزبائن متجرك.',
-                          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 )
@@ -563,10 +563,10 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
       decoration: BoxDecoration(
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(color: A2Z.lineOf(context)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: A2Z.softBgOf(context),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -583,19 +583,19 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: A2Z.infoSoftOf(context),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF93C5FD)),
+                    border: Border.all(color: A2Z.infoOf(context)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.tag_rounded, size: 15, color: Color(0xFF0D47A1)),
+                      Icon(Icons.tag_rounded, size: 15, color: A2Z.primaryOf(context)),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
                           c.code,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.2, color: Color(0xFF0D47A1)),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.2, color: A2Z.primaryOf(context)),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -604,7 +604,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                           Clipboard.setData(ClipboardData(text: c.code));
                           toast(context, 'تم نسخ كود القسيمة: ${c.code} ');
                         },
-                        child: const Icon(Icons.copy_rounded, size: 15, color: Color(0xFF64748B)),
+                        child: Icon(Icons.copy_rounded, size: 15, color: A2Z.inkSoftOf(context)),
                       ),
                     ],
                   ),
@@ -631,14 +631,14 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: A2Z.warnSoftOf(context),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   c.discountAmount > 0
                       ? '${c.kindLabel} — ${Money.fmt(c.discountAmount, withSymbol: true)}'
                       : c.kindLabel,
-                  style: const TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w800, fontSize: 12),
+                  style: TextStyle(color: A2Z.warnOf(context), fontWeight: FontWeight.w800, fontSize: 12),
                 ),
               ),
               const SizedBox(width: 8),
@@ -646,12 +646,12 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: A2Z.softBgOf(context),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     'بحد أقصى ${Money.fmt(c.maxDiscount, withSymbol: true)}',
-                    style: const TextStyle(color: Color(0xFF475569), fontWeight: FontWeight.w700, fontSize: 11),
+                    style: TextStyle(color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700, fontSize: 11),
                   ),
                 ),
             ],
@@ -665,27 +665,27 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
             children: [
               if (c.minOrder > 0)
                 Text('الحد الأدنى للطلب: ${Money.fmt(c.minOrder, withSymbol: true)}',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
               if (c.minOrder > 0) const SizedBox(height: 2),
               Text(
                 c.maxUses > 0
                     ? 'استُخدم ${c.usedCount} مرة — الحد الكلي ${c.usedCount}/${c.maxUses}'
                     : 'استُخدم ${c.usedCount} مرة',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
               ),
               const SizedBox(height: 2),
               Text(
                 c.perUserLimit > 0 ? 'لكل زبون: ${c.perUserLimit} مرة' : 'بلا حد لكل زبون',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
               ),
               const SizedBox(height: 2),
               Row(
                 children: [
-                  const Icon(Icons.event_outlined, size: 13, color: Color(0xFF64748B)),
+                  Icon(Icons.event_outlined, size: 13, color: A2Z.inkSoftOf(context)),
                   const SizedBox(width: 4),
                   Text(
                     c.expiresAt != null ? 'ينتهي: ${Dates.fmtDate(c.expiresAt!)}' : 'بلا انتهاء',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
                   ),
                 ],
               ),
@@ -694,17 +694,17 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFDF2F8),
+                    color: A2Z.destructiveOf(context).withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFF9A8D4)),
+                    border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.35)),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.person_pin_rounded, size: 13, color: Color(0xFF9D174D)),
+                      Icon(Icons.person_pin_rounded, size: 13, color: A2Z.destructiveOf(context)),
                       SizedBox(width: 4),
                       Text('كود شخصي من دردشة — زبون واحد فقط',
-                          style: TextStyle(color: Color(0xFF9D174D), fontWeight: FontWeight.w700, fontSize: 10.5)),
+                          style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w700, fontSize: 10.5)),
                     ],
                   ),
                 ),
@@ -720,14 +720,14 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
               // v16.21: العدّاد أعلاه يغني عن التكرار هنا — رمز استخدام مختصر فقط
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(8)),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.redeem_outlined, size: 12, color: Color(0xFF475569)),
+                    Icon(Icons.redeem_outlined, size: 12, color: A2Z.inkSoftOf(context)),
                     const SizedBox(width: 3),
                     Text(c.maxUses > 0 ? '${c.usedCount}/${c.maxUses}' : '${c.usedCount}',
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
                   ],
                 ),
               ),
@@ -741,7 +741,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('إلغاء')),
                         FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                          style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
                           onPressed: () => Navigator.pop(dCtx, true),
                           child: const Text('نعم، احذف'),
                         ),
@@ -756,7 +756,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     app.bump();
                   }
                 },
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20),
+                icon: Icon(Icons.delete_outline_rounded, color: A2Z.destructiveOf(context), size: 20),
                 tooltip: 'حذف القسيمة',
               ),
             ],

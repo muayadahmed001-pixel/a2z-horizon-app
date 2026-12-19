@@ -68,11 +68,11 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.error_outline_rounded, size: 48, color: Color(0xFFEF4444)),
+                    Icon(Icons.error_outline_rounded, size: 48, color: A2Z.destructiveOf(context)),
                     const SizedBox(height: 12),
                     const Text('تعذر تحميل بيانات التحليلات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     const SizedBox(height: 6),
-                    Text('${snap.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                    Text('${snap.error}', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     const SizedBox(height: 16),
                     FilledButton.icon(
                       onPressed: () => setState(_reload),
@@ -133,7 +133,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                 decoration: BoxDecoration(
                   color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -188,8 +188,8 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                       value: '${Money.fmt(totalSales)} ر.ي',
                       subtitle: '${filteredOrders.length} طلبات',
                       icon: Icons.monetization_on_rounded,
-                      color: const Color(0xFF0D47A1),
-                      bg: const Color(0xFFEFF6FF),
+                      color: A2Z.primaryOf(context),
+                      bg: A2Z.infoSoftOf(context),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -199,8 +199,8 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                       value: '${Money.fmt(netRevenue)} ر.ي',
                       subtitle: 'بعد خصم العمولة',
                       icon: Icons.account_balance_wallet_rounded,
-                      color: const Color(0xFF16A34A),
-                      bg: const Color(0xFFF0FDF4),
+                      color: A2Z.okOf(context),
+                      bg: A2Z.okSoftOf(context),
                     ),
                   ),
                 ],
@@ -214,8 +214,8 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                       value: '${Money.fmt(avgOrderValue)} ر.ي',
                       subtitle: 'لكل عملية شراء',
                       icon: Icons.analytics_rounded,
-                      color: const Color(0xFF7C3AED),
-                      bg: const Color(0xFFF5F3FF),
+                      color: A2Z.primaryOf(context),
+                      bg: A2Z.primaryOf(context).withValues(alpha: 0.08),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -225,8 +225,8 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                       value: '${completedOrders.length}',
                       subtitle: 'تم تسليمها بنجاح',
                       icon: Icons.check_circle_rounded,
-                      color: const Color(0xFF0284C7),
-                      bg: const Color(0xFFF0F9FF),
+                      color: A2Z.infoOf(context),
+                      bg: A2Z.infoSoftOf(context),
                     ),
                   ),
                 ],
@@ -239,7 +239,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                 decoration: BoxDecoration(
                   color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,24 +258,24 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                              color: A2Z.infoSoftOf(context),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFBFDBFE)),
+                              border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
-                                    Icon(Icons.qr_code_2_rounded, size: 14, color: Color(0xFF1E40AF)),
+                                    Icon(Icons.qr_code_2_rounded, size: 14, color: A2Z.primaryOf(context)),
                                     SizedBox(width: 4),
-                                    Text('رقمي (المحفظة والأمانة)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF))),
+                                    Text('رقمي (المحفظة والأمانة)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.primaryOf(context))),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   '${Money.fmt(walletSales)} ر.ي',
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0D47A1)),
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.primaryOf(context)),
                                 ),
                               ],
                             ),
@@ -286,24 +286,24 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
+                              color: A2Z.warnSoftOf(context),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFFDE68A)),
+                              border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
-                                    Icon(Icons.payments_outlined, size: 14, color: Color(0xFFB45309)),
+                                    Icon(Icons.payments_outlined, size: 14, color: A2Z.warnOf(context)),
                                     SizedBox(width: 4),
-                                    Text('نقدي عند الاستلام', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB45309))),
+                                    Text('نقدي عند الاستلام', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.warnOf(context))),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   '${Money.fmt(cashSales)} ر.ي',
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF92400E)),
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.warnOf(context)),
                                 ),
                               ],
                             ),
@@ -322,7 +322,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                 decoration: BoxDecoration(
                   color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,7 +351,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                                 Container(
                                   width: 36,
                                   height: 36,
-                                  decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(8)),
+                                  decoration: BoxDecoration(color: A2Z.infoSoftOf(context), borderRadius: BorderRadius.circular(8)),
                                   alignment: Alignment.center,
                  child: Text(p.emoji.isNotEmpty ? p.emoji : '', style: const TextStyle(fontSize: 18)),
                                 ),
@@ -367,7 +367,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                                 ),
                                 Text(
                                   '${Money.fmt(p.price)} ر.ي',
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF0D47A1)),
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primaryOf(context)),
                                 ),
                               ],
                             ),
@@ -428,10 +428,8 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
       decoration: BoxDecoration(
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
-        ],
+        border: Border.all(color: A2Z.lineOf(context)),
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,7 +437,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+              Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
@@ -450,7 +448,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
           const SizedBox(height: 6),
           Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color)),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+          Text(subtitle, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
         ],
       ),
     );

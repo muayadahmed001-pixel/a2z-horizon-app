@@ -80,7 +80,7 @@ class _MerchantPendingViewState extends State<MerchantPendingView> {
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   icon: _settling
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                       : const Icon(Icons.done_all_rounded),
                   label: const Text('تسوية وإيداع في جيبي الآن', style: TextStyle(fontWeight: FontWeight.w900)),
                   onPressed: _settling

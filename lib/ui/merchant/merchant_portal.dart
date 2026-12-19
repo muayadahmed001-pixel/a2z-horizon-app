@@ -48,14 +48,22 @@ const List<String> kYemenRegions = [
   'المحويت', 'ريمة', 'الجوف', 'مأرب', 'عمران', 'لحج', 'أبين', 'شبوة', 'المهرة', 'سقطرى',
 ];
 
-// ألوان ودلالات حالات الطلب
-const Map<String, ({String label, Color color, Color soft})> kOrderStatusMeta = {
-  'PENDING': (label: 'بانتظار التأكيد', color: Color(0xFFF59E0B), soft: Color(0xFFFEF3C7)),
-  'CONFIRMED': (label: 'مؤكد', color: Color(0xFF0284C7), soft: Color(0xFFE0F2FE)),
-  'IN_DELIVERY': (label: 'قيد التوصيل', color: Color(0xFF1D4ED8), soft: Color(0xFFDBEAFE)),
-  'DELIVERED': (label: 'تم التسليم', color: Color(0xFF10B981), soft: Color(0xFFD1FAE5)),
-  'CANCELLED': (label: 'ملغي', color: Color(0xFFEF4444), soft: Color(0xFFFEE2E2)),
-};
+// ألوان ودلالات حالات الطلب (متكيفة مع الوضع الليلي)
+({String label, Color color, Color soft}) orderStatusMetaOf(String status, BuildContext context) {
+  switch (status) {
+    case 'PENDING':
+      return (label: 'بانتظار التأكيد', color: A2Z.warnOf(context), soft: A2Z.warnSoftOf(context));
+    case 'CONFIRMED':
+      return (label: 'مؤكد', color: A2Z.infoOf(context), soft: A2Z.infoSoftOf(context));
+    case 'IN_DELIVERY':
+      return (label: 'قيد التوصيل', color: A2Z.primaryOf(context), soft: A2Z.infoSoftOf(context));
+    case 'DELIVERED':
+      return (label: 'تم التسليم', color: A2Z.okOf(context), soft: A2Z.okSoftOf(context));
+    case 'CANCELLED':
+      return (label: 'ملغي', color: A2Z.destructiveOf(context), soft: A2Z.badSoftOf(context));
+  }
+  return (label: status, color: A2Z.brandTextOf(context), soft: A2Z.softBgOf(context));
+}
 
 class MerchantPortal extends StatefulWidget {
   const MerchantPortal({super.key});
@@ -192,10 +200,8 @@ void showStoreQrModal(BuildContext context, Store store) {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 4)),
-                ],
-                border: Border.all(color: const Color(0xFF0D47A1).withValues(alpha: 0.2), width: 2),
+                boxShadow: A2Z.shadowCardOf(context),
+                border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.2), width: 2),
               ),
               child: QrVisual(
                 // v16.9: حمولة EMVCo MPM (نمط جيب وكاش ONE) — تعمل مع أي POS
@@ -372,7 +378,7 @@ void showBranchVerificationRequiredDialog(BuildContext context, User me) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(
         children: [
-          const Icon(Icons.verified_user_outlined, color: Color(0xFFF59E0B), size: 28),
+          Icon(Icons.verified_user_outlined, color: A2Z.warnOf(context), size: 28),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1317,9 +1323,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                         color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: A2Z.lineOf(context)),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 2)),
-                        ],
+                        boxShadow: A2Z.shadowCardOf(context),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1538,13 +1542,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
           color: A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(15),
           border: Border.all(color: A2Z.lineOf(context)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          boxShadow: A2Z.shadowCardOf(context),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1588,10 +1586,10 @@ class _MerchantHomeState extends State<_MerchantHome> {
             Text('اختر الفرع للتحكم بمنتجاته ومبيعاته ومحفظته التشغيلية', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
             const Divider(height: 24),
             ListTile(
-              leading: const Icon(Icons.hub_rounded, color: Color(0xFF0D47A1)),
+              leading: Icon(Icons.hub_rounded, color: A2Z.primaryOf(context)),
               title: const Text('كافة الفروع مجمّعة', style: TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text('المركز الرئيسي • ${stores.length} فروع ومراكز', style: const TextStyle(fontSize: 11.5)),
-              trailing: widget.activeStoreId == null ? const Icon(Icons.check_circle_rounded, color: Color(0xFF0D47A1)) : null,
+              trailing: widget.activeStoreId == null ? Icon(Icons.check_circle_rounded, color: A2Z.primaryOf(context)) : null,
               onTap: () {
                 widget.onSelectStore(null);
                 Navigator.pop(ctx);
@@ -1602,7 +1600,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                   leading: Icon(s.isBranch ? Icons.storefront_rounded : Icons.store_rounded, color: kStorePrimaryBlue),
                   title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                   subtitle: Text('${s.city} • ${s.isBranch ? "فرع" : "رئيسي"} • رصيد: ${Money.fmt(s.balance, withSymbol: true)}', style: const TextStyle(fontSize: 11.5)),
-                  trailing: widget.activeStoreId == s.id ? const Icon(Icons.check_circle_rounded, color: Color(0xFF0D47A1)) : null,
+                  trailing: widget.activeStoreId == s.id ? Icon(Icons.check_circle_rounded, color: A2Z.primaryOf(context)) : null,
                   onTap: () {
                     widget.onSelectStore(s.id);
                     Navigator.pop(ctx);
@@ -1620,7 +1618,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
               },
               icon: const Icon(Icons.add_business_rounded),
               label: const Text('إضافة فرع تجاري جديد'),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+              style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
             ),
           ],
         ),
@@ -1654,7 +1652,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
             const SizedBox(height: 6),
             Text(
               'الإحداثيات الجغرافية المسجلة: ${store.lat?.toStringAsFixed(4) ?? "—"}° N, ${store.lng?.toStringAsFixed(4) ?? "—"}° E',
-              style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.blueGrey),
+              style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: A2Z.inkSoftOf(context)),
             ),
             const SizedBox(height: 6),
             Text('نطاق التوصيل المعتمد: ${store.deliveryRadiusKm} كم من مركز الفرع', style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
@@ -1798,7 +1796,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Row(
             children: [
-              const Icon(Icons.star_rounded, color: Color(0xFFF59E0B)),
+              Icon(Icons.star_rounded, color: A2Z.warnOf(context)),
               const SizedBox(width: 8),
        Expanded(child: Text('تقييم المتجر ورضا العملاء ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)))),
             ],
@@ -1879,7 +1877,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
       const Text('خيارات وإعدادات المتجر ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
             const SizedBox(height: 16),
             ListTile(
-              leading: const Icon(Icons.qr_code_2_rounded, color: Color(0xFF0D47A1)),
+              leading: Icon(Icons.qr_code_2_rounded, color: A2Z.primaryOf(context)),
               title: const Text('عرض كود QR للمتجر', style: TextStyle(fontWeight: FontWeight.w700)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -1924,7 +1922,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
             // v16.13 (طلب العميل 8/12): المزيد = تعديل الاسم + صورة الخلفية +
             // أوقات الدوام + رقم الهاتف — الزبون يرى المتاجر المفتوحة فقط حسب الدوام
             ListTile(
-              leading: const Icon(Icons.settings_rounded, color: Color(0xFF6A1B9A)),
+              leading: Icon(Icons.settings_rounded, color: A2Z.primaryOf(context)),
               title: const Text('إعدادات المتجر (الاسم، الهاتف، الدوام، الخلفية)', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('اسم المتجر، رقم الهاتف، أوقات الفتح والإغلاق، صورة الخلفية', style: TextStyle(fontSize: 11)),
               onTap: () {
@@ -2061,12 +2059,12 @@ class _MerchantHomeState extends State<_MerchantHome> {
                                 left: 2,
                                 child: InkWell(
                                   onTap: () => setSheet(() => backgroundImage = ''),
-                                  child: const CircleAvatar(radius: 9, backgroundColor: Colors.red, child: Icon(Icons.close, size: 11, color: Colors.white)),
+                                  child: CircleAvatar(radius: 9, backgroundColor: A2Z.destructiveOf(context), child: Icon(Icons.close, size: 11, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white)),
                                 ),
                               ),
                             ],
                           )
-                        : const Center(child: Icon(Icons.image_outlined, size: 22, color: Colors.grey)),
+                        : Center(child: Icon(Icons.image_outlined, size: 22, color: A2Z.ink3Of(context))),
                   ),
                   const SizedBox(width: 10),
                   TextButton.icon(
@@ -2108,7 +2106,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
               FilledButton.icon(
                 // v16.29.1 (QA): ارتفاع ≥44 صريح (كان 42)
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), tapTargetSize: MaterialTapTargetSize.padded),
-                icon: saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_rounded, size: 18),
+                icon: saving ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)) : const Icon(Icons.save_rounded, size: 18),
                 label: const Text('حفظ الإعدادات', style: TextStyle(fontWeight: FontWeight.w900)),
                 onPressed: saving
                     ? null
@@ -2199,7 +2197,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
               color: A2Z.surfaceOf(context),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: color.withValues(alpha: 0.25), width: 1.6),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3))],
+              boxShadow: A2Z.shadowCardOf(context),
             ),
             child: Stack(
               clipBehavior: Clip.none,
@@ -2232,7 +2230,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                     height: 22,
                     decoration: BoxDecoration(color: color, shape: BoxShape.circle, boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 6)]),
                     alignment: Alignment.center,
-                    child: Text(['١', '٢', '٣'][step - 1], style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                    child: Text(['١', '٢', '٣'][step - 1], style: TextStyle(color: color.computeLuminance() > 0.38 ? A2Z.ink : Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
                   ),
                 ),
               ],
@@ -2362,7 +2360,7 @@ class _LatestOrderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final meta = kOrderStatusMeta[order.status] ?? (label: order.status, color: A2Z.brandTextOf(context), soft: A2Z.softBgOf(context));
+    final meta = orderStatusMetaOf(order.status, context);
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -3164,7 +3162,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: A2Z.primaryOf(context),
-                  foregroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -4449,7 +4447,7 @@ class _FullOrderCard extends StatelessWidget {
               )
             else
               ...drivers.map((d) => ListTile(
-                    leading: CircleAvatar(backgroundColor: Color(0xFFE0F2FE), child: Icon(SectionHead.iconForEmoji('🛵'), size: 16, color: A2Z.primaryOf(context))),
+                    leading: CircleAvatar(backgroundColor: A2Z.infoSoftOf(context), child: Icon(SectionHead.iconForEmoji('🛵'), size: 16, color: A2Z.primaryOf(context))),
                     title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: Text(d.phone, style: const TextStyle(fontSize: 11)),
                     trailing: FilledButton.tonal(
@@ -4519,7 +4517,7 @@ class _FullOrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final meta = kOrderStatusMeta[order.status] ?? (label: order.status, color: A2Z.brandTextOf(context), soft: A2Z.softBgOf(context));
+    final meta = orderStatusMetaOf(order.status, context);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -4534,8 +4532,8 @@ class _FullOrderCard extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: A2Z.primaryContainer, borderRadius: BorderRadius.circular(8)),
-                  child: Text(order.code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primary)),
+                  decoration: BoxDecoration(color: A2Z.primaryOf(context).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(8)),
+                  child: Text(order.code, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.brandTextOf(context))),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -5371,13 +5369,13 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                           padding: const EdgeInsets.only(left: 8),
                           child: ChoiceChip(
                             selected: isSel,
-                            selectedColor: const Color(0xFF0D47A1),
+                            selectedColor: A2Z.primaryOf(context),
                             backgroundColor: A2Z.surfaceOf(context),
                             side: BorderSide(color: A2Z.lineOf(context)),
                             label: Text(
                               '${s.name} ${s.type == "HQ" ? "(الرئيسي)" : "(فرع)"}',
                               style: TextStyle(
-                                color: isSel ? Colors.white : A2Z.inkOf(context),
+                                color: isSel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
                                 fontWeight: isSel ? FontWeight.w800 : FontWeight.normal,
                                 fontSize: 12,
                               ),
@@ -5403,7 +5401,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF0D47A1).withValues(alpha: 0.25),
+                        color: A2Z.primaryOf(context).withValues(alpha: 0.25),
                         blurRadius: 18,
                         offset: const Offset(0, 8),
                       ),
@@ -5437,7 +5435,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                                   ),
                                   Text(
                                     isBranch ? 'فرع تجاري تابع' : 'المركز الرئيسي للنشاط',
-                                    style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 11, fontWeight: FontWeight.w600),
+                                    style: TextStyle(color: A2Z.infoOf(context), fontSize: 11, fontWeight: FontWeight.w600),
                                   ),
                                 ],
                               ),
@@ -5471,9 +5469,9 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                       const SizedBox(height: 20),
 
                       // رصيد مبيعات النشاط التجاري الموحد (جيب واحد تجاري)
-                      const Text(
+                      Text(
                         'رصيد مبيعات النشاط التجاري',
-                        style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: A2Z.lineOf(context), fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 6),
                       Row(
@@ -5522,7 +5520,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                           _buildStoreActionBtn(
                             icon: Icons.account_balance,
                             label: 'تسوية للبنك',
-                            color: const Color(0xFF60A5FA),
+                            color: A2Z.infoOf(context),
                             onTap: () => _showPayoutDialog(context, app, currentStore),
                           ),
                           // 2. توريد للمركز الرئيسي
@@ -5537,7 +5535,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                           _buildStoreActionBtn(
                             icon: Icons.handshake,
                             label: 'سداد الموردين',
-                            color: const Color(0xFF34D399),
+                            color: A2Z.okOf(context),
                             onTap: () => _showB2BPaymentSheet(context, app),
                           ),
                           // 4. الرصيد المستحق — تسوية في أي وقت (REQ العميل 2/12)

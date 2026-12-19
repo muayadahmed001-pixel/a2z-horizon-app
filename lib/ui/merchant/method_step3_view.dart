@@ -130,11 +130,11 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
             padding: const EdgeInsets.only(left: 8),
             child: ActionChip(
               visualDensity: VisualDensity.compact,
-              backgroundColor: const Color(0xFFFFF2EC),
-              side: BorderSide(color: const Color(0xFFFF4D00).withValues(alpha: 0.3)),
+              backgroundColor: A2Z.commerceSoftOf(context),
+              side: BorderSide(color: A2Z.commerceOf(context).withValues(alpha: 0.3)),
               label: _openingStore
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFF4D00)))
-                  : const Text('واجهة العميل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFFFF4D00))),
+                  ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: A2Z.commerceOf(context)))
+                  : Text('واجهة العميل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.commerceOf(context))),
               onPressed: _openingStore ? null : _openCustomerPreview,
             ),
           ),
@@ -658,7 +658,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                   decoration: BoxDecoration(
-                    color: (p.active == 1 && p.price > 0) ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
+                    color: (p.active == 1 && p.price > 0) ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -666,7 +666,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
-                      color: (p.active == 1 && p.price > 0) ? k123Emerald : const Color(0xFFD97706),
+                      color: (p.active == 1 && p.price > 0) ? A2Z.okOf(context) : A2Z.warnOf(context),
                     ),
                   ),
                 ),
@@ -736,7 +736,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
               height: 46,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFF6A1F), Color(0xFFFF4D00)]),
+                  gradient: A2Z.commerceGradientOf(context),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Material(
@@ -863,11 +863,11 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
   // ---------- حقول الحد الأدنى للوزن ----------
   List<Widget> _buildWeightFields(BuildContext context) {
     final wMin = _weightMin();
-    const orange = Color(0xFFFF4D00);
-    const darkOrange = Color(0xFF9A3412);
-    const midOrange = Color(0xFF7C2D12);
-    const softOrange = Color(0xFFFFF2EC);
-    const borderOrange = Color(0xFFFFD8C7);
+    final orange = A2Z.commerceOf(context);
+    final darkOrange = A2Z.commerceDeepOf(context);
+    final midOrange = A2Z.inkSoftOf(context);
+    final softOrange = A2Z.commerceSoftOf(context);
+    final borderOrange = A2Z.commerceBorderOf(context);
     return [
       Container(
         padding: const EdgeInsets.all(11),
@@ -883,17 +883,17 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
               children: [
                 Expanded(
                   child: Text('الحد الأدنى للبيع (إعداد واحد يفعّل الطريقتين)',
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: darkOrange)),
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: darkOrange)),
                 ),
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: borderOrange),
                   ),
-                  child: const Text('بالمبلغ أو بالجرام',
+                  child: Text('بالمبلغ أو بالجرام',
                       style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: midOrange)),
                 ),
               ],
@@ -902,7 +902,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: A2Z.surfaceOf(context),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: borderOrange),
               ),
@@ -935,14 +935,14 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     children: [
                       Text(
                         info.minMode == 'grams' ? 'الحد الأدنى بالجرام (جم)' : 'الحد الأدنى بالمبلغ (ر.ي)',
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: midOrange),
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: midOrange),
                       ),
                       const SizedBox(height: 4),
                       if (info.minMode == 'grams')
                         _numField(
                           controller: _minGramsCtrl,
                           textAlign: TextAlign.center,
-                          fillColor: Colors.white,
+                          fillColor: A2Z.surfaceOf(context),
                           borderColor: borderOrange,
                           allowDecimal: false,
                           onChanged: (v) {
@@ -957,7 +957,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                         _numField(
                           controller: _minAmtCtrl,
                           textAlign: TextAlign.center,
-                          fillColor: Colors.white,
+                          fillColor: A2Z.surfaceOf(context),
                           borderColor: borderOrange,
                           onChanged: (v) {
                             setState(() {
@@ -973,7 +973,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: borderOrange),
                     ),
@@ -989,7 +989,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                               ? (wMin.minAmount > 0 ? '${Money.fmt(wMin.minAmount)} ر.ي' : 'بدون حد أدنى')
                               : (wMin.minGrams > 0 ? formatWeightLabel(wMin.minGrams) : 'بدون حد أدنى'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: orange),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: orange),
                         ),
                       ],
                     ),
@@ -998,7 +998,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'يُفعَّل تلقائياً للعميل خيارا المبلغ والجرامات معاً بنفس الحد الأدنى: كلما زاد أو أنقص العميل الجرامات يتحدث المبلغ فوراً، والعكس صحيح.',
               style: TextStyle(fontSize: 10.5, height: 1.5, color: midOrange),
             ),
@@ -1016,13 +1016,13 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFF4D00) : Colors.transparent,
+          color: selected ? A2Z.commerceOf(context) : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
-          boxShadow: selected ? [BoxShadow(color: const Color(0xFFFF4D00).withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 1))] : null,
+          boxShadow: selected ? [BoxShadow(color: A2Z.commerceOf(context).withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 1))] : null,
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: selected ? Colors.white : const Color(0xFF7C2D12)),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: selected ? A2Z.onCommerceOf(context) : A2Z.inkSoftOf(context)),
         ),
       ),
     );
@@ -1098,7 +1098,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
           style: TextStyle(
             fontSize: 10,
             fontWeight: highlight ? FontWeight.w900 : FontWeight.w700,
-            color: highlight ? const Color(0xFFFF4D00) : A2Z.ink3Of(context),
+            color: highlight ? A2Z.commerceOf(context) : A2Z.ink3Of(context),
           ),
         ),
         const SizedBox(height: 4),
@@ -1169,7 +1169,7 @@ class _MiniToggle extends StatelessWidget {
         padding: const EdgeInsets.all(2),
         alignment: value ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
         decoration: BoxDecoration(
-          color: value ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+          color: value ? A2Z.okOf(context) : A2Z.lineOf(context),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Container(

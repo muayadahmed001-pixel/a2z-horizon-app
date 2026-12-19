@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
 import '../../state/app_state.dart';
@@ -264,7 +265,7 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
               DropdownButtonFormField<_MerchantWalletPick>(
                 initialValue: _pick,
                 isDense: true,
-                decoration: const InputDecoration(labelText: 'المركز/الفرع + الجيب', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: 'المركز/الفرع + الجيب', filled: true, fillColor: A2Z.softBgOf(context), border: OutlineInputBorder()),
                 items: _picks
                     .map((w) => DropdownMenuItem(
                           value: w,
@@ -294,7 +295,7 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
                         labelText: 'المبلغ ($_cur)',
                         suffixText: _cur,
                         filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
+                        fillColor: A2Z.softBgOf(context),
                         border: const OutlineInputBorder(),
                         helperText: 'المتاح: ${ServerAmt.withCur(_pick?.balance ?? '0', _cur)}',
                       ),
@@ -318,7 +319,7 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
                 decoration: InputDecoration(
                   labelText: _method == 'BANK' ? 'بيانات الحساب البنكي (IBAN/رقم الحساب/الاسم)' : 'رقم المحفظة الإلكترونية',
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: A2Z.softBgOf(context),
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -326,7 +327,7 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
               TextField(
                 controller: _noteCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'ملاحظة للإدارة (اختياري)', filled: true, fillColor: Color(0xFFF8FAFC), border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: 'ملاحظة للإدارة (اختياري)', filled: true, fillColor: A2Z.softBgOf(context), border: OutlineInputBorder()),
               ),
               const SizedBox(height: 12),
 
@@ -353,7 +354,7 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 child: _busy
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white))
                     : const Text('إرسال طلب التسوية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5)),
               ),
             ],
@@ -386,16 +387,16 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF047857) : const Color(0xFFF8FAFC),
+          color: active ? A2Z.okOf(context) : A2Z.softBgOf(context),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? const Color(0xFF047857) : const Color(0xFFE2E8F0)),
+          border: Border.all(color: active ? A2Z.okOf(context) : A2Z.lineOf(context)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: active ? Colors.white : const Color(0xFF64748B)),
+            Icon(icon, size: 15, color: active ? (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white) : A2Z.inkSoftOf(context)),
             const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: active ? Colors.white : const Color(0xFF64748B))),
+            Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: active ? (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white) : A2Z.inkSoftOf(context))),
           ],
         ),
       ),
@@ -406,11 +407,11 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
     final cs = Theme.of(context).colorScheme;
     final status = '${r['status'] ?? ''}';
     final (label, color) = switch (status) {
-      'PENDING' => ('محجوز — بانتظار اعتماد الإدارة', const Color(0xFFB45309)),
-      'APPROVED' => ('نُفذ — حُوّل الصافي', const Color(0xFF047857)),
-      'REJECTED' => ('مرفوض — أُعيد الرصيد', const Color(0xFFB91C1C)),
-      'CANCELLED' => ('ملغى', const Color(0xFF64748B)),
-      _ => (status, const Color(0xFF475569)),
+      'PENDING' => ('محجوز — بانتظار اعتماد الإدارة', A2Z.warnOf(context)),
+      'APPROVED' => ('نُفذ — حُوّل الصافي', A2Z.okOf(context)),
+      'REJECTED' => ('مرفوض — أُعيد الرصيد', A2Z.destructiveOf(context)),
+      'CANCELLED' => ('ملغى', A2Z.inkSoftOf(context)),
+      _ => (status, A2Z.inkSoftOf(context)),
     };
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -437,7 +438,7 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
           Text('الصافي: ${ServerAmt.withCur('${r['netAmount'] ?? '0'}', '${r['currency']}')} ${r['currency']} • رسوم المنصة: ${ServerAmt.withCur('${r['feePlatform'] ?? '0'}', '${r['currency']}')}', style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
           Text('${(r['method'] ?? 'BANK') == 'BANK' ? 'بنكي' : 'محفظة إلكترونية'} • ${r['destinationInfo'] ?? ''}', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
           if ((r['reviewNote'] ?? '').toString().isNotEmpty)
-            Text('ملاحظة الإدارة: ${r['reviewNote']}', style: const TextStyle(fontSize: 10.5, color: Color(0xFFB45309), fontWeight: FontWeight.w700)),
+            Text('ملاحظة الإدارة: ${r['reviewNote']}', style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context), fontWeight: FontWeight.w700)),
           if ((r['entryNumber'] ?? '').toString().isNotEmpty)
             Text('قيد: ${r['entryNumber']}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: cs.primary)),
         ],

@@ -37,7 +37,7 @@ class _MerchantSuppliersPayoutsViewState extends State<MerchantSuppliersPayoutsV
         children: [
           // شريط التبويبات الثلاثة
           Container(
-            color: Colors.white,
+            color: A2Z.surfaceOf(context),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: SegmentedButton<int>(
               segments: const [
@@ -170,21 +170,21 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                       Container(
                         width: 64,
                         height: 64,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE8F5E9),
+                        decoration: BoxDecoration(
+                          color: A2Z.okSoftOf(context),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 40),
+                        child: Icon(Icons.check_circle, color: A2Z.okOf(context), size: 40),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'تم سداد المورّد بنجاح 🎉',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF0A1F44)),
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: A2Z.inkOf(context)),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         'رقم القيد المحاسبي المزدوج: $_successEntryCode',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF1976D2)),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.primaryOf(context)),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -195,7 +195,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                       const SizedBox(height: 20),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF1976D2),
+                          backgroundColor: A2Z.primaryOf(context),
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
@@ -307,21 +307,21 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0F7FF),
+                          color: A2Z.infoSoftOf(context),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFBBDEFB)),
+                          border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.receipt_long, color: Color(0xFF1976D2), size: 18),
+                                Icon(Icons.receipt_long, color: A2Z.primaryOf(context), size: 18),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     'ملخص السداد لمورّد «$_recipientName»:',
-                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF0D47A1)),
+                                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.primaryOf(context)),
                                   ),
                                 ),
                               ],
@@ -340,9 +340,9 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                               );
                             }),
                             const Divider(height: 12),
-                            const Text(
+                            Text(
                               '✓ السداد متوازن ومطابق — مباشر بدون عمولات إضافية',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF2E7D32)),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.okOf(context)),
                             ),
                           ],
                         ),
@@ -354,7 +354,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                     if (_previewLines == null)
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF1976D2),
+                          backgroundColor: A2Z.primaryOf(context),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
@@ -410,7 +410,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                             flex: 2,
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF10B981),
+                                backgroundColor: A2Z.okOf(context),
                                 padding: const EdgeInsets.symmetric(vertical: 14),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
@@ -437,7 +437,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                                       }
                                     },
                               icon: _busy
-                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                                   : const Icon(Icons.check_circle_outline),
                label: const Text('تأكيد السداد المباشر للمورد ', style: TextStyle(fontWeight: FontWeight.w900)),
                             ),
@@ -459,12 +459,12 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
-          child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0A1F44))),
+          child: Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.inkOf(context))),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
-            color: isDebit ? const Color(0xFFFFEBEE) : const Color(0xFFE8F5E9),
+            color: isDebit ? A2Z.badSoftOf(context) : A2Z.okSoftOf(context),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
@@ -472,7 +472,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w900,
-              color: isDebit ? const Color(0xFFC62828) : const Color(0xFF2E7D32),
+              color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context),
             ),
           ),
         ),
@@ -566,13 +566,13 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
             // بلاطات الإحصائيات الأربعة
             Row(
               children: [
-                Expanded(child: _buildStatTile('إجمالي الطلبات', '${reqs.length}', Icons.receipt_long, const Color(0xFF1976D2))),
+                Expanded(child: _buildStatTile('إجمالي الطلبات', '${reqs.length}', Icons.receipt_long, A2Z.primaryOf(context))),
                 const SizedBox(width: 8),
-                Expanded(child: _buildStatTile('قيد الموافقة', '$pendingCount', Icons.hourglass_top, const Color(0xFFF59E0B))),
+                Expanded(child: _buildStatTile('قيد الموافقة', '$pendingCount', Icons.hourglass_top, A2Z.warnOf(context))),
                 const SizedBox(width: 8),
-                Expanded(child: _buildStatTile('منفذة', '$executedCount', Icons.check_circle, const Color(0xFF10B981))),
+                Expanded(child: _buildStatTile('منفذة', '$executedCount', Icons.check_circle, A2Z.okOf(context))),
                 const SizedBox(width: 8),
-                Expanded(child: _buildStatTile('مرفوضة', '$rejectedCount', Icons.cancel, const Color(0xFFEF4444))),
+                Expanded(child: _buildStatTile('مرفوضة', '$rejectedCount', Icons.cancel, A2Z.destructiveOf(context))),
               ],
             ),
             const SizedBox(height: 16),
@@ -631,7 +631,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
 
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF1976D2),
+                        backgroundColor: A2Z.primaryOf(context),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -707,15 +707,15 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                               height: 38,
                               decoration: BoxDecoration(
                                 color: isExecuted
-                                    ? const Color(0xFFE8F5E9)
-                                    : (isPending ? const Color(0xFFFFF3E0) : const Color(0xFFFFEBEE)),
+                                    ? A2Z.okSoftOf(context)
+                                    : (isPending ? A2Z.warnSoftOf(context) : A2Z.badSoftOf(context)),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Icon(
                                 isExecuted ? Icons.check : (isPending ? Icons.hourglass_bottom : Icons.close),
                                 color: isExecuted
-                                    ? const Color(0xFF2E7D32)
-                                    : (isPending ? const Color(0xFFF59E0B) : const Color(0xFFC62828)),
+                                    ? A2Z.okOf(context)
+                                    : (isPending ? A2Z.warnOf(context) : A2Z.destructiveOf(context)),
                                 size: 20,
                               ),
                             ),
@@ -737,10 +737,10 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                             ),
                             Text(
                               '${Money.fmt(r.amount)} ر.ي',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 14,
-                                color: Color(0xFF1976D2),
+                                color: A2Z.primaryOf(context),
                               ),
                             ),
                           ],
@@ -752,8 +752,8 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                             children: [
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFFDC2626),
-                                  side: const BorderSide(color: Color(0xFFFCA5A5)),
+                                  foregroundColor: A2Z.destructiveOf(context),
+                                  side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.4)),
                                   visualDensity: VisualDensity.compact,
                                 ),
                                 onPressed: () async {
@@ -767,7 +767,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                               const SizedBox(width: 8),
                               FilledButton(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF10B981),
+                                  backgroundColor: A2Z.okOf(context),
                                   visualDensity: VisualDensity.compact,
                                 ),
                                 onPressed: () async {
@@ -796,12 +796,10 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(color: Color(0x050A1F44), blurRadius: 6, offset: Offset(0, 2)),
-        ],
+        border: Border.all(color: A2Z.lineOf(context)),
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       child: Column(
         children: [
@@ -969,7 +967,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
 
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF1976D2),
+                        backgroundColor: A2Z.primaryOf(context),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -1036,15 +1034,15 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                       height: 40,
                       decoration: BoxDecoration(
                         color: isApproved
-                            ? const Color(0xFFE8F5E9)
-                            : (isPending ? const Color(0xFFFFF3E0) : const Color(0xFFFFEBEE)),
+                            ? A2Z.okSoftOf(context)
+                            : (isPending ? A2Z.warnSoftOf(context) : A2Z.badSoftOf(context)),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
                         isApproved ? Icons.verified : (isPending ? Icons.pending_actions : Icons.block),
                         color: isApproved
-                            ? const Color(0xFF2E7D32)
-                            : (isPending ? const Color(0xFFF59E0B) : const Color(0xFFC62828)),
+                            ? A2Z.okOf(context)
+                            : (isPending ? A2Z.warnOf(context) : A2Z.destructiveOf(context)),
                         size: 22,
                       ),
                     ),

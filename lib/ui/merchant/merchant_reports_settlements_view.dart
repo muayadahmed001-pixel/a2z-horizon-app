@@ -102,12 +102,12 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE3F2FD),
+                        color: A2Z.infoSoftOf(context),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFBBDEFB)),
+                        border: Border.all(color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8)),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(Icons.analytics_outlined, color: Color(0xFF0D47A1), size: 24),
+                      child: Icon(Icons.analytics_outlined, color: A2Z.primaryOf(context), size: 24),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -128,7 +128,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 11,
-                              color: Color(0xFF64748B),
+                              color: A2Z.inkSoftOf(context),
                             ),
                           ),
                         ],
@@ -146,8 +146,8 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                         label: 'الفروع المُبلَّغ عنها',
                         val: '${allRows.length}',
                         icon: Icons.storefront_outlined,
-                        color: const Color(0xFF0D47A1),
-                        bgColor: const Color(0xFFE3F2FD),
+                        color: A2Z.primaryOf(context),
+                        bgColor: A2Z.infoSoftOf(context),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -156,8 +156,8 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                         label: 'معادلتها مطابقة',
                         val: '$holdsCount',
                         icon: Icons.check_circle_outline,
-                        color: const Color(0xFF16A34A),
-                        bgColor: const Color(0xFFDCFCE7),
+                        color: A2Z.okOf(context),
+                        bgColor: A2Z.okSoftOf(context),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -166,8 +166,8 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                         label: 'تحتاج تحققاً يدوياً',
                         val: '$manualCount',
                         icon: Icons.warning_amber_rounded,
-                        color: manualCount > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B),
-                        bgColor: manualCount > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+                        color: manualCount > 0 ? A2Z.warnOf(context) : A2Z.inkSoftOf(context),
+                        bgColor: manualCount > 0 ? A2Z.warnSoftOf(context) : A2Z.softBgOf(context),
                       ),
                     ),
                   ],
@@ -178,26 +178,26 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: A2Z.infoSoftOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                    border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.calculate_outlined, color: Color(0xFF2563EB), size: 22),
-                      const SizedBox(width: 10),
+                      Icon(Icons.calculate_outlined, color: A2Z.primaryOf(context), size: 22),
+                      SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
+                          children: [
                             Text(
                               'المعادلة الرقابية لمنصة A2Z:',
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontWeight: FontWeight.w900,
                                 fontSize: 12,
-                                color: Color(0xFF1E40AF),
+                                color: A2Z.primaryOf(context),
                               ),
                             ),
                             SizedBox(height: 3),
@@ -206,7 +206,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontSize: 11,
-                                color: Color(0xFF3B82F6),
+                                color: A2Z.primaryOf(context),
                                 height: 1.4,
                               ),
                             ),
@@ -248,7 +248,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF0D47A1).withValues(alpha: 0.25),
+                          color: A2Z.primaryOf(context).withValues(alpha: 0.25),
                           blurRadius: 10,
                           offset: const Offset(0, 4),
                         ),
@@ -270,7 +270,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
+                            children: [
                               Text(
                                 'تسوية البيع — سحب باقي الرصيد',
                                 style: TextStyle(
@@ -286,7 +286,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 10.5,
-                                  color: Color(0xFFBBDEFB),
+                                  color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8),
                                 ),
                               ),
                             ],
@@ -325,13 +325,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: A2Z.lineOf(context)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,11 +354,11 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
           const SizedBox(height: 6),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF64748B),
+              color: A2Z.inkSoftOf(context),
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -387,7 +381,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
             fontFamily: 'A2Z',
             fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
             fontSize: 11.5,
-            color: sel ? Colors.white : A2Z.inkOf(context),
+            color: sel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
           ),
         ),
         selectedColor: A2Z.primaryOf(context),
@@ -409,16 +403,10 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: b.equationHolds ? const Color(0xFFE2E8F0) : const Color(0xFFFDE68A),
+          color: b.equationHolds ? A2Z.lineOf(context) : A2Z.warnOf(context).withValues(alpha: 0.35),
           width: b.equationHolds ? 1 : 1.6,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -443,10 +431,10 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                     const SizedBox(height: 2),
                     Text(
                       '${b.city ?? "المركز الرئيسي"} • العملة: ${b.currency}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 11,
-                        color: Color(0xFF64748B),
+                        color: A2Z.inkSoftOf(context),
                       ),
                     ),
                   ],
@@ -455,10 +443,10 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: b.equationHolds ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                  color: b.equationHolds ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: b.equationHolds ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A),
+                    color: b.equationHolds ? A2Z.okOf(context).withValues(alpha: 0.4) : A2Z.warnOf(context).withValues(alpha: 0.35),
                   ),
                 ),
                 child: Row(
@@ -467,7 +455,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                     Icon(
                       b.equationHolds ? Icons.check_circle_rounded : Icons.warning_rounded,
                       size: 13,
-                      color: b.equationHolds ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                      color: b.equationHolds ? A2Z.okOf(context) : A2Z.warnOf(context),
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -476,7 +464,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                         fontFamily: 'A2Z',
                         fontWeight: FontWeight.w900,
                         fontSize: 10.5,
-                        color: b.equationHolds ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                        color: b.equationHolds ? A2Z.okOf(context) : A2Z.warnOf(context),
                       ),
                     ),
                   ],
@@ -485,7 +473,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
             ],
           ),
           const SizedBox(height: 14),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          Divider(height: 1, color: A2Z.softBgOf(context)),
           const SizedBox(height: 12),
 
           // شبكة الأرقام المالية الأربعة
@@ -496,7 +484,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                   label: 'مبيعات رقمية',
                   amount: b.digitalSales,
                   currency: b.currency,
-                  color: const Color(0xFF0D47A1),
+                  color: A2Z.primaryOf(context),
                 ),
               ),
               Expanded(
@@ -504,7 +492,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                   label: 'نقدي معلق',
                   amount: b.cashPending,
                   currency: b.currency,
-                  color: const Color(0xFFD97706),
+                  color: A2Z.warnOf(context),
                 ),
               ),
             ],
@@ -525,7 +513,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                   label: 'مورد للمركز',
                   amount: b.suppliedOut,
                   currency: b.currency,
-                  color: const Color(0xFF16A34A),
+                  color: A2Z.okOf(context),
                 ),
               ),
             ],
@@ -546,11 +534,11 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'A2Z',
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF64748B),
+            color: A2Z.inkSoftOf(context),
           ),
         ),
         const SizedBox(height: 2),
@@ -578,7 +566,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
       ),
       child: Column(
         children: [
-          const Icon(Icons.query_stats_outlined, size: 48, color: Color(0xFF94A3B8)),
+          Icon(Icons.query_stats_outlined, size: 48, color: A2Z.ink3Of(context)),
           const SizedBox(height: 12),
           Text(
             'لا توجد فروع مسجلة',
@@ -588,7 +576,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
           Text(
             'ستظهر التقارير الرقابية هنا بمجرد إنشاء فروعك الأولى واستقبال المبيعات.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: Color(0xFF64748B)),
+            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(context)),
           ),
         ],
       ),
@@ -660,7 +648,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
               child: Container(
                 width: 48,
                 height: 5,
-                decoration: BoxDecoration(color: const Color(0xFFCFD8DC), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(10)),
               ),
             ),
             const SizedBox(height: 14),
@@ -672,11 +660,11 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
+                    color: A2Z.infoSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.account_balance, color: Color(0xFF0D47A1), size: 22),
+                  child: Icon(Icons.account_balance, color: A2Z.primaryOf(context), size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -696,7 +684,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                         _mode == 'SETTLE'
                             ? 'اسحب باقي رصيد المبيعات إلى حسابك البنكي'
                             : 'أودع نقوداً في حساب مركزك لتمويل فروعك ومشترياتك',
-                        style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.inkSoftOf(context)),
                       ),
                     ],
                   ),
@@ -714,7 +702,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
@@ -726,11 +714,9 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         decoration: BoxDecoration(
-                          color: _mode == 'SETTLE' ? Colors.white : Colors.transparent,
+                          color: _mode == 'SETTLE' ? A2Z.surfaceOf(context) : Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
-                          boxShadow: _mode == 'SETTLE'
-                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4)]
-                              : null,
+                          boxShadow: _mode == 'SETTLE' ? A2Z.shadowCardOf(context) : null,
                         ),
                         alignment: Alignment.center,
                         child: Text(
@@ -739,7 +725,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                             fontFamily: 'A2Z',
                             fontWeight: FontWeight.w900,
                             fontSize: 12,
-                            color: _mode == 'SETTLE' ? const Color(0xFF0D47A1) : const Color(0xFF64748B),
+                            color: _mode == 'SETTLE' ? A2Z.primaryOf(context) : A2Z.inkSoftOf(context),
                           ),
                         ),
                       ),
@@ -752,11 +738,9 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         decoration: BoxDecoration(
-                          color: _mode == 'DEPOSIT' ? Colors.white : Colors.transparent,
+                          color: _mode == 'DEPOSIT' ? A2Z.surfaceOf(context) : Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
-                          boxShadow: _mode == 'DEPOSIT'
-                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4)]
-                              : null,
+                          boxShadow: _mode == 'DEPOSIT' ? A2Z.shadowCardOf(context) : null,
                         ),
                         alignment: Alignment.center,
                         child: Text(
@@ -765,7 +749,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                             fontFamily: 'A2Z',
                             fontWeight: FontWeight.w900,
                             fontSize: 12,
-                            color: _mode == 'DEPOSIT' ? const Color(0xFF0D47A1) : const Color(0xFF64748B),
+                            color: _mode == 'DEPOSIT' ? A2Z.primaryOf(context) : A2Z.inkSoftOf(context),
                           ),
                         ),
                       ),
@@ -780,13 +764,13 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFEBEE),
+                  color: A2Z.badSoftOf(context),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFFCDD2)),
+                  border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.35)),
                 ),
                 child: Text(
                   _error,
-                  style: const TextStyle(fontFamily: 'A2Z', color: Color(0xFFC62828), fontSize: 11.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontFamily: 'A2Z', color: A2Z.destructiveOf(context), fontSize: 11.5, fontWeight: FontWeight.w700),
                 ),
               ),
               const SizedBox(height: 12),
@@ -800,10 +784,10 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
               decoration: InputDecoration(
                 labelText: _mode == 'SETTLE' ? 'مبلغ التسوية *' : 'مبلغ التغذية *',
                 hintText: '50000',
-                prefixIcon: const Icon(Icons.attach_money, color: Color(0xFF1976D2)),
+                prefixIcon: Icon(Icons.attach_money, color: A2Z.primaryOf(context)),
                 suffixText: 'ر.ي',
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
+                fillColor: A2Z.softBgOf(context),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
@@ -815,9 +799,9 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
               decoration: InputDecoration(
                 labelText: _mode == 'SETTLE' ? 'اسم البنك المستلم للتسوية *' : 'طريقة الإيداع (تحويل بنكي / وكيل / حاضرة)',
                 hintText: _mode == 'SETTLE' ? 'مثال: بنك الكريمي' : null,
-                prefixIcon: const Icon(Icons.account_balance_outlined, color: Color(0xFF1976D2)),
+                prefixIcon: Icon(Icons.account_balance_outlined, color: A2Z.primaryOf(context)),
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
+                fillColor: A2Z.softBgOf(context),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
@@ -831,9 +815,9 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                 decoration: InputDecoration(
                   labelText: 'رقم الحساب / الآيبان *',
                   hintText: '10 أحرف على الأقل',
-                  prefixIcon: const Icon(Icons.credit_card_rounded, color: Color(0xFF1976D2)),
+                  prefixIcon: Icon(Icons.credit_card_rounded, color: A2Z.primaryOf(context)),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: A2Z.softBgOf(context),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
               ),
@@ -851,27 +835,27 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                   );
                 }
                 if (snap.hasError) {
-                  return const Text('تعذر تحميل متاجرك — أعد المحاولة', style: TextStyle(fontSize: 11.5, color: Color(0xFFC62828)));
+                  return Text('تعذر تحميل متاجرك — أعد المحاولة', style: TextStyle(fontSize: 11.5, color: A2Z.destructiveOf(context)));
                 }
                 final stores = snap.data ?? [];
                 if (stores.isEmpty) {
                   return Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
+                      color: A2Z.warnSoftOf(context),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
+                      border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
                     ),
-                    child: const Text(
+                    child: Text(
                       'لا يوجد متجر مسجل باسمك بعد — وافق الإدارة على نشاطك أولاً',
-                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                      style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.warnOf(context)),
                     ),
                   );
                 }
                 if (stores.length == 1) {
                   return Text(
                     'المتجر: ${stores.first.name} • الرصيد التشغيلي: ${Money.fmt(stores.first.balance, withSymbol: true)}',
-                    style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF334155)),
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context)),
                   );
                 }
                 return SingleChildScrollView(
@@ -898,24 +882,24 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
+                color: A2Z.okSoftOf(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBBF7D0)),
+                border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.verified_outlined, color: Color(0xFF16A34A), size: 20),
+                  Icon(Icons.verified_outlined, color: A2Z.okOf(context), size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _mode == 'SETTLE'
                           ? 'يُسجَّل طلب السحب فعلياً برقم متابعة ويُخطر المالية لاعتماد الصرف — لا يُقيد إلا عند الاعتماد'
                           : 'قيد التغذية الفوري: مدين 1101 (بنوك الأمانة) / دائن أمانة العملاء — يظهر في دفتر اليومية',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF15803D),
+                        color: A2Z.okOf(context),
                       ),
                     ),
                   ),
@@ -927,13 +911,13 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
             // Action Button
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D47A1),
+                backgroundColor: A2Z.primaryOf(context),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: _busy ? null : _submitSettlement,
               child: _busy
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                   : Text(
                       _mode == 'SETTLE' ? 'تأكيد التسوية البنكية' : 'تأكيد التغذية الفورية',
                       style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14),
