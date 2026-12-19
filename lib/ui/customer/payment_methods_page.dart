@@ -316,7 +316,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   const SizedBox(height: 14),
                   FilledButton.icon(
                     icon: confirming
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                         : const Icon(Icons.verified_rounded, size: 18),
                     label: const Text('تأكيد الربط وتفعيل الدفع الفوري'),
                     onPressed: confirming

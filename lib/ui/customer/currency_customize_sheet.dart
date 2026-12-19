@@ -87,7 +87,7 @@ class _CurrencyCustomizeSheetState extends State<_CurrencyCustomizeSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? A2Z.nightCard : Colors.white;
+    final cardColor = A2Z.surfaceOf(context);
 
     return SafeArea(
       child: Padding(
@@ -199,7 +199,7 @@ class _CurrencyCustomizeSheetState extends State<_CurrencyCustomizeSheet> {
                           child: FilledButton.icon(
                             onPressed: _saving ? null : () => _save(reset: false),
                             icon: _saving
-                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
                                 : const Icon(Icons.check_rounded, size: 18),
                             label: const Text('حفظ التخصيص', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
                           ),

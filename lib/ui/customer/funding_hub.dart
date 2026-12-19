@@ -99,7 +99,7 @@ void showFundingHubSheet(BuildContext context) {
               HubTile(
                 hero: true,
                 icon: Icons.bolt_rounded,
-                tint: const Color(0xFF16A34A),
+                tint: A2Z.okOf(context),
                 title: 'فوري من حساباتي المرتبطة',
                 sub: 'وان كاش • جيب • جوالي • كريمي — أمر تحويل لحظي بضغطة واحدة',
                 onTap: () => go(() => showInstantLinkedAccountsSheet(context)),
@@ -107,7 +107,7 @@ void showFundingHubSheet(BuildContext context) {
               HubTile(
                 hero: true,
                 icon: Icons.storefront_rounded,
-                tint: const Color(0xFF059669),
+                tint: A2Z.okOf(context),
                 title: 'عبر وكيل',
                 sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'يظهر لك الوكلاء ومتاح كل وكيل للتغذية',
                 enabled: !topupDisabled,
@@ -116,7 +116,7 @@ void showFundingHubSheet(BuildContext context) {
               HubTile(
                 hero: true,
                 icon: Icons.account_balance_rounded,
-                tint: const Color(0xFF0F766E),
+                tint: A2Z.infoOf(context),
                 title: 'عبر بنك',
                 sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'تظهر لك حسابات المنصة داخل البنوك',
                 enabled: !topupDisabled,
@@ -125,7 +125,7 @@ void showFundingHubSheet(BuildContext context) {
               HubTile(
                 hero: true,
                 icon: Icons.smartphone_rounded,
-                tint: const Color(0xFFB45309),
+                tint: A2Z.warnOf(context),
                 title: 'عبر محفظة إلكترونية',
                 sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'تظهر لك محافظ المنصة',
                 enabled: !topupDisabled,
@@ -240,10 +240,10 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                        color: A2Z.okOf(ctx).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.bolt_rounded, color: Color(0xFF16A34A), size: 24),
+                      child: Icon(Icons.bolt_rounded, color: A2Z.okOf(ctx), size: 24),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
@@ -325,7 +325,7 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                               decoration: BoxDecoration(
                                 color: Theme.of(ctx).colorScheme.surface,
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.4), width: 1.3),
+                                border: Border.all(color: A2Z.okOf(ctx).withValues(alpha: 0.4), width: 1.3),
                               ),
                               child: Row(
                                 children: [
@@ -333,12 +333,12 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                                     width: 42,
                                     height: 42,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF16A34A).withValues(alpha: 0.1),
+                                      color: A2Z.okOf(ctx).withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Icon(
                                       pm.kind == 'BANK' ? Icons.account_balance_rounded : Icons.account_balance_wallet_rounded,
-                                      color: const Color(0xFF16A34A),
+                                      color: A2Z.okOf(ctx),
                                       size: 21,
                                     ),
                                   ),
@@ -395,7 +395,7 @@ Future<void> _instantAmountFlow(BuildContext pageCtx, BuildContext sheetCtx, Pay
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.bolt_rounded, color: Color(0xFF16A34A), size: 22),
+                Icon(Icons.bolt_rounded, color: A2Z.okOf(ctx), size: 22),
                 const SizedBox(width: 8),
                 Text('مبلغ العملية من ${pm.providerName}',
                     style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15)),
@@ -427,7 +427,7 @@ Future<void> _instantAmountFlow(BuildContext pageCtx, BuildContext sheetCtx, Pay
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+              style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(ctx), foregroundColor: Theme.of(ctx).brightness == Brightness.dark ? Colors.black : Colors.white),
               icon: const Icon(Icons.bolt_rounded, size: 18),
               label: const Text('أرسل أمر التحويل الفوري', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
               onPressed: () async {

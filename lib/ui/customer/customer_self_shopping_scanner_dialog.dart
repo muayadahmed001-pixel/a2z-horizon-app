@@ -595,7 +595,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: A2Z.okOf(context),
-                  foregroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),

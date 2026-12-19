@@ -247,8 +247,8 @@ class _CustomerDirectChatViewState extends State<CustomerDirectChatView> {
                             height: 46,
                             alignment: Alignment.center,
                             child: _sending
-                                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                                : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
+                                ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: cs.onPrimary))
+                                : Icon(Icons.send_rounded, color: cs.onPrimary, size: 21),
                           ),
                         ),
                       ),

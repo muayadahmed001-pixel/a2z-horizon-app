@@ -124,9 +124,9 @@ class _FamilyPageState extends State<FamilyPage> {
                 decoration: BoxDecoration(
                   color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFF1976D2).withValues(alpha: 0.3)),
+                  border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.3)),
                   boxShadow: [
-                    BoxShadow(color: const Color(0xFF1976D2).withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 4)),
+                    BoxShadow(color: A2Z.primaryOf(context).withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 4)),
                   ],
                 ),
                 child: Column(
@@ -170,7 +170,7 @@ class _FamilyPageState extends State<FamilyPage> {
                               }
                             },
                       child: _busy
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                           : const Text('إنشاء المجموعة'),
                     ),
                   ],
@@ -227,9 +227,7 @@ class _FamilyPageState extends State<FamilyPage> {
                     color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: A2Z.lineOf(context)),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 14, offset: const Offset(0, 4)),
-                    ],
+                    boxShadow: A2Z.shadowCardOf(context),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,7 +249,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                   ),
                                   borderRadius: BorderRadius.circular(14),
                                   boxShadow: [
-                                    BoxShadow(color: const Color(0xFF0D47A1).withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3)),
+                                    BoxShadow(color: A2Z.primaryOf(context).withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3)),
                                   ],
                                 ),
                                 alignment: Alignment.center,
@@ -268,8 +266,8 @@ class _FamilyPageState extends State<FamilyPage> {
                                       if (isHead)
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                          decoration: BoxDecoration(color: const Color(0xFFE3F2FD), borderRadius: BorderRadius.circular(6)),
-                                          child: const Text('أنت رب العائلة', style: TextStyle(fontSize: 10, color: Color(0xFF0D47A1), fontWeight: FontWeight.w800)),
+                                          decoration: BoxDecoration(color: A2Z.infoSoftOf(context), borderRadius: BorderRadius.circular(6)),
+                                          child: Text('أنت رب العائلة', style: TextStyle(fontSize: 10, color: A2Z.primaryOf(context), fontWeight: FontWeight.w800)),
                                         ),
                                     ],
                                   ),
@@ -432,7 +430,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                         if (isHead) ...[
                                           FilledButton.icon(
                                             style: FilledButton.styleFrom(
-                                              backgroundColor: const Color(0xFF1976D2),
+                                              backgroundColor: A2Z.primaryOf(context),
                                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                             ),
@@ -444,7 +442,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                             const SizedBox(width: 4),
                                             IconButton(
                                               tooltip: 'سحب رب الأسرة (غير موثق)',
-                                              icon: const Icon(Icons.arrow_downward, size: 18, color: Color(0xFFB45309)),
+                                              icon: Icon(Icons.arrow_downward, size: 18, color: A2Z.warnOf(context)),
                                               onPressed: () => _openWithdrawSheet(context, m),
                                             ),
                                           ],
@@ -459,8 +457,8 @@ class _FamilyPageState extends State<FamilyPage> {
                                       child: LinearProgressIndicator(
                                         value: pct / 100.0,
                                         minHeight: 6,
-                                        backgroundColor: const Color(0xFFE2E8F0),
-                                        valueColor: AlwaysStoppedAnimation<Color>(isHigh ? const Color(0xFFEF4444) : const Color(0xFF1976D2)),
+                                        backgroundColor: A2Z.lineOf(context),
+                                        valueColor: AlwaysStoppedAnimation<Color>(isHigh ? A2Z.destructiveOf(context) : A2Z.primaryOf(context)),
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -477,7 +475,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                           style: TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w900,
-                                            color: isHigh ? const Color(0xFFEF4444) : const Color(0xFF64748B),
+                                            color: isHigh ? A2Z.destructiveOf(context) : A2Z.ink3Of(context),
                                             fontFamily: 'A2Z',
                                           ),
                                         ),
@@ -541,7 +539,7 @@ class _FamilyPageState extends State<FamilyPage> {
               ),
               const SizedBox(height: 16),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC62828)),
+                style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
                 onPressed: () async {
                   final app = ctx.read<AppState>();
                   final amt = Money.parse(c.text);
@@ -664,9 +662,9 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
+                      color: A2Z.okSoftOf(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                      border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       children: [
@@ -691,9 +689,9 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
+                      color: A2Z.infoSoftOf(context),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                      border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,11 +706,11 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                                 _isCrossBorder
                                     ? 'القيد سيمر عبر المقاصة الدولية 1103 (عابر للحدود) — سيتأكد النظام من السقوف والعقوبات تلقائياً'
                                     : 'القيد سيمر عبر المقاصة 1103 — سيتأكد النظام من السقوف والعقوبات تلقائياً',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF1E40AF)),
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: A2Z.primaryOf(context)),
                               ),
                               const SizedBox(height: 2),
-                              const Text('عند التنفيذ: قيد عابر للحدود بعملتين إن اختلفت (جسر بنكي) أو بعملة واحدة عبر المقاصة.',
-                                  style: TextStyle(fontSize: 10, color: Color(0xFF3B82F6))),
+                              Text('عند التنفيذ: قيد عابر للحدود بعملتين إن اختلفت (جسر بنكي) أو بعملة واحدة عبر المقاصة.',
+                                  style: TextStyle(fontSize: 10, color: A2Z.primaryOf(context))),
                             ],
                           ),
                         ),
@@ -773,7 +771,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                         child: FilledButton(
                           onPressed: _busy ? null : () => _executeFund(app, me.id, dryRun: false),
                           child: _busy
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                               : const Text('تأكيد التغذية'),
                         ),
                       ),
@@ -815,7 +813,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                   FilledButton(
                     onPressed: _busy ? null : () => _executeFund(app, me.id, dryRun: true),
                     child: _busy
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                         : const Text('متابعة للمعاينة →'),
                   ),
                 ],
@@ -1099,7 +1097,7 @@ class _BillsPageState extends State<BillsPage> {
                           subtitle: Text('${f.providerName} • ${f.accountNumber}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontFamily: 'A2Z'), textDirection: TextDirection.ltr),
                           trailing: IconButton(
                             tooltip: 'إزالة من المفضلة',
-                            icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFFEF4444)),
+                            icon: Icon(Icons.delete_outline, size: 20, color: A2Z.destructiveOf(context)),
                             onPressed: () => _confirmRemoveFav(context, f, app),
                           ),
                         ),
@@ -1162,7 +1160,7 @@ class _BillsPageState extends State<BillsPage> {
                               Text(p.category, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                               if (p.myUsage > 0) ...[
                                 const SizedBox(height: 2),
-                                Text('${p.myUsage} سداد', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF1976D2), fontFamily: 'A2Z')),
+                                Text('${p.myUsage} سداد', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: A2Z.primaryOf(context), fontFamily: 'A2Z')),
                               ],
                             ],
                           ),
@@ -1221,7 +1219,7 @@ class _BillsPageState extends State<BillsPage> {
                               children: [
                                 Text(
                                   Money.fmt((b['amount'] ?? 0) as int, withSymbol: true, cur: (b['currency'] as String?) ?? 'YER'),
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF1976D2), fontFamily: 'A2Z'),
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.primaryOf(context), fontFamily: 'A2Z'),
                                 ),
                                 TextButton(
                                   style: TextButton.styleFrom(
@@ -1235,7 +1233,7 @@ class _BillsPageState extends State<BillsPage> {
                                         orElse: () => BillProvider(id: pid, name: (b['providerName'] ?? '') as String, category: bCategory, emoji: _svcIcon(bCategory)));
                                     _openPayBill(context, p, prefillAcc: (b['accountNo'] as String?) ?? '');
                                   },
-                                  child: const Text('إعادة السداد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1976D2))),
+                                  child: Text('إعادة السداد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context))),
                                 ),
                               ],
                             ),
@@ -1275,7 +1273,7 @@ class _BillsPageState extends State<BillsPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إبقاء')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
             onPressed: () async {
               await app.repo.removeBillFavorite(f.id, app.me!.id);
               if (!ctx.mounted) return;
@@ -1645,7 +1643,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                         shape: BoxShape.circle,
                         border: Border.all(color: active ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: 1.6),
                       ),
-                      child: active ? const Icon(Icons.check_rounded, size: 15, color: Colors.white) : null,
+                      child: active ? Icon(Icons.check_rounded, size: 15, color: Theme.of(context).colorScheme.onPrimary) : null,
                     ),
                   ],
                 ),
@@ -1936,7 +1934,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                 style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
                 onPressed: _busy ? null : () => _executePay(app, app.me!.id, dryRun: false),
                 icon: _busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                     : const Icon(Icons.lock_outline_rounded, size: 18),
                 label: const Text('تأكيد السداد', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
               ),
@@ -1956,7 +1954,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
         ),
         onPressed: valid && !_busy ? () => _executePay(app, app.me!.id, dryRun: true) : null,
         icon: _busy
-            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
             : const Icon(Icons.arrow_forward_rounded, size: 20),
         label: const Text('متابعة للمعاينة', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
       ),
@@ -2104,10 +2102,10 @@ class _SplitBillPageState extends State<SplitBillPage> {
           const SectionHead(icon: '', title: 'حصص بانتظار سدادك', sub: 'فواتير شاركت بها مع الأصدقاء'),
                     ...pendingShares.map((p) => Card(
                           margin: const EdgeInsets.only(bottom: 10),
-                          color: const Color(0xFFFFF8E1),
+                          color: A2Z.warnSoftOf(context),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(color: Color(0xFFFFB300)),
+                            side: BorderSide(color: A2Z.warnOf(context)),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(14),
@@ -2119,8 +2117,8 @@ class _SplitBillPageState extends State<SplitBillPage> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text('حصتك المطلوبة: ${Money.fmt(p.amount, withSymbol: true)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Colors.black87)),
-                                      Text('الاسم المسجل: ${p.name}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                                      Text('حصتك المطلوبة: ${Money.fmt(p.amount, withSymbol: true)}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                                      Text('الاسم المسجل: ${p.name}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                                     ],
                                   ),
                                 ),
@@ -2528,7 +2526,7 @@ class _EscrowCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isActive ? const Color(0xFF1E88E5) : A2Z.lineOf(context)),
+        side: BorderSide(color: isActive ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -2859,9 +2857,9 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                              color: A2Z.infoSoftOf(context),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFBFDBFE)),
+                              border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                             ),
                             alignment: Alignment.center,
                             child: Icon(
@@ -2870,7 +2868,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                                   : (addr.label.contains('شقة') || addr.label.contains('منزل') || addr.label.contains('بيت')
                                       ? Icons.home_rounded
                                       : Icons.location_on_rounded),
-                              color: const Color(0xFF1D4ED8),
+                              color: A2Z.primaryOf(context),
                               size: 20,
                             ),
                           ),

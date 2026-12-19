@@ -58,19 +58,19 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
       child: Scaffold(
         appBar: AppBar(
           elevation: 0,
-          backgroundColor: const Color(0xFF0D47A1),
-          foregroundColor: Colors.white,
+          backgroundColor: A2Z.primaryOf(context),
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           title: Row(
             children: [
-              Icon(Icons.call_split_rounded, color: A2Z.primaryOf(context), size: 22),
+              Icon(Icons.call_split_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 22),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'تقسيم الفواتير والدفع الجماعي',
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontWeight: FontWeight.w900,
                   fontSize: 16,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onPrimary,
                 ),
               ),
             ],
@@ -84,10 +84,10 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
           ],
           bottom: TabBar(
             controller: _tabController,
-            indicatorColor: A2Z.primaryOf(context),
+            indicatorColor: Theme.of(context).colorScheme.onPrimary,
             indicatorWeight: 3.5,
-            labelColor: Colors.white,
-            unselectedLabelColor: const Color(0xFFBBDEFB),
+            labelColor: Theme.of(context).colorScheme.onPrimary,
+            unselectedLabelColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8),
             labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
             unselectedLabelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5),
             tabs: const [
@@ -103,10 +103,10 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: const Color(0xFF0D47A1),
-          foregroundColor: Colors.white,
+          backgroundColor: A2Z.primaryOf(context),
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           elevation: 4,
-          icon: Icon(Icons.add_rounded, color: A2Z.primaryOf(context)),
+          icon: Icon(Icons.add_rounded, color: Theme.of(context).colorScheme.onPrimary),
           label: const Text(
             'تقسيم فاتورة جديدة',
             style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
@@ -154,7 +154,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
         return Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+              colors: [A2Z.gradC, A2Z.gradA],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -167,7 +167,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   icon: Icons.pending_actions_rounded,
                   label: 'فواتير نشطة',
                   val: '$activeBillsCount',
-                  badgeColor: const Color(0xFFFFB300),
+                  badgeColor: A2Z.warnOf(context),
                 ),
               ),
               const SizedBox(width: 8),
@@ -176,7 +176,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   icon: Icons.checklist_rtl_rounded,
                   label: 'مكتملة ومقفلة',
                   val: '$settledBillsCount',
-                  badgeColor: const Color(0xFF10B981),
+                  badgeColor: A2Z.okOf(context),
                 ),
               ),
               const SizedBox(width: 8),
@@ -185,7 +185,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   icon: Icons.assignment_late_rounded,
                   label: 'مطلوبة مني',
                   val: '$pendingSharesCount',
-                  badgeColor: const Color(0xFFEF4444),
+                  badgeColor: A2Z.destructiveOf(context),
                 ),
               ),
             ],
@@ -234,11 +234,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
           ),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: Color(0xFFBBDEFB),
+              color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8),
             ),
           ),
         ],
@@ -269,11 +269,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                     width: 70,
                     height: 70,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE3F2FD),
+                      color: A2Z.infoSoftOf(context),
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFBBDEFB)),
+                      border: Border.all(color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8)),
                     ),
-                    child: const Icon(Icons.call_split_rounded, color: Color(0xFF1976D2), size: 36),
+                    child: Icon(Icons.call_split_rounded, color: A2Z.primaryOf(context), size: 36),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -286,20 +286,20 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'أنشئ فاتورتك الأولى وقسّم تكلفة الغداء، النزهة، أو الرحلة مع أصدقائك بلمسة واحدة.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context), height: 1.4),
                   ),
                   const SizedBox(height: 20),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D47A1),
-                      foregroundColor: Colors.white,
+                      backgroundColor: A2Z.primaryOf(context),
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    icon: Icon(Icons.add_rounded, color: A2Z.primaryOf(context)),
+                    icon: Icon(Icons.add_rounded, color: Theme.of(context).colorScheme.onPrimary),
                     label: const Text('إنشاء فاتورة الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
                     onPressed: () => _openCreateBillSheet(context, app, me),
                   ),
@@ -336,7 +336,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: isSettled ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0),
+          color: isSettled ? A2Z.okOf(context).withValues(alpha: 0.35) : A2Z.lineOf(context),
           width: isSettled ? 1.5 : 1,
         ),
       ),
@@ -346,15 +346,15 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: isSettled ? const Color(0xFFE8F5E9) : const Color(0xFFEFF6FF),
+            color: isSettled ? A2Z.okSoftOf(context) : A2Z.infoSoftOf(context),
             shape: BoxShape.circle,
             border: Border.all(
-              color: isSettled ? const Color(0xFF81C784) : const Color(0xFF90CAF9),
+              color: isSettled ? A2Z.okOf(context) : Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8),
             ),
           ),
           child: Icon(
             isSettled ? Icons.check_circle_rounded : Icons.pending_rounded,
-            color: isSettled ? const Color(0xFF2E7D32) : const Color(0xFF1976D2),
+            color: isSettled ? A2Z.okOf(context) : A2Z.primaryOf(context),
             size: 24,
           ),
         ),
@@ -374,10 +374,10 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: isSettled ? const Color(0xFFE8F5E9) : const Color(0xFFFFFBEB),
+                color: isSettled ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: isSettled ? const Color(0xFFA7F3D0) : const Color(0xFFFDE68A),
+                  color: isSettled ? A2Z.okOf(context).withValues(alpha: 0.35) : A2Z.warnOf(context).withValues(alpha: 0.35),
                 ),
               ),
               child: Text(
@@ -386,7 +386,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   fontFamily: 'A2Z',
                   fontWeight: FontWeight.w800,
                   fontSize: 10.5,
-                  color: isSettled ? const Color(0xFF065F46) : const Color(0xFFB45309),
+                  color: isSettled ? A2Z.okOf(context) : A2Z.warnOf(context),
                 ),
               ),
             ),
@@ -403,11 +403,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   Flexible(
                     child: Text(
                       'الإجمالي: ${Money.fmt(bill.totalAmount)} ${bill.currency}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontWeight: FontWeight.w800,
                         fontSize: 12.5,
-                        color: Color(0xFF1976D2),
+                        color: A2Z.primaryOf(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -415,11 +415,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   ),
                   Text(
                     'تم تحصيل: ${Money.fmt(paidAmount)} ${bill.currency}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'A2Z',
                       fontWeight: FontWeight.w700,
                       fontSize: 11.5,
-                      color: Color(0xFF10B981),
+                      color: A2Z.okOf(context),
                     ),
                   ),
                 ],
@@ -430,9 +430,9 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 5,
-                  backgroundColor: const Color(0xFFE2E8F0),
+                  backgroundColor: A2Z.lineOf(context),
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    isSettled ? const Color(0xFF10B981) : const Color(0xFF0D47A1),
+                    isSettled ? A2Z.okOf(context) : A2Z.primaryOf(context),
                   ),
                 ),
               ),
@@ -442,19 +442,19 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                 children: [
                   Text(
                     'كود الفاتورة: #${bill.code}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'A2Z',
                       fontSize: 10.5,
-                      color: Color(0xFF94A3B8),
+                      color: A2Z.ink3Of(context),
                     ),
                   ),
                   Text(
                     'سدّد $paidCount من أصل $totalCount مشارك',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'A2Z',
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF64748B),
+                      color: A2Z.inkSoftOf(context),
                     ),
                   ),
                 ],
@@ -465,8 +465,8 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
               borderRadius: BorderRadius.only(
                 bottomLeft: Radius.circular(16),
                 bottomRight: Radius.circular(16),
@@ -475,11 +475,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                Divider(height: 1, color: A2Z.lineOf(context)),
                 const SizedBox(height: 10),
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.people_outline_rounded, size: 16, color: Color(0xFF64748B)),
+                    Icon(Icons.people_outline_rounded, size: 16, color: A2Z.inkSoftOf(context)),
                     SizedBox(width: 6),
                     Text(
                       'بيانات وحصص المشاركين:',
@@ -487,7 +487,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                         fontFamily: 'A2Z',
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
-                        color: Color(0xFF334155),
+                        color: A2Z.inkSoftOf(context),
                       ),
                     ),
                   ],
@@ -502,7 +502,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: pPaid ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0),
+                        color: pPaid ? A2Z.okOf(context).withValues(alpha: 0.35) : A2Z.lineOf(context),
                       ),
                     ),
                     child: Row(
@@ -510,7 +510,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                         Icon(
                           pPaid ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
                           size: 18,
-                          color: pPaid ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                          color: pPaid ? A2Z.okOf(context) : A2Z.warnOf(context),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -519,19 +519,19 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                             children: [
                               Text(
                                 p.name,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12.5,
-                                  color: Color(0xFF0F172A),
+                                  color: A2Z.inkOf(context),
                                 ),
                               ),
                               Text(
                                 p.phone,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 10.5,
-                                  color: Color(0xFF64748B),
+                                  color: A2Z.inkSoftOf(context),
                                 ),
                               ),
                             ],
@@ -542,11 +542,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                           children: [
                             Text(
                               '${Money.fmt(p.amount)} ${bill.currency}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontWeight: FontWeight.w900,
                                 fontSize: 12,
-                                color: Color(0xFF0D47A1),
+                                color: A2Z.primaryOf(context),
                               ),
                             ),
                             Text(
@@ -555,7 +555,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                                 fontFamily: 'A2Z',
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: pPaid ? const Color(0xFF10B981) : const Color(0xFFD97706),
+                                color: pPaid ? A2Z.okOf(context) : A2Z.warnOf(context),
                               ),
                             ),
                           ],
@@ -570,8 +570,8 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF0D47A1),
-                          side: const BorderSide(color: Color(0xFF0D47A1)),
+                          foregroundColor: A2Z.primaryOf(context),
+                          side: BorderSide(color: A2Z.primaryOf(context)),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
@@ -590,8 +590,8 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                       Expanded(
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFD97706),
-                            foregroundColor: Colors.white,
+                            backgroundColor: A2Z.warnOf(context),
+                            foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             padding: const EdgeInsets.symmetric(vertical: 8),
                           ),
@@ -634,11 +634,11 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                     width: 70,
                     height: 70,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8F5E9),
+                      color: A2Z.okSoftOf(context),
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                      border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
                     ),
-                    child: const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 36),
+                    child: Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 36),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -651,10 +651,10 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'رائع! جميع فواتيرك المشتركة مسددة بالكامل، ولا توجد مطالبات معلقة برقم هاتفك.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context), height: 1.4),
                   ),
                 ],
               ),
@@ -688,7 +688,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
       elevation: 0.8,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFCBD5E1)),
+        side: BorderSide(color: A2Z.lineOf(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -701,12 +701,12 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: A2Z.infoSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                    border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF1E88E5), size: 24),
+                  child: Icon(Icons.receipt_long_rounded, color: A2Z.brandTextOf(context), size: 24),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -725,10 +725,10 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                       const SizedBox(height: 2),
                       Text(
                         'منشئ الفاتورة: $creatorName ($creatorPhone)',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontSize: 11,
-                          color: Color(0xFF64748B),
+                          color: A2Z.inkSoftOf(context),
                         ),
                       ),
                     ],
@@ -737,17 +737,17 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
+                    color: A2Z.badSoftOf(context),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFECACA)),
+                    border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.35)),
                   ),
-                  child: const Text(
+                  child: Text(
                     'مطلوب السداد',
                     style: TextStyle(
                       fontFamily: 'A2Z',
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFFDC2626),
+                      color: A2Z.destructiveOf(context),
                     ),
                   ),
                 ),
@@ -757,9 +757,9 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: A2Z.lineOf(context)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -767,25 +767,25 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'حصتك المستحقة:',
-                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.inkSoftOf(context)),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${Money.fmt(amount)} $currency',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'A2Z',
                           fontWeight: FontWeight.w900,
                           fontSize: 16,
-                          color: Color(0xFF0D47A1),
+                          color: A2Z.primaryOf(context),
                         ),
                       ),
                     ],
                   ),
                   Text(
                     'كود الفاتورة: #$billCode',
-                    style: const TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF94A3B8)),
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
                   ),
                 ],
               ),
@@ -793,8 +793,8 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
             const SizedBox(height: 12),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF10B981),
-                foregroundColor: Colors.white,
+                backgroundColor: A2Z.okOf(context),
+                foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -850,7 +850,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFCBD5E1),
+                    color: A2Z.lineOf(context),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -858,7 +858,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Icon(Icons.check_circle_outline_rounded, color: Color(0xFF10B981), size: 24),
+                  Icon(Icons.check_circle_outline_rounded, color: A2Z.okOf(context), size: 24),
                   SizedBox(width: 8),
                   Text(
                     'تأكيد سداد حصة الفاتورة',
@@ -874,53 +874,53 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
               const SizedBox(height: 12),
               Text(
                 'سيتم خصم المبلغ من محفظتك وتحويله مباشرة لمنشئ الفاتورة بقيد يومية محاسبي مزدوج.',
-                style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Colors.grey[700], height: 1.4),
+                style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context), height: 1.4),
               ),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Column(
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('الفاتورة:', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF64748B))),
+                        Text('الفاتورة:', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context))),
                         Text(title, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5)),
                       ],
                     ),
-                    const Divider(height: 16, color: Color(0xFFCBD5E1)),
+                    Divider(height: 16, color: A2Z.lineOf(context)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('المبلغ المطلوب:', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF64748B))),
+                        Text('المبلغ المطلوب:', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context))),
                         Text(
                           '${Money.fmt(amount)} $currency',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'A2Z',
                             fontWeight: FontWeight.w900,
                             fontSize: 15,
-                            color: Color(0xFF0D47A1),
+                            color: A2Z.primaryOf(context),
                           ),
                         ),
                       ],
                     ),
-                    const Divider(height: 16, color: Color(0xFFCBD5E1)),
+                    Divider(height: 16, color: A2Z.lineOf(context)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('رصيدك المتاح:', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF64748B))),
+                        Text('رصيدك المتاح:', style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context))),
                         Text(
                           curPocket != null ? '${Money.fmt(curPocket.balance)} ${curPocket.currency}' : '0 $currency',
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontWeight: FontWeight.w800,
                             fontSize: 12.5,
-                            color: (curPocket?.balance ?? 0) >= amount ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                            color: (curPocket?.balance ?? 0) >= amount ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                           ),
                         ),
                       ],
@@ -931,8 +931,8 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
               const SizedBox(height: 20),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D47A1),
-                  foregroundColor: Colors.white,
+                  backgroundColor: A2Z.primaryOf(context),
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
@@ -954,9 +954,9 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                               textDirection: TextDirection.rtl,
                               child: AlertDialog(
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                                title: const Row(
+                                title: Row(
                                   children: [
-                                    Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 26),
+                                    Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 26),
                                     SizedBox(width: 8),
                                     Text('تم سداد الحصة بنجاح', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
                                   ],
@@ -967,7 +967,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                                 ),
                                 actions: [
                                   FilledButton(
-                                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+                                    style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                                     onPressed: () => Navigator.pop(dCtx),
                                     child: const Text('حسناً', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
                                   ),
@@ -977,7 +977,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
                           );
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: Colors.red),
+                            SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.destructive),
                           );
                         }
                       },
@@ -1013,7 +1013,7 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('تم إرسال إشعار تذكيري لـ ${pendingOnes.length} من المشاركين ✓', style: const TextStyle(fontFamily: 'A2Z')),
-          backgroundColor: const Color(0xFF0D47A1),
+          backgroundColor: A2Z.primaryOf(context),
         ),
       );
     }
@@ -1109,13 +1109,13 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(2)),
               ),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                Icon(Icons.call_split_rounded, color: Color(0xFF0D47A1), size: 22),
+                Icon(Icons.call_split_rounded, color: A2Z.primaryOf(context), size: 22),
                 SizedBox(width: 8),
                 Text(
                   'إنشاء وتوزيع فاتورة مشتركة جديدة',
@@ -1134,10 +1134,10 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                       decoration: InputDecoration(
                         labelText: 'عنوان الفاتورة أو المناسبة',
                         hintText: 'مثال: وجبة عشاء في مطعم عدن',
-                        prefixIcon: const Icon(Icons.title_rounded, color: Color(0xFF0D47A1)),
+                        prefixIcon: Icon(Icons.title_rounded, color: A2Z.primaryOf(context)),
                         filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        fillColor: A2Z.softBgOf(context),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: A2Z.lineOf(context))),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -1153,10 +1153,10 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                             decoration: InputDecoration(
                               labelText: 'المبلغ الإجمالي للفاتورة',
                               hintText: '0',
-                              prefixIcon: const Icon(Icons.attach_money_rounded, color: Color(0xFF0D47A1)),
+                              prefixIcon: Icon(Icons.attach_money_rounded, color: A2Z.primaryOf(context)),
                               filled: true,
-                              fillColor: const Color(0xFFF8FAFC),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                              fillColor: A2Z.softBgOf(context),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: A2Z.lineOf(context))),
                             ),
                           ),
                         ),
@@ -1168,8 +1168,8 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                             decoration: InputDecoration(
                               labelText: 'العملة',
                               filled: true,
-                              fillColor: const Color(0xFFF8FAFC),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                              fillColor: A2Z.softBgOf(context),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: A2Z.lineOf(context))),
                             ),
                             items: const [
                               DropdownMenuItem(value: 'YER', child: Text('ريال يمني')),
@@ -1191,8 +1191,8 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                           child: ChoiceChip(
                             label: const Center(child: Text('بالتساوي (Equal)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12))),
                             selected: _splitMode == 'EQUAL',
-                            selectedColor: const Color(0xFF0D47A1),
-                            labelStyle: TextStyle(color: _splitMode == 'EQUAL' ? Colors.white : const Color(0xFF0A1F44)),
+                            selectedColor: A2Z.primaryOf(context),
+                            labelStyle: TextStyle(color: _splitMode == 'EQUAL' ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context)),
                             onSelected: (val) {
                               if (val) {
                                 setState(() => _splitMode = 'EQUAL');
@@ -1206,8 +1206,8 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                           child: ChoiceChip(
                             label: const Center(child: Text('مخصص (Custom)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12))),
                             selected: _splitMode == 'CUSTOM',
-                            selectedColor: const Color(0xFF0D47A1),
-                            labelStyle: TextStyle(color: _splitMode == 'CUSTOM' ? Colors.white : const Color(0xFF0A1F44)),
+                            selectedColor: A2Z.primaryOf(context),
+                            labelStyle: TextStyle(color: _splitMode == 'CUSTOM' ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context)),
                             onSelected: (val) {
                               if (val) setState(() => _splitMode = 'CUSTOM');
                             },
@@ -1223,18 +1223,18 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                         'تضميني في دفع حصة من الفاتورة',
                         style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w800),
                       ),
-                      subtitle: const Text(
+                      subtitle: Text(
                         'عند التفعيل، تقسم الفاتورة بينك وبين أصدقائك',
-                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: Color(0xFF64748B)),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.inkSoftOf(context)),
                       ),
                       value: _includeMe,
-                      activeThumbColor: const Color(0xFF0D47A1),
+                      activeThumbColor: A2Z.primaryOf(context),
                       onChanged: (v) {
                         setState(() => _includeMe = v);
                         _recalcShares();
                       },
                     ),
-                    const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                    Divider(height: 16, color: A2Z.lineOf(context)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1256,18 +1256,18 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: A2Z.softBgOf(context),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: A2Z.lineOf(context)),
                         ),
                         child: Row(
                           children: [
                             Container(
                               width: 32,
                               height: 32,
-                              decoration: BoxDecoration(color: const Color(0xFFE3F2FD), borderRadius: BorderRadius.circular(8)),
+                              decoration: BoxDecoration(color: A2Z.infoSoftOf(context), borderRadius: BorderRadius.circular(8)),
                               alignment: Alignment.center,
-                              child: Text('${idx + 1}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
+                              child: Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -1275,14 +1275,14 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(p['name'] as String, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5)),
-                                  Text(p['phone'] as String, style: const TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: Color(0xFF64748B))),
+                                  Text(p['phone'] as String, style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.inkSoftOf(context))),
                                 ],
                               ),
                             ),
                             if (_splitMode == 'EQUAL') ...[
                               Text(
                                 '${Money.fmt(p['amount'] as int)} $_currency',
-                                style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0D47A1)),
+                                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
                               ),
                             ] else ...[
                               SizedBox(
@@ -1302,7 +1302,7 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                               ),
                             ],
                             IconButton(
-                              icon: const Icon(Icons.remove_circle_outline_rounded, color: Colors.red, size: 20),
+                              icon: Icon(Icons.remove_circle_outline_rounded, color: A2Z.destructiveOf(context), size: 20),
                               onPressed: () {
                                 setState(() => _participants.removeAt(idx));
                                 _recalcShares();
@@ -1320,14 +1320,14 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
             const SizedBox(height: 12),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D47A1),
-                foregroundColor: Colors.white,
+                backgroundColor: A2Z.primaryOf(context),
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: _busy || _participants.isEmpty || total <= 0 ? null : _createBill,
               child: _busy
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                   : Text('إنشاء وتوزيع الفاتورة الآن (${Money.fmt(total)} $_currency)', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
             ),
           ],
@@ -1368,7 +1368,7 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
               child: const Text('إلغاء', style: TextStyle(fontFamily: 'A2Z')),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+              style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
               onPressed: () {
                 final n = nameC.text.trim();
                 final p = phoneC.text.trim();
@@ -1410,11 +1410,11 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
       widget.onCreated();
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: const Color(0xFF10B981)),
+        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.ok),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: Colors.red),
+        SnackBar(content: Text(r.message, style: const TextStyle(fontFamily: 'A2Z')), backgroundColor: A2Z.destructive),
       );
     }
   }
