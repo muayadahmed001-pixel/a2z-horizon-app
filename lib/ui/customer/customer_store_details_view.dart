@@ -120,7 +120,8 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
   int get _cartTotalYer {
     int total = 0;
     for (final item in _cartItems) {
-      final p = (item['price'] as int?) ?? 0;
+      // المرحلة ج: السعر الفعلي للسطر (سعر الخيار/العرض) وليس السعر الأساسي فقط
+      final p = (item['effPrice'] as int?) ?? (item['price'] as int?) ?? 0;
       final q = (item['qty'] as int?) ?? 0;
       total += p * q;
     }

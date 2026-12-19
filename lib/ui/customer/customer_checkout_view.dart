@@ -256,11 +256,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     if (app.me == null) return;
     final pid = (it['productId'] as int?) ?? 0;
     final vid = (it['variantId'] as int?) ?? 0;
+    final cid = (it['cartId'] as int?) ?? 0;
     final cur = (it['qty'] as int?) ?? 0;
     final next = cur + delta;
     if (next < 0) return;
     try {
-      await app.orders.setCartQty(app.me!.id, pid, next, variantId: vid);
+      await app.orders.setCartQty(app.me!.id, pid, next, variantId: vid, cartId: cid);
       final list = await app.orders.cartDetailed(app.me!.id);
       if (!mounted) return;
       final storeIds = list.map((e) => (e['storeId'] as int?) ?? 0).where((id) => id > 0).toSet();
