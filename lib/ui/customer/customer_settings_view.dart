@@ -247,7 +247,7 @@ class CustomerSettingsView extends StatelessWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: const Text('سجّل الدخول أولاً', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
-                        backgroundColor: const Color(0xFF0A1F44),
+                        backgroundColor: A2Z.primaryOf(context),
                         behavior: SnackBarBehavior.floating,
                         duration: const Duration(seconds: 2),
                       ),

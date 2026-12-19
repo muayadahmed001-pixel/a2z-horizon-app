@@ -297,7 +297,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                 if (ok && ctx.mounted) Navigator.pop(ctx);
                               },
                         icon: adding
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(ctx).colorScheme.onPrimary))
                             : const Icon(Icons.add_rounded, size: 18),
                         label: const Text('أضف هذه العملة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
                       ),
@@ -476,7 +476,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
           _sectionCard(
             context: context,
             icon: Icons.tune_rounded,
-            tint: const Color(0xFF059669),
+            tint: A2Z.okOf(context),
             title: 'تخصيص العملات الرئيسية',
             sub: 'اختر عملات محفظتك — تخصص واحدة فقط وتترك البقية فارغة عادي، وتضيف عملات جديدة متى شئت',
             badge: '${items.length} مخصصة',
@@ -515,12 +515,12 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF059669).withValues(alpha: 0.12),
+                                              color: A2Z.okOf(context).withValues(alpha: 0.12),
                                               borderRadius: BorderRadius.circular(6),
                                             ),
                                             child: Text('مخصصة',
                                                 style: TextStyle(
-                                                    fontSize: 9, fontWeight: FontWeight.w900, color: const Color(0xFF059669))),
+                                                    fontSize: 9, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
                                           ),
                                         ],
                                       ],
@@ -555,7 +555,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
           _sectionCard(
             context: context,
             icon: Icons.toggle_on_rounded,
-            tint: const Color(0xFFB45309),
+            tint: A2Z.warnOf(context),
             title: 'تفعيل العملات الرئيسية',
             sub: 'من عملاتك المخصصة فعّل أيها يُستخدم للدفع منه — مثال: فعّل الدولار أو السعودي فتدفع منهما مباشرة',
             badge: '$activeCount مفعّلة',
@@ -572,7 +572,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: mc.activeForPayment
-                                  ? const Color(0xFFB45309).withValues(alpha: 0.45)
+                                  ? A2Z.warnOf(context).withValues(alpha: 0.45)
                                   : cs.outlineVariant.withValues(alpha: 0.4),
                             ),
                           ),
@@ -592,7 +592,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                           fontFamily: 'A2Z',
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w700,
-                                          color: mc.activeForPayment ? const Color(0xFFB45309) : A2Z.ink3Of(context)),
+                                          color: mc.activeForPayment ? A2Z.warnOf(context) : A2Z.ink3Of(context)),
                                     ),
                                   ],
                                 ),
@@ -602,7 +602,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                 label: 'تفعيل ${mc.code} للدفع',
                                 child: Switch(
                                   value: mc.activeForPayment,
-                                  activeThumbColor: const Color(0xFFB45309),
+                                  activeThumbColor: A2Z.warnOf(context),
                                   onChanged: (v) => _toggleActive(mc, v),
                                 ),
                               ),
@@ -613,17 +613,17 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFB45309).withValues(alpha: 0.08),
+                          color: A2Z.warnOf(context).withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline_rounded, size: 16, color: const Color(0xFFB45309)),
+                            Icon(Icons.info_outline_rounded, size: 16, color: A2Z.warnOf(context)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'التفعيل مستقل عن التخصيص: التخصيص يحدد العملات الموجودة عندك، والتفعيل يحدد أيها تدفع منه — ولازم تبقى عملة واحدة مفعّلة على الأقل',
-                                style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, height: 1.6, color: const Color(0xFFB45309), fontWeight: FontWeight.w700),
+                                style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, height: 1.6, color: A2Z.warnOf(context), fontWeight: FontWeight.w700),
                               ),
                             ),
                           ],

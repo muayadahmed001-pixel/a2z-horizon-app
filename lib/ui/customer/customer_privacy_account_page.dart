@@ -168,7 +168,7 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                     width: double.infinity,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFB91C1C),
+                        backgroundColor: A2Z.destructive,
                         minimumSize: const Size.fromHeight(48),
                       ),
                       onPressed: () {
@@ -239,8 +239,8 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                                   Container(
                                     width: 34,
                                     height: 34,
-                                    decoration: BoxDecoration(color: const Color(0xFF0E7490).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-                                    child: const Icon(Icons.shuffle_rounded, size: 18, color: Color(0xFF0E7490)),
+                                    decoration: BoxDecoration(color: A2Z.infoOf(context).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                                    child: Icon(Icons.shuffle_rounded, size: 18, color: A2Z.infoOf(context)),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(

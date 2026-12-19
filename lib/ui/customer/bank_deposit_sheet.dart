@@ -119,8 +119,8 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
   /// (الاختيار يعيّن العملة والحساب معاً ثم ينزل للمبلغ تلقائياً)
   Future<void> _openAccountPicker(List<Map<String, dynamic>> all) async {
     final tint = _isBank
-        ? const Color(0xFF0F766E)
-        : const Color(0xFFB45309);
+        ? A2Z.infoOf(context)
+        : A2Z.warnOf(context);
     final picked = await A2ZSearchPickerSheet.show<String>(
       context: context,
       title: _isBank
@@ -576,7 +576,8 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
               FilledButton.icon(
                 onPressed: _busy ? null : _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF047857),
+                  backgroundColor: A2Z.okOf(context),
+                  foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

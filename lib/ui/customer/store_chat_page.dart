@@ -569,12 +569,12 @@ class _StoreChatPageState extends State<StoreChatPage> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.mic_rounded, color: Color(0xFFEF4444), size: 22),
+            Icon(Icons.mic_rounded, color: A2Z.destructiveOf(context), size: 22),
             const SizedBox(width: 8),
             Container(
               width: 10,
               height: 10,
-              decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: A2Z.destructiveOf(context), shape: BoxShape.circle),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -585,11 +585,11 @@ class _StoreChatPageState extends State<StoreChatPage> {
             ),
             TextButton(
               onPressed: () => _stopRecording(cancel: true),
-              child: const Text('إلغاء', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w900)),
+              child: Text('إلغاء', style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w900)),
             ),
             const SizedBox(width: 4),
             Material(
-              color: A2Z.royalBlue,
+              color: cs.primary,
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
@@ -598,7 +598,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
                   width: 46,
                   height: 46,
                   alignment: Alignment.center,
-                  child: const Icon(Icons.stop_rounded, color: Colors.white, size: 22),
+                  child: Icon(Icons.stop_rounded, color: cs.onPrimary, size: 22),
                 ),
               ),
             ),
@@ -672,8 +672,8 @@ class _StoreChatPageState extends State<StoreChatPage> {
                   height: 46,
                   alignment: Alignment.center,
                   child: _sending
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                      : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: cs.onPrimary))
+                      : Icon(Icons.send_rounded, color: cs.onPrimary, size: 21),
                 ),
               ),
             ),

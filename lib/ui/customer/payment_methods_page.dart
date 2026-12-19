@@ -61,10 +61,10 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
         _ => Icons.account_balance_wallet_rounded,
       };
 
-  Color _kindTint(String kind) => switch (kind) {
-        'BANK' => const Color(0xFF0F766E),
-        'CARD' => const Color(0xFF7C3AED),
-        _ => const Color(0xFFB45309),
+  Color _kindTint(BuildContext context, String kind) => switch (kind) {
+        'BANK' => A2Z.infoOf(context),
+        'CARD' => A2Z.primaryOf(context),
+        _ => A2Z.warnOf(context),
       };
 
   /// v16.9.6: المزودون اليمنيون الأربعة — اختيار سريع يملأ البيانات تلقائياً
@@ -316,7 +316,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   const SizedBox(height: 14),
                   FilledButton.icon(
                     icon: confirming
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                         : const Icon(Icons.verified_rounded, size: 18),
                     label: const Text('تأكيد الربط وتفعيل الدفع الفوري'),
                     onPressed: confirming
@@ -424,7 +424,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.bolt_rounded, color: const Color(0xFFB45309), size: 24),
+                      Icon(Icons.bolt_rounded, color: A2Z.warnOf(context), size: 24),
                       const SizedBox(width: 8),
                       Text('دفع فوري من ${pm.providerName}',
                           style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
@@ -456,7 +456,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   ),
                   const SizedBox(height: 14),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+                    style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context), foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
                     icon: const Icon(Icons.bolt_rounded, size: 18),
                     label: const Text('نفّذ الدفع الفوري الآن'),
                     onPressed: () async {
@@ -587,7 +587,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
 
   Widget _accountCard(PaymentMethod pm) {
     final cs = Theme.of(context).colorScheme;
-    final tint = _kindTint(pm.kind);
+    final tint = _kindTint(context, pm.kind);
     // v16.9.16: حالة التخزين الحقيقية — remoteId موجود = الصف في MySQL على الخادم
     final bool onServer = pm.remoteId != null && pm.remoteId!.isNotEmpty;
     final badgeColor = pm.isLinked
@@ -736,7 +736,8 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
+                      backgroundColor: A2Z.okOf(context),
+                      foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                     onPressed: () => _instantPay(pm),

@@ -57,6 +57,11 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
 
   IconData _tierIcon(String tier) => tiers.firstWhere((t) => t.$1 == tier, orElse: () => tiers.first).$4;
 
+  /// ألوان المستويات هوية ثابتة (ذهبي/فضي/برونزي/بلاتيني) — تُفتَّح في الوضع
+  /// الليلي حين تُرسم كنص/أيقونة فوق سطح الصفحة للحفاظ على التباين.
+  Color _tierAccent(BuildContext context, Color base) =>
+      Theme.of(context).brightness == Brightness.dark ? Color.lerp(base, Colors.white, 0.55)! : base;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -175,7 +180,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
-                  Icon(t.$4, size: 20, color: reached ? t.$5 : cs.outline),
+                  Icon(t.$4, size: 20, color: reached ? _tierAccent(context, t.$5) : cs.outline),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -183,7 +188,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                       children: [
                         Row(
                           children: [
-                            Text(t.$2, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: reached ? t.$5 : A2Z.ink3Of(context))),
+                            Text(t.$2, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: reached ? _tierAccent(context, t.$5) : A2Z.ink3Of(context))),
                             if (isCurrent) ...[
                               const SizedBox(width: 8),
                               StatusChip('مستواك', tone: 'ok', small: true),
@@ -195,7 +200,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                     ),
                   ),
                   Icon(reached ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                      size: 18, color: reached ? const Color(0xFF15803D) : cs.outline),
+                      size: 18, color: reached ? A2Z.okOf(context) : cs.outline),
                 ],
               ),
             );

@@ -156,9 +156,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                       title: 'انضم بنشاطك',
                       sub: 'سجّل متجرك وافتح نشاطك فوراً',
                       badge: 'خطوتان',
-                      iconColor: const Color(0xFFD97706),
-                      bgColor: const Color(0xFFFFFBEB),
-                      borderColor: const Color(0xFFFDE68A),
+                      iconColor: A2Z.warnOf(context),
+                      bgColor: A2Z.warnSoftOf(context),
+                      borderColor: A2Z.warnOf(context).withValues(alpha: 0.35),
                       onTap: () => _openJoinFlow(context),
                     ),
                   ),
@@ -169,9 +169,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                       title: 'دخول الفريق',
                       sub: 'كاشير • كابتن • مشرف',
                       badge: 'طاقم العمل',
-                      iconColor: const Color(0xFF2563EB),
-                      bgColor: const Color(0xFFEFF6FF),
-                      borderColor: const Color(0xFFBFDBFE),
+                      iconColor: A2Z.primaryOf(context),
+                      bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
+                      borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
                       onTap: () => _openTeamSheet(context),
                     ),
                   ),
@@ -194,9 +194,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                       title: 'سجّل شبكة واي فاي',
                       sub: 'أضف شبكتك وباقاتها للعملاء',
                       badge: 'أصحاب الشبكات',
-                      iconColor: const Color(0xFF0891B2),
-                      bgColor: const Color(0xFFECFEFF),
-                      borderColor: const Color(0xFFA5F3FC),
+                      iconColor: A2Z.infoOf(context),
+                      bgColor: A2Z.infoSoftOf(context),
+                      borderColor: A2Z.infoOf(context).withValues(alpha: 0.35),
                       onTap: () => ProviderRegSheet.show(context, kind: ProviderReg.kindWifi, onDone: () => app.bump()),
                     ),
                   ),
@@ -207,9 +207,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                       title: 'سجّل غرفة توصيل',
                       sub: 'انضم كشركة توصيل للمنصة',
                       badge: 'شركات التوصيل',
-                      iconColor: const Color(0xFF7C3AED),
-                      bgColor: const Color(0xFFF5F3FF),
-                      borderColor: const Color(0xFFDDD6FE),
+                      iconColor: A2Z.primaryOf(context),
+                      bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
+                      borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
                       onTap: () => ProviderRegSheet.show(context, kind: ProviderReg.kindDelivery, onDone: () => app.bump()),
                     ),
                   ),
@@ -266,7 +266,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: A2Z.okOf(context),
-                          foregroundColor: Colors.white,
+                          foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
@@ -361,11 +361,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: (r.isWifi ? const Color(0xFF0891B2) : const Color(0xFF7C3AED)).withValues(alpha: 0.12),
+              color: (r.isWifi ? A2Z.infoOf(context) : A2Z.primaryOf(context)).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(r.isWifi ? Icons.wifi_rounded : Icons.local_shipping_rounded,
-                color: r.isWifi ? const Color(0xFF0891B2) : const Color(0xFF7C3AED), size: 22),
+                color: r.isWifi ? A2Z.infoOf(context) : A2Z.primaryOf(context), size: 22),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -462,17 +462,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
 
     switch (req.status) {
       case 'APPROVED':
-        statusColor = const Color(0xFF16A34A);
+        statusColor = A2Z.okOf(context);
         statusLabel = 'معتمد — متجرك جاهز';
         statusIcon = Icons.check_circle_rounded;
         break;
       case 'REJECTED':
-        statusColor = const Color(0xFFDC2626);
+        statusColor = A2Z.destructiveOf(context);
         statusLabel = 'غير مكتمل';
         statusIcon = Icons.error_outline_rounded;
         break;
       default:
-        statusColor = const Color(0xFFD97706);
+        statusColor = A2Z.warnOf(context);
         statusLabel = 'قيد المراجعة';
         statusIcon = Icons.hourglass_top_rounded;
     }
@@ -561,7 +561,8 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             const SizedBox(height: 10),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF15803D),
+                backgroundColor: A2Z.okOf(context),
+                foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -585,8 +586,8 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFDC2626),
-                side: const BorderSide(color: Color(0xFFFCA5A5)),
+                foregroundColor: A2Z.destructiveOf(context),
+                side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.45)),
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -715,13 +716,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             color: A2Z.surfaceOf(context),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: A2Z.lineOf(context)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
+            boxShadow: A2Z.shadowCardOf(context),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
@@ -836,7 +831,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               avatar: Icon(
                 f.$3,
                 size: 14,
-                color: isSelected ? Colors.white : A2Z.ink3Of(context),
+                color: isSelected ? Theme.of(context).colorScheme.onPrimary : A2Z.ink3Of(context),
               ),
               label: Text(
                 f.$2,
@@ -844,15 +839,15 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   fontFamily: 'A2Z',
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: isSelected ? Colors.white : A2Z.inkSoftOf(context),
+                  color: isSelected ? Theme.of(context).colorScheme.onPrimary : A2Z.inkSoftOf(context),
                 ),
               ),
               selected: isSelected,
-              selectedColor: A2Z.primary,
+              selectedColor: A2Z.primaryOf(context),
               backgroundColor: A2Z.surfaceOf(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: isSelected ? A2Z.primary : A2Z.lineOf(context)),
+                side: BorderSide(color: isSelected ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
               ),
               onSelected: (_) => setState(() => _activeFilter = f.$1),
             ),
@@ -888,19 +883,19 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
 
     if (e.code.contains('DEP')) {
       icon = Icons.add_circle_outline_rounded;
-      iconColor = const Color(0xFF10B981);
+      iconColor = A2Z.okOf(context);
     } else if (e.code.contains('WTH')) {
       icon = Icons.remove_circle_outline_rounded;
-      iconColor = const Color(0xFFDC2626);
+      iconColor = A2Z.destructiveOf(context);
     } else if (e.code.contains('TRF') || e.code.contains('GIFT')) {
       icon = Icons.swap_horiz_rounded;
-      iconColor = const Color(0xFF2563EB);
+      iconColor = A2Z.primaryOf(context);
     } else if (e.code.contains('ORD') || e.code.contains('PUR')) {
       icon = Icons.shopping_bag_outlined;
-      iconColor = const Color(0xFF7C3AED);
+      iconColor = A2Z.infoOf(context);
     } else {
       icon = Icons.receipt_long_rounded;
-      iconColor = const Color(0xFFD97706);
+      iconColor = A2Z.warnOf(context);
     }
 
     return Container(
@@ -1029,13 +1024,7 @@ class _ActionCard extends StatelessWidget {
           color: A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: A2Z.lineOf(context)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: A2Z.shadowCardOf(context),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

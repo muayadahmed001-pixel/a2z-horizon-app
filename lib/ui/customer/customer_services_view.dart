@@ -304,7 +304,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('حساباتي حسابات محفوظة كريمي وان كاش جيب جوالي وسائل دفع', ''))
         ServiceGridTile(
           icon: Icons.account_balance_wallet_rounded,
-          tint: const Color(0xFF059669),
+          tint: A2Z.okOf(context),
           label: 'حساباتي',
           sub: 'كريمي • وان كاش • جيب • جوالي',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage())),
@@ -312,7 +312,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('تغذية الحساب إيداع رصيد وكيل بنك محفظة', ''))
         ServiceGridTile(
           icon: Icons.add_card_rounded,
-          tint: const Color(0xFF0F766E),
+          tint: A2Z.infoOf(context),
           label: 'تغذية الحساب',
           sub: 'وكيل • بنك • محفظة • من حساباتي',
           onTap: () => showFundingHubSheet(context),
@@ -320,7 +320,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('إهداء عيدية مظروف هدية', ''))
         ServiceGridTile(
           icon: Icons.card_giftcard_rounded,
-          tint: const Color(0xFFB45309),
+          tint: A2Z.warnOf(context),
           label: 'إهداء وعيدية',
           sub: 'مظروف فوري',
           // v16.9.7: كل خدمة في واجهة مختلفة — الإهداء والعيدية واجهة مستقلة
@@ -329,7 +329,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('استرداد نقدي كود وكيل صراف cash code', ''))
         ServiceGridTile(
           icon: Icons.local_atm_rounded,
-          tint: const Color(0xFFC2410C),
+          tint: A2Z.warnOf(context),
           label: 'الاسترداد النقدي',
           sub: 'كود آمن لدى الوكيل — 6 ساعات',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCashCodePage())),
@@ -341,7 +341,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('السوق متجر تسوق طلبات', ''))
         ServiceGridTile(
           icon: Icons.storefront_rounded,
-          tint: A2Z.primary,
+          tint: A2Z.primaryOf(context),
           label: 'السوق والتسوق',
           sub: 'متاجر وطلبات',
           onTap: widget.onOpenMarket ?? () {},
@@ -349,7 +349,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('شحن سداد رصيد باقات فواتير', ''))
         ServiceGridTile(
           icon: Icons.phone_android_rounded,
-          tint: const Color(0xFF059669),
+          tint: A2Z.okOf(context),
           label: 'الشحن والسداد',
           sub: 'رصيد وباقات وفواتير',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerTopupHubView())),
@@ -357,7 +357,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('واي فاي كروت إنترنت فواتير', ''))
         ServiceGridTile(
           icon: Icons.wifi_rounded,
-          tint: const Color(0xFF0F766E),
+          tint: A2Z.infoOf(context),
           label: 'شبكات الواي فاي',
           sub: 'كروت وشبكات',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'إنترنت'))),
@@ -365,7 +365,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('شحن تطبيقات ألعاب اشتراكات', ''))
         ServiceGridTile(
           icon: Icons.sports_esports_rounded,
-          tint: const Color(0xFFB45309),
+          tint: A2Z.warnOf(context),
           label: 'شحن التطبيقات',
           sub: 'ألعاب واشتراكات',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'ألعاب وتطبيقات'))),
@@ -381,7 +381,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('امسح وادفع qr نقاط بيع', ''))
         ServiceGridTile(
           icon: Icons.qr_code_scanner_rounded,
-          tint: A2Z.primary,
+          tint: A2Z.primaryOf(context),
           label: 'امسح وادفع',
           sub: 'QR نقاط البيع',
           onTap: () => showQrPaymentDialog(context, phone: me.phone, name: me.name),
@@ -389,7 +389,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('سجل العمليات قيود مالية', ''))
         ServiceGridTile(
           icon: Icons.receipt_long_rounded,
-          tint: A2Z.primary,
+          tint: A2Z.primaryOf(context),
           label: 'سجل العمليات',
           sub: 'قيود مالية',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LedgerPage())),
@@ -401,7 +401,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('حساب عائلي مصروفات مخصصات', ''))
         ServiceGridTile(
           icon: Icons.family_restroom_rounded,
-          tint: const Color(0xFFB45309),
+          tint: A2Z.warnOf(context),
           label: 'مصروفات العائلة',
           sub: 'مخصصات ورقابة',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFamilyPocketsView())),
@@ -409,7 +409,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('عائلة أفراد أبناء', ''))
         ServiceGridTile(
           icon: Icons.supervisor_account_rounded,
-          tint: A2Z.primary,
+          tint: A2Z.primaryOf(context),
           label: 'إدارة العائلة',
           sub: 'أفراد وصلاحيات',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyPage())),
@@ -424,7 +424,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('موافقاتي إذن موافقة صلاحيات', ''))
         ServiceGridTile(
           icon: Icons.fact_check_rounded,
-          tint: const Color(0xFF7C3AED),
+          tint: A2Z.primaryOf(context),
           label: 'موافقاتي',
           sub: 'الأذونات المعلّقة',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConsentsPage())),
@@ -438,7 +438,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('عملاتي جيوب العملات إضافة عملة تخصيص تفعيل رئيسية', ''))
         ServiceGridTile(
           icon: Icons.account_balance_wallet_outlined,
-          tint: const Color(0xFFB45309),
+          tint: A2Z.warnOf(context),
           label: 'عملاتي',
           sub: 'تخصيص وتفعيل العملات',
           onTap: () => openCurrencyHubPage(context),
@@ -446,7 +446,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('تبديل عملات صرافة عملة مصارفة', ''))
         ServiceGridTile(
           icon: Icons.currency_exchange_rounded,
-          tint: const Color(0xFF0E7490),
+          tint: A2Z.infoOf(context),
           label: 'تبديل العملات',
           sub: 'صرافة فورية',
           // v16.9.7: شاشة المصارفة المستقلة (انفصلت عن الإهداء والنقاط)
@@ -461,7 +461,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
       if (_match('أجهزتي أجهزة موثوقة devices جهاز', ''))
         ServiceGridTile(
           icon: Icons.devices_rounded,
-          tint: const Color(0xFF334155),
+          tint: A2Z.inkSoftOf(context),
           label: 'أجهزتي الموثوقة',
           sub: 'حد 3 أجهزة برمز تفعيل',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerDevicesPage())),

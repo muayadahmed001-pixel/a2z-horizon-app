@@ -232,7 +232,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
   /// المنتقي البحثي للوكلاء: مربع بحث + قائمة بالوكلاء (اسم/هاتف/عملات/شارة دعم العملة)
   Future<void> _openAgentPicker(List<Map<String, dynamic>> list) async {
     final accent =
-        widget.isFund ? const Color(0xFF047857) : const Color(0xFFC2410C);
+        widget.isFund ? A2Z.okOf(context) : A2Z.warnOf(context);
     A2ZPickerItem<Map<String, dynamic>>? current;
     if (_agent != null) {
       current = A2ZPickerItem<Map<String, dynamic>>(
@@ -418,8 +418,8 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
             ? const <String>[]
             : _currenciesOf(_agent!);
         final accent = widget.isFund
-            ? const Color(0xFF047857)
-            : const Color(0xFFC2410C);
+            ? A2Z.okOf(context)
+            : A2Z.warnOf(context);
         final amountErr = _amountError;
         final myBal = widget.isFund ? null : _myBalanceMinor;
 
@@ -597,12 +597,12 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                 ),
               ),
               icon: _busy
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                       ),
                     )
                   : Icon(
@@ -681,8 +681,8 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
     final selected =
         _agent != null && '${_agent!['walletId']}' == '${a['walletId']}';
     final accent = widget.isFund
-        ? const Color(0xFF047857)
-        : const Color(0xFFC2410C);
+        ? A2Z.okOf(context)
+        : A2Z.warnOf(context);
     final curs = _currenciesOf(a);
     final kyc = a['kycVerified'] == true;
     final supports = _currency.isNotEmpty && curs.contains(_currency);
@@ -1159,7 +1159,7 @@ class _AgentAccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBank = (a['kind'] ?? 'BANK').toString().toUpperCase() == 'BANK';
-    final tint = isBank ? const Color(0xFF0F766E) : const Color(0xFFB45309);
+    final tint = isBank ? A2Z.infoOf(context) : A2Z.warnOf(context);
     final number = (a['accountNumber'] ?? '').toString();
     final iban = (a['iban'] ?? '').toString();
     final wallet = (a['walletNumber'] ?? '').toString();
@@ -1526,8 +1526,9 @@ class _AgentRequestCard extends StatelessWidget {
     final opRef = (r['operationRef'] ?? '').toString();
     final sender = (r['senderName'] ?? '').toString();
     final nameOk = r['nameMatchOk'];
-    final accent = type ? const Color(0xFF047857) : const Color(0xFFC2410C);
+    final accent = type ? A2Z.okOf(context) : A2Z.warnOf(context);
     final (statusLabel, statusColor) = _statusOf(
+      context,
       status,
       entry: entry,
       agentNote: agentNote,
@@ -1798,21 +1799,22 @@ class _AgentRequestCard extends StatelessWidget {
   }
 
   static (String, Color) _statusOf(
+    BuildContext context,
     String status, {
     required String entry,
     required String agentNote,
   }) => switch (status) {
-    'PENDING' => ('بانتظار موافقة الوكيل', const Color(0xFFB45309)),
+    'PENDING' => ('بانتظار موافقة الوكيل', A2Z.warnOf(context)),
     'APPROVED' => (
       entry.isNotEmpty ? 'نُفذ — قيد $entry' : 'نُفذ',
-      const Color(0xFF047857),
+      A2Z.okOf(context),
     ),
     'REJECTED' => (
       agentNote.isNotEmpty ? 'مرفوض: $agentNote' : 'مرفوض',
-      const Color(0xFFB91C1C),
+      A2Z.destructiveOf(context),
     ),
-    'CANCELLED' => ('ألغيته', const Color(0xFF64748B)),
-    _ => (status, const Color(0xFF475569)),
+    'CANCELLED' => ('ألغيته', A2Z.ink3Of(context)),
+    _ => (status, A2Z.inkSoftOf(context)),
   };
 }
 
@@ -1963,18 +1965,18 @@ class _RequestChatSheetState extends State<_RequestChatSheet> {
                   ),
                 ),
                 icon: _sending
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.send_rounded,
                         size: 20,
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.onPrimary,
                       ),
                 tooltip: 'إرسال',
               ),

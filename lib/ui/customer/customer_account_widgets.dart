@@ -329,21 +329,21 @@ class A2ZSuccessReceipt extends StatelessWidget {
             height: 80,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [Color(0xFF34D399), Color(0xFF059669)],
+              gradient: LinearGradient(
+                colors: [A2Z.okOf(context).withValues(alpha: 0.8), A2Z.okOf(context)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF059669).withValues(alpha: 0.35),
+                  color: A2Z.okOf(context).withValues(alpha: 0.35),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
               ],
             ),
             alignment: Alignment.center,
-            child: const Icon(Icons.check, size: 44, color: Colors.white),
+            child: Icon(Icons.check, size: 44, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
           ),
           const SizedBox(height: 18),
           Text(
@@ -360,10 +360,10 @@ class A2ZSuccessReceipt extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               subtitle!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 12,
-                color: Color(0xFF64748B),
+                color: A2Z.inkSoftOf(context),
                 fontWeight: FontWeight.w500,
               ),
               textAlign: TextAlign.center,
@@ -397,10 +397,10 @@ class A2ZKVRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 12,
-              color: Color(0xFF94A3B8),
+              color: A2Z.ink3Of(context),
               fontWeight: FontWeight.w600,
             ),
           ),

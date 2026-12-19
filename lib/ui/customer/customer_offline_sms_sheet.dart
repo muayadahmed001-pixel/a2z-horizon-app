@@ -117,7 +117,7 @@ Future<void> showOfflineSmsSheet(BuildContext context) async {
                         if (ctx.mounted) {
                           ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
                             content: Text(res.message, style: const TextStyle(fontWeight: FontWeight.w700)),
-                            backgroundColor: const Color(0xFFB91C1C),
+                            backgroundColor: A2Z.destructive,
                             behavior: SnackBarBehavior.floating,
                           ));
                         }

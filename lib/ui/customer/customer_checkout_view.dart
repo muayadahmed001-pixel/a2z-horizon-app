@@ -572,8 +572,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     ElevatedButton(
                       onPressed: () => Navigator.pop(context),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: A2Z.royalBlue,
-                        foregroundColor: Colors.white,
+                        backgroundColor: A2Z.primaryOf(context),
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
@@ -1189,7 +1189,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 FilledButton.icon(
                                   style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                                   icon: _submitting
-                                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                      ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                                       : const Icon(Icons.bolt_rounded, size: 18),
                                   label: Text(
                                     'دفع فوري من ${_selectedPm!.providerName} — أمر تحويل لحظي بضغطة',
@@ -1585,14 +1585,14 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     ElevatedButton(
                       onPressed: _reviewing ? null : _runReview,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: A2Z.royalBlue,
-                        foregroundColor: Colors.white,
+                        backgroundColor: A2Z.primaryOf(context),
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         elevation: 4,
                       ),
                       child: _reviewing
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                           : const Text('مراجعة الطلب والمحاسبة →', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     )
                   else
@@ -1616,13 +1616,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             onPressed: _submitting ? null : _submitOrder,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Theme.of(context).colorScheme.primary,
-                              foregroundColor: Colors.white,
+                              foregroundColor: Theme.of(context).colorScheme.onPrimary,
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               elevation: 4,
                             ),
                             child: _submitting
-                                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                                 : const Text('تأكيد الطلب والدفع ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                           ),
                         ),
@@ -2004,7 +2004,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                   color: active ? cs.primary : Colors.transparent,
                   border: Border.all(color: active ? cs.primary : cs.outline.withValues(alpha: 0.7), width: active ? 0 : 1.6),
                 ),
-                child: active ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
+                child: active ? Icon(Icons.check_rounded, size: 14, color: cs.onPrimary) : null,
               ),
             ],
           ),
@@ -2204,7 +2204,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                   if (dpId == null) ...[
                     FilledButton.icon(
                       icon: busy
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                           : const Icon(Icons.play_arrow_rounded),
                       label: const Text('إنشاء عملية الدفع وعرض حساب المنصة', style: TextStyle(fontWeight: FontWeight.w900)),
                       onPressed: busy
@@ -2249,7 +2249,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     if (!arrived)
                       FilledButton.icon(
                         icon: busy
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                             : const Icon(Icons.task_alt_rounded),
                         label: const Text('تحقق من وصول الدفع وأرسل الرمز لهاتفي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                         onPressed: busy
@@ -2303,7 +2303,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       const SizedBox(height: 10),
                       FilledButton.icon(
                         icon: busy
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                             : const Icon(Icons.check_circle_rounded),
                         label: const Text('تأكيد الرمز وجاهزية الدفع', style: TextStyle(fontWeight: FontWeight.w900)),
                         onPressed: busy

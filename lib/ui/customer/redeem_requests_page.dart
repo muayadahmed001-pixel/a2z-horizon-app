@@ -396,11 +396,11 @@ class _RedeemRequestSheetState extends State<_RedeemRequestSheet> {
               const SizedBox(height: 12),
               _quoteCard(),
               const SizedBox(height: 12),
-              const HubInfoLine(
+              HubInfoLine(
                 icon: Icons.policy_rounded,
                 text:
                     'يُحجز المبلغ من جيبك فوراً ويُحوَّل بعد اعتماد الإدارة — التحقق البشري آخر خطوة قبل صرف أي رصيد',
-                tint: Color(0xFFB45309),
+                tint: A2Z.warnOf(context),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
@@ -412,19 +412,20 @@ class _RedeemRequestSheetState extends State<_RedeemRequestSheet> {
                     ? null
                     : _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFC2410C),
+                  backgroundColor: A2Z.warnOf(context),
+                  foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                         ),
                       )
                     : const Icon(Icons.outbox_rounded, size: 18),
@@ -767,8 +768,8 @@ class _DepositClaimCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color:
                       (isBank
-                              ? const Color(0xFF0F766E)
-                              : const Color(0xFFB45309))
+                              ? A2Z.infoOf(context)
+                              : A2Z.warnOf(context))
                           .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -778,8 +779,8 @@ class _DepositClaimCard extends StatelessWidget {
                       : Icons.smartphone_rounded,
                   size: 20,
                   color: isBank
-                      ? const Color(0xFF0F766E)
-                      : const Color(0xFFB45309),
+                      ? A2Z.infoOf(context)
+                      : A2Z.warnOf(context),
                 ),
               ),
               const SizedBox(width: 10),
@@ -972,7 +973,7 @@ class _RedeemRequestCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFC2410C).withValues(alpha: 0.12),
+                  color: A2Z.warnOf(context).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -980,7 +981,7 @@ class _RedeemRequestCard extends StatelessWidget {
                       ? Icons.account_balance_rounded
                       : Icons.smartphone_rounded,
                   size: 20,
-                  color: const Color(0xFFC2410C),
+                  color: A2Z.warnOf(context),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1017,11 +1018,11 @@ class _RedeemRequestCard extends StatelessWidget {
                   Text(
                     feeAmt(r['amount'], cur),
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'A2Z',
                       fontWeight: FontWeight.w900,
                       fontSize: 14,
-                      color: Color(0xFFC2410C),
+                      color: A2Z.warnOf(context),
                     ),
                   ),
                   const SizedBox(height: 3),

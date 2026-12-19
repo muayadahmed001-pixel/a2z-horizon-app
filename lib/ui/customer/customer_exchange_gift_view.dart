@@ -327,13 +327,13 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         _previewing = false;
                       }),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Center(
                         child: CircleAvatar(
                           radius: 18,
-                          backgroundColor: Color(0xFFEFF6FF),
-                          child: Icon(Icons.swap_vert, color: A2Z.royalBlue, size: 22),
+                          backgroundColor: A2Z.infoSoftOf(context),
+                          child: Icon(Icons.swap_vert, color: A2Z.primaryOf(context), size: 22),
                         ),
                       ),
                     ),
@@ -395,7 +395,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             color: !_fullBalance ? Theme.of(context).colorScheme.surface : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: !_fullBalance
-                                ? [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 2))]
+                                ? [BoxShadow(color: A2Z.inkOf(context).withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 2))]
                                 : null,
                           ),
                           alignment: Alignment.center,
@@ -421,10 +421,10 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: _fullBalance ? A2Z.royalBlue : Colors.transparent,
+                            color: _fullBalance ? A2Z.primaryOf(context) : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: _fullBalance
-                                ? [BoxShadow(color: A2Z.royalBlue.withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 2))]
+                                ? [BoxShadow(color: A2Z.primaryOf(context).withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 2))]
                                 : null,
                           ),
                           alignment: Alignment.center,
@@ -433,7 +433,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: _fullBalance ? Colors.white : A2Z.ink3Of(context),
+                              color: _fullBalance ? Theme.of(context).colorScheme.onPrimary : A2Z.ink3Of(context),
                             ),
                           ),
                         ),
@@ -587,8 +587,8 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         }
                       : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: A2Z.royalBlue,
-                    foregroundColor: Colors.white,
+                    backgroundColor: A2Z.primaryOf(context),
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
@@ -635,13 +635,13 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                                 });
                               },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
-                          foregroundColor: Colors.white,
+                          backgroundColor: A2Z.okOf(context),
+                          foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
                         child: _loading
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white))
                             : const Text('تأكيد التبديل الآن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                       ),
                     ),
@@ -1060,12 +1060,12 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           onPressed: _searchingUser ? null : _lookupUser,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: A2Z.primaryOf(context),
-                            foregroundColor: Colors.white,
+                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
                           child: _searchingUser
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                               : const Text('تحقق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                         ),
                       ],
@@ -1083,7 +1083,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           children: [
                             CircleAvatar(
                               radius: 18,
-                              backgroundColor: const Color(0xFF16A34A),
+                              backgroundColor: A2Z.ok,
                               child: Text(
                                 _recipientUser!.name.isNotEmpty ? _recipientUser!.name[0] : 'U',
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
@@ -1366,15 +1366,15 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       }
                     : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D47A1),
-                  foregroundColor: Colors.white,
+                  backgroundColor: A2Z.primaryOf(context),
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   elevation: 4,
                 ),
                 icon: const Icon(Icons.send_rounded, size: 20),
                 label: _loading
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                     : const Text('إرسال العيدية والمظروف الآن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
               ),
             ],
@@ -1426,8 +1426,8 @@ Widget _buildSuccessCard({
         ElevatedButton(
           onPressed: onReset,
           style: ElevatedButton.styleFrom(
-            backgroundColor: A2Z.royalBlue,
-            foregroundColor: Colors.white,
+            backgroundColor: A2Z.primaryOf(context),
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
