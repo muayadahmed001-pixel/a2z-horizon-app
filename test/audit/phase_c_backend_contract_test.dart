@@ -69,7 +69,31 @@ Future<int> _stockOf(String token, String barcode) async {
   return v is num ? v.toInt() : int.parse(v.toString());
 }
 
-void main() {
+/// فحص سريع لتوفر الخادم الحي (localhost:3000) — إذا لم يكن مشغّلاً
+/// (كما في بيئة CI) تُتخطى اختبارات العقد الحي بدل أن تفشل.
+Future<bool> _backendLive() async {
+  HttpClient? probe;
+  try {
+    probe = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+    final req = await probe.openUrl('GET', Uri.parse('$kBase/meta'));
+    final res = await req.close();
+    final code = res.statusCode;
+    probe.close(force: true);
+    return code > 0;
+  } catch (_) {
+    probe?.close(force: true);
+    return false;
+  }
+}
+
+Future<void> main() async {
+  // اختبار العقد الحي يُنفَّذ فقط مع خادم مشغّل على localhost:3000؛
+  // في CI (بلا خادم) تُتخطى الاختبارات الأربعة بتوثيق واضح — لا فشلاً زائفاً.
+  final live = await _backendLive();
+  final String? skipWhy = live
+      ? null
+      : 'الخادم الحي غير متاح على localhost:3000 — اختبار عقد حي يُنفَّذ فقط مع خادم مشغّل محلياً';
+  group('عقد الخادم الحي (localhost:3000)', () {
   test('C-API1: نقاط الصحة والمصادقة الأساسية على الخادم الحي', () async {
     final meta = await _api('GET', '/meta');
     expect(meta['ok'], isTrue, reason: 'meta: $meta');
@@ -304,4 +328,5 @@ void main() {
     expect(it['price'].toString(), '500.00');
     await _api('POST', '/market/cart-clear', body: {}, token: ziad);
   });
+  }, skip: skipWhy);
 }
