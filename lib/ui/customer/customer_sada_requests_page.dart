@@ -52,7 +52,7 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
-      backgroundColor: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+      backgroundColor: ok ? A2Z.ok : A2Z.destructive,
       behavior: SnackBarBehavior.floating,
     ));
   }

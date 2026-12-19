@@ -48,7 +48,7 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
           'تم نسخ $label: $text',
           style: const TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w700),
         ),
-        backgroundColor: const Color(0xFF0A1F44),
+        backgroundColor: A2Z.primaryOf(context),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -433,7 +433,7 @@ class CustomerAboutView extends StatelessWidget {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF0D47A1).withValues(alpha: 0.25),
+                  color: A2Z.primaryOf(context).withValues(alpha: 0.25),
                   blurRadius: 18,
                   offset: const Offset(0, 8),
                 ),

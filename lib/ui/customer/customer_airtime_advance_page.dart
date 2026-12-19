@@ -51,9 +51,10 @@ class _AirtimeAdvancePageState extends State<AirtimeAdvancePage> {
 
   void _toast(String msg, {bool ok = true}) {
     if (!mounted) return;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+      content: Text(msg, style: TextStyle(color: dark ? Colors.black : Colors.white)),
+      backgroundColor: ok ? A2Z.okOf(context) : A2Z.destructiveOf(context),
       behavior: SnackBarBehavior.floating,
     ));
   }
@@ -207,6 +208,7 @@ class _AdvanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final open = adv.isOpen;
+    final accent = open ? A2Z.warnOf(context) : A2Z.okOf(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -221,11 +223,11 @@ class _AdvanceCard extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: (open ? const Color(0xFFB45309) : const Color(0xFF15803D)).withValues(alpha: 0.12),
+              color: accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(open ? Icons.hourglass_top_rounded : Icons.check_circle_rounded,
-                color: open ? const Color(0xFFB45309) : const Color(0xFF15803D), size: 22),
+                color: accent, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -240,7 +242,11 @@ class _AdvanceCard extends StatelessWidget {
           ),
           if (open)
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F766E), padding: const EdgeInsets.symmetric(horizontal: 12)),
+              style: FilledButton.styleFrom(
+                backgroundColor: A2Z.primaryOf(context),
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
               icon: const Icon(Icons.payment_rounded, size: 16),
               label: const Text('سدد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
               onPressed: () async {

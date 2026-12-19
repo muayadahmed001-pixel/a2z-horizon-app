@@ -71,7 +71,7 @@ class _TopupTab extends StatelessWidget {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
-          backgroundColor: const Color(0xFF0A1F44),
+          backgroundColor: A2Z.primaryOf(context),
           content: Text(
             'أرقام ${p.name} تبدأ بـ ${prefixes.join(' أو ')} — تأكد من رقم المشترك قبل الشحن',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),

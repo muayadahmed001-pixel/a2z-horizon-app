@@ -156,7 +156,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                               width: 48,
                               height: 48,
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(colors: [Color(0xFF0A1F44), Color(0xFF1976D2)]),
+                                gradient: LinearGradient(colors: [A2Z.primaryOf(context), A2Z.infoOf(context)]),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               alignment: Alignment.center,
@@ -174,10 +174,10 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                                          color: A2Z.okOf(context).withValues(alpha: 0.14),
                                           borderRadius: BorderRadius.circular(8),
                                         ),
-                                        child: const Text('محادثة', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF059669))),
+                                        child: Text('محادثة', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
                                       ),
                                     ],
                                   ),

@@ -130,7 +130,7 @@ class _CustomerLimitsHubPageState extends State<CustomerLimitsHubPage> {
                           _LimitCard(
                             context: context,
                             icon: Icons.local_atm_rounded,
-                            tint: const Color(0xFFB45309),
+                            tint: A2Z.warnOf(context),
                             title: 'الاسترداد النقدي بالكود',
                             line1: 'استُخدم اليوم: ${Money.fmt(cashUsed, withSymbol: true, cur: 'YER')}',
                             line2: 'السقف اليومي: ${Money.fmt(cashCap, withSymbol: true, cur: 'YER')}',
@@ -142,7 +142,7 @@ class _CustomerLimitsHubPageState extends State<CustomerLimitsHubPage> {
                           _LimitCard(
                             context: context,
                             icon: Icons.devices_rounded,
-                            tint: const Color(0xFF0E7490),
+                            tint: A2Z.infoOf(context),
                             title: 'الأجهزة الموثوقة',
                             line1: 'الأجهزة النشطة: $devices من $maxDevices',
                             line2: 'الجهاز الجديد يطلب رمز تفعيل يصل كرسالة نظام',

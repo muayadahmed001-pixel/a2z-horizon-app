@@ -173,7 +173,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                                 decoration: BoxDecoration(
                                   gradient: isSel ? A2Z.goldGradient : null,
-                                  color: isSel ? null : const Color(0xFFF1F5F9),
+                                  color: isSel ? null : A2Z.softBgOf(context),
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: isSel ? A2Z.gold : Colors.transparent,
@@ -187,7 +187,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       style: TextStyle(
                                         fontWeight: FontWeight.w900,
                                         fontSize: 12,
-                                        color: isSel ? const Color(0xFF141005) : (k.isSilver ? A2Z.ink3Of(context) : const Color(0xFFB45309)),
+                                        color: isSel ? const Color(0xFF141005) : (k.isSilver ? A2Z.ink3Of(context) : A2Z.warnOf(context)),
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -369,9 +369,7 @@ class _MetalsPageState extends State<MetalsPage> {
                     color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(color: A2Z.lineOf(context)),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
-                    ],
+                    boxShadow: A2Z.shadowCardOf(context),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -404,7 +402,7 @@ class _MetalsPageState extends State<MetalsPage> {
                         decoration: InputDecoration(
                           labelText: _tradeMode == 'buy' ? 'الدفع خصماً من الجيب' : 'إيداع ناتج البيع في الجيب',
                           filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
+                          fillColor: A2Z.softBgOf(context),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                         items: cashPockets.map((p) {
@@ -432,7 +430,7 @@ class _MetalsPageState extends State<MetalsPage> {
                           suffixText: activeCur,
                           suffixStyle: const TextStyle(fontWeight: FontWeight.w900, color: A2Z.primary),
                           filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
+                          fillColor: A2Z.softBgOf(context),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                       ),
@@ -448,7 +446,7 @@ class _MetalsPageState extends State<MetalsPage> {
                             .map((amt) {
                           return ActionChip(
                             label: Text(Money.fmt(amt, withSymbol: true, cur: activeCur), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
-                            backgroundColor: const Color(0xFFF1F5F9),
+                            backgroundColor: A2Z.softBgOf(context),
                             onPressed: () => setState(() {
                               _amountCtrl.text = (amt / 100).toStringAsFixed(0);
                               _showPreview = false;
@@ -463,9 +461,9 @@ class _MetalsPageState extends State<MetalsPage> {
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE3F2FD).withValues(alpha: 0.6),
+                            color: A2Z.infoSoftOf(context),
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFF90CAF9)),
+                            border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.45)),
                           ),
                           child: Column(
                             children: [
@@ -474,11 +472,11 @@ class _MetalsPageState extends State<MetalsPage> {
                                 children: [
                                   Text(
                                     _tradeMode == 'buy' ? 'ستحصل على (${currentKarat.label}):' : 'ستبيع من (${currentKarat.label}):',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0D47A1)),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.brandTextOf(context)),
                                   ),
                                   Text(
                                     '${physicalGrams.toStringAsFixed(3)} غرام',
-                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontFamily: 'A2Z'),
+                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.brandTextOf(context), fontFamily: 'A2Z'),
                                   ),
                                 ],
                               ),
@@ -525,9 +523,9 @@ class _MetalsPageState extends State<MetalsPage> {
                           margin: const EdgeInsets.only(bottom: 14),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: A2Z.softBgOf(context),
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFCFD8DC)),
+                            border: Border.all(color: A2Z.lineOf(context)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -570,7 +568,8 @@ class _MetalsPageState extends State<MetalsPage> {
                           Expanded(
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: _tradeMode == 'buy' ? const Color(0xFF0D47A1) : const Color(0xFFB45309),
+                                backgroundColor: _tradeMode == 'buy' ? A2Z.primaryOf(context) : A2Z.warnOf(context),
+                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
                               onPressed: (amountEntered <= 0 || _busy)
@@ -621,7 +620,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       }
                                     },
                               child: _busy
-                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                                   : Text(
                                       _tradeMode == 'buy' ? 'تأكيد الشراء الفوري' : 'تأكيد البيع وحصاد المبلغ',
                                       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
@@ -668,9 +667,9 @@ class _MetalsPageState extends State<MetalsPage> {
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
+                              color: A2Z.softBgOf(context),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFEDF2F7)),
+                              border: Border.all(color: A2Z.lineOf(context)),
                             ),
                             child: Row(
                               children: [
@@ -705,7 +704,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.w900,
                                     fontSize: 12.5,
-                                    color: isBuy ? const Color(0xFFC62828) : const Color(0xFF2E7D32),
+                                    color: isBuy ? A2Z.destructiveOf(context) : A2Z.okOf(context),
                                     fontFamily: 'A2Z',
                                   ),
                                 ),
@@ -761,7 +760,7 @@ class _MetalsPageState extends State<MetalsPage> {
               fontWeight: FontWeight.w800,
               fontSize: 11,
               fontFamily: 'A2Z',
-              color: isDebit ? const Color(0xFFC62828) : const Color(0xFF2E7D32),
+              color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context),
             ),
           ),
         ],
@@ -1227,13 +1226,13 @@ class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStat
                         width: 215,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFEF3C7), Colors.white],
+                          gradient: LinearGradient(
+                            colors: [A2Z.warnSoftOf(context), A2Z.surfaceOf(context)],
                             begin: Alignment.topRight,
                             end: Alignment.bottomLeft,
                           ),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFFDE68A)),
+                          border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1242,22 +1241,22 @@ class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStat
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(c.code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF92400E), fontFamily: 'monospace')),
+                                Text(c.code, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.warnOf(context), fontFamily: 'monospace')),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(color: const Color(0xFFDC2626), borderRadius: BorderRadius.circular(6)),
+                                  decoration: BoxDecoration(color: A2Z.destructive, borderRadius: BorderRadius.circular(6)),
                                   child: Text('خصم ${c.discountPercent}%', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                                 ),
                               ],
                             ),
-                            Text(c.title.isNotEmpty ? c.title : 'خصم خاص عند إتمام الطلب', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF451A03))),
+                            Text(c.title.isNotEmpty ? c.title : 'خصم خاص عند إتمام الطلب', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.inkOf(context))),
                             InkWell(
                               onTap: () async {
                                 await Clipboard.setData(ClipboardData(text: c.code));
                                 if (!context.mounted) return;
                                 toast(context, 'تم نسخ الكود ${c.code} 🎟️');
                               },
-                              child: const Text('نسخ الكود ←', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                              child: Text('نسخ الكود ←', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.warnOf(context))),
                             ),
                           ],
                         ),
@@ -1351,16 +1350,14 @@ class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStat
                 color: A2Z.surfaceOf(context),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: A2Z.lineOf(context)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3)),
-                ],
+                boxShadow: A2Z.shadowCardOf(context),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.military_tech_rounded, color: Color(0xFFD97706), size: 22),
+                      Icon(Icons.military_tech_rounded, color: A2Z.warnOf(context), size: 22),
                       SizedBox(width: 8),
                       Text('باقة مكافآت الإحالات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                     ],
@@ -1371,7 +1368,7 @@ class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStat
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('الهدف: ${activePack.targetCount} أصدقاء', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                        Text('المكافأة: ${Money.fmtInt(activePack.rewardPoints)} نقطة', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0D47A1), fontSize: 12)),
+                        Text('المكافأة: ${Money.fmtInt(activePack.rewardPoints)} نقطة', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.primaryOf(context), fontSize: 12)),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -1380,25 +1377,25 @@ class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStat
                       child: LinearProgressIndicator(
                         value: activePack.progress,
                         minHeight: 10,
-                        backgroundColor: Colors.grey.shade200,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0F9D58)),
+                        backgroundColor: A2Z.lineOf(context),
+                        valueColor: AlwaysStoppedAnimation<Color>(A2Z.okOf(context)),
                       ),
                     ),
                     const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('${activePack.currentCount} من ${activePack.targetCount} مكتمل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
-                        Text('${(activePack.progress * 100).toInt()}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0F9D58))),
+                        Text('${activePack.currentCount} من ${activePack.targetCount} مكتمل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.inkSoftOf(context))),
+                        Text('${(activePack.progress * 100).toInt()}%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(8)),
-                      child: const Text(
+                      decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(8)),
+                      child: Text(
                         'قاعدة المكافأة: تُمنح النقاط دفعة واحدة حصراً بعد اكتمال انضمام وتأهيل كافة أفراد الباقة.',
-                        style: TextStyle(fontSize: 10.5, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context), fontWeight: FontWeight.w600),
                       ),
                     ),
                   ] else ...[
@@ -1448,14 +1445,14 @@ class _RewardsPageState extends State<RewardsPage> with SingleTickerProviderStat
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
+          color: A2Z.softBgOf(context),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFCBD5E1)),
+          border: Border.all(color: A2Z.lineOf(context)),
         ),
         child: Column(
           children: [
             Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-            Text('${Money.fmtInt(reward)} نقطة', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
+            Text('${Money.fmtInt(reward)} نقطة', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
           ],
         ),
       ),
@@ -1538,15 +1535,15 @@ class _ConsentsPageState extends State<ConsentsPage> {
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFFFFBEB), Colors.white],
+                            gradient: LinearGradient(
+                              colors: [A2Z.warnSoftOf(context), A2Z.surfaceOf(context)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
+                            border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.45), width: 1.5),
                             boxShadow: [
-                              BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3)),
+                              BoxShadow(color: A2Z.warnOf(context).withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3)),
                             ],
                           ),
                           child: Column(
@@ -1579,20 +1576,20 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                       children: [
                                         Text('طلب استرداد من $merchantName', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
                                         const SizedBox(height: 2),
-                                        Text(rc.note.isNotEmpty ? rc.note : 'تسليم نقدي / استرداد طلب', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                        Text(rc.note.isNotEmpty ? rc.note : 'تسليم نقدي / استرداد طلب', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                                       ],
                                     ),
                                   ),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFFEF3C7),
+                                      color: A2Z.warnSoftOf(context),
                                       borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFFFCD34D)),
+                                      border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.5)),
                                     ),
                                     child: Text(
                                       Money.fmt(rc.amount, withSymbol: true),
-                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFFB45309), fontFamily: 'A2Z'),
+                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.warnOf(context), fontFamily: 'A2Z'),
                                     ),
                                   ),
                                 ],
@@ -1603,13 +1600,13 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                   Expanded(
                                     child: OutlinedButton(
                                       style: OutlinedButton.styleFrom(
-                                        foregroundColor: const Color(0xFFDC2626),
-                                        side: const BorderSide(color: Color(0xFFFCA5A5)),
+                                        foregroundColor: A2Z.destructiveOf(context),
+                                        side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.45)),
                                         padding: const EdgeInsets.symmetric(vertical: 11),
                                       ),
                                       onPressed: isBusy ? null : () => _resolveConsent(rc, false),
                                       child: isBusy && _resolvingApprove == false
-                                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFDC2626)))
+                                          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: A2Z.destructiveOf(context)))
                                           : const Text('رفض', style: TextStyle(fontWeight: FontWeight.w800)),
                                     ),
                                   ),
@@ -1618,12 +1615,13 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                     flex: 2,
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(
-                                        backgroundColor: const Color(0xFF1976D2),
+                                        backgroundColor: A2Z.primaryOf(context),
+                                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                         padding: const EdgeInsets.symmetric(vertical: 11),
                                       ),
                                       onPressed: isBusy ? null : () => _resolveConsent(rc, true),
                                       child: isBusy && _resolvingApprove == true
-                                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                                           : const Text('موافقة صريحة على الاسترداد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                                     ),
                                   ),

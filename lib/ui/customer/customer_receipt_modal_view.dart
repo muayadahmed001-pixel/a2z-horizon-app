@@ -39,7 +39,7 @@ class FinancialReceiptModal extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('تم نسخ $label: $text', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF0A1F44),
+        backgroundColor: A2Z.primaryOf(context),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -52,7 +52,7 @@ class FinancialReceiptModal extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text('تم النسخ — شاركه حيث تريد', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF0A1F44),
+        backgroundColor: A2Z.primaryOf(context),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -81,7 +81,7 @@ class FinancialReceiptModal extends StatelessWidget {
                 width: 44,
                 height: 4.5,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
+                  color: A2Z.lineOf(context),
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -95,21 +95,25 @@ class FinancialReceiptModal extends StatelessWidget {
                 height: 68,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF34D399), Color(0xFF059669)],
+                  gradient: LinearGradient(
+                    colors: [A2Z.okOf(context), A2Z.okOf(context).withValues(alpha: 0.78)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF059669).withValues(alpha: 0.35),
+                      color: A2Z.okOf(context).withValues(alpha: 0.35),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
                   ],
                 ),
                 alignment: Alignment.center,
-                child: const Icon(Icons.check_rounded, color: Colors.white, size: 38),
+                child: Icon(
+                  Icons.check_rounded,
+                  color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                  size: 38,
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -134,7 +138,7 @@ class FinancialReceiptModal extends StatelessWidget {
                 fontFamily: 'A2Z',
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
-                color: isDebit ? const Color(0xFFDC2626) : const Color(0xFF059669),
+                color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context),
               ),
               textAlign: TextAlign.center,
               textDirection: TextDirection.ltr,
@@ -157,27 +161,27 @@ class FinancialReceiptModal extends StatelessWidget {
                     trailing: InkWell(
                       onTap: () => _copy(context, entryCode, 'رقم القيد'),
                       borderRadius: BorderRadius.circular(6),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                        child: Icon(Icons.copy_rounded, size: 15, color: Color(0xFF2563EB)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        child: Icon(Icons.copy_rounded, size: 15, color: A2Z.primaryOf(context)),
                       ),
                     ),
                   ),
-                  const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                  Divider(height: 16, color: A2Z.lineOf(context)),
                   _buildDetailRow(context, label: 'نوع العملية', value: opType),
                   if (fromAccount != null) ...[
-                    const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                    Divider(height: 16, color: A2Z.lineOf(context)),
                     _buildDetailRow(context, label: 'من حساب', value: fromAccount!),
                   ],
                   if (toAccount != null) ...[
-                    const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                    Divider(height: 16, color: A2Z.lineOf(context)),
                     _buildDetailRow(context, label: 'إلى حساب', value: toAccount!),
                   ],
                   if (note != null && note!.isNotEmpty) ...[
-                    const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                    Divider(height: 16, color: A2Z.lineOf(context)),
                     _buildDetailRow(context, label: 'البيان / الملاحظة', value: note!),
                   ],
-                  const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                  Divider(height: 16, color: A2Z.lineOf(context)),
                   _buildDetailRow(context, label: 'تاريخ وتوقيت العملية', value: Dates.fmtFull(dateIso)),
                 ],
               ),
@@ -188,14 +192,14 @@ class FinancialReceiptModal extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: A2Z.infoSoftOf(context),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFBFDBFE)),
+                border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.verified_rounded, size: 20, color: Color(0xFF2563EB)),
-                  SizedBox(width: 10),
+                  Icon(Icons.verified_rounded, size: 20, color: A2Z.infoOf(context)),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,17 +210,17 @@ class FinancialReceiptModal extends StatelessWidget {
                             fontFamily: 'A2Z',
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF1E40AF),
+                            color: A2Z.inkOf(context),
                           ),
                         ),
-                        SizedBox(height: 1),
+                        const SizedBox(height: 1),
                         Text(
                           'تمت مطابقة القيد المزدوج بنجاح ✓',
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF3B82F6),
+                            color: A2Z.inkSoftOf(context),
                           ),
                         ),
                       ],
@@ -240,7 +244,7 @@ class FinancialReceiptModal extends StatelessWidget {
                     label: const Text('نسخ الإيصال', style: TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w700)),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 13),
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      side: BorderSide(color: A2Z.lineOf(context)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
@@ -250,8 +254,8 @@ class FinancialReceiptModal extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: A2Z.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: A2Z.primaryOf(context),
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
