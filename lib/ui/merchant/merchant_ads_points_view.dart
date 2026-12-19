@@ -71,9 +71,9 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.stars_rounded, color: Color(0xFF0D47A1), size: 22),
+            Icon(Icons.stars_rounded, color: A2Z.primaryOf(context), size: 22),
             SizedBox(width: 8),
             Text('شراء نقاط إعلانية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
           ],
@@ -92,7 +92,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                   labelText: 'عدد النقاط *',
                   hintText: 'مثال: 500',
                   helperText: 'النقاط لا تُستبدل نقداً — تُستخدم للإعلانات فقط',
-                  prefixIcon: const Icon(Icons.stars_rounded, color: Color(0xFF0D47A1)),
+                  prefixIcon: Icon(Icons.stars_rounded, color: A2Z.primaryOf(context)),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
@@ -105,7 +105,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                   labelText: 'السعر المدفوع (ر.ي) *',
                   hintText: 'مثال: 5000',
                   helperText: 'سعر النقطة 10 ر.ي — يُخصم من جيبك النقدي (YER) فوراً',
-                  prefixIcon: const Icon(Icons.payments_rounded, color: Color(0xFF0D47A1)),
+                  prefixIcon: Icon(Icons.payments_rounded, color: A2Z.primaryOf(context)),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
@@ -113,17 +113,17 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: A2Z.warnSoftOf(context),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF92400E)),
+                    Icon(Icons.info_outline_rounded, size: 16, color: A2Z.warnOf(context)),
                     SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         'النقاط لا تُستبدل نقداً — تُستخدم للإعلانات فقط',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.warnOf(context)),
                       ),
                     ),
                   ],
@@ -135,7 +135,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+            style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
             onPressed: () async {
               final points = int.tryParse(pointsCtrl.text.trim()) ?? 0;
               final priceYer = (int.tryParse(priceCtrl.text.trim()) ?? 0) * 100; // ر.ي → هللة
@@ -211,20 +211,20 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                     child: Container(
                       width: 44,
                       height: 4,
-                      decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)),
+                      decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(4)),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.campaign_rounded, color: Color(0xFF0D47A1), size: 24),
+                      Icon(Icons.campaign_rounded, color: A2Z.primaryOf(context), size: 24),
                       SizedBox(width: 8),
                       Text('إعلان جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text('إعلانك يظهر لزبائن السوق حسب النطاق والمدة المختارة',
-                      style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                  Text('إعلانك يظهر لزبائن السوق حسب النطاق والمدة المختارة',
+                      style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                   const Divider(height: 24),
 
                   // ---- العنوان والوصف ----
@@ -235,7 +235,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                       labelText: 'عنوان الإعلان *',
                       hintText: 'مثال: خصومات كبيرة على وجبات العشاء',
                       counterText: '',
-                      prefixIcon: const Icon(Icons.title_rounded, color: Color(0xFF0D47A1)),
+                      prefixIcon: Icon(Icons.title_rounded, color: A2Z.primaryOf(context)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -248,7 +248,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                       labelText: 'نص الإعلان (وصف قصير)',
                       hintText: 'اكتب ما يعرضه متجرك الآن لجذب الزبائن',
                       counterText: '',
-                      prefixIcon: const Icon(Icons.description_outlined, color: Color(0xFF0D47A1)),
+                      prefixIcon: Icon(Icons.description_outlined, color: A2Z.primaryOf(context)),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -382,7 +382,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                         labelText: 'اسم النطاق *',
                         hintText: scopeType == 'DISTRICT' ? 'مثال: حي الجامعة' : 'مثال: صنعاء',
                         helperText: 'المدينة أو الحي أو المحافظة التي يظهر فيها الإعلان',
-                        prefixIcon: const Icon(Icons.location_on_outlined, color: Color(0xFF0D47A1)),
+                        prefixIcon: Icon(Icons.location_on_outlined, color: A2Z.primaryOf(context)),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
@@ -400,7 +400,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                         labelText: 'نصف قطر النطاق (كم) *',
                         hintText: 'مثال: 5',
                         helperText: 'المسافة حول موقع متجرك التي يظهر فيها الإعلان',
-                        prefixIcon: const Icon(Icons.radar_rounded, color: Color(0xFF0D47A1)),
+                        prefixIcon: Icon(Icons.radar_rounded, color: A2Z.primaryOf(context)),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
@@ -416,10 +416,10 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: ChoiceChip(
-                            label: Text('$d يوم', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: durationDays == d ? Colors.white : A2Z.inkOf(context))),
+                            label: Text('$d يوم', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: durationDays == d ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context))),
                             selected: durationDays == d,
-                            selectedColor: const Color(0xFF0D47A1),
-                            backgroundColor: const Color(0xFFF1F5F9),
+                            selectedColor: A2Z.primaryOf(context),
+                            backgroundColor: A2Z.softBgOf(context),
                             onSelected: (_) => setMState(() => durationDays = d),
                           ),
                         ),
@@ -431,31 +431,31 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: affordable ? const Color(0xFFEFF6FF) : const Color(0xFFFEE2E2),
+                      color: affordable ? A2Z.infoSoftOf(context) : A2Z.badSoftOf(context),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: affordable ? const Color(0xFF93C5FD) : const Color(0xFFFCA5A5)),
+                      border: Border.all(color: affordable ? A2Z.infoOf(context).withValues(alpha: 0.35) : A2Z.destructiveOf(context).withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.calculate_rounded, size: 18, color: affordable ? const Color(0xFF0D47A1) : Colors.red),
+                            Icon(Icons.calculate_rounded, size: 18, color: affordable ? A2Z.primaryOf(context) : A2Z.destructiveOf(context)),
                             const SizedBox(width: 6),
                             Text(
                               'التكلفة: $cost نقطة (سعر النطاق × المدة)',
-                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: affordable ? const Color(0xFF0D47A1) : Colors.red),
+                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: affordable ? A2Z.primaryOf(context) : A2Z.destructiveOf(context)),
                             ),
                           ],
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'رصيدك الحالي: $currentBalance نقطة — بعد الإعلان: ${currentBalance - cost}',
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
+                          style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context)),
                         ),
                         if (!affordable)
-                          const Text('رصيدك غير كافٍ — اشترِ نقاطاً أولاً من أعلى الصفحة',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.red)),
+                          Text('رصيدك غير كافٍ — اشترِ نقاطاً أولاً من أعلى الصفحة',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.destructiveOf(context))),
                       ],
                     ),
                   ),
@@ -518,7 +518,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                     icon: const Icon(Icons.rocket_launch_rounded),
                     label: const Text('إطلاق الإعلان الآن ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D47A1),
+                      backgroundColor: A2Z.primaryOf(context),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -578,7 +578,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                   gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF0D47A1), Color(0xFF1D4ED8)]),
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
-                    BoxShadow(color: const Color(0xFF0D47A1).withValues(alpha: 0.25), blurRadius: 12, offset: const Offset(0, 4)),
+                    BoxShadow(color: A2Z.primaryOf(context).withValues(alpha: 0.25), blurRadius: 12, offset: const Offset(0, 4)),
                   ],
                 ),
                 child: Column(
@@ -629,7 +629,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                       label: const Text('شراء نقاط', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                       style: FilledButton.styleFrom(
                         backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF0D47A1),
+                        foregroundColor: A2Z.primary,
                         minimumSize: const Size(double.infinity, 42),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -667,7 +667,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                 icon: const Icon(Icons.campaign_rounded, size: 20),
                 label: const Text('إعلان جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D47A1),
+                  backgroundColor: A2Z.primaryOf(context),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -680,7 +680,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                 children: [
                   Text('إعلاناتي:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context))),
                   Text('$liveAds تعمل الآن • ${ads.length} إجمالاً',
-                      style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+                      style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -692,16 +692,16 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                   decoration: BoxDecoration(
                     color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: A2Z.lineOf(context)),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: [
-                      Icon(Icons.campaign_outlined, size: 48, color: Color(0xFF94A3B8)),
+                      Icon(Icons.campaign_outlined, size: 48, color: A2Z.ink3Of(context)),
                       SizedBox(height: 12),
-                      Text('لا توجد إعلانات بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF334155))),
+                      Text('لا توجد إعلانات بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkSoftOf(context))),
                       SizedBox(height: 6),
                       Text('اضغط على "إعلان جديد" — تُخصم نقاطك حسب النطاق والمدة وينطلق إعلانك فوراً',
-                          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
                 )
@@ -718,32 +718,32 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                 collapsedBackgroundColor: A2Z.surfaceOf(context),
                 title: Row(
                   children: [
-                    const Icon(Icons.receipt_long_rounded, size: 18, color: Color(0xFF0D47A1)),
+                    Icon(Icons.receipt_long_rounded, size: 18, color: A2Z.primaryOf(context)),
                     const SizedBox(width: 6),
                     Text('سجل النقاط', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
                     const SizedBox(width: 8),
-                    const Text('(شراء وإعلانات)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    Text('(شراء وإعلانات)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                   ],
                 ),
-                subtitle: Text('${logs.length} حركة', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                subtitle: Text('${logs.length} حركة', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                 children: [
                   if (logs.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(20),
                       child: Text('لا توجد حركات نقاط بعد — اشترِ نقاطاً أو أطلق إعلاناً',
-                          style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                          style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
                     )
                   else
                     ...logs.map((l) => Container(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF1F5F9)))),
+                          decoration: BoxDecoration(border: Border(top: BorderSide(color: A2Z.softBgOf(context)))),
                           child: Row(
                             children: [
                               // دلتا النقاط: + للشراء و- للإعلانات
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: l.delta >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEE2E2),
+                                  color: l.delta >= 0 ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
@@ -751,7 +751,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.w900,
                                     fontSize: 12,
-                                    color: l.delta >= 0 ? const Color(0xFF047857) : Colors.red,
+                                    color: l.delta >= 0 ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                                   ),
                                 ),
                               ),
@@ -764,7 +764,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                                       l.note ?? (l.kind == 'BUY' ? 'شراء نقاط' : 'إعلان'),
                                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
                                     ),
-                                    Text(Dates.fmtFull(l.createdAt), style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                                    Text(Dates.fmtFull(l.createdAt), style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                                   ],
                                 ),
                               ),
@@ -819,13 +819,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: A2Z.lineOf(context)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -849,7 +843,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
           ),
           if (ad.body.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(ad.body, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            Text(ad.body, style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
           ],
           const SizedBox(height: 10),
 
@@ -857,20 +851,20 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: A2Z.infoSoftOf(context),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF93C5FD)),
+              border: Border.all(color: A2Z.infoOf(context)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF0D47A1)),
+                Icon(Icons.location_on_outlined, size: 14, color: A2Z.primaryOf(context)),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
                     ad.scopeLabel,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0D47A1)),
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context)),
                   ),
                 ),
               ],
@@ -878,19 +872,19 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
           ),
           const SizedBox(height: 8),
           Text('من ${Dates.fmtDate(ad.startsAt)} إلى ${Dates.fmtDate(ad.endsAt)}',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(Icons.stars_outlined, size: 13, color: Color(0xFF64748B)),
+              Icon(Icons.stars_outlined, size: 13, color: A2Z.inkSoftOf(context)),
               const SizedBox(width: 4),
               Text('التكلفة: ${ad.costPoints} نقطة × ${ad.durationDays} يوم',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                  style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
               if (daysLeft > 0 && ad.status != 'ENDED') ...[
                 const SizedBox(width: 12),
-                const Icon(Icons.timer_outlined, size: 13, color: Color(0xFF64748B)),
+                Icon(Icons.timer_outlined, size: 13, color: A2Z.inkSoftOf(context)),
                 const SizedBox(width: 4),
-                Text('متبقي $daysLeft يوم', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                Text('متبقي $daysLeft يوم', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
               ],
             ],
           ),
@@ -946,7 +940,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('النقاط المنفقة لا تُسترد عند الإيقاف', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+                Text('النقاط المنفقة لا تُسترد عند الإيقاف', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                 TextButton.icon(
                   onPressed: () async {
                     final ok = await showDialog<bool>(
@@ -957,7 +951,10 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('إلغاء')),
                           FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+                            style: FilledButton.styleFrom(
+                            backgroundColor: A2Z.warnOf(context),
+                            foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                          ),
                             onPressed: () => Navigator.pop(dCtx, true),
                             child: const Text('نعم، أوقفه'),
                           ),
@@ -974,8 +971,8 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                       }
                     }
                   },
-                  icon: const Icon(Icons.pause_circle_outline_rounded, size: 18, color: Colors.orange),
-                  label: const Text('إيقاف مؤقت', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.orange)),
+                  icon: Icon(Icons.pause_circle_outline_rounded, size: 18, color: A2Z.warnOf(context)),
+                  label: Text('إيقاف مؤقت', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.warnOf(context))),
                 ),
               ],
             ),
@@ -983,7 +980,7 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('الإعلان موقوف مؤقتاً — استأنفه ليعمل بوقته المتبقي', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+                Text('الإعلان موقوف مؤقتاً — استأنفه ليعمل بوقته المتبقي', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                 TextButton.icon(
                   onPressed: () async {
                     final res = await app.repo.resumeAd(storeId: widget.storeId!, adId: ad.id);
@@ -994,8 +991,8 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                       app.bump();
                     }
                   },
-                  icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: Color(0xFF059669)),
-                  label: const Text('استئناف', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF059669))),
+                  icon: Icon(Icons.play_circle_fill_rounded, size: 18, color: A2Z.okOf(context)),
+                  label: Text('استئناف', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
                 ),
               ],
             ),

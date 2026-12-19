@@ -370,7 +370,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           value: s.id,
                           child: Row(
                             children: [
-                              const Icon(Icons.storefront_rounded, size: 18, color: Color(0xFF0D47A1)),
+                              Icon(Icons.storefront_rounded, size: 18, color: A2Z.primaryOf(context)),
                               const SizedBox(width: 8),
                               Text(
                                 '${s.name} (${s.isBranch ? "فرع" : "المركز الرئيسي"})',
@@ -404,8 +404,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       value: '${activeDeliveryOrders.length}',
                       subtitle: 'تحت التجهيز والتوصيل',
                       icon: Icons.two_wheeler_rounded,
-                      color: const Color(0xFF0D47A1),
-                      bgColor: const Color(0xFFEFF6FF),
+                      color: A2Z.primaryOf(context),
+                      bgColor: A2Z.infoSoftOf(context),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -415,8 +415,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       value: activeStore != null ? '${activeStore.minFreeDelivery ~/ 100} ر.ي' : '1,000 ر.ي',
                       subtitle: 'للطلبات المؤهلة',
                       icon: Icons.card_giftcard_rounded,
-                      color: const Color(0xFF059669),
-                      bgColor: const Color(0xFFECFDF5),
+                      color: A2Z.okOf(context),
+                      bgColor: A2Z.okSoftOf(context),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -426,8 +426,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       value: '${completedDeliveryOrders.length}',
                       subtitle: 'تمت مصادقة PIN',
                       icon: Icons.verified_rounded,
-                      color: const Color(0xFF7C3AED),
-                      bgColor: const Color(0xFFF5F3FF),
+                      color: A2Z.primaryOf(context),
+                      bgColor: A2Z.primaryOf(context).withValues(alpha: 0.08),
                     ),
                   ),
                 ],
@@ -443,7 +443,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                   border: Border.all(color: A2Z.lineOf(context)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
+                      color: A2Z.softBgOf(context),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -457,10 +457,10 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: Color(0xFF0D47A1).withValues(alpha: 0.1),
+                            color: A2Z.primaryOf(context).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.tune_rounded, color: Color(0xFF0D47A1), size: 20),
+                          child: Icon(Icons.tune_rounded, color: A2Z.primaryOf(context), size: 20),
                         ),
                         const SizedBox(width: 10),
                         // v16.26 CI: بلا const — A2Z.inkOf(context) استدعاء دالة
@@ -483,22 +483,25 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         FilterChip(
                           selected: _allowDelivery,
              label: const Text('توصيل لموقع العميل '),
-                          selectedColor: const Color(0xFFDBEAFE),
-                          checkmarkColor: const Color(0xFF0D47A1),
+                          labelStyle: TextStyle(color: _allowDelivery ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowDelivery ? FontWeight.w800 : FontWeight.w500),
+                          selectedColor: A2Z.infoSoftOf(context),
+                          checkmarkColor: A2Z.primaryOf(context),
                           onSelected: (v) => setState(() => _allowDelivery = v),
                         ),
                         FilterChip(
                           selected: _allowPickup,
                           label: const Text('استلام سفري من المحل'),
-                          selectedColor: const Color(0xFFDBEAFE),
-                          checkmarkColor: const Color(0xFF0D47A1),
+                          labelStyle: TextStyle(color: _allowPickup ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowPickup ? FontWeight.w800 : FontWeight.w500),
+                          selectedColor: A2Z.infoSoftOf(context),
+                          checkmarkColor: A2Z.primaryOf(context),
                           onSelected: (v) => setState(() => _allowPickup = v),
                         ),
                         FilterChip(
                           selected: _allowDineIn,
              label: const Text('حجز طاولة ومحلي '),
-                          selectedColor: const Color(0xFFDBEAFE),
-                          checkmarkColor: const Color(0xFF0D47A1),
+                          labelStyle: TextStyle(color: _allowDineIn ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowDineIn ? FontWeight.w800 : FontWeight.w500),
+                          selectedColor: A2Z.infoSoftOf(context),
+                          checkmarkColor: A2Z.primaryOf(context),
                           onSelected: (v) => setState(() => _allowDineIn = v),
                         ),
                       ],
@@ -601,7 +604,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       min: 3.0,
                       max: 50.0,
                       divisions: 47,
-                      activeColor: const Color(0xFF0D47A1),
+                      activeColor: A2Z.primaryOf(context),
                       inactiveColor: A2Z.lineOf(context),
                       label: '${_deliveryRadiusKm.toInt()} كم',
                       onChanged: (v) => setState(() => _deliveryRadiusKm = v),
@@ -617,7 +620,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                               labelText: 'الحد الأدنى للتوصيل المجاني (ر.ي)',
                               labelStyle: const TextStyle(fontSize: 12),
                               hintText: 'مثال: 1000',
-                              prefixIcon: const Icon(Icons.attach_money_rounded, size: 20, color: Color(0xFF0D47A1)),
+                              prefixIcon: Icon(Icons.attach_money_rounded, size: 20, color: A2Z.primaryOf(context)),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             ),
@@ -645,11 +648,11 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                                   app.bump();
                                 },
                           icon: _isSavingSettings
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                               : const Icon(Icons.save_rounded, size: 18),
                           label: const Text('حفظ الإعدادات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF0D47A1),
+                            backgroundColor: A2Z.primaryOf(context),
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
@@ -746,7 +749,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 12.5,
-                            color: _selectedTab == 0 ? Colors.white : A2Z.inkOf(context),
+                            color: _selectedTab == 0 ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
                           ),
                         ),
                       ),
@@ -772,7 +775,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 12.5,
-                            color: _selectedTab == 1 ? Colors.white : A2Z.inkOf(context),
+                            color: _selectedTab == 1 ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
                           ),
                         ),
                       ),
@@ -858,12 +861,12 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isInDelivery ? const Color(0xFF60A5FA) : A2Z.lineOf(context),
+          color: isInDelivery ? A2Z.infoOf(context) : A2Z.lineOf(context),
           width: isInDelivery ? 1.5 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: A2Z.softBgOf(context),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -880,15 +883,15 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Color(0xFF0D47A1).withValues(alpha: 0.1),
+                      color: A2Z.primaryOf(context).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.receipt_rounded, color: Color(0xFF0D47A1), size: 18),
+                    child: Icon(Icons.receipt_rounded, color: A2Z.primaryOf(context), size: 18),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     ord.code,
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF0D47A1)),
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primaryOf(context)),
                   ),
                 ],
               ),
@@ -896,8 +899,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: isDelivered
-                      ? const Color(0xFFD1FAE5)
-                      : (isInDelivery ? const Color(0xFFDBEAFE) : const Color(0xFFFEF3C7)),
+                      ? A2Z.okSoftOf(context)
+                      : (isInDelivery ? A2Z.infoSoftOf(context) : A2Z.warnSoftOf(context)),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -906,8 +909,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       : (isInDelivery ? 'في الطريق للعميل 🛵' : 'قيد التحضير والتجهيز 🍳'),
                   style: TextStyle(
                     color: isDelivered
-                        ? const Color(0xFF065F46)
-                        : (isInDelivery ? const Color(0xFF1E40AF) : const Color(0xFF92400E)),
+                        ? A2Z.okOf(context)
+                        : (isInDelivery ? A2Z.infoOf(context) : A2Z.warnOf(context)),
                     fontWeight: FontWeight.w800,
                     fontSize: 11,
                   ),
@@ -921,12 +924,12 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF64748B)),
+              Icon(Icons.location_on_outlined, size: 16, color: A2Z.inkSoftOf(context)),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   ord.address.isNotEmpty ? ord.address : 'عنوان محلي غير محدد',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF334155)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context)),
                 ),
               ),
             ],
@@ -935,12 +938,12 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.speaker_notes_outlined, size: 15, color: Color(0xFF64748B)),
+                Icon(Icons.speaker_notes_outlined, size: 15, color: A2Z.inkSoftOf(context)),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     'ملاحظة العميل: ${ord.note}',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontStyle: FontStyle.italic),
+                    style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontStyle: FontStyle.italic),
                   ),
                 ),
               ],
@@ -955,27 +958,27 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('إجمالي الطلب:', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                  Text('إجمالي الطلب:', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
                   Text(
                     '${Money.fmt(ord.total)} ر.ي',
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF0D47A1)),
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.primaryOf(context)),
                   ),
                 ],
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  border: Border.all(color: A2Z.lineOf(context)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.key_rounded, size: 14, color: Color(0xFF0D47A1)),
+                    Icon(Icons.key_rounded, size: 14, color: A2Z.primaryOf(context)),
                     const SizedBox(width: 6),
                     Text(
                       'رمز التسليم: ${ord.deliveryPin}',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Color(0xFF0D47A1)),
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
                     ),
                   ],
                 ),
@@ -994,18 +997,18 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
             ),
             child: Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 14,
-                  backgroundColor: Color(0xFF0D47A1),
-                  child: Icon(Icons.person, size: 16, color: Colors.white),
+                  backgroundColor: A2Z.primaryOf(context),
+                  child: Icon(Icons.person, size: 16, color: Theme.of(context).colorScheme.onPrimary),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: ord.riderId == null
-                      ? const Column(
+                      ? Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('كابتن التوصيل المعين', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                            Text('كابتن التوصيل المعين', style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context))),
                             Text('لم يُعيَّن كابتن بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
                           ],
                         )
@@ -1018,7 +1021,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('كابتن التوصيل المعين', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                                Text('كابتن التوصيل المعين', style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context))),
                                 Text(
                                   snap.connectionState == ConnectionState.waiting && !snap.hasData
                                       ? 'جارٍ جلب بيانات الكابتن…'
@@ -1048,7 +1051,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                                   toast(context, 'تعذر فتح تطبيق الاتصال — اتصل بالكابتن على $phone', error: true);
                                 }
                               },
-                        icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFF059669), size: 20),
+                        icon: Icon(Icons.phone_in_talk_rounded, color: A2Z.okOf(context), size: 20),
                         tooltip: phone.isEmpty ? 'اتصال بالكابتن' : 'اتصال بالكابتن $phone',
                       );
                     },
@@ -1072,11 +1075,11 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
       ),
       child: Column(
         children: [
-          Icon(icon, size: 48, color: const Color(0xFF94A3B8)),
+          Icon(icon, size: 48, color: A2Z.ink3Of(context)),
           const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF334155))),
+          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkSoftOf(context))),
           const SizedBox(height: 6),
-          Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+          Text(subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
         ],
       ),
     );

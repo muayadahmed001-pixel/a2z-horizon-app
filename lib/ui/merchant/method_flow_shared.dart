@@ -78,20 +78,20 @@ class MethodThumb extends StatelessWidget {
 }
 
 /// لون مميز لكل طريقة بيع (متوافق مع هوية A2Z)
-Color saleMethodColor(String id) {
+Color saleMethodColor(String id, BuildContext context) {
   switch (id) {
     case 'food_cafe':
       return const Color(0xFFFF4D00);
     case 'weight_price':
-      return const Color(0xFF059669);
+      return A2Z.okOf(context);
     case 'variants_color':
-      return const Color(0xFF7C3AED);
+      return A2Z.primaryOf(context);
     case 'meter_price':
-      return const Color(0xFF1565C0);
+      return A2Z.primaryOf(context);
     case 'liter_price':
-      return const Color(0xFF0891B2);
+      return A2Z.infoOf(context);
     default:
-      return const Color(0xFFF59E0B);
+      return A2Z.warnOf(context);
   }
 }
 
@@ -103,7 +103,7 @@ class MethodBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = saleMethodById(methodId);
-    final c = saleMethodColor(m.id);
+    final c = saleMethodColor(m.id, context);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 2 : 3),
       decoration: BoxDecoration(
@@ -180,9 +180,7 @@ class FlowCard extends StatelessWidget {
         color: color ?? A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor ?? A2Z.lineOf(context)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 3)),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       child: child,
     );
@@ -227,7 +225,7 @@ class FlowChoiceChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: selected ? Colors.white : A2Z.inkOf(context),
+                color: selected ? (c.computeLuminance() > 0.40 ? Colors.black : Colors.white) : A2Z.inkOf(context),
               ),
             ),
           ],
@@ -391,9 +389,9 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         spacing: 6,
         runSpacing: 6,
         children: [
-          FlowChoiceChip(label: 'بالوزن فقط', selected: info.sellMode == 'unit', onTap: () { info.sellMode = 'unit'; _notify(); }, color: saleMethodColor(info.method.id)),
-          FlowChoiceChip(label: 'بالمبلغ فقط', selected: info.sellMode == 'amount', onTap: () { info.sellMode = 'amount'; _notify(); }, color: saleMethodColor(info.method.id)),
-          FlowChoiceChip(label: 'بالوزن أو بالمبلغ', selected: info.sellMode == 'both', onTap: () { info.sellMode = 'both'; _notify(); }, color: saleMethodColor(info.method.id)),
+          FlowChoiceChip(label: 'بالوزن فقط', selected: info.sellMode == 'unit', onTap: () { info.sellMode = 'unit'; _notify(); }, color: saleMethodColor(info.method.id, context)),
+          FlowChoiceChip(label: 'بالمبلغ فقط', selected: info.sellMode == 'amount', onTap: () { info.sellMode = 'amount'; _notify(); }, color: saleMethodColor(info.method.id, context)),
+          FlowChoiceChip(label: 'بالوزن أو بالمبلغ', selected: info.sellMode == 'both', onTap: () { info.sellMode = 'both'; _notify(); }, color: saleMethodColor(info.method.id, context)),
         ],
       ),
       const SizedBox(height: 10),
@@ -402,8 +400,8 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         spacing: 6,
         runSpacing: 6,
         children: [
-          FlowChoiceChip(label: 'بالمبلغ (ر.ي)', selected: info.minMode == 'amount', onTap: () { info.minMode = 'amount'; _notify(); }, color: saleMethodColor(info.method.id)),
-          FlowChoiceChip(label: 'بالوزن (جرام)', selected: info.minMode == 'grams', onTap: () { info.minMode = 'grams'; _notify(); }, color: saleMethodColor(info.method.id)),
+          FlowChoiceChip(label: 'بالمبلغ (ر.ي)', selected: info.minMode == 'amount', onTap: () { info.minMode = 'amount'; _notify(); }, color: saleMethodColor(info.method.id, context)),
+          FlowChoiceChip(label: 'بالوزن (جرام)', selected: info.minMode == 'grams', onTap: () { info.minMode = 'grams'; _notify(); }, color: saleMethodColor(info.method.id, context)),
         ],
       ),
       const SizedBox(height: 8),
@@ -453,7 +451,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
             FlowChoiceChip(
               label: u.name,
               selected: u.enabled,
-              color: saleMethodColor(info.method.id),
+              color: saleMethodColor(info.method.id, context),
               onTap: () { u.enabled = !u.enabled; _notify(); },
             ),
         ],
@@ -463,7 +461,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
 
   // ---------- مقاسات وألوان ----------
   List<Widget> _buildVariants(BuildContext context) {
-    final color = saleMethodColor(info.method.id);
+    final color = saleMethodColor(info.method.id, context);
     return [
       _miniTitle(context, 'قوالب جاهزة للمقاسات'),
       Wrap(
@@ -599,7 +597,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
 
   // ---------- بالمتر/باللتر/بالقطعة: وحدات البيع ----------
   List<Widget> _buildMeasured(BuildContext context) {
-    final color = saleMethodColor(info.method.id);
+    final color = saleMethodColor(info.method.id, context);
     return [
       _miniTitle(context, 'وحدات البيع (اختر ما يظهر للزبون — السعر لكل وحدة في الخطوة ٣)'),
       Wrap(
@@ -644,7 +642,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
             FlowChoiceChip(
               label: p,
               selected: info.prepOptions.contains(p),
-              color: saleMethodColor(info.method.id),
+              color: saleMethodColor(info.method.id, context),
               onTap: () {
                 if (info.prepOptions.contains(p)) {
                   info.prepOptions.remove(p);
@@ -672,10 +670,10 @@ class _ColorPickChip extends StatelessWidget {
   final VoidCallback onTap;
   const _ColorPickChip({required this.name, required this.hex, required this.selected, required this.onTap});
 
-  Color _parse(String h) {
+  Color _parse(String h, BuildContext context) {
     final s = h.replaceAll('#', '');
     final v = int.tryParse(s.length == 6 ? 'FF$s' : s, radix: 16);
-    return v == null ? const Color(0xFF64748B) : Color(v);
+    return v == null ? A2Z.inkSoftOf(context) : Color(v);
   }
 
   @override
@@ -696,8 +694,8 @@ class _ColorPickChip extends StatelessWidget {
             Container(
               width: 16,
               height: 16,
-              decoration: BoxDecoration(color: _parse(hex), shape: BoxShape.circle, border: Border.all(color: Colors.black12)),
-              child: selected ? const Icon(Icons.check_rounded, size: 11, color: Colors.white) : null,
+              decoration: BoxDecoration(color: _parse(hex, context), shape: BoxShape.circle, border: Border.all(color: A2Z.lineOf(context))),
+              child: selected ? Icon(Icons.check_rounded, size: 11, color: _parse(hex, context).computeLuminance() > 0.40 ? Colors.black : Colors.white) : null,
             ),
             const SizedBox(width: 5),
             Text(name, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),

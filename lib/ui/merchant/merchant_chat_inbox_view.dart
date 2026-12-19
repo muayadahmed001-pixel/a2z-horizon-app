@@ -712,7 +712,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Text(m.body, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: Color(0xFF0B5D2E), fontFeatures: []), maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr),
+                  child: Text(m.body, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: A2Z.okOf(context), fontFeatures: []), maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr),
                 ),
                 InkWell(
                   onTap: () {
@@ -721,8 +721,8 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
                   },
                   child: Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: const Color(0xFF0B5D2E), borderRadius: BorderRadius.circular(6)),
-                    child: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+                    decoration: BoxDecoration(color: A2Z.okOf(context), borderRadius: BorderRadius.circular(6)),
+                    child: Icon(Icons.copy_rounded, size: 14, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
                   ),
                 ),
               ],
@@ -765,14 +765,14 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.mic_rounded, color: Color(0xFFEF4444), size: 22),
+            Icon(Icons.mic_rounded, color: A2Z.destructiveOf(context), size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Text('جارٍ التسجيل… ${_recSeconds}s', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: cs.onSurface)),
             ),
             TextButton(
               onPressed: () => _stopRecording(cancel: true),
-              child: const Text('إلغاء', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w900)),
+              child: Text('إلغاء', style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w900)),
             ),
             Material(
               color: A2Z.royalBlue,
@@ -810,7 +810,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
               alignment: Alignment.center,
               child: Tooltip(
                 message: 'إرسال كود خصم لـ ${widget.customerName}',
-                child: Icon(Icons.sell_outlined, size: 22, color: const Color(0xFF0F7B3D)),
+                child: Icon(Icons.sell_outlined, size: 22, color: A2Z.okOf(context)),
               ),
             ),
           ),
@@ -870,8 +870,8 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
                   height: 46,
                   alignment: Alignment.center,
                   child: _sending
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                      : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Theme.of(context).colorScheme.onPrimary))
+                      : Icon(Icons.send_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 21),
                 ),
               ),
             ),

@@ -112,9 +112,9 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
               margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFE8F5E9),
+                color: A2Z.okSoftOf(context),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFA5D6A7)),
+                border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.4)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -122,12 +122,12 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   Container(
                     width: 7,
                     height: 7,
-                    decoration: const BoxDecoration(color: Color(0xFF0F9D58), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: A2Z.okOf(context), shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 6),
                   Text(
                     'يقظ ${_lastSync.hour.toString().padLeft(2, '0')}:${_lastSync.minute.toString().padLeft(2, '0')}',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: A2Z.okOf(context)),
                   ),
                 ],
               ),
@@ -192,7 +192,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: (hasOpen ? const Color(0xFF0D47A1) : Colors.black).withValues(alpha: 0.15),
+            color: (hasOpen ? A2Z.primaryOf(context) : Colors.black).withValues(alpha: 0.15),
             blurRadius: 12,
             offset: const Offset(0, 5),
           ),
@@ -236,12 +236,12 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: hasOpen ? const Color(0xFF0F9D58) : Colors.amber.shade700,
+                  color: hasOpen ? A2Z.okOf(context) : A2Z.warnOf(context),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   hasOpen ? 'مفتوحة' : 'مغلقة',
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -289,8 +289,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
             const SizedBox(height: 14),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F9D58),
-                foregroundColor: Colors.white,
+                backgroundColor: A2Z.okOf(context),
+                foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -323,8 +323,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
             label: 'مبيعات رقمية',
             amount: formatMoney(_digitalTotal, 'YER'),
             icon: Icons.credit_card_rounded,
-            color: const Color(0xFF1976D2),
-            bgColor: const Color(0xFFE3F2FD),
+            color: A2Z.primaryOf(context),
+            bgColor: A2Z.infoSoftOf(context),
           ),
         ),
         const SizedBox(width: 8),
@@ -333,8 +333,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
             label: 'نقدية اليوم',
             amount: formatMoney(_cashTotal, 'YER'),
             icon: Icons.payments_rounded,
-            color: const Color(0xFF7B1FA2),
-            bgColor: const Color(0xFFF3E5F5),
+            color: A2Z.primaryOf(context),
+            bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
           ),
         ),
         const SizedBox(width: 8),
@@ -343,8 +343,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
             label: 'غير مودع بالدرج',
             amount: formatMoney(_cashPending, 'YER'),
             icon: _cashPending > 0 ? Icons.warning_amber_rounded : Icons.check_circle_outline_rounded,
-            color: _cashPending > 0 ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32),
-            bgColor: _cashPending > 0 ? const Color(0xFFFFEBEE) : const Color(0xFFE8F5E9),
+            color: _cashPending > 0 ? A2Z.destructiveOf(context) : A2Z.okOf(context),
+            bgColor: _cashPending > 0 ? A2Z.badSoftOf(context) : A2Z.okSoftOf(context),
           ),
         ),
       ],
@@ -388,30 +388,30 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E1),
+        color: A2Z.warnSoftOf(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFFE082)),
+        border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFFF57C00), size: 24),
+          Icon(Icons.account_balance_wallet_rounded, color: A2Z.warnOf(context), size: 24),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('يوجد نقد بالدرج لم يُودع بعد', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF5D4037))),
+                Text('يوجد نقد بالدرج لم يُودع بعد', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: A2Z.inkOf(context))),
                 Text(
                   'المبلغ ${formatMoney(_cashPending, 'YER')} بحاجة للإيداع لتسجيل قيد بنكي رسمي.',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF795548)),
+                  style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
                 ),
               ],
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFF57C00),
-              foregroundColor: Colors.white,
+              backgroundColor: A2Z.warnOf(context),
+              foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
@@ -446,7 +446,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                 selected: isSelected,
                 label: Text(opt.$2),
                 labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : A2Z.inkOf(context),
+                  color: isSelected ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                   fontSize: 12,
                 ),
@@ -481,11 +481,11 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
         ),
         child: Column(
           children: [
-            Icon(Icons.receipt_rounded, size: 48, color: Colors.grey.shade300),
+            Icon(Icons.receipt_rounded, size: 48, color: A2Z.ink3Of(context)),
             const SizedBox(height: 10),
-            const Text('لا توجد مبيعات مسجلة في هذا التبويب', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+            Text('لا توجد مبيعات مسجلة في هذا التبويب', style: TextStyle(fontWeight: FontWeight.bold, color: A2Z.ink3Of(context))),
             const SizedBox(height: 4),
-            Text('ستظهر العمليات الجديدة لحظة إتمامها من الكتالوج أو البيع السريع', style: TextStyle(fontSize: 11, color: Colors.grey.shade500), textAlign: TextAlign.center),
+            Text('ستظهر العمليات الجديدة لحظة إتمامها من الكتالوج أو البيع السريع', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
           ],
         ),
       );
@@ -508,12 +508,12 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: isDigital ? const Color(0xFFE3F2FD) : const Color(0xFFFFF3E0),
+                  color: isDigital ? A2Z.infoSoftOf(context) : A2Z.warnSoftOf(context),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   isDigital ? Icons.credit_card_rounded : Icons.payments_rounded,
-                  color: isDigital ? const Color(0xFF1976D2) : const Color(0xFFF57C00),
+                  color: isDigital ? A2Z.primaryOf(context) : A2Z.warnOf(context),
                   size: 20,
                 ),
               ),
@@ -529,7 +529,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                     const SizedBox(height: 2),
                     Text(
                       _formatIsoTime(s.createdAt),
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                     ),
                   ],
                 ),
@@ -543,14 +543,14 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                       fontWeight: FontWeight.w900,
                       fontSize: 14,
                       fontFamily: 'A2Z',
-                      color: isDigital ? const Color(0xFF1976D2) : const Color(0xFF2E7D32),
+                      color: isDigital ? A2Z.primaryOf(context) : A2Z.okOf(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: isDigital ? Colors.blue.shade50 : Colors.amber.shade50,
+                      color: isDigital ? A2Z.infoSoftOf(context) : A2Z.warnSoftOf(context),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -558,7 +558,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.bold,
-                        color: isDigital ? Colors.blue.shade800 : Colors.amber.shade900,
+                        color: isDigital ? A2Z.infoOf(context) : A2Z.warnOf(context),
                       ),
                     ),
                   ),
@@ -597,7 +597,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF0D47A1), size: 24),
+                  Icon(Icons.add_circle_outline_rounded, color: A2Z.primaryOf(context), size: 24),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text('فتح وردية جديدة للكاشير', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -607,9 +607,9 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
               ),
               const Divider(),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'أدخل مبلغ العهدة النقدية الابتدائية الموجودة حالياً في الدرج:',
-                style: TextStyle(fontSize: 12, color: Colors.black87),
+                style: TextStyle(fontSize: 12, color: A2Z.inkOf(context)),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -627,8 +627,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
               const SizedBox(height: 18),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D47A1),
-                  foregroundColor: Colors.white,
+                  backgroundColor: A2Z.primaryOf(context),
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -646,7 +646,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(res.message),
-                      backgroundColor: res.ok ? Colors.green.shade800 : Colors.red.shade800,
+                      backgroundColor: res.ok ? A2Z.ok : A2Z.destructive,
                     ),
                   );
                   _loadData();
@@ -698,7 +698,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.receipt_long_rounded, color: Color(0xFF0D47A1), size: 24),
+                        Icon(Icons.receipt_long_rounded, color: A2Z.primaryOf(context), size: 24),
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text('جرد النقدية وإغلاق الوردية (Z-Report)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -713,9 +713,9 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade50.withValues(alpha: 0.6),
+                        color: A2Z.infoSoftOf(context).withValues(alpha: 0.6),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.blue.shade200),
+                        border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
                       ),
                       child: Column(
                         children: [
@@ -752,13 +752,13 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
                         color: diff == 0
-                            ? Colors.green.shade50
-                            : (diff > 0 ? Colors.blue.shade50 : Colors.red.shade50),
+                            ? A2Z.okSoftOf(context)
+                            : (diff > 0 ? A2Z.infoSoftOf(context) : A2Z.badSoftOf(context)),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: diff == 0
-                              ? Colors.green.shade300
-                              : (diff > 0 ? Colors.blue.shade300 : Colors.red.shade300),
+                              ? A2Z.okOf(context).withValues(alpha: 0.4)
+                              : (diff > 0 ? A2Z.infoOf(context).withValues(alpha: 0.4) : A2Z.destructiveOf(context).withValues(alpha: 0.4)),
                         ),
                       ),
                       child: Row(
@@ -768,8 +768,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                                 ? Icons.check_circle_outline
                                 : (diff > 0 ? Icons.arrow_upward_rounded : Icons.warning_rounded),
                             color: diff == 0
-                                ? Colors.green.shade800
-                                : (diff > 0 ? Colors.blue.shade800 : Colors.red.shade800),
+                                ? A2Z.okOf(context)
+                                : (diff > 0 ? A2Z.infoOf(context) : A2Z.destructiveOf(context)),
                             size: 18,
                           ),
                           const SizedBox(width: 8),
@@ -784,8 +784,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
                                 color: diff == 0
-                                    ? Colors.green.shade900
-                                    : (diff > 0 ? Colors.blue.shade900 : Colors.red.shade900),
+                                    ? A2Z.okOf(context)
+                                    : (diff > 0 ? A2Z.infoOf(context) : A2Z.destructiveOf(context)),
                               ),
                             ),
                           ),
@@ -821,8 +821,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
 
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D47A1),
-                        foregroundColor: Colors.white,
+                        backgroundColor: A2Z.primaryOf(context),
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -844,7 +844,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(res.message),
-                            backgroundColor: res.ok ? Colors.green.shade800 : Colors.red.shade800,
+                            backgroundColor: res.ok ? A2Z.ok : A2Z.destructive,
                           ),
                         );
                         _loadData();
@@ -866,8 +866,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: TextStyle(fontSize: 12, fontWeight: isBold ? FontWeight.bold : FontWeight.normal, color: Colors.black87)),
-        Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'A2Z', color: isBold ? const Color(0xFF0D47A1) : Colors.black87)),
+        Text(label, style: TextStyle(fontSize: 12, fontWeight: isBold ? FontWeight.bold : FontWeight.normal, color: A2Z.inkOf(context))),
+        Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'A2Z', color: isBold ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
       ],
     );
   }
@@ -898,7 +898,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.account_balance_rounded, color: Color(0xFF0F9D58), size: 24),
+                  Icon(Icons.account_balance_rounded, color: A2Z.okOf(context), size: 24),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text('إيداع نقدية الدرج في بنك الأمانة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -913,9 +913,9 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'سيتم تسجيل قيد محاسبي مزدوج (مدين 1101 بنوك الأمانة / دائن 2101 أمانات التاجر).',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -931,8 +931,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
               const SizedBox(height: 18),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F9D58),
-                  foregroundColor: Colors.white,
+                  backgroundColor: A2Z.okOf(context),
+                  foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -956,7 +956,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(res.message),
-                      backgroundColor: res.ok ? Colors.green.shade800 : Colors.red.shade800,
+                      backgroundColor: res.ok ? A2Z.ok : A2Z.destructive,
                     ),
                   );
                   _loadData();

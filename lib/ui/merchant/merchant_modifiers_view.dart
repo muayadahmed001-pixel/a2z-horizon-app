@@ -101,7 +101,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   decoration: InputDecoration(
                     labelText: 'اسم الإضافة أو الخيار *',
                     hintText: 'مثال: تغليف هدايا فاخر أو صوص خاص',
-                    prefixIcon: const Icon(Icons.edit_note_rounded, color: Color(0xFF0D47A1)),
+                    prefixIcon: Icon(Icons.edit_note_rounded, color: A2Z.primaryOf(context)),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -111,7 +111,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   initialValue: selectedCat,
                   decoration: InputDecoration(
                     labelText: 'تصنيف الإضافة',
-                    prefixIcon: const Icon(Icons.category_outlined, color: Color(0xFF0D47A1)),
+                    prefixIcon: Icon(Icons.category_outlined, color: A2Z.primaryOf(context)),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
@@ -129,7 +129,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   decoration: InputDecoration(
                     labelText: 'سعر الإضافة الإضافي (ر.ي)',
                     hintText: '300 (أدخل 0 إذا كان مجانياً)',
-                    prefixIcon: const Icon(Icons.attach_money_rounded, color: Color(0xFF0D47A1)),
+                    prefixIcon: Icon(Icons.attach_money_rounded, color: A2Z.primaryOf(context)),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -177,11 +177,11 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                           app.bump();
                         },
                   icon: saving
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                       : const Icon(Icons.check_circle_rounded),
                   label: const Text('حفظ وإتاحة الخيار للمتسوقين', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D47A1),
+                    backgroundColor: A2Z.primaryOf(context),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -212,7 +212,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
           return FloatingActionButton.extended(
             onPressed: () => _showAddModifierModal(context, stores),
             backgroundColor: A2Z.primaryOf(context),
-            foregroundColor: Colors.white,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
             icon: const Icon(Icons.add),
             label: const Text('إضافة خيار جديد', style: TextStyle(fontWeight: FontWeight.w800)),
           );
@@ -263,7 +263,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                               value: s.id,
                               child: Row(
                                 children: [
-                                  const Icon(Icons.storefront_rounded, size: 18, color: Color(0xFF0D47A1)),
+                                  Icon(Icons.storefront_rounded, size: 18, color: A2Z.primaryOf(context)),
                                   const SizedBox(width: 8),
                                   Text('${s.name} (${s.isBranch ? "فرع" : "المركز الرئيسي"})',
                                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
@@ -289,8 +289,8 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                           value: Money.fmtInt(modifiers.length),
                           subtitle: 'خيارات مسجلة',
                           icon: Icons.tune_rounded,
-                          color: const Color(0xFF0D47A1),
-                          bgColor: const Color(0xFFEFF6FF),
+                          color: A2Z.primaryOf(context),
+                          bgColor: A2Z.infoSoftOf(context),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -301,8 +301,8 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                           value: '${Money.fmtInt(activeCount)} ${_countAr(activeCount, one: 'مفعلة', two: 'مفعلتان', few: 'مفعلات', many: 'مفعلة')}',
                           subtitle: 'تظهر للمتسوقين',
                           icon: Icons.check_circle_outline_rounded,
-                          color: const Color(0xFF059669),
-                          bgColor: const Color(0xFFECFDF5),
+                          color: A2Z.okOf(context),
+                          bgColor: A2Z.okSoftOf(context),
                         ),
                       ),
                     ],
@@ -313,7 +313,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('خيارات التخصيص للمتجر:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF1E293B))),
+                      Text('خيارات التخصيص للمتجر:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkSoftOf(context))),
                       // v16.18.4 (QA): صياغة عربية للعدد + فواصل آلاف
                       Text('${Money.fmtInt(modifiers.length)} ${_countAr(modifiers.length, one: 'خيار واحد', two: 'خياران', few: 'خيارات', many: 'خياراً')}',
                           style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), fontWeight: FontWeight.bold)),
@@ -411,10 +411,10 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF0D47A1).withValues(alpha: 0.1),
+              color: A2Z.primaryOf(context).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.tune_rounded, color: Color(0xFF0D47A1), size: 22),
+            child: Icon(Icons.tune_rounded, color: A2Z.primaryOf(context), size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -449,7 +449,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 13,
-                    color: m.extraPrice > 0 ? const Color(0xFF0D47A1) : const Color(0xFF059669),
+                    color: m.extraPrice > 0 ? A2Z.primaryOf(context) : A2Z.okOf(context),
                   ),
                 ),
               ],
@@ -457,7 +457,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
           ),
           Switch(
             value: m.active == 1,
-            activeThumbColor: const Color(0xFF0D47A1),
+            activeThumbColor: A2Z.primaryOf(context),
             onChanged: (val) async {
               await app.repo.toggleModifier(m.id, val);
               setState(() {});
@@ -474,7 +474,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('إلغاء')),
                     FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                      style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
                       onPressed: () => Navigator.pop(dCtx, true),
                       child: const Text('نعم، احذف'),
                     ),
@@ -489,7 +489,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                 app.bump();
               }
             },
-            icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20),
+            icon: Icon(Icons.delete_outline_rounded, color: A2Z.destructiveOf(context), size: 20),
             tooltip: 'حذف الخيار',
           ),
         ],

@@ -650,7 +650,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.people_outline, size: 54, color: Colors.grey),
+                      Icon(Icons.people_outline, size: 54, color: A2Z.ink3Of(context)),
                       const SizedBox(height: 12),
                       const Text('لا يوجد موظفون مسجلون حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                       const SizedBox(height: 6),
@@ -666,9 +666,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                         color: A2Z.surfaceOf(context),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: A2Z.lineOf(context)),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
-                        ],
+                        boxShadow: A2Z.shadowCardOf(context),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

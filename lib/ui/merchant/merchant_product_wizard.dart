@@ -777,7 +777,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                       backgroundColor: i == _step ? A2Z.primaryOf(context) : (i < _step ? A2Z.okOf(context).withValues(alpha: 0.2) : A2Z.lineOf(context)),
                       child: i < _step
                           ? Icon(Icons.check_rounded, size: 15, color: A2Z.okOf(context))
-                          : Icon(icons[i], size: 15, color: i == _step ? Colors.white : A2Z.ink3Of(context)),
+                          : Icon(icons[i], size: 15, color: i == _step ? Theme.of(context).colorScheme.onPrimary : A2Z.ink3Of(context)),
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -950,7 +950,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                           left: 2,
                           child: InkWell(
                             onTap: () => setState(() => _images.removeAt(i)),
-                            child: const CircleAvatar(radius: 10, backgroundColor: Colors.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
+                            child: CircleAvatar(radius: 10, backgroundColor: A2Z.destructiveOf(context), child: Icon(Icons.close, size: 12, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white)),
                           ),
                         ),
                       ],
@@ -1154,7 +1154,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                                 _combos[i].dispose();
                                 _combos.removeAt(i);
                               }),
-                              child: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                              child: Icon(Icons.delete_outline_rounded, size: 18, color: A2Z.destructiveOf(context)),
                             ),
                           ],
                         ),
@@ -1258,15 +1258,15 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _offerOn ? Colors.orange.shade300 : A2Z.lineOf(context)),
-            color: _offerOn ? Colors.orange.shade50 : A2Z.surfaceOf(context),
+            border: Border.all(color: _offerOn ? A2Z.warnOf(context).withValues(alpha: 0.45) : A2Z.lineOf(context)),
+            color: _offerOn ? A2Z.warnSoftOf(context) : A2Z.surfaceOf(context),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.local_fire_department_rounded, size: 20, color: Colors.deepOrange),
+                  Icon(Icons.local_fire_department_rounded, size: 20, color: A2Z.warnOf(context)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text('عرض ترويجي على هذا المنتج', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
@@ -1370,11 +1370,11 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           children: [
             for (final v in values)
               FilterChip(
-                label: Text(v, style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w800)),
+                label: Text(v, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w800)),
                 selected: true,
                 onSelected: (_) => setState(() => values.remove(v)),
                 backgroundColor: A2Z.primaryOf(context),
-                deleteIconColor: Colors.white70,
+                deleteIconColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.7),
                 onDeleted: () => setState(() => values.remove(v)),
               ),
           ],
@@ -1534,7 +1534,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                   decoration: const InputDecoration(labelText: 'عنوان المجموعة * (مثال: الحجم، الإضافات)', border: OutlineInputBorder(), isDense: true),
                 ),
               ),
-              IconButton(icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20), tooltip: 'حذف المجموعة', onPressed: () => setState(() => _groups.removeAt(gi))),
+              IconButton(icon: Icon(Icons.delete_outline_rounded, color: A2Z.destructiveOf(context), size: 20), tooltip: 'حذف المجموعة', onPressed: () => setState(() => _groups.removeAt(gi))),
             ],
           ),
           SwitchListTile(
@@ -1770,7 +1770,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             children: [
               for (final d in kServiceDays)
                 FilterChip(
-                  label: Text(d, style: TextStyle(fontSize: 11.5, color: _days.contains(d) ? Colors.white : null, fontWeight: _days.contains(d) ? FontWeight.w900 : FontWeight.w600)),
+                  label: Text(d, style: TextStyle(fontSize: 11.5, color: _days.contains(d) ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context), fontWeight: _days.contains(d) ? FontWeight.w900 : FontWeight.w600)),
                   selected: _days.contains(d),
                   onSelected: (v) => setState(() => v ? _days.add(d) : _days.remove(d)),
                 ),
@@ -1883,7 +1883,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           const Spacer(),
           FilledButton.icon(
             icon: _saving
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                 : Icon(_step == 3 ? Icons.save_rounded : Icons.arrow_back_rounded, size: 18),
             label: Text(_step == 3 ? (widget.product != null ? 'حفظ التعديلات' : 'حفظ المنتج ونشره') : 'التالي'),
             onPressed: _saving ? null : _next,

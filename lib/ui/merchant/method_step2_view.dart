@@ -139,7 +139,7 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
               visualDensity: VisualDensity.compact,
               backgroundColor: k123Amber.withValues(alpha: 0.12),
               side: BorderSide(color: k123Amber.withValues(alpha: 0.35)),
-              label: const Text('٣. التسعير', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+              label: Text('٣. التسعير', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.warnOf(context))),
               onPressed: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => MethodStep3View(initialStoreId: _storeId)));
               },
@@ -423,8 +423,8 @@ class _QtyStepperBoxState extends State<_QtyStepperBox> {
               width: 28,
               height: 28,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(8)),
-              child: const Text('+', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: k123Emerald)),
+              decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(8)),
+              child: Text('+', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
             ),
           ),
         ],

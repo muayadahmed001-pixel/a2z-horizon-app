@@ -407,22 +407,22 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF2EC),
+              color: A2Z.commerceSoftOf(context),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFFFD8C7)),
+              border: Border.all(color: A2Z.commerceBorderOf(context)),
             ),
             child: Row(
               children: [
                 Expanded(
-                  child: Text('تعديل: $_editingName', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF9A3412))),
+                  child: Text('تعديل: $_editingName', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.commerceDeepOf(context))),
                 ),
                 InkWell(
                   onTap: _cancelEdit,
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                    child: const Text('إلغاء', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFFF4D00))),
+                    decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: BorderRadius.circular(8)),
+                    child: Text('إلغاء', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.commerceOf(context))),
                   ),
                 ),
               ],
@@ -486,7 +486,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(color: A2Z.lineOf(context)),
                                 ),
-                                child: const Text('+ قسم', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFFF4D00))),
+                                child: Text('+ قسم', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.commerceOf(context))),
                               ),
                             ),
                           ],
@@ -529,7 +529,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.auto_awesome_rounded, size: 17, color: Color(0xFF059669)),
+                  Icon(Icons.auto_awesome_rounded, size: 17, color: A2Z.okOf(context)),
                   const SizedBox(width: 6),
                   Text('تجهيز المنتج تلقائياً', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
                 ],
@@ -542,7 +542,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
               const SizedBox(height: 6),
               Text(
                 'إعداد البيع المقترح: ${detected.shortName}',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF059669)),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
               ),
             ],
           ),
@@ -561,13 +561,13 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
+                    color: A2Z.okSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                    border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
                   ),
-                  child: const Text(
+                  child: Text(
                     'وضع المطاعم الجاهزة (بدون كيلو نهائياً) — مثلاً: ربع / نص / نفر / وجبة مع الإضافات. لبيع الأسماك بالكيلو بدّل إلى طريقة «بالكيلو أو بالسعر».',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, height: 1.5, color: Color(0xFF065F46)),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, height: 1.5, color: A2Z.okOf(context)),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -597,7 +597,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           height: 50,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFF6A1F), Color(0xFFFF4D00)]),
+              gradient: A2Z.commerceGradientOf(context),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Material(
@@ -723,8 +723,8 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
               width: 19,
               height: 19,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: A2Z.destructiveOf(context), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.2)),
-              child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
+              decoration: BoxDecoration(color: A2Z.destructiveOf(context), shape: BoxShape.circle, border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white, width: 1.2)),
+              child: Icon(Icons.close_rounded, size: 12, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
             ),
           ),
         ),
@@ -758,7 +758,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           ),
           IconButton(
             tooltip: 'تعديل الصنف',
-            icon: const Icon(Icons.edit_outlined, size: 19, color: Color(0xFF45494F)),
+            icon: Icon(Icons.edit_outlined, size: 19, color: A2Z.inkSoftOf(context)),
             onPressed: () => _startEdit(p),
           ),
           IconButton(

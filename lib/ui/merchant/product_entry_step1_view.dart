@@ -606,7 +606,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                         child: Container(
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(color: A2Z.warnOf(context), shape: BoxShape.circle),
-                          child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
+                          child: Icon(Icons.close_rounded, size: 12, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
                         ),
                       ),
                     ),
@@ -826,7 +826,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                       ),
                       child: Text(
                         'سيتم إنشاء ${_buildVariantSpecs().length} تركيبة حسب الخيارات المحددة. المخزون والسعر يبدآن بصفر ولا يتم افتراض كميات غير مدخلة.',
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF6D28D9)),
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context)),
                       ),
                     ),
                   ),
@@ -1603,7 +1603,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                             child: Container(
                               padding: const EdgeInsets.all(3),
                               decoration: BoxDecoration(color: A2Z.warnOf(context), shape: BoxShape.circle),
-                              child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
+                              child: Icon(Icons.close_rounded, size: 12, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
                             ),
                           ),
                         ),
@@ -1820,7 +1820,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                             _existingVariantCount == _buildVariantSpecs().length
                                 ? 'التركيبات الحالية ($_existingVariantCount) — المخزون والسعر المحفوظان في (٢) و(٣) يبقيان ما لم تغيّر الخيارات.'
                                 : 'ستصبح ${_buildVariantSpecs().length} تركيبة بعد الحفظ — تغيير الخيارات يعيد توليدها بمخزون وسعر من الصفر (بتأكيد).',
-                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF6D28D9)),
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context)),
                           ),
                         ),
                       ),
