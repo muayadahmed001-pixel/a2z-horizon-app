@@ -7,7 +7,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../core/wallet_currency_prefs.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -15,6 +14,7 @@ import '../common/geo_qr_views.dart';
 import '../common/widgets.dart';
 import 'customer_order_tracking_view.dart';
 import 'payment_methods_page.dart';
+import '../../ui/design/a2z_design.dart';
 
 class CustomerCheckoutView extends StatefulWidget {
   final Store? store;
@@ -1764,102 +1764,31 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     ('BANK', 'حسابي البنكي', 'تحويل بنكي مباشر — يصدر رصيد مستحق للتاجر', Icons.account_balance_rounded),
   ];
 
-  /// عنوان مجموعة يُدرج قبل خيار الدفع المفتاح به (كما كانت التسميات في صفوف الراديو)
-  static const Map<String, String> _payGroupHeaders = {
-    'DIGITAL': 'الدفع من محفظتك',
-    'CASH': 'عند الاستلام',
-    'EWALLET': 'دفع مباشر — بدون تغذية',
-  };
 
   Widget _payMethodDropdown() {
-    final cs = Theme.of(context).colorScheme;
-    final current = _payMethods.firstWhere((m) => m.$1 == _payMethod, orElse: () => _payMethods.first);
-    final items = <DropdownMenuItem<String>>[];
-    for (final m in _payMethods) {
-      final header = _payGroupHeaders[m.$1];
-      if (header != null) {
-        items.add(
-          DropdownMenuItem<String>(
-            value: null, // عنوان مجموعة: غير قابل للاختار
-            enabled: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 2),
-              child: Row(
-                children: [
-                  Container(
-                    width: 3,
-                    height: 11,
-                    decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(2)),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      header,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }
-      items.add(
-        DropdownMenuItem<String>(
-          value: m.$1,
-          child: Row(
-            children: [
-              Icon(m.$4, size: 18, color: cs.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  m.$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DropdownButtonFormField<String>(
-          initialValue: _payMethod,
-          isExpanded: true,
-          borderRadius: BorderRadius.circular(14),
-          decoration: InputDecoration(
-            labelText: 'طريقة الدفع',
-            filled: true,
-            fillColor: A2Z.softBgOf(context),
-            prefixIcon: Icon(current.$4, size: 20, color: cs.primary),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          ),
-          items: items,
-          onChanged: (v) {
-            if (v == null) return;
-            setState(() {
-              _payMethod = v;
-              _directPayId = null;
-              _directPayCode = null;
-              _directPayNumber = null;
-              _selectedPm = null;
-              _selectedGift = null;
-              _previewData = null;
-            });
-          },
-        ),
-        const SizedBox(height: 6),
-        Text(
-          current.$3,
-          key: ValueKey('pay-sub-${current.$1}'),
-          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.35),
-        ),
-      ],
+    return A2ZSelectField<String>(
+      label: 'طريقة الدفع',
+      hint: 'من رصيدي',
+      options: _payMethods.map((m) => A2ZSelectOption<String>(
+        value: m.$1,
+        label: m.$2,
+        subtitle: m.$3,
+        icon: m.$4,
+      )).toList(),
+      mode: A2ZSelectMode.single,
+      onChanged: (v) {
+        if (v == null) return;
+        setState(() {
+          _payMethod = v;
+          _directPayId = null;
+          _directPayCode = null;
+          _directPayNumber = null;
+          _selectedPm = null;
+          _selectedGift = null;
+          _previewData = null;
+        });
+      },
+      initialValue: _payMethods.firstWhere((m) => m.$1 == _payMethod, orElse: () => _payMethods.first).$1,
     );
   }
 

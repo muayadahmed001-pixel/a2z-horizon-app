@@ -1219,7 +1219,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                       children: [
                                         Icon(
                                           isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                          color: isFav ? const Color(0xFFEF4444) : Colors.white,
+                                          color: isFav ? A2Z.destructiveOf(context) : Colors.white,
                                           size: 18,
                                         ),
                                         // نص رمزي غير مرئي: يُستخدم في اختبارات الوصول/الدلالات
@@ -1272,7 +1272,7 @@ class _MarketScreenState extends State<MarketScreen> {
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: isAdded ? const Color(0xFF10B981) : A2Z.gold,
+                              color: isAdded ? A2Z.okOf(context) : A2Z.gold,
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
@@ -1286,7 +1286,7 @@ class _MarketScreenState extends State<MarketScreen> {
                               child: Text(
                                 isAdded ? '✓' : '+',
                                 style: TextStyle(
-                                  color: isAdded ? Colors.white : const Color(0xFF141005),
+                                  color: isAdded ? Colors.white : A2Z.inkOf(context),
                                   fontSize: 18,
                                   fontWeight: FontWeight.w900,
                                 ),
