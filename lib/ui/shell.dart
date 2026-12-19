@@ -164,17 +164,18 @@ class _ThinBanner extends StatelessWidget {
   }
 }
 
-/// شريط "وضع عدم الاتصال" (A2ZNetworkBanner) — يوضح أن البيانات من الجهاز مع سبب الفشل وزر إعادة محاولة
+/// شريط "وضع عدم الاتصال" (A2ZNetworkBanner) — بياناتك محلية + زر إعادة محاولة.
+/// v16.28/16.29 (قرارات سابقة): النص قصير ثابت من سطرين على الأكثر — إلحاق
+/// سبب فشل الخادم الخام جعله ٣ أسطر فيضغط المحتوى تحته على شاشات 360/390
+/// (شاشة الكابتن: بطاقة المهمة الثانية تخرج من نطاق الرسم كلياً). السبب
+/// الفني يظهر في التسجيلات وسجل المزامنة، لا في شريط يُقاس ارتفاعه بالبكسل.
 class _OfflineBanner extends StatelessWidget {
   final VoidCallback onRetry;
   const _OfflineBanner({required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
-    final String? reason = ApiClient.lastServerFailureReason;
-    final String message = (reason == null || reason.isEmpty)
-        ? 'وضع عدم الاتصال — بياناتك محفوظة محلياً بأمان'
-        : 'وضع عدم الاتصال — بياناتك محفوظة محلياً بأمان • $reason';
+    const String message = 'وضع عدم الاتصال — بياناتك محفوظة محلياً بأمان';
     return Material(
       color: Colors.transparent,
       child: SafeArea(

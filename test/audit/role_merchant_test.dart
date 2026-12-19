@@ -309,6 +309,18 @@ void main() {
         await enterText(tester, fieldByLabel('رقم هاتفه للدخول *'), '773334455');
         await enterText(tester, fieldByLabel('كلمة مرور مؤقتة (≥ 6 خانات) *'), 'Audit#2026');
         // الدور الافتراضي كاشير؛ الفرع الافتراضي أول متجر؛ الأعلام الافتراضية (عرض المبيعات فقط)
+        // نظام التصميم 2.0: ثيم أطول قليلاً (سطر فرعي 1.4) جعل زر التأكيد أسفل
+        // حد البناء في ورقة الموظف الطويلة — يُمرَّر إليه داخل الورقة نفسها
+        // (revealPageText العام يمرّر قائمة الإعدادات الخلفية ذات الامتداد الأكبر)
+        // أول Scrollable داخل الورقة = قائمة النموذج نفسها (الثلاثة الصغار
+        // التالية هي أزرار SegmentedButton الداخلية)
+        final staffSheet =
+            find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first;
+        await tester.scrollUntilVisible(
+          find.text('تأكيد إنشاء الحساب وتعيين الصلاحيات '),
+          250,
+          scrollable: staffSheet,
+        );
         await tapAt(tester, find.text('تأكيد إنشاء الحساب وتعيين الصلاحيات '));
         await settle(tester, rounds: 12);
         await _snap(tester, 'M07 staff-created');
