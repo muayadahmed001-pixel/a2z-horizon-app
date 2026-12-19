@@ -358,7 +358,7 @@ Widget _decisionBtn({
   if (filled) {
     return FilledButton.icon(
       onPressed: onTap,
-      style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white, minimumSize: const Size(44, 46), padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6), shape: shape),
+      style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : Colors.black, minimumSize: const Size(44, 46), padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6), shape: shape),
       icon: Icon(icon, size: 16),
       label: Text(label, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12)),
     );
@@ -468,7 +468,7 @@ class _DepositClaimsTabState extends State<_DepositClaimsTab> with AutomaticKeep
     final bankRef = _s(bank['bankReference']).isNotEmpty ? _s(bank['bankReference']) : _s(c['bankReference']);
     final narrative = _s(bank['narrative']).isNotEmpty ? _s(bank['narrative']) : _s(c['narrative']);
     final valueDate = _s(bank['valueDate']);
-    final tint = isBank ? const Color(0xFF0F766E) : const Color(0xFFB45309);
+    final tint = isBank ? A2Z.infoOf(context) : A2Z.warnOf(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -560,7 +560,7 @@ class _DepositClaimsTabState extends State<_DepositClaimsTab> with AutomaticKeep
                   child: _decisionBtn(
                     label: 'اعتماد وإصدار الرصيد',
                     icon: Icons.check_rounded,
-                    color: const Color(0xFF047857),
+                    color: A2Z.okOf(context),
                     filled: true,
                     onTap: () => _review(c, true),
                   ),
@@ -697,7 +697,7 @@ class _PayoutRequestsTabState extends State<_PayoutRequestsTab> with AutomaticKe
     final isMerchant = kind == 'MERCHANT';
     final open = status == 'PENDING';
     final merchant = _s(r['merchantName']);
-    final tint = isMerchant ? const Color(0xFF047857) : const Color(0xFFB45309);
+    final tint = isMerchant ? A2Z.okOf(context) : A2Z.warnOf(context);
     final dest = _s(r['destinationInfo']);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -781,7 +781,7 @@ class _PayoutRequestsTabState extends State<_PayoutRequestsTab> with AutomaticKe
                   child: _decisionBtn(
                     label: 'اعتماد وتنفيذ الصرف',
                     icon: Icons.check_rounded,
-                    color: const Color(0xFF047857),
+                    color: A2Z.okOf(context),
                     filled: true,
                     onTap: () => _review(r, true),
                   ),
@@ -1121,7 +1121,7 @@ class _ReleaseFeesFormState extends State<_ReleaseFeesForm> {
             width: double.infinity,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF047857),
+                backgroundColor: A2Z.okOf(context),
                 minimumSize: const Size(44, 48),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
               ),

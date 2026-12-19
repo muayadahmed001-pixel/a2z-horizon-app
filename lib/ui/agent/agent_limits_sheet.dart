@@ -180,9 +180,8 @@ class AgentLimitsCard extends StatelessWidget {
       );
     }
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final feedTint = isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32);
-    final refundTint = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final feedTint = A2Z.okOf(context);
+    final refundTint = A2Z.warnOf(context);
 
     return PremiumCard(
       padding: const EdgeInsets.all(14),
@@ -196,7 +195,9 @@ class AgentLimitsCard extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: cs.primary.withValues(alpha: isDark ? 0.18 : 0.12),
+                  color: cs.primary.withValues(
+                      alpha: Theme.of(context).brightness == Brightness.dark ? 0.18 : 0.12,
+                    ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(Icons.tune_rounded, color: cs.primary, size: 20),
@@ -231,7 +232,7 @@ class AgentLimitsCard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text('عمولتي:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-              _PctChip(label: 'التغذية', pct: data.feedFeePct, color: cs.primary),
+              _PctChip(label: 'التغذية', pct: data.feedFeePct, color: feedTint),
               _PctChip(label: 'الاسترداد', pct: data.refundFeePct, color: refundTint),
             ],
           ),

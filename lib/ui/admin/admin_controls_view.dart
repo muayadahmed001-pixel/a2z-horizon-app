@@ -152,11 +152,11 @@ class _LimitsTabState extends State<_LimitsTab> {
               // MiniStats
               Row(
                 children: [
-                  _statTile('قواعد نشطة', '$activeCount / ${rules.length}', '🎚️', const Color(0xFF1976D2)),
+                  _statTile('قواعد نشطة', '$activeCount / ${rules.length}', '🎚️', A2Z.primaryOf(context)),
                   const SizedBox(width: 8),
                   _statTile('تسوية المزود', 'مطابقة ($matchedCount نية)', '🔗', A2Z.okOf(context)),
                   const SizedBox(width: 8),
-                  _statTile('Idempotency', '${idem["completed"]} ناجح', '🔑', Colors.deepPurple),
+                  _statTile('Idempotency', '${idem["completed"]} ناجح', '🔑', A2Z.primaryOf(context)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -185,7 +185,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: r.active ? const Color(0xFFD1FAE5) : const Color(0xFFFFE4E6),
+                                color: r.active ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -193,7 +193,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w800,
-                                  color: r.active ? const Color(0xFF065F46) : const Color(0xFF9F1239),
+                                  color: r.active ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                                 ),
                               ),
                             ),
@@ -210,7 +210,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                               Text(' • التوثيق: ${r.kycStatus == "VERIFIED" ? "موثّق" : "غير موثّق"}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                             ],
                             if (r.subjectType != null) ...[
-                              Text(' • الكيان: ${r.subjectType == "MERCHANT" ? "تاجر" : "عميل"}', style: const TextStyle(fontSize: 11, color: Color(0xFF7C3AED), fontWeight: FontWeight.w800)),
+                              Text(' • الكيان: ${r.subjectType == "MERCHANT" ? "تاجر" : "عميل"}', style: TextStyle(fontSize: 11, color: A2Z.primaryOf(context), fontWeight: FontWeight.w800)),
                             ],
                           ],
                         ),
@@ -221,22 +221,22 @@ class _LimitsTabState extends State<_LimitsTab> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('السقف الأعلى المسموح:', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
-                                Text('${Money.fmtInt(r.maxAmountUsd.round())}\$ أمريكي', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1))),
+                                Text('السقف الأعلى المسموح:', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                                Text('${Money.fmtInt(r.maxAmountUsd.round())}\$ أمريكي', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
                               ],
                             ),
                             if (r.minAmountUsd > 0)
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  const Text('الحد الأدنى للعملية:', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w700)),
-                                  Text('${Money.fmtInt(r.minAmountUsd.round())}\$ (One Cash)', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFFB45309))),
+                                  Text('الحد الأدنى للعملية:', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                                  Text('${Money.fmtInt(r.minAmountUsd.round())}\$ (One Cash)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.warnOf(context))),
                                 ],
                               ),
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFF1F5F9),
-                                foregroundColor: const Color(0xFF0D47A1),
+                                backgroundColor: A2Z.softBgOf(context),
+                                foregroundColor: A2Z.primaryOf(context),
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               ),
@@ -286,7 +286,7 @@ class _LimitsTabState extends State<_LimitsTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+                  child: Container(width: 40, height: 4, decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(2))),
                 ),
                 const SizedBox(height: 16),
                 Text('تعديل حد «${r.operationLabel}»', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
@@ -322,7 +322,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('القاعدة مفعّلة — تفحص كل عملية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                  subtitle: const Text('عند التعطيل لن يتم اعتراض العمليات بهذا السقف', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  subtitle: Text('عند التعطيل لن يتم اعتراض العمليات بهذا السقف', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                   value: active,
                   activeThumbColor: A2Z.okOf(context),
                   onChanged: (v) => setSheetState(() => active = v),
@@ -331,8 +331,8 @@ class _LimitsTabState extends State<_LimitsTab> {
 
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1976D2),
-                    foregroundColor: Colors.white,
+                    backgroundColor: A2Z.primaryOf(context),
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -470,7 +470,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
 
               // نموذج إضافة اسم للعقوبات
               Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFFECDD3))),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.35))),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -493,7 +493,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: A2Z.destructiveOf(context),
-                          foregroundColor: Colors.white,
+                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
@@ -530,12 +530,12 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                 ...list.map((s) {
                   return Card(
                     margin: const EdgeInsets.only(top: 8),
-                    color: const Color(0xFFFFF1F2),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFFECDD3))),
+                    color: A2Z.badSoftOf(context),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.35))),
                     child: ListTile(
-                      leading: CircleAvatar(backgroundColor: Color(0xFFFFE4E6), child: Icon(SectionHead.iconForEmoji('🚫'), size: 16, color: A2Z.destructiveOf(context))),
+                      leading: CircleAvatar(backgroundColor: A2Z.badSoftOf(context), child: Icon(SectionHead.iconForEmoji('🚫'), size: 16, color: A2Z.destructiveOf(context))),
                       title: Text(s.fullName.isNotEmpty ? s.fullName : s.phone, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-                      subtitle: Text('${s.country} • السبب: ${s.reason}', style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
+                      subtitle: Text('${s.country} • السبب: ${s.reason}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                       trailing: TextButton(
                         style: TextButton.styleFrom(foregroundColor: A2Z.destructiveOf(context)),
                         onPressed: () => _confirmRemove(context, s),
@@ -565,7 +565,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructiveOf(context), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructiveOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
             onPressed: () async {
               Navigator.pop(ctx);
               final messenger = ScaffoldMessenger.of(context);
@@ -600,7 +600,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: A2Z.okOf(context), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: A2Z.okOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
             onPressed: () async {
               Navigator.pop(ctx);
               final messenger = ScaffoldMessenger.of(context);
@@ -667,7 +667,7 @@ class _RatesTabState extends State<_RatesTab> {
             children: [
               // كارت تحديث أسعار الصرف
               Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFBBDEFB))),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: A2Z.primaryOf(context).withValues(alpha: 0.35))),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -721,7 +721,7 @@ class _RatesTabState extends State<_RatesTab> {
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: A2Z.primaryOf(context), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(backgroundColor: A2Z.primaryOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
                         onPressed: () async {
                           final rVal = double.tryParse(_fxRateCtrl.text.trim().replaceAll(',', ''));
                           if (rVal == null || rVal <= 0) {
@@ -752,7 +752,7 @@ class _RatesTabState extends State<_RatesTab> {
 
               // كارت تحديث أسعار المعادن
               Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFFDE68A))),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: A2Z.warnOf(context).withValues(alpha: 0.35))),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -805,7 +805,7 @@ class _RatesTabState extends State<_RatesTab> {
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: A2Z.warnOf(context), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(backgroundColor: A2Z.warnOf(context), foregroundColor: ThemeData.estimateBrightnessForColor(A2Z.warnOf(context)) == Brightness.dark ? Colors.white : Colors.black),
                         onPressed: () async {
                           final pVal = double.tryParse(_metalPriceCtrl.text.trim().replaceAll(',', ''));
                           if (pVal == null || pVal <= 0) {
@@ -850,7 +850,7 @@ class _RatesTabState extends State<_RatesTab> {
                         children: rates.map((r) {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
+                            decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(8)),
                             child: Text(
                               '${r.fromCurrency} → ${r.toCurrency}: ${r.rate >= 1 ? r.rate.toStringAsFixed(2) : r.rate.toStringAsFixed(5)}',
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'monospace'),
@@ -868,7 +868,7 @@ class _RatesTabState extends State<_RatesTab> {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: m.metalType == 'GOLD' ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+                              color: m.metalType == 'GOLD' ? A2Z.warnSoftOf(context) : A2Z.softBgOf(context),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -876,7 +876,7 @@ class _RatesTabState extends State<_RatesTab> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: m.metalType == 'GOLD' ? const Color(0xFF92400E) : const Color(0xFF334155),
+                                color: m.metalType == 'GOLD' ? A2Z.warnOf(context) : A2Z.inkSoftOf(context),
                               ),
                             ),
                           );
@@ -974,10 +974,10 @@ class _HaltsTab extends StatelessWidget {
 
                   return Card(
                     margin: const EdgeInsets.only(bottom: 10),
-                    color: isResolved ? Colors.white : const Color(0xFFFFF1F2),
+                    color: isResolved ? A2Z.surfaceOf(context) : A2Z.badSoftOf(context),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(color: isResolved ? const Color(0xFFE2E8F0) : const Color(0xFFFECDD3)),
+                      side: BorderSide(color: isResolved ? A2Z.lineOf(context) : A2Z.destructiveOf(context).withValues(alpha: 0.35)),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(14),
@@ -994,7 +994,7 @@ class _HaltsTab extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: isResolved ? const Color(0xFFD1FAE5) : const Color(0xFFFFE4E6),
+                                  color: isResolved ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -1002,20 +1002,20 @@ class _HaltsTab extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w800,
-                                    color: isResolved ? const Color(0xFF065F46) : const Color(0xFF9F1239),
+                                    color: isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                                   ),
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 6),
-                          Text(details, style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155))),
+                          Text(details, style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
                           const SizedBox(height: 6),
                           Text('التاريخ: ${createdAt.split("T").first}', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                           if (!isResolved) ...[
                             const SizedBox(height: 10),
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructiveOf(context), foregroundColor: Colors.white),
+                              style: ElevatedButton.styleFrom(backgroundColor: A2Z.destructiveOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
                               onPressed: () async {
                                 final messenger = ScaffoldMessenger.of(context);
                                 try {
@@ -1331,11 +1331,11 @@ class _OpsFallbackTabState extends State<_OpsFallbackTab> {
           onPressed: _saving ? null : _saveCaps,
           style: FilledButton.styleFrom(
             backgroundColor: cs.primary,
-            foregroundColor: Colors.white,
+            foregroundColor: cs.onPrimary,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
           icon: _saving
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
               : const Icon(Icons.save_rounded, size: 19),
           label: Text(_saving ? 'جارٍ الحفظ…' : 'حفظ السقوف اليومية'),
         ),

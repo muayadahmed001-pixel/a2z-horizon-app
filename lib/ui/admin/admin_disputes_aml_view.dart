@@ -110,7 +110,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                       label: 'نزاعات مفتوحة',
                       value: '$openCount',
                       icon: '⚖️',
-                      color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+                      color: A2Z.warnOf(context),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -199,8 +199,8 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
     final isOpen = disp.status == 'OPEN';
     final isResolved = disp.status == 'RESOLVED';
     final accent = isOpen
-        ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))
-        : (isResolved ? A2Z.okOf(context) : (isDark ? const Color(0xFFF87171) : A2Z.destructiveOf(context)));
+        ? A2Z.warnOf(context)
+        : (isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context));
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -292,7 +292,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
-                        color: isResolved ? A2Z.okOf(context) : (isDark ? const Color(0xFFF87171) : const Color(0xFFBE123C)),
+                        color: isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -346,7 +346,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                     child: FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: A2Z.okOf(context),
-                        foregroundColor: Colors.white,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         minimumSize: const Size(44, 44),
                         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -439,7 +439,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                       icon: '🛡️',
                       color: checks.isEmpty
                           ? cs.onSurfaceVariant
-                          : (allOk ? A2Z.okOf(context) : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))),
+                          : (allOk ? A2Z.okOf(context) : A2Z.warnOf(context)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -463,7 +463,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                       icon: '⚠️',
                       color: bigEntries.isEmpty
                           ? A2Z.okOf(context)
-                          : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706)),
+                          : A2Z.warnOf(context),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -472,7 +472,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                       label: 'أرقام محظورة',
                       value: '$activeSanctions رقماً',
                       icon: '🚫',
-                      color: const Color(0xFF7C3AED),
+                      color: A2Z.primaryOf(context),
                     ),
                   ),
                 ],

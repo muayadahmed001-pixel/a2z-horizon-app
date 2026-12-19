@@ -118,10 +118,10 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: isNormal ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
+                  color: isNormal ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isNormal ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA),
+                    color: isNormal ? A2Z.okOf(context).withValues(alpha: 0.35) : A2Z.destructiveOf(context).withValues(alpha: 0.35),
                     width: 1.5,
                   ),
                 ),
@@ -131,13 +131,13 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: isNormal ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                        color: isNormal ? A2Z.okOf(context).withValues(alpha: 0.18) : A2Z.destructiveOf(context).withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       alignment: Alignment.center,
                       child: Icon(
                         isNormal ? Icons.verified_user_rounded : Icons.gpp_bad_rounded,
-                        color: isNormal ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                        color: isNormal ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                         size: 28,
                       ),
                     ),
@@ -152,7 +152,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                               fontFamily: 'A2Z',
                               fontWeight: FontWeight.w900,
                               fontSize: 15,
-                              color: isNormal ? const Color(0xFF15803D) : const Color(0xFF991B1B),
+                              color: isNormal ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -163,7 +163,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 11,
-                              color: isNormal ? const Color(0xFF166534) : const Color(0xFFB91C1C),
+                              color: isNormal ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                               height: 1.4,
                             ),
                           ),
@@ -358,7 +358,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
             const SizedBox(height: 10),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D47A1),
+                backgroundColor: A2Z.primaryOf(context),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -437,7 +437,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+            style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
             child: const Text('إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
           ),
         ],
@@ -477,9 +477,9 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'سيتم وضع علامة "تمت المعالجة" واستئناف الخدمة فوراً. اكتب ملاحظة الإغلاق الرقابي:',
-              style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: Color(0xFF475569)),
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 12, color: A2Z.inkSoftOf(context)),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -490,7 +490,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                 labelText: 'ملاحظة الإغلاق الرقابي',
                 alignLabelWithHint: true,
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
+                fillColor: A2Z.softBgOf(context),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
@@ -499,7 +499,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+            style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
             onPressed: () async {
               final app = context.read<AppState>();
               await app.repo.resolveHalt(haltId, noteCtrl.text.trim(), app.me?.id ?? 1);
@@ -507,7 +507,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
               Navigator.pop(ctx);
               setState(() {});
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تمت معالجة التوقف واستئناف الخدمة'), backgroundColor: Color(0xFF16A34A)),
+                SnackBar(content: Text('تمت معالجة التوقف واستئناف الخدمة'), backgroundColor: A2Z.ok),
               );
             },
             child: const Text('تأكيد الاستئناف', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
@@ -584,7 +584,7 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
                             'سجل تدقيق مشفّر تسلسلياً (Hash-Chained)',
                             style: TextStyle(
@@ -600,7 +600,7 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 10.5,
-                              color: Color(0xFFBBDEFB),
+                              color: const Color(0xFFBBDEFB),
                               height: 1.35,
                             ),
                           ),
@@ -674,7 +674,7 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
     } else if (isMoney) {
       badgeColor = A2Z.okOf(context);
     } else {
-      badgeColor = const Color(0xFF7C3AED);
+      badgeColor = A2Z.primaryOf(context);
     }
     final badgeBg = badgeColor.withValues(alpha: isDark ? 0.20 : 0.12);
 

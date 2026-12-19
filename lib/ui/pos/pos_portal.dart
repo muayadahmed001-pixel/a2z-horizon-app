@@ -615,8 +615,8 @@ class _PosSellState extends State<_PosSell> {
                           flex: 2,
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: mode == 'SPLIT' ? Colors.teal : A2Z.primary,
-                              foregroundColor: Colors.white,
+                              backgroundColor: mode == 'SPLIT' ? A2Z.infoOf(context) : A2Z.primary,
+                              foregroundColor: mode == 'SPLIT' ? Theme.of(context).colorScheme.onPrimary : Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 13),
                             ),
                             onPressed: _charging
@@ -763,7 +763,7 @@ class _PosSellState extends State<_PosSell> {
                                       if (mounted) setState(() => _charging = false);
                                     }
                                   },
-                            icon: _charging ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.bolt),
+                            icon: _charging ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: mode == 'SPLIT' ? Theme.of(context).colorScheme.onPrimary : Colors.white)) : const Icon(Icons.bolt),
               label: Text(_charging ? 'جارٍ التنفيذ…' : 'تنفيذ البيع', style: const TextStyle(fontWeight: FontWeight.w900)),
                           ),
                         ),

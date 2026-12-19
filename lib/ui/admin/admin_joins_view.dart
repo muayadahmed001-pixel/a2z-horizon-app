@@ -181,7 +181,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
+                    color: A2Z.infoSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   alignment: Alignment.center,
@@ -207,8 +207,8 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(6)),
-                            child: const Text('قيد المراجعة', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF92400E))),
+                            decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(6)),
+                            child: Text('قيد المراجعة', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.warnOf(context))),
                           ),
                         ],
                       ),
@@ -237,7 +237,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Text('الإحداثيات الجغرافية: ', style: TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w700)),
+                        Text('الإحداثيات الجغرافية: ', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                         Text(r.mapCoords!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w800)),
                       ],
                     ),
@@ -250,9 +250,9 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
             // زر استعراض السجل التجاري
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0D47A1),
-                side: const BorderSide(color: Color(0xFF90CAF9), style: BorderStyle.solid),
-                backgroundColor: const Color(0xFFF0F7FF),
+                foregroundColor: A2Z.primaryOf(context),
+                side: BorderSide(color: A2Z.primaryOf(context).withValues(alpha: 0.45), style: BorderStyle.solid),
+                backgroundColor: A2Z.infoSoftOf(context),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () => _showLicensePreview(context, r),
@@ -281,8 +281,8 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                   flex: 2,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1976D2),
-                      foregroundColor: Colors.white,
+                      backgroundColor: A2Z.primaryOf(context),
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -374,7 +374,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                   approve
                       ? 'سيُنشأ حساب صاحب المنشأة موثقاً بالسجل + محفظة شخصية + مركز تجاري + فرع + متجر باسم المنشأة، ويُبلَّغ فوراً.'
                       : 'أدخل سبب الرفض (اختياري) — يُرسل لمقدم الطلب مع إمكانية إعادة التقديم.',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                  style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context)),
                 ),
                 if (!approve) ...[
                   const SizedBox(height: 12),
@@ -395,8 +395,8 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: approve ? const Color(0xFF1976D2) : A2Z.destructiveOf(context),
-                  foregroundColor: Colors.white,
+                  backgroundColor: approve ? A2Z.primaryOf(context) : A2Z.destructiveOf(context),
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 ),
                 onPressed: () async {
                   Navigator.pop(ctx);
@@ -509,8 +509,8 @@ class _DecidedJoinsTab extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: isApp ? const Color(0xFFD1FAE5) : const Color(0xFFFFE4E6),
-                    child: Icon(isApp ? Icons.check : Icons.close, color: isApp ? const Color(0xFF065F46) : const Color(0xFF9F1239), size: 18),
+                    backgroundColor: isApp ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
+                    child: Icon(isApp ? Icons.check : Icons.close, color: isApp ? A2Z.okOf(context) : A2Z.destructiveOf(context), size: 18),
                   ),
                   title: Text(r.bizName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
                   subtitle: Text(
@@ -520,12 +520,12 @@ class _DecidedJoinsTab extends StatelessWidget {
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: isApp ? const Color(0xFFD1FAE5) : const Color(0xFFFFE4E6),
+                      color: isApp ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       isApp ? 'معتمد' : 'مرفوض',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isApp ? const Color(0xFF065F46) : const Color(0xFF9F1239)),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isApp ? A2Z.okOf(context) : A2Z.destructiveOf(context)),
                     ),
                   ),
                 ),
@@ -749,13 +749,13 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [const Color(0xFF7C3AED).withValues(alpha: 0.10), const Color(0xFF0891B2).withValues(alpha: 0.08)]),
+              gradient: LinearGradient(colors: [A2Z.primaryOf(context).withValues(alpha: 0.10), A2Z.infoOf(context).withValues(alpha: 0.08)]),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.30)),
+              border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.30)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.hub_rounded, color: Color(0xFF7C3AED), size: 26),
+                Icon(Icons.hub_rounded, color: A2Z.primaryOf(context), size: 26),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -807,11 +807,11 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: (r.isWifi ? const Color(0xFF0891B2) : const Color(0xFF7C3AED)).withValues(alpha: 0.12),
+                  color: (r.isWifi ? A2Z.infoOf(context) : A2Z.primaryOf(context)).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(r.isWifi ? Icons.wifi_rounded : Icons.local_shipping_rounded,
-                    color: r.isWifi ? const Color(0xFF0891B2) : const Color(0xFF7C3AED), size: 24),
+                    color: r.isWifi ? A2Z.infoOf(context) : A2Z.primaryOf(context), size: 24),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -863,7 +863,7 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: A2Z.okOf(context),
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                     onPressed: _busy ? null : () => _resolve(r, true),

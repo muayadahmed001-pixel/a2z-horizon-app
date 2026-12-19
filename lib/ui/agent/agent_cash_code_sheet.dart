@@ -71,12 +71,12 @@ Future<void> showAgentCashCodeSheet(BuildContext context) async {
                 width: double.infinity,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: A2Z.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: A2Z.primaryOf(ctx),
+                    foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   icon: busy
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                      ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Theme.of(ctx).colorScheme.onPrimary))
                       : const Icon(Icons.payments_rounded, size: 18),
                   label: Text(busy ? 'جارٍ التحقق والصرف…' : 'تحقق وصرف', style: const TextStyle(fontWeight: FontWeight.w800)),
                   onPressed: busy

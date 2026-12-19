@@ -117,7 +117,7 @@ class AdminOverviewView extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -133,21 +133,21 @@ class AdminOverviewView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      children: const [
+                      children: [
                         Flexible(
                           child: Text(
                             'مركز القيادة المالي — A2Z',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Color(0xFFBBDEFB),
+                              color: const Color(0xFFBBDEFB),
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                         SizedBox(width: 6),
-                        Icon(Icons.shield_outlined, color: Color(0xFF90CAF9), size: 16),
+                        const Icon(Icons.shield_outlined, color: Color(0xFF90CAF9), size: 16),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -293,7 +293,7 @@ class AdminOverviewView extends StatelessWidget {
           label: 'المستخدمون',
           value: Money.fmtInt(data.usersTotal),
           sub: 'جديد اليوم: ${Money.fmtInt(data.usersNewToday)} • موثق: ${Money.fmtInt(data.kyc['VERIFIED'] ?? 0)}',
-          color: const Color(0xFF1976D2),
+          color: A2Z.primaryOf(context),
           onTap: () => onNavigateTab(4), // Users tab
         ),
         _buildKpiCard(
@@ -302,7 +302,7 @@ class AdminOverviewView extends StatelessWidget {
           label: 'المتاجر',
           value: Money.fmtInt(data.storesTotal),
           sub: 'الفعّالة: ${Money.fmtInt(data.storesActive)} من أصل ${Money.fmtInt(data.storesTotal)}',
-          color: const Color(0xFF7C3AED),
+          color: A2Z.primaryOf(context),
           // المتاجر تُنشأ من طلبات الانضمام التجاري المعتمدة — قسم «الانضمام التجاري»
           // داخل تبويب «المزيد» (لا يوجد تبويب متاجر مستقل)
           onTap: () => onNavigateTab(4),
@@ -313,7 +313,7 @@ class AdminOverviewView extends StatelessWidget {
           label: 'طلبات اليوم',
           value: Money.fmtInt(data.ordersToday),
           sub: 'من إجمالي ${Money.fmtInt(data.ordersTotal)} طلباً على المنصة',
-          color: const Color(0xFFD97706),
+          color: A2Z.warnOf(context),
           onTap: () => onNavigateTab(3), // Orders
         ),
         _buildKpiCard(
@@ -325,7 +325,7 @@ class AdminOverviewView extends StatelessWidget {
           sub: data.todayVolumeUsd > 0
               ? 'إجمالي ${Money.fmtInt(data.entriesTotal)} • حجم اليوم ≈ \$${Money.fmtInt(data.todayVolumeUsd.round())}'
               : 'من إجمالي ${Money.fmtInt(data.entriesTotal)} قيداً دفترياً',
-          color: const Color(0xFF059669),
+          color: A2Z.okOf(context),
           onTap: () => onNavigateTab(1), // Banking
         ),
       ],
@@ -410,9 +410,7 @@ class AdminOverviewView extends StatelessWidget {
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: A2Z.lineOf(context)),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -554,9 +552,7 @@ class AdminOverviewView extends StatelessWidget {
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: A2Z.lineOf(context)),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -680,9 +676,7 @@ class AdminOverviewView extends StatelessWidget {
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: A2Z.lineOf(context)),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(

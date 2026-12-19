@@ -100,9 +100,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                   color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: A2Z.lineOf(context)),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x080A1F44), blurRadius: 8, offset: Offset(0, 2)),
-                  ],
+                  boxShadow: A2Z.shadowCardOf(context),
                 ),
                 child: TextField(
                   controller: _searchCtrl,
@@ -129,9 +127,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
               decoration: BoxDecoration(
                 gradient: const LinearGradient(colors: [Color(0xFF1976D2), Color(0xFF0D47A1)]),
                 borderRadius: BorderRadius.circular(14),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x331976D2), blurRadius: 8, offset: Offset(0, 3)),
-                ],
+                boxShadow: A2Z.shadowCardOf(context),
               ),
               // حجم ثابت 46dp يطابق ارتفاع حقل البحث (كان زر 48dp يتجاوز الحقل ويبدو متداخلاً معه)
               child: IconButton(
@@ -159,17 +155,17 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                     label: Text('الكل (${widget.products.length})'),
                     selected: _selectedCategory == '__ALL__',
                     onSelected: (_) => setState(() => _selectedCategory = '__ALL__'),
-                    selectedColor: const Color(0xFFD1E4FF),
+                    selectedColor: A2Z.infoSoftOf(context),
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
-                      color: _selectedCategory == '__ALL__' ? const Color(0xFF0D47A1) : A2Z.inkSoftOf(context),
+                      color: _selectedCategory == '__ALL__' ? A2Z.primaryOf(context) : A2Z.inkSoftOf(context),
                     ),
                     // حافة سمة (كانت رمادية ثابتة بارزة في الوضع الداكن)
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
-                        color: _selectedCategory == '__ALL__' ? const Color(0xFF1976D2) : A2Z.lineOf(context),
+                        color: _selectedCategory == '__ALL__' ? A2Z.primaryOf(context) : A2Z.lineOf(context),
                       ),
                     ),
                   ),
@@ -182,16 +178,16 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                       label: Text('${entry.key} (${entry.value})'),
                       selected: isSelected,
                       onSelected: (_) => setState(() => _selectedCategory = entry.key),
-                      selectedColor: const Color(0xFFD1E4FF),
+                      selectedColor: A2Z.infoSoftOf(context),
                       labelStyle: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
-                        color: isSelected ? const Color(0xFF0D47A1) : A2Z.inkSoftOf(context),
+                        color: isSelected ? A2Z.primaryOf(context) : A2Z.inkSoftOf(context),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
-                          color: isSelected ? const Color(0xFF1976D2) : A2Z.lineOf(context),
+                          color: isSelected ? A2Z.primaryOf(context) : A2Z.lineOf(context),
                         ),
                       ),
                     ),
@@ -253,13 +249,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                       color: inCart > 0 ? cs.primary : A2Z.lineOf(context),
                       width: inCart > 0 ? 1.8 : 1,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: inCart > 0 ? const Color(0x1A1976D2) : const Color(0x0A0A1F44),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
+                    boxShadow: A2Z.shadowCardOf(context),
                   ),
                   child: Stack(
                     children: [
@@ -328,8 +318,8 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                                 color: isOutOfStock
                                     ? A2Z.destructiveOf(context)
                                     : isLowStock
-                                        ? const Color(0xFFD97706)
-                                        : const Color(0xFF10B981),
+                                        ? A2Z.warnOf(context)
+                                        : A2Z.okOf(context),
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -345,16 +335,14 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1976D2),
+                              color: A2Z.primaryOf(context),
                               borderRadius: BorderRadius.circular(12),
-                              boxShadow: const [
-                                BoxShadow(color: Color(0x331976D2), blurRadius: 4, offset: Offset(0, 2)),
-                              ],
+                              boxShadow: A2Z.shadowCardOf(context),
                             ),
                             child: Text(
                               '$inCart',
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.onPrimary,
                                 fontWeight: FontWeight.w900,
                                 fontSize: 11,
                               ),
@@ -370,13 +358,13 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEE2E2),
+                              color: A2Z.badSoftOf(context),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
+                            child: Text(
                               'نفد',
                               style: TextStyle(
-                                color: Color(0xFFEF4444),
+                                color: A2Z.destructiveOf(context),
                                 fontWeight: FontWeight.w800,
                                 fontSize: 10,
                               ),
@@ -452,9 +440,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
-        boxShadow: const [
-          BoxShadow(color: Color(0x0D0A1F44), blurRadius: 14, offset: Offset(0, 4)),
-        ],
+        boxShadow: A2Z.shadowCardOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -496,8 +482,8 @@ class _PosCartPanelState extends State<PosCartPanel> {
                 if (widget.cart.isNotEmpty)
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: _confirmClear ? const Color(0xFFDC2626) : const Color(0xFF64748B),
-                      side: BorderSide(color: _confirmClear ? const Color(0xFFFCA5A5) : const Color(0xFFCBD5E1)),
+                      foregroundColor: _confirmClear ? A2Z.destructiveOf(context) : A2Z.inkSoftOf(context),
+                      side: BorderSide(color: _confirmClear ? A2Z.destructiveOf(context).withValues(alpha: 0.45) : A2Z.lineOf(context)),
                       minimumSize: const Size(64, 44),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
@@ -514,7 +500,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
               child: Column(
                 children: [
-                  Icon(Icons.shopping_basket_outlined, size: 48, color: Color(0xFFCBD5E1)),
+                  Icon(Icons.shopping_basket_outlined, size: 48, color: A2Z.lineOf(context)),
                   SizedBox(height: 8),
                   Text('السلة فارغة حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkSoftOf(context))),
                   SizedBox(height: 2),
@@ -578,7 +564,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                               children: [
                                 IconButton(
                                   style: IconButton.styleFrom(fixedSize: const Size(44, 44), padding: EdgeInsets.zero),
-                                  icon: const Icon(Icons.remove_circle_outline, size: 22, color: Color(0xFF64748B)),
+                                  icon: Icon(Icons.remove_circle_outline, size: 22, color: A2Z.inkSoftOf(context)),
                                   tooltip: 'إنقاص الكمية',
                                   onPressed: () => widget.onDecrement(line.product.id),
                                 ),
@@ -592,14 +578,14 @@ class _PosCartPanelState extends State<PosCartPanel> {
                                 ),
                                 IconButton(
                                   style: IconButton.styleFrom(fixedSize: const Size(44, 44), padding: EdgeInsets.zero),
-                                  icon: const Icon(Icons.add_circle, size: 22, color: Color(0xFF1976D2)),
+                                  icon: Icon(Icons.add_circle, size: 22, color: A2Z.primaryOf(context)),
                                   tooltip: 'زيادة الكمية',
                                   onPressed: line.qty >= line.product.stock ? null : () => widget.onIncrement(line.product.id),
                                 ),
                                 const Spacer(),
                                 TextButton.icon(
                                   style: TextButton.styleFrom(
-                                    foregroundColor: const Color(0xFF94A3B8),
+                                    foregroundColor: A2Z.ink3Of(context),
                                     minimumSize: const Size(44, 44),
                                     padding: const EdgeInsets.symmetric(horizontal: 10),
                                   ),
@@ -656,7 +642,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF1976D2),
+                        backgroundColor: A2Z.primaryOf(context),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
@@ -785,9 +771,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
           color: A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.3)),
-          boxShadow: const [
-            BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10)),
-          ],
+          boxShadow: A2Z.shadowFloatingOf(context),
         ),
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -892,9 +876,9 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
             Container(
               height: 180,
               decoration: BoxDecoration(
-                color: const Color(0xFF030712),
+                color: A2Z.inkOf(context),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF1E293B)),
+                border: Border.all(color: A2Z.inkSoftOf(context)),
               ),
               child: Stack(
                 children: [
@@ -904,7 +888,7 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                       width: 140,
                       height: 100,
                       decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFF59E0B), width: 2),
+                        border: Border.all(color: A2Z.warnOf(context), width: 2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
@@ -920,12 +904,12 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                         right: 40,
                         child: Container(
                           height: 3,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [Colors.transparent, Color(0xFFFF5252), Colors.transparent],
+                              colors: [Colors.transparent, A2Z.destructiveOf(context), Colors.transparent],
                             ),
                             boxShadow: [
-                              BoxShadow(color: Color(0xFFFF5252), blurRadius: 6, spreadRadius: 1),
+                              BoxShadow(color: A2Z.destructiveOf(context), blurRadius: 6, spreadRadius: 1),
                             ],
                           ),
                         ),
@@ -988,13 +972,13 @@ class _PosBarcodeScannerDialogState extends State<PosBarcodeScannerDialog> with 
                 runSpacing: 6,
                 children: widget.availableProducts.take(6).map((p) {
                   return ActionChip(
-                    avatar: const Icon(Icons.qr_code, size: 14, color: Color(0xFF60A5FA)),
+                    avatar: Icon(Icons.qr_code, size: 14, color: A2Z.infoOf(context)),
                     label: Text('${p.name} (${Money.fmt(p.price)} ر.ي)'),
                     backgroundColor: A2Z.softBgOf(context),
-                    labelStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                    labelStyle: TextStyle(color: A2Z.inkOf(context), fontSize: 11, fontWeight: FontWeight.w700),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
-                      side: const BorderSide(color: Color(0xFF334155)),
+                      side: BorderSide(color: A2Z.inkSoftOf(context)),
                     ),
                     onPressed: () => _triggerScan(p),
                   );
