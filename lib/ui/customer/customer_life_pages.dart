@@ -1308,11 +1308,12 @@ class _BillsPageState extends State<BillsPage> {
           app.repo.myBills(me.id),
         ]),
         builder: (context, snap) {
-          if (snap.hasError)
+          if (snap.hasError) {
             return ErrorRetryCard(
-              label: 'تعذر تحميل مزودي الخدمة والفواتير',
-              onRetry: () => app.bump(),
-            );
+                label: 'تعذر تحميل مزودي الخدمة والفواتير',
+                onRetry: () => app.bump(),
+              );
+          }
           if (snap.connectionState == ConnectionState.waiting &&
               !snap.hasData) {
             return const LoadingView(
@@ -3634,14 +3635,16 @@ class _EscrowPageState extends State<EscrowPage> {
         child: FutureBuilder<List<EscrowLink>>(
           future: app.repo.escrowLinks(creatorId: me.id),
           builder: (ctx, snap) {
-            if (snap.hasError)
+            if (snap.hasError) {
               return ErrorRetryCard(
-                label: 'تعذر تحميل عمليات الضمان',
-                onRetry: () => app.bump(),
-              );
+                  label: 'تعذر تحميل عمليات الضمان',
+                  onRetry: () => app.bump(),
+                );
+            }
             if (snap.connectionState == ConnectionState.waiting &&
-                !snap.hasData)
+                !snap.hasData) {
               return const LoadingView();
+            }
             final links = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -4083,14 +4086,16 @@ class _RecurringPageState extends State<RecurringPage> {
         child: FutureBuilder<List<RecurringPayment>>(
           future: app.repo.recurringPayments(userId: me.id),
           builder: (ctx, snap) {
-            if (snap.hasError)
+            if (snap.hasError) {
               return ErrorRetryCard(
-                label: 'تعذر تحميل الحوالات الدورية',
-                onRetry: () => app.bump(),
-              );
+                  label: 'تعذر تحميل الحوالات الدورية',
+                  onRetry: () => app.bump(),
+                );
+            }
             if (snap.connectionState == ConnectionState.waiting &&
-                !snap.hasData)
+                !snap.hasData) {
               return const LoadingView();
+            }
             final list = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -4344,14 +4349,16 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
         child: FutureBuilder<List<SavedAddress>>(
           future: app.repo.savedAddresses(me.id),
           builder: (ctx, snap) {
-            if (snap.hasError)
+            if (snap.hasError) {
               return ErrorRetryCard(
-                label: 'تعذر تحميل العناوين',
-                onRetry: () => app.bump(),
-              );
+                  label: 'تعذر تحميل العناوين',
+                  onRetry: () => app.bump(),
+                );
+            }
             if (snap.connectionState == ConnectionState.waiting &&
-                !snap.hasData)
+                !snap.hasData) {
               return const LoadingView();
+            }
             final list = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),

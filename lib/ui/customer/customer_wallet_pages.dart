@@ -124,11 +124,12 @@ class _MetalsPageState extends State<MetalsPage> {
           app.eng.settings(),
         ]),
         builder: (context, snap) {
-          if (snap.hasError)
+          if (snap.hasError) {
             return ErrorRetryCard(
-              label: 'تعذر تحميل الخزنة والأسعار',
-              onRetry: () => app.bump(),
-            );
+                label: 'تعذر تحميل الخزنة والأسعار',
+                onRetry: () => app.bump(),
+              );
+          }
           if (snap.connectionState == ConnectionState.waiting &&
               !snap.hasData) {
             return const LoadingView(label: 'جارٍ فتح الخزنة والأسعار…');
@@ -1432,20 +1433,23 @@ class LedgerPage extends StatelessWidget {
       body: FutureBuilder<List<JournalEntry>>(
         future: app.repo.entries(actorId: app.me!.id, limit: 150),
         builder: (context, snap) {
-          if (snap.hasError)
+          if (snap.hasError) {
             return ErrorRetryCard(
-              label: 'تعذر تحميل سجل القيود',
-              onRetry: () => app.bump(),
-            );
-          if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+                label: 'تعذر تحميل سجل القيود',
+                onRetry: () => app.bump(),
+              );
+          }
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
             return const LoadingView();
+          }
           final entries = snap.data ?? [];
-          if (entries.isEmpty)
+          if (entries.isEmpty) {
             return const EmptyState(
-              icon: '📒',
-              title: 'لا قيود بعد',
-              sub: 'كل عملية مالية تصدر قيداً موثقاً برقم JE',
-            );
+                icon: '📒',
+                title: 'لا قيود بعد',
+                sub: 'كل عملية مالية تصدر قيداً موثقاً برقم JE',
+              );
+          }
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -1694,13 +1698,15 @@ class _RewardsPageState extends State<RewardsPage>
         app.repo.allActiveCoupons().catchError((Object _) => <Coupon>[]),
       ]),
       builder: (context, snap) {
-        if (snap.hasError)
+        if (snap.hasError) {
           return ErrorRetryCard(
-            label: 'تعذر تحميل القسائم',
-            onRetry: () => app.bump(),
-          );
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+              label: 'تعذر تحميل القسائم',
+              onRetry: () => app.bump(),
+            );
+        }
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const LoadingView();
+        }
         final me = app.me;
         final items = (snap.data?[0] as List<Voucher>?) ?? [];
         final promoCoupons = (snap.data?[1] as List<Coupon>?) ?? [];
@@ -1941,13 +1947,15 @@ class _RewardsPageState extends State<RewardsPage>
         app.repo.activeReferralPack(app.me!.id),
       ]),
       builder: (context, snap) {
-        if (snap.hasError)
+        if (snap.hasError) {
           return ErrorRetryCard(
-            label: 'تعذر تحميل بيانات المكافآت',
-            onRetry: () => app.bump(),
-          );
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+              label: 'تعذر تحميل بيانات المكافآت',
+              onRetry: () => app.bump(),
+            );
+        }
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const LoadingView();
+        }
         final points = snap.data![0] as int;
         final logs = snap.data![1] as List<Map<String, Object?>>;
         final activePack = snap.data![2] as ReferralPack?;
@@ -2260,14 +2268,16 @@ class _ConsentsPageState extends State<ConsentsPage> {
         child: FutureBuilder<List<RefundConsent>>(
           future: app.repo.consentsForUser(me.id),
           builder: (context, snap) {
-            if (snap.hasError)
+            if (snap.hasError) {
               return ErrorRetryCard(
-                label: 'تعذر تحميل الموافقات',
-                onRetry: () => app.bump(),
-              );
+                  label: 'تعذر تحميل الموافقات',
+                  onRetry: () => app.bump(),
+                );
+            }
             if (snap.connectionState == ConnectionState.waiting &&
-                !snap.hasData)
+                !snap.hasData) {
               return const LoadingView();
+            }
             final list = snap.data ?? [];
             final pending = list.where((c) => c.status == 'PENDING').toList();
 

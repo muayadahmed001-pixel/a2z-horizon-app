@@ -165,13 +165,15 @@ class _ExchangeTabState extends State<_ExchangeTab> {
     return FutureBuilder<List<Pocket>>(
       future: app.repo.pockets(app.me!.id),
       builder: (ctx, snap) {
-        if (snap.hasError)
+        if (snap.hasError) {
           return ErrorRetryCard(
-            label: 'تعذر تحميل البيانات',
-            onRetry: () => context.read<AppState>().bump(),
-          );
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+              label: 'تعذر تحميل البيانات',
+              onRetry: () => context.read<AppState>().bump(),
+            );
+        }
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const Center(child: LoadingView());
+        }
         // v16.9.7 (REQ العميل): العملات الرئيسية — المصارفة تعمل بعملاتك
         // المخصصة فقط (تخصيص العملات) والمفعّلة منها أولاً (تفعيل العملات).
         // بلا تخصيص تبقى كل الجيوب كما كانت.
@@ -1168,13 +1170,15 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
     return FutureBuilder<List<Pocket>>(
       future: app.repo.pockets(app.me!.id),
       builder: (ctx, snap) {
-        if (snap.hasError)
+        if (snap.hasError) {
           return ErrorRetryCard(
-            label: 'تعذر تحميل البيانات',
-            onRetry: () => context.read<AppState>().bump(),
-          );
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+              label: 'تعذر تحميل البيانات',
+              onRetry: () => context.read<AppState>().bump(),
+            );
+        }
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const Center(child: LoadingView());
+        }
         final pockets = snap.data!
             .where((p) => p.currency != null && p.pocketNumber != 'POCKET_4')
             .toList();
@@ -1717,8 +1721,9 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                             String? fromId;
                             for (final p in (myPockets as List).cast<Map>()) {
                               if (((p['pocketNumber'] ?? '')).toString() ==
-                                  'POCKET_4')
+                                  'POCKET_4') {
                                 continue;
+                              }
                               if (((p['currency'] ?? '')).toString() ==
                                   _selectedPocket!.currency) {
                                 fromId = p['id']?.toString();
