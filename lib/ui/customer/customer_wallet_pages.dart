@@ -124,12 +124,11 @@ class _MetalsPageState extends State<MetalsPage> {
           app.eng.settings(),
         ]),
         builder: (context, snap) {
-          if (snap.hasError) {
-              return ErrorRetryCard(
-                label: 'تعذر تحميل الخزنة والأسعار',
-                onRetry: () => app.bump(),
-              );
-          }
+          if (snap.hasError)
+            return ErrorRetryCard(
+              label: 'تعذر تحميل الخزنة والأسعار',
+              onRetry: () => app.bump(),
+            );
           if (snap.connectionState == ConnectionState.waiting &&
               !snap.hasData) {
             return const LoadingView(label: 'جارٍ فتح الخزنة والأسعار…');
@@ -627,24 +626,44 @@ class _MetalsPageState extends State<MetalsPage> {
                                     ? [10000, 50000, 100000, 500000]
                                     : [20, 50, 100, 500])
                                 .map((amt) {
-                                  return ActionChip(
-                                    label: Text(
-                                      Money.fmt(
-                                        amt,
-                                        withSymbol: true,
-                                        cur: activeCur,
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
+                                  final label = Money.fmt(
+                                    amt,
+                                    withSymbol: true,
+                                    cur: activeCur,
+                                  );
+                                  return Material(
+                                    color: A2Z.softBgOf(context),
+                                    borderRadius: BorderRadius.circular(24),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(24),
+                                      onTap: () => setState(() {
+                                        _amountCtrl.text = (amt / 100)
+                                            .toStringAsFixed(0);
+                                        _showPreview = false;
+                                      }),
+                                      child: Container(
+                                        height: 48,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                        ),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
+                                          border: Border.all(
+                                            color: A2Z.lineOf(context),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          label,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                    backgroundColor: A2Z.softBgOf(context),
-                                    onPressed: () => setState(() {
-                                      _amountCtrl.text = (amt / 100)
-                                          .toStringAsFixed(0);
-                                      _showPreview = false;
-                                    }),
                                   );
                                 })
                                 .toList(),
@@ -1413,23 +1432,20 @@ class LedgerPage extends StatelessWidget {
       body: FutureBuilder<List<JournalEntry>>(
         future: app.repo.entries(actorId: app.me!.id, limit: 150),
         builder: (context, snap) {
-          if (snap.hasError) {
-              return ErrorRetryCard(
-                label: 'تعذر تحميل سجل القيود',
-                onRetry: () => app.bump(),
-              );
-          }
-          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-              return const LoadingView();
-          }
+          if (snap.hasError)
+            return ErrorRetryCard(
+              label: 'تعذر تحميل سجل القيود',
+              onRetry: () => app.bump(),
+            );
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+            return const LoadingView();
           final entries = snap.data ?? [];
-          if (entries.isEmpty) {
-              return const EmptyState(
-                icon: '📒',
-                title: 'لا قيود بعد',
-                sub: 'كل عملية مالية تصدر قيداً موثقاً برقم JE',
-              );
-          }
+          if (entries.isEmpty)
+            return const EmptyState(
+              icon: '📒',
+              title: 'لا قيود بعد',
+              sub: 'كل عملية مالية تصدر قيداً موثقاً برقم JE',
+            );
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -1651,8 +1667,8 @@ class _RewardsPageState extends State<RewardsPage>
                 fontSize: 12.5,
               ),
               tabs: const [
-                Tab(text: 'قسائم 🎁', height: 36),
-                Tab(text: 'نقاط ⭐', height: 36),
+                Tab(text: 'قسائم 🎁', height: 48),
+                Tab(text: 'نقاط ⭐', height: 48),
               ],
             ),
           ),
@@ -1678,15 +1694,13 @@ class _RewardsPageState extends State<RewardsPage>
         app.repo.allActiveCoupons().catchError((Object _) => <Coupon>[]),
       ]),
       builder: (context, snap) {
-        if (snap.hasError) {
-            return ErrorRetryCard(
-              label: 'تعذر تحميل القسائم',
-              onRetry: () => app.bump(),
-            );
-        }
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const LoadingView();
-        }
+        if (snap.hasError)
+          return ErrorRetryCard(
+            label: 'تعذر تحميل القسائم',
+            onRetry: () => app.bump(),
+          );
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+          return const LoadingView();
         final me = app.me;
         final items = (snap.data?[0] as List<Voucher>?) ?? [];
         final promoCoupons = (snap.data?[1] as List<Coupon>?) ?? [];
@@ -1781,7 +1795,7 @@ class _RewardsPageState extends State<RewardsPage>
                 )
               else
                 SizedBox(
-                  height: 102,
+                  height: 132,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: promoCoupons.length,
@@ -1789,7 +1803,7 @@ class _RewardsPageState extends State<RewardsPage>
                     itemBuilder: (ctx, i) {
                       final c = promoCoupons[i];
                       return Container(
-                        width: 215,
+                        width: MediaQuery.sizeOf(ctx).width - 32,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -1853,15 +1867,23 @@ class _RewardsPageState extends State<RewardsPage>
                                 color: A2Z.inkOf(context),
                               ),
                             ),
-                            InkWell(
-                              onTap: () async {
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () async {
                                 await Clipboard.setData(
                                   ClipboardData(text: c.code),
                                 );
                                 if (!context.mounted) return;
                                 toast(context, 'تم نسخ الكود ${c.code} 🎟️');
                               },
-                              child: Text(
+                              icon: const Icon(Icons.copy_rounded, size: 14),
+                              label: Text(
                                 'نسخ الكود ←',
                                 style: TextStyle(
                                   fontSize: 11,
@@ -1919,15 +1941,13 @@ class _RewardsPageState extends State<RewardsPage>
         app.repo.activeReferralPack(app.me!.id),
       ]),
       builder: (context, snap) {
-        if (snap.hasError) {
-            return ErrorRetryCard(
-              label: 'تعذر تحميل بيانات المكافآت',
-              onRetry: () => app.bump(),
-            );
-        }
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const LoadingView();
-        }
+        if (snap.hasError)
+          return ErrorRetryCard(
+            label: 'تعذر تحميل بيانات المكافآت',
+            onRetry: () => app.bump(),
+          );
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+          return const LoadingView();
         final points = snap.data![0] as int;
         final logs = snap.data![1] as List<Map<String, Object?>>;
         final activePack = snap.data![2] as ReferralPack?;
@@ -2240,16 +2260,14 @@ class _ConsentsPageState extends State<ConsentsPage> {
         child: FutureBuilder<List<RefundConsent>>(
           future: app.repo.consentsForUser(me.id),
           builder: (context, snap) {
-            if (snap.hasError) {
-                return ErrorRetryCard(
-                  label: 'تعذر تحميل الموافقات',
-                  onRetry: () => app.bump(),
-                );
-            }
+            if (snap.hasError)
+              return ErrorRetryCard(
+                label: 'تعذر تحميل الموافقات',
+                onRetry: () => app.bump(),
+              );
             if (snap.connectionState == ConnectionState.waiting &&
-                !snap.hasData) {
-                return const LoadingView();
-                }
+                !snap.hasData)
+              return const LoadingView();
             final list = snap.data ?? [];
             final pending = list.where((c) => c.status == 'PENDING').toList();
 
@@ -2345,10 +2363,11 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                     width: 44,
                                     height: 44,
                                     decoration: BoxDecoration(
+                                      // v16.39: تدرج ذهب الهوية بدل الكهرماني/البرتقالي الدخيل
                                       gradient: const LinearGradient(
                                         colors: [
-                                          Color(0xFFFBBF24),
-                                          Color(0xFFEA580C),
+                                          A2Z.gold,
+                                          A2Z.goldDark,
                                         ],
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
@@ -2356,9 +2375,9 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                       borderRadius: BorderRadius.circular(14),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(
-                                            0xFFEA580C,
-                                          ).withValues(alpha: 0.3),
+                                          color: A2Z
+                                              .goldDark
+                                              .withValues(alpha: 0.3),
                                           blurRadius: 8,
                                           offset: const Offset(0, 3),
                                         ),

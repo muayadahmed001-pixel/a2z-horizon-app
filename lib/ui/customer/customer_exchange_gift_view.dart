@@ -38,7 +38,10 @@ class CustomerExchangeDeskScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المصارفة — تبديل العملة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        title: const Text(
+          'المصارفة — تبديل العملة',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+        ),
         elevation: 0,
         // v16.9.7: إدارة العملات الرئيسية (تخصيص + تفعيل) من شاشة المصارفة مباشرة
         actions: [
@@ -64,7 +67,10 @@ class CustomerGiftEidiyaScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الإهداء والعيدية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        title: const Text(
+          'الإهداء والعيدية',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+        ),
         elevation: 0,
       ),
       body: const _GiftEidiyaTab(),
@@ -86,7 +92,8 @@ class _ExchangeTabState extends State<_ExchangeTab> {
   final TextEditingController _amountCtrl = TextEditingController();
   Pocket? _fromPocket;
   Pocket? _toPocket;
-  String? _targetNewCurrency; // عملة جديدة غير مفعلة بجيب حالي (تعديلات زياد صورة 2)
+  String?
+  _targetNewCurrency; // عملة جديدة غير مفعلة بجيب حالي (تعديلات زياد صورة 2)
   bool _fullBalance = false;
   bool _loading = false;
   bool _previewing = false;
@@ -158,16 +165,22 @@ class _ExchangeTabState extends State<_ExchangeTab> {
     return FutureBuilder<List<Pocket>>(
       future: app.repo.pockets(app.me!.id),
       builder: (ctx, snap) {
-        if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump());
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const Center(child: LoadingView());
+        if (snap.hasError)
+          return ErrorRetryCard(
+            label: 'تعذر تحميل البيانات',
+            onRetry: () => context.read<AppState>().bump(),
+          );
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+          return const Center(child: LoadingView());
         // v16.9.7 (REQ العميل): العملات الرئيسية — المصارفة تعمل بعملاتك
         // المخصصة فقط (تخصيص العملات) والمفعّلة منها أولاً (تفعيل العملات).
         // بلا تخصيص تبقى كل الجيوب كما كانت.
-        final allCash = snap.data!.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
-        final orderedCodes = WalletCurrencyPrefs.filterAssignedOrAll(
-          [for (final p in allCash) p.currency!],
-          activeFirst: true,
-        ).toSet().toList();
+        final allCash = snap.data!
+            .where((p) => p.currency != null && p.pocketNumber != 'POCKET_4')
+            .toList();
+        final orderedCodes = WalletCurrencyPrefs.filterAssignedOrAll([
+          for (final p in allCash) p.currency!,
+        ], activeFirst: true).toSet().toList();
         final pockets = [
           for (final c in orderedCodes)
             ...allCash.where((p) => p.currency == c),
@@ -179,24 +192,42 @@ class _ExchangeTabState extends State<_ExchangeTab> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.tune_rounded, size: 40, color: A2Z.ink3Of(context)),
+                  Icon(
+                    Icons.tune_rounded,
+                    size: 40,
+                    color: A2Z.ink3Of(context),
+                  ),
                   const SizedBox(height: 10),
                   const Text(
                     'لا توجد جيوب نقدية ضمن عملاتك الرئيسية المخصصة',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14),
+                    style: TextStyle(
+                      fontFamily: 'A2Z',
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'خصص عملاتك الرئيسية أو فعّل عملة من صفحة العملات الرئيسية',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.ink3Of(context)),
+                    style: TextStyle(
+                      fontFamily: 'A2Z',
+                      fontSize: 11.5,
+                      color: A2Z.ink3Of(context),
+                    ),
                   ),
                   const SizedBox(height: 14),
                   FilledButton.icon(
                     onPressed: () => openCurrencyHubPage(context),
                     icon: const Icon(Icons.tune_rounded, size: 18),
-                    label: const Text('العملات الرئيسية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                    label: const Text(
+                      'العملات الرئيسية',
+                      style: TextStyle(
+                        fontFamily: 'A2Z',
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -205,8 +236,12 @@ class _ExchangeTabState extends State<_ExchangeTab> {
         }
 
         // الجيب المصدر الافتراضي: أول جيب مفعّل للدفع ثم الأول بالمخصص
-        if (_fromPocket == null || !pockets.any((p) => p.id == _fromPocket!.id)) {
-          _fromPocket = pockets.firstWhere((p) => WalletCurrencyPrefs.payable(p.currency!), orElse: () => pockets.first);
+        if (_fromPocket == null ||
+            !pockets.any((p) => p.id == _fromPocket!.id)) {
+          _fromPocket = pockets.firstWhere(
+            (p) => WalletCurrencyPrefs.payable(p.currency!),
+            orElse: () => pockets.first,
+          );
         }
         _toPocket ??= pockets.length > 1 ? pockets[1] : pockets.first;
         if (_toPocket != null && !pockets.any((p) => p.id == _toPocket!.id)) {
@@ -217,7 +252,8 @@ class _ExchangeTabState extends State<_ExchangeTab> {
           return _buildSuccessCard(
             context: context,
             title: 'تم تبديل العملة بنجاح',
-            sub: 'تم قيد العملية في دفتر الأستاذ العام وتحديث أرصدة جيوبك فوراً بدون أي عمولة.',
+            sub:
+                'تم قيد العملية في دفتر الأستاذ العام وتحديث أرصدة جيوبك فوراً بدون أي عمولة.',
             entry: _successEntry!,
             onReset: () => setState(() {
               _successEntry = null;
@@ -264,23 +300,38 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.verified, color: Color(0xFFFDE047), size: 18),
+                            Icon(
+                              Icons.verified,
+                              color: A2Z.goldLight,
+                              size: 18,
+                            ),
                             SizedBox(width: 6),
                             Text(
                               'سعر صرف معتمد ومثبت',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white12,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             'صالح: ${_quoteCountdown ~/ 60}:${(_quoteCountdown % 60).toString().padLeft(2, '0')}',
-                            style: const TextStyle(color: Color(0xFFFDE047), fontSize: 11, fontWeight: FontWeight.w900),
+                            style: const TextStyle(
+                              color: A2Z.goldLight,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
                       ],
@@ -333,7 +384,11 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         child: CircleAvatar(
                           radius: 18,
                           backgroundColor: A2Z.infoSoftOf(context),
-                          child: Icon(Icons.swap_vert, color: A2Z.primaryOf(context), size: 22),
+                          child: Icon(
+                            Icons.swap_vert,
+                            color: A2Z.primaryOf(context),
+                            size: 22,
+                          ),
                         ),
                       ),
                     ),
@@ -348,16 +403,26 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         decoration: BoxDecoration(
                           color: A2Z.warnSoftOf(context),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
+                          border: Border.all(
+                            color: A2Z.warnOf(context).withValues(alpha: 0.4),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline, size: 16, color: A2Z.warnOf(context)),
+                            Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: A2Z.warnOf(context),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'التبديل إلى عملة «$_targetNewCurrency» الجديدة: يشترط تبديل كامل الرصيد لإنشاء الجيب وتغذيته تلقائياً.',
-                                style: TextStyle(fontSize: 11, color: A2Z.warnOf(context), fontWeight: FontWeight.w800),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: A2Z.warnOf(context),
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ],
@@ -383,7 +448,11 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         onTap: () {
                           if (_targetNewCurrency != null) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('التبديل إلى عملة جديدة يتطلب استبدال كامل الرصيد')),
+                              const SnackBar(
+                                content: Text(
+                                  'التبديل إلى عملة جديدة يتطلب استبدال كامل الرصيد',
+                                ),
+                              ),
                             );
                             return;
                           }
@@ -392,10 +461,20 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: !_fullBalance ? Theme.of(context).colorScheme.surface : Colors.transparent,
+                            color: !_fullBalance
+                                ? Theme.of(context).colorScheme.surface
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: !_fullBalance
-                                ? [BoxShadow(color: A2Z.inkOf(context).withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 2))]
+                                ? [
+                                    BoxShadow(
+                                      color: A2Z
+                                          .inkOf(context)
+                                          .withValues(alpha: 0.04),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
                                 : null,
                           ),
                           alignment: Alignment.center,
@@ -404,7 +483,9 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: !_fullBalance ? A2Z.inkOf(context) : A2Z.ink3Of(context),
+                              color: !_fullBalance
+                                  ? A2Z.inkOf(context)
+                                  : A2Z.ink3Of(context),
                             ),
                           ),
                         ),
@@ -415,16 +496,27 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         onTap: () {
                           setState(() {
                             _fullBalance = true;
-                            _amountCtrl.text = (_fromPocket!.balance / 100).toStringAsFixed(0);
+                            _amountCtrl.text = (_fromPocket!.balance / 100)
+                                .toStringAsFixed(0);
                           });
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: _fullBalance ? A2Z.primaryOf(context) : Colors.transparent,
+                            color: _fullBalance
+                                ? A2Z.primaryOf(context)
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: _fullBalance
-                                ? [BoxShadow(color: A2Z.primaryOf(context).withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 2))]
+                                ? [
+                                    BoxShadow(
+                                      color: A2Z
+                                          .primaryOf(context)
+                                          .withValues(alpha: 0.25),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
                                 : null,
                           ),
                           alignment: Alignment.center,
@@ -433,7 +525,9 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: _fullBalance ? Theme.of(context).colorScheme.onPrimary : A2Z.ink3Of(context),
+                              color: _fullBalance
+                                  ? Theme.of(context).colorScheme.onPrimary
+                                  : A2Z.ink3Of(context),
                             ),
                           ),
                         ),
@@ -461,14 +555,24 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         alignment: AlignmentDirectional.centerEnd,
                         child: Text(
                           'المتاح للتبديل: ${Money.fmt(_fromPocket!.balance)} ${_fromPocket!.currency}',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.royalBlue),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: A2Z.royalBlue,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: _amountCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d{0,2}'),
+                          ),
+                        ],
                         textDirection: TextDirection.ltr,
                         textAlign: TextAlign.right,
                         onChanged: (_) => setState(() => _previewing = false),
@@ -476,9 +580,17 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                           labelText: 'المبلغ المراد تحويله',
                           hintText: '0.00',
                           suffixText: _fromPocket!.currency,
-                          suffixStyle: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          suffixStyle: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: A2Z.inkOf(context),
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -486,7 +598,12 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         spacing: 8,
                         children: [1000, 5000, 10000, 50000].map((v) {
                           return ActionChip(
-                            label: Text(Money.fmtInt(v)),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            visualDensity: VisualDensity.standard,
+                            label: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              child: Text(Money.fmtInt(v)),
+                            ),
                             onPressed: () {
                               _amountCtrl.text = '$v';
                               setState(() => _previewing = false);
@@ -505,9 +622,15 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
+                    border: Border.all(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -517,7 +640,11 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                           'ستستلم في الجيب الآخر:',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: A2Z.inkOf(context),
+                          ),
                         ),
                       ),
                       Flexible(
@@ -525,7 +652,11 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                           '${Money.fmt(receivedAmount)} ${_toPocket!.currency}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.brandTextOf(context)),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: A2Z.brandTextOf(context),
+                          ),
                         ),
                       ),
                     ],
@@ -534,7 +665,14 @@ class _ExchangeTabState extends State<_ExchangeTab> {
 
               if (_error != null) ...[
                 const SizedBox(height: 14),
-                Text(_error!, style: TextStyle(color: A2Z.destructiveOf(context), fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(
+                  _error!,
+                  style: TextStyle(
+                    color: A2Z.destructiveOf(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ],
 
               // ملخص القيد المزدوج للمراجعة
@@ -552,15 +690,45 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.balance, color: A2Z.inkOf(context), size: 18),
+                          Icon(
+                            Icons.balance,
+                            color: A2Z.inkOf(context),
+                            size: 18,
+                          ),
                           const SizedBox(width: 8),
-                          Text('ملخص قيد المقاصة والتبديل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                          Text(
+                            'ملخص قيد المقاصة والتبديل',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                              color: A2Z.inkOf(context),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      Text('• خصم من جيب ${_fromPocket!.currency}: ${Money.fmt(fromAmount)} ${_fromPocket!.currency}', style: TextStyle(fontSize: 12, color: A2Z.inkOf(context))),
-                      Text('• إضافة لجيب $destCurrency: ${Money.fmt(receivedAmount)} $destCurrency', style: TextStyle(fontSize: 12, color: A2Z.okOf(context), fontWeight: FontWeight.w800)),
-                      Text('• تمر عبر حساب مقاصة الأمانة (2101) ورصيدها متوازن دائماً صفر', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                      Text(
+                        '• خصم من جيب ${_fromPocket!.currency}: ${Money.fmt(fromAmount)} ${_fromPocket!.currency}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: A2Z.inkOf(context),
+                        ),
+                      ),
+                      Text(
+                        '• إضافة لجيب $destCurrency: ${Money.fmt(receivedAmount)} $destCurrency',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: A2Z.okOf(context),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '• تمر عبر حساب مقاصة الأمانة (2101) ورصيدها متوازن دائماً صفر',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: A2Z.ink3Of(context),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -572,12 +740,19 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                 ElevatedButton(
                   onPressed: fromAmount > 0
                       ? () {
-                          if (_targetNewCurrency == null && _toPocket != null && _fromPocket!.id == _toPocket!.id) {
-                            setState(() => _error = 'اختر جيبين مختلفين لإتمام التبديل');
+                          if (_targetNewCurrency == null &&
+                              _toPocket != null &&
+                              _fromPocket!.id == _toPocket!.id) {
+                            setState(
+                              () =>
+                                  _error = 'اختر جيبين مختلفين لإتمام التبديل',
+                            );
                             return;
                           }
                           if (fromAmount > _fromPocket!.balance) {
-                            setState(() => _error = 'المبلغ يتجاوز الرصيد المتاح');
+                            setState(
+                              () => _error = 'المبلغ يتجاوز الرصيد المتاح',
+                            );
                             return;
                           }
                           setState(() {
@@ -590,9 +765,14 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                     backgroundColor: A2Z.primaryOf(context),
                     foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
-                  child: const Text('مراجعة التبديل والقيد →', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                  child: const Text(
+                    'مراجعة التبديل والقيد →',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                  ),
                 )
               else
                 Row(
@@ -602,9 +782,14 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         onPressed: () => setState(() => _previewing = false),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
-                        child: const Text('تعديل', style: TextStyle(fontWeight: FontWeight.w800)),
+                        child: const Text(
+                          'تعديل',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -621,13 +806,15 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                                   toPocketId: _toPocket?.id,
                                   targetCurrency: _targetNewCurrency,
                                   amount: fromAmount,
-                                  idemKey: 'ex:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}',
+                                  idemKey:
+                                      'ex:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}',
                                 );
                                 if (!mounted) return;
                                 setState(() {
                                   _loading = false;
                                   if (r.ok) {
-                                    _successEntry = 'ENT-${DateTime.now().millisecondsSinceEpoch % 100000}';
+                                    _successEntry =
+                                        'ENT-${DateTime.now().millisecondsSinceEpoch % 100000}';
                                     app.bump();
                                   } else {
                                     _error = r.message;
@@ -636,13 +823,35 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                               },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: A2Z.okOf(context),
-                          foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                          foregroundColor:
+                              Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black
+                              : Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
                         child: _loading
-                            ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white))
-                            : const Text('تأكيد التبديل الآن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Colors.black
+                                      : Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'تأكيد التبديل الآن',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -668,7 +877,10 @@ class _ExchangeTabState extends State<_ExchangeTab> {
         labelText: 'إلى جيب أو عملة جديدة (الوجهة)',
         prefixIcon: const Icon(Icons.swap_vert_rounded, size: 20),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
       ),
       items: [
         for (final p in pockets)
@@ -685,7 +897,11 @@ class _ExchangeTabState extends State<_ExchangeTab> {
             value: 'n:${c.code}',
             child: Text(
               '${c.code} — ${c.name} (جيب جديد)',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.warnOf(context)),
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                color: A2Z.warnOf(context),
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -724,7 +940,10 @@ class _ExchangeTabState extends State<_ExchangeTab> {
         labelText: 'من جيب (المصدر) — المفعّلة للدفع فقط',
         prefixIcon: const Icon(Icons.account_balance_wallet_rounded, size: 20),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
       ),
       items: [
         for (final p in pockets)
@@ -736,7 +955,9 @@ class _ExchangeTabState extends State<_ExchangeTab> {
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
-                color: WalletCurrencyPrefs.payable(p.currency!) ? null : A2Z.ink3Of(context),
+                color: WalletCurrencyPrefs.payable(p.currency!)
+                    ? null
+                    : A2Z.ink3Of(context),
               ),
             ),
           ),
@@ -746,14 +967,22 @@ class _ExchangeTabState extends State<_ExchangeTab> {
         final p = pockets.firstWhere((p) => p.id == id);
         if (!WalletCurrencyPrefs.payable(p.currency!)) {
           setState(() => _srcReset++);
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('عملة ${p.currency} غير مفعّلة للدفع — فعّلها من «العملات الرئيسية» لتدفع منها',
-                style: const TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w700)),
-            action: SnackBarAction(
-              label: 'التفعيل',
-              onPressed: () => openCurrencyHubPage(context),
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'عملة ${p.currency} غير مفعّلة للدفع — فعّلها من «العملات الرئيسية» لتدفع منها',
+                style: const TextStyle(
+                  fontFamily: 'A2Z',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              action: SnackBarAction(
+                label: 'التفعيل',
+                onPressed: () => openCurrencyHubPage(context),
+              ),
             ),
-          ));
+          );
           return;
         }
         onSelect(p);
@@ -778,7 +1007,9 @@ class _GiftEidiyaTab extends StatefulWidget {
 class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _amountCtrl = TextEditingController();
-  final TextEditingController _greetingCtrl = TextEditingController(text: 'عيدية مباركة وكل عام وأنت بخير بمناسبة العيد');
+  final TextEditingController _greetingCtrl = TextEditingController(
+    text: 'عيدية مباركة وكل عام وأنت بخير بمناسبة العيد',
+  );
   Pocket? _selectedPocket;
   User? _recipientUser;
   bool _searchingUser = false;
@@ -806,7 +1037,10 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
   bool _recipientFromServer = false;
 
   // v16.20: إزالة الرموز التعبيرية من نص القالب قبل إدراجه في رسالة التهنئة
-  static final RegExp _emojiRe = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2705}\u{274C}\u{FE0F}\u{1F000}-\u{1F2FF}]', unicode: true);
+  static final RegExp _emojiRe = RegExp(
+    r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2705}\u{274C}\u{FE0F}\u{1F000}-\u{1F2FF}]',
+    unicode: true,
+  );
   static String _stripEmoji(String s) => s
       .replaceAll(_emojiRe, '')
       .replaceAll(RegExp(r'\s{2,}'), ' ')
@@ -821,7 +1055,10 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
       return;
     }
     if (!RegExp(r'^\d{6,15}$').hasMatch(input)) {
-      setState(() => _error = 'رقم الهاتف يجب أن يتكوّن من 6 إلى 15 رقماً دون حروف أو رموز');
+      setState(
+        () => _error =
+            'رقم الهاتف يجب أن يتكوّن من 6 إلى 15 رقماً دون حروف أو رموز',
+      );
       return;
     }
     setState(() {
@@ -836,8 +1073,12 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
 
     // ===== الخادم أولاً (عند توفر الاتصال) =====
     try {
-      final res = await ApiClient.instance.post(Endpoints.lookup, data: {'phone': input});
-      final fullName = (((res['user'] ?? const {}) as Map)['fullName'] ?? '').toString();
+      final res = await ApiClient.instance.post(
+        Endpoints.lookup,
+        data: {'phone': input},
+      );
+      final fullName = (((res['user'] ?? const {}) as Map)['fullName'] ?? '')
+          .toString();
       final wallet = res['wallet'] as Map?;
       if (wallet == null) {
         // لا محفظة فردية للمستلم (تاجر/وكيل) — نفس رسالة المنطق المحلي
@@ -927,9 +1168,16 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
     return FutureBuilder<List<Pocket>>(
       future: app.repo.pockets(app.me!.id),
       builder: (ctx, snap) {
-        if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: () => context.read<AppState>().bump());
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const Center(child: LoadingView());
-        final pockets = snap.data!.where((p) => p.currency != null && p.pocketNumber != 'POCKET_4').toList();
+        if (snap.hasError)
+          return ErrorRetryCard(
+            label: 'تعذر تحميل البيانات',
+            onRetry: () => context.read<AppState>().bump(),
+          );
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+          return const Center(child: LoadingView());
+        final pockets = snap.data!
+            .where((p) => p.currency != null && p.pocketNumber != 'POCKET_4')
+            .toList();
         if (pockets.isEmpty) {
           return const Center(child: Text('لا توجد جيوب نقدية متوفرة'));
         }
@@ -939,7 +1187,8 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
           return _buildSuccessCard(
             context: context,
             title: 'وصلت هديتك وعيديتك بنجاح',
-            sub: 'تم إرسال العيدية إلى ${_recipientUser?.name ?? 'المستلم'} مع بطاقة التهنئة وإشعار فوري على جهازه.',
+            sub:
+                'تم إرسال العيدية إلى ${_recipientUser?.name ?? 'المستلم'} مع بطاقة التهنئة وإشعار فوري على جهازه.',
             entry: _successEntry!,
             onReset: () => setState(() {
               _successEntry = null;
@@ -948,7 +1197,8 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
           );
         }
 
-        final amount = (int.tryParse(_amountCtrl.text.replaceAll(',', '')) ?? 0) * 100;
+        final amount =
+            (int.tryParse(_amountCtrl.text.replaceAll(',', '')) ?? 0) * 100;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -960,7 +1210,11 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF0D47A1), Color(0xFF1976D2), Color(0xFF0A1F44)],
+                    colors: [
+                      Color(0xFF0D47A1),
+                      Color(0xFF1976D2),
+                      Color(0xFF0A1F44),
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -980,21 +1234,39 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.card_giftcard, color: Color(0xFFFDE047), size: 24),
+                            Icon(
+                              Icons.card_giftcard,
+                              color: A2Z.goldLight,
+                              size: 24,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'مظروف عيدية وإهداء A2Z',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                              ),
                             ),
                           ],
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white24,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Text('فوري وبدون عمولة', style: TextStyle(color: Color(0xFFFDE047), fontSize: 10, fontWeight: FontWeight.w900)),
+                          child: const Text(
+                            'فوري وبدون عمولة',
+                            style: TextStyle(
+                              color: A2Z.goldLight,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -1007,12 +1279,22 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.celebration, color: Color(0xFFFDE047), size: 20),
+                          const Icon(
+                            Icons.celebration,
+                            color: A2Z.goldLight,
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              _greetingCtrl.text.isNotEmpty ? _greetingCtrl.text : 'كل عام وأنتم بخير',
-                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                              _greetingCtrl.text.isNotEmpty
+                                  ? _greetingCtrl.text
+                                  : 'كل عام وأنتم بخير',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                               maxLines: 2,
                             ),
                           ),
@@ -1042,16 +1324,29 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           child: TextField(
                             controller: _phoneCtrl,
                             keyboardType: TextInputType.phone,
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9]'))],
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9]'),
+                              ),
+                            ],
                             textDirection: TextDirection.ltr,
                             textAlign: TextAlign.right,
                             onChanged: (_) => setState(() => _error = null),
                             decoration: InputDecoration(
                               labelText: 'رقم هاتف المستلم',
                               hintText: 'مثال: 771234567',
-                              prefixIcon: Icon(Icons.phone_android, color: A2Z.ink3Of(context), size: 20),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              prefixIcon: Icon(
+                                Icons.phone_android,
+                                color: A2Z.ink3Of(context),
+                                size: 20,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
                             ),
                           ),
                         ),
@@ -1060,13 +1355,35 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           onPressed: _searchingUser ? null : _lookupUser,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: A2Z.primaryOf(context),
-                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.onPrimary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                           child: _searchingUser
-                              ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
-                              : const Text('تحقق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                              ? SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimary,
+                                  ),
+                                )
+                              : const Text(
+                                  'تحقق',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                  ),
+                                ),
                         ),
                       ],
                     ),
@@ -1077,7 +1394,9 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                         decoration: BoxDecoration(
                           color: A2Z.okSoftOf(context),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.4)),
+                          border: Border.all(
+                            color: A2Z.okOf(context).withValues(alpha: 0.4),
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -1085,8 +1404,13 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                               radius: 18,
                               backgroundColor: A2Z.ok,
                               child: Text(
-                                _recipientUser!.name.isNotEmpty ? _recipientUser!.name[0] : 'U',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                                _recipientUser!.name.isNotEmpty
+                                    ? _recipientUser!.name[0]
+                                    : 'U',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -1096,12 +1420,29 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                                 children: [
                                   Row(
                                     children: [
-                                      Text(_recipientUser!.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                                      Text(
+                                        _recipientUser!.name,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 13,
+                                          color: A2Z.inkOf(context),
+                                        ),
+                                      ),
                                       const SizedBox(width: 6),
-                                      Icon(Icons.verified, color: A2Z.okOf(context), size: 16),
+                                      Icon(
+                                        Icons.verified,
+                                        color: A2Z.okOf(context),
+                                        size: 16,
+                                      ),
                                     ],
                                   ),
-                                  Text('رقم الحساب: ${_recipientUser!.phone}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                                  Text(
+                                    'رقم الحساب: ${_recipientUser!.phone}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: A2Z.ink3Of(context),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -1128,10 +1469,21 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('من جيبك', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                        Text(
+                          'من جيبك',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: A2Z.ink3Of(context),
+                          ),
+                        ),
                         Text(
                           'المتاح: ${Money.fmt(_selectedPocket!.balance)} ${_selectedPocket!.currency}',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.royalBlue),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: A2Z.royalBlue,
+                          ),
                         ),
                       ],
                     ),
@@ -1144,9 +1496,17 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       borderRadius: BorderRadius.circular(16),
                       decoration: InputDecoration(
                         labelText: 'جيب الإرسال (رصيده مذكور)',
-                        prefixIcon: const Icon(Icons.account_balance_wallet_rounded, size: 20),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        prefixIcon: const Icon(
+                          Icons.account_balance_wallet_rounded,
+                          size: 20,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                       ),
                       items: [
                         for (final p in pockets)
@@ -1155,32 +1515,57 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                             child: Text(
                               '${p.currency} • ${Money.fmt(p.balance)} ${p.currency}',
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                       ],
                       onChanged: (id) {
                         if (id == null) return;
-                        setState(() => _selectedPocket = pockets.firstWhere((p) => p.id == id));
+                        setState(
+                          () => _selectedPocket = pockets.firstWhere(
+                            (p) => p.id == id,
+                          ),
+                        );
                       },
                     ),
                     const SizedBox(height: 14),
-                    Text('مبلغ الإهداء والعيدية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                    Text(
+                      'مبلغ الإهداء والعيدية',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _amountCtrl,
                       // v16.9.19 (إصلاح P2): إعادة بناء عند الكتابة اليدوية —
                       // كانت حالة زر الإرسال والمبالغ تتجمد حتى تفاعل آخر
                       onChanged: (_) => setState(() => _error = null),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.right,
                       decoration: InputDecoration(
                         hintText: '0.00',
                         suffixText: _selectedPocket!.currency,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1188,8 +1573,14 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       spacing: 8,
                       children: [1000, 2000, 5000, 10000, 20000].map((v) {
                         return ActionChip(
-                          label: Text(Money.fmtInt(v)),
-                          onPressed: () => setState(() => _amountCtrl.text = '$v'),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          visualDensity: VisualDensity.standard,
+                          label: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            child: Text(Money.fmtInt(v)),
+                          ),
+                          onPressed: () =>
+                              setState(() => _amountCtrl.text = '$v'),
                         );
                       }).toList(),
                     ),
@@ -1209,15 +1600,27 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('رسالة التهنئة مع العيدية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                    Text(
+                      'رسالة التهنئة مع العيدية',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _greetingCtrl,
                       maxLines: 2,
                       decoration: InputDecoration(
                         hintText: 'اكتب رسالتك للمستلم...',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1226,22 +1629,41 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       runSpacing: 6,
                       children: _giftTemplates.map((t) {
                         return InkWell(
-                          onTap: () => setState(() => _greetingCtrl.text = _stripEmoji(t.message)),
+                          onTap: () => setState(
+                            () => _greetingCtrl.text = _stripEmoji(t.message),
+                          ),
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: Color(t.color).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Color(t.color).withValues(alpha: 0.35)),
+                              border: Border.all(
+                                color: Color(t.color).withValues(alpha: 0.35),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 // v16.20: أيقونة مادية بلون القالب بدل رمز تعبيري في النص
-                                Icon(Icons.card_giftcard_rounded, size: 14, color: Color(t.color)),
+                                Icon(
+                                  Icons.card_giftcard_rounded,
+                                  size: 14,
+                                  color: Color(t.color),
+                                ),
                                 const SizedBox(width: 4),
-                                Text(t.title, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+                                Text(
+                                  t.title,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: A2Z.inkSoftOf(context),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -1254,7 +1676,14 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
 
               if (_error != null) ...[
                 const SizedBox(height: 14),
-                Text(_error!, style: TextStyle(color: A2Z.destructiveOf(context), fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(
+                  _error!,
+                  style: TextStyle(
+                    color: A2Z.destructiveOf(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ],
 
               const SizedBox(height: 24),
@@ -1262,9 +1691,12 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                 onPressed: (amount > 0 && _recipientUser != null && !_loading)
                     ? () async {
                         // v16.20 (تحقق ناقص): مبلغ > رصيد الجيب — قبل أي اتصال بالخادم
-                        if (_selectedPocket != null && amount > _selectedPocket!.balance) {
-                          setState(() => _error =
-                              'المبلغ يتجاوز رصيد الجيب المتاح (${Money.fmt(_selectedPocket!.balance)} ${_selectedPocket!.currency})');
+                        if (_selectedPocket != null &&
+                            amount > _selectedPocket!.balance) {
+                          setState(
+                            () => _error =
+                                'المبلغ يتجاوز رصيد الجيب المتاح (${Money.fmt(_selectedPocket!.balance)} ${_selectedPocket!.currency})',
+                          );
                           return;
                         }
                         setState(() => _loading = true);
@@ -1275,12 +1707,20 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                         // لا سقوط محلي بعد بدء مسار الخادم (خطر تنفيذ مزدوج).
                         if (_recipientFromServer && _toPocketServerId != null) {
                           try {
-                            final pk = await ApiClient.instance.get(Endpoints.walletPockets);
-                            final myPockets = (pk['wallet']?['pockets'] ?? pk['pockets'] ?? const []);
+                            final pk = await ApiClient.instance.get(
+                              Endpoints.walletPockets,
+                            );
+                            final myPockets =
+                                (pk['wallet']?['pockets'] ??
+                                pk['pockets'] ??
+                                const []);
                             String? fromId;
                             for (final p in (myPockets as List).cast<Map>()) {
-                              if (((p['pocketNumber'] ?? '')).toString() == 'POCKET_4') continue;
-                              if (((p['currency'] ?? '')).toString() == _selectedPocket!.currency) {
+                              if (((p['pocketNumber'] ?? '')).toString() ==
+                                  'POCKET_4')
+                                continue;
+                              if (((p['currency'] ?? '')).toString() ==
+                                  _selectedPocket!.currency) {
                                 fromId = p['id']?.toString();
                                 break;
                               }
@@ -1289,7 +1729,8 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                               if (!mounted) return;
                               setState(() {
                                 _loading = false;
-                                _error = 'لا يوجد جيب إرسال على الخادم لعملة ${_selectedPocket!.currency}';
+                                _error =
+                                    'لا يوجد جيب إرسال على الخادم لعملة ${_selectedPocket!.currency}';
                               });
                               return;
                             }
@@ -1311,12 +1752,17 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                             if (!mounted) return;
                             String entryNo = '';
                             try {
-                              final entry = res['entry'] ?? res['snapshot']?['entry'];
-                              entryNo = (entry?['entryNumber'] ?? entry?['id'] ?? '').toString();
+                              final entry =
+                                  res['entry'] ?? res['snapshot']?['entry'];
+                              entryNo =
+                                  (entry?['entryNumber'] ?? entry?['id'] ?? '')
+                                      .toString();
                             } catch (_) {}
                             setState(() {
                               _loading = false;
-                              _successEntry = entryNo.isNotEmpty ? entryNo : 'SRV-OK';
+                              _successEntry = entryNo.isNotEmpty
+                                  ? entryNo
+                                  : 'SRV-OK';
                             });
                             app.bump();
                             unawaited(app.syncPocketsFromServer());
@@ -1327,7 +1773,8 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                               _loading = false;
                               if (e.statusCode == null) {
                                 // انقطاع أثناء التنفيذ — لا ننفذ محلياً خشية التكرار
-                                _error = 'تعذر الاتصال بالخادم أثناء التنفيذ — لم يتم خصم أي مبلغ. تحقق من الاتصال وأعد المحاولة.';
+                                _error =
+                                    'تعذر الاتصال بالخادم أثناء التنفيذ — لم يتم خصم أي مبلغ. تحقق من الاتصال وأعد المحاولة.';
                               } else {
                                 _error = e.message;
                               }
@@ -1337,7 +1784,8 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                             if (!mounted) return;
                             setState(() {
                               _loading = false;
-                              _error = 'تعذر تنفيذ الإهداء على الخادم — أعد المحاولة';
+                              _error =
+                                  'تعذر تنفيذ الإهداء على الخادم — أعد المحاولة';
                             });
                             return;
                           }
@@ -1351,13 +1799,15 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           amount: amount,
                           asGift: true,
                           note: _greetingCtrl.text.trim(),
-                          idemKey: 'gift:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}',
+                          idemKey:
+                              'gift:${app.me!.id}:${DateTime.now().millisecondsSinceEpoch}',
                         );
                         if (!mounted) return;
                         setState(() {
                           _loading = false;
                           if (r.ok) {
-                            _successEntry = 'ENT-${DateTime.now().millisecondsSinceEpoch % 100000}';
+                            _successEntry =
+                                'ENT-${DateTime.now().millisecondsSinceEpoch % 100000}';
                             app.bump();
                           } else {
                             _error = r.message;
@@ -1369,13 +1819,28 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                   backgroundColor: A2Z.primaryOf(context),
                   foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   elevation: 4,
                 ),
                 icon: const Icon(Icons.send_rounded, size: 20),
                 label: _loading
-                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
-                    : const Text('إرسال العيدية والمظروف الآن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
+                      )
+                    : const Text(
+                        'إرسال العيدية والمظروف الآن',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14,
+                        ),
+                      ),
               ),
             ],
           ),
@@ -1405,14 +1870,28 @@ Widget _buildSuccessCard({
           decoration: BoxDecoration(
             color: A2Z.okSoftOf(context),
             shape: BoxShape.circle,
-            border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.45), width: 3),
+            border: Border.all(
+              color: A2Z.okOf(context).withValues(alpha: 0.45),
+              width: 3,
+            ),
           ),
           child: Icon(Icons.check_rounded, color: A2Z.okOf(context), size: 54),
         ),
         const SizedBox(height: 16),
-        Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: A2Z.inkOf(context),
+          ),
+        ),
         const SizedBox(height: 8),
-        Text(sub, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
+        Text(
+          sub,
+          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -1420,7 +1899,14 @@ Widget _buildSuccessCard({
             color: A2Z.softBgOf(context),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Text('رقم القيد: $entry', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: A2Z.inkOf(context))),
+          child: Text(
+            'رقم القيد: $entry',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+              color: A2Z.inkOf(context),
+            ),
+          ),
         ),
         const SizedBox(height: 24),
         ElevatedButton(
@@ -1429,7 +1915,9 @@ Widget _buildSuccessCard({
             backgroundColor: A2Z.primaryOf(context),
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
           child: const Text('عملية جديدة'),
         ),

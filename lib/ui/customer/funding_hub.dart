@@ -46,7 +46,8 @@ void showFundingHubSheet(BuildContext context) {
         future: _fetchOpsFlags(),
         builder: (ctx, snap) {
           final flags = snap.data;
-          final bool topupDisabled = flags != null && flags['opsTopupEnabled'] == false;
+          final bool topupDisabled =
+              flags != null && flags['opsTopupEnabled'] == false;
 
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -61,12 +62,19 @@ void showFundingHubSheet(BuildContext context) {
                   decoration: BoxDecoration(
                     color: A2Z.badSoftOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.5), width: 1.4),
+                    border: Border.all(
+                      color: A2Z.destructiveOf(context).withValues(alpha: 0.5),
+                      width: 1.4,
+                    ),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.do_not_disturb_on_rounded, color: A2Z.destructiveOf(context), size: 26),
+                      Icon(
+                        Icons.do_not_disturb_on_rounded,
+                        color: A2Z.destructiveOf(context),
+                        size: 26,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -83,7 +91,11 @@ void showFundingHubSheet(BuildContext context) {
                             const SizedBox(height: 4),
                             Text(
                               'أوقفت الإدارة تغذية الحساب مؤقتاً احتياطاً. لا يمكن التغذية عبر الوكيل أو البنك أو المحفظة الإلكترونية حالياً — الشراء والدفع يعملان نقداً كالمعتاد.',
-                              style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context), height: 1.6),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: A2Z.inkSoftOf(context),
+                                height: 1.6,
+                              ),
                             ),
                           ],
                         ),
@@ -101,7 +113,8 @@ void showFundingHubSheet(BuildContext context) {
                 icon: Icons.bolt_rounded,
                 tint: A2Z.okOf(context),
                 title: 'فوري من حساباتي المرتبطة',
-                sub: 'وان كاش • جيب • جوالي • كريمي — أمر تحويل لحظي بضغطة واحدة',
+                sub:
+                    'وان كاش • جيب • جوالي • كريمي — أمر تحويل لحظي بضغطة واحدة',
                 onTap: () => go(() => showInstantLinkedAccountsSheet(context)),
               ),
               HubTile(
@@ -109,29 +122,42 @@ void showFundingHubSheet(BuildContext context) {
                 icon: Icons.storefront_rounded,
                 tint: A2Z.okOf(context),
                 title: 'عبر وكيل',
-                sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'يظهر لك الوكلاء ومتاح كل وكيل للتغذية',
+                sub: topupDisabled
+                    ? 'موقوفة مؤقتاً من الإدارة'
+                    : 'يظهر لك الوكلاء ومتاح كل وكيل للتغذية',
                 enabled: !topupDisabled,
-                onTap: topupDisabled ? null : () => go(() => showAgentFundRequestSheet(context)),
+                onTap: topupDisabled
+                    ? null
+                    : () => go(() => showAgentFundRequestSheet(context)),
               ),
               HubTile(
                 hero: true,
                 icon: Icons.account_balance_rounded,
                 tint: A2Z.infoOf(context),
                 title: 'عبر بنك',
-                sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'تظهر لك حسابات المنصة داخل البنوك',
+                sub: topupDisabled
+                    ? 'موقوفة مؤقتاً من الإدارة'
+                    : 'تظهر لك حسابات المنصة داخل البنوك',
                 enabled: !topupDisabled,
-                onTap: topupDisabled ? null : () => go(() => showBankDepositSheet(context, kind: 'BANK')),
+                onTap: topupDisabled
+                    ? null
+                    : () =>
+                          go(() => showBankDepositSheet(context, kind: 'BANK')),
               ),
               HubTile(
                 hero: true,
                 icon: Icons.smartphone_rounded,
                 tint: A2Z.warnOf(context),
                 title: 'عبر محفظة إلكترونية',
-                sub: topupDisabled ? 'موقوفة مؤقتاً من الإدارة' : 'تظهر لك محافظ المنصة',
+                sub: topupDisabled
+                    ? 'موقوفة مؤقتاً من الإدارة'
+                    : 'تظهر لك محافظ المنصة',
                 enabled: !topupDisabled,
                 onTap: topupDisabled
                     ? null
-                    : () => go(() => showBankDepositSheet(context, kind: 'EWALLET')),
+                    : () => go(
+                        () => showBankDepositSheet(context, kind: 'EWALLET'),
+                      ),
               ),
               const SizedBox(height: 2),
               // v16.9.3 (REQ العميل): حُذف رابط «من جيب آخر لديك (تبديل فوري)» —
@@ -166,7 +192,9 @@ void showFundingHubSheet(BuildContext context) {
               ),
               const SizedBox(height: 6),
               HubInfoLine(
-                icon: topupDisabled ? Icons.shield_rounded : Icons.verified_user_rounded,
+                icon: topupDisabled
+                    ? Icons.shield_rounded
+                    : Icons.verified_user_rounded,
                 text: topupDisabled
                     ? 'وضع النقدي فقط (احتياط الإدارة) — تُعاد كل القنوات فور تفعيل التغذية من الإدارة'
                     : 'المطابقة بالاسم الرباعي ورقم الهاتف + رقم العملية — ثم تحقق بشري قبل إصدار الرصيد',
@@ -216,7 +244,9 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
@@ -229,7 +259,9 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
             decoration: BoxDecoration(
               color: Theme.of(ctx).scaffoldBackgroundColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -243,17 +275,29 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                         color: A2Z.okOf(ctx).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Icon(Icons.bolt_rounded, color: A2Z.okOf(ctx), size: 24),
+                      child: Icon(
+                        Icons.bolt_rounded,
+                        color: A2Z.okOf(ctx),
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('دفع وتغذية فورية',
-                              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
-                          Text('اختر حسابك المرتبط — أمر تحويل لحظي بضغطة بلا إدخال بيانات',
-                              style: TextStyle(fontFamily: 'A2Z', fontSize: 11)),
+                          Text(
+                            'دفع وتغذية فورية',
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
+                            ),
+                          ),
+                          Text(
+                            'اختر حسابك المرتبط — أمر تحويل لحظي بضغطة بلا إدخال بيانات',
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 11),
+                          ),
                         ],
                       ),
                     ),
@@ -265,23 +309,48 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.cloud_off_rounded, size: 44, color: A2Z.destructiveOf(ctx)),
+                        Icon(
+                          Icons.cloud_off_rounded,
+                          size: 44,
+                          color: A2Z.destructiveOf(ctx),
+                        ),
                         const SizedBox(height: 12),
-                        Text('تعذر قراءة حساباتك المحفوظة',
-                            style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                        Text(
+                          'تعذر قراءة حساباتك المحفوظة',
+                          style: const TextStyle(
+                            fontFamily: 'A2Z',
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
                         const SizedBox(height: 6),
-                        Text('حدث خطأ أثناء قراءة قاعدة الحسابات على الجهاز — أعد المحاولة أو افتح «حساباتي» للتأكد',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, height: 1.6, color: A2Z.ink3Of(ctx))),
+                        Text(
+                          'حدث خطأ أثناء قراءة قاعدة الحسابات على الجهاز — أعد المحاولة أو افتح «حساباتي» للتأكد',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'A2Z',
+                            fontSize: 11.5,
+                            height: 1.6,
+                            color: A2Z.ink3Of(ctx),
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
                           onPressed: () {
                             Navigator.pop(ctx);
                             if (!context.mounted) return;
-                            showInstantLinkedAccountsSheet(context); // إعادة المحاولة فوراً
+                            showInstantLinkedAccountsSheet(
+                              context,
+                            ); // إعادة المحاولة فوراً
                           },
                           icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('إعادة المحاولة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                          label: const Text(
+                            'إعادة المحاولة',
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -291,22 +360,50 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.link_off_rounded, size: 44, color: A2Z.ink3Of(ctx)),
+                        Icon(
+                          Icons.link_off_rounded,
+                          size: 44,
+                          color: A2Z.ink3Of(ctx),
+                        ),
                         const SizedBox(height: 12),
-                        Text('ما عندك حسابات مرتبطة بعد',
-                            style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                        Text(
+                          'ما عندك حسابات مرتبطة بعد',
+                          style: const TextStyle(
+                            fontFamily: 'A2Z',
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
                         const SizedBox(height: 6),
-                        Text('أضف حسابك (وان كاش • جيب • جوالي • كريمي) واربطه بكود التحقق أو عبر API — ثم الدفع منه فوري',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, height: 1.6, color: A2Z.ink3Of(ctx))),
+                        Text(
+                          'أضف حسابك (وان كاش • جيب • جوالي • كريمي) واربطه بكود التحقق أو عبر API — ثم الدفع منه فوري',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'A2Z',
+                            fontSize: 11.5,
+                            height: 1.6,
+                            color: A2Z.ink3Of(ctx),
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
                           onPressed: () {
                             Navigator.pop(ctx);
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()));
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const PaymentMethodsPage(),
+                              ),
+                            );
                           },
                           icon: const Icon(Icons.add_card_rounded, size: 18),
-                          label: const Text('أضف واربط حسابك', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                          label: const Text(
+                            'أضف واربط حسابك',
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -325,7 +422,10 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                               decoration: BoxDecoration(
                                 color: Theme.of(ctx).colorScheme.surface,
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: A2Z.okOf(ctx).withValues(alpha: 0.4), width: 1.3),
+                                border: Border.all(
+                                  color: A2Z.okOf(ctx).withValues(alpha: 0.4),
+                                  width: 1.3,
+                                ),
                               ),
                               child: Row(
                                 children: [
@@ -333,11 +433,16 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                                     width: 42,
                                     height: 42,
                                     decoration: BoxDecoration(
-                                      color: A2Z.okOf(ctx).withValues(alpha: 0.1),
+                                      color: A2Z
+                                          .okOf(ctx)
+                                          .withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Icon(
-                                      pm.kind == 'BANK' ? Icons.account_balance_rounded : Icons.account_balance_wallet_rounded,
+                                      pm.kind == 'BANK'
+                                          ? Icons.account_balance_rounded
+                                          : Icons
+                                                .account_balance_wallet_rounded,
                                       color: A2Z.okOf(ctx),
                                       size: 21,
                                     ),
@@ -345,16 +450,32 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Text(pm.providerName,
-                                            style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5)),
-                                        Text('${pm.linkMethod == 'API' ? 'ربط API مباشر' : 'ربط بكود التحقق'} • ${pm.maskedNumber} • ${pm.currency}',
-                                            style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(ctx))),
+                                        Text(
+                                          pm.providerName,
+                                          style: const TextStyle(
+                                            fontFamily: 'A2Z',
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${pm.linkMethod == 'API' ? 'ربط API مباشر' : 'ربط بكود التحقق'} • ${pm.maskedNumber} • ${pm.currency}',
+                                          style: TextStyle(
+                                            fontFamily: 'A2Z',
+                                            fontSize: 10.5,
+                                            color: A2Z.ink3Of(ctx),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
-                                  const Icon(Icons.chevron_left_rounded, size: 20),
+                                  const Icon(
+                                    Icons.chevron_left_rounded,
+                                    size: 20,
+                                  ),
                                 ],
                               ),
                             ),
@@ -365,7 +486,8 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                 const SizedBox(height: 6),
                 HubInfoLine(
                   icon: Icons.shield_rounded,
-                  text: 'السيرفر يرسل أمر التحويل للمحفظة — تحول المال لحظياً لحساب المنصة وتُصدر نقاطك فوراً في جيبك',
+                  text:
+                      'السيرفر يرسل أمر التحويل للمحفظة — تحول المال لحظياً لحساب المنصة وتُصدر نقاطك فوراً في جيبك',
                 ),
               ],
             ),
@@ -377,13 +499,19 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
 }
 
 /// تدخل المبلغ وتنفذ أمر التحويل الفوري من الحساب المرتبط
-Future<void> _instantAmountFlow(BuildContext pageCtx, BuildContext sheetCtx, PaymentMethod pm) async {
+Future<void> _instantAmountFlow(
+  BuildContext pageCtx,
+  BuildContext sheetCtx,
+  PaymentMethod pm,
+) async {
   final amountCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
   await showModalBottomSheet(
     context: sheetCtx,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
       child: Container(
@@ -397,13 +525,26 @@ Future<void> _instantAmountFlow(BuildContext pageCtx, BuildContext sheetCtx, Pay
               children: [
                 Icon(Icons.bolt_rounded, color: A2Z.okOf(ctx), size: 22),
                 const SizedBox(width: 8),
-                Text('مبلغ العملية من ${pm.providerName}',
-                    style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15)),
+                Text(
+                  'مبلغ العملية من ${pm.providerName}',
+                  style: const TextStyle(
+                    fontFamily: 'A2Z',
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 4),
-            Text('الحساب: ${pm.maskedNumber} • ${pm.currency} — مرتبط ومفعّل للدفع الفوري',
-                style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
+            Text(
+              'الحساب: ${pm.maskedNumber} • ${pm.currency} — مرتبط ومفعّل للدفع الفوري',
+              style: TextStyle(
+                fontFamily: 'A2Z',
+                fontSize: 11,
+                color: A2Z.ink3Of(ctx),
+              ),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 14),
             TextField(
               controller: amountCtrl,
@@ -413,7 +554,9 @@ Future<void> _instantAmountFlow(BuildContext pageCtx, BuildContext sheetCtx, Pay
                 labelText: 'المبلغ (${pm.currency})',
                 hintText: '0.00',
                 prefixIcon: const Icon(Icons.payments_rounded),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -422,14 +565,27 @@ Future<void> _instantAmountFlow(BuildContext pageCtx, BuildContext sheetCtx, Pay
               decoration: InputDecoration(
                 labelText: 'الغرض (اختياري — تغذية / دفع / استرداد)',
                 prefixIcon: const Icon(Icons.edit_note_rounded),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(ctx), foregroundColor: Theme.of(ctx).brightness == Brightness.dark ? Colors.black : Colors.white),
+              style: FilledButton.styleFrom(
+                backgroundColor: A2Z.okOf(ctx),
+                foregroundColor: Theme.of(ctx).brightness == Brightness.dark
+                    ? Colors.black
+                    : Colors.white,
+              ),
               icon: const Icon(Icons.bolt_rounded, size: 18),
-              label: const Text('أرسل أمر التحويل الفوري', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+              label: const Text(
+                'أرسل أمر التحويل الفوري',
+                style: TextStyle(
+                  fontFamily: 'A2Z',
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
               onPressed: () async {
                 final v = double.tryParse(amountCtrl.text.replaceAll(',', ''));
                 if (v == null || v <= 0) {
@@ -456,7 +612,6 @@ Future<void> _instantAmountFlow(BuildContext pageCtx, BuildContext sheetCtx, Pay
     ),
   );
 }
-
 
 // ============================================================
 // أدوات مشتركة لمركز العمليات المالية
@@ -614,7 +769,11 @@ class HubTile extends StatelessWidget {
                       color: effectiveTint.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(hero ? 14 : 12),
                     ),
-                    child: Icon(icon, size: hero ? 24 : 20, color: effectiveTint),
+                    child: Icon(
+                      icon,
+                      size: hero ? 24 : 20,
+                      color: effectiveTint,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -626,7 +785,9 @@ class HubTile extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: hero ? 15 : 13,
-                            fontWeight: hero ? FontWeight.w900 : FontWeight.w800,
+                            fontWeight: hero
+                                ? FontWeight.w900
+                                : FontWeight.w800,
                             color: enabled ? cs.onSurface : cs.onSurfaceVariant,
                             height: 1.3,
                           ),
@@ -774,6 +935,7 @@ class HubChoiceChip extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: active ? cs.primary : cs.surface,

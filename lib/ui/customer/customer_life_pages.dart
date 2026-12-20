@@ -31,7 +31,8 @@ const Map<String, List<Color>> _serviceGradients = {
 };
 
 List<Color> _svcGrad(String category) =>
-    _serviceGradients[category] ?? [const Color(0xFF94A3B8), const Color(0xFF475569)];
+    _serviceGradients[category] ??
+    [const Color(0xFF94A3B8), const Color(0xFF475569)];
 
 const Map<String, String> _currencyFlags = {
   'YER': '🇾🇪',
@@ -44,9 +45,13 @@ const Map<String, String> _currencyFlags = {
 String _flag(String? cur) => _currencyFlags[cur] ?? '💰';
 
 /// رسالة خطأ ودية للمستخدم: يعرض نص الاستثناء فقط إذا كان رسالة نظام عربية، وإلا رسالة عامة
-String _friendlyError(Object e, {String fallback = 'تعذر إتمام العملية — حاول مرة أخرى'}) {
+String _friendlyError(
+  Object e, {
+  String fallback = 'تعذر إتمام العملية — حاول مرة أخرى',
+}) {
   final msg = e.toString().replaceFirst('Exception: ', '').trim();
-  final isSystemMessage = RegExp(r'[\u0600-\u06FF]').hasMatch(msg) && msg.length <= 160;
+  final isSystemMessage =
+      RegExp(r'[\u0600-\u06FF]').hasMatch(msg) && msg.length <= 160;
   return isSystemMessage ? msg : fallback;
 }
 
@@ -101,15 +106,22 @@ class _FamilyPageState extends State<FamilyPage> {
                   child: SectionHead(
                     icon: '👨‍👩‍👧',
                     title: 'مركز العائلة',
-                    sub: 'أطعم أفراد عائلتك في أي دولة — ضمن سقف شهري مريح وواضح',
+                    sub:
+                        'أطعم أفراد عائلتك في أي دولة — ضمن سقف شهري مريح وواضح',
                   ),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => setState(() => _showCreate = !_showCreate),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('+ مجموعة عائلية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  label: const Text(
+                    '+ مجموعة عائلية',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                 ),
               ],
@@ -124,15 +136,25 @@ class _FamilyPageState extends State<FamilyPage> {
                 decoration: BoxDecoration(
                   color: A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: A2Z.primaryOf(context).withValues(alpha: 0.3),
+                  ),
                   boxShadow: [
-                    BoxShadow(color: A2Z.primaryOf(context).withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 4)),
+                    BoxShadow(
+                      color: A2Z.primaryOf(context).withValues(alpha: 0.08),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
                   ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-          const SectionHead(icon: '', title: 'مجموعة عائلية جديدة', sub: 'أنشئ مجموعتك وأضف أفراد عائلتك في أي دولة'),
+                    const SectionHead(
+                      icon: '',
+                      title: 'مجموعة عائلية جديدة',
+                      sub: 'أنشئ مجموعتك وأضف أفراد عائلتك في أي دولة',
+                    ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _groupNameCtrl,
@@ -149,7 +171,11 @@ class _FamilyPageState extends State<FamilyPage> {
                           : () async {
                               final name = _groupNameCtrl.text.trim();
                               if (name.isEmpty) {
-                                toast(context, 'يرجى إدخال اسم المجموعة', error: true);
+                                toast(
+                                  context,
+                                  'يرجى إدخال اسم المجموعة',
+                                  error: true,
+                                );
                                 return;
                               }
                               setState(() => _busy = true);
@@ -161,7 +187,10 @@ class _FamilyPageState extends State<FamilyPage> {
                                   _groupNameCtrl.clear();
                                   _busy = false;
                                 });
-                                toast(context, 'أُنشئت المجموعة العائلية بنجاح');
+                                toast(
+                                  context,
+                                  'أُنشئت المجموعة العائلية بنجاح',
+                                );
                                 app.bump();
                               } catch (e) {
                                 if (!context.mounted) return;
@@ -170,7 +199,14 @@ class _FamilyPageState extends State<FamilyPage> {
                               }
                             },
                       child: _busy
-                          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Theme.of(context).colorScheme.onPrimary,
+                              ),
+                            )
                           : const Text('إنشاء المجموعة'),
                     ),
                   ],
@@ -185,11 +221,18 @@ class _FamilyPageState extends State<FamilyPage> {
                 if (snapGroup.hasError) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: ErrorRetryCard(label: 'تعذر تحميل المجموعة العائلية', onRetry: () => app.bump()),
+                    child: ErrorRetryCard(
+                      label: 'تعذر تحميل المجموعة العائلية',
+                      onRetry: () => app.bump(),
+                    ),
                   );
                 }
-                if (snapGroup.connectionState == ConnectionState.waiting && !snapGroup.hasData) {
-                  return const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: LoadingView());
+                if (snapGroup.connectionState == ConnectionState.waiting &&
+                    !snapGroup.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40),
+                    child: LoadingView(),
+                  );
                 }
                 final group = snapGroup.data;
                 if (group == null) {
@@ -202,12 +245,28 @@ class _FamilyPageState extends State<FamilyPage> {
                     ),
                     child: Column(
                       children: [
-                        Icon(Icons.family_restroom_rounded, size: 48, color: A2Z.primaryOf(context)),
+                        Icon(
+                          Icons.family_restroom_rounded,
+                          size: 48,
+                          color: A2Z.primaryOf(context),
+                        ),
                         const SizedBox(height: 10),
-                        const Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                        const Text(
+                          'لا توجد مجموعات عائلية بعد',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                          ),
+                        ),
                         const SizedBox(height: 6),
-                        Text('أنشئ مجموعتك وأضف أفراد عائلتك في أي دولة وغذِّهم بضغطة واحدة',
-                            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
+                        Text(
+                          'أنشئ مجموعتك وأضف أفراد عائلتك في أي دولة وغذِّهم بضغطة واحدة',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: A2Z.ink3Of(context),
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
                           onPressed: () => setState(() => _showCreate = true),
@@ -243,31 +302,66 @@ class _FamilyPageState extends State<FamilyPage> {
                                 height: 44,
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
-                                    colors: [Color(0xFF1E88E5), Color(0xFF0D47A1)],
+                                    colors: [
+                                      Color(0xFF1E88E5),
+                                      Color(0xFF0D47A1),
+                                    ],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   ),
                                   borderRadius: BorderRadius.circular(14),
                                   boxShadow: [
-                                    BoxShadow(color: A2Z.primaryOf(context).withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3)),
+                                    BoxShadow(
+                                      color: A2Z
+                                          .primaryOf(context)
+                                          .withValues(alpha: 0.25),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
                                   ],
                                 ),
                                 alignment: Alignment.center,
-                                child: const Icon(Icons.family_restroom_rounded, size: 22, color: Colors.white),
+                                child: const Icon(
+                                  Icons.family_restroom_rounded,
+                                  size: 22,
+                                  color: Colors.white,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(group.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
+                                  Text(
+                                    group.name,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 15,
+                                      color: A2Z.inkOf(context),
+                                    ),
+                                  ),
                                   const SizedBox(height: 2),
                                   Row(
                                     children: [
                                       if (isHead)
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                          decoration: BoxDecoration(color: A2Z.infoSoftOf(context), borderRadius: BorderRadius.circular(6)),
-                                          child: Text('أنت رب العائلة', style: TextStyle(fontSize: 10, color: A2Z.primaryOf(context), fontWeight: FontWeight.w800)),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 1.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: A2Z.infoSoftOf(context),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'أنت رب العائلة',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: A2Z.primaryOf(context),
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
                                         ),
                                     ],
                                   ),
@@ -278,11 +372,28 @@ class _FamilyPageState extends State<FamilyPage> {
                           if (isHead)
                             OutlinedButton.icon(
                               onPressed: () => setState(() {
-                                _addMemberGroupId = (_addMemberGroupId == group.id) ? null : group.id;
+                                _addMemberGroupId =
+                                    (_addMemberGroupId == group.id)
+                                    ? null
+                                    : group.id;
                               }),
-                              icon: const Icon(Icons.person_add_alt_1, size: 16),
-                              label: const Text('+ عضو', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+                              icon: const Icon(
+                                Icons.person_add_alt_1,
+                                size: 16,
+                              ),
+                              label: const Text(
+                                '+ عضو',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -300,7 +411,13 @@ class _FamilyPageState extends State<FamilyPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Text('إضافة عضو برقم الهاتف (يجب أن يكون مسجلاً بالنظام):', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                              const Text(
+                                'إضافة عضو برقم الهاتف (يجب أن يكون مسجلاً بالنظام):',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 11.5,
+                                ),
+                              ),
                               const SizedBox(height: 8),
                               Row(
                                 children: [
@@ -308,7 +425,13 @@ class _FamilyPageState extends State<FamilyPage> {
                                     child: TextField(
                                       controller: _memberPhoneCtrl,
                                       keyboardType: TextInputType.phone,
-                                      decoration: const InputDecoration(hintText: '770000004', prefixIcon: Icon(Icons.phone_android, size: 18)),
+                                      decoration: const InputDecoration(
+                                        hintText: '770000004',
+                                        prefixIcon: Icon(
+                                          Icons.phone_android,
+                                          size: 18,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -316,23 +439,35 @@ class _FamilyPageState extends State<FamilyPage> {
                                     onPressed: _busy
                                         ? null
                                         : () async {
-                                            final phone = _memberPhoneCtrl.text.trim();
+                                            final phone = _memberPhoneCtrl.text
+                                                .trim();
                                             if (phone.isEmpty) return;
                                             setState(() => _busy = true);
                                             try {
-                                              await app.repo.addFamilyMember(me.id, group.id, phone);
+                                              await app.repo.addFamilyMember(
+                                                me.id,
+                                                group.id,
+                                                phone,
+                                              );
                                               if (!context.mounted) return;
                                               setState(() {
                                                 _addMemberGroupId = null;
                                                 _memberPhoneCtrl.clear();
                                                 _busy = false;
                                               });
-                                              toast(context, 'أُضيف العضو لمجموعتك العائلية بنجاح');
+                                              toast(
+                                                context,
+                                                'أُضيف العضو لمجموعتك العائلية بنجاح',
+                                              );
                                               app.bump();
                                             } catch (e) {
                                               if (!context.mounted) return;
                                               setState(() => _busy = false);
-                                              toast(context, _friendlyError(e), error: true);
+                                              toast(
+                                                context,
+                                                _friendlyError(e),
+                                                error: true,
+                                              );
                                             }
                                           },
                                     child: const Text('إضافة'),
@@ -353,26 +488,41 @@ class _FamilyPageState extends State<FamilyPage> {
                           if (snapMem.hasError) {
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: ErrorRetryCard(label: 'تعذر تحميل أعضاء المجموعة', onRetry: () => app.bump()),
+                              child: ErrorRetryCard(
+                                label: 'تعذر تحميل أعضاء المجموعة',
+                                onRetry: () => app.bump(),
+                              ),
                             );
                           }
-                          if (snapMem.connectionState == ConnectionState.waiting && !snapMem.hasData) {
-                            return const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LoadingView());
+                          if (snapMem.connectionState ==
+                                  ConnectionState.waiting &&
+                              !snapMem.hasData) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: LoadingView(),
+                            );
                           }
                           final members = snapMem.data ?? [];
                           if (members.isEmpty) {
                             return Padding(
                               padding: EdgeInsets.symmetric(vertical: 20),
                               child: Center(
-                                child: Text('لا يوجد أعضاء مضافون بعد — انقر على "+ عضو" لإضافة أفراد عائلتك',
-                                    style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
+                                child: Text(
+                                  'لا يوجد أعضاء مضافون بعد — انقر على "+ عضو" لإضافة أفراد عائلتك',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: A2Z.ink3Of(context),
+                                  ),
+                                ),
                               ),
                             );
                           }
 
                           return Column(
                             children: members.map((m) {
-                              final pct = (m.monthlyUsd / m.monthlyLimitUsd * 100).clamp(0.0, 100.0);
+                              final pct =
+                                  (m.monthlyUsd / m.monthlyLimitUsd * 100)
+                                      .clamp(0.0, 100.0);
                               final isHigh = pct > 85;
 
                               return Container(
@@ -381,10 +531,13 @@ class _FamilyPageState extends State<FamilyPage> {
                                 decoration: BoxDecoration(
                                   color: A2Z.softBgOf(context),
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: A2Z.lineOf(context)),
+                                  border: Border.all(
+                                    color: A2Z.lineOf(context),
+                                  ),
                                 ),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     // بيانات العضو
                                     Row(
@@ -395,55 +548,114 @@ class _FamilyPageState extends State<FamilyPage> {
                                           decoration: BoxDecoration(
                                             gradient: LinearGradient(
                                               colors: m.isVerified
-                                                  ? [const Color(0xFF34D399), const Color(0xFF0D9488)]
-                                                  : [const Color(0xFF94A3B8), const Color(0xFF475569)],
+                                                  ? [
+                                                      const Color(0xFF34D399),
+                                                      const Color(0xFF0D9488),
+                                                    ]
+                                                  : [
+                                                      const Color(0xFF94A3B8),
+                                                      const Color(0xFF475569),
+                                                    ],
                                               begin: Alignment.topLeft,
                                               end: Alignment.bottomRight,
                                             ),
-                                            borderRadius: BorderRadius.circular(12),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                           alignment: Alignment.center,
                                           child: Text(
-                                            m.name.isNotEmpty ? m.name.characters.first : '👤',
-                                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+                                            m.name.isNotEmpty
+                                                ? m.name.characters.first
+                                                : '👤',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 16,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
-                                              Text(m.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                                              Text(
+                                                m.name,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w900,
+                                                  fontSize: 13.5,
+                                                  color: A2Z.inkOf(context),
+                                                ),
+                                              ),
                                               const SizedBox(height: 2),
                                               Text(
                                                 '${m.country} • ${m.phone}',
-                                                style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontFamily: 'A2Z'),
-                                                textDirection: TextDirection.ltr,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: A2Z.ink3Of(context),
+                                                  fontFamily: 'A2Z',
+                                                ),
+                                                textDirection:
+                                                    TextDirection.ltr,
                                               ),
                                             ],
                                           ),
                                         ),
                                         // شارة التوثيق
-                                        StatusChip(m.isVerified ? 'موثق' : 'غير موثق', tone: m.isVerified ? 'ok' : 'warn', small: true),
+                                        StatusChip(
+                                          m.isVerified ? 'موثق' : 'غير موثق',
+                                          tone: m.isVerified ? 'ok' : 'warn',
+                                          small: true,
+                                        ),
                                         const SizedBox(width: 8),
                                         // أزرار العمليات لرب الأسرة
                                         if (isHead) ...[
                                           FilledButton.icon(
                                             style: FilledButton.styleFrom(
-                                              backgroundColor: A2Z.primaryOf(context),
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                              backgroundColor: A2Z.primaryOf(
+                                                context,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 6,
+                                                  ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
                                             ),
-                                            onPressed: () => _openFundSheet(context, m),
-                                            icon: const Icon(Icons.bolt, size: 15),
-                                            label: const Text('تغذية', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                                            onPressed: () =>
+                                                _openFundSheet(context, m),
+                                            icon: const Icon(
+                                              Icons.bolt,
+                                              size: 15,
+                                            ),
+                                            label: const Text(
+                                              'تغذية',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w900,
+                                              ),
+                                            ),
                                           ),
                                           if (!m.isVerified) ...[
                                             const SizedBox(width: 4),
                                             IconButton(
-                                              tooltip: 'سحب رب الأسرة (غير موثق)',
-                                              icon: Icon(Icons.arrow_downward, size: 18, color: A2Z.warnOf(context)),
-                                              onPressed: () => _openWithdrawSheet(context, m),
+                                              tooltip:
+                                                  'سحب رب الأسرة (غير موثق)',
+                                              icon: Icon(
+                                                Icons.arrow_downward,
+                                                size: 18,
+                                                color: A2Z.warnOf(context),
+                                              ),
+                                              onPressed: () =>
+                                                  _openWithdrawSheet(
+                                                    context,
+                                                    m,
+                                                  ),
                                             ),
                                           ],
                                         ],
@@ -458,16 +670,26 @@ class _FamilyPageState extends State<FamilyPage> {
                                         value: pct / 100.0,
                                         minHeight: 6,
                                         backgroundColor: A2Z.lineOf(context),
-                                        valueColor: AlwaysStoppedAnimation<Color>(isHigh ? A2Z.destructiveOf(context) : A2Z.primaryOf(context)),
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                              isHigh
+                                                  ? A2Z.destructiveOf(context)
+                                                  : A2Z.primaryOf(context),
+                                            ),
                                       ),
                                     ),
                                     const SizedBox(height: 4),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'الشهر: ${m.monthlyUsd.toStringAsFixed(1)}\$ / حد ${m.monthlyLimitUsd.toInt()}\$',
-                                          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontFamily: 'A2Z'),
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            color: A2Z.ink3Of(context),
+                                            fontFamily: 'A2Z',
+                                          ),
                                           textDirection: TextDirection.ltr,
                                         ),
                                         Text(
@@ -475,7 +697,9 @@ class _FamilyPageState extends State<FamilyPage> {
                                           style: TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w900,
-                                            color: isHigh ? A2Z.destructiveOf(context) : A2Z.ink3Of(context),
+                                            color: isHigh
+                                                ? A2Z.destructiveOf(context)
+                                                : A2Z.ink3Of(context),
                                             fontFamily: 'A2Z',
                                           ),
                                         ),
@@ -528,18 +752,36 @@ class _FamilyPageState extends State<FamilyPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('سحب من محفظة ${member.name}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              Text(
+                'سحب من محفظة ${member.name}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 17,
+                ),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 4),
-              Text('متاح فقط لأفراد غير موثقين ونفس الدولة — حماية لأموال الموثقين', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
+              Text(
+                'متاح فقط لأفراد غير موثقين ونفس الدولة — حماية لأموال الموثقين',
+                style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 14),
               TextField(
                 controller: c,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'المبلغ (ر.ي)', prefixIcon: Icon(Icons.money_off)),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'المبلغ (ر.ي)',
+                  prefixIcon: Icon(Icons.money_off),
+                ),
               ),
               const SizedBox(height: 16),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: A2Z.destructiveOf(context),
+                ),
                 onPressed: () async {
                   final app = ctx.read<AppState>();
                   final amt = Money.parse(c.text);
@@ -547,9 +789,20 @@ class _FamilyPageState extends State<FamilyPage> {
                     toast(ctx, 'يرجى إدخال مبلغ صحيح', error: true);
                     return;
                   }
-                  final ok = await confirmMoney(ctx, title: 'سحب رب الأسرة', amountLine: '${Money.fmt(amt, withSymbol: true)} من ${member.name}', confirmLabel: 'سحب', danger: true);
+                  final ok = await confirmMoney(
+                    ctx,
+                    title: 'سحب رب الأسرة',
+                    amountLine:
+                        '${Money.fmt(amt, withSymbol: true)} من ${member.name}',
+                    confirmLabel: 'سحب',
+                    danger: true,
+                  );
                   if (!ok || !ctx.mounted) return;
-                  final r = await app.eng.familyWithdraw(headUserId: app.me!.id, memberUserId: member.userId, amount: amt);
+                  final r = await app.eng.familyWithdraw(
+                    headUserId: app.me!.id,
+                    memberUserId: member.userId,
+                    amount: amt,
+                  );
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx);
                   toast(context, r.message, error: !r.ok);
@@ -595,7 +848,9 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
     final me = app.me!;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
@@ -606,16 +861,36 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
           future: app.repo.pockets(me.id),
           builder: (context, snap) {
             if (snap.hasError) {
-              return SizedBox(height: 240, child: ErrorRetryCard(label: 'تعذر تحميل الجيوب', onRetry: () => app.bump()));
+              return SizedBox(
+                height: 240,
+                child: ErrorRetryCard(
+                  label: 'تعذر تحميل الجيوب',
+                  onRetry: () => app.bump(),
+                ),
+              );
             }
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData) {
               return const SizedBox(height: 220, child: LoadingView());
             }
-            final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
+            final pockets = (snap.data ?? [])
+                .where((p) => p.currency != null)
+                .toList();
             if (_pocketId == null && pockets.isNotEmpty) {
               _pocketId = pockets.first.id;
             }
-            final selPocket = pockets.firstWhere((p) => p.id == _pocketId, orElse: () => pockets.firstOrNull ?? Pocket(id: 1, userId: me.id, number: 1, currency: 'YER', balance: 0));
+            final selPocket = pockets.firstWhere(
+              (p) => p.id == _pocketId,
+              orElse: () =>
+                  pockets.firstOrNull ??
+                  Pocket(
+                    id: 1,
+                    userId: me.id,
+                    number: 1,
+                    currency: 'YER',
+                    balance: 0,
+                  ),
+            );
 
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -628,7 +903,11 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     Flexible(
                       child: Row(
                         children: [
-                          Icon(Icons.savings_rounded, size: 24, color: A2Z.primaryOf(context)),
+                          Icon(
+                            Icons.savings_rounded,
+                            size: 24,
+                            color: A2Z.primaryOf(context),
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -636,12 +915,23 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                               children: [
                                 Text(
                                   'تغذية ${widget.member.name}',
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 16,
+                                    color: A2Z.inkOf(context),
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                Text('السقف اليومي ${widget.member.dailyLimitUsd.toInt()}\$ — والشهري ${widget.member.monthlyLimitUsd.toInt()}\$ حسب التوثيق',
-                                    style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                Text(
+                                  'السقف اليومي ${widget.member.dailyLimitUsd.toInt()}\$ — والشهري ${widget.member.monthlyLimitUsd.toInt()}\$ حسب التوثيق',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: A2Z.ink3Of(context),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ],
                             ),
                           ),
@@ -664,15 +954,36 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     decoration: BoxDecoration(
                       color: A2Z.okSoftOf(context),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
+                      border: Border.all(
+                        color: A2Z.okOf(context).withValues(alpha: 0.35),
+                      ),
                     ),
                     child: Column(
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 36, color: A2Z.okOf(context)),
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 36,
+                          color: A2Z.okOf(context),
+                        ),
                         const SizedBox(height: 8),
-                        Text('وصلت التغذية بنجاح!', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.okOf(context))),
+                        Text(
+                          'وصلت التغذية بنجاح!',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: A2Z.okOf(context),
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text('رقم القيد المحاسبي: $_receiptEntry', style: TextStyle(fontSize: 12, fontFamily: 'A2Z', color: A2Z.okOf(context), fontWeight: FontWeight.bold)),
+                        Text(
+                          'رقم القيد المحاسبي: $_receiptEntry',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontFamily: 'A2Z',
+                            color: A2Z.okOf(context),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -691,12 +1002,18 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     decoration: BoxDecoration(
                       color: A2Z.infoSoftOf(context),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
+                      border: Border.all(
+                        color: A2Z.infoOf(context).withValues(alpha: 0.35),
+                      ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.public_rounded, size: 20, color: A2Z.brandTextOf(context)),
+                        Icon(
+                          Icons.public_rounded,
+                          size: 20,
+                          color: A2Z.brandTextOf(context),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
@@ -706,11 +1023,20 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                                 _isCrossBorder
                                     ? 'القيد سيمر عبر المقاصة الدولية 1103 (عابر للحدود) — سيتأكد النظام من السقوف والعقوبات تلقائياً'
                                     : 'القيد سيمر عبر المقاصة 1103 — سيتأكد النظام من السقوف والعقوبات تلقائياً',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: A2Z.primaryOf(context)),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
+                                  color: A2Z.primaryOf(context),
+                                ),
                               ),
                               const SizedBox(height: 2),
-                              Text('عند التنفيذ: قيد عابر للحدود بعملتين إن اختلفت (جسر بنكي) أو بعملة واحدة عبر المقاصة.',
-                                  style: TextStyle(fontSize: 10, color: A2Z.primaryOf(context))),
+                              Text(
+                                'عند التنفيذ: قيد عابر للحدود بعملتين إن اختلفت (جسر بنكي) أو بعملة واحدة عبر المقاصة.',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: A2Z.primaryOf(context),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -721,7 +1047,14 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
 
                   // جدول خطوط القيد المحاسبي
                   if (_previewLines != null) ...[
-                    Text('ملخص القيد المزدوج:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: A2Z.ink3Of(context))),
+                    Text(
+                      'ملخص القيد المزدوج:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11.5,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.all(10),
@@ -740,16 +1073,43 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(isDebit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 11,
-                                        color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context)),
+                                    Icon(
+                                      isDebit
+                                          ? Icons.arrow_upward_rounded
+                                          : Icons.arrow_downward_rounded,
+                                      size: 11,
+                                      color: isDebit
+                                          ? A2Z.destructiveOf(context)
+                                          : A2Z.okOf(context),
+                                    ),
                                     const SizedBox(width: 3),
-                                    Text(isDebit ? 'مدين' : 'دائن',
-                                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10.5, color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context))),
+                                    Text(
+                                      isDebit ? 'مدين' : 'دائن',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 10.5,
+                                        color: isDebit
+                                            ? A2Z.destructiveOf(context)
+                                            : A2Z.okOf(context),
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(width: 6),
-                                Expanded(child: Text(l['account'].toString(), style: const TextStyle(fontSize: 11))),
-                                Text(l['amount'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'A2Z')),
+                                Expanded(
+                                  child: Text(
+                                    l['account'].toString(),
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                ),
+                                Text(
+                                  l['amount'].toString(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    fontFamily: 'A2Z',
+                                  ),
+                                ),
                               ],
                             ),
                           );
@@ -769,9 +1129,20 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: FilledButton(
-                          onPressed: _busy ? null : () => _executeFund(app, me.id, dryRun: false),
+                          onPressed: _busy
+                              ? null
+                              : () => _executeFund(app, me.id, dryRun: false),
                           child: _busy
-                              ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
+                              ? SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimary,
+                                  ),
+                                )
                               : const Text('تأكيد التغذية'),
                         ),
                       ),
@@ -785,7 +1156,10 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     items: pockets.map((p) {
                       return DropdownMenuItem<int>(
                         value: p.id,
-                        child: Text('${_flag(p.currency)} جيب ${p.number} — ${p.currency} (رصيد: ${Money.fmt(p.balance)})', style: const TextStyle(fontSize: 13)),
+                        child: Text(
+                          '${_flag(p.currency)} جيب ${p.number} — ${p.currency} (رصيد: ${Money.fmt(p.balance)})',
+                          style: const TextStyle(fontSize: 13),
+                        ),
                       );
                     }).toList(),
                     onChanged: (val) => setState(() => _pocketId = val),
@@ -793,7 +1167,9 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _amountCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: InputDecoration(
                       labelText: 'المبلغ (${selPocket.currency})',
                       prefixIcon: const Icon(Icons.payments_outlined),
@@ -804,16 +1180,31 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     spacing: 8,
                     children: [50, 100, 250, 500].map((amt) {
                       return ActionChip(
-                        label: Text('$amt', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.bold)),
+                        label: Text(
+                          '$amt',
+                          style: const TextStyle(
+                            fontFamily: 'A2Z',
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         onPressed: () => _amountCtrl.text = '$amt',
                       );
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: _busy ? null : () => _executeFund(app, me.id, dryRun: true),
+                    onPressed: _busy
+                        ? null
+                        : () => _executeFund(app, me.id, dryRun: true),
                     child: _busy
-                        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.onPrimary,
+                            ),
+                          )
                         : const Text('متابعة للمعاينة →'),
                   ),
                 ],
@@ -873,7 +1264,14 @@ class BillsPage extends StatefulWidget {
 class _BillsPageState extends State<BillsPage> {
   final _searchCtrl = TextEditingController();
   late String _selectedCat;
-  final List<String> _serviceOrder = ['كهرباء', 'مياه', 'إنترنت', 'اتصالات', 'غاز', 'ألعاب وتطبيقات'];
+  final List<String> _serviceOrder = [
+    'كهرباء',
+    'مياه',
+    'إنترنت',
+    'اتصالات',
+    'غاز',
+    'ألعاب وتطبيقات',
+  ];
 
   @override
   void initState() {
@@ -896,7 +1294,11 @@ class _BillsPageState extends State<BillsPage> {
       appBar: AppBar(
         title: const Text('سداد الفواتير'),
         actions: [
-          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: () => app.bump()),
+          IconButton(
+            tooltip: 'تحديث',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => app.bump(),
+          ),
         ],
       ),
       body: FutureBuilder<List<dynamic>>(
@@ -906,9 +1308,16 @@ class _BillsPageState extends State<BillsPage> {
           app.repo.myBills(me.id),
         ]),
         builder: (context, snap) {
-          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل مزودي الخدمة والفواتير', onRetry: () => app.bump());
-          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const LoadingView(label: 'جارٍ جلب مزودي الخدمات والفواتير…');
+          if (snap.hasError)
+            return ErrorRetryCard(
+              label: 'تعذر تحميل مزودي الخدمة والفواتير',
+              onRetry: () => app.bump(),
+            );
+          if (snap.connectionState == ConnectionState.waiting &&
+              !snap.hasData) {
+            return const LoadingView(
+              label: 'جارٍ جلب مزودي الخدمات والفواتير…',
+            );
           }
 
           final providers = snap.data![0] as List<BillProvider>;
@@ -917,16 +1326,25 @@ class _BillsPageState extends State<BillsPage> {
 
           final query = _searchCtrl.text.trim();
           final filtered = providers.where((p) {
-            final matchCat = _selectedCat == 'الكل' || p.category == _selectedCat;
-            final matchQ = query.isEmpty || p.name.contains(query) || p.category.contains(query);
+            final matchCat =
+                _selectedCat == 'الكل' || p.category == _selectedCat;
+            final matchQ =
+                query.isEmpty ||
+                p.name.contains(query) ||
+                p.category.contains(query);
             return matchCat && matchQ;
           }).toList();
 
-          final mostUsed = providers.where((p) => p.myUsage > 0).toList()..sort((a, b) => b.myUsage.compareTo(a.myUsage));
+          final mostUsed = providers.where((p) => p.myUsage > 0).toList()
+            ..sort((a, b) => b.myUsage.compareTo(a.myUsage));
 
           // الفئات المتاحة فعلياً
           final presentCats = providers.map((p) => p.category).toSet();
-          final categories = ['الكل', ..._serviceOrder.where((c) => presentCats.contains(c)), ...presentCats.where((c) => !_serviceOrder.contains(c))];
+          final categories = [
+            'الكل',
+            ..._serviceOrder.where((c) => presentCats.contains(c)),
+            ...presentCats.where((c) => !_serviceOrder.contains(c)),
+          ];
 
           return RefreshIndicator(
             onRefresh: () async => app.bump(),
@@ -934,7 +1352,11 @@ class _BillsPageState extends State<BillsPage> {
               padding: const EdgeInsets.all(16),
               children: [
                 // ترويسة الصفحة
-        const SectionHead(icon: '', title: 'سداد الفواتير', sub: 'كهرباء ومياه وإنترنت واتصالات وغاز — فوراً وبأمان'),
+                const SectionHead(
+                  icon: '',
+                  title: 'سداد الفواتير',
+                  sub: 'كهرباء ومياه وإنترنت واتصالات وغاز — فوراً وبأمان',
+                ),
                 const SizedBox(height: 12),
 
                 // حقل البحث
@@ -958,31 +1380,53 @@ class _BillsPageState extends State<BillsPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // شريط الفئات الأفقي
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: categories.map((c) {
-                      final isSel = _selectedCat == c;
-                      final count = c == 'الكل' ? providers.length : providers.where((p) => p.category == c).length;
-                      return Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: ChoiceChip(
-                          selected: isSel,
-                          showCheckmark: false,
-                          label: Row(
-                            children: [
-                              if (c != 'الكل') ...[Text(_svcIcon(c)), const SizedBox(width: 4)],
-                              Text(c),
-                              const SizedBox(width: 4),
-                              Text('($count)', style: TextStyle(fontSize: 10, color: isSel ? Colors.white70 : A2Z.inkSoftOf(context))),
-                            ],
-                          ),
-                          onSelected: (_) => setState(() => _selectedCat = c),
-                        ),
-                      );
-                    }).toList(),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('bill-category-$_selectedCat'),
+                  initialValue: _selectedCat,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(14),
+                  decoration: InputDecoration(
+                    labelText: 'تصفية حسب نوع الخدمة',
+                    prefixIcon: const Icon(Icons.filter_list_rounded),
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
+                  items: categories.map((category) {
+                    final count = category == 'الكل'
+                        ? providers.length
+                        : providers
+                              .where(
+                                (provider) => provider.category == category,
+                              )
+                              .length;
+                    return DropdownMenuItem<String>(
+                      value: category,
+                      child: Row(
+                        children: [
+                          if (category != 'الكل') ...[
+                            Text(_svcIcon(category)),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(child: Text(category)),
+                          Text(
+                            '$count خدمة',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: A2Z.ink3Of(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (category) {
+                    if (category != null) {
+                      setState(() => _selectedCat = category);
+                    }
+                  },
                 ),
                 const SizedBox(height: 18),
 
@@ -990,9 +1434,22 @@ class _BillsPageState extends State<BillsPage> {
                 if (mostUsed.isNotEmpty && query.isEmpty) ...[
                   Row(
                     children: [
-                      Text('الأكثر استخداماً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                      Text(
+                        'الأكثر استخداماً',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
+                          color: A2Z.inkOf(context),
+                        ),
+                      ),
                       SizedBox(width: 6),
-                      Text('حسب سجل سدادك', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                      Text(
+                        'حسب سجل سدادك',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: A2Z.ink3Of(context),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -1017,7 +1474,13 @@ class _BillsPageState extends State<BillsPage> {
                               ),
                               borderRadius: BorderRadius.circular(16),
                               boxShadow: [
-                                BoxShadow(color: const Color(0xFF0A1F44).withValues(alpha: 0.2), blurRadius: 10, offset: const Offset(0, 4)),
+                                BoxShadow(
+                                  color: const Color(
+                                    0xFF0A1F44,
+                                  ).withValues(alpha: 0.2),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
                               ],
                             ),
                             child: Column(
@@ -1027,15 +1490,36 @@ class _BillsPageState extends State<BillsPage> {
                                   width: 38,
                                   height: 38,
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(colors: _svcGrad(p.category)),
+                                    gradient: LinearGradient(
+                                      colors: _svcGrad(p.category),
+                                    ),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   alignment: Alignment.center,
-                                  child: Text(_svcIcon(p.category), style: const TextStyle(fontSize: 20)),
+                                  child: Text(
+                                    _svcIcon(p.category),
+                                    style: const TextStyle(fontSize: 20),
+                                  ),
                                 ),
                                 const SizedBox(height: 6),
-                                Text(p.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                Text('${p.myUsage} سداد', style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontFamily: 'A2Z')),
+                                Text(
+                                  p.name,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 11,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  '${p.myUsage} سداد',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 9.5,
+                                    fontFamily: 'A2Z',
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -1049,9 +1533,22 @@ class _BillsPageState extends State<BillsPage> {
                 // 2) المفضلة (أرقام الحسابات المحفوظة)
                 Row(
                   children: [
-                    Text('المفضلة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                    Text(
+                      'المفضلة',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: A2Z.inkOf(context),
+                      ),
+                    ),
                     SizedBox(width: 6),
-                    Text('أرقامك وحساباتك المحفوظة', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                    Text(
+                      'أرقامك وحساباتك المحفوظة',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -1061,11 +1558,20 @@ class _BillsPageState extends State<BillsPage> {
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: A2Z.lineOf(context), style: BorderStyle.solid),
+                      border: Border.all(
+                        color: A2Z.lineOf(context),
+                        style: BorderStyle.solid,
+                      ),
                     ),
                     child: Center(
-                      child: Text('لا مفضلة بعد — اسدد أي فاتورة وسيُعرض عليك حفظ رقم الحساب هنا — كما في جيب تماماً',
-                          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                      child: Text(
+                        'لا مفضلة بعد — اسدد أي فاتورة وسيُعرض عليك حفظ رقم الحساب هنا — كما في جيب تماماً',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: A2Z.ink3Of(context),
+                        ),
+                      ),
                     ),
                   )
                 else
@@ -1080,24 +1586,59 @@ class _BillsPageState extends State<BillsPage> {
                         ),
                         child: ListTile(
                           onTap: () {
-                            final prov = providers.firstWhere((x) => x.id == f.providerId, orElse: () => BillProvider(id: f.providerId, name: f.providerName, category: f.category, emoji: f.emoji));
-                            _openPayBill(context, prov, prefillAcc: f.accountNumber);
+                            final prov = providers.firstWhere(
+                              (x) => x.id == f.providerId,
+                              orElse: () => BillProvider(
+                                id: f.providerId,
+                                name: f.providerName,
+                                category: f.category,
+                                emoji: f.emoji,
+                              ),
+                            );
+                            _openPayBill(
+                              context,
+                              prov,
+                              prefillAcc: f.accountNumber,
+                            );
                           },
                           leading: Container(
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(colors: _svcGrad(f.category)),
+                              gradient: LinearGradient(
+                                colors: _svcGrad(f.category),
+                              ),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
-                            child: Text(_svcIcon(f.category), style: const TextStyle(fontSize: 18)),
+                            child: Text(
+                              _svcIcon(f.category),
+                              style: const TextStyle(fontSize: 18),
+                            ),
                           ),
-                          title: Text(f.label ?? f.providerName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                          subtitle: Text('${f.providerName} • ${f.accountNumber}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontFamily: 'A2Z'), textDirection: TextDirection.ltr),
+                          title: Text(
+                            f.label ?? f.providerName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${f.providerName} • ${f.accountNumber}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: A2Z.ink3Of(context),
+                              fontFamily: 'A2Z',
+                            ),
+                            textDirection: TextDirection.ltr,
+                          ),
                           trailing: IconButton(
                             tooltip: 'إزالة من المفضلة',
-                            icon: Icon(Icons.delete_outline, size: 20, color: A2Z.destructiveOf(context)),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              size: 20,
+                              color: A2Z.destructiveOf(context),
+                            ),
                             onPressed: () => _confirmRemoveFav(context, f, app),
                           ),
                         ),
@@ -1110,23 +1651,42 @@ class _BillsPageState extends State<BillsPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('كافة الخدمات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
-                    Text('${filtered.length} من ${providers.length}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontFamily: 'A2Z')),
+                    Text(
+                      'كافة الخدمات',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: A2Z.inkOf(context),
+                      ),
+                    ),
+                    Text(
+                      '${filtered.length} من ${providers.length}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: A2Z.ink3Of(context),
+                        fontFamily: 'A2Z',
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 if (filtered.isEmpty)
-         const EmptyState(icon: '', title: 'لا نتائج مطابقة', sub: 'جرب كلمة أخرى أو أزل الفلترة')
+                  const EmptyState(
+                    icon: '',
+                    title: 'لا نتائج مطابقة',
+                    sub: 'جرب كلمة أخرى أو أزل الفلترة',
+                  )
                 else
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 1.15,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 1.15,
+                        ),
                     itemCount: filtered.length,
                     itemBuilder: (context, i) {
                       final p = filtered[i];
@@ -1137,7 +1697,10 @@ class _BillsPageState extends State<BillsPage> {
                           decoration: BoxDecoration(
                             color: A2Z.surfaceOf(context),
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: A2Z.lineOf(context), width: 1.2),
+                            border: Border.all(
+                              color: A2Z.lineOf(context),
+                              width: 1.2,
+                            ),
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -1146,21 +1709,55 @@ class _BillsPageState extends State<BillsPage> {
                                 width: 44,
                                 height: 44,
                                 decoration: BoxDecoration(
-                                  gradient: LinearGradient(colors: _svcGrad(p.category)),
+                                  gradient: LinearGradient(
+                                    colors: _svcGrad(p.category),
+                                  ),
                                   borderRadius: BorderRadius.circular(14),
                                   boxShadow: [
-                                    BoxShadow(color: _svcGrad(p.category).first.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3)),
+                                    BoxShadow(
+                                      color: _svcGrad(
+                                        p.category,
+                                      ).first.withValues(alpha: 0.3),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
                                   ],
                                 ),
                                 alignment: Alignment.center,
-                                child: Text(_svcIcon(p.category), style: const TextStyle(fontSize: 22)),
+                                child: Text(
+                                  _svcIcon(p.category),
+                                  style: const TextStyle(fontSize: 22),
+                                ),
                               ),
                               const SizedBox(height: 8),
-                              Text(p.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
-                              Text(p.category, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                              Text(
+                                p.name,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                  color: A2Z.inkOf(context),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                p.category,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: A2Z.ink3Of(context),
+                                ),
+                              ),
                               if (p.myUsage > 0) ...[
                                 const SizedBox(height: 2),
-                                Text('${p.myUsage} سداد', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: A2Z.primaryOf(context), fontFamily: 'A2Z')),
+                                Text(
+                                  '${p.myUsage} سداد',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: A2Z.primaryOf(context),
+                                    fontFamily: 'A2Z',
+                                  ),
+                                ),
                               ],
                             ],
                           ),
@@ -1175,8 +1772,21 @@ class _BillsPageState extends State<BillsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('فواتيري', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
-                      Text('${bills.length} فاتورة — آخرها أولاً', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                      Text(
+                        'فواتيري',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
+                          color: A2Z.inkOf(context),
+                        ),
+                      ),
+                      Text(
+                        '${bills.length} فاتورة — آخرها أولاً',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: A2Z.ink3Of(context),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -1187,7 +1797,7 @@ class _BillsPageState extends State<BillsPage> {
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                              color: A2Z.softBgOf(context),
+                          color: A2Z.softBgOf(context),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: A2Z.lineOf(context)),
                         ),
@@ -1197,20 +1807,38 @@ class _BillsPageState extends State<BillsPage> {
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                gradient: LinearGradient(colors: _svcGrad(bCategory)),
+                                gradient: LinearGradient(
+                                  colors: _svcGrad(bCategory),
+                                ),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               alignment: Alignment.center,
-                              child: Text(_svcIcon(bCategory), style: const TextStyle(fontSize: 16)),
+                              child: Text(
+                                _svcIcon(bCategory),
+                                style: const TextStyle(fontSize: 16),
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text((b['providerName'] ?? '') as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                                  Text('${b['accountNo']} • ${Dates.ago((b['createdAt'] ?? '') as String)}',
-                                      style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontFamily: 'A2Z'), textDirection: TextDirection.ltr),
+                                  Text(
+                                    (b['providerName'] ?? '') as String,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${b['accountNo']} • ${Dates.ago((b['createdAt'] ?? '') as String)}',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: A2Z.ink3Of(context),
+                                      fontFamily: 'A2Z',
+                                    ),
+                                    textDirection: TextDirection.ltr,
+                                  ),
                                 ],
                               ),
                             ),
@@ -1218,22 +1846,52 @@ class _BillsPageState extends State<BillsPage> {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  Money.fmt((b['amount'] ?? 0) as int, withSymbol: true, cur: (b['currency'] as String?) ?? 'YER'),
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.primaryOf(context), fontFamily: 'A2Z'),
+                                  Money.fmt(
+                                    (b['amount'] ?? 0) as int,
+                                    withSymbol: true,
+                                    cur: (b['currency'] as String?) ?? 'YER',
+                                  ),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12.5,
+                                    color: A2Z.primaryOf(context),
+                                    fontFamily: 'A2Z',
+                                  ),
                                 ),
                                 TextButton(
                                   style: TextButton.styleFrom(
                                     padding: EdgeInsets.zero,
                                     minimumSize: const Size(50, 24),
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   onPressed: () {
                                     final pid = (b['providerId'] as int?) ?? 1;
-                                    final p = providers.firstWhere((x) => x.id == pid,
-                                        orElse: () => BillProvider(id: pid, name: (b['providerName'] ?? '') as String, category: bCategory, emoji: _svcIcon(bCategory)));
-                                    _openPayBill(context, p, prefillAcc: (b['accountNo'] as String?) ?? '');
+                                    final p = providers.firstWhere(
+                                      (x) => x.id == pid,
+                                      orElse: () => BillProvider(
+                                        id: pid,
+                                        name:
+                                            (b['providerName'] ?? '') as String,
+                                        category: bCategory,
+                                        emoji: _svcIcon(bCategory),
+                                      ),
+                                    );
+                                    _openPayBill(
+                                      context,
+                                      p,
+                                      prefillAcc:
+                                          (b['accountNo'] as String?) ?? '',
+                                    );
                                   },
-                                  child: Text('إعادة السداد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context))),
+                                  child: Text(
+                                    'إعادة السداد',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: A2Z.primaryOf(context),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -1251,16 +1909,26 @@ class _BillsPageState extends State<BillsPage> {
     );
   }
 
-  void _openPayBill(BuildContext context, BillProvider provider, {String? prefillAcc}) async {
+  void _openPayBill(
+    BuildContext context,
+    BillProvider provider, {
+    String? prefillAcc,
+  }) async {
     // v16.6 (REQ العميل): شاشة الدفع الكاملة بنمط جيب — صفحة كاملة بـ Scaffold
     // + SafeArea في المسارين (كانت ورقة سفلية هنا ثم استُدعيت كصفحة من مركز
     // «الشحن والسداد» فكانت تُرسم تحت شريط الحالة بلا حماية — الآن موحّدة).
     // وكما في مركز الشحن والسداد: رمز الدفع يُطلب قبل بدء السداد.
-    final ok = await PayPin.ensureUnlocked(context, reason: 'أدخل رمز الدفع لبدء السداد');
+    final ok = await PayPin.ensureUnlocked(
+      context,
+      reason: 'أدخل رمز الدفع لبدء السداد',
+    );
     if (!ok || !context.mounted) return;
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => PayBillScreen(provider: provider, prefillAcc: prefillAcc)),
+      MaterialPageRoute(
+        builder: (_) =>
+            PayBillScreen(provider: provider, prefillAcc: prefillAcc),
+      ),
     );
   }
 
@@ -1268,12 +1936,20 @@ class _BillsPageState extends State<BillsPage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('حذف من المفضلة؟', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text(
+          'حذف من المفضلة؟',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
         content: Text('${f.label ?? f.providerName} — ${f.accountNumber}'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إبقاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إبقاء'),
+          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(context)),
+            style: FilledButton.styleFrom(
+              backgroundColor: A2Z.destructiveOf(context),
+            ),
             onPressed: () async {
               await app.repo.removeBillFavorite(f.id, app.me!.id);
               if (!ctx.mounted) return;
@@ -1357,19 +2033,41 @@ class _PayBillScreenState extends State<PayBillScreen> {
   List<({int amount, String name})> _quickBundles() {
     switch (widget.provider.category) {
       case 'اتصالات':
-        return [(amount: 1000, name: 'رصيد أساسي'), (amount: 2500, name: 'مزايا فورجي'), (amount: 4500, name: 'سوبر نت'), (amount: 9000, name: 'شهرية بلا حدود')];
+        return [
+          (amount: 1000, name: 'رصيد أساسي'),
+          (amount: 2500, name: 'مزايا فورجي'),
+          (amount: 4500, name: 'سوبر نت'),
+          (amount: 9000, name: 'شهرية بلا حدود'),
+        ];
       case 'إنترنت':
-        return [(amount: 1000, name: 'كارت واي فاي'), (amount: 3000, name: 'ADSL'), (amount: 6500, name: 'باقة برونزية'), (amount: 13000, name: 'باقة فضية')];
+        return [
+          (amount: 1000, name: 'كارت واي فاي'),
+          (amount: 3000, name: 'ADSL'),
+          (amount: 6500, name: 'باقة برونزية'),
+          (amount: 13000, name: 'باقة فضية'),
+        ];
       case 'ألعاب وتطبيقات':
-        return [(amount: 800, name: '60 شدة ببجي'), (amount: 1500, name: '100 جوهرة'), (amount: 4000, name: '325 شدة ببجي'), (amount: 7800, name: '660 شدة'), (amount: 10000, name: 'بطاقة جوجل/آبل')];
+        return [
+          (amount: 800, name: '60 شدة ببجي'),
+          (amount: 1500, name: '100 جوهرة'),
+          (amount: 4000, name: '325 شدة ببجي'),
+          (amount: 7800, name: '660 شدة'),
+          (amount: 10000, name: 'بطاقة جوجل/آبل'),
+        ];
       default:
-        return [(amount: 1000, name: 'قيمة سريعة'), (amount: 2000, name: 'قيمة سريعة'), (amount: 5000, name: 'قيمة سريعة'), (amount: 10000, name: 'قيمة سريعة')];
+        return [
+          (amount: 1000, name: 'قيمة سريعة'),
+          (amount: 2000, name: 'قيمة سريعة'),
+          (amount: 5000, name: 'قيمة سريعة'),
+          (amount: 10000, name: 'قيمة سريعة'),
+        ];
     }
   }
 
   int get _amountMinor => Money.parse(_amountCtrl.text);
 
-  bool get _entryValid => _accountCtrl.text.trim().length >= 3 && _amountMinor > 0;
+  bool get _entryValid =>
+      _accountCtrl.text.trim().length >= 3 && _amountMinor > 0;
 
   @override
   Widget build(BuildContext context) {
@@ -1380,7 +2078,10 @@ class _PayBillScreenState extends State<PayBillScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الشحن والسداد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text(
+          'الشحن والسداد',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+        ),
         elevation: 0,
       ),
       body: SafeArea(
@@ -1391,18 +2092,37 @@ class _PayBillScreenState extends State<PayBillScreen> {
           future: app.repo.pockets(me.id),
           builder: (context, snap) {
             if (snap.hasError) {
-              return ErrorRetryCard(label: 'تعذر تحميل الجيوب', onRetry: () => app.bump());
+              return ErrorRetryCard(
+                label: 'تعذر تحميل الجيوب',
+                onRetry: () => app.bump(),
+              );
             }
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData) {
               return const LoadingView(label: 'جارٍ تحميل جيوبك…');
             }
-            final pockets = (snap.data ?? []).where((p) => p.currency != null).toList();
+            final pockets = (snap.data ?? [])
+                .where((p) => p.currency != null)
+                .toList();
             if (_selectedPocketId == null && pockets.isNotEmpty) {
-              final sameCur = pockets.firstWhere((p) => p.currency == cur, orElse: () => pockets.first);
+              final sameCur = pockets.firstWhere(
+                (p) => p.currency == cur,
+                orElse: () => pockets.first,
+              );
               _selectedPocketId = sameCur.id;
             }
-            final selPocket = pockets.firstWhere((p) => p.id == _selectedPocketId,
-                orElse: () => pockets.firstOrNull ?? Pocket(id: 1, userId: me.id, number: 1, currency: 'YER', balance: 0));
+            final selPocket = pockets.firstWhere(
+              (p) => p.id == _selectedPocketId,
+              orElse: () =>
+                  pockets.firstOrNull ??
+                  Pocket(
+                    id: 1,
+                    userId: me.id,
+                    number: 1,
+                    currency: 'YER',
+                    balance: 0,
+                  ),
+            );
 
             return Column(
               children: [
@@ -1412,8 +2132,8 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     child: _receiptEntry != null
                         ? _buildReceipt(app)
                         : _previewMode
-                            ? _buildPreview(selPocket)
-                            : _buildEntry(pockets, selPocket, prefixHint),
+                        ? _buildPreview(selPocket)
+                        : _buildEntry(pockets, selPocket, prefixHint),
                   ),
                 ),
                 // ===== زر التأكيد الثابت أسفل الشاشة — بنمط جيب =====
@@ -1422,7 +2142,11 @@ class _PayBillScreenState extends State<PayBillScreen> {
                 Container(
                   decoration: BoxDecoration(
                     color: A2Z.surfaceOf(context),
-                    border: Border(top: BorderSide(color: A2Z.lineOf(context).withValues(alpha: 0.6))),
+                    border: Border(
+                      top: BorderSide(
+                        color: A2Z.lineOf(context).withValues(alpha: 0.6),
+                      ),
+                    ),
                   ),
                   child: SafeArea(
                     top: false,
@@ -1441,7 +2165,11 @@ class _PayBillScreenState extends State<PayBillScreen> {
   }
 
   // ==================== المرحلة 1: إدخال البيانات ====================
-  Widget _buildEntry(List<Pocket> pockets, Pocket selPocket, List<String>? prefixHint) {
+  Widget _buildEntry(
+    List<Pocket> pockets,
+    Pocket selPocket,
+    List<String>? prefixHint,
+  ) {
     final cur = widget.provider.currency;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1450,25 +2178,50 @@ class _PayBillScreenState extends State<PayBillScreen> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: _svcGrad(widget.provider.category)),
+            gradient: LinearGradient(
+              colors: _svcGrad(widget.provider.category),
+            ),
             borderRadius: BorderRadius.circular(18),
-            boxShadow: [BoxShadow(color: _svcGrad(widget.provider.category).last.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 5))],
+            boxShadow: [
+              BoxShadow(
+                color: _svcGrad(
+                  widget.provider.category,
+                ).last.withValues(alpha: 0.28),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
           child: Row(
             children: [
               Container(
                 width: 52,
                 height: 52,
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 alignment: Alignment.center,
-                child: Text(_svcIcon(widget.provider.category), style: const TextStyle(fontSize: 26)),
+                child: Text(
+                  _svcIcon(widget.provider.category),
+                  style: const TextStyle(fontSize: 26),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(widget.provider.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      widget.provider.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     const SizedBox(height: 5),
                     Wrap(
                       spacing: 6,
@@ -1476,7 +2229,8 @@ class _PayBillScreenState extends State<PayBillScreen> {
                       children: [
                         _whiteChip(widget.provider.category),
                         _whiteChip('عملة السداد $cur'),
-                        if (widget.provider.myUsage > 0) _whiteChip('شحنته ${widget.provider.myUsage}×'),
+                        if (widget.provider.myUsage > 0)
+                          _whiteChip('شحنته ${widget.provider.myUsage}×'),
                       ],
                     ),
                   ],
@@ -1492,16 +2246,29 @@ class _PayBillScreenState extends State<PayBillScreen> {
           FutureBuilder<List<BillFavorite>>(
             future: _favsFuture,
             builder: (ctx, favSnap) {
-              final favs = (favSnap.data ?? const <BillFavorite>[]).where((f) => f.providerId == widget.provider.id).toList();
+              final favs = (favSnap.data ?? const <BillFavorite>[])
+                  .where((f) => f.providerId == widget.provider.id)
+                  .toList();
               if (favs.isEmpty) return const SizedBox.shrink();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.star_rounded, size: 14, color: A2Z.warnOf(context)),
+                      Icon(
+                        Icons.star_rounded,
+                        size: 14,
+                        color: A2Z.warnOf(context),
+                      ),
                       const SizedBox(width: 5),
-                      Text('الأرقام المحفوظة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+                      Text(
+                        'الأرقام المحفوظة',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color: A2Z.ink3Of(context),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 7),
@@ -1514,12 +2281,21 @@ class _PayBillScreenState extends State<PayBillScreen> {
                       itemBuilder: (_, i) {
                         final f = favs[i];
                         return ActionChip(
-                          avatar: Icon(Icons.star_rounded, size: 14, color: A2Z.warnOf(context)),
+                          avatar: Icon(
+                            Icons.star_rounded,
+                            size: 14,
+                            color: A2Z.warnOf(context),
+                          ),
                           label: Text(
                             '${f.label ?? f.accountNumber} • ${f.accountNumber}',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                          onPressed: () => setState(() => _accountCtrl.text = f.accountNumber),
+                          onPressed: () => setState(
+                            () => _accountCtrl.text = f.accountNumber,
+                          ),
                         );
                       },
                     ),
@@ -1533,12 +2309,22 @@ class _PayBillScreenState extends State<PayBillScreen> {
         // ===== رقم الحساب / الهاتف / العداد =====
         TextField(
           controller: _accountCtrl,
-          keyboardType: widget.provider.category == 'اتصالات' ? TextInputType.phone : TextInputType.text,
-          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 0.5),
+          keyboardType: widget.provider.category == 'اتصالات'
+              ? TextInputType.phone
+              : TextInputType.text,
+          style: const TextStyle(
+            fontWeight: FontWeight.w900,
+            fontSize: 15,
+            letterSpacing: 0.5,
+          ),
           decoration: InputDecoration(
             labelText: 'رقم الحساب / العداد / رقم الهاتف',
             hintText: '12345678',
-            prefixIcon: Icon(widget.provider.category == 'اتصالات' ? Icons.phone_android_rounded : Icons.numbers_rounded),
+            prefixIcon: Icon(
+              widget.provider.category == 'اتصالات'
+                  ? Icons.phone_android_rounded
+                  : Icons.numbers_rounded,
+            ),
             helperText: widget.provider.category == 'اتصالات'
                 ? 'أرقام ${widget.provider.name} تبدأ بـ ${prefixHint?.join(' أو ') ?? '—'}'
                 : 'تجده على الفاتورة الورقية أو تطبيق المزود',
@@ -1552,9 +2338,20 @@ class _PayBillScreenState extends State<PayBillScreen> {
         if (pockets.isNotEmpty) ...[
           Row(
             children: [
-              Icon(Icons.account_balance_wallet_rounded, size: 15, color: A2Z.ink3Of(context)),
+              Icon(
+                Icons.account_balance_wallet_rounded,
+                size: 15,
+                color: A2Z.ink3Of(context),
+              ),
               const SizedBox(width: 5),
-              Text('ادفع من جيبك', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+              Text(
+                'ادفع من جيبك',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: A2Z.ink3Of(context),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1573,17 +2370,40 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     duration: const Duration(milliseconds: 180),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: active ? A2Z.primaryOf(context).withValues(alpha: 0.10) : A2Z.surfaceOf(context),
+                      color: active
+                          ? A2Z.primaryOf(context).withValues(alpha: 0.10)
+                          : A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: active ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: active ? 1.6 : 1),
+                      border: Border.all(
+                        color: active
+                            ? A2Z.primaryOf(context)
+                            : A2Z.lineOf(context),
+                        width: active ? 1.6 : 1,
+                      ),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${_flag(p.currency)} جيب ${p.number} • ${p.currency}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: active ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
+                        Text(
+                          '${_flag(p.currency)} جيب ${p.number} • ${p.currency}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: active
+                                ? A2Z.primaryOf(context)
+                                : A2Z.inkOf(context),
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        Text('الرصيد ${Money.fmt(p.balance)}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                        Text(
+                          'الرصيد ${Money.fmt(p.balance)}',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: A2Z.ink3Of(context),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1596,17 +2416,29 @@ class _PayBillScreenState extends State<PayBillScreen> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 '💱 جيبك ${selPocket.currency} يختلف عن عملة السداد $cur — سيتحوّل المبلغ تلقائياً بسعر الصرف',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.warnOf(context)),
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: A2Z.warnOf(context),
+                ),
               ),
             ),
           const SizedBox(height: 14),
         ],
 
         // ===== الباقات السريعة — شبكة بطاقات بعلامة صح (بنمط جيب) =====
-        Text('الباقات والقيم السريعة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+        Text(
+          'الباقات والقيم السريعة',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w900,
+            color: A2Z.ink3Of(context),
+          ),
+        ),
         const SizedBox(height: 8),
         ..._quickBundles().map((b) {
-          final active = _quickSel == b.amount && _amountCtrl.text == '${b.amount}';
+          final active =
+              _quickSel == b.amount && _amountCtrl.text == '${b.amount}';
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: GestureDetector(
@@ -1616,11 +2448,21 @@ class _PayBillScreenState extends State<PayBillScreen> {
               }),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
                 decoration: BoxDecoration(
-                  color: active ? A2Z.primaryOf(context).withValues(alpha: 0.10) : A2Z.surfaceOf(context),
+                  color: active
+                      ? A2Z.primaryOf(context).withValues(alpha: 0.10)
+                      : A2Z.surfaceOf(context),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: active ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: active ? 1.6 : 1),
+                  border: Border.all(
+                    color: active
+                        ? A2Z.primaryOf(context)
+                        : A2Z.lineOf(context),
+                    width: active ? 1.6 : 1,
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -1628,9 +2470,23 @@ class _PayBillScreenState extends State<PayBillScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(Money.fmtInt(b.amount), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, fontFamily: 'A2Z')),
+                          Text(
+                            Money.fmtInt(b.amount),
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w900,
+                              fontFamily: 'A2Z',
+                            ),
+                          ),
                           const SizedBox(height: 2),
-                          Text(b.name, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
+                          Text(
+                            b.name,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: A2Z.ink3Of(context),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1639,11 +2495,24 @@ class _PayBillScreenState extends State<PayBillScreen> {
                       width: 22,
                       height: 22,
                       decoration: BoxDecoration(
-                        color: active ? A2Z.primaryOf(context) : Colors.transparent,
+                        color: active
+                            ? A2Z.primaryOf(context)
+                            : Colors.transparent,
                         shape: BoxShape.circle,
-                        border: Border.all(color: active ? A2Z.primaryOf(context) : A2Z.lineOf(context), width: 1.6),
+                        border: Border.all(
+                          color: active
+                              ? A2Z.primaryOf(context)
+                              : A2Z.lineOf(context),
+                          width: 1.6,
+                        ),
                       ),
-                      child: active ? Icon(Icons.check_rounded, size: 15, color: Theme.of(context).colorScheme.onPrimary) : null,
+                      child: active
+                          ? Icon(
+                              Icons.check_rounded,
+                              size: 15,
+                              color: Theme.of(context).colorScheme.onPrimary,
+                            )
+                          : null,
                     ),
                   ],
                 ),
@@ -1657,10 +2526,20 @@ class _PayBillScreenState extends State<PayBillScreen> {
         TextField(
           controller: _amountCtrl,
           textDirection: TextDirection.ltr,
-          keyboardType: cur == 'YER' ? TextInputType.number : const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [FilteringTextInputFormatter.allow(cur == 'YER' ? RegExp(r'\d') : RegExp(r'[\d.,]'))],
+          keyboardType: cur == 'YER'
+              ? TextInputType.number
+              : const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(
+              cur == 'YER' ? RegExp(r'\d') : RegExp(r'[\d.,]'),
+            ),
+          ],
           onChanged: (_) => setState(() {}),
-          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, fontFamily: 'A2Z'),
+          style: const TextStyle(
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
+            fontFamily: 'A2Z',
+          ),
           decoration: InputDecoration(
             labelText: 'أو أدخل مبلغاً مخصصاً ($cur)',
             prefixIcon: const Icon(Icons.payments_rounded),
@@ -1673,17 +2552,28 @@ class _PayBillScreenState extends State<PayBillScreen> {
           decoration: BoxDecoration(
             color: A2Z.primaryOf(context).withValues(alpha: 0.07),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.25)),
+            border: Border.all(
+              color: A2Z.primaryOf(context).withValues(alpha: 0.25),
+            ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.verified_user_rounded, size: 16, color: A2Z.primaryOf(context)),
+              Icon(
+                Icons.verified_user_rounded,
+                size: 16,
+                color: A2Z.primaryOf(context),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'كل عملية تُقيَّد في دفتر الأستاذ ويصلك إيصال برقم القيد — ولا يمكن إلغاؤها بعد التأكيد.',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context), height: 1.5),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: A2Z.inkSoftOf(context),
+                    height: 1.5,
+                  ),
                 ),
               ),
             ],
@@ -1703,17 +2593,28 @@ class _PayBillScreenState extends State<PayBillScreen> {
           decoration: BoxDecoration(
             color: A2Z.warnSoftOf(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
+            border: Border.all(
+              color: A2Z.warnOf(context).withValues(alpha: 0.4),
+            ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.warning_amber_rounded, size: 18, color: A2Z.warnOf(context)),
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 18,
+                color: A2Z.warnOf(context),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'يرجى التحقق من البيانات كون العملية لا يمكن إلغاؤها. سيُخصم المبلغ من جيبك فوراً ويُحوَّل إلى مزود الخدمة.',
-                  style: TextStyle(fontSize: 11, color: A2Z.warnOf(context), fontWeight: FontWeight.w800, height: 1.5),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: A2Z.warnOf(context),
+                    fontWeight: FontWeight.w800,
+                    height: 1.5,
+                  ),
                 ),
               ),
             ],
@@ -1729,31 +2630,61 @@ class _PayBillScreenState extends State<PayBillScreen> {
           ),
           child: Column(
             children: [
-              _payRow('المزود', '${_svcIcon(widget.provider.category)} ${widget.provider.name}'),
+              _payRow(
+                'المزود',
+                '${_svcIcon(widget.provider.category)} ${widget.provider.name}',
+              ),
               _payRow('رقم الحساب / العداد', _accountCtrl.text),
-              _payRow('من جيب', '${_flag(selPocket.currency)} جيب ${selPocket.number} — ${selPocket.currency}'),
-              if (selPocket.currency != widget.provider.currency && _debitAmountPreview != null)
+              _payRow(
+                'من جيب',
+                '${_flag(selPocket.currency)} جيب ${selPocket.number} — ${selPocket.currency}',
+              ),
+              if (selPocket.currency != widget.provider.currency &&
+                  _debitAmountPreview != null)
                 Container(
                   margin: const EdgeInsets.symmetric(vertical: 6),
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: A2Z.primaryOf(context).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(
+                    color: A2Z.primaryOf(context).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Row(
                     children: [
-                      Icon(Icons.currency_exchange_rounded, size: 14, color: A2Z.primaryOf(context)),
+                      Icon(
+                        Icons.currency_exchange_rounded,
+                        size: 14,
+                        color: A2Z.primaryOf(context),
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           'سيدفع من جيب ${selPocket.currency} بتحويل تلقائي — سيُخصم ${Money.fmt(_debitAmountPreview!, withSymbol: true, cur: selPocket.currency ?? 'YER')}',
-                          style: TextStyle(fontSize: 10.5, color: A2Z.primaryOf(context), fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: A2Z.primaryOf(context),
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              _payRow('مبلغ الفاتورة', Money.fmt(Money.parse(_amountCtrl.text), withSymbol: true, cur: widget.provider.currency)),
+              _payRow(
+                'مبلغ الفاتورة',
+                Money.fmt(
+                  Money.parse(_amountCtrl.text),
+                  withSymbol: true,
+                  cur: widget.provider.currency,
+                ),
+              ),
               _payRow(
                 'الرصيد بعد السداد',
-                Money.fmt(selPocket.balance - (_debitAmountPreview ?? Money.parse(_amountCtrl.text)), withSymbol: true, cur: selPocket.currency ?? 'YER'),
+                Money.fmt(
+                  selPocket.balance -
+                      (_debitAmountPreview ?? Money.parse(_amountCtrl.text)),
+                  withSymbol: true,
+                  cur: selPocket.currency ?? 'YER',
+                ),
               ),
             ],
           ),
@@ -1770,7 +2701,14 @@ class _PayBillScreenState extends State<PayBillScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('ملخص العملية والقيد المزدوج:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.ink3Of(context))),
+                Text(
+                  'ملخص العملية والقيد المزدوج:',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    color: A2Z.ink3Of(context),
+                  ),
+                ),
                 const SizedBox(height: 4),
                 ..._previewLines!.map((l) {
                   final isDebit = l['side'] == 'DEBIT';
@@ -1781,16 +2719,43 @@ class _PayBillScreenState extends State<PayBillScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(isDebit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 10,
-                                color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context)),
+                            Icon(
+                              isDebit
+                                  ? Icons.arrow_upward_rounded
+                                  : Icons.arrow_downward_rounded,
+                              size: 10,
+                              color: isDebit
+                                  ? A2Z.destructiveOf(context)
+                                  : A2Z.okOf(context),
+                            ),
                             const SizedBox(width: 3),
-                            Text(isDebit ? 'مدين' : 'دائن',
-                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10, color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context))),
+                            Text(
+                              isDebit ? 'مدين' : 'دائن',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 10,
+                                color: isDebit
+                                    ? A2Z.destructiveOf(context)
+                                    : A2Z.okOf(context),
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(width: 6),
-                        Expanded(child: Text(l['account'].toString(), style: const TextStyle(fontSize: 10.5))),
-                        Text(l['amount'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 10.5, fontFamily: 'A2Z')),
+                        Expanded(
+                          child: Text(
+                            l['account'].toString(),
+                            style: const TextStyle(fontSize: 10.5),
+                          ),
+                        ),
+                        Text(
+                          l['amount'].toString(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 10.5,
+                            fontFamily: 'A2Z',
+                          ),
+                        ),
                       ],
                     ),
                   );
@@ -1820,22 +2785,60 @@ class _PayBillScreenState extends State<PayBillScreen> {
               Container(
                 width: 64,
                 height: 64,
-                decoration: BoxDecoration(color: A2Z.okOf(context).withValues(alpha: 0.15), shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: A2Z.okOf(context).withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
                 alignment: Alignment.center,
-                child: Icon(Icons.check_circle_rounded, size: 40, color: A2Z.okOf(context)),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: 40,
+                  color: A2Z.okOf(context),
+                ),
               ),
               const SizedBox(height: 10),
-              Text('سُددت الفاتورة بنجاح!', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16.5, color: A2Z.okOf(context))),
+              Text(
+                'سُددت الفاتورة بنجاح!',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16.5,
+                  color: A2Z.okOf(context),
+                ),
+              ),
               const SizedBox(height: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35))),
-                child: Text('رقم القيد: $_receiptEntry', style: TextStyle(fontSize: 13, fontFamily: 'A2Z', color: A2Z.okOf(context), fontWeight: FontWeight.w900)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: A2Z.surfaceOf(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: A2Z.okOf(context).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Text(
+                  'رقم القيد: $_receiptEntry',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontFamily: 'A2Z',
+                    color: A2Z.okOf(context),
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ),
               const Divider(height: 20),
               _payRow('المزود', widget.provider.name),
               _payRow('رقم الحساب', _accountCtrl.text),
-              _payRow('المبلغ', Money.fmt(Money.parse(_amountCtrl.text), withSymbol: true, cur: widget.provider.currency)),
+              _payRow(
+                'المبلغ',
+                Money.fmt(
+                  Money.parse(_amountCtrl.text),
+                  withSymbol: true,
+                  cur: widget.provider.currency,
+                ),
+              ),
             ],
           ),
         ),
@@ -1848,22 +2851,38 @@ class _PayBillScreenState extends State<PayBillScreen> {
             decoration: BoxDecoration(
               color: A2Z.warnSoftOf(context),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.4)),
+              border: Border.all(
+                color: A2Z.warnOf(context).withValues(alpha: 0.4),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.star_rounded, size: 16, color: A2Z.warnOf(context)),
+                    Icon(
+                      Icons.star_rounded,
+                      size: 16,
+                      color: A2Z.warnOf(context),
+                    ),
                     const SizedBox(width: 6),
-                    Text('حفظ رقم الحساب في المفضلة؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.warnOf(context))),
+                    Text(
+                      'حفظ رقم الحساب في المفضلة؟',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                        color: A2Z.warnOf(context),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _favLabelCtrl,
-                  decoration: const InputDecoration(hintText: 'اسم للتمييز: بيتنا / المحل / العداد الرئيسي', isDense: true),
+                  decoration: const InputDecoration(
+                    hintText: 'اسم للتمييز: بيتنا / المحل / العداد الرئيسي',
+                    isDense: true,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -1872,7 +2891,12 @@ class _PayBillScreenState extends State<PayBillScreen> {
                       : () async {
                           setState(() => _busy = true);
                           try {
-                            await app.repo.addBillFavorite(app.me!.id, widget.provider.id, _accountCtrl.text, _favLabelCtrl.text);
+                            await app.repo.addBillFavorite(
+                              app.me!.id,
+                              widget.provider.id,
+                              _accountCtrl.text,
+                              _favLabelCtrl.text,
+                            );
                             if (!mounted) return;
                             setState(() {
                               _favSaved = true;
@@ -1902,13 +2926,20 @@ class _PayBillScreenState extends State<PayBillScreen> {
       return SizedBox(
         height: 52,
         child: FilledButton.icon(
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+          style: FilledButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+          ),
           onPressed: () {
             Navigator.pop(context);
             app.bump();
           },
           icon: const Icon(Icons.check_rounded, size: 20),
-          label: const Text('تم — عودة للفواتير', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
+          label: const Text(
+            'تم — عودة للفواتير',
+            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+          ),
         ),
       );
     }
@@ -1919,9 +2950,18 @@ class _PayBillScreenState extends State<PayBillScreen> {
             child: SizedBox(
               height: 52,
               child: OutlinedButton(
-                style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                onPressed: _busy ? null : () => setState(() => _previewMode = false),
-                child: const Text('رجوع وتعديل', style: TextStyle(fontWeight: FontWeight.w900)),
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+                onPressed: _busy
+                    ? null
+                    : () => setState(() => _previewMode = false),
+                child: const Text(
+                  'رجوع وتعديل',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
               ),
             ),
           ),
@@ -1931,12 +2971,28 @@ class _PayBillScreenState extends State<PayBillScreen> {
             child: SizedBox(
               height: 52,
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                onPressed: _busy ? null : () => _executePay(app, app.me!.id, dryRun: false),
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+                onPressed: _busy
+                    ? null
+                    : () => _executePay(app, app.me!.id, dryRun: false),
                 icon: _busy
-                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
+                      )
                     : const Icon(Icons.lock_outline_rounded, size: 18),
-                label: const Text('تأكيد السداد', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
+                label: const Text(
+                  'تأكيد السداد',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+                ),
               ),
             ),
           ),
@@ -1948,15 +3004,31 @@ class _PayBillScreenState extends State<PayBillScreen> {
       height: 52,
       child: FilledButton.icon(
         style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-          backgroundColor: valid ? null : A2Z.lineOf(context).withValues(alpha: 0.4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+          backgroundColor: valid
+              ? null
+              : A2Z.lineOf(context).withValues(alpha: 0.4),
           foregroundColor: valid ? null : A2Z.ink3Of(context),
         ),
-        onPressed: valid && !_busy ? () => _executePay(app, app.me!.id, dryRun: true) : null,
+        onPressed: valid && !_busy
+            ? () => _executePay(app, app.me!.id, dryRun: true)
+            : null,
         icon: _busy
-            ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
+              )
             : const Icon(Icons.arrow_forward_rounded, size: 20),
-        label: const Text('متابعة للمعاينة', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
+        label: const Text(
+          'متابعة للمعاينة',
+          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+        ),
       ),
     );
   }
@@ -1964,8 +3036,18 @@ class _PayBillScreenState extends State<PayBillScreen> {
   Widget _whiteChip(String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(9)),
-      child: Text(text, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white)),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w900,
+          color: Colors.white,
+        ),
+      ),
     );
   }
 
@@ -2016,12 +3098,20 @@ class _PayBillScreenState extends State<PayBillScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+          ),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, fontFamily: 'A2Z', color: A2Z.inkOf(context)),
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 12,
+                fontFamily: 'A2Z',
+                color: A2Z.inkOf(context),
+              ),
             ),
           ),
         ],
@@ -2029,7 +3119,6 @@ class _PayBillScreenState extends State<PayBillScreen> {
     );
   }
 }
-
 
 // ==================== تقسيم الفاتورة مع الأصدقاء (Split Bill) ====================
 class SplitBillPage extends StatefulWidget {
@@ -2064,18 +3153,35 @@ class _SplitBillPageState extends State<SplitBillPage> {
             // ترويسة ترويجية
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(
+                gradient: A2Z.brandGradient,
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Row(
                 children: [
-                  Icon(Icons.receipt_long_rounded, size: 32, color: A2Z.primaryOf(context)),
+                  Icon(
+                    Icons.receipt_long_rounded,
+                    size: 32,
+                    color: A2Z.primaryOf(context),
+                  ),
                   SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('تقسيم الفواتير مع الأصدقاء', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                        Text(
+                          'تقسيم الفواتير مع الأصدقاء',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15,
+                          ),
+                        ),
                         SizedBox(height: 2),
-                        Text('قسّم فاتورة المطعم أو النزهة وادفع حصتك بنقرة واحدة من المحفظة', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                        Text(
+                          'قسّم فاتورة المطعم أو النزهة وادفع حصتك بنقرة واحدة من المحفظة',
+                          style: TextStyle(color: Colors.white70, fontSize: 11),
+                        ),
                       ],
                     ),
                   ),
@@ -2091,7 +3197,10 @@ class _SplitBillPageState extends State<SplitBillPage> {
                 if (snap.hasError) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: ErrorRetryCard(label: 'تعذر تحميل الحصص المعلقة', onRetry: () => app.bump()),
+                    child: ErrorRetryCard(
+                      label: 'تعذر تحميل الحصص المعلقة',
+                      onRetry: () => app.bump(),
+                    ),
                   );
                 }
                 final pendingShares = snap.data ?? [];
@@ -2099,51 +3208,83 @@ class _SplitBillPageState extends State<SplitBillPage> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-          const SectionHead(icon: '', title: 'حصص بانتظار سدادك', sub: 'فواتير شاركت بها مع الأصدقاء'),
-                    ...pendingShares.map((p) => Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          color: A2Z.warnSoftOf(context),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(color: A2Z.warnOf(context)),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
-                              children: [
-                                Icon(Icons.restaurant_rounded, size: 24, color: A2Z.primaryOf(context)),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('حصتك المطلوبة: ${Money.fmt(p.amount, withSymbol: true)}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
-                                      Text('الاسم المسجل: ${p.name}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
-                                    ],
-                                  ),
+                    const SectionHead(
+                      icon: '',
+                      title: 'حصص بانتظار سدادك',
+                      sub: 'فواتير شاركت بها مع الأصدقاء',
+                    ),
+                    ...pendingShares.map(
+                      (p) => Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        color: A2Z.warnSoftOf(context),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(color: A2Z.warnOf(context)),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.restaurant_rounded,
+                                size: 24,
+                                color: A2Z.primaryOf(context),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'حصتك المطلوبة: ${Money.fmt(p.amount, withSymbol: true)}',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 14,
+                                        color: A2Z.inkOf(context),
+                                      ),
+                                    ),
+                                    Text(
+                                      'الاسم المسجل: ${p.name}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: A2Z.inkSoftOf(context),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                FilledButton.icon(
-                                  style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
-                                  onPressed: () async {
-                                    final ok = await confirmMoney(
-                                      context,
-                                      title: 'سداد حصتك من الفاتورة',
-                                      amountLine: Money.fmt(p.amount, withSymbol: true),
-                                      confirmLabel: 'سداد الحصة الآن',
-                                    );
-                                    if (!ok || !context.mounted) return;
-                                    final r = await app.orders.paySplitBillParticipant(participantId: p.id, payerUserId: me.id);
-                                    if (!context.mounted) return;
-                                    toast(context, r.message, error: !r.ok);
-                                    if (r.ok) app.bump();
-                                  },
-                                  icon: const Icon(Icons.check, size: 16),
-                                  label: const Text('سدد حصتي'),
+                              ),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: A2Z.okOf(context),
                                 ),
-                              ],
-                            ),
+                                onPressed: () async {
+                                  final ok = await confirmMoney(
+                                    context,
+                                    title: 'سداد حصتك من الفاتورة',
+                                    amountLine: Money.fmt(
+                                      p.amount,
+                                      withSymbol: true,
+                                    ),
+                                    confirmLabel: 'سداد الحصة الآن',
+                                  );
+                                  if (!ok || !context.mounted) return;
+                                  final r = await app.orders
+                                      .paySplitBillParticipant(
+                                        participantId: p.id,
+                                        payerUserId: me.id,
+                                      );
+                                  if (!context.mounted) return;
+                                  toast(context, r.message, error: !r.ok);
+                                  if (r.ok) app.bump();
+                                },
+                                icon: const Icon(Icons.check, size: 16),
+                                label: const Text('سدد حصتي'),
+                              ),
+                            ],
                           ),
-                        )),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 14),
                   ],
                 );
@@ -2151,19 +3292,30 @@ class _SplitBillPageState extends State<SplitBillPage> {
             ),
 
             // الفواتير التي أنشأها المستخدم
-      const SectionHead(icon: '', title: 'فواتيري المقسمة', sub: 'سجل الفواتير التي قمت بتقسيمها'),
+            const SectionHead(
+              icon: '',
+              title: 'فواتيري المقسمة',
+              sub: 'سجل الفواتير التي قمت بتقسيمها',
+            ),
             FutureBuilder<List<SplitBill>>(
               future: app.repo.splitBills(userId: me.id),
               builder: (ctx, snap) {
                 if (snap.hasError) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: ErrorRetryCard(label: 'تعذر تحميل الفواتير المقسمة', onRetry: () => app.bump()),
+                    child: ErrorRetryCard(
+                      label: 'تعذر تحميل الفواتير المقسمة',
+                      onRetry: () => app.bump(),
+                    ),
                   );
                 }
                 final bills = snap.data ?? [];
                 if (bills.isEmpty) {
-         return const EmptyState(icon: '', title: 'لا توجد فواتير مقسمة', sub: 'انقر على "تقسيم جديد" لتقسيم أي فاتورة مع الأصدقاء');
+                  return const EmptyState(
+                    icon: '',
+                    title: 'لا توجد فواتير مقسمة',
+                    sub: 'انقر على "تقسيم جديد" لتقسيم أي فاتورة مع الأصدقاء',
+                  );
                 }
                 return Column(
                   children: bills.map((b) => _SplitBillCard(bill: b)).toList(),
@@ -2200,31 +3352,74 @@ class _SplitBillPageState extends State<SplitBillPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('تقسيم فاتورة جديدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text(
+                'تقسيم فاتورة جديدة',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 14),
-              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'عنوان الفاتورة أو المناسبة')),
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'عنوان الفاتورة أو المناسبة',
+                ),
+              ),
               const SizedBox(height: 10),
               TextField(
                 controller: amountCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'إجمالي مبلغ الفاتورة (ر.ي)', prefixIcon: Icon(Icons.receipt)),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'إجمالي مبلغ الفاتورة (ر.ي)',
+                  prefixIcon: Icon(Icons.receipt),
+                ),
               ),
               const SizedBox(height: 14),
-              const Text('المشاركون في الفاتورة:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              const Text(
+                'المشاركون في الفاتورة:',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: TextField(controller: p1Name, decoration: const InputDecoration(labelText: 'اسم الصديق 1'))),
+                  Expanded(
+                    child: TextField(
+                      controller: p1Name,
+                      decoration: const InputDecoration(
+                        labelText: 'اسم الصديق 1',
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  Expanded(child: TextField(controller: p1Phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم هاتفه'))),
+                  Expanded(
+                    child: TextField(
+                      controller: p1Phone,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(labelText: 'رقم هاتفه'),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: TextField(controller: p2Name, decoration: const InputDecoration(labelText: 'اسم الصديق 2'))),
+                  Expanded(
+                    child: TextField(
+                      controller: p2Name,
+                      decoration: const InputDecoration(
+                        labelText: 'اسم الصديق 2',
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  Expanded(child: TextField(controller: p2Phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم هاتفه'))),
+                  Expanded(
+                    child: TextField(
+                      controller: p2Phone,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(labelText: 'رقم هاتفه'),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -2243,8 +3438,16 @@ class _SplitBillPageState extends State<SplitBillPage> {
                     currency: 'YER',
                     title: titleCtrl.text,
                     participants: [
-                      {'name': p1Name.text.trim(), 'phone': p1Phone.text.trim(), 'amount': perPerson},
-                      {'name': p2Name.text.trim(), 'phone': p2Phone.text.trim(), 'amount': perPerson},
+                      {
+                        'name': p1Name.text.trim(),
+                        'phone': p1Phone.text.trim(),
+                        'amount': perPerson,
+                      },
+                      {
+                        'name': p2Name.text.trim(),
+                        'phone': p2Phone.text.trim(),
+                        'amount': perPerson,
+                      },
                     ],
                   );
                   if (!ctx.mounted) return;
@@ -2273,7 +3476,9 @@ class _SplitBillCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isSettled ? A2Z.okOf(context) : A2Z.lineOf(context)),
+        side: BorderSide(
+          color: isSettled ? A2Z.okOf(context) : A2Z.lineOf(context),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -2283,40 +3488,115 @@ class _SplitBillCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(8)),
-                  child: Text(bill.code, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.warnOf(context), fontFamily: 'A2Z')),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: A2Z.warnSoftOf(context),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    bill.code,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                      color: A2Z.warnOf(context),
+                      fontFamily: 'A2Z',
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(bill.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14))),
-                StatusChip(isSettled ? 'مكتملة بالكامل ✅' : 'قيد السداد ⏳', tone: isSettled ? 'ok' : 'warn', small: true),
+                Expanded(
+                  child: Text(
+                    bill.title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                StatusChip(
+                  isSettled ? 'مكتملة بالكامل ✅' : 'قيد السداد ⏳',
+                  tone: isSettled ? 'ok' : 'warn',
+                  small: true,
+                ),
               ],
             ),
             const Divider(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('إجمالي الفاتورة:', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
-                Text(Money.fmt(bill.totalAmount, withSymbol: true, cur: bill.currency), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, fontFamily: 'A2Z')),
+                Text(
+                  'إجمالي الفاتورة:',
+                  style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                ),
+                Text(
+                  Money.fmt(
+                    bill.totalAmount,
+                    withSymbol: true,
+                    cur: bill.currency,
+                  ),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                    fontFamily: 'A2Z',
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),
-            Text('حالة المشاركين:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+            Text(
+              'حالة المشاركين:',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: A2Z.ink3Of(context),
+              ),
+            ),
             const SizedBox(height: 6),
-            ...bill.participants.map((p) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    children: [
-                      Icon(p.status == 'PAID' ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 12, color: p.status == 'PAID' ? A2Z.okOf(context) : A2Z.mutedOf(context)),
-                      const SizedBox(width: 6),
-                      Text(p.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                      const Spacer(),
-                      Text(Money.fmt(p.amount, withSymbol: true), style: const TextStyle(fontSize: 12, fontFamily: 'A2Z')),
-                      const SizedBox(width: 8),
-                      Text(p.status == 'PAID' ? 'سدّد' : 'بانتظار', style: TextStyle(fontSize: 11, color: p.status == 'PAID' ? A2Z.okOf(context) : A2Z.warnOf(context), fontWeight: FontWeight.w800)),
-                    ],
-                  ),
-                )),
+            ...bill.participants.map(
+              (p) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Icon(
+                      p.status == 'PAID'
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 12,
+                      color: p.status == 'PAID'
+                          ? A2Z.okOf(context)
+                          : A2Z.mutedOf(context),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      p.name,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      Money.fmt(p.amount, withSymbol: true),
+                      style: const TextStyle(fontSize: 12, fontFamily: 'A2Z'),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      p.status == 'PAID' ? 'سدّد' : 'بانتظار',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: p.status == 'PAID'
+                            ? A2Z.okOf(context)
+                            : A2Z.warnOf(context),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -2354,26 +3634,52 @@ class _EscrowPageState extends State<EscrowPage> {
         child: FutureBuilder<List<EscrowLink>>(
           future: app.repo.escrowLinks(creatorId: me.id),
           builder: (ctx, snap) {
-            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل عمليات الضمان', onRetry: () => app.bump());
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+            if (snap.hasError)
+              return ErrorRetryCard(
+                label: 'تعذر تحميل عمليات الضمان',
+                onRetry: () => app.bump(),
+              );
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData)
+              return const LoadingView();
             final links = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(
+                    gradient: A2Z.brandGradient,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   child: Row(
                     children: [
-                      Icon(Icons.shield_rounded, size: 32, color: A2Z.brandTextOf(context)),
+                      Icon(
+                        Icons.shield_rounded,
+                        size: 32,
+                        color: A2Z.brandTextOf(context),
+                      ),
                       SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('حماية المعاملات المالية المباشرة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                            Text(
+                              'حماية المعاملات المالية المباشرة',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                              ),
+                            ),
                             SizedBox(height: 2),
-                            Text('يُحجز المبلغ في خزنة المنصة الآمنة ولا يُصرف للبائع إلا بعد موافقتك واستلامك للبضاعة', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                            Text(
+                              'يُحجز المبلغ في خزنة المنصة الآمنة ولا يُصرف للبائع إلا بعد موافقتك واستلامك للبضاعة',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -2381,9 +3687,18 @@ class _EscrowPageState extends State<EscrowPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-        const SectionHead(icon: '', title: 'عمليات الضمان المالي النشطة', sub: 'المبالغ المحجوزة بحساب الأمانة 2101'),
+                const SectionHead(
+                  icon: '',
+                  title: 'عمليات الضمان المالي النشطة',
+                  sub: 'المبالغ المحجوزة بحساب الأمانة 2101',
+                ),
                 if (links.isEmpty)
-         const EmptyState(icon: '', title: 'لا توجد ضمانات مالية', sub: 'أنشئ رابط ضمان مالي آمن لمعاملاتك التجارية وبيوعك الشخصية')
+                  const EmptyState(
+                    icon: '',
+                    title: 'لا توجد ضمانات مالية',
+                    sub:
+                        'أنشئ رابط ضمان مالي آمن لمعاملاتك التجارية وبيوعك الشخصية',
+                  )
                 else
                   ...links.map((esc) => _EscrowCard(esc: esc)),
               ],
@@ -2402,7 +3717,9 @@ class _EscrowPageState extends State<EscrowPage> {
   void _openCreateEscrowSheet(BuildContext context, AppState app) {
     final titleCtrl = TextEditingController(text: 'شراء هاتف مستعمل 📱');
     final amountCtrl = TextEditingController();
-    final descCtrl = TextEditingController(text: 'معاينة الجهاز واستلامه شخصياً قبل تحرير المبلغ');
+    final descCtrl = TextEditingController(
+      text: 'معاينة الجهاز واستلامه شخصياً قبل تحرير المبلغ',
+    );
     // هاتف الطرف الآخر (البائع) — يُحفظ مع الرابط ليكون هو المستفيد عند التحرير
     final partyPhoneCtrl = TextEditingController();
 
@@ -2417,23 +3734,41 @@ class _EscrowPageState extends State<EscrowPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('إنشاء ضمان مالي معلق', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text(
+                'إنشاء ضمان مالي معلق',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 14),
-              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'موضوع المعاملة')),
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'موضوع المعاملة'),
+              ),
               const SizedBox(height: 10),
               TextField(
                 controller: amountCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'مبلغ الضمان المحجوز (ر.ي)', prefixIcon: Icon(Icons.payments)),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'مبلغ الضمان المحجوز (ر.ي)',
+                  prefixIcon: Icon(Icons.payments),
+                ),
               ),
               const SizedBox(height: 10),
-              TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'شروط تحرير المبلغ')),
+              TextField(
+                controller: descCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'شروط تحرير المبلغ',
+                ),
+              ),
               const SizedBox(height: 10),
               TextField(
                 controller: partyPhoneCtrl,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
-                  labelText: 'هاتف الطرف الآخر (اختياري لكنه مطلوب قبل التحرير)',
+                  labelText:
+                      'هاتف الطرف الآخر (اختياري لكنه مطلوب قبل التحرير)',
                   prefixIcon: Icon(Icons.person_search),
                 ),
               ),
@@ -2456,14 +3791,19 @@ class _EscrowPageState extends State<EscrowPage> {
                     }
                     if (!ctx.mounted) return;
                     if (party == null) {
-                      toast(ctx, 'لم يتم العثور على مستخدم مسجل بهذا الرقم — تحقق من رقم هاتف الطرف الآخر', error: true);
+                      toast(
+                        ctx,
+                        'لم يتم العثور على مستخدم مسجل بهذا الرقم — تحقق من رقم هاتف الطرف الآخر',
+                        error: true,
+                      );
                       return;
                     }
                   }
                   final ok = await confirmMoney(
                     context,
                     title: 'حجز مبلغ الضمان المالي',
-                    amountLine: 'حجز ${Money.fmt(amt, withSymbol: true)} في أمانة المنصة',
+                    amountLine:
+                        'حجز ${Money.fmt(amt, withSymbol: true)} في أمانة المنصة',
                     sub: party == null
                         ? 'لم تُحدد الطرف الآخر — لن يمكنك تحرير المبلغ إلا بعد تحديده عند الإنشاء'
                         : 'المستفيد عند التحرير: ${party.name} (${party.phone})',
@@ -2484,7 +3824,12 @@ class _EscrowPageState extends State<EscrowPage> {
                     if (escrowId is int) {
                       try {
                         final d = await app.orders.db;
-                        await d.update('escrow_links', {'buyerUserId': party.id}, where: 'id = ?', whereArgs: [escrowId]);
+                        await d.update(
+                          'escrow_links',
+                          {'buyerUserId': party.id},
+                          where: 'id = ?',
+                          whereArgs: [escrowId],
+                        );
                       } catch (_) {}
                     }
                   }
@@ -2506,7 +3851,8 @@ class _EscrowCard extends StatelessWidget {
   final EscrowLink esc;
   const _EscrowCard({required this.esc});
 
-  static bool _hasParty(EscrowLink e) => e.buyerUserId != null && e.buyerUserId != 0;
+  static bool _hasParty(EscrowLink e) =>
+      e.buyerUserId != null && e.buyerUserId != 0;
 
   /// اسم الطرف الآخر المرتبط بالرابط (أو null عند تعذر القراءة)
   static Future<User?> _loadParty(AppState app, int id) async {
@@ -2526,7 +3872,9 @@ class _EscrowCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isActive ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
+        side: BorderSide(
+          color: isActive ? A2Z.primaryOf(context) : A2Z.lineOf(context),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -2536,15 +3884,43 @@ class _EscrowCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: A2Z.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-                  child: Text(esc.code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primary, fontFamily: 'A2Z')),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: A2Z.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    esc.code,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                      color: A2Z.primary,
+                      fontFamily: 'A2Z',
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(esc.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14))),
+                Expanded(
+                  child: Text(
+                    esc.title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
                 StatusChip(
-                  esc.status == 'ACTIVE' ? 'محجوز بالأمانة 🔒' : (esc.status == 'COMPLETED' ? 'محرر للبائع ✅' : 'مسترد ومُلغى ↩️'),
-                  tone: esc.status == 'ACTIVE' ? 'warn' : (esc.status == 'COMPLETED' ? 'ok' : 'bad'),
+                  esc.status == 'ACTIVE'
+                      ? 'محجوز بالأمانة 🔒'
+                      : (esc.status == 'COMPLETED'
+                            ? 'محرر للبائع ✅'
+                            : 'مسترد ومُلغى ↩️'),
+                  tone: esc.status == 'ACTIVE'
+                      ? 'warn'
+                      : (esc.status == 'COMPLETED' ? 'ok' : 'bad'),
                   small: true,
                 ),
               ],
@@ -2553,13 +3929,27 @@ class _EscrowCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('قيمة الضمان:', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
-                Text(Money.fmt(esc.amount, withSymbol: true, cur: esc.currency), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, fontFamily: 'A2Z', color: A2Z.okOf(context))),
+                Text(
+                  'قيمة الضمان:',
+                  style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                ),
+                Text(
+                  Money.fmt(esc.amount, withSymbol: true, cur: esc.currency),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                    fontFamily: 'A2Z',
+                    color: A2Z.okOf(context),
+                  ),
+                ),
               ],
             ),
             if (esc.desc.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('الشروط: ${esc.desc}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+              Text(
+                'الشروط: ${esc.desc}',
+                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
+              ),
             ],
             // الطرف الآخر (المستفيد) — يُحدد برقم هاتفه عند إنشاء الرابط
             Padding(
@@ -2569,12 +3959,21 @@ class _EscrowCard extends StatelessWidget {
                       future: _loadParty(app, esc.buyerUserId!),
                       builder: (context, s) => Text(
                         'الطرف الآخر: ${s.data?.name ?? (s.connectionState == ConnectionState.done ? 'مستخدم #${esc.buyerUserId}' : '…')}',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context)),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: A2Z.inkSoftOf(context),
+                        ),
                       ),
                     )
                   : Text(
-                      esc.status == 'ACTIVE' ? 'الطرف الآخر: لم يُحدد — يلزم تحديده عند إنشاء الرابط قبل التحرير' : 'الطرف الآخر: لم يُحدد',
-                      style: TextStyle(fontSize: 11.5, color: A2Z.warnOf(context)),
+                      esc.status == 'ACTIVE'
+                          ? 'الطرف الآخر: لم يُحدد — يلزم تحديده عند إنشاء الرابط قبل التحرير'
+                          : 'الطرف الآخر: لم يُحدد',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: A2Z.warnOf(context),
+                      ),
                     ),
             ),
             if (isActive) ...[
@@ -2583,22 +3982,33 @@ class _EscrowCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: A2Z.okOf(context),
+                      ),
                       onPressed: () async {
                         // لا تحرير إلى مستخدم مفترض — المستفيد هو الطرف الآخر المحدد بالرابط فقط
                         if (!_hasParty(esc)) {
-                          toast(context, 'حدد الطرف الآخر (رقم هاتفه) عند إنشاء الرابط قبل التحرير', error: true);
+                          toast(
+                            context,
+                            'حدد الطرف الآخر (رقم هاتفه) عند إنشاء الرابط قبل التحرير',
+                            error: true,
+                          );
                           return;
                         }
                         final ok = await confirmMoney(
                           context,
                           title: 'تحرير مبلغ الضمان',
-                          amountLine: 'هل استلمت البضاعة وتؤكد تحرير ${Money.fmt(esc.amount, withSymbol: true)} للطرف الآخر؟',
+                          amountLine:
+                              'هل استلمت البضاعة وتؤكد تحرير ${Money.fmt(esc.amount, withSymbol: true)} للطرف الآخر؟',
                           confirmLabel: 'تحرير المبلغ فوراً',
                         );
                         if (!ok || !context.mounted) return;
                         // المستفيد هو الطرف الآخر المحفوظ في الرابط (buyerUserId)
-                        final r = await app.orders.releaseEscrowLink(escrowId: esc.id, actorId: app.me!.id, beneficiaryUserId: esc.buyerUserId!);
+                        final r = await app.orders.releaseEscrowLink(
+                          escrowId: esc.id,
+                          actorId: app.me!.id,
+                          beneficiaryUserId: esc.buyerUserId!,
+                        );
                         if (!context.mounted) return;
                         toast(context, r.message, error: !r.ok);
                         if (r.ok) app.bump();
@@ -2609,17 +4019,23 @@ class _EscrowCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(foregroundColor: A2Z.destructiveOf(context)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: A2Z.destructiveOf(context),
+                    ),
                     onPressed: () async {
                       final ok = await confirmMoney(
                         context,
                         title: 'إلغاء واسترداد الضمان',
-                        amountLine: 'هل تود إلغاء المعاملة واستعادة ${Money.fmt(esc.amount, withSymbol: true)} لمحفظتك؟',
+                        amountLine:
+                            'هل تود إلغاء المعاملة واستعادة ${Money.fmt(esc.amount, withSymbol: true)} لمحفظتك؟',
                         confirmLabel: 'إلغاء واسترداد',
                         danger: true,
                       );
                       if (!ok || !context.mounted) return;
-                      final r = await app.orders.cancelEscrowLink(escrowId: esc.id, actorId: app.me!.id);
+                      final r = await app.orders.cancelEscrowLink(
+                        escrowId: esc.id,
+                        actorId: app.me!.id,
+                      );
                       if (!context.mounted) return;
                       toast(context, r.message, error: !r.ok);
                       if (r.ok) app.bump();
@@ -2667,26 +4083,52 @@ class _RecurringPageState extends State<RecurringPage> {
         child: FutureBuilder<List<RecurringPayment>>(
           future: app.repo.recurringPayments(userId: me.id),
           builder: (ctx, snap) {
-            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل الحوالات الدورية', onRetry: () => app.bump());
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+            if (snap.hasError)
+              return ErrorRetryCard(
+                label: 'تعذر تحميل الحوالات الدورية',
+                onRetry: () => app.bump(),
+              );
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData)
+              return const LoadingView();
             final list = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(
+                    gradient: A2Z.brandGradient,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   child: Row(
                     children: [
-                      Icon(Icons.currency_exchange_rounded, size: 32, color: A2Z.primaryOf(context)),
+                      Icon(
+                        Icons.currency_exchange_rounded,
+                        size: 32,
+                        color: A2Z.primaryOf(context),
+                      ),
                       SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('التحويل التلقائي المجدول', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                            Text(
+                              'التحويل التلقائي المجدول',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                              ),
+                            ),
                             SizedBox(height: 2),
-                            Text('جدول مصاريف العائلة، إيجار المنزل، أو الاشتراكات بانتظام وبلا قلق من النسيان', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                            Text(
+                              'جدول مصاريف العائلة، إيجار المنزل، أو الاشتراكات بانتظام وبلا قلق من النسيان',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -2694,34 +4136,75 @@ class _RecurringPageState extends State<RecurringPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-        const SectionHead(icon: '', title: 'حوالاتي المجدولة', sub: 'تُنفذ آلياً وفق التوقيت المحدد'),
+                const SectionHead(
+                  icon: '',
+                  title: 'حوالاتي المجدولة',
+                  sub: 'تُنفذ آلياً وفق التوقيت المحدد',
+                ),
                 if (list.isEmpty)
-         const EmptyState(icon: '', title: 'لا توجد حوالات دورية مجدولة', sub: 'انقر على الزر بالأسفل لجدولة حوالة شهرية أو أسبوعية')
+                  const EmptyState(
+                    icon: '',
+                    title: 'لا توجد حوالات دورية مجدولة',
+                    sub: 'انقر على الزر بالأسفل لجدولة حوالة شهرية أو أسبوعية',
+                  )
                 else
-                  ...list.map((rec) => Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: Icon(Icons.autorenew_rounded, size: 24, color: A2Z.primaryOf(context)),
-                          title: Text(rec.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                          subtitle: Text('إلى: ${rec.recipientPhone} • ${rec.frequency == "MONTHLY" ? "شهرياً" : "أسبوعياً"}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(Money.fmt(rec.amount, withSymbol: true, cur: rec.currency), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'A2Z')),
-                              const SizedBox(width: 8),
-                              Switch(
-                                value: rec.active,
-                                onChanged: (v) async {
-                                  final r = await app.orders.toggleRecurringPayment(recurringId: rec.id, userId: me.id);
-                                  if (!context.mounted) return;
-                                  toast(context, r.message, error: !r.ok);
-                                  if (r.ok) app.bump();
-                                },
-                              ),
-                            ],
+                  ...list.map(
+                    (rec) => Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.autorenew_rounded,
+                          size: 24,
+                          color: A2Z.primaryOf(context),
+                        ),
+                        title: Text(
+                          rec.title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
                           ),
                         ),
-                      )),
+                        subtitle: Text(
+                          'إلى: ${rec.recipientPhone} • ${rec.frequency == "MONTHLY" ? "شهرياً" : "أسبوعياً"}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: A2Z.ink3Of(context),
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              Money.fmt(
+                                rec.amount,
+                                withSymbol: true,
+                                cur: rec.currency,
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                                fontFamily: 'A2Z',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Switch(
+                              value: rec.active,
+                              onChanged: (v) async {
+                                final r = await app.orders
+                                    .toggleRecurringPayment(
+                                      recurringId: rec.id,
+                                      userId: me.id,
+                                    );
+                                if (!context.mounted) return;
+                                toast(context, r.message, error: !r.ok);
+                                if (r.ok) app.bump();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             );
           },
@@ -2746,23 +4229,45 @@ class _RecurringPageState extends State<RecurringPage> {
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
           child: Container(
             padding: const EdgeInsets.all(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('جدولة حوالة دورية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+                const Text(
+                  'جدولة حوالة دورية',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 14),
-                TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'مسمى الحوالة (مثال: إيجار، مصروف)')),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'مسمى الحوالة (مثال: إيجار، مصروف)',
+                  ),
+                ),
                 const SizedBox(height: 10),
-                TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم هاتف المستلم')),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'رقم هاتف المستلم',
+                  ),
+                ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'المبلغ المجدول (ر.ي)', prefixIcon: Icon(Icons.payments)),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'المبلغ المجدول (ر.ي)',
+                    prefixIcon: Icon(Icons.payments),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 SegmentedButton<String>(
@@ -2771,7 +4276,8 @@ class _RecurringPageState extends State<RecurringPage> {
                     ButtonSegment(value: 'WEEKLY', label: Text('أسبوعياً')),
                   ],
                   selected: {freq},
-                  onSelectionChanged: (s) => setSheetState(() => freq = s.first),
+                  onSelectionChanged: (s) =>
+                      setSheetState(() => freq = s.first),
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -2788,7 +4294,9 @@ class _RecurringPageState extends State<RecurringPage> {
                       currency: 'YER',
                       title: titleCtrl.text,
                       frequency: freq,
-                      nextRunAt: DateTime.now().add(const Duration(days: 30)).toIso8601String(),
+                      nextRunAt: DateTime.now()
+                          .add(const Duration(days: 30))
+                          .toIso8601String(),
                     );
                     if (!ctx.mounted) return;
                     Navigator.pop(ctx);
@@ -2836,64 +4344,115 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
         child: FutureBuilder<List<SavedAddress>>(
           future: app.repo.savedAddresses(me.id),
           builder: (ctx, snap) {
-            if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل العناوين', onRetry: () => app.bump());
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
+            if (snap.hasError)
+              return ErrorRetryCard(
+                label: 'تعذر تحميل العناوين',
+                onRetry: () => app.bump(),
+              );
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData)
+              return const LoadingView();
             final list = snap.data ?? [];
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-        const SectionHead(icon: '', title: 'عناوين التوصيل', sub: 'اختر العنوان الافتراضي لتسريع إتمام الطلبات'),
+                const SectionHead(
+                  icon: '',
+                  title: 'عناوين التوصيل',
+                  sub: 'اختر العنوان الافتراضي لتسريع إتمام الطلبات',
+                ),
                 if (list.isEmpty)
-         const EmptyState(icon: '', title: 'لا توجد عناوين محفوظة', sub: 'أضف عنوان منزلك أو عملك لتوصيل سريع ودقيق')
+                  const EmptyState(
+                    icon: '',
+                    title: 'لا توجد عناوين محفوظة',
+                    sub: 'أضف عنوان منزلك أو عملك لتوصيل سريع ودقيق',
+                  )
                 else
-                  ...list.map((addr) => Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(color: addr.isDefault ? A2Z.primary : A2Z.lineOf(context), width: addr.isDefault ? 1.5 : 1),
+                  ...list.map(
+                    (addr) => Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: addr.isDefault
+                              ? A2Z.primary
+                              : A2Z.lineOf(context),
+                          width: addr.isDefault ? 1.5 : 1,
                         ),
-                        child: ListTile(
-                          leading: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: A2Z.infoSoftOf(context),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
+                      ),
+                      child: ListTile(
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: A2Z.infoSoftOf(context),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: A2Z
+                                  .infoOf(context)
+                                  .withValues(alpha: 0.35),
                             ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              addr.label.contains('عمل') || addr.label.contains('مكتب')
-                                  ? Icons.business_rounded
-                                  : (addr.label.contains('شقة') || addr.label.contains('منزل') || addr.label.contains('بيت')
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            addr.label.contains('عمل') ||
+                                    addr.label.contains('مكتب')
+                                ? Icons.business_rounded
+                                : (addr.label.contains('شقة') ||
+                                          addr.label.contains('منزل') ||
+                                          addr.label.contains('بيت')
                                       ? Icons.home_rounded
                                       : Icons.location_on_rounded),
-                              color: A2Z.primaryOf(context),
-                              size: 20,
-                            ),
-                          ),
-                          title: Row(
-                            children: [
-                              Text(addr.label, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
-                              if (addr.isDefault) ...[
-                                const SizedBox(width: 8),
-                                const StatusChip('الافتراضي ⭐', tone: 'ok', small: true),
-                              ],
-                            ],
-                          ),
-                          subtitle: Text('${addr.city} — ${addr.street} ${addr.details.isNotEmpty ? "(${addr.details})" : ""}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
-                          trailing: IconButton(
-                            tooltip: 'حذف العنوان',
-                            icon: Icon(Icons.delete_outline, color: A2Z.destructiveOf(context), size: 20),
-                            onPressed: () async {
-                              final r = await app.orders.deleteSavedAddress(userId: me.id, addressId: addr.id);
-                              if (!context.mounted) return;
-                              toast(context, r.message, error: !r.ok);
-                              if (r.ok) app.bump();
-                            },
+                            color: A2Z.primaryOf(context),
+                            size: 20,
                           ),
                         ),
-                      )),
+                        title: Row(
+                          children: [
+                            Text(
+                              addr.label,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 14,
+                              ),
+                            ),
+                            if (addr.isDefault) ...[
+                              const SizedBox(width: 8),
+                              const StatusChip(
+                                'الافتراضي ⭐',
+                                tone: 'ok',
+                                small: true,
+                              ),
+                            ],
+                          ],
+                        ),
+                        subtitle: Text(
+                          '${addr.city} — ${addr.street} ${addr.details.isNotEmpty ? "(${addr.details})" : ""}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: A2Z.ink3Of(context),
+                          ),
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'حذف العنوان',
+                          icon: Icon(
+                            Icons.delete_outline,
+                            color: A2Z.destructiveOf(context),
+                            size: 20,
+                          ),
+                          onPressed: () async {
+                            final r = await app.orders.deleteSavedAddress(
+                              userId: me.id,
+                              addressId: addr.id,
+                            );
+                            if (!context.mounted) return;
+                            toast(context, r.message, error: !r.ok);
+                            if (r.ok) app.bump();
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             );
           },
@@ -2909,7 +4468,9 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
 
   void _openAddAddressSheet(BuildContext context, AppState app) {
     final labelCtrl = TextEditingController(text: 'المنزل');
-    final streetCtrl = TextEditingController(text: 'شارع حدة، أمام برج الرويشان');
+    final streetCtrl = TextEditingController(
+      text: 'شارع حدة، أمام برج الرويشان',
+    );
     final detailsCtrl = TextEditingController(text: 'شقة 4، الدور الثاني');
     String emoji = '🏠';
 
@@ -2924,13 +4485,30 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('إضافة عنوان توصيل جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text(
+                'إضافة عنوان توصيل جديد',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 14),
-              TextField(controller: labelCtrl, decoration: const InputDecoration(labelText: 'مسمى العنوان (مثال: المنزل، المكتب)')),
+              TextField(
+                controller: labelCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'مسمى العنوان (مثال: المنزل، المكتب)',
+                ),
+              ),
               const SizedBox(height: 10),
-              TextField(controller: streetCtrl, decoration: const InputDecoration(labelText: 'الشارع والحي')),
+              TextField(
+                controller: streetCtrl,
+                decoration: const InputDecoration(labelText: 'الشارع والحي'),
+              ),
               const SizedBox(height: 10),
-              TextField(controller: detailsCtrl, decoration: const InputDecoration(labelText: 'تفاصيل إضافية (رقم المبنى، الشقة)')),
+              TextField(
+                controller: detailsCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'تفاصيل إضافية (رقم المبنى، الشقة)',
+                ),
+              ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () async {

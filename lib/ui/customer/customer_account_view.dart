@@ -668,9 +668,10 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                                         ? A2Z
                                               .okOf(context)
                                               .withValues(alpha: 0.6)
-                                        : const Color(
-                                            0xFFFBBF24,
-                                          ).withValues(alpha: 0.6),
+                                        // v16.39: رمز تحذير الهوية (يتكيف داكناً/فاتحاً) بدل الكهرماني الدخيل
+                                        : A2Z
+                                              .warnOf(context)
+                                              .withValues(alpha: 0.6),
                                   ),
                                 ),
                                 child: Text(
@@ -730,7 +731,8 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       height: 36,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFFFBBF24), Color(0xFFF97316)],
+                          // v16.39: تدرج ذهب الهوية بدل البرتقالي الدخيل لشعار الدرج
+                          colors: [A2Z.gold, A2Z.goldDark],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),

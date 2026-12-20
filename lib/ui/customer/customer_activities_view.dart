@@ -34,11 +34,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
   int? _lastUserId;
 
   Future<List<dynamic>> _fetch(AppState app, int uid) => Future.wait([
-        app.fetchMyJoinRequests(),
-        app.repo.orders(customerId: uid, limit: 10),
-        app.repo.entries(actorId: uid, limit: 40),
-        app.fetchMyProviderRegs(),
-      ]);
+    app.fetchMyJoinRequests(),
+    app.repo.orders(customerId: uid, limit: 10),
+    app.repo.entries(actorId: uid, limit: 40),
+    app.fetchMyProviderRegs(),
+  ]);
 
   void _reload() {
     final app = context.read<AppState>();
@@ -65,7 +65,8 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
       _future = _fetch(app, me.id);
     }
 
-    final hasMerchantAccess = app.availablePortals.contains('merchant') ||
+    final hasMerchantAccess =
+        app.availablePortals.contains('merchant') ||
         app.availablePortals.contains('pos') ||
         app.availablePortals.contains('driver');
 
@@ -74,11 +75,20 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
       child: FutureBuilder<List<dynamic>>(
         future: _future,
         builder: (context, snap) {
-          final joinReqs = snap.hasData ? (snap.data![0] as List<JoinRequest>) : <JoinRequest>[];
-          final orders = snap.hasData ? (snap.data![1] as List<Order>) : <Order>[];
-          final entries = snap.hasData ? (snap.data![2] as List<JournalEntry>) : <JournalEntry>[];
-          final myRegs = snap.hasData && snap.data!.length > 3 ? (snap.data![3] as List<ProviderReg>) : <ProviderReg>[];
-          final loading = snap.connectionState == ConnectionState.waiting && !snap.hasData;
+          final joinReqs = snap.hasData
+              ? (snap.data![0] as List<JoinRequest>)
+              : <JoinRequest>[];
+          final orders = snap.hasData
+              ? (snap.data![1] as List<Order>)
+              : <Order>[];
+          final entries = snap.hasData
+              ? (snap.data![2] as List<JournalEntry>)
+              : <JournalEntry>[];
+          final myRegs = snap.hasData && snap.data!.length > 3
+              ? (snap.data![3] as List<ProviderReg>)
+              : <ProviderReg>[];
+          final loading =
+              snap.connectionState == ConnectionState.waiting && !snap.hasData;
 
           // أثناء التحميل: مؤشر تحميل بدل عرض «لا توجد طلبات» ومحتوى فارغ
           if (loading) {
@@ -98,18 +108,29 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               if (snap.hasError)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: ErrorRetryCard(label: 'تعذر تحميل البيانات', onRetry: _reload),
+                  child: ErrorRetryCard(
+                    label: 'تعذر تحميل البيانات',
+                    onRetry: _reload,
+                  ),
                 ),
               // ===== طلباتي والتوصيل الحي =====
               _buildSectionHeader(
                 icon: Icons.local_shipping_outlined,
                 title: 'طلباتي والتوصيل',
-                sub: orders.isEmpty ? 'لا توجد طلبات بعد' : '${orders.length} طلب — اضغط لتتبع خط السير',
+                sub: orders.isEmpty
+                    ? 'لا توجد طلبات بعد'
+                    : '${orders.length} طلب — اضغط لتتبع خط السير',
                 action: widget.onOpenMarket != null
                     ? TextButton.icon(
                         onPressed: widget.onOpenMarket,
                         icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                        label: const Text('تسوق الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+                        label: const Text(
+                          'تسوق الآن',
+                          style: TextStyle(
+                            fontFamily: 'A2Z',
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       )
                     : null,
               ),
@@ -130,7 +151,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               _buildFilterChips(),
               const SizedBox(height: 10),
 
-              ..._filterEntries(entries).map((e) => _buildEntryTile(context, e)),
+              ..._filterEntries(
+                entries,
+              ).map((e) => _buildEntryTile(context, e)),
 
               // حالة فارغة واضحة: بلا قيود أصلاً، أو الفلتر لا يطابق شيئاً —
               // كان القسم يظهر فارغاً تماماً تحت الفلاتر
@@ -171,7 +194,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                       badge: 'طاقم العمل',
                       iconColor: A2Z.primaryOf(context),
                       bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
-                      borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
+                      borderColor: A2Z
+                          .primaryOf(context)
+                          .withValues(alpha: 0.30),
                       onTap: () => _openTeamSheet(context),
                     ),
                   ),
@@ -197,7 +222,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                       iconColor: A2Z.infoOf(context),
                       bgColor: A2Z.infoSoftOf(context),
                       borderColor: A2Z.infoOf(context).withValues(alpha: 0.35),
-                      onTap: () => ProviderRegSheet.show(context, kind: ProviderReg.kindWifi, onDone: () => app.bump()),
+                      onTap: () => ProviderRegSheet.show(
+                        context,
+                        kind: ProviderReg.kindWifi,
+                        onDone: () => app.bump(),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -209,8 +238,14 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                       badge: 'شركات التوصيل',
                       iconColor: A2Z.primaryOf(context),
                       bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
-                      borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
-                      onTap: () => ProviderRegSheet.show(context, kind: ProviderReg.kindDelivery, onDone: () => app.bump()),
+                      borderColor: A2Z
+                          .primaryOf(context)
+                          .withValues(alpha: 0.30),
+                      onTap: () => ProviderRegSheet.show(
+                        context,
+                        kind: ProviderReg.kindDelivery,
+                        onDone: () => app.bump(),
+                      ),
                     ),
                   ),
                 ],
@@ -224,11 +259,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   decoration: BoxDecoration(
                     color: A2Z.okOf(context).withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
+                    border: Border.all(
+                      color: A2Z.okOf(context).withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 28),
+                      Icon(
+                        Icons.verified_rounded,
+                        color: A2Z.okOf(context),
+                        size: 28,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -266,11 +307,25 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: A2Z.okOf(context),
-                          foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          foregroundColor:
+                              Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black
+                              : Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
-                        child: const Text('دخول النشاط ←', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                        child: const Text(
+                          'دخول النشاط ←',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -311,7 +366,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
+                    Icon(
+                      Icons.shield_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 22,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -335,7 +394,6 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
     );
   }
 
-
   /// كرت تسجيل مزود خدمة (شبكة واي فاي / غرفة توصيل) — الحالة + ملاحظة الإدارة
   Widget _buildProviderRegCard(ProviderReg r) {
     final okColor = A2Z.okOf(context);
@@ -352,7 +410,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18)),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,18 +421,30 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: (r.isWifi ? A2Z.infoOf(context) : A2Z.primaryOf(context)).withValues(alpha: 0.12),
+              color: (r.isWifi ? A2Z.infoOf(context) : A2Z.primaryOf(context))
+                  .withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(r.isWifi ? Icons.wifi_rounded : Icons.local_shipping_rounded,
-                color: r.isWifi ? A2Z.infoOf(context) : A2Z.primaryOf(context), size: 22),
+            child: Icon(
+              r.isWifi ? Icons.wifi_rounded : Icons.local_shipping_rounded,
+              color: r.isWifi ? A2Z.infoOf(context) : A2Z.primaryOf(context),
+              size: 22,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(r.companyName, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                Text(
+                  r.companyName,
+                  style: TextStyle(
+                    fontFamily: 'A2Z',
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                    color: A2Z.inkOf(context),
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   '${r.kindLabel} — ${r.city}${r.area != null && r.area!.isNotEmpty ? ' / ${r.area}' : ''}',
@@ -380,7 +452,14 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 ),
                 if (r.reviewNote != null && r.reviewNote!.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text('ملاحظة الإدارة: ${r.reviewNote}', style: TextStyle(fontSize: 10.5, height: 1.4, color: A2Z.ink3Of(context))),
+                  Text(
+                    'ملاحظة الإدارة: ${r.reviewNote}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.4,
+                      color: A2Z.ink3Of(context),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -388,13 +467,23 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(9),
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 13, color: color),
                 const SizedBox(width: 4),
-                Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color)),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                  ),
+                ),
               ],
             ),
           ),
@@ -417,11 +506,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(12),
             ),
             alignment: Alignment.center,
-            child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
+            child: Icon(
+              icon,
+              color: Theme.of(context).colorScheme.primary,
+              size: 20,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -562,9 +657,16 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: A2Z.okOf(context),
-                foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                foregroundColor: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.black
+                    : Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: () async {
                 // نحدّث الصلاحيات من الخادم أولاً — قائمة البوابات قد تكون قديمة بعد الاعتماد مباشرة
@@ -576,24 +678,49 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 } else if (app.availablePortals.contains('pos')) {
                   app.setPortal('pos');
                 } else {
-                  toast(context, 'سيُفعَّل نشاطك التجاري خلال دقائق — اسحب للتحديث لاحقاً', error: true);
+                  toast(
+                    context,
+                    'سيُفعَّل نشاطك التجاري خلال دقائق — اسحب للتحديث لاحقاً',
+                    error: true,
+                  );
                 }
               },
               icon: const Icon(Icons.storefront_rounded, size: 16),
-              label: const Text('دخول لوحة التاجر الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
+              label: const Text(
+                'دخول لوحة التاجر الآن',
+                style: TextStyle(
+                  fontFamily: 'A2Z',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
+              ),
             ),
           ] else if (req.status == 'REJECTED') ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: A2Z.destructiveOf(context),
-                side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.45)),
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                side: BorderSide(
+                  color: A2Z.destructiveOf(context).withValues(alpha: 0.45),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: () => _openJoinFlow(context),
               icon: const Icon(Icons.refresh_rounded, size: 16),
-              label: const Text('إعادة تقديم الطلب', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
+              label: const Text(
+                'إعادة تقديم الطلب',
+                style: TextStyle(
+                  fontFamily: 'A2Z',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 6),
@@ -625,11 +752,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(13),
             ),
             alignment: Alignment.center,
-            child: Icon(Icons.receipt_long_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
+            child: Icon(
+              Icons.receipt_long_outlined,
+              color: Theme.of(context).colorScheme.primary,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -638,12 +771,22 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
+                  style: TextStyle(
+                    fontFamily: 'A2Z',
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    color: A2Z.inkOf(context),
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   sub,
-                  style: TextStyle(fontFamily: 'A2Z', fontSize: 11, height: 1.45, color: A2Z.ink3Of(context)),
+                  style: TextStyle(
+                    fontFamily: 'A2Z',
+                    fontSize: 11,
+                    height: 1.45,
+                    color: A2Z.ink3Of(context),
+                  ),
                 ),
               ],
             ),
@@ -667,11 +810,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(18),
             ),
             alignment: Alignment.center,
-            child: Icon(Icons.shopping_bag_outlined, color: Theme.of(context).colorScheme.primary, size: 30),
+            child: Icon(
+              Icons.shopping_bag_outlined,
+              color: Theme.of(context).colorScheme.primary,
+              size: 30,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -703,12 +852,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
     final app = context.read<AppState>();
 
     return FutureBuilder<List<dynamic>>(
-      future: Future.wait([app.repo.store(o.storeId), app.repo.orderItems(o.id)]),
+      future: Future.wait([
+        app.repo.store(o.storeId),
+        app.repo.orderItems(o.id),
+      ]),
       builder: (context, snap) {
         final store = snap.hasData ? (snap.data![0] as Store) : null;
         final storeName = store?.name ?? '…';
         final storeCategory = store?.category ?? 'مطاعم';
-        final items = snap.hasData ? (snap.data![1] as List<OrderItem>) : <OrderItem>[];
+        final items = snap.hasData
+            ? (snap.data![1] as List<OrderItem>)
+            : <OrderItem>[];
 
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
@@ -722,13 +876,20 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             borderRadius: BorderRadius.circular(20),
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => CustomerOrderTrackingView(orderId: o.id)),
+              MaterialPageRoute(
+                builder: (_) => CustomerOrderTrackingView(orderId: o.id),
+              ),
             ),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
-                  StoreMediaAvatar(category: storeCategory, name: storeName, size: 50, borderRadius: 14),
+                  StoreMediaAvatar(
+                    category: storeCategory,
+                    name: storeName,
+                    size: 50,
+                    borderRadius: 14,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -758,7 +919,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          items.isEmpty ? 'تفاصيل الطلب' : items.map((i) => '${i.name} ×${i.qty}').join(' • '),
+                          items.isEmpty
+                              ? 'تفاصيل الطلب'
+                              : items
+                                    .map((i) => '${i.name} ×${i.qty}')
+                                    .join(' • '),
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 11.5,
@@ -772,7 +937,10 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                         Row(
                           children: [
                             Text(
-                              Money.fmt(o.total + o.deliveryFee, withSymbol: true),
+                              Money.fmt(
+                                o.total + o.deliveryFee,
+                                withSymbol: true,
+                              ),
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontWeight: FontWeight.w900,
@@ -789,12 +957,18 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                                   style: TextStyle(
                                     fontFamily: 'A2Z',
                                     fontSize: 11,
-                                    color: Theme.of(context).colorScheme.primary,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 const SizedBox(width: 2),
-                                Icon(Icons.arrow_forward_ios, size: 10, color: Theme.of(context).colorScheme.primary),
+                                Icon(
+                                  Icons.arrow_forward_ios,
+                                  size: 10,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
                               ],
                             ),
                           ],
@@ -820,40 +994,48 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
       ('BILLS', 'سداد فواتير', Icons.receipt_long_rounded),
     ];
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: filters.map((f) {
-          final isSelected = _activeFilter == f.$1;
-          return Padding(
-            padding: const EdgeInsets.only(left: 6),
-            child: ChoiceChip(
-              avatar: Icon(
-                f.$3,
-                size: 14,
-                color: isSelected ? Theme.of(context).colorScheme.onPrimary : A2Z.ink3Of(context),
-              ),
-              label: Text(
-                f.$2,
-                style: TextStyle(
-                  fontFamily: 'A2Z',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? Theme.of(context).colorScheme.onPrimary : A2Z.inkSoftOf(context),
-                ),
-              ),
-              selected: isSelected,
-              selectedColor: A2Z.primaryOf(context),
-              backgroundColor: A2Z.surfaceOf(context),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: isSelected ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
-              ),
-              onSelected: (_) => setState(() => _activeFilter = f.$1),
-            ),
-          );
-        }).toList(),
+    final selected = filters.firstWhere((f) => f.$1 == _activeFilter);
+    return DropdownButtonFormField<String>(
+      key: ValueKey(_activeFilter),
+      initialValue: _activeFilter,
+      decoration: const InputDecoration(
+        labelText: 'تصفية سجل الحركات',
+        prefixIcon: Icon(Icons.filter_list_rounded),
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
+      icon: const Icon(Icons.expand_more_rounded),
+      items: filters
+          .map(
+            (f) => DropdownMenuItem<String>(
+              value: f.$1,
+              child: Row(
+                children: [
+                  Icon(f.$3, size: 18),
+                  const SizedBox(width: 10),
+                  Text(f.$2),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      selectedItemBuilder: (context) => filters
+          .map(
+            (f) => Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                children: [
+                  Icon(selected.$3, size: 18),
+                  const SizedBox(width: 10),
+                  Text(selected.$2, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: (value) {
+        if (value != null) setState(() => _activeFilter = value);
+      },
     );
   }
 
@@ -867,7 +1049,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
         case 'TRANSFER':
           return code.contains('TRF') || code.contains('GIFT');
         case 'MARKET':
-          return code.contains('ORD') || code.contains('PUR') || code.contains('BUY');
+          return code.contains('ORD') ||
+              code.contains('PUR') ||
+              code.contains('BUY');
         case 'BILLS':
           return code.contains('BILL') || code.contains('SETTLE');
         default:
@@ -877,7 +1061,10 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
   }
 
   Widget _buildEntryTile(BuildContext context, JournalEntry e) {
-    final isDebit = e.code.contains('WTH') || e.code.contains('PUR') || e.code.contains('BILL');
+    final isDebit =
+        e.code.contains('WTH') ||
+        e.code.contains('PUR') ||
+        e.code.contains('BILL');
     IconData icon;
     Color iconColor;
 
@@ -952,7 +1139,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -974,10 +1163,13 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
   }
 
   void _openJoinFlow(BuildContext context) {
-    JoinFlowSheet.show(context, onDone: () {
-      // إعادة جلب حقيقية بعد تقديم الطلب — كان setState بلا إعادة جلب
-      if (mounted) _reload();
-    });
+    JoinFlowSheet.show(
+      context,
+      onDone: () {
+        // إعادة جلب حقيقية بعد تقديم الطلب — كان setState بلا إعادة جلب
+        if (mounted) _reload();
+      },
+    );
   }
 
   // REQ العميل 29/11: الدخول للفريق يفتح بوابة الاختيار أولاً —
@@ -1044,7 +1236,10 @@ class _ActionCard extends StatelessWidget {
                   child: Icon(icon, color: iconColor, size: 22),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
                   decoration: BoxDecoration(
                     color: bgColor,
                     borderRadius: BorderRadius.circular(8),

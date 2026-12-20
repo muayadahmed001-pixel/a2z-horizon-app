@@ -219,7 +219,8 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
               children: [
                 const Text('المبلغ الإجمالي:', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
                 Text('${Money.fmt(_selectedAmount * 100)} ر.ي',
-                    style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.w900, fontSize: 14)),
+                    // v16.39 (بلاغ العميل): ذهب الهوية بدل الكهرماني الدخيل — مبلغ مالي على بطاقة فاتحة
+                    style: const TextStyle(color: A2Z.goldDark, fontWeight: FontWeight.w900, fontSize: 14)),
               ],
             ),
             const SizedBox(height: 12),

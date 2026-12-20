@@ -231,8 +231,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
 
   /// المنتقي البحثي للوكلاء: مربع بحث + قائمة بالوكلاء (اسم/هاتف/عملات/شارة دعم العملة)
   Future<void> _openAgentPicker(List<Map<String, dynamic>> list) async {
-    final accent =
-        widget.isFund ? A2Z.okOf(context) : A2Z.warnOf(context);
+    final accent = widget.isFund ? A2Z.okOf(context) : A2Z.warnOf(context);
     A2ZPickerItem<Map<String, dynamic>>? current;
     if (_agent != null) {
       current = A2ZPickerItem<Map<String, dynamic>>(
@@ -417,9 +416,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
         final agentCurs = _agent == null
             ? const <String>[]
             : _currenciesOf(_agent!);
-        final accent = widget.isFund
-            ? A2Z.okOf(context)
-            : A2Z.warnOf(context);
+        final accent = widget.isFund ? A2Z.okOf(context) : A2Z.warnOf(context);
         final amountErr = _amountError;
         final myBal = widget.isFund ? null : _myBalanceMinor;
 
@@ -487,26 +484,26 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
             Container(
               key: _amountSectionKey,
               child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _currencyDropdown(agentCurs)),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: HubAmountField(
-                    controller: _amountCtrl,
-                    currency: _currency.isEmpty ? 'YER' : _currency,
-                    label: 'المبلغ (${_currency.isEmpty ? '—' : _currency})',
-                    hint:
-                        Money.inputDecimals(
-                              _currency.isEmpty ? 'YER' : _currency,
-                            ) ==
-                            0
-                        ? 'أرقام صحيحة فقط'
-                        : null,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _currencyDropdown(agentCurs)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: HubAmountField(
+                      controller: _amountCtrl,
+                      currency: _currency.isEmpty ? 'YER' : _currency,
+                      label: 'المبلغ (${_currency.isEmpty ? '—' : _currency})',
+                      hint:
+                          Money.inputDecimals(
+                                _currency.isEmpty ? 'YER' : _currency,
+                              ) ==
+                              0
+                          ? 'أرقام صحيحة فقط'
+                          : null,
+                    ),
                   ),
-                ),
-              ],
+                ],
               ),
             ),
             if (amountErr != null)
@@ -602,7 +599,9 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.black
+                            : Colors.white,
                       ),
                     )
                   : Icon(
@@ -631,47 +630,53 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
   }
 
   Widget _currencyDropdown(List<String> curs) {
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: 'العملة',
-        filled: true,
-        fillColor: A2Z.softBgOf(context),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: curs.contains(_currency) ? _currency : null,
-          isDense: true,
-          isExpanded: true,
-          hint: Text(
-            'اختر',
-            style: TextStyle(
-              fontFamily: 'A2Z',
-              fontSize: 13,
-              color: A2Z.ink3Of(context),
-            ),
+    return SizedBox(
+      height: 48,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: 'العملة',
+          filled: true,
+          fillColor: A2Z.softBgOf(context),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 2,
           ),
-          items: [
-            for (final c in curs)
-              DropdownMenuItem(
-                value: c,
-                child: Text(
-                  '$c — ${Currencies.nameOf(c)}',
-                  style: const TextStyle(
-                    fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: curs.contains(_currency) ? _currency : null,
+            isDense: false,
+            isExpanded: true,
+            hint: Text(
+              'اختر',
+              style: TextStyle(
+                fontFamily: 'A2Z',
+                fontSize: 13,
+                color: A2Z.ink3Of(context),
               ),
-          ],
-          onChanged: (v) {
-            if (v == null || v == _currency) return;
-            setState(() => _currency = v);
-            _scheduleQuote();
-          },
+            ),
+            items: [
+              for (final c in curs)
+                DropdownMenuItem(
+                  value: c,
+                  child: Text(
+                    '$c — ${Currencies.nameOf(c)}',
+                    style: const TextStyle(
+                      fontFamily: 'A2Z',
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (v) {
+              if (v == null || v == _currency) return;
+              setState(() => _currency = v);
+              _scheduleQuote();
+            },
+          ),
         ),
       ),
     );
@@ -680,9 +685,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
   Widget _agentTile(Map<String, dynamic> a) {
     final selected =
         _agent != null && '${_agent!['walletId']}' == '${a['walletId']}';
-    final accent = widget.isFund
-        ? A2Z.okOf(context)
-        : A2Z.warnOf(context);
+    final accent = widget.isFund ? A2Z.okOf(context) : A2Z.warnOf(context);
     final curs = _currenciesOf(a);
     final kyc = a['kycVerified'] == true;
     final supports = _currency.isNotEmpty && curs.contains(_currency);
