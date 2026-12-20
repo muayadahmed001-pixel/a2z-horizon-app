@@ -1,5 +1,3 @@
-import 'package:flutter/widgets.dart';
-
 /// Breakpoints shared by dashboard and catalogue grids.
 /// Keeps card layouts readable on narrow phones while using available width.
 class A2ZResponsive {

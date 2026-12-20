@@ -431,8 +431,9 @@ SaleMethod inferSaleMethod(String name, String category) {
 String inferVariantPreset(String name) {
   final q = name.toLowerCase();
   if (['حذاء', 'جزمة', 'شبشب', 'كوتشي'].any(q.contains)) return 'shoes';
-  if (['أثاث', 'كنب', 'أريكة', 'سرير', 'طاولة', 'كرسي'].any(q.contains))
-    return 'furniture';
+  if (['أثاث', 'كنب', 'أريكة', 'سرير', 'طاولة', 'كرسي'].any(q.contains)) {
+      return 'furniture';
+  }
   if ([
     'هاتف',
     'جوال',
@@ -441,8 +442,9 @@ String inferVariantPreset(String name) {
     'سامسونج',
     'لابتوب',
     'تابلت',
-  ].any(q.contains))
-    return 'storage';
+  ].any(q.contains)) {
+      return 'storage';
+  }
   return 'clothes';
 }
 
@@ -479,12 +481,14 @@ String calcApproxQtyLabel(
   String n(double v) => v == v.roundToDouble()
       ? v.round().toString()
       : v.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
-  if (calcType == 'meter')
-    return ratio >= 1 ? '${n(ratio)} متر' : '${(ratio * 100).round()} سم';
-  if (calcType == 'liter')
-    return ratio >= 1
-        ? '${n(ratio)} دبة / لتر'
-        : '${(ratio * 1000).round()} مل';
+  if (calcType == 'meter') {
+      return ratio >= 1 ? '${n(ratio)} متر' : '${(ratio * 100).round()} سم';
+  }
+  if (calcType == 'liter') {
+      return ratio >= 1
+          ? '${n(ratio)} دبة / لتر'
+          : '${(ratio * 1000).round()} مل';
+  }
   return ratio >= 1 ? '${n(ratio)} كيلو' : '${(ratio * 1000).round()} جرام';
 }
 

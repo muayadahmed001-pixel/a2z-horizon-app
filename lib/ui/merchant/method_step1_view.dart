@@ -106,8 +106,9 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       final c = p.category.trim();
       if (c.isNotEmpty &&
           !out.contains(c) &&
-          !kSaleMethods.any((x) => x.sections.contains(c)))
-        out.add(c);
+          !kSaleMethods.any((x) => x.sections.contains(c))) {
+          out.add(c);
+          }
     }
     return out;
   }
@@ -250,10 +251,12 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   String _variantsText() {
     if (!_info.method.isVariants) return '';
     final parts = <String>[];
-    if (_info.axis1.isNotEmpty)
-      parts.add('${_info.axis1Name}: ${_info.axis1.join(', ')}');
-    if (_info.axis2.isNotEmpty)
-      parts.add('${_info.axis2Name}: ${_info.axis2.join(', ')}');
+    if (_info.axis1.isNotEmpty) {
+        parts.add('${_info.axis1Name}: ${_info.axis1.join(', ')}');
+    }
+    if (_info.axis2.isNotEmpty) {
+        parts.add('${_info.axis2Name}: ${_info.axis2.join(', ')}');
+    }
     return parts.join(' | ');
   }
 
@@ -386,8 +389,9 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       _category = p.category.trim().isEmpty
           ? info.method.sections.first
           : p.category.trim();
-      if (!_categoryExistsInMethod(info.method, _category))
-        _customCategories.add(_category);
+      if (!_categoryExistsInMethod(info.method, _category)) {
+          _customCategories.add(_category);
+      }
     });
     toast(context, 'وضع التعديل: ${p.name}');
   }

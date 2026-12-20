@@ -130,8 +130,9 @@ String _storeCountryOf(Store s) {
   final city = s.city.trim();
   if (_kSaudiStoreCities.contains(city)) return 'السعودية';
   // احتياط: مدينة مجهولة مع تسعير بالريال السعودي دالة على نشاط سعودي
-  if (s.currency == 'SAR' && !_kYemenStoreCities.contains(city))
-    return 'السعودية';
+  if (s.currency == 'SAR' && !_kYemenStoreCities.contains(city)) {
+      return 'السعودية';
+  }
   return 'اليمن';
 }
 
@@ -354,8 +355,9 @@ class _MarketScreenState extends State<MarketScreen> {
         );
         _openStoreDetails(store);
       } catch (_) {
-        if (mounted)
-          A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
+        if (mounted) {
+            A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
+        }
       }
       return;
     }
@@ -563,22 +565,28 @@ class _MarketScreenState extends State<MarketScreen> {
           if (_offersOnly && !offerStoreIds.contains(s.id)) return false;
           if (_deliveryOnly &&
               !s.supportsMerchantDelivery &&
-              !s.supportsPlatformDelivery)
-            return false;
-          if (_merchantDeliveryOnly && !s.supportsMerchantDelivery)
-            return false;
-          if (_platformDeliveryOnly && !s.supportsPlatformDelivery)
-            return false;
+              !s.supportsPlatformDelivery) {
+              return false;
+              }
+          if (_merchantDeliveryOnly && !s.supportsMerchantDelivery) {
+              return false;
+          }
+          if (_platformDeliveryOnly && !s.supportsPlatformDelivery) {
+              return false;
+          }
           if (_verifiedStoreOnly && s.status != 'ACTIVE') return false;
           if (_topRatedOnly && s.rating < 4.5) return false;
-          if (_merchantCurrency != 'الكل' && s.currency != _merchantCurrency)
-            return false;
-          if (_selectedRegion != 'الكل' && s.city != _selectedRegion)
-            return false;
+          if (_merchantCurrency != 'الكل' && s.currency != _merchantCurrency) {
+              return false;
+          }
+          if (_selectedRegion != 'الكل' && s.city != _selectedRegion) {
+              return false;
+          }
           // فلتر الدولة — يُشتق من مدينة المتجر (انظر _storeCountryOf)
           if (_selectedCountry != 'الكل' &&
-              _storeCountryOf(s) != _selectedCountry)
-            return false;
+              _storeCountryOf(s) != _selectedCountry) {
+              return false;
+              }
           final normalizedStoreQuery = normalizeArabic(_searchQ);
           if (normalizedStoreQuery.isNotEmpty &&
               !normalizeArabic(s.name).contains(normalizedStoreQuery) &&
@@ -682,8 +690,9 @@ class _MarketScreenState extends State<MarketScreen> {
           if (_deliveryOnly) {
             final st = storeById[p.storeId];
             if (st == null ||
-                (!st.supportsMerchantDelivery && !st.supportsPlatformDelivery))
-              return false;
+                (!st.supportsMerchantDelivery && !st.supportsPlatformDelivery)) {
+                return false;
+                }
           }
           return true;
         }).toList();

@@ -501,8 +501,9 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
   }
 
   String _labelOfVariant(ProductVariant v) {
-    if (v.options.isNotEmpty)
-      return v.options.values.where((e) => e.isNotEmpty).join(' • ');
+    if (v.options.isNotEmpty) {
+        return v.options.values.where((e) => e.isNotEmpty).join(' • ');
+    }
     return v.label;
   }
 
@@ -637,8 +638,9 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
     }
     for (var i = 0; i < info.multiUnits.length; i++) {
       if (i < unitPrices.length) info.multiUnits[i].price = unitPrices[i];
-      if (i < unitFactors.length && unitFactors[i] != null)
-        info.multiUnits[i].stockFactor = unitFactors[i];
+      if (i < unitFactors.length && unitFactors[i] != null) {
+          info.multiUnits[i].stockFactor = unitFactors[i];
+      }
     }
     if (method.isWeight) {
       if (info.minMode == 'grams') {

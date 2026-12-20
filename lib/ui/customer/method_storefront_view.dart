@@ -117,8 +117,9 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
         if (totalQty <= 0) continue;
         if (info.method.isVariants &&
             vs.isNotEmpty &&
-            !vs.any((v) => v.stockSteps > 0))
-          continue;
+            !vs.any((v) => v.stockSteps > 0)) {
+            continue;
+            }
         ready.add(p);
       }
       var favs = <int>{};
@@ -211,8 +212,9 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
     final cats = <String>[];
     for (final m in kSaleMethods) {
       for (final s in m.sections) {
-        if (_products.any((p) => p.category.trim() == s) && !cats.contains(s))
-          cats.add(s);
+        if (_products.any((p) => p.category.trim() == s) && !cats.contains(s)) {
+            cats.add(s);
+        }
       }
     }
     for (final p in _products) {
