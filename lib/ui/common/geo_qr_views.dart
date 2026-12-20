@@ -22,7 +22,8 @@ double geoDistanceKm(double lat1, double lng1, double lat2, double lng2) {
   final la1 = lat1 * math.pi / 180.0;
   final la2 = lat2 * math.pi / 180.0;
 
-  final h = math.sin(dLat / 2) * math.sin(dLat / 2) +
+  final h =
+      math.sin(dLat / 2) * math.sin(dLat / 2) +
       math.cos(la1) * math.cos(la2) * math.sin(dLng / 2) * math.sin(dLng / 2);
   return 2 * r * math.asin(math.sqrt(h));
 }
@@ -85,14 +86,18 @@ class A2ZDeliveryMapView extends StatefulWidget {
   State<A2ZDeliveryMapView> createState() => _A2ZDeliveryMapViewState();
 }
 
-class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTickerProviderStateMixin {
+class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
+    with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   double _zoom = 1.0;
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
   }
 
   @override
@@ -118,14 +123,19 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTick
   Widget build(BuildContext context) {
     final distance = _calculatedDistanceKm;
     final eta = _calculatedEtaMins;
+    final colors = Theme.of(context).colorScheme;
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFD1E4FF)),
+        border: Border.all(color: colors.outlineVariant),
         boxShadow: const [
-          BoxShadow(color: Color(0x0F0A1F44), blurRadius: 14, offset: Offset(0, 4)),
+          BoxShadow(
+            color: Color(0x0F0A1F44),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
@@ -135,202 +145,324 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTick
           SizedBox(
             height: 240,
             width: double.infinity,
-            child: Stack(
-              children: [
-                // خلفية شبكة الخريطة المتجهة
-                CustomPaint(
-                  size: const Size(double.infinity, 240),
-                  painter: _MapGridPainter(zoom: _zoom),
-                ),
+            child: LayoutBuilder(
+              builder: (context, mapConstraints) {
+                final pinMaxWidth = (mapConstraints.maxWidth / 3 - 12).clamp(
+                  72.0,
+                  160.0,
+                );
+                final driverLeft = (mapConstraints.maxWidth - pinMaxWidth) / 2;
+                return Stack(
+                  children: [
+                    // خلفية شبكة الخريطة المتجهة
+                    CustomPaint(
+                      size: const Size(double.infinity, 240),
+                      painter: _MapGridPainter(
+                        zoom: _zoom,
+                        backgroundColor: colors.surfaceContainerHighest,
+                        lineColor: colors.outlineVariant.withValues(
+                          alpha: 0.55,
+                        ),
+                        roadColor: colors.surface,
+                        roadBorderColor: colors.outlineVariant,
+                      ),
+                    ),
 
-                // دائرة نطاق التغطية النبضية
-                AnimatedBuilder(
-                  animation: _pulseController,
-                  builder: (context, _) {
-                    return Center(
-                      child: Container(
-                        width: 140 + (_pulseController.value * 24),
-                        height: 140 + (_pulseController.value * 24),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0x141976D2),
-                          border: Border.all(
-                            color: Color.lerp(const Color(0x331976D2), const Color(0x661976D2), _pulseController.value)!,
-                            width: 1.5,
+                    // دائرة نطاق التغطية النبضية
+                    AnimatedBuilder(
+                      animation: _pulseController,
+                      builder: (context, _) {
+                        return Center(
+                          child: Container(
+                            width: 140 + (_pulseController.value * 24),
+                            height: 140 + (_pulseController.value * 24),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0x141976D2),
+                              border: Border.all(
+                                color: Color.lerp(
+                                  const Color(0x331976D2),
+                                  const Color(0x661976D2),
+                                  _pulseController.value,
+                                )!,
+                                width: 1.5,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                        );
+                      },
+                    ),
 
-                // مسار التوصيل المتقطع الواصل بين النقاط
-                CustomPaint(
-                  size: const Size(double.infinity, 240),
-                  painter: _RoutePolylinePainter(),
-                ),
+                    // مسار التوصيل المتقطع الواصل بين النقاط
+                    CustomPaint(
+                      size: const Size(double.infinity, 240),
+                      painter: _RoutePolylinePainter(),
+                    ),
 
-                // دبابيس المواقع الثلاثة
-                // 1) المتجر (اليمين)
-                Positioned(
-                  top: 50,
-                  right: 50,
-                  child: _buildPin(
-                    title: widget.storeName ?? 'المتجر',
-                    icon: Icons.storefront,
-                    gradient: const [Color(0xFF1E88E5), Color(0xFF0D47A1)],
-                    badgeColor: const Color(0xFFD1E4FF),
-                  ),
-                ),
-
-                // 2) السائق (الوسط متحرك)
-                AnimatedBuilder(
-                  animation: _pulseController,
-                  builder: (context, _) {
-                    return Positioned(
-                      top: 110 + (_pulseController.value * 6),
-                      left: 140,
+                    // دبابيس المواقع الثلاثة
+                    // 1) المتجر (اليمين)
+                    Positioned(
+                      top: 18,
+                      right: 8,
                       child: _buildPin(
-                        title: 'الكابتن قيد التوصيل',
-                        icon: Icons.delivery_dining,
-                        gradient: const [Color(0xFF00B0FF), Color(0xFF00838F)],
-                        badgeColor: const Color(0xFFE0F7FA),
-                        isPulse: true,
+                        title: widget.storeName ?? 'المتجر',
+                        icon: Icons.storefront,
+                        gradient: const [Color(0xFF1E88E5), Color(0xFF0D47A1)],
+                        badgeColor: const Color(0xFFD1E4FF),
+                        maxLabelWidth: pinMaxWidth,
                       ),
-                    );
-                  },
-                ),
+                    ),
 
-                // 3) العميل (اليسار)
-                Positioned(
-                  bottom: 35,
-                  left: 45,
-                  child: _buildPin(
-                    title: widget.customerAddress ?? 'وجهة التسليم',
-                    icon: Icons.location_on,
-                    gradient: const [Color(0xFFE53935), Color(0xFFB71C1C)],
-                    badgeColor: const Color(0xFFFFCDD2),
-                  ),
-                ),
+                    // 2) السائق (الوسط متحرك)
+                    AnimatedBuilder(
+                      animation: _pulseController,
+                      builder: (context, _) {
+                        return Positioned(
+                          top: 88 + (_pulseController.value * 4),
+                          left: driverLeft,
+                          child: _buildPin(
+                            title: 'الكابتن قيد التوصيل',
+                            icon: Icons.delivery_dining,
+                            gradient: const [
+                              Color(0xFF00B0FF),
+                              Color(0xFF00838F),
+                            ],
+                            badgeColor: const Color(0xFFE0F7FA),
+                            isPulse: true,
+                            maxLabelWidth: pinMaxWidth,
+                          ),
+                        );
+                      },
+                    ),
 
-                // أزرار التحكم بالتقريب (Zoom + Open Maps)
-                Positioned(
-                  top: 10,
-                  left: 10,
-                  child: Column(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 4)],
-                        ),
-                        child: Column(
-                          children: [
-                            InkWell(
-                              onTap: () => setState(() => _zoom = math.min(1.8, _zoom + 0.2)),
-                              child: const Padding(
-                                padding: EdgeInsets.all(8),
-                                child: Icon(Icons.add, size: 18, color: Color(0xFF0A1F44)),
-                              ),
-                            ),
-                            const Divider(height: 1),
-                            InkWell(
-                              onTap: () => setState(() => _zoom = math.max(0.6, _zoom - 0.2)),
-                              child: const Padding(
-                                padding: EdgeInsets.all(8),
-                                child: Icon(Icons.remove, size: 18, color: Color(0xFF0A1F44)),
-                              ),
-                            ),
-                          ],
-                        ),
+                    // 3) العميل (اليسار)
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      child: _buildPin(
+                        title: widget.customerAddress ?? 'وجهة التسليم',
+                        icon: Icons.location_on,
+                        gradient: const [Color(0xFFE53935), Color(0xFFB71C1C)],
+                        badgeColor: const Color(0xFFFFCDD2),
+                        maxLabelWidth: pinMaxWidth,
                       ),
-                      const SizedBox(height: 8),
-                      FloatingActionButton.small(
-                        heroTag: 'gmaps_btn',
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF1976D2),
-                        onPressed: () {
-                          final lat = widget.customerLat ?? kYemenDefaultLat;
-                          final lng = widget.customerLng ?? kYemenDefaultLng;
-                          Clipboard.setData(ClipboardData(text: googleMapsLink(lat, lng)));
-                          toast(context, 'تم نسخ رابط الموقع في خرائط Google');
-                        },
-                        child: const Icon(Icons.map_outlined, size: 18),
+                    ),
+
+                    // أزرار التحكم بالتقريب (Zoom + Open Maps)
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: Column(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x1F000000),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              children: [
+                                IconButton(
+                                  tooltip: 'تكبير الخريطة',
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 48,
+                                    height: 48,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _zoom = math.min(1.8, _zoom + 0.2),
+                                  ),
+                                  icon: Icon(
+                                    Icons.add,
+                                    size: 18,
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                const Divider(height: 1),
+                                IconButton(
+                                  tooltip: 'تصغير الخريطة',
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 48,
+                                    height: 48,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _zoom = math.max(0.6, _zoom - 0.2),
+                                  ),
+                                  icon: Icon(
+                                    Icons.remove,
+                                    size: 18,
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          IconButton.filledTonal(
+                            tooltip: 'نسخ رابط الموقع إلى خرائط Google',
+                            style: IconButton.styleFrom(
+                              backgroundColor: colors.surface,
+                              foregroundColor: colors.primary,
+                            ),
+                            onPressed: () {
+                              final lat =
+                                  widget.customerLat ?? kYemenDefaultLat;
+                              final lng =
+                                  widget.customerLng ?? kYemenDefaultLng;
+                              Clipboard.setData(
+                                ClipboardData(text: googleMapsLink(lat, lng)),
+                              );
+                              toast(
+                                context,
+                                'تم نسخ رابط الموقع في خرائط Google',
+                              );
+                            },
+                            icon: const Icon(Icons.map_outlined, size: 18),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
 
           // لوحة معلومات الشحنة والوقت المتوقع
           Container(
+            key: const ValueKey('delivery-map-info-panel'),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: Colors.white,
-            child: Row(
-              children: [
-                // وقت الوصول التقديري
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            color: colors.surface,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final etaCard = Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
+                    color: colors.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF90CAF9)),
+                    border: Border.all(
+                      color: colors.primary.withValues(alpha: 0.45),
+                    ),
                   ),
                   child: Column(
                     children: [
-                      const Text('الوصول المتوقع', style: TextStyle(fontSize: 10, color: Color(0xFF1565C0), fontWeight: FontWeight.w700)),
+                      Text(
+                        'الوصول المتوقع',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: colors.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       Text(
                         '~$eta دقيقة',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF0D47A1)),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: colors.onPrimaryContainer,
+                        ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 12),
+                );
+                final details = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.route,
+                          size: 14,
+                          color: Color(0xFF1976D2),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'المسافة: ${distance.toStringAsFixed(1)} كم',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.orderCode != null
+                          ? 'طلب رقم: ${widget.orderCode}'
+                          : 'الكابتن في طريقه إليك',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
+                  ],
+                );
+                final actions = <Widget>[
+                  if (widget.onCallDriver != null)
+                    IconButton.filledTonal(
+                      onPressed: widget.onCallDriver,
+                      icon: const Icon(
+                        Icons.phone_in_talk,
+                        size: 18,
+                        color: Color(0xFF1976D2),
+                      ),
+                      tooltip: 'اتصال بالكابتن',
+                    ),
+                  if (widget.onCallStore != null)
+                    IconButton.filledTonal(
+                      onPressed: widget.onCallStore,
+                      icon: const Icon(
+                        Icons.store,
+                        size: 18,
+                        color: Color(0xFF0D47A1),
+                      ),
+                      tooltip: 'اتصال بالمتجر',
+                    ),
+                ];
 
-                // المسافة وحالة التوصيل
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                if (constraints.maxWidth < 420) {
+                  return Column(
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.route, size: 14, color: Color(0xFF1976D2)),
-                          const SizedBox(width: 4),
-                          Text(
-                            'المسافة: ${distance.toStringAsFixed(1)} كم',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                          ),
+                          etaCard,
+                          const SizedBox(width: 12),
+                          Expanded(child: details),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.orderCode != null ? 'طلب رقم: ${widget.orderCode}' : 'الكابتن في طريقه إليك',
-                        style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
-                      ),
+                      if (actions.isNotEmpty)
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: actions,
+                          ),
+                        ),
                     ],
-                  ),
-                ),
-
-                // أزرار الاتصال السريع
-                if (widget.onCallDriver != null)
-                  IconButton.filledTonal(
-                    onPressed: widget.onCallDriver,
-                    icon: const Icon(Icons.phone_in_talk, size: 18, color: Color(0xFF1976D2)),
-                    tooltip: 'اتصال بالكابتن',
-                  ),
-                if (widget.onCallStore != null) ...[
-                  const SizedBox(width: 4),
-                  IconButton.filledTonal(
-                    onPressed: widget.onCallStore,
-                    icon: const Icon(Icons.store, size: 18, color: Color(0xFF0D47A1)),
-                    tooltip: 'اتصال بالمتجر',
-                  ),
-                ],
-              ],
+                  );
+                }
+                return Row(
+                  children: [
+                    etaCard,
+                    const SizedBox(width: 12),
+                    Expanded(child: details),
+                    ...actions,
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -343,6 +475,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTick
     required IconData icon,
     required List<Color> gradient,
     required Color badgeColor,
+    required double maxLabelWidth,
     bool isPulse = false,
   }) {
     return Column(
@@ -351,13 +484,29 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTick
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(8),
-            boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 2))],
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x26000000),
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+            ],
           ),
-          child: Text(
-            title,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF0A1F44)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxLabelWidth),
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -385,23 +534,34 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> with SingleTick
 
 class _MapGridPainter extends CustomPainter {
   final double zoom;
-  _MapGridPainter({required this.zoom});
+  final Color backgroundColor;
+  final Color lineColor;
+  final Color roadColor;
+  final Color roadBorderColor;
+
+  _MapGridPainter({
+    required this.zoom,
+    this.backgroundColor = const Color(0xFFE2E8F0),
+    this.lineColor = const Color(0xFFCBD5E1),
+    this.roadColor = Colors.white,
+    this.roadBorderColor = const Color(0xFF94A3B8),
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bgPaint = Paint()..color = const Color(0xFFE2E8F0);
+    final bgPaint = Paint()..color = backgroundColor;
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);
 
     final linePaint = Paint()
-      ..color = const Color(0xFFCBD5E1)
+      ..color = lineColor
       ..strokeWidth = 1.0;
 
     final roadPaint = Paint()
-      ..color = Colors.white
+      ..color = roadColor
       ..strokeWidth = 6.0;
 
     final roadBorderPaint = Paint()
-      ..color = const Color(0xFF94A3B8)
+      ..color = roadBorderColor
       ..strokeWidth = 8.0;
 
     final step = 40.0 * zoom;
@@ -417,19 +577,38 @@ class _MapGridPainter extends CustomPainter {
     // شوارع خريطة واقعية
     final path1 = Path()
       ..moveTo(0, size.height * 0.4)
-      ..cubicTo(size.width * 0.3, size.height * 0.45, size.width * 0.6, size.height * 0.25, size.width, size.height * 0.3);
+      ..cubicTo(
+        size.width * 0.3,
+        size.height * 0.45,
+        size.width * 0.6,
+        size.height * 0.25,
+        size.width,
+        size.height * 0.3,
+      );
     canvas.drawPath(path1, roadBorderPaint);
     canvas.drawPath(path1, roadPaint);
 
     final path2 = Path()
       ..moveTo(size.width * 0.4, 0)
-      ..cubicTo(size.width * 0.45, size.height * 0.4, size.width * 0.35, size.height * 0.7, size.width * 0.6, size.height);
+      ..cubicTo(
+        size.width * 0.45,
+        size.height * 0.4,
+        size.width * 0.35,
+        size.height * 0.7,
+        size.width * 0.6,
+        size.height,
+      );
     canvas.drawPath(path2, roadBorderPaint);
     canvas.drawPath(path2, roadPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _MapGridPainter oldDelegate) => oldDelegate.zoom != zoom;
+  bool shouldRepaint(covariant _MapGridPainter oldDelegate) =>
+      oldDelegate.zoom != zoom ||
+      oldDelegate.backgroundColor != backgroundColor ||
+      oldDelegate.lineColor != lineColor ||
+      oldDelegate.roadColor != roadColor ||
+      oldDelegate.roadBorderColor != roadBorderColor;
 }
 
 class _RoutePolylinePainter extends CustomPainter {
@@ -504,15 +683,31 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                     color: const Color(0xFFE3F2FD),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.edit_location_alt, color: Color(0xFF1976D2), size: 20),
+                  child: const Icon(
+                    Icons.edit_location_alt,
+                    color: Color(0xFF1976D2),
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('تحديد موقع التوصيل على الخريطة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                      Text('انقر أو اسحب الدبوس لتحديد مكانك الدقيق', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                      Text(
+                        'تحديد موقع التوصيل على الخريطة',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
+                      Text(
+                        'انقر أو اسحب الدبوس لتحديد مكانك الدقيق',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: A2Z.ink3Of(context),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -556,14 +751,28 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                     child: Column(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFF0A1F44),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text('الموقع المختار', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                          child: const Text(
+                            'الموقع المختار',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
-                        const Icon(Icons.location_on, color: Color(0xFFE53935), size: 42),
+                        const Icon(
+                          Icons.location_on,
+                          color: Color(0xFFE53935),
+                          size: 42,
+                        ),
                       ],
                     ),
                   ),
@@ -584,10 +793,21 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('الإحداثيات المختارة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
+                    Text(
+                      'الإحداثيات المختارة:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
                     Text(
                       '${_lat.toStringAsFixed(5)}, ${_lng.toStringAsFixed(5)}',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1976D2)),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: Color(0xFF1976D2),
+                      ),
                     ),
                   ],
                 ),
@@ -598,14 +818,19 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF1976D2),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     onPressed: () {
                       widget.onConfirm((lat: _lat, lng: _lng));
                       Navigator.pop(context);
                     },
                     icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('تأكيد وحفظ الموقع المختار', style: TextStyle(fontWeight: FontWeight.w900)),
+                    label: const Text(
+                      'تأكيد وحفظ الموقع المختار',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
                   ),
                 ),
               ],
@@ -631,7 +856,8 @@ class CustomerRollingPinQrSheet extends StatefulWidget {
   });
 
   @override
-  State<CustomerRollingPinQrSheet> createState() => _CustomerRollingPinQrSheetState();
+  State<CustomerRollingPinQrSheet> createState() =>
+      _CustomerRollingPinQrSheetState();
 }
 
 class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
@@ -682,8 +908,14 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('رمز وتأكيد الاستلام الآمن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-              IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+              const Text(
+                'رمز وتأكيد الاستلام الآمن',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -701,13 +933,21 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: const Color(0xFFD1E4FF), width: 1.5),
-              boxShadow: const [BoxShadow(color: Color(0x0A0A1F44), blurRadius: 10, offset: Offset(0, 4))],
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0A0A1F44),
+                  blurRadius: 10,
+                  offset: Offset(0, 4),
+                ),
+              ],
             ),
             child: SizedBox(
               width: 160,
               height: 160,
               child: CustomPaint(
-                painter: _QrCanvasPainter(data: 'A2Z:${widget.orderCode}:$_currentPin'),
+                painter: _QrCanvasPainter(
+                  data: 'A2Z:${widget.orderCode}:$_currentPin',
+                ),
               ),
             ),
           ),
@@ -735,7 +975,11 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.copy, size: 20, color: Color(0xFF1976D2)),
+                  icon: const Icon(
+                    Icons.copy,
+                    size: 20,
+                    color: Color(0xFF1976D2),
+                  ),
                   tooltip: 'نسخ الرمز',
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: _currentPin));
@@ -764,7 +1008,11 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
               const SizedBox(width: 8),
               Text(
                 'يتجدد الرمز تلقائياً خلال ${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}',
-                style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: A2Z.ink3Of(context),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -790,14 +1038,27 @@ class _QrCanvasPainter extends CustomPainter {
 
     // مربعات التحديد الثلاثة في الزوايا
     _drawFinderPattern(canvas, darkPaint, 0, 0, blockSize);
-    _drawFinderPattern(canvas, darkPaint, size.width - 7 * blockSize, 0, blockSize);
-    _drawFinderPattern(canvas, darkPaint, 0, size.height - 7 * blockSize, blockSize);
+    _drawFinderPattern(
+      canvas,
+      darkPaint,
+      size.width - 7 * blockSize,
+      0,
+      blockSize,
+    );
+    _drawFinderPattern(
+      canvas,
+      darkPaint,
+      0,
+      size.height - 7 * blockSize,
+      blockSize,
+    );
 
     // شبكة نقاط عشوائية حتمية تمثل البيانات
     final hash = data.hashCode.abs();
     for (int r = 0; r < 15; r++) {
       for (int c = 0; c < 15; c++) {
-        final isFinder = (r < 7 && c < 7) || (r < 7 && c >= 8) || (r >= 8 && c < 7);
+        final isFinder =
+            (r < 7 && c < 7) || (r < 7 && c >= 8) || (r >= 8 && c < 7);
         if (isFinder) continue;
 
         if (((hash >> ((r * 15 + c) % 30)) & 1) == 1 || (r + c) % 3 == 0) {
@@ -810,14 +1071,24 @@ class _QrCanvasPainter extends CustomPainter {
     }
   }
 
-  void _drawFinderPattern(Canvas canvas, Paint paint, double x, double y, double b) {
+  void _drawFinderPattern(
+    Canvas canvas,
+    Paint paint,
+    double x,
+    double y,
+    double b,
+  ) {
     canvas.drawRect(Rect.fromLTWH(x, y, 7 * b, 7 * b), paint);
-    canvas.drawRect(Rect.fromLTWH(x + b, y + b, 5 * b, 5 * b), Paint()..color = Colors.white);
+    canvas.drawRect(
+      Rect.fromLTWH(x + b, y + b, 5 * b, 5 * b),
+      Paint()..color = Colors.white,
+    );
     canvas.drawRect(Rect.fromLTWH(x + 2 * b, y + 2 * b, 3 * b, 3 * b), paint);
   }
 
   @override
-  bool shouldRepaint(covariant _QrCanvasPainter oldDelegate) => oldDelegate.data != data;
+  bool shouldRepaint(covariant _QrCanvasPainter oldDelegate) =>
+      oldDelegate.data != data;
 }
 
 // ============================================================
@@ -837,7 +1108,8 @@ class A2ZQrScannerSheet extends StatefulWidget {
   State<A2ZQrScannerSheet> createState() => _A2ZQrScannerSheetState();
 }
 
-class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTickerProviderStateMixin {
+class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
+    with SingleTickerProviderStateMixin {
   late AnimationController _laserAnim;
   bool _flashOn = false;
   final TextEditingController _manualCtrl = TextEditingController();
@@ -856,14 +1128,16 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
         result = 'A2Z-$acc';
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-            'تاجر: ${info.name ?? '—'} ${info.city != null ? '• ${info.city}' : ''} ${info.amount != null ? '• المبلغ ${info.amount}' : ''}',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'تاجر: ${info.name ?? '—'} ${info.city != null ? '• ${info.city}' : ''} ${info.amount != null ? '• المبلغ ${info.amount}' : ''}',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+            ),
+            backgroundColor: const Color(0xFF15803D),
+            behavior: SnackBarBehavior.floating,
           ),
-          backgroundColor: const Color(0xFF15803D),
-          behavior: SnackBarBehavior.floating,
-        ));
+        );
       }
     }
     widget.onScanned(result);
@@ -873,7 +1147,10 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _laserAnim = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
+    _laserAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
   }
 
   @override
@@ -894,10 +1171,20 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
           icon: const Icon(Icons.close, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(widget.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+        title: Text(
+          widget.title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
+          ),
+        ),
         actions: [
           IconButton(
-            icon: Icon(_flashOn ? Icons.flash_on : Icons.flash_off, color: _flashOn ? Colors.amber : Colors.white70),
+            icon: Icon(
+              _flashOn ? Icons.flash_on : Icons.flash_off,
+              color: _flashOn ? Colors.amber : Colors.white70,
+            ),
             onPressed: () => setState(() => _flashOn = !_flashOn),
             tooltip: 'تشغيل الفلاش',
           ),
@@ -912,7 +1199,10 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
                 height: 260,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0x336090D0), width: 1.5),
+                  border: Border.all(
+                    color: const Color(0x336090D0),
+                    width: 1.5,
+                  ),
                   color: const Color(0x1A000000),
                 ),
                 child: Stack(
@@ -951,10 +1241,18 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
                             height: 2.5,
                             decoration: const BoxDecoration(
                               gradient: LinearGradient(
-                                colors: [Colors.transparent, Color(0xFFF59E0B), Colors.transparent],
+                                colors: [
+                                  Colors.transparent,
+                                  Color(0xFFF59E0B),
+                                  Colors.transparent,
+                                ],
                               ),
                               boxShadow: [
-                                BoxShadow(color: Color(0xFFF59E0B), blurRadius: 8, spreadRadius: 1),
+                                BoxShadow(
+                                  color: Color(0xFFF59E0B),
+                                  blurRadius: 8,
+                                  spreadRadius: 1,
+                                ),
                               ],
                             ),
                           ),
@@ -969,7 +1267,11 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
                       child: Text(
                         'ثبّت الكود داخل الإطار الذهبي...',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFFF3EDDA), fontSize: 11, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          color: Color(0xFFF3EDDA),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -990,12 +1292,21 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet> with SingleTicker
                   onSubmitted: (_) => _submitManual(),
                   decoration: InputDecoration(
                     hintText: 'أو أدخل الكود يدوياً هنا...',
-                    hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                    hintStyle: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 12,
+                    ),
                     filled: true,
                     fillColor: const Color(0xFF1E293B),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
                     suffixIcon: IconButton(
-                      icon: const Icon(Icons.arrow_forward, color: Color(0xFF60A5FA)),
+                      icon: const Icon(
+                        Icons.arrow_forward,
+                        color: Color(0xFF60A5FA),
+                      ),
                       onPressed: () => _submitManual(),
                     ),
                   ),
@@ -1027,10 +1338,18 @@ class _CornerBracket extends StatelessWidget {
       height: 24,
       decoration: BoxDecoration(
         border: Border(
-          top: isTop ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5) : BorderSide.none,
-          bottom: !isTop ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5) : BorderSide.none,
-          left: isLeft ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5) : BorderSide.none,
-          right: !isLeft ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5) : BorderSide.none,
+          top: isTop
+              ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5)
+              : BorderSide.none,
+          bottom: !isTop
+              ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5)
+              : BorderSide.none,
+          left: isLeft
+              ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5)
+              : BorderSide.none,
+          right: !isLeft
+              ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5)
+              : BorderSide.none,
         ),
       ),
     );

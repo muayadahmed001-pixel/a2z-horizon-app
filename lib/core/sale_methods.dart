@@ -56,44 +56,172 @@ const List<SaleMethod> kSaleMethods = [
     id: 'food_cafe',
     name: 'طريقة إدخال المطاعم والكافيتريات (بدون كيلو)',
     shortName: 'مطاعم ووجبات',
-    summary: 'وجبات، بروست، مشويات، مشروبات، حلويات ومخبوزات — البيع بالنفر أو النص أو الربع أو الحبة مع الإضافات فقط (بدون كيلو نهائياً).',
+    summary:
+        'وجبات، بروست، مشويات، مشروبات، حلويات ومخبوزات — البيع بالنفر أو النص أو الربع أو الحبة مع الإضافات فقط (بدون كيلو نهائياً).',
     defaultUnit: 'نفر',
     pricingMode: 'food',
     prepOptions: ['بدون إضافات', 'حار', 'بدون بصل', 'سادة'],
-    sections: ['وجبات سريعة', 'مشويات', 'بحريات', 'مكرونة وباستا', 'بيتزا ومعجنات', 'أرز وأطباق رئيسية', 'مقبلات وسلطات', 'حلويات وآيسكريم', 'مقاهي ومخبوزات'],
-    keywords: ['مطعم', 'بروست', 'باستا', 'مكرونة', 'شاورما', 'كباب', 'بيتزا', 'فحسة', 'سلتة', 'زربيان', 'مقلوبة', 'عريكة', 'كنافة', 'تورتة', 'كيك', 'آيسكريم', 'ايسكريم', 'معصوب', 'سمبوسة', 'حنيذ', 'شواية', 'قهوة', 'ساندوتش', 'خبز', 'فطور', 'رز', 'دجاج', 'لحم مشوي', 'عصير', 'شاي', 'حلوى'],
+    sections: [
+      'وجبات سريعة',
+      'مشويات',
+      'بحريات',
+      'مكرونة وباستا',
+      'بيتزا ومعجنات',
+      'أرز وأطباق رئيسية',
+      'مقبلات وسلطات',
+      'حلويات وآيسكريم',
+      'مقاهي ومخبوزات',
+    ],
+    keywords: [
+      'مطعم',
+      'بروست',
+      'باستا',
+      'مكرونة',
+      'شاورما',
+      'كباب',
+      'بيتزا',
+      'فحسة',
+      'سلتة',
+      'زربيان',
+      'مقلوبة',
+      'عريكة',
+      'كنافة',
+      'تورتة',
+      'كيك',
+      'آيسكريم',
+      'ايسكريم',
+      'معصوب',
+      'سمبوسة',
+      'حنيذ',
+      'شواية',
+      'قهوة',
+      'ساندوتش',
+      'خبز',
+      'فطور',
+      'رز',
+      'دجاج',
+      'لحم مشوي',
+      'عصير',
+      'شاي',
+      'حلوى',
+    ],
   ),
   SaleMethod(
     id: 'weight_price',
     name: 'طريقة إدخال بالكيلو أو بالسعر',
     shortName: 'بالكيلو أو السعر',
-    summary: 'للحوم، المفروم والدقة، الأسماك، الفواكه، الخضروات، الأجبان، البهارات والمكسرات — البيع بالوزن أو بالمبلغ أو بالاثنين معاً مع حد أدنى.',
+    summary:
+        'للحوم، المفروم والدقة، الأسماك، الفواكه، الخضروات، الأجبان، البهارات والمكسرات — البيع بالوزن أو بالمبلغ أو بالاثنين معاً مع حد أدنى.',
     defaultUnit: 'كيلو',
     pricingMode: 'measured',
     calcType: 'weight',
     amountUnitName: 'كيلو',
-    units: ['كيلو', 'نص كيلو', 'ربع كيلو', '500 جم', '250 جم', '100 جم', '50 جم'],
+    units: [
+      'كيلو',
+      'نص كيلو',
+      'ربع كيلو',
+      '500 جم',
+      '250 جم',
+      '100 جم',
+      '50 جم',
+    ],
     quickAmounts: [500, 1000, 2000, 3000, 5000],
     prepLabel: 'خيارات التجهيز أو التقطيع (اختياري)',
     prepOptions: ['تنظيف وتجهيز', 'تقطيع عادي', 'شرائح', 'مفروم', 'بدون تجهيز'],
-    sections: ['لحوم طازجة', 'أسماك وبحريات', 'أجبان وألبان', 'فواكه طازجة', 'خضروات', 'بهارات ومكسرات'],
-    keywords: ['لحم', 'لحمة', 'دقة', 'سمك', 'عنتق', 'سلمون', 'بكاس', 'صلفيش', 'بيض سمك', 'جبن', 'جبنة', 'فواكه', 'تفاح', 'موز', 'عنب', 'خضار', 'طماطم', 'بهارات', 'مكسرات', 'عشار', 'عسل', 'بن', 'كيلو', 'جم', 'جرام', 'خضروات', 'بطاطس', 'بصل'],
+    sections: [
+      'لحوم طازجة',
+      'أسماك وبحريات',
+      'أجبان وألبان',
+      'فواكه طازجة',
+      'خضروات',
+      'بهارات ومكسرات',
+    ],
+    keywords: [
+      'لحم',
+      'لحمة',
+      'دقة',
+      'سمك',
+      'عنتق',
+      'سلمون',
+      'بكاس',
+      'صلفيش',
+      'بيض سمك',
+      'جبن',
+      'جبنة',
+      'فواكه',
+      'تفاح',
+      'موز',
+      'عنب',
+      'خضار',
+      'طماطم',
+      'بهارات',
+      'مكسرات',
+      'عشار',
+      'عسل',
+      'بن',
+      'كيلو',
+      'جم',
+      'جرام',
+      'خضروات',
+      'بطاطس',
+      'بصل',
+    ],
   ),
   SaleMethod(
     id: 'variants_color',
     name: 'طريقة إدخال بالمقاسات والألوان',
     shortName: 'مقاسات وألوان',
-    summary: 'للملابس، الأحذية، الإكسسوارات، العبايات، الأثاث، الهواتف والأجهزة — مقاسات أو موديلات مع ألوان متعددة.',
+    summary:
+        'للملابس، الأحذية، الإكسسوارات، العبايات، الأثاث، الهواتف والأجهزة — مقاسات أو موديلات مع ألوان متعددة.',
     defaultUnit: 'قطعة',
     pricingMode: 'variants',
-    sections: ['ملابس رجالية ونسائية', 'أحذية وحقائب', 'إكسسوارات', 'أثاث ومفروشات', 'هواتف وإلكترونيات'],
-    keywords: ['ملابس', 'ثوب', 'قميص', 'فستان', 'بنطلون', 'جاكيت', 'عباية', 'حذاء', 'جزمة', 'شبشب', 'شنطة', 'إكسسوار', 'اكسسوار', 'ساعة', 'أريكة', 'كنب', 'سرير', 'طاولة', 'هاتف', 'جوال', 'ايفون', 'سامسونج', 'لابتوب', 'سماعة', 'مقاس', 'لون', 'كرسي', 'خزانة', 'تيشيرت', 'حقيبة', 'نظارة'],
+    sections: [
+      'ملابس رجالية ونسائية',
+      'أحذية وحقائب',
+      'إكسسوارات',
+      'أثاث ومفروشات',
+      'هواتف وإلكترونيات',
+    ],
+    keywords: [
+      'ملابس',
+      'ثوب',
+      'قميص',
+      'فستان',
+      'بنطلون',
+      'جاكيت',
+      'عباية',
+      'حذاء',
+      'جزمة',
+      'شبشب',
+      'شنطة',
+      'إكسسوار',
+      'اكسسوار',
+      'ساعة',
+      'أريكة',
+      'كنب',
+      'سرير',
+      'طاولة',
+      'هاتف',
+      'جوال',
+      'ايفون',
+      'سامسونج',
+      'لابتوب',
+      'سماعة',
+      'مقاس',
+      'لون',
+      'كرسي',
+      'خزانة',
+      'تيشيرت',
+      'حقيبة',
+      'نظارة',
+    ],
   ),
   SaleMethod(
     id: 'meter_price',
     name: 'طريقة إدخال بالمتر / الطول والسعر',
     shortName: 'بالمتر والسعر',
-    summary: 'للسجاد، الموكيت، الأقمشة، الستائر، البلاط، الأسلاك الكهربائية والحبال — البيع بالمتر أو نص المتر أو اللفة أو بالمبلغ.',
+    summary:
+        'للسجاد، الموكيت، الأقمشة، الستائر، البلاط، الأسلاك الكهربائية والحبال — البيع بالمتر أو نص المتر أو اللفة أو بالمبلغ.',
     defaultUnit: 'متر',
     pricingMode: 'measured',
     calcType: 'meter',
@@ -103,13 +231,32 @@ const List<SaleMethod> kSaleMethods = [
     prepLabel: 'خيار القص (اختياري)',
     prepOptions: ['قص حسب المقاس', 'لفة كاملة'],
     sections: ['سجاد وموكيت', 'أقمشة وستائر', 'بلاط وسيراميك', 'أسلاك وحبال'],
-    keywords: ['سجاد', 'موكيت', 'قماش', 'أقمشة', 'ستارة', 'ستائر', 'بلاط', 'سيراميك', 'رخام', 'سلك', 'أسلاك', 'حبل', 'حبال', 'كيبل', 'متر', 'لفة', 'بورسلان'],
+    keywords: [
+      'سجاد',
+      'موكيت',
+      'قماش',
+      'أقمشة',
+      'ستارة',
+      'ستائر',
+      'بلاط',
+      'سيراميك',
+      'رخام',
+      'سلك',
+      'أسلاك',
+      'حبل',
+      'حبال',
+      'كيبل',
+      'متر',
+      'لفة',
+      'بورسلان',
+    ],
   ),
   SaleMethod(
     id: 'liter_price',
     name: 'طريقة إدخال باللتر أو الدبة والسعر',
     shortName: 'باللتر والسعر',
-    summary: 'للزيوت، العصائر، العطور المفتوحة، المنظفات السائلة، الوقود والسوائل — البيع باللتر / الدبة / القلص أو بالمبلغ.',
+    summary:
+        'للزيوت، العصائر، العطور المفتوحة، المنظفات السائلة، الوقود والسوائل — البيع باللتر / الدبة / القلص أو بالمبلغ.',
     defaultUnit: 'لتر',
     pricingMode: 'measured',
     calcType: 'liter',
@@ -118,19 +265,79 @@ const List<SaleMethod> kSaleMethods = [
     quickAmounts: [500, 800, 1000, 2400, 3000],
     prepLabel: 'خيار التعبئة أو التحضير (اختياري)',
     prepOptions: ['تعبئة محكمة', 'طبيعي طازج', 'بدون إضافات'],
-    sections: ['عصائر وسوائل', 'زيوت طعام', 'عطور مفتوحة', 'منظفات سائلة', 'وقود ومشتقات'],
-    keywords: ['زيت', 'زيوت', 'عصير', 'دبة', 'قلص', 'لتر', 'جالون', 'عطر مفتوح', 'منظف', 'صابون سائل', 'بترول', 'ديزل', 'سائل', 'ماء', 'وقود', 'بنزين'],
+    sections: [
+      'عصائر وسوائل',
+      'زيوت طعام',
+      'عطور مفتوحة',
+      'منظفات سائلة',
+      'وقود ومشتقات',
+    ],
+    keywords: [
+      'زيت',
+      'زيوت',
+      'عصير',
+      'دبة',
+      'قلص',
+      'لتر',
+      'جالون',
+      'عطر مفتوح',
+      'منظف',
+      'صابون سائل',
+      'بترول',
+      'ديزل',
+      'سائل',
+      'ماء',
+      'وقود',
+      'بنزين',
+    ],
   ),
   SaleMethod(
     id: 'unit_general',
     name: 'طريقة إدخال بالقطعة / الدرزن / الكرتون',
     shortName: 'بالقطعة والعبوة',
-    summary: 'للبقالات، السوبرماركت، الصيدليات، الدجاج المغلف بالأوزان الجاهزة، والمنتجات العامة — حبة / علبة / كيس / درزن / كرتون.',
+    summary:
+        'للبقالات، السوبرماركت، الصيدليات، الدجاج المغلف بالأوزان الجاهزة، والمنتجات العامة — حبة / علبة / كيس / درزن / كرتون.',
     defaultUnit: 'حبة',
     pricingMode: 'unit_multi',
     units: ['حبة', 'علبة', 'كيس', 'باكت', 'قرطاس', 'درزن', 'كرتون', 'شدة'],
-    sections: ['بقالة ومواد غذائية', 'مشروبات باردة', 'مخبوزات مغلفة', 'أدوية ومستلزمات', 'أدوات عامة'],
-    keywords: ['حبة', 'علبة', 'كيس', 'باكت', 'درزن', 'قرطاس', 'كرتون', 'شدة', 'ماء', 'بيبسي', 'كولا', 'حليب', 'سكر', 'معلبات', 'دواء', 'كريم', 'شامبو', 'دفتر', 'قلم', 'لمبة', 'شاحن', 'رغيف', 'روتي', 'ملوح', 'برازيلي', 'مجمد', 'سوبرماركت', 'بقالة', 'صيدلية'],
+    sections: [
+      'بقالة ومواد غذائية',
+      'مشروبات باردة',
+      'مخبوزات مغلفة',
+      'أدوية ومستلزمات',
+      'أدوات عامة',
+    ],
+    keywords: [
+      'حبة',
+      'علبة',
+      'كيس',
+      'باكت',
+      'درزن',
+      'قرطاس',
+      'كرتون',
+      'شدة',
+      'ماء',
+      'بيبسي',
+      'كولا',
+      'حليب',
+      'سكر',
+      'معلبات',
+      'دواء',
+      'كريم',
+      'شامبو',
+      'دفتر',
+      'قلم',
+      'لمبة',
+      'شاحن',
+      'رغيف',
+      'روتي',
+      'ملوح',
+      'برازيلي',
+      'مجمد',
+      'سوبرماركت',
+      'بقالة',
+      'صيدلية',
+    ],
   ),
 ];
 
@@ -147,18 +354,44 @@ const List<({String name, String hex})> kSaleColors = [
   (name: 'بنفسجي', hex: '#7C3AED'),
 ];
 
-const List<({String id, String label, List<String> options})> kVariantPresets = [
-  (id: 'clothes', label: 'مقاسات ملابس', options: ['S', 'M', 'L', 'XL', 'XXL']),
-  (id: 'shoes', label: 'مقاسات أحذية', options: ['38', '39', '40', '41', '42', '43', '44']),
-  (id: 'furniture', label: 'مقاعد أثاث', options: ['مقعد فردي', 'مقعدين', '3 مقاعد', 'ركنة زاوية']),
-  (id: 'storage', label: 'سعة تخزين', options: ['64GB', '128GB', '256GB', '512GB']),
-];
+const List<({String id, String label, List<String> options})> kVariantPresets =
+    [
+      (
+        id: 'clothes',
+        label: 'مقاسات ملابس',
+        options: ['S', 'M', 'L', 'XL', 'XXL'],
+      ),
+      (
+        id: 'shoes',
+        label: 'مقاسات أحذية',
+        options: ['38', '39', '40', '41', '42', '43', '44'],
+      ),
+      (
+        id: 'furniture',
+        label: 'مقاعد أثاث',
+        options: ['مقعد فردي', 'مقعدين', '3 مقاعد', 'ركنة زاوية'],
+      ),
+      (
+        id: 'storage',
+        label: 'سعة تخزين',
+        options: ['64GB', '128GB', '256GB', '512GB'],
+      ),
+    ];
 
 SaleMethod saleMethodById(String? id) =>
     kSaleMethods.firstWhere((m) => m.id == id, orElse: () => kSaleMethods.last);
 
 String normalizeArabic(String value) {
-  return value.toLowerCase().trim().replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '').replaceAll('أ', 'ا').replaceAll('إ', 'ا').replaceAll('آ', 'ا').replaceAll('ى', 'ي').replaceAll('ة', 'ه').replaceAll(RegExp(r'[ـ\s\-_/]+'), ' ');
+  return value
+      .toLowerCase()
+      .trim()
+      .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+      .replaceAll('أ', 'ا')
+      .replaceAll('إ', 'ا')
+      .replaceAll('آ', 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ة', 'ه')
+      .replaceAll(RegExp(r'[ـ\s\-_/]+'), ' ');
 }
 
 /// اقتراح الطريقة من اسم المنتج حسب الكلمات المفتاحية (كما في الملف المرجعي)
@@ -198,8 +431,18 @@ SaleMethod inferSaleMethod(String name, String category) {
 String inferVariantPreset(String name) {
   final q = name.toLowerCase();
   if (['حذاء', 'جزمة', 'شبشب', 'كوتشي'].any(q.contains)) return 'shoes';
-  if (['أثاث', 'كنب', 'أريكة', 'سرير', 'طاولة', 'كرسي'].any(q.contains)) return 'furniture';
-  if (['هاتف', 'جوال', 'ايفون', 'آيفون', 'سامسونج', 'لابتوب', 'تابلت'].any(q.contains)) return 'storage';
+  if (['أثاث', 'كنب', 'أريكة', 'سرير', 'طاولة', 'كرسي'].any(q.contains))
+    return 'furniture';
+  if ([
+    'هاتف',
+    'جوال',
+    'ايفون',
+    'آيفون',
+    'سامسونج',
+    'لابتوب',
+    'تابلت',
+  ].any(q.contains))
+    return 'storage';
   return 'clothes';
 }
 
@@ -227,12 +470,40 @@ double? defaultUnitFactor(SaleMethod method, String unitName) {
   return null;
 }
 
-String calcApproxQtyLabel(int amountMinor, int unitPriceMinor, String? calcType) {
+String calcApproxQtyLabel(
+  int amountMinor,
+  int unitPriceMinor,
+  String? calcType,
+) {
   final ratio = amountMinor / (unitPriceMinor <= 0 ? 1 : unitPriceMinor);
-  String n(double v) => v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
-  if (calcType == 'meter') return ratio >= 1 ? '${n(ratio)} متر' : '${(ratio * 100).round()} سم';
-  if (calcType == 'liter') return ratio >= 1 ? '${n(ratio)} دبة / لتر' : '${(ratio * 1000).round()} مل';
+  String n(double v) => v == v.roundToDouble()
+      ? v.round().toString()
+      : v.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
+  if (calcType == 'meter')
+    return ratio >= 1 ? '${n(ratio)} متر' : '${(ratio * 100).round()} سم';
+  if (calcType == 'liter')
+    return ratio >= 1
+        ? '${n(ratio)} دبة / لتر'
+        : '${(ratio * 1000).round()} مل';
   return ratio >= 1 ? '${n(ratio)} كيلو' : '${(ratio * 1000).round()} جرام';
+}
+
+/// Computes the sold measure for meter products using the prototype's units.
+/// Lengths entered in centimeters are normalized to meters before multiplying.
+double meterMeasureValue({
+  required String mode,
+  required double length,
+  double width = 1,
+  double height = 1,
+  required String unit,
+}) {
+  final factor = unit == 'سم' ? 0.01 : 1.0;
+  final l = (length * factor).clamp(0.01, double.infinity);
+  final w = (width * factor).clamp(0.01, double.infinity);
+  final h = (height * factor).clamp(0.01, double.infinity);
+  if (mode == 'area') return l * w;
+  if (mode == 'volume') return l * w * h;
+  return l;
 }
 
 String formatWeightLabel(int grams) {
@@ -250,16 +521,27 @@ class MethodOption {
   String name;
   int price;
   bool enabled;
-  MethodOption({required this.id, required this.name, this.price = 0, this.enabled = true});
+  MethodOption({
+    required this.id,
+    required this.name,
+    this.price = 0,
+    this.enabled = true,
+  });
 
-  Map<String, Object?> toJson() => {'i': id, 'n': name, 'p': price, 'e': enabled};
+  Map<String, Object?> toJson() => {
+    'i': id,
+    'n': name,
+    'p': price,
+    'e': enabled,
+  };
   factory MethodOption.fromJson(Map m) => MethodOption(
-        id: '${m['i'] ?? ''}',
-        name: '${m['n'] ?? ''}',
-        price: (m['p'] as num?)?.toInt() ?? 0,
-        enabled: m['e'] != false,
-      );
-  MethodOption copy() => MethodOption(id: id, name: name, price: price, enabled: enabled);
+    id: '${m['i'] ?? ''}',
+    name: '${m['n'] ?? ''}',
+    price: (m['p'] as num?)?.toInt() ?? 0,
+    enabled: m['e'] != false,
+  );
+  MethodOption copy() =>
+      MethodOption(id: id, name: name, price: price, enabled: enabled);
 }
 
 /// وحدة بيع مستقلة السعر ومعامل المخزون (كيلو/نص كيلو/حبة/كرتون…)
@@ -268,16 +550,31 @@ class MethodUnit {
   int price;
   bool enabled;
   double? stockFactor;
-  MethodUnit({required this.name, this.price = 0, this.enabled = true, this.stockFactor});
+  MethodUnit({
+    required this.name,
+    this.price = 0,
+    this.enabled = true,
+    this.stockFactor,
+  });
 
-  Map<String, Object?> toJson() => {'n': name, 'p': price, 'e': enabled, if (stockFactor != null) 'f': stockFactor};
+  Map<String, Object?> toJson() => {
+    'n': name,
+    'p': price,
+    'e': enabled,
+    if (stockFactor != null) 'f': stockFactor,
+  };
   factory MethodUnit.fromJson(Map m) => MethodUnit(
-        name: '${m['n'] ?? ''}',
-        price: (m['p'] as num?)?.toInt() ?? 0,
-        enabled: m['e'] != false,
-        stockFactor: (m['f'] as num?)?.toDouble(),
-      );
-  MethodUnit copy() => MethodUnit(name: name, price: price, enabled: enabled, stockFactor: stockFactor);
+    name: '${m['n'] ?? ''}',
+    price: (m['p'] as num?)?.toInt() ?? 0,
+    enabled: m['e'] != false,
+    stockFactor: (m['f'] as num?)?.toDouble(),
+  );
+  MethodUnit copy() => MethodUnit(
+    name: name,
+    price: price,
+    enabled: enabled,
+    stockFactor: stockFactor,
+  );
 }
 
 /// بيانات طريقة البيع المستخرجة من المنتج (أو المُستنتجة للتوافق الخلفي)
@@ -290,6 +587,7 @@ class ProductMethodInfo {
   int minAmount; // بالفلس
   int minGrams;
   int price4; // سعر خاص — بالفلس
+  String dimensionMode; // linear / area / volume for meter products
   List<MethodOption> mealOptions;
   List<MethodOption> addons;
   List<MethodOption> cookingOptions;
@@ -310,6 +608,7 @@ class ProductMethodInfo {
     this.minAmount = 100000, // 1000 ر.ي
     this.minGrams = 250,
     this.price4 = 0,
+    this.dimensionMode = 'linear',
     List<MethodOption>? mealOptions,
     List<MethodOption>? addons,
     List<MethodOption>? cookingOptions,
@@ -320,14 +619,14 @@ class ProductMethodInfo {
     List<String>? axis1,
     List<String>? axis2,
     Map<String, String>? colorHex,
-  })  : mealOptions = mealOptions ?? [],
-        addons = addons ?? [],
-        cookingOptions = cookingOptions ?? [],
-        prepOptions = prepOptions ?? [],
-        multiUnits = multiUnits ?? [],
-        axis1 = axis1 ?? [],
-        axis2 = axis2 ?? [],
-        colorHex = colorHex ?? {};
+  }) : mealOptions = mealOptions ?? [],
+       addons = addons ?? [],
+       cookingOptions = cookingOptions ?? [],
+       prepOptions = prepOptions ?? [],
+       multiUnits = multiUnits ?? [],
+       axis1 = axis1 ?? [],
+       axis2 = axis2 ?? [],
+       colorHex = colorHex ?? {};
 
   static const String attrKey = '_meth';
 
@@ -340,10 +639,13 @@ class ProductMethodInfo {
 
   void resetForMethod(SaleMethod m, {String name = ''}) {
     method = m;
+    dimensionMode = m.calcType == 'meter' ? 'linear' : '';
     explicitMethod = true;
     sellMode = m.isMeasured ? 'both' : 'unit';
     minMode = 'amount';
-    minAmount = m.isWeight ? 100000 : 50000; // 1000 ر.ي للوزن، 500 لغيرها (كما في HTML)
+    minAmount = m.isWeight
+        ? 100000
+        : 50000; // 1000 ر.ي للوزن، 500 لغيرها (كما في HTML)
     minGrams = 250;
     price4 = 0;
     mealOptions = [];
@@ -365,7 +667,9 @@ class ProductMethodInfo {
       case 'variants_color':
         axis1Name = 'المقاس';
         axis2Name = 'اللون';
-        final preset = kVariantPresets.firstWhere((p) => p.id == inferVariantPreset(name));
+        final preset = kVariantPresets.firstWhere(
+          (p) => p.id == inferVariantPreset(name),
+        );
         axis1 = preset.options.take(3).toList();
         axis2 = ['أسود', 'أبيض'];
         for (final c in kSaleColors) {
@@ -379,11 +683,13 @@ class ProductMethodInfo {
         final take = m.isMeasured ? 3 : 1;
         for (var i = 0; i < m.units.length; i++) {
           final u = m.units[i];
-          multiUnits.add(MethodUnit(
-            name: u,
-            enabled: i < take,
-            stockFactor: m.isMeasured ? defaultUnitFactor(m, u) : null,
-          ));
+          multiUnits.add(
+            MethodUnit(
+              name: u,
+              enabled: i < take,
+              stockFactor: m.isMeasured ? defaultUnitFactor(m, u) : null,
+            ),
+          );
         }
         break;
     }
@@ -406,22 +712,40 @@ class ProductMethodInfo {
     final info = ProductMethodInfo(
       method: method,
       explicitMethod: true,
-      priced: m['priced'] == true || (m['priced'] == null && p.active == 1 && p.price > 0),
+      priced:
+          m['priced'] == true ||
+          (m['priced'] == null && p.active == 1 && p.price > 0),
       sellMode: '${m['sellMode'] ?? 'both'}',
       minMode: '${m['minMode'] ?? 'amount'}',
       minAmount: (m['minAmount'] as num?)?.toInt() ?? 100000,
       minGrams: (m['minGrams'] as num?)?.toInt() ?? 250,
       price4: (m['price4'] as num?)?.toInt() ?? 0,
-      prepOptions: [for (final e in (m['prepOptions'] as List? ?? const [])) '$e'],
+      dimensionMode:
+          '${m['dimensionMode'] ?? (method.calcType == 'meter' ? 'linear' : '')}',
+      prepOptions: [
+        for (final e in (m['prepOptions'] as List? ?? const [])) '$e',
+      ],
       axis1Name: '${m['axis1Name'] ?? 'المقاس'}',
       axis2Name: '${m['axis2Name'] ?? 'اللون'}',
       axis1: [for (final e in (m['axis1'] as List? ?? const [])) '$e'],
       axis2: [for (final e in (m['axis2'] as List? ?? const [])) '$e'],
     );
-    info.mealOptions = [for (final e in (m['mealOptions'] as List? ?? const [])) if (e is Map) MethodOption.fromJson(e)];
-    info.addons = [for (final e in (m['addons'] as List? ?? const [])) if (e is Map) MethodOption.fromJson(e)];
-    info.cookingOptions = [for (final e in (m['cookingOptions'] as List? ?? const [])) if (e is Map) MethodOption.fromJson(e)];
-    info.multiUnits = [for (final e in (m['multiUnits'] as List? ?? const [])) if (e is Map) MethodUnit.fromJson(e)];
+    info.mealOptions = [
+      for (final e in (m['mealOptions'] as List? ?? const []))
+        if (e is Map) MethodOption.fromJson(e),
+    ];
+    info.addons = [
+      for (final e in (m['addons'] as List? ?? const []))
+        if (e is Map) MethodOption.fromJson(e),
+    ];
+    info.cookingOptions = [
+      for (final e in (m['cookingOptions'] as List? ?? const []))
+        if (e is Map) MethodOption.fromJson(e),
+    ];
+    info.multiUnits = [
+      for (final e in (m['multiUnits'] as List? ?? const []))
+        if (e is Map) MethodUnit.fromJson(e),
+    ];
     final hex = m['colorHex'];
     if (hex is Map) {
       info.colorHex = {for (final e in hex.entries) '${e.key}': '${e.value}'};
@@ -430,10 +754,14 @@ class ProductMethodInfo {
       info.colorHex.putIfAbsent(c.name, () => c.hex);
     }
     // مزامنة الأسعار الأساسية مع أعمدة المنتج (retailPrice) إن كانت فارغة
-    if (info.mealOptions.isNotEmpty && info.mealOptions.every((o) => o.price == 0) && p.price > 0) {
+    if (info.mealOptions.isNotEmpty &&
+        info.mealOptions.every((o) => o.price == 0) &&
+        p.price > 0) {
       info.mealOptions.first.price = p.price;
     }
-    if (info.multiUnits.isEmpty && method.isMeasured && p.pricingType == 'WEIGHT') {
+    if (info.multiUnits.isEmpty &&
+        method.isMeasured &&
+        p.pricingType == 'WEIGHT') {
       info.sellMode = 'amount';
     }
     return info;
@@ -449,23 +777,45 @@ class ProductMethodInfo {
       prepOptions: [for (final s in p.attributeSegments.values) s],
     );
     if (method.isFood) {
-      info.mealOptions = [MethodOption(id: 'o1', name: 'عادي', price: p.price, enabled: true)];
+      info.mealOptions = [
+        MethodOption(id: 'o1', name: 'عادي', price: p.price, enabled: true),
+      ];
     }
     if (method.isVariants) {
       final seg = p.attributeSegments;
-      info.axis1Name = seg.keys.firstWhere((k) => k.contains('مقاس') || k.contains('موديل') || k.contains('سعة'), orElse: () => 'المقاس');
-      info.axis2Name = seg.keys.firstWhere((k) => k.contains('لون'), orElse: () => 'اللون');
-      info.axis1 = [for (final e in (seg[info.axis1Name] ?? '').split(', ')) if (e.trim().isNotEmpty) e.trim()];
-      info.axis2 = [for (final e in (seg[info.axis2Name] ?? '').split(', ')) if (e.trim().isNotEmpty) e.trim()];
+      info.axis1Name = seg.keys.firstWhere(
+        (k) => k.contains('مقاس') || k.contains('موديل') || k.contains('سعة'),
+        orElse: () => 'المقاس',
+      );
+      info.axis2Name = seg.keys.firstWhere(
+        (k) => k.contains('لون'),
+        orElse: () => 'اللون',
+      );
+      info.axis1 = [
+        for (final e in (seg[info.axis1Name] ?? '').split(', '))
+          if (e.trim().isNotEmpty) e.trim(),
+      ];
+      info.axis2 = [
+        for (final e in (seg[info.axis2Name] ?? '').split(', '))
+          if (e.trim().isNotEmpty) e.trim(),
+      ];
     }
     if (method.isUnitMulti || (method.isMeasured && !method.isWeight)) {
       info.multiUnits = [
-        MethodUnit(name: p.unit, price: p.price, stockFactor: defaultUnitFactor(method, p.unit)),
+        MethodUnit(
+          name: p.unit,
+          price: p.price,
+          stockFactor: defaultUnitFactor(method, p.unit),
+        ),
       ];
     }
     if (method.isWeight) {
       info.multiUnits = [
-        MethodUnit(name: p.unit, price: p.price, stockFactor: defaultUnitFactor(method, p.unit)),
+        MethodUnit(
+          name: p.unit,
+          price: p.price,
+          stockFactor: defaultUnitFactor(method, p.unit),
+        ),
       ];
     }
     for (final c in kSaleColors) {
@@ -475,29 +825,33 @@ class ProductMethodInfo {
   }
 
   Map<String, Object?> toJson() => {
-        'id': method.id,
-        'priced': priced,
-        'sellMode': sellMode,
-        'minMode': minMode,
-        'minAmount': minAmount,
-        'minGrams': minGrams,
-        'price4': price4,
-        'mealOptions': [for (final o in mealOptions) o.toJson()],
-        'addons': [for (final o in addons) o.toJson()],
-        'cookingOptions': [for (final o in cookingOptions) o.toJson()],
-        'prepOptions': prepOptions,
-        'multiUnits': [for (final u in multiUnits) u.toJson()],
-        'axis1Name': axis1Name,
-        'axis2Name': axis2Name,
-        'axis1': axis1,
-        'axis2': axis2,
-        'colorHex': colorHex,
-      };
+    'id': method.id,
+    'priced': priced,
+    'sellMode': sellMode,
+    'minMode': minMode,
+    'minAmount': minAmount,
+    'minGrams': minGrams,
+    'price4': price4,
+    'dimensionMode': dimensionMode,
+    'mealOptions': [for (final o in mealOptions) o.toJson()],
+    'addons': [for (final o in addons) o.toJson()],
+    'cookingOptions': [for (final o in cookingOptions) o.toJson()],
+    'prepOptions': prepOptions,
+    'multiUnits': [for (final u in multiUnits) u.toJson()],
+    'axis1Name': axis1Name,
+    'axis2Name': axis2Name,
+    'axis1': axis1,
+    'axis2': axis2,
+    'colorHex': colorHex,
+  };
 
   String encode() => jsonEncode(toJson());
 
   /// دمج بيانات الطريقة مع سمات المنتج القائمة (دون فقدان أي سمة قديمة)
-  static Map<String, String> mergeAttributes(Map<String, String> base, ProductMethodInfo info) {
+  static Map<String, String> mergeAttributes(
+    Map<String, String> base,
+    ProductMethodInfo info,
+  ) {
     final out = Map<String, String>.from(base);
     out[attrKey] = info.encode();
     return out;
@@ -507,14 +861,23 @@ class ProductMethodInfo {
   int customerStartingPrice(Product p, {List<ProductVariant>? variants}) {
     final values = <int>[];
     if (method.isFood) {
-      values.addAll(mealOptions.where((o) => o.enabled && o.price > 0).map((o) => o.price));
+      values.addAll(
+        mealOptions.where((o) => o.enabled && o.price > 0).map((o) => o.price),
+      );
     } else if (method.isVariants) {
       if (variants != null && variants.isNotEmpty) {
-        values.addAll(variants.where((v) => v.stockSteps > 0).map((v) => v.price ?? 0));
+        values.addAll(
+          variants.where((v) => v.stockSteps > 0).map((v) => v.price ?? 0),
+        );
       }
       values.addAll(axis1.isEmpty && axis2.isEmpty ? [p.price] : const []);
-    } else if (method.isUnitMulti || (method.isMeasured && !method.isWeight && sellMode != 'amount')) {
-      values.addAll(multiUnits.where((u) => u.enabled && u.price > 0).map((u) => u.price));
+    } else if ((method.isUnitMulti ||
+            (method.isMeasured && !method.isWeight && sellMode != 'amount')) &&
+        !(method.calcType == 'meter' &&
+            (dimensionMode == 'area' || dimensionMode == 'volume'))) {
+      values.addAll(
+        multiUnits.where((u) => u.enabled && u.price > 0).map((u) => u.price),
+      );
     }
     final pos = values.where((v) => v > 0).toList();
     if (pos.isNotEmpty) return pos.reduce((a, b) => a < b ? a : b);
@@ -522,14 +885,26 @@ class ProductMethodInfo {
   }
 
   /// معلومات الحد الأدنى للوزن (كما في getWeightMinInfo بالمرجع)
-  ({String mode, int minGrams, int minAmount, int kiloPrice}) weightMinInfo(Product p) {
+  ({String mode, int minGrams, int minAmount, int kiloPrice}) weightMinInfo(
+    Product p,
+  ) {
     final kiloPrice = p.price > 0 ? p.price : 100;
     if (minMode == 'grams') {
       final g = minGrams < 0 ? 0 : minGrams;
-      return (mode: 'grams', minGrams: g, minAmount: g > 0 ? (g * kiloPrice / 1000).round() : 0, kiloPrice: kiloPrice);
+      return (
+        mode: 'grams',
+        minGrams: g,
+        minAmount: g > 0 ? (g * kiloPrice / 1000).round() : 0,
+        kiloPrice: kiloPrice,
+      );
     }
     final amt = minAmount < 0 ? 0 : minAmount;
-    return (mode: 'amount', minGrams: amt > 0 ? (amt * 1000 / kiloPrice).round() : 0, minAmount: amt, kiloPrice: kiloPrice);
+    return (
+      mode: 'amount',
+      minGrams: amt > 0 ? (amt * 1000 / kiloPrice).round() : 0,
+      minAmount: amt,
+      kiloPrice: kiloPrice,
+    );
   }
 
   int get totalStockOfUnits {

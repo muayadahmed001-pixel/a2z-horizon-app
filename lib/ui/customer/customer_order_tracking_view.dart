@@ -19,6 +19,18 @@ import '../common/media_helpers.dart';
 import '../common/widgets.dart' hide A2ZAppBar;
 import '../design/a2z_design.dart';
 
+/// وصف موحد لمرحلة التوصيل يوضح حالتها لقارئات الشاشة.
+String customerOrderTrackingStageSemanticsLabel({
+  required String title,
+  required String state,
+}) {
+  final stage = title.trim();
+  final status = state.trim();
+  if (stage.isEmpty) return status;
+  if (status.isEmpty) return stage;
+  return '$stage، $status';
+}
+
 class CustomerOrderTrackingView extends StatefulWidget {
   final int orderId;
   const CustomerOrderTrackingView({super.key, required this.orderId});
@@ -374,7 +386,15 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
 
     if (isCancelled) {
       final ({Color fg, Color bg, Color border}) danger = a2zToneColors(context, A2ZTone.danger);
-      return Container(
+      return Semantics(
+        container: true,
+        liveRegion: true,
+        label: customerOrderTrackingStageSemanticsLabel(
+          title: 'حالة الطلب',
+          state: 'تم إلغاء هذا الطلب وإعادة المبلغ المحجوز بالكامل إلى محفظتك',
+        ),
+        child: ExcludeSemantics(
+          child: Container(
         padding: const EdgeInsets.all(A2ZSpace.lg),
         decoration: BoxDecoration(
           color: danger.bg,
@@ -397,6 +417,8 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               ),
             ),
           ],
+        ),
+          ),
         ),
       );
     }
@@ -437,7 +459,20 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             final Color iconColor = isDone || isCurrent ? cs.surface : A2Z.ink3Of(context);
             final Color lineColor = isDone ? t.success : A2Z.lineOf(context);
 
-            return Row(
+            final stateLabel = isCurrent
+                ? 'المرحلة الحالية'
+                : isDone
+                    ? 'مكتملة'
+                    : 'لم تبدأ بعد';
+            return Semantics(
+              container: true,
+              liveRegion: isCurrent,
+              label: customerOrderTrackingStageSemanticsLabel(
+                title: stage.$1,
+                state: stateLabel,
+              ),
+              child: ExcludeSemantics(
+                child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Column(
@@ -491,6 +526,8 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   ),
                 ),
               ],
+                ),
+              ),
             );
           }),
         ],

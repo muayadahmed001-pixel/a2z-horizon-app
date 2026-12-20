@@ -22,6 +22,7 @@ import '../common/image_pick_sheet.dart';
 import '../common/widgets.dart';
 import 'method_flow_shared.dart';
 import 'method_step2_view.dart';
+import 'sale_method_picker.dart';
 import 'step123_shared.dart';
 
 class MethodStep1View extends StatefulWidget {
@@ -48,6 +49,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   ProductMethodInfo _info = ProductMethodInfo.blank(kSaleMethods.last);
   int? _editingId;
   String _editingName = '';
+  bool _manualMethodLocked = false;
 
   @override
   void initState() {
@@ -102,7 +104,10 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     final out = <String>[...m.sections, ..._customCategories];
     for (final p in _products) {
       final c = p.category.trim();
-      if (c.isNotEmpty && !out.contains(c) && !kSaleMethods.any((x) => x.sections.contains(c))) out.add(c);
+      if (c.isNotEmpty &&
+          !out.contains(c) &&
+          !kSaleMethods.any((x) => x.sections.contains(c)))
+        out.add(c);
     }
     return out;
   }
@@ -112,16 +117,23 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     final next = ProductMethodInfo.blank(m, name: _nameCtrl.text);
     final cats = _categoriesFor(m);
     _info = next;
-    if (preferredCategory.isNotEmpty && _validCategoryFor(m, preferredCategory)) {
+    if (preferredCategory.isNotEmpty &&
+        _validCategoryFor(m, preferredCategory)) {
       _category = preferredCategory;
     } else if (_validCategoryFor(m, _category)) {
       // أبقِ القسم الحالي إن كان صالحاً للطريقة الجديدة
     } else {
-      _category = cats.isNotEmpty ? cats.first : (m.sections.isNotEmpty ? m.sections.first : _category);
+      _category = cats.isNotEmpty
+          ? cats.first
+          : (m.sections.isNotEmpty ? m.sections.first : _category);
     }
   }
 
   void _onNameChanged() {
+    if (_manualMethodLocked) {
+      setState(() {});
+      return;
+    }
     final detected = inferSaleMethod(_nameCtrl.text, _category);
     if (detected.id != _info.method.id) {
       setState(() => _switchMethod(detected));
@@ -131,6 +143,10 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   }
 
   void _onCategoryChanged(String value) {
+    if (_manualMethodLocked) {
+      setState(() => _category = value);
+      return;
+    }
     final detected = inferSaleMethod('', value);
     setState(() {
       if (detected.id != _info.method.id) {
@@ -146,15 +162,27 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إضافة قسم جديد', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        title: const Text(
+          'إضافة قسم جديد',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+        ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: methodInputDecoration(ctx, hint: 'اكتب اسم القسم الجديد...'),
+          decoration: methodInputDecoration(
+            ctx,
+            hint: 'اكتب اسم القسم الجديد...',
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('إضافة')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('إضافة'),
+          ),
         ],
       ),
     );
@@ -175,7 +203,11 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     }
     setState(() => _imgBusy = true);
     try {
-      final f = await A2ZImagePick.pick(context, maxWidth: 900, imageQuality: 68);
+      final f = await A2ZImagePick.pick(
+        context,
+        maxWidth: 900,
+        imageQuality: 68,
+      );
       if (f == null) {
         if (mounted) setState(() => _imgBusy = false);
         return;
@@ -199,7 +231,8 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     }
   }
 
-  List<({Map<String, String> options, String label, String image})> _buildVariantSpecs() {
+  List<({Map<String, String> options, String label, String image})>
+  _buildVariantSpecs() {
     if (!_info.method.isVariants) return const [];
     final a1 = _info.axis1.where((e) => e.trim().isNotEmpty).toList();
     final a2 = _info.axis2.where((e) => e.trim().isNotEmpty).toList();
@@ -217,8 +250,10 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   String _variantsText() {
     if (!_info.method.isVariants) return '';
     final parts = <String>[];
-    if (_info.axis1.isNotEmpty) parts.add('${_info.axis1Name}: ${_info.axis1.join(', ')}');
-    if (_info.axis2.isNotEmpty) parts.add('${_info.axis2Name}: ${_info.axis2.join(', ')}');
+    if (_info.axis1.isNotEmpty)
+      parts.add('${_info.axis1Name}: ${_info.axis1.join(', ')}');
+    if (_info.axis2.isNotEmpty)
+      parts.add('${_info.axis2Name}: ${_info.axis2.join(', ')}');
     return parts.join(' | ');
   }
 
@@ -229,6 +264,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     _images.clear();
     _editingId = null;
     _editingName = '';
+    _manualMethodLocked = false;
     final m = _info.method;
     _info = ProductMethodInfo.blank(m);
     final cats = _categoriesFor(m);
@@ -244,16 +280,23 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       toast(context, 'يرجى كتابة اسم الصنف', error: true);
       return;
     }
-    // اختيار طريقة البيع تلقائياً من الاسم والقسم (كما في HTML)
-    final detected = inferSaleMethod(name, _category);
-    if (detected.id != _info.method.id) {
-      setState(() {
-        final keepCat = _category;
-        _switchMethod(detected, preferredCategory: keepCat);
-      });
+    // الاسم والقسم يقترحان طريقة تلقائياً ما لم يختر التاجر بطاقة صريحة.
+    if (!_manualMethodLocked) {
+      final detected = inferSaleMethod(name, _category);
+      if (detected.id != _info.method.id) {
+        setState(() {
+          final keepCat = _category;
+          _switchMethod(detected, preferredCategory: keepCat);
+        });
+      }
     }
-    if (_info.method.isVariants && (_info.axis1.isEmpty || _info.axis2.isEmpty)) {
-      toast(context, 'اختر مقاساً أو موديلًا واحداً على الأقل ولوناً واحداً على الأقل', error: true);
+    if (_info.method.isVariants &&
+        (_info.axis1.isEmpty || _info.axis2.isEmpty)) {
+      toast(
+        context,
+        'اختر مقاساً أو موديلًا واحداً على الأقل ولوناً واحداً على الأقل',
+        error: true,
+      );
       return;
     }
     setState(() => _saving = true);
@@ -300,21 +343,33 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     );
     // كالمرجع: الكمية الافتراضية 10 للمنتجات العادية (التشكيلات تبدأ صفراً)
     if (r.ok && r.entityId != null && !_info.method.isVariants) {
-      await app.repo.setSymbolProductQty(ownerId: app.me!.id, productId: r.entityId!, qtyUnits: 10);
+      await app.repo.setSymbolProductQty(
+        ownerId: app.me!.id,
+        productId: r.entityId!,
+        qtyUnits: 10,
+      );
     }
     if (!mounted) return;
     setState(() {
       _saving = false;
       if (r.ok) _resetForm();
     });
-    toast(context, r.ok ? 'تم الحفظ! انتقل لإدارة الكمية والتسعير' : r.message, error: !r.ok);
+    toast(
+      context,
+      r.ok ? 'تم الحفظ! انتقل لإدارة الكمية والتسعير' : r.message,
+      error: !r.ok,
+    );
     if (r.ok) await _reload();
   }
 
   Future<void> _startEdit(Product p) async {
     final info = ProductMethodInfo.fromProduct(p);
     // حمّل بيانات المنتج في النموذج (كما data-edit-prod في HTML)
-    final imgs = p.images.isNotEmpty ? List<String>.from(p.images) : (p.displayImage.trim().isNotEmpty ? <String>[p.displayImage] : <String>[]);
+    final imgs = p.images.isNotEmpty
+        ? List<String>.from(p.images)
+        : (p.displayImage.trim().isNotEmpty
+              ? <String>[p.displayImage]
+              : <String>[]);
     setState(() {
       _editingId = p.id;
       _editingName = p.name;
@@ -323,15 +378,22 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       _barcodeCtrl.text = p.barcode;
       _images
         ..clear()
-        ..addAll(imgs.where((e) => e.startsWith('data:') || e.startsWith('http')));
+        ..addAll(
+          imgs.where((e) => e.startsWith('data:') || e.startsWith('http')),
+        );
       _info = info;
-      _category = p.category.trim().isEmpty ? info.method.sections.first : p.category.trim();
-      if (!_categoryExistsInMethod(info.method, _category)) _customCategories.add(_category);
+      _manualMethodLocked = true;
+      _category = p.category.trim().isEmpty
+          ? info.method.sections.first
+          : p.category.trim();
+      if (!_categoryExistsInMethod(info.method, _category))
+        _customCategories.add(_category);
     });
     toast(context, 'وضع التعديل: ${p.name}');
   }
 
-  bool _categoryExistsInMethod(SaleMethod m, String c) => m.sections.contains(c) || _customCategories.contains(c);
+  bool _categoryExistsInMethod(SaleMethod m, String c) =>
+      m.sections.contains(c) || _customCategories.contains(c);
 
   void _cancelEdit() {
     setState(() {
@@ -345,7 +407,8 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     final ok = await A2ZDialogs.confirm(
       context,
       title: 'حذف «${p.name}»؟',
-      message: 'سيُحذف المنتج نهائياً مع تشكيلاته ومخزونه. سجلات الطلبات السابقة تحتفظ باسمه وسعره لحظة البيع.',
+      message:
+          'سيُحذف المنتج نهائياً مع تشكيلاته ومخزونه. سجلات الطلبات السابقة تحتفظ باسمه وسعره لحظة البيع.',
       confirmLabel: 'حذف نهائي',
       cancelLabel: 'تراجع',
       danger: true,
@@ -353,21 +416,32 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     );
     if (!ok || !mounted) return;
     final app = context.read<AppState>();
-    final r = await app.repo.deleteProduct(ownerId: app.me!.id, productId: p.id);
+    final r = await app.repo.deleteProduct(
+      ownerId: app.me!.id,
+      productId: p.id,
+    );
     if (!mounted) return;
     toast(context, r.message, error: !r.ok);
     await _reload();
   }
 
   void _goStep2() {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => MethodStep2View(initialStoreId: _storeId)));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MethodStep2View(initialStoreId: _storeId),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('١. إدخال المنتج', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900)),
+        title: const Text(
+          '١. إدخال المنتج',
+          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(left: 4),
@@ -375,7 +449,14 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
               visualDensity: VisualDensity.compact,
               backgroundColor: k123Emerald.withValues(alpha: 0.10),
               side: BorderSide(color: k123Emerald.withValues(alpha: 0.3)),
-              label: const Text('٢. الكميات', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Emerald)),
+              label: const Text(
+                '٢. الكميات',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: k123Emerald,
+                ),
+              ),
               onPressed: _goStep2,
             ),
           ),
@@ -384,14 +465,17 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _storeId == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('لا يوجد متجر تاجر محدد — افتح الشاشة من بوابة التاجر',
-                        textAlign: TextAlign.center, style: TextStyle(color: A2Z.ink3Of(context))),
-                  ),
-                )
-              : _buildBody(),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'لا يوجد متجر تاجر محدد — افتح الشاشة من بوابة التاجر',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: A2Z.ink3Of(context)),
+                ),
+              ),
+            )
+          : _buildBody(),
     );
   }
 
@@ -414,15 +498,37 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text('تعديل: $_editingName', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.commerceDeepOf(context))),
+                  child: Text(
+                    'تعديل: $_editingName',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: A2Z.commerceDeepOf(context),
+                    ),
+                  ),
                 ),
                 InkWell(
                   onTap: _cancelEdit,
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: A2Z.surfaceOf(context), borderRadius: BorderRadius.circular(8)),
-                    child: Text('إلغاء', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.commerceOf(context))),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: A2Z.surfaceOf(context),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'إلغاء',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: A2Z.commerceOf(context),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -431,13 +537,34 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           const SizedBox(height: 10),
         ],
 
+        FlowCard(
+          padding: const EdgeInsets.all(13),
+          child: SaleMethodPicker(
+            selectedId: m.id,
+            onSelected: (method) {
+              setState(() {
+                if (_info.method.id != method.id) _switchMethod(method);
+                _manualMethodLocked = true;
+              });
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // ============ أولاً: بيانات المنتج الأساسية ============
         FlowCard(
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('أولاً: بيانات المنتج الأساسية', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+              Text(
+                'أولاً: بيانات المنتج الأساسية',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: A2Z.inkOf(context),
+                ),
+              ),
               const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,27 +576,66 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                       children: [
                         TextField(
                           controller: _nameCtrl,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
-                          decoration: methodInputDecoration(context, hint: 'اكتب اسم المنتج (مثال: لحم، سجاد، قميص، بروست...)'),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: A2Z.inkOf(context),
+                          ),
+                          decoration: methodInputDecoration(
+                            context,
+                            hint:
+                                'اكتب اسم المنتج (مثال: لحم، سجاد، قميص، بروست...)',
+                          ),
                         ),
                         const SizedBox(height: 8),
                         Row(
                           children: [
                             Expanded(
                               child: DropdownButtonFormField<String>(
-                                key: ValueKey('cat_${m.id}_${categories.length}_$_category'),
-                                initialValue: categories.contains(_category) ? _category : categories.first,
+                                key: ValueKey(
+                                  'cat_${m.id}_${categories.length}_$_category',
+                                ),
+                                initialValue: categories.contains(_category)
+                                    ? _category
+                                    : categories.first,
                                 isExpanded: true,
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: A2Z.inkOf(context),
+                                ),
                                 decoration: InputDecoration(
                                   isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 11,
+                                  ),
                                   filled: true,
                                   fillColor: A2Z.softBgOf(context),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: A2Z.lineOf(context))),
-                                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: A2Z.primary, width: 1.6)),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide(
+                                      color: A2Z.lineOf(context),
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(
+                                      color: A2Z.primary,
+                                      width: 1.6,
+                                    ),
+                                  ),
                                 ),
-                                items: [for (final c in categories) DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))],
+                                items: [
+                                  for (final c in categories)
+                                    DropdownMenuItem(
+                                      value: c,
+                                      child: Text(
+                                        c,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
                                 onChanged: (v) {
                                   if (v != null) _onCategoryChanged(v);
                                 },
@@ -480,13 +646,25 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                               borderRadius: BorderRadius.circular(12),
                               onTap: _addCustomCategory,
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 11,
+                                ),
                                 decoration: BoxDecoration(
                                   color: A2Z.softBgOf(context),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: A2Z.lineOf(context)),
+                                  border: Border.all(
+                                    color: A2Z.lineOf(context),
+                                  ),
                                 ),
-                                child: Text('+ قسم', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.commerceOf(context))),
+                                child: Text(
+                                  '+ قسم',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: A2Z.commerceOf(context),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -509,12 +687,18 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                 ),
               ],
               const SizedBox(height: 8),
-              Text('يمكن إضافة حتى 6 صور للمنتج. الصورة الأولى هي الصورة الرئيسية.', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+              Text(
+                'يمكن إضافة حتى 6 صور للمنتج. الصورة الأولى هي الصورة الرئيسية.',
+                style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
+              ),
               const SizedBox(height: 10),
               TextField(
                 controller: _descCtrl,
                 style: TextStyle(fontSize: 12.5, color: A2Z.inkOf(context)),
-                decoration: methodInputDecoration(context, hint: 'وصف مختصر يظهر للعميل (اختياري)'),
+                decoration: methodInputDecoration(
+                  context,
+                  hint: 'وصف مختصر يظهر للعميل (اختياري)',
+                ),
               ),
             ],
           ),
@@ -529,20 +713,45 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.auto_awesome_rounded, size: 17, color: A2Z.okOf(context)),
+                  Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 17,
+                    color: A2Z.okOf(context),
+                  ),
                   const SizedBox(width: 6),
-                  Text('تجهيز المنتج تلقائياً', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                  Text(
+                    _manualMethodLocked
+                        ? 'طريقة البيع المحددة'
+                        : 'تجهيز المنتج تلقائياً',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: A2Z.inkOf(context),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 5),
               Text(
-                'اكتب اسم المنتج واختر القسم. يجهّز النظام الحقول ووحدة البيع المناسبة تلقائياً، ويمكنك مراجعة التفاصيل قبل الحفظ.',
-                style: TextStyle(fontSize: 11.5, height: 1.55, color: A2Z.ink3Of(context)),
+                _manualMethodLocked
+                    ? 'سيبقى هذا النوع محدداً أثناء كتابة الاسم واختيار القسم. يمكنك تغييره من البطاقات أعلاه.'
+                    : 'اكتب اسم المنتج واختر القسم. يجهّز النظام الحقول ووحدة البيع المناسبة تلقائياً، ويمكنك تثبيت طريقة من البطاقات أعلاه.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.55,
+                  color: A2Z.ink3Of(context),
+                ),
               ),
               const SizedBox(height: 6),
               Text(
-                'إعداد البيع المقترح: ${detected.shortName}',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
+                _manualMethodLocked
+                    ? 'طريقة البيع: ${m.shortName}'
+                    : 'إعداد البيع المقترح: ${detected.shortName}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: A2Z.okOf(context),
+                ),
               ),
             ],
           ),
@@ -555,37 +764,62 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('ثانياً: تفاصيل المنتج', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+              Text(
+                'ثانياً: تفاصيل المنتج',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: A2Z.inkOf(context),
+                ),
+              ),
               const SizedBox(height: 12),
               if (m.isFood) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: A2Z.okSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
+                    border: Border.all(
+                      color: A2Z.okOf(context).withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Text(
                     'وضع المطاعم الجاهزة (بدون كيلو نهائياً) — مثلاً: ربع / نص / نفر / وجبة مع الإضافات. لبيع الأسماك بالكيلو بدّل إلى طريقة «بالكيلو أو بالسعر».',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, height: 1.5, color: A2Z.okOf(context)),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      height: 1.5,
+                      color: A2Z.okOf(context),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
               ],
-              MethodSetupFields(key: ValueKey('setup_${m.id}'), info: _info, onChanged: () {}),
+              MethodSetupFields(
+                key: ValueKey('setup_${m.id}'),
+                info: _info,
+                onChanged: () {},
+              ),
               const SizedBox(height: 12),
               TextField(
                 controller: _barcodeCtrl,
                 style: TextStyle(fontSize: 12.5, color: A2Z.inkOf(context)),
-                decoration: methodInputDecoration(context, hint: 'رمز الصنف / الباركود (مثال: 18-1)', suffixIcon: IconButton(
-                  tooltip: 'مسح الباركود',
-                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 19),
-                  onPressed: () async {
-                    final code = await scanBarcode123(context);
-                    if (!mounted || code == null || code.isEmpty) return;
-                    _barcodeCtrl.text = code;
-                  },
-                )),
+                decoration: methodInputDecoration(
+                  context,
+                  hint: 'رمز الصنف / الباركود (مثال: 18-1)',
+                  suffixIcon: IconButton(
+                    tooltip: 'مسح الباركود',
+                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 19),
+                    onPressed: () async {
+                      final code = await scanBarcode123(context);
+                      if (!mounted || code == null || code.isEmpty) return;
+                      _barcodeCtrl.text = code;
+                    },
+                  ),
+                ),
               ),
             ],
           ),
@@ -607,10 +841,23 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                 onTap: _saving ? null : _save,
                 child: Center(
                   child: _saving
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.4,
+                            color: Colors.white,
+                          ),
+                        )
                       : Text(
-                          _editingId != null ? 'حفظ تعديلات الصنف' : 'حفظ الصنف والانتقال لإدارة الكمية والتسعير',
-                          style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900),
+                          _editingId != null
+                              ? 'حفظ تعديلات الصنف'
+                              : 'حفظ الصنف والانتقال لإدارة الكمية والتسعير',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                 ),
               ),
@@ -625,19 +872,41 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
-                    Text('الأصناف المدخلة (${_products.length})', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                    Text(
+                      'الأصناف المدخلة (${_products.length})',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                        color: A2Z.inkOf(context),
+                      ),
+                    ),
                     const Spacer(),
-                    Text('المتجر', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                    Text(
+                      'المتجر',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
                   ],
                 ),
               ),
               if (_products.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 18),
-                  child: Text('لم تُدخل أصنافاً بعد', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                  child: Text(
+                    'لم تُدخل أصنافاً بعد',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: A2Z.ink3Of(context),
+                    ),
+                  ),
                 )
               else
                 for (var i = 0; i < _products.length; i++) ...[
@@ -665,13 +934,30 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           border: Border.all(color: A2Z.lineOf(context)),
         ),
         child: _imgBusy
-            ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2)))
+            ? const Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                ),
+              )
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.photo_camera_outlined, size: 22, color: A2Z.ink3Of(context)),
+                  Icon(
+                    Icons.photo_camera_outlined,
+                    size: 22,
+                    color: A2Z.ink3Of(context),
+                  ),
                   const SizedBox(height: 4),
-                  Text('إضافة صورة', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
+                  Text(
+                    'إضافة صورة',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: A2Z.ink3Of(context),
+                    ),
+                  ),
                 ],
               ),
       ),
@@ -683,12 +969,25 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     Widget child;
     if (img.startsWith('data:')) {
       try {
-        child = Image.memory(base64Decode(img.split(',').last), fit: BoxFit.cover, width: 56, height: 56, gaplessPlayback: true);
+        child = Image.memory(
+          base64Decode(img.split(',').last),
+          fit: BoxFit.cover,
+          width: 56,
+          height: 56,
+          gaplessPlayback: true,
+        );
       } catch (_) {
         child = const Icon(Icons.broken_image_rounded, size: 20);
       }
     } else if (img.startsWith('http')) {
-      child = Image.network(img, fit: BoxFit.cover, width: 56, height: 56, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_rounded, size: 20));
+      child = Image.network(
+        img,
+        fit: BoxFit.cover,
+        width: 56,
+        height: 56,
+        errorBuilder: (_, __, ___) =>
+            const Icon(Icons.broken_image_rounded, size: 20),
+      );
     } else {
       child = const Icon(Icons.image_rounded, size: 20);
     }
@@ -699,7 +998,10 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           width: 56,
           height: 56,
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: A2Z.lineOf(context))),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: A2Z.lineOf(context)),
+          ),
           child: child,
         ),
         if (i == 0)
@@ -709,9 +1011,21 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
             bottom: 0,
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 1),
-              decoration: const BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.vertical(bottom: Radius.circular(11))),
+              decoration: const BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(11),
+                ),
+              ),
               alignment: Alignment.center,
-              child: const Text('رئيسية', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+              child: const Text(
+                'رئيسية',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
         Positioned(
@@ -723,8 +1037,23 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
               width: 19,
               height: 19,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: A2Z.destructiveOf(context), shape: BoxShape.circle, border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white, width: 1.2)),
-              child: Icon(Icons.close_rounded, size: 12, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+              decoration: BoxDecoration(
+                color: A2Z.destructiveOf(context),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.black
+                      : Colors.white,
+                  width: 1.2,
+                ),
+              ),
+              child: Icon(
+                Icons.close_rounded,
+                size: 12,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.black
+                    : Colors.white,
+              ),
             ),
           ),
         ),
@@ -745,7 +1074,16 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                Text(
+                  p.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: A2Z.inkOf(context),
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   '${p.category.isEmpty ? 'بدون قسم' : p.category} • ${info.method.shortName}${active ? ' • ${p.stepsLabel(p.stock)}' : ' • بانتظار التسعير'}',
@@ -758,12 +1096,20 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           ),
           IconButton(
             tooltip: 'تعديل الصنف',
-            icon: Icon(Icons.edit_outlined, size: 19, color: A2Z.inkSoftOf(context)),
+            icon: Icon(
+              Icons.edit_outlined,
+              size: 19,
+              color: A2Z.inkSoftOf(context),
+            ),
             onPressed: () => _startEdit(p),
           ),
           IconButton(
             tooltip: 'حذف الصنف',
-            icon: Icon(Icons.delete_outline_rounded, size: 19, color: A2Z.ink3Of(context)),
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              size: 19,
+              color: A2Z.ink3Of(context),
+            ),
             onPressed: () => _delete(p),
           ),
         ],

@@ -102,13 +102,19 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
       setState(() => _openingStore = false);
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => CustomerStoreDetailsView(store: store)),
+        MaterialPageRoute(
+          builder: (_) => CustomerStoreDetailsView(store: store),
+        ),
       );
       if (mounted) await _load();
     } catch (_) {
       if (!mounted) return;
       setState(() => _openingStore = false);
-      toast(context, 'تعذر فتح واجهة العميل — تأكد من وجود المتجر', error: true);
+      toast(
+        context,
+        'تعذر فتح واجهة العميل — تأكد من وجود المتجر',
+        error: true,
+      );
     }
   }
 
@@ -123,18 +129,36 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('٣. التسعير والتكلفة (التجزئة والجملة)',
-            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
+        title: const Text(
+          '٣. التسعير والتكلفة (التجزئة والجملة)',
+          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(left: 8),
             child: ActionChip(
               visualDensity: VisualDensity.compact,
               backgroundColor: A2Z.commerceSoftOf(context),
-              side: BorderSide(color: A2Z.commerceOf(context).withValues(alpha: 0.3)),
+              side: BorderSide(
+                color: A2Z.commerceOf(context).withValues(alpha: 0.3),
+              ),
               label: _openingStore
-                  ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: A2Z.commerceOf(context)))
-                  : Text('واجهة العميل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.commerceOf(context))),
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: A2Z.commerceOf(context),
+                      ),
+                    )
+                  : Text(
+                      'واجهة العميل',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        color: A2Z.commerceOf(context),
+                      ),
+                    ),
               onPressed: _openingStore ? null : _openCustomerPreview,
             ),
           ),
@@ -143,75 +167,86 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _storeId == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('لا يوجد متجر تاجر محدد — افتح الشاشة من بوابة التاجر',
-                        textAlign: TextAlign.center, style: TextStyle(color: A2Z.ink3Of(context))),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
-                    children: [
-                      TextField(
-                        controller: _searchCtrl,
-                        style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-                        decoration: methodInputDecoration(
-                          context,
-                          hint: 'ابحث باسم الصنف أو القسم...',
-                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                          suffixIcon: _search.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear_rounded, size: 18),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _search = '');
-                                  },
-                                )
-                              : null,
-                        ),
-                        onChanged: (v) => setState(() => _search = v),
-                      ),
-                      const SizedBox(height: 12),
-                      if (list.isEmpty)
-                        FlowCard(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 26),
-                            child: Column(
-                              children: [
-                                Icon(Icons.sell_outlined, size: 38, color: A2Z.ink3Of(context)),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _products.isEmpty
-                                      ? 'لا توجد أصناف بعد — أضف صنفك من (١) إدخال المنتج'
-                                      : 'لا توجد أصناف مطابقة لبحثك',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      else
-                        for (final p in list)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _MethodPriceCard(
-                              key: ValueKey('price_${p.id}'),
-                              product: p,
-                              info: ProductMethodInfo.fromProduct(p),
-                              variants: _variants[p.id] ?? const <ProductVariant>[],
-                              ownerId: context.read<AppState>().me!.id,
-                              storeId: _storeId!,
-                              initiallyOpen: !(p.active == 1 && p.price > 0),
-                              onSaved: _load,
-                            ),
-                          ),
-                    ],
-                  ),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'لا يوجد متجر تاجر محدد — افتح الشاشة من بوابة التاجر',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: A2Z.ink3Of(context)),
                 ),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
+                children: [
+                  TextField(
+                    controller: _searchCtrl,
+                    style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+                    decoration: methodInputDecoration(
+                      context,
+                      hint: 'ابحث باسم الصنف أو القسم...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: _search.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _search = '');
+                              },
+                            )
+                          : null,
+                    ),
+                    onChanged: (v) => setState(() => _search = v),
+                  ),
+                  const SizedBox(height: 12),
+                  if (list.isEmpty)
+                    FlowCard(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 26),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.sell_outlined,
+                              size: 38,
+                              color: A2Z.ink3Of(context),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _products.isEmpty
+                                  ? 'لا توجد أصناف بعد — أضف صنفك من (١) إدخال المنتج'
+                                  : 'لا توجد أصناف مطابقة لبحثك',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: A2Z.ink3Of(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    for (final p in list)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _MethodPriceCard(
+                          key: ValueKey('price_${p.id}'),
+                          product: p,
+                          info: ProductMethodInfo.fromProduct(p),
+                          variants: _variants[p.id] ?? const <ProductVariant>[],
+                          ownerId: context.read<AppState>().me!.id,
+                          storeId: _storeId!,
+                          initiallyOpen: !(p.active == 1 && p.price > 0),
+                          onSaved: _load,
+                        ),
+                      ),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -264,18 +299,35 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
   Product get p => widget.product;
   ProductMethodInfo get info => widget.info;
   SaleMethod get method => info.method;
+  bool get _usesDimensionPricing =>
+      method.calcType == 'meter' &&
+      (info.dimensionMode == 'area' || info.dimensionMode == 'volume');
 
   @override
   void initState() {
     super.initState();
     _open = widget.initiallyOpen;
-    _costCtrl = TextEditingController(text: p.costPrice > 0 ? Money.fmt(p.costPrice) : '');
-    _baseCtrl = TextEditingController(text: p.price > 0 ? Money.fmt(p.price) : '');
-    _p2Ctrl = TextEditingController(text: p.wholesalePrice > 0 ? Money.fmt(p.wholesalePrice) : '0');
-    _p3Ctrl = TextEditingController(text: p.bulkPrice > 0 ? Money.fmt(p.bulkPrice) : '0');
-    _p4Ctrl = TextEditingController(text: info.price4 > 0 ? Money.fmt(info.price4) : '0');
-    _minAmtCtrl = TextEditingController(text: info.minAmount > 0 ? Money.fmt(info.minAmount) : '');
-    _minGramsCtrl = TextEditingController(text: info.minGrams > 0 ? '${info.minGrams}' : '');
+    _costCtrl = TextEditingController(
+      text: p.costPrice > 0 ? Money.fmt(p.costPrice) : '',
+    );
+    _baseCtrl = TextEditingController(
+      text: p.price > 0 ? Money.fmt(p.price) : '',
+    );
+    _p2Ctrl = TextEditingController(
+      text: p.wholesalePrice > 0 ? Money.fmt(p.wholesalePrice) : '0',
+    );
+    _p3Ctrl = TextEditingController(
+      text: p.bulkPrice > 0 ? Money.fmt(p.bulkPrice) : '0',
+    );
+    _p4Ctrl = TextEditingController(
+      text: info.price4 > 0 ? Money.fmt(info.price4) : '0',
+    );
+    _minAmtCtrl = TextEditingController(
+      text: info.minAmount > 0 ? Money.fmt(info.minAmount) : '',
+    );
+    _minGramsCtrl = TextEditingController(
+      text: info.minGrams > 0 ? '${info.minGrams}' : '',
+    );
     _buildDynamicControllers();
   }
 
@@ -304,29 +356,42 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
     if (method.isVariants) {
       for (final v in widget.variants) {
         final pr = v.price ?? 0;
-        _variantCtrls[v.id] = TextEditingController(text: pr > 0 ? Money.fmt(pr) : '');
+        _variantCtrls[v.id] = TextEditingController(
+          text: pr > 0 ? Money.fmt(pr) : '',
+        );
       }
     }
     if (method.isFood) {
       for (final o in info.mealOptions) {
-        _mealCtrls.add(TextEditingController(text: o.price > 0 ? Money.fmt(o.price) : '0'));
+        _mealCtrls.add(
+          TextEditingController(text: o.price > 0 ? Money.fmt(o.price) : '0'),
+        );
       }
       for (final a in info.addons) {
-        _addonCtrls.add(TextEditingController(text: a.price > 0 ? Money.fmt(a.price) : '0'));
+        _addonCtrls.add(
+          TextEditingController(text: a.price > 0 ? Money.fmt(a.price) : '0'),
+        );
       }
     }
     if (!method.isFood && !method.isWeight && info.multiUnits.isNotEmpty) {
       for (final u in info.multiUnits) {
-        _unitCtrls.add(TextEditingController(text: u.price > 0 ? Money.fmt(u.price) : ''));
+        _unitCtrls.add(
+          TextEditingController(text: u.price > 0 ? Money.fmt(u.price) : ''),
+        );
         if (method.isMeasured) {
           final f = u.stockFactor ?? defaultUnitFactor(method, u.name);
-          _factorCtrls.add(TextEditingController(text: f != null && f > 0 ? _fmtFactor(f) : ''));
+          _factorCtrls.add(
+            TextEditingController(
+              text: f != null && f > 0 ? _fmtFactor(f) : '',
+            ),
+          );
         }
       }
     }
   }
 
-  String _fmtFactor(double f) => f == f.roundToDouble() ? f.round().toString() : f.toString();
+  String _fmtFactor(double f) =>
+      f == f.roundToDouble() ? f.round().toString() : f.toString();
 
   @override
   void didUpdateWidget(covariant _MethodPriceCard oldWidget) {
@@ -406,7 +471,9 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         _minGramsCtrl.text = '${info.minGrams}';
       } else {
         info.minAmount = cur.minAmount > 0 ? cur.minAmount : 100000;
-        info.minGrams = info.minAmount > 0 ? (info.minAmount * 1000 / cur.kiloPrice).round() : 0;
+        info.minGrams = info.minAmount > 0
+            ? (info.minAmount * 1000 / cur.kiloPrice).round()
+            : 0;
         _minAmtCtrl.text = Money.fmt(info.minAmount);
       }
     });
@@ -424,14 +491,18 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
 
   int _liveSellPrice() {
     if (method.isVariants && _variantCtrls.isNotEmpty) {
-      final vals = _variantCtrls.values.map(_money).where((v) => v > 0).toList();
+      final vals = _variantCtrls.values
+          .map(_money)
+          .where((v) => v > 0)
+          .toList();
       if (vals.isNotEmpty) return vals.reduce((a, b) => a < b ? a : b);
     }
     return _liveBaseOrMinOption();
   }
 
   String _labelOfVariant(ProductVariant v) {
-    if (v.options.isNotEmpty) return v.options.values.where((e) => e.isNotEmpty).join(' • ');
+    if (v.options.isNotEmpty)
+      return v.options.values.where((e) => e.isNotEmpty).join(' • ');
     return v.label;
   }
 
@@ -452,12 +523,16 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
     // أسعار الوجبات والإضافات
     final mealPrices = <int>[];
     for (var i = 0; i < info.mealOptions.length; i++) {
-      final price = i < _mealCtrls.length ? _money(_mealCtrls[i]) : info.mealOptions[i].price;
+      final price = i < _mealCtrls.length
+          ? _money(_mealCtrls[i])
+          : info.mealOptions[i].price;
       mealPrices.add(price);
     }
     final addonPrices = <int>[];
     for (var i = 0; i < info.addons.length; i++) {
-      final price = i < _addonCtrls.length ? _money(_addonCtrls[i]) : info.addons[i].price;
+      final price = i < _addonCtrls.length
+          ? _money(_addonCtrls[i])
+          : info.addons[i].price;
       addonPrices.add(price);
     }
 
@@ -487,7 +562,8 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
 
     // ---- شروط المرجع نفسها ----
     if (method.isVariants) {
-      if (widget.variants.isEmpty || variantPrices.values.any((pr) => pr <= 0)) {
+      if (widget.variants.isEmpty ||
+          variantPrices.values.any((pr) => pr <= 0)) {
         msgErr('أدخل سعراً أكبر من صفر لكل مقاس / لون');
         return;
       }
@@ -500,7 +576,10 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
       }
       retail = mealPrices.reduce((a, b) => a < b ? a : b);
     }
-    if (method.isMeasured && !method.isWeight && info.sellMode != 'amount') {
+    if (method.isMeasured &&
+        !method.isWeight &&
+        info.sellMode != 'amount' &&
+        !_usesDimensionPricing) {
       final enabledIdx = <int>[];
       for (var i = 0; i < info.multiUnits.length; i++) {
         if (info.multiUnits[i].enabled) enabledIdx.add(i);
@@ -509,7 +588,9 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         msgErr('أدخل سعر كل وحدة بيع مفعّلة');
         return;
       }
-      if (enabledIdx.any((i) => !(unitFactors[i] != null && unitFactors[i]! > 0))) {
+      if (enabledIdx.any(
+        (i) => !(unitFactors[i] != null && unitFactors[i]! > 0),
+      )) {
         msgErr('حدد معامل المخزون لكل وحدة غير قياسية قبل تفعيل البيع');
         return;
       }
@@ -556,17 +637,23 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
     }
     for (var i = 0; i < info.multiUnits.length; i++) {
       if (i < unitPrices.length) info.multiUnits[i].price = unitPrices[i];
-      if (i < unitFactors.length && unitFactors[i] != null) info.multiUnits[i].stockFactor = unitFactors[i];
+      if (i < unitFactors.length && unitFactors[i] != null)
+        info.multiUnits[i].stockFactor = unitFactors[i];
     }
     if (method.isWeight) {
       if (info.minMode == 'grams') {
-        info.minGrams = int.tryParse(_minGramsCtrl.text.trim()) ?? info.minGrams;
+        info.minGrams =
+            int.tryParse(_minGramsCtrl.text.trim()) ?? info.minGrams;
         if (info.minGrams < 0) info.minGrams = 0;
         final kilo = _liveKiloPrice();
-        info.minAmount = info.minGrams > 0 ? (info.minGrams * kilo / 1000).round() : 0;
+        info.minAmount = info.minGrams > 0
+            ? (info.minGrams * kilo / 1000).round()
+            : 0;
       } else {
         info.minAmount = _money(_minAmtCtrl);
-        info.minGrams = info.minAmount > 0 ? (info.minAmount * 1000 / _liveKiloPrice()).round() : 0;
+        info.minGrams = info.minAmount > 0
+            ? (info.minAmount * 1000 / _liveKiloPrice()).round()
+            : 0;
       }
     }
     final price4 = _money(_p4Ctrl);
@@ -620,26 +707,45 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(p.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                    Text(
+                      p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        color: A2Z.inkOf(context),
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text.rich(
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: p.category.trim().isEmpty ? method.shortName : p.category.trim(),
-                            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+                            text: p.category.trim().isEmpty
+                                ? method.shortName
+                                : p.category.trim(),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: A2Z.ink3Of(context),
+                            ),
                           ),
                           if (profit != null) ...[
-                            TextSpan(text: ' • الربح: ', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+                            TextSpan(
+                              text: ' • الربح: ',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: A2Z.ink3Of(context),
+                              ),
+                            ),
                             TextSpan(
                               text: '${Money.fmt(profit)} ر.ي',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
-                                color: profit >= 0 ? k123Emerald : A2Z.destructiveOf(context),
+                                color: profit >= 0
+                                    ? k123Emerald
+                                    : A2Z.destructiveOf(context),
                               ),
                             ),
                           ],
@@ -656,17 +762,26 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                 borderRadius: BorderRadius.circular(12),
                 onTap: () => setState(() => _open = !_open),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
-                    color: (p.active == 1 && p.price > 0) ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
+                    color: (p.active == 1 && p.price > 0)
+                        ? A2Z.okSoftOf(context)
+                        : A2Z.warnSoftOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    (p.active == 1 && p.price > 0) ? '${Money.fmt(p.price)} ر.ي' : 'اضغط للتسعير',
+                    (p.active == 1 && p.price > 0)
+                        ? '${Money.fmt(p.price)} ر.ي'
+                        : 'اضغط للتسعير',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
-                      color: (p.active == 1 && p.price > 0) ? A2Z.okOf(context) : A2Z.warnOf(context),
+                      color: (p.active == 1 && p.price > 0)
+                          ? A2Z.okOf(context)
+                          : A2Z.warnOf(context),
                     ),
                   ),
                 ),
@@ -694,8 +809,14 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text('سعر التكلفة (للتاجر فقط)',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                        child: Text(
+                          'سعر التكلفة (للتاجر فقط)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: A2Z.inkOf(context),
+                          ),
+                        ),
                       ),
                       _numField(
                         controller: _costCtrl,
@@ -711,13 +832,38 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                   const SizedBox(height: 9),
                   Row(
                     children: [
-                      Expanded(child: _tierField('التجزئة', _baseCtrl, highlight: true, onChanged: (_) => setState(() {}))),
+                      Expanded(
+                        child: _tierField(
+                          'التجزئة',
+                          _baseCtrl,
+                          highlight: true,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
                       const SizedBox(width: 6),
-                      Expanded(child: _tierField('الجملة', _p2Ctrl, onChanged: (_) => setState(() {}))),
+                      Expanded(
+                        child: _tierField(
+                          'الجملة',
+                          _p2Ctrl,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
                       const SizedBox(width: 6),
-                      Expanded(child: _tierField('جملة الجملة', _p3Ctrl, onChanged: (_) => setState(() {}))),
+                      Expanded(
+                        child: _tierField(
+                          'جملة الجملة',
+                          _p3Ctrl,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
                       const SizedBox(width: 6),
-                      Expanded(child: _tierField('سعر خاص', _p4Ctrl, onChanged: (_) => setState(() {}))),
+                      Expanded(
+                        child: _tierField(
+                          'سعر خاص',
+                          _p4Ctrl,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -729,7 +875,25 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
             if (method.isVariants) ..._buildVariantsFields(context),
             if (method.isFood) ..._buildFoodFields(context),
             if (method.isWeight) ..._buildWeightFields(context),
-            if (!method.isFood && !method.isWeight && info.multiUnits.isNotEmpty) ..._buildUnitFields(context),
+            if (_usesDimensionPricing)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  info.dimensionMode == 'volume'
+                      ? 'التكلفة وشرائح السعر لكل متر مكعب (م³). أدخل كمية المخزون بالمتر المكعب في الخطوة ٢.'
+                      : 'التكلفة وشرائح السعر لكل متر مربع (م²). أدخل كمية المخزون بالمتر المربع في الخطوة ٢.',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.5,
+                    color: A2Z.commerceDeepOf(context),
+                  ),
+                ),
+              ),
+            if (!method.isFood &&
+                !method.isWeight &&
+                !_usesDimensionPricing &&
+                info.multiUnits.isNotEmpty)
+              ..._buildUnitFields(context),
 
             const SizedBox(height: 12),
             SizedBox(
@@ -746,9 +910,22 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     onTap: _saving ? null : _save,
                     child: Center(
                       child: _saving
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                          : const Text('حفظ التسعير وتفعيل البيع',
-                              style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'حفظ التسعير وتفعيل البيع',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -763,14 +940,24 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
   // ---------- حقول المقاسات والألوان ----------
   List<Widget> _buildVariantsFields(BuildContext context) {
     return [
-      Text('سعر كل مقاس / لون', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      Text(
+        'سعر كل مقاس / لون',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
+          color: A2Z.inkOf(context),
+        ),
+      ),
       const SizedBox(height: 8),
       for (final v in widget.variants)
         Padding(
           padding: const EdgeInsets.only(bottom: 7),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -778,7 +965,11 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     _labelOfVariant(v),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: A2Z.inkOf(context),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -793,29 +984,47 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
           ),
         ),
       if (widget.variants.isEmpty)
-        Text('لا توجد تشكيلات لهذا الصنف — أعد إدخاله من (١) مع مقاس ولون.',
-            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+        Text(
+          'لا توجد تشكيلات لهذا الصنف — أعد إدخاله من (١) مع مقاس ولون.',
+          style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+        ),
     ];
   }
 
   // ---------- حقول المطاعم ----------
   List<Widget> _buildFoodFields(BuildContext context) {
     return [
-      Text('أسعار خيارات الكمية:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      Text(
+        'أسعار خيارات الكمية:',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
+          color: A2Z.inkOf(context),
+        ),
+      ),
       const SizedBox(height: 7),
       for (var i = 0; i < info.mealOptions.length; i++)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Row(
               children: [
                 Expanded(
-                  child: Text(info.mealOptions[i].name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                  child: Text(
+                    info.mealOptions[i].name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: A2Z.inkOf(context),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 _numField(
@@ -829,26 +1038,43 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         ),
       if (info.addons.isNotEmpty) ...[
         const SizedBox(height: 6),
-        Text('أسعار الإضافات والتوابع:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+        Text(
+          'أسعار الإضافات والتوابع:',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+            color: A2Z.inkOf(context),
+          ),
+        ),
         const SizedBox(height: 7),
         for (var i = 0; i < info.addons.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: A2Z.softBgOf(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Row(
                 children: [
                   _MiniToggle(
                     value: info.addons[i].enabled,
-                    onChanged: (v) => setState(() => info.addons[i].enabled = v),
+                    onChanged: (v) =>
+                        setState(() => info.addons[i].enabled = v),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(info.addons[i].name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                    child: Text(
+                      info.addons[i].name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: A2Z.inkOf(context),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   _numField(controller: _addonCtrls[i], width: 96),
@@ -882,19 +1108,34 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
             Row(
               children: [
                 Expanded(
-                  child: Text('الحد الأدنى للبيع (إعداد واحد يفعّل الطريقتين)',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: darkOrange)),
+                  child: Text(
+                    'الحد الأدنى للبيع (إعداد واحد يفعّل الطريقتين)',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w900,
+                      color: darkOrange,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: borderOrange),
                   ),
-                  child: Text('بالمبلغ أو بالجرام',
-                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: midOrange)),
+                  child: Text(
+                    'بالمبلغ أو بالجرام',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: midOrange,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -934,8 +1175,14 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        info.minMode == 'grams' ? 'الحد الأدنى بالجرام (جم)' : 'الحد الأدنى بالمبلغ (ر.ي)',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: midOrange),
+                        info.minMode == 'grams'
+                            ? 'الحد الأدنى بالجرام (جم)'
+                            : 'الحد الأدنى بالمبلغ (ر.ي)',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: midOrange,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       if (info.minMode == 'grams')
@@ -971,7 +1218,10 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(12),
@@ -980,16 +1230,29 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     child: Column(
                       children: [
                         Text(
-                          info.minMode == 'grams' ? 'المقابل تلقائياً بالمبلغ' : 'المقابل تلقائياً بالجرام',
-                          style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context)),
+                          info.minMode == 'grams'
+                              ? 'المقابل تلقائياً بالمبلغ'
+                              : 'المقابل تلقائياً بالجرام',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            color: A2Z.ink3Of(context),
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           info.minMode == 'grams'
-                              ? (wMin.minAmount > 0 ? '${Money.fmt(wMin.minAmount)} ر.ي' : 'بدون حد أدنى')
-                              : (wMin.minGrams > 0 ? formatWeightLabel(wMin.minGrams) : 'بدون حد أدنى'),
+                              ? (wMin.minAmount > 0
+                                    ? '${Money.fmt(wMin.minAmount)} ر.ي'
+                                    : 'بدون حد أدنى')
+                              : (wMin.minGrams > 0
+                                    ? formatWeightLabel(wMin.minGrams)
+                                    : 'بدون حد أدنى'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: orange),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: orange,
+                          ),
                         ),
                       ],
                     ),
@@ -1008,7 +1271,11 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
     ];
   }
 
-  Widget _minModeBtn({required String label, required bool selected, required VoidCallback onTap}) {
+  Widget _minModeBtn({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       borderRadius: BorderRadius.circular(9),
       onTap: onTap,
@@ -1018,11 +1285,25 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         decoration: BoxDecoration(
           color: selected ? A2Z.commerceOf(context) : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
-          boxShadow: selected ? [BoxShadow(color: A2Z.commerceOf(context).withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 1))] : null,
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: A2Z.commerceOf(context).withValues(alpha: 0.25),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: selected ? A2Z.onCommerceOf(context) : A2Z.inkSoftOf(context)),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+            color: selected
+                ? A2Z.onCommerceOf(context)
+                : A2Z.inkSoftOf(context),
+          ),
         ),
       ),
     );
@@ -1031,19 +1312,35 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
   // ---------- حقول الوحدات المتعددة ----------
   List<Widget> _buildUnitFields(BuildContext context) {
     return [
-      Text('أسعار الوحدات ومعامل المخزون:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      Text(
+        'أسعار الوحدات ومعامل المخزون:',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
+          color: A2Z.inkOf(context),
+        ),
+      ),
       const SizedBox(height: 7),
       for (var i = 0; i < info.multiUnits.length; i++)
         Padding(
           padding: const EdgeInsets.only(bottom: 7),
           child: Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: A2Z.softBgOf(context),
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(info.multiUnits[i].name,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                Text(
+                  info.multiUnits[i].name,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: A2Z.inkOf(context),
+                  ),
+                ),
                 const SizedBox(height: 6),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -1052,9 +1349,19 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('سعر الوحدة', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                          Text(
+                            'سعر الوحدة',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: A2Z.ink3Of(context),
+                            ),
+                          ),
                           const SizedBox(height: 3),
-                          _numField(controller: _unitCtrls[i], textAlign: TextAlign.center, onChanged: (_) => setState(() {})),
+                          _numField(
+                            controller: _unitCtrls[i],
+                            textAlign: TextAlign.center,
+                            onChanged: (_) => setState(() {}),
+                          ),
                         ],
                       ),
                     ),
@@ -1064,9 +1371,19 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('تعادل كم من ${method.defaultUnit}؟', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                            Text(
+                              'تعادل كم من ${method.defaultUnit}؟',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: A2Z.ink3Of(context),
+                              ),
+                            ),
                             const SizedBox(height: 3),
-                            _numField(controller: _factorCtrls[i], hint: 'مثلاً 0.5', textAlign: TextAlign.center),
+                            _numField(
+                              controller: _factorCtrls[i],
+                              hint: 'مثلاً 0.5',
+                              textAlign: TextAlign.center,
+                            ),
                           ],
                         ),
                       ),
@@ -1077,17 +1394,76 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
             ),
           ),
         ),
+      if (info.addons.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(
+          'أسعار الإضافات الاختيارية:',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+            color: A2Z.inkOf(context),
+          ),
+        ),
+        const SizedBox(height: 7),
+        for (var i = 0; i < info.addons.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(
+                color: A2Z.softBgOf(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  _MiniToggle(
+                    value: info.addons[i].enabled,
+                    onChanged: (value) =>
+                        setState(() => info.addons[i].enabled = value),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      info.addons[i].name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: A2Z.inkOf(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _numField(
+                    controller: _addonCtrls[i],
+                    width: 96,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
       if (method.isMeasured)
         Text(
           'معامل المخزون مهم للوحدات غير القياسية مثل الدبة واللفة؛ أدخل مقدارها بوحدة المخزون الأساسية حتى يمنع النظام تجاوز الكمية.',
-          style: TextStyle(fontSize: 10, height: 1.5, color: A2Z.ink3Of(context)),
+          style: TextStyle(
+            fontSize: 10,
+            height: 1.5,
+            color: A2Z.ink3Of(context),
+          ),
         ),
     ];
   }
 
   // ---------- حقول مساعدة ----------
-  Widget _tierField(String label, TextEditingController ctrl,
-      {bool highlight = false, ValueChanged<String>? onChanged}) {
+  Widget _tierField(
+    String label,
+    TextEditingController ctrl, {
+    bool highlight = false,
+    ValueChanged<String>? onChanged,
+  }) {
     return Column(
       children: [
         Text(
@@ -1128,13 +1504,24 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
       controller: controller,
       textAlign: textAlign,
       keyboardType: TextInputType.numberWithOptions(decimal: allowDecimal),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(allowDecimal ? r'[0-9.]' : r'[0-9]'))],
-      style: TextStyle(fontSize: dense ? 12 : 13, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(
+          RegExp(allowDecimal ? r'[0-9.]' : r'[0-9]'),
+        ),
+      ],
+      style: TextStyle(
+        fontSize: dense ? 12 : 13,
+        fontWeight: FontWeight.w800,
+        color: A2Z.inkOf(context),
+      ),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
         isDense: true,
-        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: dense ? 8 : 10),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: 8,
+          vertical: dense ? 8 : 10,
+        ),
         filled: true,
         fillColor: fillColor ?? A2Z.surfaceOf(context),
         enabledBorder: OutlineInputBorder(
@@ -1167,7 +1554,9 @@ class _MiniToggle extends StatelessWidget {
         width: 34,
         height: 20,
         padding: const EdgeInsets.all(2),
-        alignment: value ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+        alignment: value
+            ? AlignmentDirectional.centerStart
+            : AlignmentDirectional.centerEnd,
         decoration: BoxDecoration(
           color: value ? A2Z.okOf(context) : A2Z.lineOf(context),
           borderRadius: BorderRadius.circular(20),
@@ -1175,7 +1564,10 @@ class _MiniToggle extends StatelessWidget {
         child: Container(
           width: 16,
           height: 16,
-          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+          ),
         ),
       ),
     );

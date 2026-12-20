@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../design/a2z_responsive.dart';
 
 class PosCartLine {
   final Product product;
@@ -221,11 +222,17 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
             ),
           )
         else
-          GridView.builder(
+          LayoutBuilder(
+            builder: (context, constraints) => GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: A2ZResponsive.gridColumns(
+                constraints.maxWidth,
+                compact: 2,
+                medium: 3,
+                expanded: 4,
+              ),
               childAspectRatio: 0.88,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
@@ -376,6 +383,7 @@ class _PosCatalogPanelState extends State<PosCatalogPanel> {
                 ),
               );
             },
+          ),
           ),
       ],
     );

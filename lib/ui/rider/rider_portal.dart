@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_responsive.dart';
 import '../common/premium.dart';
 import '../common/settings.dart';
 import '../notifications_screen.dart';
@@ -141,8 +142,14 @@ class _RiderHome extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(height: 16),
-                GridView.count(
-                  crossAxisCount: 3,
+                LayoutBuilder(
+                  builder: (context, constraints) => GridView.count(
+                  crossAxisCount: A2ZResponsive.gridColumns(
+                    constraints.maxWidth,
+                    compact: 2,
+                    medium: 3,
+                    expanded: 3,
+                  ),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 10,
@@ -153,6 +160,7 @@ class _RiderHome extends StatelessWidget {
                     StatTile(icon: Icons.today_rounded, label: 'تسليم اليوم', value: Money.fmtInt(stats['today'] ?? 0)),
                     StatTile(icon: Icons.payments_rounded, label: 'إجمالي الأتعاب', value: Money.fmt(stats['earned'] ?? 0, withSymbol: true), tone: A2Z.okOf(context)),
                   ],
+                ),
                 ),
                 const SizedBox(height: 16),
         const SectionHead(icon: '', title: 'إجراءات سريعة'),

@@ -208,8 +208,10 @@ class AgentHomeTab extends StatelessWidget {
                     border: Border.all(color: cs.outline.withValues(alpha: 0.6)),
                     boxShadow: A2Z.shadowCardOf(context),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceEvenly,
+                    spacing: 14,
+                    runSpacing: 16,
                     children: [
                       _HomeQuickAction(
                         icon: Icons.south_west_rounded,

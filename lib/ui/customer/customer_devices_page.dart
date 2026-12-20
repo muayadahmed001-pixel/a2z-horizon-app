@@ -11,6 +11,12 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 
+bool customerDevicesShouldShowEmpty({
+  required bool loading,
+  required bool failed,
+  required int count,
+}) => !loading && !failed && count == 0;
+
 class CustomerDevicesPage extends StatefulWidget {
   const CustomerDevicesPage({super.key});
 
@@ -20,6 +26,7 @@ class CustomerDevicesPage extends StatefulWidget {
 
 class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
   bool _loading = true;
+  bool _loadFailed = false;
   List<RegisteredDevice> _devices = [];
 
   @override
@@ -29,7 +36,10 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
       final app = context.read<AppState>();
       final list = await app.wx.deviceList(app.me!.id);
@@ -37,19 +47,33 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
       setState(() {
         _devices = list;
         _loading = false;
+        _loadFailed = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
+      }
     }
   }
 
   void _toast(String msg, {bool ok = true}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
-      backgroundColor: ok ? A2Z.ok : A2Z.destructive,
-      behavior: SnackBarBehavior.floating,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: const TextStyle(
+            fontFamily: 'A2Z',
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        backgroundColor: ok ? A2Z.ok : A2Z.destructive,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _confirmPin(RegisteredDevice dev) async {
@@ -58,34 +82,56 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(ctx).colorScheme.surface,
-        title: Text('تفعيل «${dev.deviceName}»', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx))),
+        title: Text(
+          'تفعيل «${dev.deviceName}»',
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            fontSize: 15,
+            color: A2Z.inkOf(ctx),
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('أدخل الرمز المرسل في إشعار النظام (صالح 10 دقائق)', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(ctx))),
+            Text(
+              'أدخل الرمز المرسل في إشعار النظام (صالح 10 دقائق)',
+              style: TextStyle(fontSize: 12, color: A2Z.ink3Of(ctx)),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: pinCtrl,
               keyboardType: TextInputType.number,
               maxLength: 6,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(labelText: 'رمز التفعيل', border: OutlineInputBorder(), counterText: ''),
+              decoration: const InputDecoration(
+                labelText: 'رمز التفعيل',
+                border: OutlineInputBorder(),
+                counterText: '',
+              ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('لاحقاً')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('لاحقاً'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('تفعيل', style: TextStyle(fontWeight: FontWeight.w800)),
+            child: const Text(
+              'تفعيل',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),
     );
+    final pin = pinCtrl.text.trim();
+    pinCtrl.dispose();
     if (ok != true) return;
     final app = context.read<AppState>();
-    final res = await app.confirmDevicePin(pinCtrl.text.trim());
+    final res = await app.confirmDevicePin(pin);
     _toast(res.message, ok: res.ok);
     await _load();
   }
@@ -95,15 +141,23 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إزالة الجهاز؟', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text(
+          'إزالة الجهاز؟',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
         content: Text(
           'سيُزال «${dev.deviceName}» من أجهزتك الموثوقة. إن كان هذا هو جهازك الحالي سيُطلب منك رمز تفعيل عند الدخول القادم.',
           style: const TextStyle(fontSize: 13, height: 1.6),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('تراجع'),
+          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: A2Z.destructiveOf(ctx)),
+            style: FilledButton.styleFrom(
+              backgroundColor: A2Z.destructiveOf(ctx),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('إزالة'),
           ),
@@ -156,80 +210,142 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: A2Z.softBgOf(context),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: A2Z.lineOf(context)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.shield_outlined, size: 22),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'كل جهاز جديد يفتح حسابك يطلب رمزاً مؤقتاً يصلك فوراً. بعد 5 محاولات خاطئة يقفل الجهاز. لا تشارك الرمز مع أحد.',
-                                    style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context), height: 1.6),
+                          if (_loadFailed)
+                            SizedBox(
+                              height: 300,
+                              child: ErrorRetryCard(
+                                label: 'تعذر تحميل الأجهزة الموثوقة',
+                                onRetry: _load,
+                              ),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: A2Z.softBgOf(context),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: A2Z.lineOf(context)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.shield_outlined, size: 22),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'كل جهاز جديد يفتح حسابك يطلب رمزاً مؤقتاً يصلك فوراً. بعد 5 محاولات خاطئة يقفل الجهاز. لا تشارك الرمز مع أحد.',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: A2Z.inkSoftOf(context),
+                                        height: 1.6,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
                           const SizedBox(height: 12),
-                          if (_devices.isEmpty)
+                          if (customerDevicesShouldShowEmpty(
+                            loading: _loading,
+                            failed: _loadFailed,
+                            count: _devices.length,
+                          ))
                             const EmptyState(
                               icon: Icons.devices_other_rounded,
                               title: 'لا أجهزة مسجلة',
                               sub: 'سيُسجل جهازك تلقائياً بعد الدخول',
                             )
-                          else
-                            ..._devices.map((dev) => Container(
-                                  margin: const EdgeInsets.only(bottom: 10),
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: cs.surface,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
+                          else if (!_loadFailed)
+                            ..._devices.map(
+                              (dev) => Container(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: cs.surface,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: dev.status == 'ACTIVE'
+                                        ? A2Z
+                                              .okOf(context)
+                                              .withValues(alpha: 0.45)
+                                        : (dev.status == 'BLOCKED'
+                                              ? A2Z
+                                                    .destructiveOf(context)
+                                                    .withValues(alpha: 0.45)
+                                              : A2Z
+                                                    .warnOf(context)
+                                                    .withValues(alpha: 0.45)),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      dev.status == 'ACTIVE'
+                                          ? Icons.phone_android_rounded
+                                          : (dev.status == 'BLOCKED'
+                                                ? Icons.phone_disabled_rounded
+                                                : Icons.phone_paused_rounded),
+                                      size: 22,
                                       color: dev.status == 'ACTIVE'
-                                          ? A2Z.okOf(context).withValues(alpha: 0.45)
-                                          : (dev.status == 'BLOCKED' ? A2Z.destructiveOf(context).withValues(alpha: 0.45) : A2Z.warnOf(context).withValues(alpha: 0.45)),
+                                          ? A2Z.okOf(context)
+                                          : (dev.status == 'BLOCKED'
+                                                ? A2Z.destructiveOf(context)
+                                                : A2Z.warnOf(context)),
                                     ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        dev.status == 'ACTIVE'
-                                            ? Icons.phone_android_rounded
-                                            : (dev.status == 'BLOCKED' ? Icons.phone_disabled_rounded : Icons.phone_paused_rounded),
-                                        size: 22,
-                                        color: dev.status == 'ACTIVE' ? A2Z.okOf(context) : (dev.status == 'BLOCKED' ? A2Z.destructiveOf(context) : A2Z.warnOf(context)),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            dev.deviceName,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13.5,
+                                              color: A2Z.inkOf(context),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _statusLabel(dev.status),
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: A2Z.ink3Of(context),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(dev.deviceName, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.inkOf(context))),
-                                            const SizedBox(height: 2),
-                                            Text(_statusLabel(dev.status), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
-                                          ],
+                                    ),
+                                    if (dev.status == 'PENDING')
+                                      FilledButton(
+                                        style: FilledButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                        ),
+                                        onPressed: () => _confirmPin(dev),
+                                        child: const Text(
+                                          'أدخل الرمز',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
                                         ),
                                       ),
-                                      if (dev.status == 'PENDING')
-                                        FilledButton(
-                                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
-                                          onPressed: () => _confirmPin(dev),
-                                          child: const Text('أدخل الرمز', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                                        ),
-                                      IconButton(
-                                        tooltip: 'إزالة',
-                                        icon: Icon(Icons.delete_outline_rounded, size: 20, color: A2Z.destructiveOf(context)),
-                                        onPressed: () => _remove(dev),
+                                    IconButton(
+                                      tooltip: 'إزالة',
+                                      icon: Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 20,
+                                        color: A2Z.destructiveOf(context),
                                       ),
-                                    ],
-                                  ),
-                                )),
+                                      onPressed: () => _remove(dev),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),

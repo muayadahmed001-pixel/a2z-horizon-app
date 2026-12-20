@@ -79,12 +79,25 @@ class A2ZTextField extends StatefulWidget {
 }
 
 class _A2ZTextFieldState extends State<A2ZTextField> {
-  late final TextEditingController _controller;
-  late final bool _ownsController;
+  late TextEditingController _controller;
+  late bool _ownsController;
 
   @override
   void initState() {
     super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ??
+        TextEditingController(text: widget.initialValue ?? '');
+    _controller.addListener(_onTextChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant A2ZTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == widget.controller) return;
+
+    _controller.removeListener(_onTextChanged);
+    if (_ownsController) _controller.dispose();
     _ownsController = widget.controller == null;
     _controller = widget.controller ??
         TextEditingController(text: widget.initialValue ?? '');
@@ -246,12 +259,24 @@ class A2ZSearchField extends StatefulWidget {
 }
 
 class _A2ZSearchFieldState extends State<A2ZSearchField> {
-  late final TextEditingController _controller;
-  late final bool _ownsController;
+  late TextEditingController _controller;
+  late bool _ownsController;
 
   @override
   void initState() {
     super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? TextEditingController();
+    _controller.addListener(_refresh);
+  }
+
+  @override
+  void didUpdateWidget(covariant A2ZSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == widget.controller) return;
+
+    _controller.removeListener(_refresh);
+    if (_ownsController) _controller.dispose();
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? TextEditingController();
     _controller.addListener(_refresh);

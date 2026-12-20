@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_responsive.dart';
 
 class AdminOverviewView extends StatelessWidget {
   final ValueChanged<int> onNavigateTab;
@@ -279,8 +280,16 @@ class AdminOverviewView extends StatelessWidget {
   }
 
   Widget _buildKpiGrid(BuildContext context, AdminOverviewData data) {
-    return GridView.count(
-      crossAxisCount: 2,
+    return LayoutBuilder(
+      builder: (context, constraints) => GridView.count(
+      crossAxisCount: A2ZResponsive.gridColumns(
+        constraints.maxWidth,
+        compact: 1,
+        medium: 2,
+        expanded: 3,
+        mediumBreakpoint: 380,
+        expandedBreakpoint: 900,
+      ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 12,
@@ -329,6 +338,7 @@ class AdminOverviewView extends StatelessWidget {
           onTap: () => onNavigateTab(1), // Banking
         ),
       ],
+    ),
     );
   }
 

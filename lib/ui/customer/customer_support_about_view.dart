@@ -46,7 +46,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
       SnackBar(
         content: Text(
           'تم نسخ $label: $text',
-          style: const TextStyle(fontFamily: 'A2Z', fontSize: 13, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            fontFamily: 'A2Z',
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         backgroundColor: A2Z.primaryOf(context),
         behavior: SnackBarBehavior.floating,
@@ -62,15 +66,19 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
   Future<void> _launchExternal(Uri uri) async {
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+      if (!opened && mounted) {
+        toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+      }
     } catch (_) {
       if (mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
     }
   }
 
-  void _callHotline(String number) => _launchExternal(Uri(scheme: 'tel', path: _digits(number)));
+  void _callHotline(String number) =>
+      _launchExternal(Uri(scheme: 'tel', path: _digits(number)));
 
-  void _openWhatsApp(String number) => _launchExternal(Uri.parse('https://wa.me/${_digits(number)}'));
+  void _openWhatsApp(String number) =>
+      _launchExternal(Uri.parse('https://wa.me/${_digits(number)}'));
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +110,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(Icons.support_agent_rounded, size: 18, color: A2Z.primaryOf(context)),
+                      child: Icon(
+                        Icons.support_agent_rounded,
+                        size: 18,
+                        color: A2Z.primaryOf(context),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -153,11 +165,17 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: A2Z.primaryOf(context).withValues(alpha: 0.10),
+                            color: A2Z
+                                .primaryOf(context)
+                                .withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           alignment: Alignment.center,
-                          child: Icon(Icons.phone_in_talk_rounded, size: 18, color: A2Z.primaryOf(context)),
+                          child: Icon(
+                            Icons.phone_in_talk_rounded,
+                            size: 18,
+                            color: A2Z.primaryOf(context),
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -186,21 +204,31 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '800-8005',
-                            style: TextStyle(
-                              fontFamily: 'A2Z',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
-                              color: Theme.of(context).colorScheme.primary,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
                             ),
-                            textDirection: TextDirection.ltr,
+                            decoration: BoxDecoration(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primary.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '800-8005',
+                                style: TextStyle(
+                                  fontFamily: 'A2Z',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                textDirection: TextDirection.ltr,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -212,7 +240,8 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                 // واتساب الدعم — يفتح واتساب (نسخ الرقم بالضغط المطوّل)
                 InkWell(
                   onTap: () => _openWhatsApp('+9678008005'),
-                  onLongPress: () => _copyToClipboard('+9678008005', 'واتساب الدعم'),
+                  onLongPress: () =>
+                      _copyToClipboard('+9678008005', 'واتساب الدعم'),
                   borderRadius: BorderRadius.circular(16),
                   child: Container(
                     padding: const EdgeInsets.all(14),
@@ -231,7 +260,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           alignment: Alignment.center,
-                          child: Icon(Icons.chat_rounded, size: 18, color: A2Z.okOf(context)),
+                          child: Icon(
+                            Icons.chat_rounded,
+                            size: 18,
+                            color: A2Z.okOf(context),
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -260,21 +293,29 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: A2Z.okSoftOf(context),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '+967 800 8005',
-                            style: TextStyle(
-                              fontFamily: 'A2Z',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              color: A2Z.okOf(context),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
                             ),
-                            textDirection: TextDirection.ltr,
+                            decoration: BoxDecoration(
+                              color: A2Z.okSoftOf(context),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '+967 800 8005',
+                                style: TextStyle(
+                                  fontFamily: 'A2Z',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  color: A2Z.okOf(context),
+                                ),
+                                textDirection: TextDirection.ltr,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -309,7 +350,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(Icons.help_outline_rounded, size: 18, color: A2Z.primaryOf(context)),
+                      child: Icon(
+                        Icons.help_outline_rounded,
+                        size: 18,
+                        color: A2Z.primaryOf(context),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Text(
@@ -332,10 +377,14 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
-                      color: isExp ? A2Z.softBgOf(context) : A2Z.surfaceOf(context),
+                      color: isExp
+                          ? A2Z.softBgOf(context)
+                          : A2Z.surfaceOf(context),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: isExp ? A2Z.brandTextOf(context) : A2Z.lineOf(context),
+                        color: isExp
+                            ? A2Z.brandTextOf(context)
+                            : A2Z.lineOf(context),
                       ),
                     ),
                     child: Column(
@@ -345,42 +394,56 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                         Semantics(
                           container: true,
                           button: true,
+                          label: item.$1,
+                          hint: isExp ? 'إخفاء الإجابة' : 'عرض الإجابة',
                           expanded: isExp,
+                          onTap: () =>
+                              setState(() => _expandedFaq[idx] = !isExp),
+                          excludeSemantics: true,
                           child: InkWell(
-                          onTap: () => setState(() => _expandedFaq[idx] = !isExp),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    item.$1,
-                                    style: TextStyle(
-                                      fontFamily: 'A2Z',
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: A2Z.inkOf(context),
+                            key: ValueKey('customer-faq-$idx'),
+                            onTap: () =>
+                                setState(() => _expandedFaq[idx] = !isExp),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item.$1,
+                                      style: TextStyle(
+                                        fontFamily: 'A2Z',
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: A2Z.inkOf(context),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                AnimatedRotation(
-                                  duration: const Duration(milliseconds: 200),
-                                  turns: isExp ? 0.5 : 0,
-                                  child: Icon(
-                                    Icons.keyboard_arrow_down,
-                                    size: 20,
-                                    color: A2Z.ink3Of(context),
+                                  AnimatedRotation(
+                                    duration: const Duration(milliseconds: 200),
+                                    turns: isExp ? 0.5 : 0,
+                                    child: Icon(
+                                      Icons.keyboard_arrow_down,
+                                      size: 20,
+                                      color: A2Z.ink3Of(context),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                        ),
                         if (isExp) ...[
                           Padding(
-                            padding: const EdgeInsets.only(left: 14, right: 14, bottom: 12),
+                            padding: const EdgeInsets.only(
+                              left: 14,
+                              right: 14,
+                              bottom: 12,
+                            ),
                             child: Text(
                               item.$2,
                               style: TextStyle(
@@ -426,7 +489,11 @@ class CustomerAboutView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF42A5F5), Color(0xFF1976D2), Color(0xFF0D47A1)],
+                colors: [
+                  Color(0xFF42A5F5),
+                  Color(0xFF1976D2),
+                  Color(0xFF0D47A1),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -463,7 +530,10 @@ class CustomerAboutView extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(20),
@@ -512,7 +582,11 @@ class CustomerAboutView extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(Icons.balance_rounded, size: 18, color: A2Z.goldDark),
+                      child: Icon(
+                        Icons.balance_rounded,
+                        size: 18,
+                        color: A2Z.goldDark,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -586,11 +660,26 @@ class CustomerAboutView extends StatelessWidget {
                 // شبكة المبادئ الثلاثة — أيقونات مادية بدل الإيموجي
                 Row(
                   children: [
-                    _buildPillarBox(context, Icons.block_rounded, 'لا إقراض', A2Z.destructiveOf(context)),
+                    _buildPillarBox(
+                      context,
+                      Icons.block_rounded,
+                      'لا إقراض',
+                      A2Z.destructiveOf(context),
+                    ),
                     const SizedBox(width: 8),
-                    _buildPillarBox(context, Icons.block_rounded, 'لا فوائد', A2Z.destructiveOf(context)),
+                    _buildPillarBox(
+                      context,
+                      Icons.block_rounded,
+                      'لا فوائد',
+                      A2Z.destructiveOf(context),
+                    ),
                     const SizedBox(width: 8),
-                    _buildPillarBox(context, Icons.verified_rounded, 'أموالك محفوظة بالكامل', A2Z.okOf(context)),
+                    _buildPillarBox(
+                      context,
+                      Icons.verified_rounded,
+                      'أموالك محفوظة بالكامل',
+                      A2Z.okOf(context),
+                    ),
                   ],
                 ),
               ],
@@ -609,11 +698,20 @@ class CustomerAboutView extends StatelessWidget {
             ),
             child: Column(
               children: [
-                const A2ZKVRow(label: 'تسجيل العمليات', value: 'توثيق دقيق لكل عملية'),
+                const A2ZKVRow(
+                  label: 'تسجيل العمليات',
+                  value: 'توثيق دقيق لكل عملية',
+                ),
                 Divider(height: 1, color: A2Z.lineOf(context)),
-                const A2ZKVRow(label: 'دقة المبالغ', value: 'Decimal دقيقة — لا Float'),
+                const A2ZKVRow(
+                  label: 'دقة المبالغ',
+                  value: 'Decimal دقيقة — لا Float',
+                ),
                 Divider(height: 1, color: A2Z.lineOf(context)),
-                const A2ZKVRow(label: 'الحماية من التكرار', value: 'Idempotency لكل عملية'),
+                const A2ZKVRow(
+                  label: 'الحماية من التكرار',
+                  value: 'Idempotency لكل عملية',
+                ),
                 Divider(height: 1, color: A2Z.lineOf(context)),
                 A2ZKVRow(label: 'الفحص الرقابي', value: '8 فحوص يومية'),
               ],
@@ -624,7 +722,12 @@ class CustomerAboutView extends StatelessWidget {
     );
   }
 
-  Widget _buildPillarBox(BuildContext context, IconData icon, String title, Color tint) {
+  Widget _buildPillarBox(
+    BuildContext context,
+    IconData icon,
+    String title,
+    Color tint,
+  ) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),

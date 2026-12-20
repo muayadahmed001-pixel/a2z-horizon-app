@@ -31,6 +31,11 @@ import 'store_reviews_card.dart';
 import 'gas_station_fuel_fill_card.dart';
 import 'method_storefront_view.dart';
 
+/// Accessible spoken label for a store category filter chip.
+/// Kept pure so the wording can be verified independently of the widget tree.
+String customerStoreCategorySemanticsLabel(String category, int count) =>
+    category == 'الكل' ? 'كل المنتجات، عدد المنتجات $count' : '$category، عدد المنتجات $count';
+
 class CustomerStoreDetailsView extends StatefulWidget {
   final Store store;
 
@@ -1019,9 +1024,13 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                         : (cat == 'الكل' ? _products.length : _products.where((p) => p.category == cat).length);
                     final active = cat == _selectedCategory;
                     final Color activeFg = Theme.of(ctx).colorScheme.onPrimary;
-                    return GestureDetector(
-                      onTap: () => setState(() => _selectedCategory = cat),
-                      child: Container(
+                    return Semantics(
+                      button: true,
+                      selected: active,
+                      label: customerStoreCategorySemanticsLabel(cat, count),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selectedCategory = cat),
+                        child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
                           color: active ? A2Z.primaryOf(ctx) : A2Z.surfaceOf(ctx),
@@ -1073,6 +1082,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                           ],
                         ),
                       ),
+                    ),
                     );
                   },
                 ),

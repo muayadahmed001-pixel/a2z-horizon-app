@@ -13,15 +13,23 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 
+bool customerPrivacyShouldShowRetry({
+  required bool loading,
+  required bool failed,
+}) => !loading && failed;
+
 class CustomerPrivacyAccountPage extends StatefulWidget {
   const CustomerPrivacyAccountPage({super.key});
 
   @override
-  State<CustomerPrivacyAccountPage> createState() => _CustomerPrivacyAccountPageState();
+  State<CustomerPrivacyAccountPage> createState() =>
+      _CustomerPrivacyAccountPageState();
 }
 
-class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage> {
+class _CustomerPrivacyAccountPageState
+    extends State<CustomerPrivacyAccountPage> {
   bool _loading = true;
+  bool _loadFailed = false;
   String? _alias;
   bool _aliasEnabled = false;
   DeletionRequest? _deletionReq;
@@ -33,7 +41,10 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
       final app = context.read<AppState>();
       final me = await app.repo.user(app.me!.id);
@@ -44,9 +55,15 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
         _aliasEnabled = me.aliasEnabled;
         _deletionReq = del;
         _loading = false;
+        _loadFailed = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
+      }
     }
   }
 
@@ -58,7 +75,9 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
 
   Future<void> _toggleAlias(bool enable) async {
     final app = context.read<AppState>();
-    final res = enable ? await app.wx.aliasEnable(userId: app.me!.id) : await app.wx.aliasDisable(userId: app.me!.id);
+    final res = enable
+        ? await app.wx.aliasEnable(userId: app.me!.id)
+        : await app.wx.aliasDisable(userId: app.me!.id);
     _toast(res.message, ok: res.ok);
     await _load();
   }
@@ -78,13 +97,19 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
           child: Container(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
+            ),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             decoration: BoxDecoration(
               color: Theme.of(ctx).colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(22),
+              ),
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -93,22 +118,48 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded, color: A2Z.destructiveOf(ctx), size: 22),
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: A2Z.destructiveOf(ctx),
+                        size: 22,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('حذف الحساب نهائياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.destructiveOf(ctx))),
+                        child: Text(
+                          'حذف الحساب نهائياً',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: A2Z.destructiveOf(ctx),
+                          ),
+                        ),
                       ),
                       // إغلاق واضح للورقة — كانت تُغلق بال scrim فقط
-                      IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.pop(ctx, false)),
+                      IconButton(
+                        tooltip: 'إغلاق',
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () => Navigator.pop(ctx, false),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'لا رجعة بعد الحذف: سجلاتك وقيودك المالية تُحفظ للمحاسبة، لكن حسابك وأرصدتك تُغلق. يجب أن يكون رصيدك صفراً.',
-                    style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx), height: 1.6),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: A2Z.ink3Of(ctx),
+                      height: 1.6,
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  Text('لماذا تحذف حسابك؟ (يساعدنا لنتحسن)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(ctx))),
+                  Text(
+                    'لماذا تحذف حسابك؟ (يساعدنا لنتحسن)',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                      color: A2Z.inkOf(ctx),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   // أسباب الحذف كرقائق مضغوطة (طلب العميل: قوائم اختيار طويلة → عنصر مضمّن)
                   // — كانت 8 CheckboxListTile تستهلك ~400dp من ارتفاع الورقة
@@ -118,15 +169,32 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                     children: [
                       for (final r in DeletionReasons.all)
                         FilterChip(
-                          label: Text(DeletionReasons.labelOf(r.$1), style: TextStyle(fontSize: 12, color: A2Z.inkOf(ctx))),
+                          label: Text(
+                            DeletionReasons.labelOf(r.$1),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: A2Z.inkOf(ctx),
+                            ),
+                          ),
                           selected: selected.contains(r.$1),
-                          selectedColor: A2Z.destructiveOf(ctx).withValues(alpha: 0.14),
+                          selectedColor: A2Z
+                              .destructiveOf(ctx)
+                              .withValues(alpha: 0.14),
                           checkmarkColor: A2Z.destructiveOf(ctx),
                           backgroundColor: A2Z.softBgOf(ctx),
-                          side: BorderSide(color: selected.contains(r.$1) ? A2Z.destructiveOf(ctx).withValues(alpha: 0.6) : A2Z.lineOf(ctx)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          side: BorderSide(
+                            color: selected.contains(r.$1)
+                                ? A2Z.destructiveOf(ctx).withValues(alpha: 0.6)
+                                : A2Z.lineOf(ctx),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           materialTapTargetSize: MaterialTapTargetSize.padded,
-                          onSelected: (v) => setSheet(() => v ? selected.add(r.$1) : selected.remove(r.$1)),
+                          onSelected: (v) => setSheet(
+                            () =>
+                                v ? selected.add(r.$1) : selected.remove(r.$1),
+                          ),
                         ),
                     ],
                   ),
@@ -134,7 +202,10 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                   TextField(
                     controller: otherCtrl,
                     maxLines: 2,
-                    decoration: InputDecoration(labelText: 'اشرح أكثر (اختياري)', border: const OutlineInputBorder()),
+                    decoration: InputDecoration(
+                      labelText: 'اشرح أكثر (اختياري)',
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -156,9 +227,22 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                             padding: const EdgeInsets.only(top: 6),
                             child: Row(
                               children: [
-                                Icon(Icons.error_outline_rounded, size: 16, color: A2Z.destructiveOf(ctx)),
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  size: 16,
+                                  color: A2Z.destructiveOf(ctx),
+                                ),
                                 const SizedBox(width: 6),
-                                Expanded(child: Text(err, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.destructiveOf(ctx)))),
+                                Expanded(
+                                  child: Text(
+                                    err,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: A2Z.destructiveOf(ctx),
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -179,7 +263,10 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                         }
                         Navigator.pop(ctx, true);
                       },
-                      child: const Text('طلب الحذف النهائي', style: TextStyle(fontWeight: FontWeight.w900)),
+                      child: const Text(
+                        'طلب الحذف النهائي',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
                     ),
                   ),
                 ],
@@ -189,12 +276,16 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
         ),
       ),
     );
+    final otherReason = otherCtrl.text;
+    otherCtrl.dispose();
+    confirmCtrl.dispose();
+    confirmErr.dispose();
     if (ok != true) return;
     final app = context.read<AppState>();
     final res = await app.wx.requestAccountDeletion(
       userId: app.me!.id,
       reasons: selected.toList(),
-      otherReason: otherCtrl.text,
+      otherReason: otherReason,
     );
     _toast(res.message, ok: res.ok);
     await _load();
@@ -220,6 +311,14 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
             Expanded(
               child: _loading
                   ? const LoadingView()
+                  : customerPrivacyShouldShowRetry(
+                      loading: _loading,
+                      failed: _loadFailed,
+                    )
+                  ? ErrorRetryCard(
+                      label: 'تعذر تحميل إعدادات الخصوصية',
+                      onRetry: _load,
+                    )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                       children: [
@@ -239,36 +338,77 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                                   Container(
                                     width: 34,
                                     height: 34,
-                                    decoration: BoxDecoration(color: A2Z.infoOf(context).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-                                    child: Icon(Icons.shuffle_rounded, size: 18, color: A2Z.infoOf(context)),
+                                    decoration: BoxDecoration(
+                                      color: A2Z
+                                          .infoOf(context)
+                                          .withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      Icons.shuffle_rounded,
+                                      size: 18,
+                                      color: A2Z.infoOf(context),
+                                    ),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
-                                    child: Text('الرقم البديل (Alias)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.inkOf(context))),
+                                    child: Text(
+                                      'الرقم البديل (Alias)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13.5,
+                                        color: A2Z.inkOf(context),
+                                      ),
+                                    ),
                                   ),
-                                  Switch(value: _aliasEnabled, onChanged: _toggleAlias),
+                                  Switch(
+                                    value: _aliasEnabled,
+                                    onChanged: _toggleAlias,
+                                  ),
                                 ],
                               ),
                               Text(
                                 _aliasEnabled
                                     ? 'عطّل الرقم البديل إن لم تعد تريد التحويل إليك به'
                                     : 'فعّل الرقم البديل ليستطيع الناس تحويلك بلا كشف رقم هاتفك — نمط كاش ONE',
-                                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: A2Z.ink3Of(context),
+                                ),
                               ),
                               if (_aliasEnabled && _alias != null) ...[
                                 const SizedBox(height: 10),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                  decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(10)),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: A2Z.softBgOf(context),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
                                   child: Row(
                                     children: [
-                                      Text(_alias!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 2, color: cs.primary)),
+                                      Text(
+                                        _alias!,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 2,
+                                          color: cs.primary,
+                                        ),
+                                      ),
                                       const Spacer(),
                                       IconButton(
                                         tooltip: 'نسخ',
-                                        icon: const Icon(Icons.copy_rounded, size: 18),
+                                        icon: const Icon(
+                                          Icons.copy_rounded,
+                                          size: 18,
+                                        ),
                                         onPressed: () {
-                                          Clipboard.setData(ClipboardData(text: _alias!));
+                                          Clipboard.setData(
+                                            ClipboardData(text: _alias!),
+                                          );
                                           _toast('نُسخ الرقم البديل');
                                         },
                                       ),
@@ -288,16 +428,28 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                             decoration: BoxDecoration(
                               color: A2Z.warnSoftOf(context),
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.5)),
+                              border: Border.all(
+                                color: A2Z
+                                    .warnOf(context)
+                                    .withValues(alpha: 0.5),
+                              ),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.pending_actions_rounded, color: A2Z.warnOf(context), size: 22),
+                                Icon(
+                                  Icons.pending_actions_rounded,
+                                  color: A2Z.warnOf(context),
+                                  size: 22,
+                                ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     'لديك طلب حذف قيد المراجعة (${Dates.fmtDate(_deletionReq!.createdAt)}) — الأسباب: ${_deletionReq!.reasonList.map(DeletionReasons.labelOf).join('، ')}',
-                                    style: TextStyle(fontSize: 11.5, color: A2Z.inkOf(context), height: 1.5),
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: A2Z.inkOf(context),
+                                      height: 1.5,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -312,22 +464,41 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                           decoration: BoxDecoration(
                             color: cs.surface,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.4)),
+                            border: Border.all(
+                              color: A2Z
+                                  .destructiveOf(context)
+                                  .withValues(alpha: 0.4),
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
-                                  Icon(Icons.delete_forever_rounded, size: 20, color: A2Z.destructiveOf(context)),
+                                  Icon(
+                                    Icons.delete_forever_rounded,
+                                    size: 20,
+                                    color: A2Z.destructiveOf(context),
+                                  ),
                                   const SizedBox(width: 10),
-                                  Text('حذف الحساب نهائياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.destructiveOf(context))),
+                                  Text(
+                                    'حذف الحساب نهائياً',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13.5,
+                                      color: A2Z.destructiveOf(context),
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 'بشرط صفر الرصيد (نمط كاش ONE): اسحب أو حوّل كل رصيدك وبِع معادنك وأغلق ضماناتك أولاً. طلبك يُراجع خلال 24 ساعة.',
-                                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.6),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: A2Z.ink3Of(context),
+                                  height: 1.6,
+                                ),
                               ),
                               const SizedBox(height: 10),
                               SizedBox(
@@ -335,10 +506,19 @@ class _CustomerPrivacyAccountPageState extends State<CustomerPrivacyAccountPage>
                                 child: OutlinedButton(
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: A2Z.destructiveOf(context),
-                                    side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.5)),
+                                    side: BorderSide(
+                                      color: A2Z
+                                          .destructiveOf(context)
+                                          .withValues(alpha: 0.5),
+                                    ),
                                   ),
                                   onPressed: _startDeletion,
-                                  child: const Text('طلب حذف الحساب', style: TextStyle(fontWeight: FontWeight.w800)),
+                                  child: const Text(
+                                    'طلب حذف الحساب',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],

@@ -88,11 +88,16 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
     return p.stepsToUnits(p.stock);
   }
 
-  String _qtyText(num v) => v == v.roundToDouble() ? v.round().toString() : v.toString();
+  String _qtyText(num v) =>
+      v == v.roundToDouble() ? v.round().toString() : v.toString();
 
   Future<void> _setProductQty(Product p, num qty) async {
     final app = context.read<AppState>();
-    final r = await app.repo.setSymbolProductQty(ownerId: app.me!.id, productId: p.id, qtyUnits: qty);
+    final r = await app.repo.setSymbolProductQty(
+      ownerId: app.me!.id,
+      productId: p.id,
+      qtyUnits: qty,
+    );
     if (!mounted) return;
     if (!r.ok) toast(context, r.message, error: true);
     await _load();
@@ -100,7 +105,12 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
 
   Future<void> _setVariantQty(Product p, ProductVariant v, num qty) async {
     final app = context.read<AppState>();
-    final r = await app.repo.setSymbolVariantQty(ownerId: app.me!.id, productId: p.id, variantId: v.id, qtyUnits: qty);
+    final r = await app.repo.setSymbolVariantQty(
+      ownerId: app.me!.id,
+      productId: p.id,
+      variantId: v.id,
+      qtyUnits: qty,
+    );
     if (!mounted) return;
     if (!r.ok) toast(context, r.message, error: true);
     await _load();
@@ -108,7 +118,10 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = <String>{for (final p in _products) if (p.category.trim().isNotEmpty) p.category.trim()}.toList();
+    final categories = <String>{
+      for (final p in _products)
+        if (p.category.trim().isNotEmpty) p.category.trim(),
+    }.toList();
     final q = normalizeArabic(_search);
     final list = _products.where((p) {
       if (_filter != 'الكل' && p.category != _filter) return false;
@@ -124,12 +137,25 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
             Container(
               width: 22,
               height: 22,
-              decoration: const BoxDecoration(color: k123Emerald, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                color: k123Emerald,
+                shape: BoxShape.circle,
+              ),
               alignment: Alignment.center,
-              child: const Text('٢', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+              child: const Text(
+                '٢',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
             ),
             const SizedBox(width: 8),
-            const Text('الكميات والمخزون', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const Text(
+              'الكميات والمخزون',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+            ),
           ],
         ),
         actions: [
@@ -139,9 +165,21 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
               visualDensity: VisualDensity.compact,
               backgroundColor: k123Amber.withValues(alpha: 0.12),
               side: BorderSide(color: k123Amber.withValues(alpha: 0.35)),
-              label: Text('٣. التسعير', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.warnOf(context))),
+              label: Text(
+                '٣. التسعير',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: A2Z.warnOf(context),
+                ),
+              ),
               onPressed: () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => MethodStep3View(initialStoreId: _storeId)));
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MethodStep3View(initialStoreId: _storeId),
+                  ),
+                );
               },
             ),
           ),
@@ -150,81 +188,94 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _storeId == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('لا يوجد متجر تاجر محدد — افتح الشاشة من بوابة التاجر',
-                        textAlign: TextAlign.center, style: TextStyle(color: A2Z.ink3Of(context))),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'لا يوجد متجر تاجر محدد — افتح الشاشة من بوابة التاجر',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: A2Z.ink3Of(context)),
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
+                children: [
+                  // ---------- البحث ----------
+                  TextField(
+                    controller: _searchCtrl,
+                    style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+                    decoration: methodInputDecoration(
+                      context,
+                      hint: 'ابحث عن صنف لتعديل كميته...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: _search.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _search = '');
+                              },
+                            )
+                          : null,
+                    ),
+                    onChanged: (v) => setState(() => _search = v),
                   ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
-                    children: [
-                      // ---------- البحث ----------
-                      TextField(
-                        controller: _searchCtrl,
-                        style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-                        decoration: methodInputDecoration(
-                          context,
-                          hint: 'ابحث عن صنف لتعديل كميته...',
-                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                          suffixIcon: _search.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear_rounded, size: 18),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _search = '');
-                                  },
-                                )
-                              : null,
-                        ),
-                        onChanged: (v) => setState(() => _search = v),
-                      ),
-                      const SizedBox(height: 10),
-                      // ---------- شرائح التصنيفات ----------
-                      SizedBox(
-                        height: 36,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
+                  const SizedBox(height: 10),
+                  // ---------- شرائح التصنيفات ----------
+                  SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final c in ['الكل', ...categories])
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: FlowChoiceChip(
+                              label: c,
+                              selected: _filter == c,
+                              color: k123Emerald,
+                              onTap: () => setState(() => _filter = c),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (list.isEmpty)
+                    FlowCard(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 26),
+                        child: Column(
                           children: [
-                            for (final c in ['الكل', ...categories])
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: FlowChoiceChip(
-                                  label: c,
-                                  selected: _filter == c,
-                                  color: k123Emerald,
-                                  onTap: () => setState(() => _filter = c),
-                                ),
+                            Icon(
+                              Icons.inventory_rounded,
+                              size: 38,
+                              color: A2Z.ink3Of(context),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _products.isEmpty
+                                  ? 'لا توجد منتجات بعد — أضف منتجك من (١) إدخال المنتج'
+                                  : 'لا توجد أصناف مطابقة للبحث أو التصنيف',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: A2Z.ink3Of(context),
                               ),
+                            ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      if (list.isEmpty)
-                        FlowCard(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 26),
-                            child: Column(
-                              children: [
-                                Icon(Icons.inventory_rounded, size: 38, color: A2Z.ink3Of(context)),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _products.isEmpty ? 'لا توجد منتجات بعد — أضف منتجك من (١) إدخال المنتج' : 'لا توجد أصناف مطابقة للبحث أو التصنيف',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      else
-                        for (final p in list) _productCard(p),
-                    ],
-                  ),
-                ),
+                    )
+                  else
+                    for (final p in list) _productCard(p),
+                ],
+              ),
+            ),
     );
   }
 
@@ -233,7 +284,12 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
     final vs = _variants[p.id] ?? const <ProductVariant>[];
     final total = _totalOf(p);
     final hasVariants = vs.isNotEmpty;
-    final unitLabel = p.unit.isEmpty ? info.method.defaultUnit : p.unit;
+    final unitLabel =
+        info.method.calcType == 'meter' && info.dimensionMode == 'area'
+        ? 'م²'
+        : info.method.calcType == 'meter' && info.dimensionMode == 'volume'
+        ? 'م³'
+        : (p.unit.isEmpty ? info.method.defaultUnit : p.unit);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: FlowCard(
@@ -249,7 +305,16 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                      Text(
+                        p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                          color: A2Z.inkOf(context),
+                        ),
+                      ),
                       const SizedBox(height: 3),
                       Row(
                         children: [
@@ -258,22 +323,32 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                               '${p.category.isEmpty ? info.method.shortName : p.category} • المتوفر: ',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: A2Z.ink3Of(context),
+                              ),
                             ),
                           ),
                           Text(
                             '${_qtyText(total)} $unitLabel',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: total <= 0 ? A2Z.destructiveOf(context) : k123Emerald),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              color: total <= 0
+                                  ? A2Z.destructiveOf(context)
+                                  : k123Emerald,
+                            ),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                if (!hasVariants) _qtyStepper(
-                  value: total,
-                  onChanged: (v) => _setProductQty(p, v),
-                ),
+                if (!hasVariants)
+                  _qtyStepper(
+                    value: total,
+                    onChanged: (v) => _setProductQty(p, v),
+                  ),
               ],
             ),
             if (hasVariants) ...[
@@ -282,16 +357,28 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: A2Z.softBgOf(context),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
-                            v.label.isEmpty ? v.options.values.join(' • ') : v.options.values.join(' • '),
+                            v.label.isEmpty
+                                ? v.options.values.join(' • ')
+                                : v.options.values.join(' • '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: A2Z.inkOf(context),
+                            ),
                           ),
                         ),
                         _qtyStepper(
@@ -310,7 +397,11 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
     );
   }
 
-  Widget _qtyStepper({required num value, required ValueChanged<num> onChanged, double width = 64}) {
+  Widget _qtyStepper({
+    required num value,
+    required ValueChanged<num> onChanged,
+    double width = 64,
+  }) {
     return _QtyStepperBox(value: value, width: width, onChanged: onChanged);
   }
 }
@@ -320,7 +411,11 @@ class _QtyStepperBox extends StatefulWidget {
   final num value;
   final double width;
   final ValueChanged<num> onChanged;
-  const _QtyStepperBox({required this.value, required this.width, required this.onChanged});
+  const _QtyStepperBox({
+    required this.value,
+    required this.width,
+    required this.onChanged,
+  });
 
   @override
   State<_QtyStepperBox> createState() => _QtyStepperBoxState();
@@ -354,7 +449,8 @@ class _QtyStepperBoxState extends State<_QtyStepperBox> {
     super.dispose();
   }
 
-  String _fmt(num v) => v == v.roundToDouble() ? v.round().toString() : v.toString();
+  String _fmt(num v) =>
+      v == v.roundToDouble() ? v.round().toString() : v.toString();
 
   num _parse() {
     final t = _ctrl.text.trim();
@@ -395,8 +491,18 @@ class _QtyStepperBoxState extends State<_QtyStepperBox> {
               width: 28,
               height: 28,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(8)),
-              child: Text('−', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+              decoration: BoxDecoration(
+                color: A2Z.softBgOf(context),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '−',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: A2Z.inkOf(context),
+                ),
+              ),
             ),
           ),
           SizedBox(
@@ -405,13 +511,24 @@ class _QtyStepperBoxState extends State<_QtyStepperBox> {
               controller: _ctrl,
               focusNode: _focus,
               textAlign: TextAlign.center,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              ],
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w900,
+                color: A2Z.inkOf(context),
+              ),
               decoration: const InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+                contentPadding: EdgeInsets.symmetric(
+                  vertical: 7,
+                  horizontal: 2,
+                ),
               ),
               onSubmitted: (_) => _submit(),
             ),
@@ -423,8 +540,18 @@ class _QtyStepperBoxState extends State<_QtyStepperBox> {
               width: 28,
               height: 28,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(8)),
-              child: Text('+', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
+              decoration: BoxDecoration(
+                color: A2Z.okSoftOf(context),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '+',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  color: A2Z.okOf(context),
+                ),
+              ),
             ),
           ),
         ],

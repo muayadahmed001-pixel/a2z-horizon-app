@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../common/widgets.dart' show SectionHead;
 
-
 const Map<String, String> kCountryAr = {
   'YE': 'اليمن 🇾🇪',
   'SA': 'السعودية 🇸🇦',
@@ -68,9 +67,15 @@ class A2ZMiniScreen extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       backgroundColor: A2Z.surfaceOf(context),
                       side: BorderSide(color: A2Z.lineOf(context)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    icon: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
+                    icon: Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: A2Z.inkOf(context),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -95,7 +100,11 @@ class A2ZMiniScreen extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     // v16.30 (QA): أيقونة Material بدل نص الإيموجي (💬/ℹ️ كانت تظهر كنص)
-                    child: Icon(SectionHead.iconForEmoji(icon), size: 20, color: A2Z.primaryOf(context)),
+                    child: Icon(
+                      SectionHead.iconForEmoji(icon),
+                      size: 20,
+                      color: A2Z.primaryOf(context),
+                    ),
                   ),
                 ],
               ),
@@ -139,8 +148,12 @@ class A2ZSettingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final IconData iconData = icon is IconData ? (icon as IconData) : SectionHead.iconForEmoji(icon.toString());
-    final rowColor = danger ? A2Z.destructiveOf(context) : A2Z.primaryOf(context);
+    final IconData iconData = icon is IconData
+        ? (icon as IconData)
+        : SectionHead.iconForEmoji(icon.toString());
+    final rowColor = danger
+        ? A2Z.destructiveOf(context)
+        : A2Z.primaryOf(context);
     return InkWell(
       onTap: onClick,
       borderRadius: BorderRadius.circular(16),
@@ -152,7 +165,9 @@ class A2ZSettingRow extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: danger ? A2Z.badSoftOf(context) : A2Z.primaryOf(context).withValues(alpha: 0.10),
+                color: danger
+                    ? A2Z.badSoftOf(context)
+                    : A2Z.primaryOf(context).withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(12),
               ),
               alignment: Alignment.center,
@@ -169,7 +184,9 @@ class A2ZSettingRow extends StatelessWidget {
                       fontFamily: 'A2Z',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
-                      color: danger ? A2Z.destructiveOf(context) : A2Z.inkOf(context),
+                      color: danger
+                          ? A2Z.destructiveOf(context)
+                          : A2Z.inkOf(context),
                     ),
                   ),
                   if (sub != null && sub!.isNotEmpty) ...[
@@ -189,10 +206,7 @@ class A2ZSettingRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (badge != null) ...[
-              const SizedBox(width: 8),
-              badge!,
-            ],
+            if (badge != null) ...[const SizedBox(width: 8), badge!],
             const SizedBox(width: 8),
             trailing ??
                 Icon(
@@ -259,7 +273,9 @@ class A2ZBanner extends StatelessWidget {
         break;
     }
 
-    final IconData iconData = icon is IconData ? (icon as IconData) : SectionHead.iconForEmoji(icon.toString());
+    final IconData iconData = icon is IconData
+        ? (icon as IconData)
+        : SectionHead.iconForEmoji(icon.toString());
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -311,11 +327,7 @@ class A2ZSuccessReceipt extends StatelessWidget {
   final String title;
   final String? subtitle;
 
-  const A2ZSuccessReceipt({
-    super.key,
-    required this.title,
-    this.subtitle,
-  });
+  const A2ZSuccessReceipt({super.key, required this.title, this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +342,10 @@ class A2ZSuccessReceipt extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
-                colors: [A2Z.okOf(context).withValues(alpha: 0.8), A2Z.okOf(context)],
+                colors: [
+                  A2Z.okOf(context).withValues(alpha: 0.8),
+                  A2Z.okOf(context),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -343,7 +358,13 @@ class A2ZSuccessReceipt extends StatelessWidget {
               ],
             ),
             alignment: Alignment.center,
-            child: Icon(Icons.check, size: 44, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+            child: Icon(
+              Icons.check,
+              size: 44,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.black
+                  : Colors.white,
+            ),
           ),
           const SizedBox(height: 18),
           Text(
@@ -394,25 +415,33 @@ class A2ZKVRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'A2Z',
-              fontSize: 12,
-              color: A2Z.ink3Of(context),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          Directionality(
-            textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+          Expanded(
             child: Text(
-              value,
+              label,
               style: TextStyle(
                 fontFamily: 'A2Z',
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: A2Z.inkOf(context),
+                fontSize: 12,
+                color: A2Z.ink3Of(context),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Directionality(
+            textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+            child: Flexible(
+              child: Text(
+                value,
+                textAlign: ltr ? TextAlign.left : TextAlign.right,
+                softWrap: true,
+                style: TextStyle(
+                  fontFamily: 'A2Z',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: A2Z.inkOf(context),
+                ),
               ),
             ),
           ),

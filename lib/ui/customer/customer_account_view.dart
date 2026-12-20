@@ -57,7 +57,9 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
       if (mounted) {
         setState(() {
           _payCur = cur ?? '';
-          _payPinState = pinOn ? 'مفعّل — يُطلب عند دفع الفواتير والطلبات' : 'غير مفعّل — اضغط للتفعيل';
+          _payPinState = pinOn
+              ? 'مفعّل — يُطلب عند دفع الفواتير والطلبات'
+              : 'غير مفعّل — اضغط للتفعيل';
         });
       }
     } catch (_) {}
@@ -99,9 +101,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
     final me = app.me;
 
     if (me == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final kycOk = me.isVerified;
@@ -137,7 +137,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         border: Border.all(color: A2Z.lineOf(context)),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(Icons.arrow_forward_ios, size: 16, color: A2Z.inkOf(context)),
+                      child: Icon(
+                        Icons.arrow_forward_ios,
+                        size: 16,
+                        color: A2Z.inkOf(context),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -160,7 +164,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(Icons.person_rounded, size: 20, color: A2Z.primaryOf(context)),
+                    child: Icon(
+                      Icons.person_rounded,
+                      size: 20,
+                      color: A2Z.primaryOf(context),
+                    ),
                   ),
                 ],
               ),
@@ -179,7 +187,12 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   // بطاقة الملف الشخصي الفاخرة (الجراديانت الملكي)
-                  _buildProfileHeroCard(me, kycOk, pocketCount, uniqueCurrencies),
+                  _buildProfileHeroCard(
+                    me,
+                    kycOk,
+                    pocketCount,
+                    uniqueCurrencies,
+                  ),
                   const SizedBox(height: 14),
 
                   // قائمة الإعدادات (الحساب)
@@ -192,15 +205,26 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         sub: 'الاسم والهاتف والدولة',
                         onClick: () => _openProfile(me, pocketCount),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '🛡️',
                         label: 'توثيق الهوية',
-                        sub: kycOk ? 'هويتك موثقة بالكامل' : (kKycStatusAr[me.kyc] ?? me.kyc),
+                        sub: kycOk
+                            ? 'هويتك موثقة بالكامل'
+                            : (kKycStatusAr[me.kyc] ?? me.kyc),
                         badge: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
-                            color: kycOk ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
+                            color: kycOk
+                                ? A2Z.okSoftOf(context)
+                                : A2Z.warnSoftOf(context),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -209,20 +233,29 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                               fontFamily: 'A2Z',
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
-                              color: kycOk ? A2Z.okOf(context) : A2Z.warnOf(context),
+                              color: kycOk
+                                  ? A2Z.okOf(context)
+                                  : A2Z.warnOf(context),
                             ),
                           ),
                         ),
                         onClick: () => _openKyc(me),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '🔐',
                         label: 'الأمان وكلمة المرور',
-                        sub: 'مركز الأمان الكامل: رمز الدفع، كلمة المرور، التوثيق، والجلسة',
+                        sub:
+                            'مركز الأمان الكامل: رمز الدفع، كلمة المرور، التوثيق، والجلسة',
                         onClick: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const A2ZSecurityCenter()),
+                          MaterialPageRoute(
+                            builder: (_) => const A2ZSecurityCenter(),
+                          ),
                         ),
                       ),
                     ],
@@ -237,17 +270,28 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       decoration: BoxDecoration(
                         color: A2Z.warnSoftOf(context),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.45)),
+                        border: Border.all(
+                          color: A2Z.warnOf(context).withValues(alpha: 0.45),
+                        ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.family_restroom_rounded, size: 20, color: A2Z.warnOf(context)),
+                          Icon(
+                            Icons.family_restroom_rounded,
+                            size: 20,
+                            color: A2Z.warnOf(context),
+                          ),
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'حسابك عائلي مؤقت أنشأه رب الأسرة — يمكنك الشراء والمصروف فقط، والتغذية من رب الأسرة حصراً. وثّق حسابك (بطاقة/جواز/رخصة + سيلفي) لفتح الاسترداد النقدي والتغذية من أي قناة.',
-                              style: TextStyle(fontSize: 11.5, color: A2Z.warnOf(context), fontWeight: FontWeight.w700, height: 1.55),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: A2Z.warnOf(context),
+                                fontWeight: FontWeight.w700,
+                                height: 1.55,
+                              ),
                             ),
                           ),
                         ],
@@ -261,37 +305,63 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       A2ZSettingRow(
                         icon: '🪙',
                         label: 'عملة الدفع',
-                        sub: _payCur.isEmpty ? 'من أي جيب (تلقائي)' : 'جيب مخصص — $_payCur',
+                        sub: _payCur.isEmpty
+                            ? 'من أي جيب (تلقائي)'
+                            : 'جيب مخصص — $_payCur',
                         onClick: () => _openPayCurrencySheet(app),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '🏷️',
                         label: 'اسم العرض',
-                        sub: (me.shownName == me.name) ? 'يظهر اسمك الكامل — اضغط لإخفاء أجزاء منه' : 'يظهر: ${me.shownName}',
+                        sub: (me.shownName == me.name)
+                            ? 'يظهر اسمك الكامل — اضغط لإخفاء أجزاء منه'
+                            : 'يظهر: ${me.shownName}',
                         onClick: () => showDisplayNameSheet(context),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '🔑',
                         label: 'رمز الدفع السري',
                         sub: _payPinState,
                         onClick: () async {
-                          final ok = await PayPin.showSetPinSheet(context, intro: 'رمز من 6 أرقام يُطلب عند دفع الفواتير والطلبات — نفس الرمز للكل');
+                          final ok = await PayPin.showSetPinSheet(
+                            context,
+                            intro:
+                                'رمز من 6 أرقام يُطلب عند دفع الفواتير والطلبات — نفس الرمز للكل',
+                          );
                           if (ok && mounted) {
                             await _loadPayPrefs();
-                            toast(context, 'حُفظ رمز الدفع — سيُطلب عند دفع الفواتير والطلبات');
+                            toast(
+                              context,
+                              'حُفظ رمز الدفع — سيُطلب عند دفع الفواتير والطلبات',
+                            );
                           }
                         },
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '📍',
                         label: 'عناويني المحفوظة للتوصيل',
-                        sub: 'إدارة مواقع المنزل والعمل وتعيين العنوان الافتراضي',
+                        sub:
+                            'إدارة مواقع المنزل والعمل وتعيين العنوان الافتراضي',
                         onClick: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const SavedAddressesPage()),
+                          MaterialPageRoute(
+                            builder: (_) => const SavedAddressesPage(),
+                          ),
                         ),
                       ),
                     ],
@@ -311,17 +381,27 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const MetalsPage()),
                         ),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '🛍️',
                         label: 'السوق والطلبات',
                         sub: 'تسوق واسأل عن طلباتك',
                         onClick: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const MarketScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const MarketScreen(),
+                          ),
                         ),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '👨‍👩‍👧',
                         label: 'العائلة',
@@ -331,7 +411,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const FamilyPage()),
                         ),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '🧾',
                         label: 'سداد الفواتير',
@@ -352,13 +436,20 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       A2ZSettingRow(
                         icon: '🎁',
                         label: 'مكافآتي',
-                        sub: '$_rewardPoints نقطة ≈ ${Money.fmt(_rewardPoints * 100, cur: 'USD')}\$',
+                        sub:
+                            '$_rewardPoints نقطة ≈ ${Money.fmt(_rewardPoints * 100, cur: 'USD')}\$',
                         onClick: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const RewardsPage()),
+                          MaterialPageRoute(
+                            builder: (_) => const RewardsPage(),
+                          ),
                         ),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '📒',
                         label: 'سجل العمليات',
@@ -368,14 +459,20 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           MaterialPageRoute(builder: (_) => const LedgerPage()),
                         ),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: '🔔',
                         label: 'موافقاتي',
                         sub: 'طلبات الاسترداد بانتظار قرارك',
                         onClick: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const ConsentsPage()),
+                          MaterialPageRoute(
+                            builder: (_) => const ConsentsPage(),
+                          ),
                         ),
                       ),
                     ],
@@ -392,17 +489,25 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         sub: 'رقم الدعم والأسئلة الشائعة',
                         onClick: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const CustomerSupportView()),
+                          MaterialPageRoute(
+                            builder: (_) => const CustomerSupportView(),
+                          ),
                         ),
                       ),
-                      Divider(height: 1, indent: 64, color: A2Z.lineOf(context)),
+                      Divider(
+                        height: 1,
+                        indent: 64,
+                        color: A2Z.lineOf(context),
+                      ),
                       A2ZSettingRow(
                         icon: 'ℹ️',
                         label: 'حول المنصة',
                         sub: 'كيف نحمي أموالك',
                         onClick: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const CustomerAboutView()),
+                          MaterialPageRoute(
+                            builder: (_) => const CustomerAboutView(),
+                          ),
                         ),
                       ),
                     ],
@@ -420,7 +525,12 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
     );
   }
 
-  Widget _buildProfileHeroCard(User me, bool kycOk, int pocketCount, int uniqueCurrencies) {
+  Widget _buildProfileHeroCard(
+    User me,
+    bool kycOk,
+    int pocketCount,
+    int uniqueCurrencies,
+  ) {
     return Container(
       decoration: BoxDecoration(
         color: A2Z.surfaceOf(context),
@@ -442,7 +552,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
             padding: const EdgeInsets.all(20),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF42A5F5), Color(0xFF1976D2), Color(0xFF0D47A1)],
+                colors: [
+                  Color(0xFF42A5F5),
+                  Color(0xFF1976D2),
+                  Color(0xFF0D47A1),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -462,7 +576,10 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 2),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.35),
+                          width: 2,
+                        ),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.2),
@@ -522,20 +639,38 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                                 ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                child: Text('•', style: TextStyle(color: Colors.white.withValues(alpha: 0.5))),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                child: Text(
+                                  '•',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.5),
+                                  ),
+                                ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: kycOk
-                                      ? A2Z.okOf(context).withValues(alpha: 0.25)
-                                      : A2Z.warnOf(context).withValues(alpha: 0.25),
+                                      ? A2Z
+                                            .okOf(context)
+                                            .withValues(alpha: 0.25)
+                                      : A2Z
+                                            .warnOf(context)
+                                            .withValues(alpha: 0.25),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: kycOk
-                                        ? A2Z.okOf(context).withValues(alpha: 0.6)
-                                        : const Color(0xFFFBBF24).withValues(alpha: 0.6),
+                                        ? A2Z
+                                              .okOf(context)
+                                              .withValues(alpha: 0.6)
+                                        : const Color(
+                                            0xFFFBBF24,
+                                          ).withValues(alpha: 0.6),
                                   ),
                                 ),
                                 child: Text(
@@ -576,7 +711,10 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
             InkWell(
               onTap: () => _openKyc(me),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [A2Z.warnSoftOf(context), A2Z.surfaceOf(context)],
@@ -599,7 +737,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(Icons.shield_rounded, size: 18, color: Colors.white),
+                      child: const Icon(
+                        Icons.shield_rounded,
+                        size: 18,
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -607,7 +749,9 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            me.isRejected ? 'أعد تقديم التوثيق' : 'وثّق حسابك الآن',
+                            me.isRejected
+                                ? 'أعد تقديم التوثيق'
+                                : 'وثّق حسابك الآن',
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 12.5,
@@ -632,7 +776,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         ],
                       ),
                     ),
-                    Icon(Icons.arrow_forward_ios, size: 14, color: A2Z.warnOf(context)) // RTL: يشير يساراً = «اذهب»,
+                    Icon(
+                      Icons.arrow_forward_ios,
+                      size: 14,
+                      color: A2Z.warnOf(context),
+                    ), // RTL: يشير يساراً = «اذهب»,
                   ],
                 ),
               ),
@@ -687,7 +835,10 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
     );
   }
 
-  Widget _buildSectionCard({required String title, required List<Widget> children}) {
+  Widget _buildSectionCard({
+    required String title,
+    required List<Widget> children,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: A2Z.surfaceOf(context),
@@ -747,7 +898,11 @@ typedef AccountPage = CustomerAccountView;
 /// ورقة اختيار عملة الدفع (عامة — تُستخدم من مركز الحساب ومن تبويب الإعدادات):
 /// من أي جيب يدفع تلقائياً من الجيب المتاح، أو اختر جيباً مخصصاً بعملة واحدة
 Future<void> showPayCurrencySheet(BuildContext context, AppState app) async {
-  final curs = app.userPockets.map((p) => p.currency).whereType<String>().toSet().toList();
+  final curs = app.userPockets
+      .map((p) => p.currency)
+      .whereType<String>()
+      .toSet()
+      .toList();
   String current = '';
   try {
     current = await app.repo.getSetting(SettingsKeys.payPocketCurrency) ?? '';
@@ -756,7 +911,9 @@ Future<void> showPayCurrencySheet(BuildContext context, AppState app) async {
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -764,17 +921,39 @@ Future<void> showPayCurrencySheet(BuildContext context, AppState app) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('عملة الدفع', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+            const Text(
+              'عملة الدفع',
+              style: TextStyle(
+                fontFamily: 'A2Z',
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text('من أي جيب يدفع تلقائياً من الجيب المتاح، أو اختر جيباً مخصصاً بعملة واحدة', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.5)),
+            Text(
+              'من أي جيب يدفع تلقائياً من الجيب المتاح، أو اختر جيباً مخصصاً بعملة واحدة',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: A2Z.ink3Of(context),
+                height: 1.5,
+              ),
+            ),
             const SizedBox(height: 12),
             ListTile(
               onTap: () async {
                 Navigator.pop(ctx);
                 await app.repo.saveSetting(SettingsKeys.payPocketCurrency, '');
               },
-              leading: Icon(current.isEmpty ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: A2Z.primary),
-              title: const Text('من أي جيب (تلقائي)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+              leading: Icon(
+                current.isEmpty
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: A2Z.primary,
+              ),
+              title: const Text(
+                'من أي جيب (تلقائي)',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+              ),
             ),
             for (final c in curs)
               ListTile(
@@ -782,8 +961,19 @@ Future<void> showPayCurrencySheet(BuildContext context, AppState app) async {
                   Navigator.pop(ctx);
                   await app.repo.saveSetting(SettingsKeys.payPocketCurrency, c);
                 },
-                leading: Icon(current == c ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: A2Z.primary),
-                title: Text('جيب مخصص — $c', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                leading: Icon(
+                  current == c
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: A2Z.primary,
+                ),
+                title: Text(
+                  'جيب مخصص — $c',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
+                ),
               ),
           ],
         ),
@@ -822,13 +1012,36 @@ class CustomerProfileScreen extends StatelessWidget {
             ),
             child: Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Semantics(
+                    image: true,
+                    label: 'الصورة الرمزية لـ ${me.shownName}',
+                    child: CircleAvatar(
+                      radius: 30,
+                      backgroundColor: A2Z
+                          .primaryOf(context)
+                          .withValues(alpha: 0.12),
+                      child: Text(
+                        me.avatar.trim().isEmpty ? '👤' : me.avatar.trim(),
+                        style: const TextStyle(fontSize: 30),
+                      ),
+                    ),
+                  ),
+                ),
                 A2ZKVRow(label: 'الاسم الكامل', value: me.name),
                 Divider(height: 1, color: A2Z.lineOf(context)),
                 A2ZKVRow(label: 'رقم الهاتف', value: me.phone, ltr: true),
                 Divider(height: 1, color: A2Z.lineOf(context)),
-                A2ZKVRow(label: 'الدولة', value: kCountryAr[me.country] ?? me.country),
+                A2ZKVRow(
+                  label: 'الدولة',
+                  value: kCountryAr[me.country] ?? me.country,
+                ),
                 Divider(height: 1, color: A2Z.lineOf(context)),
-                A2ZKVRow(label: 'حالة التوثيق', value: kKycStatusAr[me.kyc] ?? me.kyc),
+                A2ZKVRow(
+                  label: 'حالة التوثيق',
+                  value: kKycStatusAr[me.kyc] ?? me.kyc,
+                ),
                 Divider(height: 1, color: A2Z.lineOf(context)),
                 A2ZKVRow(label: 'عدد الجيوب', value: '$pocketCount'),
               ],
@@ -954,7 +1167,11 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     setState(() => _imgBusy = true);
     try {
       // v16.16.1: ورقة اختيار المصدر — المعرض أو الكاميرا (طلب العميل)
-      final f = await A2ZImagePick.pick(context, maxWidth: 720, imageQuality: 70);
+      final f = await A2ZImagePick.pick(
+        context,
+        maxWidth: 720,
+        imageQuality: 70,
+      );
       if (f == null) {
         if (mounted) setState(() => _imgBusy = false);
         return;
@@ -964,7 +1181,8 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         if (mounted) {
           setState(() {
             _imgBusy = false;
-            _error = 'حجم الصورة كبير — أعد التصوير بإضاءة أفضل أو اختر صورة أصغر';
+            _error =
+                'حجم الصورة كبير — أعد التصوير بإضاءة أفضل أو اختر صورة أصغر';
           });
         }
         return;
@@ -1038,8 +1256,12 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     toast(context, res.message);
 
     // حفظ العنوان والموقع الجغرافي ضمن توثيق المستخدم (Part 5 Rule 4)
-    if (_streetCtrl.text.trim().isNotEmpty || _detailsCtrl.text.trim().isNotEmpty || _gpsCaptured) {
-      final detailsText = _detailsCtrl.text.trim().isEmpty ? 'الموقع الجغرافي الموثق' : _detailsCtrl.text.trim();
+    if (_streetCtrl.text.trim().isNotEmpty ||
+        _detailsCtrl.text.trim().isNotEmpty ||
+        _gpsCaptured) {
+      final detailsText = _detailsCtrl.text.trim().isEmpty
+          ? 'الموقع الجغرافي الموثق'
+          : _detailsCtrl.text.trim();
       final coordsText = _gpsCaptured
           ? ' — الإحداثيات المختارة من الخريطة: ${_gpsLat!.toStringAsFixed(5)}, ${_gpsLng!.toStringAsFixed(5)}'
           : '';
@@ -1047,7 +1269,9 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         userId: widget.me.id,
         label: 'العنوان الموثق',
         city: _cityCtrl.text.trim().isEmpty ? 'صنعاء' : _cityCtrl.text.trim(),
-        street: _streetCtrl.text.trim().isEmpty ? 'الشارع العام' : _streetCtrl.text.trim(),
+        street: _streetCtrl.text.trim().isEmpty
+            ? 'الشارع العام'
+            : _streetCtrl.text.trim(),
         details: '$detailsText$coordsText',
         emoji: '📍',
       );
@@ -1063,10 +1287,14 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
 
   /// متابعة واتساب الدعم (نمط المحافظ اليمنية — مراجعة يدوية + تابع واتساب)
   Future<void> _openWhatsApp() async {
-    final uri = Uri.parse('https://wa.me/9678008005?text=${Uri.encodeComponent('مرحباً، لدي استفسار عن طلب توثيق هويتي في A2Z')}');
+    final uri = Uri.parse(
+      'https://wa.me/9678008005?text=${Uri.encodeComponent('مرحباً، لدي استفسار عن طلب توثيق هويتي في A2Z')}',
+    );
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) toast(context, 'لا يوجد تطبيق لفتح واتساب', error: true);
+      if (!opened && mounted) {
+        toast(context, 'لا يوجد تطبيق لفتح واتساب', error: true);
+      }
     } catch (_) {
       if (mounted) toast(context, 'لا يوجد تطبيق لفتح واتساب', error: true);
     }
@@ -1114,18 +1342,33 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                     color: i < _step
                         ? A2Z.okOf(context)
                         : i == _step
-                            ? A2Z.primaryOf(context)
-                            : A2Z.softBgOf(context),
+                        ? A2Z.primaryOf(context)
+                        : A2Z.softBgOf(context),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: i <= _step ? Colors.transparent : A2Z.lineOf(context),
+                      color: i <= _step
+                          ? Colors.transparent
+                          : A2Z.lineOf(context),
                       width: 1.2,
                     ),
                   ),
                   alignment: Alignment.center,
                   child: i < _step
-                      ? Icon(Icons.check_rounded, size: 15, color: Theme.of(context).colorScheme.onPrimary)
-                      : Text('${i + 1}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: i == _step ? Theme.of(context).colorScheme.onPrimary : A2Z.mutedOf(context))),
+                      ? Icon(
+                          Icons.check_rounded,
+                          size: 15,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        )
+                      : Text(
+                          '${i + 1}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                            color: i == _step
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : A2Z.mutedOf(context),
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -1174,16 +1417,27 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             decoration: BoxDecoration(
               color: A2Z.badSoftOf(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.4)),
+              border: Border.all(
+                color: A2Z.destructiveOf(context).withValues(alpha: 0.4),
+              ),
             ),
             child: Row(
               children: [
-                Icon(Icons.warning_amber_rounded, size: 16, color: A2Z.destructiveOf(context)),
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: A2Z.destructiveOf(context),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _error,
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.destructiveOf(context)),
+                    style: TextStyle(
+                      fontFamily: 'A2Z',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: A2Z.destructiveOf(context),
+                    ),
                   ),
                 ),
               ],
@@ -1202,15 +1456,24 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                   onPressed: _loading
                       ? null
                       : () => setState(() {
-                            _step--;
-                            _error = '';
-                          }),
+                          _step--;
+                          _error = '';
+                        }),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 48),
                     side: BorderSide(color: A2Z.lineOf(context), width: 1.3),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                  child: Text('السابق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.ink3Of(context))),
+                  child: Text(
+                    'السابق',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: A2Z.ink3Of(context),
+                    ),
+                  ),
                 ),
               ),
             if (_step > 0) const SizedBox(width: 10),
@@ -1220,23 +1483,38 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                 onPressed: !_stepValid || _loading
                     ? null
                     : _step < 3
-                        ? () => setState(() {
-                              _step++;
-                              _error = '';
-                            })
-                        : _submit,
+                    ? () => setState(() {
+                        _step++;
+                        _error = '';
+                      })
+                    : _submit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: A2Z.primaryOf(context),
-                  disabledBackgroundColor: A2Z.primaryOf(context).withValues(alpha: 0.45),
+                  disabledBackgroundColor: A2Z
+                      .primaryOf(context)
+                      .withValues(alpha: 0.45),
                   foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 child: _loading
-                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Theme.of(context).colorScheme.onPrimary))
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
+                      )
                     : Text(
                         _step < 3 ? 'متابعة ←' : 'تقديم طلب التوثيق',
-                        style: const TextStyle(fontFamily: 'A2Z', fontSize: 14, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          fontFamily: 'A2Z',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
               ),
             ),
@@ -1247,7 +1525,11 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
           Center(
             child: Text(
               'التوثيق يدوي عبر فريق الامتثال — نتيجة خلال 24 ساعة بإشعار',
-              style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 10,
+                color: A2Z.ink3Of(context),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -1257,7 +1539,11 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
 
   // ============ الخطوة 1: نوع المستند ============
   Widget _buildStepDocType() {
-    const icons = {'NATIONAL_ID': '🪪', 'PASSPORT': '📕', 'DRIVER_LICENSE': '🚗'};
+    const icons = {
+      'NATIONAL_ID': '🪪',
+      'PASSPORT': '📕',
+      'DRIVER_LICENSE': '🚗',
+    };
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1270,7 +1556,12 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         children: [
           Text(
             'اختر وثيقة رسمية سارية تحمل صورتك واسمك',
-            style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+            style: TextStyle(
+              fontFamily: 'A2Z',
+              fontSize: 13.5,
+              fontWeight: FontWeight.w900,
+              color: A2Z.inkOf(context),
+            ),
           ),
           const SizedBox(height: 12),
           for (final e in _docTypes.entries) ...[
@@ -1278,29 +1569,61 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
               onTap: () => setState(() => _docType = e.key),
               borderRadius: BorderRadius.circular(14),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: _docType == e.key ? A2Z.primaryOf(context).withValues(alpha: 0.07) : A2Z.softBgOf(context),
+                  color: _docType == e.key
+                      ? A2Z.primaryOf(context).withValues(alpha: 0.07)
+                      : A2Z.softBgOf(context),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _docType == e.key ? A2Z.primary : A2Z.lineOf(context), width: _docType == e.key ? 1.6 : 1),
+                  border: Border.all(
+                    color: _docType == e.key
+                        ? A2Z.primary
+                        : A2Z.lineOf(context),
+                    width: _docType == e.key ? 1.6 : 1,
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Icon(SectionHead.iconForEmoji(icons[e.key] ?? '📄'), size: 22, color: A2Z.primaryOf(context)),
+                    Icon(
+                      SectionHead.iconForEmoji(icons[e.key] ?? '📄'),
+                      size: 22,
+                      color: A2Z.primaryOf(context),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(e.value, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                          Text(
+                            e.value,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w900,
+                              color: A2Z.inkOf(context),
+                            ),
+                          ),
                           const SizedBox(height: 2),
-                          Text(_docTypeSubs[e.key] ?? '', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
+                          Text(
+                            _docTypeSubs[e.key] ?? '',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: A2Z.ink3Of(context),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     Icon(
-                      _docType == e.key ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                      color: _docType == e.key ? A2Z.primary : A2Z.lineOf(context),
+                      _docType == e.key
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      color: _docType == e.key
+                          ? A2Z.primary
+                          : A2Z.lineOf(context),
                       size: 20,
                     ),
                   ],
@@ -1313,7 +1636,8 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
           A2ZBanner(
             icon: '📈',
             title: 'ماذا يفتح التوثيق؟',
-            text: 'رفع سقوف التحويل اليومية والشهرية، فتح حساب تاجر، وجميع العملات.',
+            text:
+                'رفع سقوف التحويل اليومية والشهرية، فتح حساب تاجر، وجميع العملات.',
             tone: 'info',
           ),
         ],
@@ -1335,27 +1659,54 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         children: [
           Text(
             'صوّر وجهتي ${_docTypes[_docType] ?? 'المستند'}',
-            style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+            style: TextStyle(
+              fontFamily: 'A2Z',
+              fontSize: 13.5,
+              fontWeight: FontWeight.w900,
+              color: A2Z.inkOf(context),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             'صورة واضحة بلا وهج أو قصّ — كل البيانات مقروءة',
-            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 11,
+              color: A2Z.ink3Of(context),
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _photoBox(kind: 'front', title: 'الجهة الأمامية', required_: true, ref: _frontRef)),
+              Expanded(
+                child: _photoBox(
+                  kind: 'front',
+                  title: 'الجهة الأمامية',
+                  required_: true,
+                  ref: _frontRef,
+                ),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: _photoBox(kind: 'back', title: 'الجهة الخلفية', required_: _backRequired, ref: _backRef)),
+              Expanded(
+                child: _photoBox(
+                  kind: 'back',
+                  title: 'الجهة الخلفية',
+                  required_: _backRequired,
+                  ref: _backRef,
+                ),
+              ),
             ],
           ),
           if (!_backRequired) ...[
             const SizedBox(height: 8),
             Text(
               'الجهة الخلفية اختيارية للجواز — يُفضل إرفاقها إن توفرت',
-              style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 10.5,
+                color: A2Z.ink3Of(context),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ],
@@ -1363,13 +1714,22 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     );
   }
 
-  Widget _photoBox({required String kind, required String title, required bool required_, String? ref}) {
+  Widget _photoBox({
+    required String kind,
+    required String title,
+    required bool required_,
+    String? ref,
+  }) {
     final ready = ref != null;
     return Column(
       children: [
         Text(
           '$title${required_ ? '' : ' (اختياري)'}',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: ready ? A2Z.okOf(context) : A2Z.ink3Of(context)),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: ready ? A2Z.okOf(context) : A2Z.ink3Of(context),
+          ),
         ),
         const SizedBox(height: 6),
         GestureDetector(
@@ -1379,36 +1739,61 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             decoration: BoxDecoration(
               color: A2Z.softBgOf(context),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: ready ? A2Z.okOf(context) : A2Z.lineOf(context), width: ready ? 1.6 : 1),
+              border: Border.all(
+                color: ready ? A2Z.okOf(context) : A2Z.lineOf(context),
+                width: ready ? 1.6 : 1,
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             alignment: Alignment.center,
             child: _imgBusy
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : ready
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _kycImage(ref),
-                          Positioned(
-                            top: 6,
-                            left: 6,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(color: Color(0xCC0A1F44), shape: BoxShape.circle),
-                              child: const Icon(Icons.refresh_rounded, size: 14, color: Colors.white),
-                            ),
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _kycImage(ref),
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: Color(0xCC0A1F44),
+                            shape: BoxShape.circle,
                           ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.photo_camera_rounded, size: 26, color: A2Z.mutedOf(context)),
-                          const SizedBox(height: 4),
-                          Text('التقاط / اختيار', style: TextStyle(fontSize: 10, color: A2Z.mutedOf(context), fontWeight: FontWeight.w700)),
-                        ],
+                          child: const Icon(
+                            Icons.refresh_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
+                    ],
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.photo_camera_rounded,
+                        size: 26,
+                        color: A2Z.mutedOf(context),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'التقاط / اختيار',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: A2Z.mutedOf(context),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ),
         if (ready) ...[
@@ -1416,9 +1801,20 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.check_circle_rounded, size: 13, color: A2Z.okOf(context)),
+              Icon(
+                Icons.check_circle_rounded,
+                size: 13,
+                color: A2Z.okOf(context),
+              ),
               const SizedBox(width: 3),
-              Text('مرفقة', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+              Text(
+                'مرفقة',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: A2Z.okOf(context),
+                ),
+              ),
             ],
           ),
         ],
@@ -1432,11 +1828,22 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
       final idx = ref.indexOf('base64,');
       if (idx >= 0) {
         try {
-          return Image.memory(base64Decode(ref.substring(idx + 7)), fit: BoxFit.cover);
+          return Image.memory(
+            base64Decode(ref.substring(idx + 7)),
+            fit: BoxFit.cover,
+          );
         } catch (_) {}
       }
     }
-    return Image.network(ref, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.broken_image_rounded, size: 28, color: A2Z.ink3Of(context)));
+    return Image.network(
+      ref,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => Icon(
+        Icons.broken_image_rounded,
+        size: 28,
+        color: A2Z.ink3Of(context),
+      ),
+    );
   }
 
   // ============ الخطوة 3: سيلفي حيوية (نمط جيب: الوجه داخل الدائرة) ============
@@ -1454,12 +1861,21 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         children: [
           Text(
             'سيلفي التحقق الحيوي',
-            style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+            style: TextStyle(
+              fontFamily: 'A2Z',
+              fontSize: 13.5,
+              fontWeight: FontWeight.w900,
+              color: A2Z.inkOf(context),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             'نمط جيب ومحفظتي: وجهك حيّاً والمستند مرفوع في يدك',
-            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 11,
+              color: A2Z.ink3Of(context),
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 16),
           Center(
@@ -1470,23 +1886,45 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                 height: 132,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: ready ? null : A2Z.primaryOf(context).withValues(alpha: 0.06),
-                  border: Border.all(color: ready ? A2Z.okOf(context) : A2Z.primaryOf(context).withValues(alpha: 0.3), width: 2.5),
+                  color: ready
+                      ? null
+                      : A2Z.primaryOf(context).withValues(alpha: 0.06),
+                  border: Border.all(
+                    color: ready
+                        ? A2Z.okOf(context)
+                        : A2Z.primaryOf(context).withValues(alpha: 0.3),
+                    width: 2.5,
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 alignment: Alignment.center,
                 child: _imgBusy
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2))
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.2),
+                      )
                     : ready
-                        ? _kycImage(_selfieRef!)
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.camera_alt_rounded, size: 30, color: A2Z.brandTextOf(context)),
-                              const SizedBox(height: 6),
-                              Text('التقط الآن', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.brandTextOf(context))),
-                            ],
+                    ? _kycImage(_selfieRef!)
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.camera_alt_rounded,
+                            size: 30,
+                            color: A2Z.brandTextOf(context),
                           ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'التقط الآن',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              color: A2Z.brandTextOf(context),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),
@@ -1503,10 +1941,23 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: A2Z.okOf(context), width: 1.2),
                   minimumSize: const Size(0, 38),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                icon: Icon(Icons.refresh_rounded, size: 16, color: A2Z.okOf(context)),
-                label: Text('إعادة التصوير', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+                icon: Icon(
+                  Icons.refresh_rounded,
+                  size: 16,
+                  color: A2Z.okOf(context),
+                ),
+                label: Text(
+                  'إعادة التصوير',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: A2Z.okOf(context),
+                  ),
+                ),
               ),
             ),
           ],
@@ -1522,7 +1973,17 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
         children: [
           Icon(_hintIcon(icon), size: 16, color: A2Z.primary),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context), height: 1.4))),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: A2Z.inkOf(context),
+                height: 1.4,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1559,20 +2020,38 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             decoration: BoxDecoration(
               color: A2Z.okSoftOf(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
+              border: Border.all(
+                color: A2Z.okOf(context).withValues(alpha: 0.35),
+              ),
             ),
             child: Column(
               children: [
                 _summaryRow('نوع المستند', _docTypes[_docType] ?? ''),
-                _summaryRow('صورة الجهة الأمامية', _frontReady ? 'مرفقة ✓' : 'ناقصة'),
-                _summaryRow('صورة الجهة الخلفية', _backReady ? 'مرفقة ✓' : 'ناقصة'),
-                _summaryRow('سيلفي التحقق الحيوي', _selfieReady ? 'مرفقة ✓' : 'ناقصة'),
+                _summaryRow(
+                  'صورة الجهة الأمامية',
+                  _frontReady ? 'مرفقة ✓' : 'ناقصة',
+                ),
+                _summaryRow(
+                  'صورة الجهة الخلفية',
+                  _backReady ? 'مرفقة ✓' : 'ناقصة',
+                ),
+                _summaryRow(
+                  'سيلفي التحقق الحيوي',
+                  _selfieReady ? 'مرفقة ✓' : 'ناقصة',
+                ),
               ],
             ),
           ),
           const SizedBox(height: 14),
 
-          Text('الاسم الكامل كما في المستند', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
+          Text(
+            'الاسم الكامل كما في المستند',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: A2Z.inkSoftOf(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Container(
             decoration: BoxDecoration(
@@ -1582,10 +2061,18 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             ),
             child: TextField(
               controller: _nameCtrl,
-              style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+              style: TextStyle(
+                fontFamily: 'A2Z',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: A2Z.inkOf(context),
+              ),
               decoration: const InputDecoration(
                 hintText: 'الاسم الثلاثي كما هو مكتوب في الوثيقة',
-                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 border: InputBorder.none,
               ),
               onChanged: (_) => setState(() => _error = ''),
@@ -1593,7 +2080,14 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
           ),
           const SizedBox(height: 10),
 
-          Text('رقم المستند', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
+          Text(
+            'رقم المستند',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: A2Z.inkSoftOf(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Container(
             decoration: BoxDecoration(
@@ -1605,11 +2099,22 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
               controller: _docCtrl,
               textDirection: TextDirection.ltr,
               keyboardType: TextInputType.number,
-              style: TextStyle(fontFamily: 'A2Z', fontSize: 15, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+              style: TextStyle(
+                fontFamily: 'A2Z',
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: A2Z.inkOf(context),
+              ),
               decoration: InputDecoration(
                 hintText: '01234567',
-                hintStyle: TextStyle(color: A2Z.ink3Of(context), fontWeight: FontWeight.normal),
-                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                hintStyle: TextStyle(
+                  color: A2Z.ink3Of(context),
+                  fontWeight: FontWeight.normal,
+                ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 border: InputBorder.none,
               ),
               onChanged: (_) => setState(() => _error = ''),
@@ -1617,7 +2122,14 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
           ),
           const SizedBox(height: 10),
 
-          Text('المدينة والمحافظة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
+          Text(
+            'المدينة والمحافظة',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: A2Z.inkSoftOf(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Container(
             decoration: BoxDecoration(
@@ -1627,17 +2139,32 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             ),
             child: TextField(
               controller: _cityCtrl,
-              style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+              style: TextStyle(
+                fontFamily: 'A2Z',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: A2Z.inkOf(context),
+              ),
               decoration: const InputDecoration(
                 hintText: 'مثال: صنعاء، عدن، تعز',
-                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 border: InputBorder.none,
               ),
             ),
           ),
           const SizedBox(height: 10),
 
-          Text('الشارع والحي / تفاصيل العنوان', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context))),
+          Text(
+            'الشارع والحي / تفاصيل العنوان',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: A2Z.inkSoftOf(context),
+            ),
+          ),
           const SizedBox(height: 6),
           Container(
             decoration: BoxDecoration(
@@ -1647,10 +2174,18 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             ),
             child: TextField(
               controller: _streetCtrl,
-              style: TextStyle(fontFamily: 'A2Z', fontSize: 13.5, fontWeight: FontWeight.w700, color: A2Z.inkOf(context)),
+              style: TextStyle(
+                fontFamily: 'A2Z',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: A2Z.inkOf(context),
+              ),
               decoration: const InputDecoration(
                 hintText: 'مثال: شارع الستين — بجوار المركز التجاري',
-                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 border: InputBorder.none,
               ),
             ),
@@ -1664,15 +2199,23 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: _gpsCaptured ? A2Z.okSoftOf(context) : A2Z.softBgOf(context),
+                color: _gpsCaptured
+                    ? A2Z.okSoftOf(context)
+                    : A2Z.softBgOf(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _gpsCaptured ? A2Z.okOf(context) : A2Z.lineOf(context)),
+                border: Border.all(
+                  color: _gpsCaptured ? A2Z.okOf(context) : A2Z.lineOf(context),
+                ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    _gpsCaptured ? Icons.check_circle_rounded : Icons.my_location_rounded,
-                    color: _gpsCaptured ? A2Z.okOf(context) : A2Z.brandTextOf(context),
+                    _gpsCaptured
+                        ? Icons.check_circle_rounded
+                        : Icons.my_location_rounded,
+                    color: _gpsCaptured
+                        ? A2Z.okOf(context)
+                        : A2Z.brandTextOf(context),
                     size: 18,
                   ),
                   const SizedBox(width: 8),
@@ -1684,7 +2227,9 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: _gpsCaptured ? A2Z.okOf(context) : A2Z.brandTextOf(context),
+                        color: _gpsCaptured
+                            ? A2Z.okOf(context)
+                            : A2Z.brandTextOf(context),
                       ),
                     ),
                   ),
@@ -1703,10 +2248,30 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded, size: 14, color: ok ? A2Z.okOf(context) : A2Z.warnOf(context)),
+          Icon(
+            ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+            size: 14,
+            color: ok ? A2Z.okOf(context) : A2Z.warnOf(context),
+          ),
           const SizedBox(width: 7),
-          Expanded(child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.okOf(context)))),
-          Text(value, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: A2Z.okOf(context),
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w900,
+              color: A2Z.okOf(context),
+            ),
+          ),
         ],
       ),
     );
@@ -1728,18 +2293,35 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             children: [
               const A2ZSuccessReceipt(
                 title: 'استلمنا طلبك',
-                subtitle: 'مستنداتك وصورك قيد المراجعة اليدوية من فريق الامتثال.',
+                subtitle:
+                    'مستنداتك وصورك قيد المراجعة اليدوية من فريق الامتثال.',
               ),
               const SizedBox(height: 16),
               // مسار المراجعة (نمط كاش ONE ومحفظتي): استلام ← مراجعة 24 ساعة ← نتيجة
-              _reviewStep(icon: Icons.check_circle_rounded, color: A2Z.okOf(context), title: 'استلام الطلب', sub: 'وصلنا طلبك الآن ✓'),
-              _reviewStep(icon: Icons.hourglass_top_rounded, color: A2Z.warnOf(context), title: 'مراجعة فريق الامتثال', sub: 'خلال 24 ساعة عمل — مقارنة المستند بالسيلفي'),
-              _reviewStep(icon: Icons.notifications_active_rounded, color: A2Z.ink3Of(context), title: 'النتيجة بإشعار', sub: 'موثّق ✓ أو مرفوض بسبب واضح'),
+              _reviewStep(
+                icon: Icons.check_circle_rounded,
+                color: A2Z.okOf(context),
+                title: 'استلام الطلب',
+                sub: 'وصلنا طلبك الآن ✓',
+              ),
+              _reviewStep(
+                icon: Icons.hourglass_top_rounded,
+                color: A2Z.warnOf(context),
+                title: 'مراجعة فريق الامتثال',
+                sub: 'خلال 24 ساعة عمل — مقارنة المستند بالسيلفي',
+              ),
+              _reviewStep(
+                icon: Icons.notifications_active_rounded,
+                color: A2Z.ink3Of(context),
+                title: 'النتيجة بإشعار',
+                sub: 'موثّق ✓ أو مرفوض بسبب واضح',
+              ),
               const SizedBox(height: 14),
               const A2ZBanner(
                 icon: '⏳',
                 title: 'طلبك قيد المراجعة الآن',
-                text: 'التوثيق يدوي للمحافظة على أمان الحسابات — لمتابعة أسرع تواصل مع الدعم واتساب.',
+                text:
+                    'التوثيق يدوي للمحافظة على أمان الحسابات — لمتابعة أسرع تواصل مع الدعم واتساب.',
                 tone: 'info',
               ),
               const SizedBox(height: 14),
@@ -1749,10 +2331,23 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: A2Z.okOf(context), width: 1.3),
                   minimumSize: const Size(0, 44),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                icon: Icon(Icons.chat_rounded, size: 18, color: A2Z.okOf(context)),
-                label: Text('متابعة الطلب عبر واتساب الدعم', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.okOf(context))),
+                icon: Icon(
+                  Icons.chat_rounded,
+                  size: 18,
+                  color: A2Z.okOf(context),
+                ),
+                label: Text(
+                  'متابعة الطلب عبر واتساب الدعم',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5,
+                    color: A2Z.okOf(context),
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
               SizedBox(
@@ -1763,9 +2358,18 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                     backgroundColor: A2Z.primaryOf(context),
                     foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                  child: const Text('تم', style: TextStyle(fontFamily: 'A2Z', fontSize: 14.5, fontWeight: FontWeight.w800)),
+                  child: const Text(
+                    'تم',
+                    style: TextStyle(
+                      fontFamily: 'A2Z',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -1775,7 +2379,12 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
     );
   }
 
-  Widget _reviewStep({required IconData icon, required Color color, required String title, required String sub}) {
+  Widget _reviewStep({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String sub,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -1786,9 +2395,23 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: A2Z.inkOf(context),
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(sub, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
+                Text(
+                  sub,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: A2Z.ink3Of(context),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),

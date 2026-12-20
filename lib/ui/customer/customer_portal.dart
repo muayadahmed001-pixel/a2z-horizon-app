@@ -754,29 +754,35 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
               // v16.9.8: رجعت دوائر الإجراءات الأربعة لبطاقة الرصيد كما كانت —
               // فأعيد عنوان القسم لشكله الأصلي بلا زر «المزيد» (الدوائر فيها المزيد)
               const SectionHead(icon: Icons.grid_view_rounded, title: 'خدمات المنصة', sub: 'الخدمات الأساسية السريعة'),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                // نسبة أقرب للمربع تتسع لعنوان من سطرين (12) وسطر فرعي (10.5) دون قصّ حتى على شاشات 360px
-                childAspectRatio: 0.92,
-                children: [
-                  // v16.5 (REQ العميل): «شحن الرصيد» هنا = رصيد وباقات التلفون —
-                  // أما «تغذية الحساب» فمحفظة المستخدم زرها في بطاقة الرصيد أعلاه
-                  _ServiceBox(icon: Icons.phone_android_rounded, label: 'الشحن والسداد', sub: 'رصيد وباقات وفواتير', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerTopupHubView()))),
-                  _ServiceBox(icon: Icons.wifi_rounded, label: 'شبكات الواي فاي', sub: 'كروت وشبكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'إنترنت')))),
-                  _ServiceBox(icon: Icons.sports_esports_rounded, label: 'شحن التطبيقات', sub: 'ألعاب واشتراكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'ألعاب وتطبيقات')))),
-                  _ServiceBox(icon: Icons.workspace_premium_rounded, label: 'الذهب والفضة', sub: 'خزنة المعادن', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),
-                  _ServiceBox(icon: Icons.card_giftcard_rounded, label: 'الإحالة والمكافآت', sub: 'باقات وأرباح', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
-                  // v16.21 (واجهات العميل): القسائم — استلام/إرسال ومسح QR لمطالبة قسيمة
-                  _ServiceBox(icon: Icons.redeem_rounded, label: 'قسائمي 🎁', sub: 'إهداء ومسح QR', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VouchersPage()))),
-                  _ServiceBox(icon: Icons.family_restroom_rounded, label: 'الحساب العائلي', sub: 'مخصصات ورقابة', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyPage()))),
-                  _ServiceBox(icon: Icons.qr_code_scanner_rounded, label: 'امسح وادفع', sub: 'QR نقاط البيع', onTap: () => showQrPaymentDialog(context, phone: me.phone, name: me.name)),
-                  // v16.5 (REQ العميل): حُذفت «شحن عبر وكيل» (علامة X) — مكررة
-                  // مع زر تغذية الحساب في البطاقة أعلاه وصفحة المزيد
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = customerServiceColumnsForWidth(constraints.maxWidth);
+                  return GridView.count(
+                    crossAxisCount: columns,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    // على الهواتف الصغيرة نستخدم عمودين لتفادي ضغط النصوص؛
+                    // وعلى الأجهزة اللوحية نزيد الأعمدة دون تضخيم ارتفاع البطاقة.
+                    childAspectRatio: columns == 2 ? 1.0 : (columns >= 4 ? 1.08 : 0.92),
+                    children: [
+                      // v16.5 (REQ العميل): «شحن الرصيد» هنا = رصيد وباقات التلفون —
+                      // أما «تغذية الحساب» فمحفظة المستخدم زرها في بطاقة الرصيد أعلاه
+                      _ServiceBox(icon: Icons.phone_android_rounded, label: 'الشحن والسداد', sub: 'رصيد وباقات وفواتير', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerTopupHubView()))),
+                      _ServiceBox(icon: Icons.wifi_rounded, label: 'شبكات الواي فاي', sub: 'كروت وشبكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'إنترنت')))),
+                      _ServiceBox(icon: Icons.sports_esports_rounded, label: 'شحن التطبيقات', sub: 'ألعاب واشتراكات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsPage(initialCategory: 'ألعاب وتطبيقات')))),
+                      _ServiceBox(icon: Icons.workspace_premium_rounded, label: 'الذهب والفضة', sub: 'خزنة المعادن', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetalsPage()))),
+                      _ServiceBox(icon: Icons.card_giftcard_rounded, label: 'الإحالة والمكافآت', sub: 'باقات وأرباح', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
+                      // v16.21 (واجهات العميل): القسائم — استلام/إرسال ومسح QR لمطالبة قسيمة
+                      _ServiceBox(icon: Icons.redeem_rounded, label: 'قسائمي 🎁', sub: 'إهداء ومسح QR', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VouchersPage()))),
+                      _ServiceBox(icon: Icons.family_restroom_rounded, label: 'الحساب العائلي', sub: 'مخصصات ورقابة', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyPage()))),
+                      _ServiceBox(icon: Icons.qr_code_scanner_rounded, label: 'امسح وادفع', sub: 'QR نقاط البيع', onTap: () => showQrPaymentDialog(context, phone: me.phone, name: me.name)),
+                      // v16.5 (REQ العميل): حُذفت «شحن عبر وكيل» (علامة X) — مكررة
+                      // مع زر تغذية الحساب في البطاقة أعلاه وصفحة المزيد
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 20),
 
@@ -901,6 +907,15 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
 
 }
 
+/// عدد أعمدة شبكة خدمات العميل وفق المساحة الفعلية المتاحة.
+/// تبقى ثلاثة أعمدة على المقاسات المعتادة، مع تكيّف الهواتف الضيقة والأجهزة اللوحية.
+int customerServiceColumnsForWidth(double width) {
+  if (width < 300) return 2;
+  if (width >= 960) return 5;
+  if (width >= 680) return 4;
+  return 3;
+}
+
 // دوائر الإجراءات الذهبية — v16.9.8 (REQ العميل): أعيدت كما كانت في بطاقة الرصيد
 class _ActionCircleGold extends StatelessWidget {
   final dynamic icon;
@@ -923,26 +938,37 @@ class _ActionCircleGold extends StatelessWidget {
     } else {
       iconData = SectionHead.iconForEmoji(icon.toString());
     }
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF90CAF9).withValues(alpha: 0.5), width: 1.2),
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF90CAF9).withValues(alpha: 0.5), width: 1.2),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(iconData, color: const Color(0xFF90CAF9), size: 22),
+                ),
+                const SizedBox(height: 6),
+                Text(label, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+              ],
             ),
-            alignment: Alignment.center,
-            child: Icon(iconData, color: const Color(0xFF90CAF9), size: 22),
           ),
-          const SizedBox(height: 6),
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
-        ],
+        ),
       ),
     );
   }

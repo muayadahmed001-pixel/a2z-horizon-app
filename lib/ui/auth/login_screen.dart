@@ -373,6 +373,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             width: 92,
                             height: 92,
                             fit: BoxFit.cover,
+                            semanticLabel: 'شعار تطبيق A2Z',
                           ),
                         ),
                       ),
@@ -787,54 +788,60 @@ class _LoginScreenState extends State<LoginScreen> {
                           // رسالة إرشادية محايدة (تحذير/معلومة) — منفصلة عن شريط الخطأ الأحمر
                           if (_info.isNotEmpty) ...[
                             const SizedBox(height: A2ZSpace.md),
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: A2Z.warnSoftOf(context),
-                                borderRadius: BorderRadius.circular(A2ZRadius.sm),
-                                border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.info_outline_rounded, size: 18, color: A2Z.warnOf(context)),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      _info,
-                                      style: TextStyle(color: A2Z.warnOf(context), fontSize: 12, fontWeight: FontWeight.w700),
+                            Semantics(
+                              liveRegion: true,
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: A2Z.warnSoftOf(context),
+                                  borderRadius: BorderRadius.circular(A2ZRadius.sm),
+                                  border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.info_outline_rounded, size: 18, color: A2Z.warnOf(context)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _info,
+                                        style: TextStyle(color: A2Z.warnOf(context), fontSize: 12, fontWeight: FontWeight.w700),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ],
 
                           if (_error.isNotEmpty) ...[
                             const SizedBox(height: A2ZSpace.md),
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: t.dangerSoft,
-                                borderRadius: BorderRadius.circular(A2ZRadius.sm),
-                                border: Border.all(color: const Color(0xFFC62828).withValues(alpha: 0.35)),
-                              ),
-                              child: Row(
-                                children: [
-                                  // لون النص 0xFFC62828 مقصود: اختبارات التدقيق تميّز شريط
-                                  // الخطأ بهذا اللون بالذات (errorText) — لا تغيّره
-                                  const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFC62828)),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      _error,
-                                      style: const TextStyle(
-                                        color: Color(0xFFC62828),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
+                            Semantics(
+                              liveRegion: true,
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: t.dangerSoft,
+                                  borderRadius: BorderRadius.circular(A2ZRadius.sm),
+                                  border: Border.all(color: const Color(0xFFC62828).withValues(alpha: 0.35)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    // لون النص 0xFFC62828 مقصود: اختبارات التدقيق تميّز شريط
+                                    // الخطأ بهذا اللون بالذات (errorText) — لا تغيّره
+                                    const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFC62828)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _error,
+                                        style: const TextStyle(
+                                          color: Color(0xFFC62828),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ],

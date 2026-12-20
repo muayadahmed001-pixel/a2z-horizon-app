@@ -42,13 +42,23 @@ class MethodThumb extends StatelessWidget {
     final fallback = Container(
       alignment: Alignment.center,
       color: A2Z.softBgOf(context),
-      child: Icon(Icons.image_outlined, size: size * 0.42, color: A2Z.ink3Of(context)),
+      child: Icon(
+        Icons.image_outlined,
+        size: size * 0.42,
+        color: A2Z.ink3Of(context),
+      ),
     );
     Widget child;
     if (!hasImg) {
       child = fallback;
     } else if (img.startsWith('http')) {
-      child = Image.network(img, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
+      child = Image.network(
+        img,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      );
     } else {
       try {
         child = Image.memory(
@@ -105,7 +115,10 @@ class MethodBadge extends StatelessWidget {
     final m = saleMethodById(methodId);
     final c = saleMethodColor(m.id, context);
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 2 : 3),
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 6 : 8,
+        vertical: dense ? 2 : 3,
+      ),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
@@ -121,7 +134,11 @@ class MethodBadge extends StatelessWidget {
               m.shortName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: dense ? 9.5 : 10.5, fontWeight: FontWeight.w900, color: c),
+              style: TextStyle(
+                fontSize: dense ? 9.5 : 10.5,
+                fontWeight: FontWeight.w900,
+                color: c,
+              ),
             ),
           ),
         ],
@@ -143,7 +160,11 @@ InputDecoration methodInputDecoration(
     labelText: label,
     hintText: hint,
     hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
-    labelStyle: TextStyle(fontSize: 12.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
+    labelStyle: TextStyle(
+      fontSize: 12.5,
+      color: A2Z.ink3Of(context),
+      fontWeight: FontWeight.w700,
+    ),
     prefixIcon: prefixIcon,
     suffixIcon: suffixIcon,
     suffixText: suffixText,
@@ -169,7 +190,13 @@ class FlowCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final Color? color;
   final Color? borderColor;
-  const FlowCard({super.key, required this.child, this.padding = const EdgeInsets.all(12), this.color, this.borderColor});
+  const FlowCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(12),
+    this.color,
+    this.borderColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -214,7 +241,10 @@ class FlowChoiceChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? c : A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? c : A2Z.lineOf(context), width: selected ? 1.4 : 1),
+          border: Border.all(
+            color: selected ? c : A2Z.lineOf(context),
+            width: selected ? 1.4 : 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -225,7 +255,11 @@ class FlowChoiceChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: selected ? (c.computeLuminance() > 0.40 ? Colors.black : Colors.white) : A2Z.inkOf(context),
+                color: selected
+                    ? (c.computeLuminance() > 0.40
+                          ? Colors.black
+                          : Colors.white)
+                    : A2Z.inkOf(context),
               ),
             ),
           ],
@@ -240,7 +274,11 @@ class FlowChoiceChip extends StatelessWidget {
 class MethodSetupFields extends StatefulWidget {
   final ProductMethodInfo info;
   final VoidCallback onChanged;
-  const MethodSetupFields({super.key, required this.info, required this.onChanged});
+  const MethodSetupFields({
+    super.key,
+    required this.info,
+    required this.onChanged,
+  });
 
   @override
   State<MethodSetupFields> createState() => _MethodSetupFieldsState();
@@ -251,14 +289,21 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
   late final TextEditingController _minGramsCtrl;
   final _axisAddCtrl = TextEditingController();
   final _customColorCtrl = TextEditingController();
+  final _customUnitCtrl = TextEditingController();
+  final _customPrepCtrl = TextEditingController();
+  final _customAddonCtrl = TextEditingController();
 
   ProductMethodInfo get info => widget.info;
 
   @override
   void initState() {
     super.initState();
-    _minAmountCtrl = TextEditingController(text: info.minAmount > 0 ? Money.fmt(info.minAmount) : '');
-    _minGramsCtrl = TextEditingController(text: info.minGrams > 0 ? '${info.minGrams}' : '');
+    _minAmountCtrl = TextEditingController(
+      text: info.minAmount > 0 ? Money.fmt(info.minAmount) : '',
+    );
+    _minGramsCtrl = TextEditingController(
+      text: info.minGrams > 0 ? '${info.minGrams}' : '',
+    );
   }
 
   @override
@@ -267,6 +312,9 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     _minGramsCtrl.dispose();
     _axisAddCtrl.dispose();
     _customColorCtrl.dispose();
+    _customUnitCtrl.dispose();
+    _customPrepCtrl.dispose();
+    _customAddonCtrl.dispose();
     super.dispose();
   }
 
@@ -275,7 +323,8 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     widget.onChanged();
   }
 
-  String _newId(String prefix) => '$prefix${DateTime.now().microsecondsSinceEpoch % 1000000}';
+  String _newId(String prefix) =>
+      '$prefix${DateTime.now().microsecondsSinceEpoch % 1000000}';
 
   @override
   Widget build(BuildContext context) {
@@ -286,8 +335,11 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         if (m.isFood) ..._buildFood(context),
         if (m.isWeight) ..._buildWeight(context),
         if (m.isVariants) ..._buildVariants(context),
-        if ((m.isMeasured && !m.isWeight) || m.isUnitMulti) ..._buildMeasured(context),
-        if (m.isMeasured && (m.prepOptions.isNotEmpty || (m.prepLabel ?? '').isNotEmpty)) ..._buildPrep(context),
+        if ((m.isMeasured && !m.isWeight) || m.isUnitMulti)
+          ..._buildMeasured(context),
+        if (m.isMeasured &&
+            (m.prepOptions.isNotEmpty || (m.prepLabel ?? '').isNotEmpty))
+          ..._buildPrep(context),
       ],
     );
   }
@@ -306,7 +358,14 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
                   key: ValueKey('meal_${info.mealOptions[i].id}'),
                   initialValue: info.mealOptions[i].name,
                   style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-                  decoration: methodInputDecoration(context, hint: 'اسم الحجم (عادي/وسط/كبير)', prefixIcon: const Icon(Icons.restaurant_menu_rounded, size: 18)),
+                  decoration: methodInputDecoration(
+                    context,
+                    hint: 'اسم الحجم (عادي/وسط/كبير)',
+                    prefixIcon: const Icon(
+                      Icons.restaurant_menu_rounded,
+                      size: 18,
+                    ),
+                  ),
                   onChanged: (v) {
                     info.mealOptions[i].name = v.trim();
                     widget.onChanged();
@@ -315,7 +374,11 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
               ),
               IconButton(
                 tooltip: 'حذف',
-                icon: Icon(Icons.close_rounded, size: 18, color: A2Z.destructiveOf(context)),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: A2Z.destructiveOf(context),
+                ),
                 onPressed: info.mealOptions.length <= 1
                     ? null
                     : () {
@@ -330,11 +393,16 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         alignment: AlignmentDirectional.centerStart,
         child: TextButton.icon(
           onPressed: () {
-            info.mealOptions.add(MethodOption(id: _newId('m'), name: '', price: 0));
+            info.mealOptions.add(
+              MethodOption(id: _newId('m'), name: '', price: 0),
+            );
             _notify();
           },
           icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('إضافة حجم/صنف', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          label: const Text(
+            'إضافة حجم/صنف',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
         ),
       ),
       const SizedBox(height: 6),
@@ -349,7 +417,14 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
                   key: ValueKey('addon_${info.addons[i].id}'),
                   initialValue: info.addons[i].name,
                   style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-                  decoration: methodInputDecoration(context, hint: 'إضافة (جبنة/بطاطس/مشروب)', prefixIcon: const Icon(Icons.add_circle_outline_rounded, size: 18)),
+                  decoration: methodInputDecoration(
+                    context,
+                    hint: 'إضافة (جبنة/بطاطس/مشروب)',
+                    prefixIcon: const Icon(
+                      Icons.add_circle_outline_rounded,
+                      size: 18,
+                    ),
+                  ),
                   onChanged: (v) {
                     info.addons[i].name = v.trim();
                     widget.onChanged();
@@ -358,7 +433,11 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
               ),
               IconButton(
                 tooltip: 'حذف',
-                icon: Icon(Icons.close_rounded, size: 18, color: A2Z.destructiveOf(context)),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: A2Z.destructiveOf(context),
+                ),
                 onPressed: () {
                   info.addons.removeAt(i);
                   _notify();
@@ -371,11 +450,16 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         alignment: AlignmentDirectional.centerStart,
         child: TextButton.icon(
           onPressed: () {
-            info.addons.add(MethodOption(id: _newId('a'), name: '', price: 0, enabled: false));
+            info.addons.add(
+              MethodOption(id: _newId('a'), name: '', price: 0, enabled: false),
+            );
             _notify();
           },
           icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('إضافة إضافة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          label: const Text(
+            'إضافة إضافة',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
         ),
       ),
     ];
@@ -389,9 +473,33 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         spacing: 6,
         runSpacing: 6,
         children: [
-          FlowChoiceChip(label: 'بالوزن فقط', selected: info.sellMode == 'unit', onTap: () { info.sellMode = 'unit'; _notify(); }, color: saleMethodColor(info.method.id, context)),
-          FlowChoiceChip(label: 'بالمبلغ فقط', selected: info.sellMode == 'amount', onTap: () { info.sellMode = 'amount'; _notify(); }, color: saleMethodColor(info.method.id, context)),
-          FlowChoiceChip(label: 'بالوزن أو بالمبلغ', selected: info.sellMode == 'both', onTap: () { info.sellMode = 'both'; _notify(); }, color: saleMethodColor(info.method.id, context)),
+          FlowChoiceChip(
+            label: 'بالوزن فقط',
+            selected: info.sellMode == 'unit',
+            onTap: () {
+              info.sellMode = 'unit';
+              _notify();
+            },
+            color: saleMethodColor(info.method.id, context),
+          ),
+          FlowChoiceChip(
+            label: 'بالمبلغ فقط',
+            selected: info.sellMode == 'amount',
+            onTap: () {
+              info.sellMode = 'amount';
+              _notify();
+            },
+            color: saleMethodColor(info.method.id, context),
+          ),
+          FlowChoiceChip(
+            label: 'بالوزن أو بالمبلغ',
+            selected: info.sellMode == 'both',
+            onTap: () {
+              info.sellMode = 'both';
+              _notify();
+            },
+            color: saleMethodColor(info.method.id, context),
+          ),
         ],
       ),
       const SizedBox(height: 10),
@@ -400,8 +508,24 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         spacing: 6,
         runSpacing: 6,
         children: [
-          FlowChoiceChip(label: 'بالمبلغ (ر.ي)', selected: info.minMode == 'amount', onTap: () { info.minMode = 'amount'; _notify(); }, color: saleMethodColor(info.method.id, context)),
-          FlowChoiceChip(label: 'بالوزن (جرام)', selected: info.minMode == 'grams', onTap: () { info.minMode = 'grams'; _notify(); }, color: saleMethodColor(info.method.id, context)),
+          FlowChoiceChip(
+            label: 'بالمبلغ (ر.ي)',
+            selected: info.minMode == 'amount',
+            onTap: () {
+              info.minMode = 'amount';
+              _notify();
+            },
+            color: saleMethodColor(info.method.id, context),
+          ),
+          FlowChoiceChip(
+            label: 'بالوزن (جرام)',
+            selected: info.minMode == 'grams',
+            onTap: () {
+              info.minMode = 'grams';
+              _notify();
+            },
+            color: saleMethodColor(info.method.id, context),
+          ),
         ],
       ),
       const SizedBox(height: 8),
@@ -410,7 +534,12 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
           controller: _minAmountCtrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-          decoration: methodInputDecoration(context, label: 'أقل مبلغ للبيع (ر.ي)', hint: 'مثال: 1000', suffixText: 'ر.ي'),
+          decoration: methodInputDecoration(
+            context,
+            label: 'أقل مبلغ للبيع (ر.ي)',
+            hint: 'مثال: 1000',
+            suffixText: 'ر.ي',
+          ),
           onChanged: (v) {
             final parsed = Money.parseCur(v);
             info.minAmount = parsed < 0 ? 0 : parsed;
@@ -420,7 +549,9 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         ),
         const SizedBox(height: 6),
         Text(
-          info.minAmount > 0 ? 'لن يتمكن الزبون من الشراء بأقل من هذا المبلغ — يُحوَّل تلقائياً إلى وزن في الخطوة ٣' : 'بدون حد أدنى',
+          info.minAmount > 0
+              ? 'لن يتمكن الزبون من الشراء بأقل من هذا المبلغ — يُحوَّل تلقائياً إلى وزن في الخطوة ٣'
+              : 'بدون حد أدنى',
           style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
         ),
       ] else ...[
@@ -428,7 +559,12 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
           controller: _minGramsCtrl,
           keyboardType: TextInputType.number,
           style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-          decoration: methodInputDecoration(context, label: 'أقل وزن للبيع (جرام)', hint: 'مثال: 250', suffixText: 'جم'),
+          decoration: methodInputDecoration(
+            context,
+            label: 'أقل وزن للبيع (جرام)',
+            hint: 'مثال: 250',
+            suffixText: 'جم',
+          ),
           onChanged: (v) {
             info.minGrams = int.tryParse(v.trim()) ?? 0;
             widget.onChanged();
@@ -452,7 +588,10 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
               label: u.name,
               selected: u.enabled,
               color: saleMethodColor(info.method.id, context),
-              onTap: () { u.enabled = !u.enabled; _notify(); },
+              onTap: () {
+                u.enabled = !u.enabled;
+                _notify();
+              },
             ),
         ],
       ),
@@ -489,8 +628,17 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
         children: [
           for (final a in info.axis1)
             InputChip(
-              label: Text(a, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-              onDeleted: () { info.axis1.remove(a); _notify(); },
+              label: Text(
+                a,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              onDeleted: () {
+                info.axis1.remove(a);
+                _notify();
+              },
               backgroundColor: color.withValues(alpha: 0.08),
               side: BorderSide(color: color.withValues(alpha: 0.3)),
             ),
@@ -503,15 +651,24 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
             child: TextField(
               controller: _axisAddCtrl,
               style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-              decoration: methodInputDecoration(context, hint: 'أضف ${info.axis1Name} (مثال: L أو 128GB)'),
+              decoration: methodInputDecoration(
+                context,
+                hint: 'أضف ${info.axis1Name} (مثال: L أو 128GB)',
+              ),
               onSubmitted: (_) => _addAxis(),
             ),
           ),
           const SizedBox(width: 6),
           FilledButton(
             onPressed: _addAxis,
-            style: FilledButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
-            child: const Text('إضافة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+            style: FilledButton.styleFrom(
+              backgroundColor: color,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            ),
+            child: const Text(
+              'إضافة',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+            ),
           ),
         ],
       ),
@@ -535,10 +692,21 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
                 _notify();
               },
             ),
-          for (final c in info.axis2.where((e) => !kSaleColors.any((k) => k.name == e)))
+          for (final c in info.axis2.where(
+            (e) => !kSaleColors.any((k) => k.name == e),
+          ))
             InputChip(
-              label: Text(c, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-              onDeleted: () { info.axis2.remove(c); _notify(); },
+              label: Text(
+                c,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              onDeleted: () {
+                info.axis2.remove(c);
+                _notify();
+              },
               backgroundColor: color.withValues(alpha: 0.08),
             ),
         ],
@@ -550,15 +718,24 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
             child: TextField(
               controller: _customColorCtrl,
               style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-              decoration: methodInputDecoration(context, hint: 'لون آخر (مثال: كحلي)'),
+              decoration: methodInputDecoration(
+                context,
+                hint: 'لون آخر (مثال: كحلي)',
+              ),
               onSubmitted: (_) => _addCustomColor(),
             ),
           ),
           const SizedBox(width: 6),
           FilledButton(
             onPressed: _addCustomColor,
-            style: FilledButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
-            child: const Text('إضافة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+            style: FilledButton.styleFrom(
+              backgroundColor: color,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            ),
+            child: const Text(
+              'إضافة',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+            ),
           ),
         ],
       ),
@@ -599,7 +776,10 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
   List<Widget> _buildMeasured(BuildContext context) {
     final color = saleMethodColor(info.method.id, context);
     return [
-      _miniTitle(context, 'وحدات البيع (اختر ما يظهر للزبون — السعر لكل وحدة في الخطوة ٣)'),
+      _miniTitle(
+        context,
+        'وحدات البيع (اختر ما يظهر للزبون — السعر لكل وحدة في الخطوة ٣)',
+      ),
       Wrap(
         spacing: 6,
         runSpacing: 6,
@@ -609,20 +789,142 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
               label: u.name,
               selected: u.enabled,
               color: color,
-              onTap: () { u.enabled = !u.enabled; _notify(); },
+              onTap: () {
+                u.enabled = !u.enabled;
+                _notify();
+              },
             ),
         ],
       ),
+      if (info.method.isUnitMulti) ...[
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _customUnitCtrl,
+                decoration: methodInputDecoration(
+                  context,
+                  hint: 'أضف وحدة خاصة (مثال: قلص صغير)',
+                ),
+                onSubmitted: (_) => _addCustomUnit(),
+              ),
+            ),
+            const SizedBox(width: 6),
+            FilledButton.tonal(
+              onPressed: _addCustomUnit,
+              child: const Text('إضافة وحدة'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _miniTitle(context, 'إضافات اختيارية (يُحدد سعرها في الخطوة ٣)'),
+        if (info.addons.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final addon in info.addons)
+                InputChip(
+                  label: Text(addon.name),
+                  onDeleted: () {
+                    info.addons.remove(addon);
+                    _notify();
+                  },
+                ),
+            ],
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _customAddonCtrl,
+                decoration: methodInputDecoration(
+                  context,
+                  hint: 'مثال: ثلج / سكر / نكهة / تغليف',
+                ),
+                onSubmitted: (_) => _addCustomAddon(),
+              ),
+            ),
+            const SizedBox(width: 6),
+            FilledButton.tonal(
+              onPressed: _addCustomAddon,
+              child: const Text('إضافة'),
+            ),
+          ],
+        ),
+      ],
       if (info.method.isMeasured && !info.method.isWeight) ...[
+        if (info.method.calcType == 'meter') ...[
+          const SizedBox(height: 10),
+          _miniTitle(context, 'نمط القياس (للأطوال والمقاسات)'),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              FlowChoiceChip(
+                label: 'طولي (متر)',
+                selected: info.dimensionMode == 'linear',
+                color: color,
+                onTap: () {
+                  info.dimensionMode = 'linear';
+                  _notify();
+                },
+              ),
+              FlowChoiceChip(
+                label: 'طول × عرض',
+                selected: info.dimensionMode == 'area',
+                color: color,
+                onTap: () {
+                  info.dimensionMode = 'area';
+                  _notify();
+                },
+              ),
+              FlowChoiceChip(
+                label: 'طول × عرض × ارتفاع',
+                selected: info.dimensionMode == 'volume',
+                color: color,
+                onTap: () {
+                  info.dimensionMode = 'volume';
+                  _notify();
+                },
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 10),
         _miniTitle(context, 'طريقة البيع للزبون'),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            FlowChoiceChip(label: 'بالوحدة', selected: info.sellMode == 'unit', onTap: () { info.sellMode = 'unit'; _notify(); }, color: color),
-            FlowChoiceChip(label: 'بالمبلغ', selected: info.sellMode == 'amount', onTap: () { info.sellMode = 'amount'; _notify(); }, color: color),
-            FlowChoiceChip(label: 'بالوحدة أو بالمبلغ', selected: info.sellMode == 'both', onTap: () { info.sellMode = 'both'; _notify(); }, color: color),
+            FlowChoiceChip(
+              label: 'بالوحدة',
+              selected: info.sellMode == 'unit',
+              onTap: () {
+                info.sellMode = 'unit';
+                _notify();
+              },
+              color: color,
+            ),
+            FlowChoiceChip(
+              label: 'بالمبلغ',
+              selected: info.sellMode == 'amount',
+              onTap: () {
+                info.sellMode = 'amount';
+                _notify();
+              },
+              color: color,
+            ),
+            FlowChoiceChip(
+              label: 'بالوحدة أو بالمبلغ',
+              selected: info.sellMode == 'both',
+              onTap: () {
+                info.sellMode = 'both';
+                _notify();
+              },
+              color: color,
+            ),
           ],
         ),
       ],
@@ -652,15 +954,93 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
                 _notify();
               },
             ),
+          for (final p in info.prepOptions.where(
+            (value) => !info.method.prepOptions.contains(value),
+          ))
+            InputChip(
+              label: Text(p),
+              onDeleted: () {
+                info.prepOptions.remove(p);
+                _notify();
+              },
+            ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _customPrepCtrl,
+              decoration: methodInputDecoration(
+                context,
+                hint: 'أضف خيار تجهيز خاص',
+              ),
+              onSubmitted: (_) => _addCustomPrep(),
+            ),
+          ),
+          const SizedBox(width: 6),
+          FilledButton.tonal(
+            onPressed: _addCustomPrep,
+            child: const Text('إضافة'),
+          ),
         ],
       ),
     ];
   }
 
+  void _addCustomUnit() {
+    final value = _customUnitCtrl.text.trim();
+    if (value.isEmpty ||
+        info.multiUnits.any(
+          (unit) => unit.name.toLowerCase() == value.toLowerCase(),
+        )) {
+      return;
+    }
+    info.multiUnits.add(MethodUnit(name: value, enabled: true));
+    _customUnitCtrl.clear();
+    _notify();
+  }
+
+  void _addCustomPrep() {
+    final value = _customPrepCtrl.text.trim();
+    if (value.isEmpty ||
+        info.prepOptions.any(
+          (option) => option.toLowerCase() == value.toLowerCase(),
+        )) {
+      return;
+    }
+    info.prepOptions.add(value);
+    _customPrepCtrl.clear();
+    _notify();
+  }
+
+  void _addCustomAddon() {
+    final value = _customAddonCtrl.text.trim();
+    if (value.isEmpty ||
+        info.addons.any(
+          (option) => option.name.toLowerCase() == value.toLowerCase(),
+        )) {
+      return;
+    }
+    info.addons.add(
+      MethodOption(id: _newId('a'), name: value, price: 0, enabled: true),
+    );
+    _customAddonCtrl.clear();
+    _notify();
+  }
+
   Widget _miniTitle(BuildContext context, String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(t, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      t,
+      style: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w900,
+        color: A2Z.inkOf(context),
+      ),
+    ),
+  );
 }
 
 class _ColorPickChip extends StatelessWidget {
@@ -668,7 +1048,12 @@ class _ColorPickChip extends StatelessWidget {
   final String hex;
   final bool selected;
   final VoidCallback onTap;
-  const _ColorPickChip({required this.name, required this.hex, required this.selected, required this.onTap});
+  const _ColorPickChip({
+    required this.name,
+    required this.hex,
+    required this.selected,
+    required this.onTap,
+  });
 
   Color _parse(String h, BuildContext context) {
     final s = h.replaceAll('#', '');
@@ -684,9 +1069,14 @@ class _ColorPickChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? A2Z.primary.withValues(alpha: 0.10) : A2Z.surfaceOf(context),
+          color: selected
+              ? A2Z.primary.withValues(alpha: 0.10)
+              : A2Z.surfaceOf(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? A2Z.primary : A2Z.lineOf(context), width: selected ? 1.4 : 1),
+          border: Border.all(
+            color: selected ? A2Z.primary : A2Z.lineOf(context),
+            width: selected ? 1.4 : 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -694,11 +1084,30 @@ class _ColorPickChip extends StatelessWidget {
             Container(
               width: 16,
               height: 16,
-              decoration: BoxDecoration(color: _parse(hex, context), shape: BoxShape.circle, border: Border.all(color: A2Z.lineOf(context))),
-              child: selected ? Icon(Icons.check_rounded, size: 11, color: _parse(hex, context).computeLuminance() > 0.40 ? Colors.black : Colors.white) : null,
+              decoration: BoxDecoration(
+                color: _parse(hex, context),
+                shape: BoxShape.circle,
+                border: Border.all(color: A2Z.lineOf(context)),
+              ),
+              child: selected
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 11,
+                      color: _parse(hex, context).computeLuminance() > 0.40
+                          ? Colors.black
+                          : Colors.white,
+                    )
+                  : null,
             ),
             const SizedBox(width: 5),
-            Text(name, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+            Text(
+              name,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: A2Z.inkOf(context),
+              ),
+            ),
           ],
         ),
       ),

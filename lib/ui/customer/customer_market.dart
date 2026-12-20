@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 // A2Z HORIZON — السوق التجاري بتجربة عالمية (MarketTab 1:1 Parity)
 // مطابقة كاملة 1:1 لـ client-market.tsx في Next.js
 // شريط علوي ذهبي • تصنيفات كبرى • شبكة منتجات بصور حقيقية • متاجر السوق • طلباتي • استفساراتي • فلترة ذكية
@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/sale_methods.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
@@ -18,14 +19,35 @@ import '../common/premium.dart';
 import '../common/widgets.dart';
 // v16.40 (المرحلة ب1): نظام التصميم A2Z Design Language 2.0 (نستثني A2ZAppBar القديم من widgets)
 import '../design/a2z_design.dart' hide A2ZAppBar;
+import '../design/a2z_responsive.dart';
 import 'customer_checkout_view.dart';
 import 'customer_order_tracking_view.dart';
 import 'customer_store_details_view.dart';
+import 'method_storefront_view.dart';
 import 'customer_self_shopping_scanner_dialog.dart';
 import 'customer_wallet_pages.dart';
 import 'customer_chat_inbox_view.dart';
 // v16.9.3 (REQ العميل): صفحة المفضلة المستقلة — دخول من شريط السوق ومن قسم المفضلة
 import 'customer_favorites_page.dart';
+
+/// Mirror the reference market's ready list while preserving unlimited and
+/// time based products that do not use a finite stock counter.
+bool customerMarketProductIsReady(Product product) {
+  final info = ProductMethodInfo.fromProduct(product);
+  if (!info.priced) return false;
+  return product.stock > 0 || product.isOnDemand || product.isTimeBased;
+}
+
+bool customerMarketProductMatchesQuery(Product product, String query) {
+  final normalizedQuery = normalizeArabic(query);
+  if (normalizedQuery.isEmpty) return true;
+  return [
+    product.name,
+    product.desc,
+    product.category,
+    product.barcode,
+  ].any((value) => normalizeArabic(value).contains(normalizedQuery));
+}
 
 // ============================================================
 // فلتر الدولة في السوق (إصلاح: كان الخيار معروضاً بلا أي أثر على النتائج)
@@ -34,14 +56,71 @@ import 'customer_favorites_page.dart';
 // وكل مدينة أخرى تُعد يمنية ما لم يُسعّر المتجر بالريال السعودي.
 // ============================================================
 const List<String> _kYemenStoreCities = [
-  'صنعاء', 'عدن', 'تعز', 'حضرموت', 'المكلا', 'إب', 'الحديدة', 'ذمار', 'مأرب', 'سيئون', 'شبوة', 'البيضاء', 'لحج', 'أبين', 'الجوف', 'ريمة', 'المحويت', 'عمران', 'سقطرى', 'المهرة',
+  'صنعاء',
+  'عدن',
+  'تعز',
+  'حضرموت',
+  'المكلا',
+  'إب',
+  'الحديدة',
+  'ذمار',
+  'مأرب',
+  'سيئون',
+  'شبوة',
+  'البيضاء',
+  'لحج',
+  'أبين',
+  'الجوف',
+  'ريمة',
+  'المحويت',
+  'عمران',
+  'سقطرى',
+  'المهرة',
 ];
 const List<String> _kSaudiStoreCities = [
-  'الرياض', 'جدة', 'مكة', 'مكة المكرمة', 'المدينة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الظهران', 'القطيف', 'الطائف', 'تبوك', 'أبها', 'حائل', 'بريدة', 'عنيزة', 'القصيم', 'ينبع', 'الجبيل', 'الأحساء', 'الهفوف', 'جازان', 'نجران', 'سكاكا', 'القنفذة', 'الليث', 'الزلفي',
+  'الرياض',
+  'جدة',
+  'مكة',
+  'مكة المكرمة',
+  'المدينة',
+  'المدينة المنورة',
+  'الدمام',
+  'الخبر',
+  'الظهران',
+  'القطيف',
+  'الطائف',
+  'تبوك',
+  'أبها',
+  'حائل',
+  'بريدة',
+  'عنيزة',
+  'القصيم',
+  'ينبع',
+  'الجبيل',
+  'الأحساء',
+  'الهفوف',
+  'جازان',
+  'نجران',
+  'سكاكا',
+  'القنفذة',
+  'الليث',
+  'الزلفي',
 ];
 // مناطق/مدن كل دولة تُعرض في ورقة التخصيص — قائمة «الكل» تجمع الدولتين
 const Map<String, List<String>> _kRegionsByCountry = {
-  'الكل': ['صنعاء', 'عدن', 'تعز', 'حضرموت', 'إب', 'الحديدة', 'الرياض', 'جدة', 'مكة', 'المدينة', 'الدمام'],
+  'الكل': [
+    'صنعاء',
+    'عدن',
+    'تعز',
+    'حضرموت',
+    'إب',
+    'الحديدة',
+    'الرياض',
+    'جدة',
+    'مكة',
+    'المدينة',
+    'الدمام',
+  ],
   'اليمن': ['صنعاء', 'عدن', 'تعز', 'حضرموت', 'إب', 'الحديدة'],
   'السعودية': ['الرياض', 'جدة', 'مكة', 'المدينة', 'الدمام'],
 };
@@ -51,9 +130,14 @@ String _storeCountryOf(Store s) {
   final city = s.city.trim();
   if (_kSaudiStoreCities.contains(city)) return 'السعودية';
   // احتياط: مدينة مجهولة مع تسعير بالريال السعودي دالة على نشاط سعودي
-  if (s.currency == 'SAR' && !_kYemenStoreCities.contains(city)) return 'السعودية';
+  if (s.currency == 'SAR' && !_kYemenStoreCities.contains(city))
+    return 'السعودية';
   return 'اليمن';
 }
+
+/// عدد أعمدة منتجات السوق وفق العرض المتاح داخل الحاوية، لا عرض الجهاز كله.
+int customerMarketProductColumnsForWidth(double width) =>
+    A2ZResponsive.gridColumns(width, compact: 2, medium: 3, expanded: 4);
 
 class MarketScreen extends StatefulWidget {
   // v16.9.11: حُذف onGoToPage مع مؤشر النقاط — التنقل بين الواجهات الثلاث
@@ -65,7 +149,8 @@ class MarketScreen extends StatefulWidget {
 }
 
 class _MarketScreenState extends State<MarketScreen> {
-  Future<void> _addToCart(Product p) async => await _quickAdd(p, context.read<AppState>());
+  Future<void> _addToCart(Product p) async =>
+      await _quickAdd(p, context.read<AppState>());
 
   // Navigation views: 'browse' | 'orders' | 'inquiries'
   String _view = 'browse';
@@ -75,23 +160,25 @@ class _MarketScreenState extends State<MarketScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _storeCat = 'الكل';
   String _productCat = 'الكل';
-  String _mainServiceCat = 'الكل'; // 'الكل' | 'محلات ومنتجات' | 'مهن وأعمال' | 'مزوّدو الخدمات والتكاملات' (Rule 5 Image 1)
+  String _mainServiceCat =
+      'الكل'; // 'الكل' | 'محلات ومنتجات' | 'مهن وأعمال' | 'مزوّدو الخدمات والتكاملات' (Rule 5 Image 1)
   String _subServiceCat = 'الكل';
   bool _deliveryOnly = false;
   bool _merchantDeliveryOnly = false; // خدمات وتوصيل التاجر (Rule 2)
   bool _platformDeliveryOnly = false; // خدمات وتوصيل المنصة (Rule 2)
-  bool _offersOnly = false;           // العروض (Rule 2)
-  bool _isMapView = false;            // العرض الشبكي مقابل الخريطة (Rule 6)
+  bool _offersOnly = false; // العروض (Rule 2)
+  bool _isMapView = false; // العرض الشبكي مقابل الخريطة (Rule 6)
   bool _favOnly = false;
-  String _sortMode = 'newest';        // 'newest' | 'price-asc' | 'price-desc'
+  String _sortMode = 'newest'; // 'newest' | 'price-asc' | 'price-desc'
 
   // Customization filters (Rule 5)
-  String _selectedCountry = 'الكل';   // الدولة (اليمن, السعودية)
-  String _selectedRegion = 'الكل';    // المنطقة / المحافظة (صنعاء, عدن, تعز, حضرموت, إب, الحديدة)
-  bool _verifiedStoreOnly = false;    // المتجر الموثق
-  bool _topRatedOnly = false;         // الأعلى تقييماً (rating >= 4.5)
-  bool _nearYouOnly = false;          // بالقرب منك
-  String _merchantCurrency = 'الكل';  // سياق عملة بيع التاجر (YER, SAR, USD)
+  String _selectedCountry = 'الكل'; // الدولة (اليمن, السعودية)
+  String _selectedRegion =
+      'الكل'; // المنطقة / المحافظة (صنعاء, عدن, تعز, حضرموت, إب, الحديدة)
+  bool _verifiedStoreOnly = false; // المتجر الموثق
+  bool _topRatedOnly = false; // الأعلى تقييماً (rating >= 4.5)
+  bool _nearYouOnly = false; // بالقرب منك
+  String _merchantCurrency = 'الكل'; // سياق عملة بيع التاجر (YER, SAR, USD)
 
   // Active search location for Market (without altering saved delivery address - Rule 4)
   String _activeSearchLocation = 'صنعاء، اليمن';
@@ -100,7 +187,8 @@ class _MarketScreenState extends State<MarketScreen> {
   int? _addedFlashId;
 
   // v16.21: مفتاح بانر الإعلانات الحي — يجدد إعلاناته عند السحب للتحديث
-  final GlobalKey<_AdBannerCarouselState> _adBannerKey = GlobalKey<_AdBannerCarouselState>();
+  final GlobalKey<_AdBannerCarouselState> _adBannerKey =
+      GlobalKey<_AdBannerCarouselState>();
 
   // v16.5: موقع زر المحادثة المباشرة العائم (dx من اليمين، dy من الأسفل) — قابل للسحب بأي اتجاه
   Offset _chatPos = const Offset(14, 175);
@@ -109,29 +197,74 @@ class _MarketScreenState extends State<MarketScreen> {
   static const List<Map<String, dynamic>> _categories = [
     {'key': 'الكل', 'label': 'الكل', 'icon': Icons.public_rounded},
     {'key': 'مطاعم', 'label': 'مطاعم', 'icon': Icons.restaurant_rounded},
-    {'key': 'صيدليات', 'label': 'صيدليات', 'icon': Icons.local_pharmacy_rounded},
-    {'key': 'سوبرماركت', 'label': 'سوبرماركت', 'icon': Icons.shopping_cart_rounded},
-    {'key': 'منتجات منزلية', 'label': 'منتجات منزلية', 'icon': Icons.home_rounded},
-    {'key': 'محطات وقود', 'label': 'محطات وقود', 'icon': Icons.local_gas_station_rounded},
-    {'key': 'خدمات وتجهيزات', 'label': 'خدمات', 'icon': Icons.menu_book_rounded},
+    {
+      'key': 'صيدليات',
+      'label': 'صيدليات',
+      'icon': Icons.local_pharmacy_rounded,
+    },
+    {
+      'key': 'سوبرماركت',
+      'label': 'سوبرماركت',
+      'icon': Icons.shopping_cart_rounded,
+    },
+    {
+      'key': 'منتجات منزلية',
+      'label': 'منتجات منزلية',
+      'icon': Icons.home_rounded,
+    },
+    {
+      'key': 'محطات وقود',
+      'label': 'محطات وقود',
+      'icon': Icons.local_gas_station_rounded,
+    },
+    {
+      'key': 'خدمات وتجهيزات',
+      'label': 'خدمات',
+      'icon': Icons.menu_book_rounded,
+    },
   ];
 
   // الخدمات والأنشطة الكبرى الثلاث للمنصة (تعديلات زياد - صورة 1)
-  static const Map<String, ({String emoji, String iconLabel, List<String> subs})> _platformMainServices = {
+  static const Map<
+    String,
+    ({String emoji, String iconLabel, List<String> subs})
+  >
+  _platformMainServices = {
     'محلات ومنتجات': (
       emoji: '🏬',
       iconLabel: 'محلات ومنتجات',
-      subs: ['الكل', 'مطاعم وكافيهات', 'سوبرماركت وبقالة', 'صيدليات ومستلزمات', 'ملابس وأزياء', 'أجهزة ومنتجات منزلية', 'حلويات ومخبوزات'],
+      subs: [
+        'الكل',
+        'مطاعم وكافيهات',
+        'سوبرماركت وبقالة',
+        'صيدليات ومستلزمات',
+        'ملابس وأزياء',
+        'أجهزة ومنتجات منزلية',
+        'حلويات ومخبوزات',
+      ],
     ),
     'مهن وأعمال': (
       emoji: '🛠️',
       iconLabel: 'مهن وأعمال',
-      subs: ['الكل', 'صيانة ومقاولات', 'ورش وصيانة سيارات', 'فنيون ومهنيون', 'استشارات وتصميم', 'توصيل وخدمات لوجستية'],
+      subs: [
+        'الكل',
+        'صيانة ومقاولات',
+        'ورش وصيانة سيارات',
+        'فنيون ومهنيون',
+        'استشارات وتصميم',
+        'توصيل وخدمات لوجستية',
+      ],
     ),
     'مزوّدو الخدمات والتكاملات': (
       emoji: '🌐',
       iconLabel: 'مزوّدو الخدمات والتكاملات',
-      subs: ['الكل', 'استضافات وسيرفرات', 'بوابات دفع إلكترونية', 'خدمات رسائل SMS وAPI', 'حلول برمجية وسحابية'],
+      subs: [
+        'الكل',
+        'استضافات وسيرفرات',
+        'بوابات دفع إلكترونية',
+        'خدمات رسائل SMS وAPI',
+        'حلول برمجية وسحابية',
+      ],
     ),
   };
 
@@ -171,7 +304,11 @@ class _MarketScreenState extends State<MarketScreen> {
     try {
       // v16.18: التخزين في قاعدة البيانات لكل مستخدم — يعمل عبر الجهاز نفسه دائماً
       // إصلاح تدقيق: نكتب القاعدة أولاً ثم نُحدّث القلب والرسالة من النتيجة الفعلية
-      final added = await app.repo.toggleFavorite(userId: app.me!.id, kind: 'PRODUCT', refId: productId);
+      final added = await app.repo.toggleFavorite(
+        userId: app.me!.id,
+        kind: 'PRODUCT',
+        refId: productId,
+      );
       if (!mounted) return;
       setState(() {
         if (added) {
@@ -194,7 +331,10 @@ class _MarketScreenState extends State<MarketScreen> {
 
   Future<void> _quickAdd(Product p, AppState app) async {
     if (app.me == null) {
-      A2ZToast.error(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة');
+      A2ZToast.error(
+        context,
+        'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة',
+      );
       return;
     }
     // v16.19 من الملف المرجعي المحدّث: منتج التشكيلات (مقاس/لون/سعة/RAM)
@@ -208,15 +348,24 @@ class _MarketScreenState extends State<MarketScreen> {
           A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
           return;
         }
-        A2ZToast.info(context, 'اختر ${p.variantsJson.trim().isNotEmpty ? 'اللون و' : ''}المقاس أولاً ثم أضف للسلة');
+        A2ZToast.info(
+          context,
+          'اختر ${p.variantsJson.trim().isNotEmpty ? 'اللون و' : ''}المقاس أولاً ثم أضف للسلة',
+        );
         _openStoreDetails(store);
       } catch (_) {
-        if (mounted) A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
+        if (mounted)
+          A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
       }
       return;
     }
     try {
-      await app.orders.addToCart(app.me!.id, p.id, 1, deliveryMode: app.shoppingMode);
+      await app.orders.addToCart(
+        app.me!.id,
+        p.id,
+        1,
+        deliveryMode: app.shoppingMode,
+      );
       if (!mounted) return;
       setState(() => _addedFlashId = p.id);
       A2ZToast.success(context, 'أُضيف «${p.name}» إلى السلة بنجاح ✓');
@@ -229,17 +378,28 @@ class _MarketScreenState extends State<MarketScreen> {
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString();
-      if (msg.contains('MERCHANT_DELIVERY_LOCK:') || msg.contains('SELF_SHOPPING_LOCK:')) {
-        final clean = msg.replaceAll(RegExp(r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:)'), '').trim();
+      if (msg.contains('MERCHANT_DELIVERY_LOCK:') ||
+          msg.contains('SELF_SHOPPING_LOCK:')) {
+        final clean = msg
+            .replaceAll(
+              RegExp(r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:)'),
+              '',
+            )
+            .trim();
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('متجر مختلف في السلة'),
-            content: Text(clean.isNotEmpty
-                ? clean
-                : 'لا يمكن جمع منتجات من متاجر مختلفة في وضع التوصيل الفردي أو التسوق الذاتي. يمكنك التبديل لمكاتب توصيل المنصة أو إفراغ السلة.'),
+            content: Text(
+              clean.isNotEmpty
+                  ? clean
+                  : 'لا يمكن جمع منتجات من متاجر مختلفة في وضع التوصيل الفردي أو التسوق الذاتي. يمكنك التبديل لمكاتب توصيل المنصة أو إفراغ السلة.',
+            ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
               OutlinedButton(
                 onPressed: () async {
                   Navigator.pop(ctx);
@@ -266,7 +426,10 @@ class _MarketScreenState extends State<MarketScreen> {
           .replaceFirst(RegExp(r'^.*?(MERCHANT_UNSUPPORTED:|OpFail:\s*)'), '')
           .replaceFirst(RegExp(r'^Exception:\s*'), '')
           .trim();
-      A2ZToast.error(context, cleanMsg.isNotEmpty ? cleanMsg : 'تعذر إضافة «${p.name}» إلى السلة');
+      A2ZToast.error(
+        context,
+        cleanMsg.isNotEmpty ? cleanMsg : 'تعذر إضافة «${p.name}» إلى السلة',
+      );
     }
   }
 
@@ -277,6 +440,33 @@ class _MarketScreenState extends State<MarketScreen> {
     ).then((_) {
       if (mounted) context.read<AppState>().bump();
     });
+  }
+
+  Future<void> _openMarketProduct(Product product, Store store) async {
+    final app = context.read<AppState>();
+    List<ProductVariant> variants = const [];
+    try {
+      variants = await app.repo.variantsOf(product.id);
+    } catch (_) {
+      // The product detail page can still show the product's base information.
+    }
+    if (!mounted) return;
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MethodProductDetailPage(
+          product: product,
+          info: ProductMethodInfo.fromProduct(product),
+          variants: variants,
+          store: store,
+          isFav: _favorites.contains(product.id),
+          onToggleFav: () {
+            _toggleFavorite(product.id);
+          },
+        ),
+      ),
+    );
+    if (mounted) app.bump();
   }
 
   @override
@@ -310,13 +500,17 @@ class _MarketScreenState extends State<MarketScreen> {
                 child: _buildFloatingCart(app),
               ),
 
-              // v16.5 (REQ العميل): المحادثة المباشرة عائمة مثل السلة —
-              // قابلة للسحب في أي اتجاه
-              Positioned(
-                right: _chatPos.dx.clamp(4.0, MediaQuery.sizeOf(context).width - 64.0).toDouble(),
-                bottom: _chatPos.dy.clamp(4.0, MediaQuery.sizeOf(context).height - 220.0).toDouble(),
-                child: _buildDraggableChat(app),
-              ),
+            // v16.5 (REQ العميل): المحادثة المباشرة عائمة مثل السلة —
+            // قابلة للسحب في أي اتجاه
+            Positioned(
+              right: _chatPos.dx
+                  .clamp(4.0, MediaQuery.sizeOf(context).width - 64.0)
+                  .toDouble(),
+              bottom: _chatPos.dy
+                  .clamp(4.0, MediaQuery.sizeOf(context).height - 220.0)
+                  .toDouble(),
+              child: _buildDraggableChat(app),
+            ),
           ],
         ),
       ),
@@ -337,13 +531,19 @@ class _MarketScreenState extends State<MarketScreen> {
       builder: (context, snap) {
         // إصلاح: عند فشل التحميل نعرض بطاقة إعادة محاولة بدل قائمة فارغة صامتة
         if (snap.hasError) {
-          return ErrorRetryCard(label: 'تعذر تحميل السوق', onRetry: () => context.read<AppState>().bump());
+          return ErrorRetryCard(
+            label: 'تعذر تحميل السوق',
+            onRetry: () => context.read<AppState>().bump(),
+          );
         }
         final stores = (snap.data?[0] as List<Store>?) ?? [];
         final allProducts = (snap.data?[1] as List<Product>?) ?? [];
         final offers = (snap.data?[2] as List<MerchantOffer>?) ?? [];
         final offerStoreIds = offers.map((o) => o.storeId).toSet();
-        final offerProductIds = offers.where((o) => o.productId != null).map((o) => o.productId!).toSet();
+        final offerProductIds = offers
+            .where((o) => o.productId != null)
+            .map((o) => o.productId!)
+            .toSet();
         // فهرس المتاجر بالمعرّف — بديل آمن لـ firstWhere/orElse: stores.first الذي ينهار عند فراغ القائمة
         final storeById = {for (final s in stores) s.id: s};
 
@@ -354,21 +554,35 @@ class _MarketScreenState extends State<MarketScreen> {
           if (!s.active || !s.openByHours) {
             return false;
           }
-          if (_storeCat != 'الكل' && s.category != _storeCat && !s.category.contains(_storeCat)) {
+          if (_storeCat != 'الكل' &&
+              s.category != _storeCat &&
+              !s.category.contains(_storeCat)) {
             return false;
           }
           // العروض فقط: تُبقى المتاجر التي لديها عرض نشط
           if (_offersOnly && !offerStoreIds.contains(s.id)) return false;
-          if (_deliveryOnly && !s.supportsMerchantDelivery && !s.supportsPlatformDelivery) return false;
-          if (_merchantDeliveryOnly && !s.supportsMerchantDelivery) return false;
-          if (_platformDeliveryOnly && !s.supportsPlatformDelivery) return false;
+          if (_deliveryOnly &&
+              !s.supportsMerchantDelivery &&
+              !s.supportsPlatformDelivery)
+            return false;
+          if (_merchantDeliveryOnly && !s.supportsMerchantDelivery)
+            return false;
+          if (_platformDeliveryOnly && !s.supportsPlatformDelivery)
+            return false;
           if (_verifiedStoreOnly && s.status != 'ACTIVE') return false;
           if (_topRatedOnly && s.rating < 4.5) return false;
-          if (_merchantCurrency != 'الكل' && s.currency != _merchantCurrency) return false;
-          if (_selectedRegion != 'الكل' && s.city != _selectedRegion) return false;
+          if (_merchantCurrency != 'الكل' && s.currency != _merchantCurrency)
+            return false;
+          if (_selectedRegion != 'الكل' && s.city != _selectedRegion)
+            return false;
           // فلتر الدولة — يُشتق من مدينة المتجر (انظر _storeCountryOf)
-          if (_selectedCountry != 'الكل' && _storeCountryOf(s) != _selectedCountry) return false;
-          if (_searchQ.isNotEmpty && !s.name.contains(_searchQ) && !s.category.contains(_searchQ)) {
+          if (_selectedCountry != 'الكل' &&
+              _storeCountryOf(s) != _selectedCountry)
+            return false;
+          final normalizedStoreQuery = normalizeArabic(_searchQ);
+          if (normalizedStoreQuery.isNotEmpty &&
+              !normalizeArabic(s.name).contains(normalizedStoreQuery) &&
+              !normalizeArabic(s.category).contains(normalizedStoreQuery)) {
             return false;
           }
           return true;
@@ -386,27 +600,25 @@ class _MarketScreenState extends State<MarketScreen> {
 
         // تصفية المنتجات حسب الفئات والبحث والمفضلة والتوصيل ومتاجر التصفية
         final filteredProducts = allProducts.where((p) {
+          if (!customerMarketProductIsReady(p)) return false;
           if (!filteredStoreIds.contains(p.storeId)) {
             return false;
           }
           // بحث
-          if (_searchQ.isNotEmpty) {
-            final q = _searchQ.trim();
-            final matchName = p.name.contains(q);
-            final matchDesc = p.desc.contains(q);
-            final matchCat = p.category.contains(q);
-            final matchBarcode = p.barcode.contains(q);
-            if (!matchName && !matchDesc && !matchCat && !matchBarcode) return false;
-          }
+          if (!customerMarketProductMatchesQuery(p, _searchQ)) return false;
           // فئة المتجر
           if (_storeCat != 'الكل') {
             final st = storeById[p.storeId];
-            if (st == null || (st.category != _storeCat && !(st.category.contains(_storeCat)))) {
+            if (st == null ||
+                (st.category != _storeCat &&
+                    !(st.category.contains(_storeCat)))) {
               return false;
             }
           }
           // العروض الحصرية فقط: متجر المنتج أو المنتج نفسه لديه عرض نشط
-          if (_offersOnly && !offerStoreIds.contains(p.storeId) && !offerProductIds.contains(p.id)) {
+          if (_offersOnly &&
+              !offerStoreIds.contains(p.storeId) &&
+              !offerProductIds.contains(p.id)) {
             return false;
           }
           // فئة المنتج التفصيلية
@@ -417,26 +629,44 @@ class _MarketScreenState extends State<MarketScreen> {
           if (_mainServiceCat != 'الكل') {
             final stCategory = storeById[p.storeId]?.category ?? '';
             final stName = storeById[p.storeId]?.name ?? '';
-            final combined = '${p.category} ${p.name} $stCategory $stName'.toLowerCase();
+            final combined = '${p.category} ${p.name} $stCategory $stName'
+                .toLowerCase();
             if (_mainServiceCat == 'محلات ومنتجات') {
-              final isStoreProd = combined.contains('مطعم') || combined.contains('وجب') ||
-                  combined.contains('سوبرماركت') || combined.contains('غذائ') ||
-                  combined.contains('صيدلي') || combined.contains('دواء') ||
-                  combined.contains('ملابس') || combined.contains('أزياء') ||
-                  combined.contains('أجهزة') || combined.contains('منزل') ||
-                  stCategory.contains('مطاعم') || stCategory.contains('صيدليات') || stCategory.contains('سوبرماركت');
+              final isStoreProd =
+                  combined.contains('مطعم') ||
+                  combined.contains('وجب') ||
+                  combined.contains('سوبرماركت') ||
+                  combined.contains('غذائ') ||
+                  combined.contains('صيدلي') ||
+                  combined.contains('دواء') ||
+                  combined.contains('ملابس') ||
+                  combined.contains('أزياء') ||
+                  combined.contains('أجهزة') ||
+                  combined.contains('منزل') ||
+                  stCategory.contains('مطاعم') ||
+                  stCategory.contains('صيدليات') ||
+                  stCategory.contains('سوبرماركت');
               if (!isStoreProd && !combined.contains('منتج')) return false;
             } else if (_mainServiceCat == 'مهن وأعمال') {
-              final isService = combined.contains('خدم') || combined.contains('مهن') ||
-                  combined.contains('صيان') || combined.contains('ورش') ||
-                  combined.contains('فني') || combined.contains('تجهيز') ||
+              final isService =
+                  combined.contains('خدم') ||
+                  combined.contains('مهن') ||
+                  combined.contains('صيان') ||
+                  combined.contains('ورش') ||
+                  combined.contains('فني') ||
+                  combined.contains('تجهيز') ||
                   stCategory.contains('خدمات');
               if (!isService) return false;
             } else if (_mainServiceCat == 'مزوّدو الخدمات والتكاملات') {
-              final isProvider = combined.contains('استضاف') || combined.contains('سيرفر') ||
-                  combined.contains('دفع') || combined.contains('sms') ||
-                  combined.contains('api') || combined.contains('سحاب') ||
-                  combined.contains('تكامل') || combined.contains('برمج');
+              final isProvider =
+                  combined.contains('استضاف') ||
+                  combined.contains('سيرفر') ||
+                  combined.contains('دفع') ||
+                  combined.contains('sms') ||
+                  combined.contains('api') ||
+                  combined.contains('سحاب') ||
+                  combined.contains('تكامل') ||
+                  combined.contains('برمج');
               if (!isProvider) return false;
             }
           }
@@ -451,7 +681,9 @@ class _MarketScreenState extends State<MarketScreen> {
           // التوصيل المتاح فقط
           if (_deliveryOnly) {
             final st = storeById[p.storeId];
-            if (st == null || (!st.supportsMerchantDelivery && !st.supportsPlatformDelivery)) return false;
+            if (st == null ||
+                (!st.supportsMerchantDelivery && !st.supportsPlatformDelivery))
+              return false;
           }
           return true;
         }).toList();
@@ -472,14 +704,23 @@ class _MarketScreenState extends State<MarketScreen> {
           },
           color: A2Z.primary,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, app.cartCount > 0 ? 155 : 108),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              app.cartCount > 0 ? 155 : 108,
+            ),
             children: [
               // 1. الشريط العلوي المبسّط (4 أدوات رئيسية)
               _buildTopGoldBar(app, me, stores),
               const SizedBox(height: 12),
 
               // 2. مساحة إعلانية أعلى السوق (بث حي من حملات الإعلانات النشطة)
-              _AdBannerCarousel(key: _adBannerKey, stores: stores, onOpenStore: _openStoreDetails),
+              _AdBannerCarousel(
+                key: _adBannerKey,
+                stores: stores,
+                onOpenStore: _openStoreDetails,
+              ),
 
               // 3. شريط البحث الذكي مع كاميرا وموقع
               _buildSearchBar(),
@@ -497,8 +738,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 // على «العروض» فقط — قسم لكل متجر بعروضه النشطة
                 _buildOffersSectionsView(filteredStores, offers, app),
               ] else ...[
-                if (snap.connectionState == ConnectionState.waiting && allProducts.isEmpty)
-                  const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
+                if (snap.connectionState == ConnectionState.waiting &&
+                    allProducts.isEmpty)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
                 else if (filteredProducts.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(32),
@@ -512,7 +759,9 @@ class _MarketScreenState extends State<MarketScreen> {
                         Icon(
                           _offersOnly
                               ? Icons.local_offer_rounded
-                              : (_favOnly ? Icons.favorite_border_rounded : Icons.search_rounded),
+                              : (_favOnly
+                                    ? Icons.favorite_border_rounded
+                                    : Icons.search_rounded),
                           size: 40,
                           color: A2Z.ink3Of(context),
                         ),
@@ -521,18 +770,25 @@ class _MarketScreenState extends State<MarketScreen> {
                           _offersOnly
                               ? 'لا توجد عروض نشطة حالياً'
                               : _favOnly
-                                  ? 'لا توجد عناصر في المفضلة بعد'
-                                  : 'لا توجد منتجات مطابقة للبحث أو الفلتر',
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context)),
+                              ? 'لا توجد عناصر في المفضلة بعد'
+                              : 'لا توجد منتجات مطابقة للبحث أو الفلتر',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                            color: A2Z.inkOf(context),
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           _offersOnly
                               ? 'أوقف فلتر «العروض» من الشريط العلوي لتصفح كل المنتجات'
                               : _favOnly
-                                  ? 'انقر على رمز القلب ♥ بجانب أي منتج لحفظه هنا'
-                                  : 'جرّب تعديل كلمة البحث أو اختيار فئة أخرى',
-                          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                              ? 'انقر على رمز القلب ♥ بجانب أي منتج لحفظه هنا'
+                              : 'جرّب تعديل كلمة البحث أو اختيار فئة أخرى',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: A2Z.ink3Of(context),
+                          ),
                         ),
                       ],
                     ),
@@ -563,7 +819,8 @@ class _MarketScreenState extends State<MarketScreen> {
   // 1. الشريط العلوي الذهبي الملكي (Top Tools Bar — Rule 2: الأدوات الست بالترتيب)
   // ============================================================
   Widget _buildTopGoldBar(AppState app, User? me, List<Store> stores) {
-    final hasCustomFilter = _productCat != 'الكل' ||
+    final hasCustomFilter =
+        _productCat != 'الكل' ||
         _selectedCountry != 'الكل' ||
         _selectedRegion != 'الكل' ||
         _verifiedStoreOnly ||
@@ -603,7 +860,12 @@ class _MarketScreenState extends State<MarketScreen> {
                     _platformDeliveryOnly = false;
                   }
                 });
-                A2ZToast.info(context, _offersOnly ? 'عرض العروض الحصرية للمتاجر فقط' : 'عرض كافة المنتجات');
+                A2ZToast.info(
+                  context,
+                  _offersOnly
+                      ? 'عرض العروض الحصرية للمتاجر فقط'
+                      : 'عرض كافة المنتجات',
+                );
               },
             ),
             _vDivider(),
@@ -611,7 +873,9 @@ class _MarketScreenState extends State<MarketScreen> {
             // 3) العملة
             _marketToolPill(
               icon: Icons.currency_exchange_rounded,
-              label: app.activePocketCurrency == 'YER' ? 'YER-N' : app.activePocketCurrency,
+              label: app.activePocketCurrency == 'YER'
+                  ? 'YER-N'
+                  : app.activePocketCurrency,
               active: false,
               ltrLabel: true,
               onTap: () => _openRatesSheet(app),
@@ -684,7 +948,12 @@ class _MarketScreenState extends State<MarketScreen> {
   // التبديل بين العرض الشبكي وعرض الخريطة (Rule 6: Grid vs Map View Toggle)
   // ============================================================
   // v16.5: زر مصغّر لتبديل العرض الشبكي/الخريطة داخل شريط البحث
-  Widget _viewModeMiniBtn({required IconData icon, required bool active, required VoidCallback onTap, required String tooltip}) {
+  Widget _viewModeMiniBtn({
+    required IconData icon,
+    required bool active,
+    required VoidCallback onTap,
+    required String tooltip,
+  }) {
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -696,10 +965,16 @@ class _MarketScreenState extends State<MarketScreen> {
           decoration: BoxDecoration(
             color: active ? A2Z.royalBlue : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: active ? A2Z.royalBlue : A2Z.lineOf(context)),
+            border: Border.all(
+              color: active ? A2Z.royalBlue : A2Z.lineOf(context),
+            ),
           ),
           alignment: Alignment.center,
-          child: Icon(icon, size: 17, color: active ? Colors.white : A2Z.ink3Of(context)),
+          child: Icon(
+            icon,
+            size: 17,
+            color: active ? Colors.white : A2Z.ink3Of(context),
+          ),
         ),
       ),
     );
@@ -743,13 +1018,22 @@ class _MarketScreenState extends State<MarketScreen> {
       ],
       actions: [
         () => _openCategoriesSheet(),
-        () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerCheckoutView())),
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const CustomerCheckoutView()),
+        ),
         () => setState(() => _view = 'orders'),
         () async {
-          await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFavoritesPage()));
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const CustomerFavoritesPage()),
+          );
           if (mounted) await _loadFavorites();
         },
-        () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage())),
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const RewardsPage()),
+        ),
       ],
     );
   }
@@ -761,7 +1045,9 @@ class _MarketScreenState extends State<MarketScreen> {
       barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: A2Z.surfaceOf(context),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
@@ -772,7 +1058,14 @@ class _MarketScreenState extends State<MarketScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('تصفح حسب الفئة', style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w900, fontSize: 16)),
+                  Text(
+                    'تصفح حسب الفئة',
+                    style: TextStyle(
+                      color: A2Z.inkOf(context),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16,
+                    ),
+                  ),
                   if (_storeCat != 'الكل')
                     TextButton(
                       onPressed: () {
@@ -804,11 +1097,17 @@ class _MarketScreenState extends State<MarketScreen> {
                       decoration: BoxDecoration(
                         color: sel ? A2Z.royalBlue : A2Z.softBgOf(context),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: sel ? A2Z.royalBlue : A2Z.lineOf(context)),
+                        border: Border.all(
+                          color: sel ? A2Z.royalBlue : A2Z.lineOf(context),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          Icon(c['icon'] as IconData, size: 17, color: sel ? Colors.white : A2Z.primaryOf(context)),
+                          Icon(
+                            c['icon'] as IconData,
+                            size: 17,
+                            color: sel ? Colors.white : A2Z.primaryOf(context),
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -822,7 +1121,12 @@ class _MarketScreenState extends State<MarketScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (sel) const Icon(Icons.check_circle_rounded, size: 15, color: Colors.white),
+                          if (sel)
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
                         ],
                       ),
                     ),
@@ -837,13 +1141,18 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   // قسم العروض عند تفعيل زر «العروض» — الأحدث أولاً مع حماية من المتاجر المجهولة
-  Widget _buildOffersSectionsView(List<Store> stores, List<MerchantOffer> offers, AppState app) {
+  Widget _buildOffersSectionsView(
+    List<Store> stores,
+    List<MerchantOffer> offers,
+    AppState app,
+  ) {
     final storeMap = {for (final st in stores) st.id: st};
-    final validOffers = offers.where((o) => storeMap.containsKey(o.storeId)).toList()
-      ..sort((a, b) {
-        final cmp = b.createdAt.compareTo(a.createdAt);
-        return cmp != 0 ? cmp : b.id.compareTo(a.id);
-      });
+    final validOffers =
+        offers.where((o) => storeMap.containsKey(o.storeId)).toList()
+          ..sort((a, b) {
+            final cmp = b.createdAt.compareTo(a.createdAt);
+            return cmp != 0 ? cmp : b.id.compareTo(a.id);
+          });
 
     if (validOffers.isEmpty) {
       return Container(
@@ -857,10 +1166,20 @@ class _MarketScreenState extends State<MarketScreen> {
           children: [
             const Icon(Icons.local_offer_rounded, size: 42, color: A2Z.ink3),
             const SizedBox(height: 12),
-            Text('لا يوجد عروض حالية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
+            Text(
+              'لا يوجد عروض حالية',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 15,
+                color: A2Z.inkOf(context),
+              ),
+            ),
             const SizedBox(height: 6),
-            Text('أوقف فلتر «العروض» من الشريط العلوي لتصفح كافة المنتجات والمتاجر',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
+            Text(
+              'أوقف فلتر «العروض» من الشريط العلوي لتصفح كافة المنتجات والمتاجر',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+            ),
           ],
         ),
       );
@@ -874,78 +1193,130 @@ class _MarketScreenState extends State<MarketScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final entry in byStore.entries)
-          Builder(builder: (ctx) {
-            final store = storeMap[entry.key]!;
-            return Container(
-              margin: const EdgeInsets.only(bottom: 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: A2Z.primaryOf(context),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(SectionHead.iconForEmoji(store.emoji), size: 14, color: Theme.of(context).colorScheme.onPrimary),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(store.name,
+          Builder(
+            builder: (ctx) {
+              final store = storeMap[entry.key]!;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: A2Z.primaryOf(context),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  SectionHead.iconForEmoji(store.emoji),
+                                  size: 14,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimary,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    store.name,
                                     style: TextStyle(
-                                      color: Theme.of(context).colorScheme.onPrimary,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onPrimary,
                                       fontWeight: FontWeight.w900,
                                       fontSize: 13,
                                     ),
                                     maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
-                              ),
-                              const SizedBox(width: 8),
-                              const Icon(Icons.star_rounded, size: 14, color: A2Z.gold),
-                              Text(store.rating.toStringAsFixed(1),
-                                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w900, fontSize: 11)),
-                            ],
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 14,
+                                  color: A2Z.gold,
+                                ),
+                                Text(
+                                  store.rating.toStringAsFixed(1),
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimary,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton(
-                        onPressed: () => _openStoreDetails(store),
-                        child: const Text('دخول المتجر ←', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ...entry.value.map((off) => A2ZCard(
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () => _openStoreDetails(store),
+                          child: const Text(
+                            'دخول المتجر ←',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ...entry.value.map(
+                      (off) => A2ZCard(
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(12),
                         radius: 14,
-                        borderColor: a2zToneColors(context, A2ZTone.primary).border,
+                        borderColor: a2zToneColors(
+                          context,
+                          A2ZTone.primary,
+                        ).border,
                         onTap: () => _openStoreDetails(store),
                         child: Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
-                                color: a2zToneColors(context, A2ZTone.danger).bg,
+                                color: a2zToneColors(
+                                  context,
+                                  A2ZTone.danger,
+                                ).bg,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: a2zToneColors(context, A2ZTone.danger).border),
+                                border: Border.all(
+                                  color: a2zToneColors(
+                                    context,
+                                    A2ZTone.danger,
+                                  ).border,
+                                ),
                               ),
                               child: Text(
                                 off.isBundle
                                     ? 'باقة عرض'
                                     : (off.badgeText.isNotEmpty
-                                        ? off.badgeText
-                                        : (off.discountPercent > 0 ? 'خصم ${off.discountPercent}%' : 'عرض خاص')),
+                                          ? off.badgeText
+                                          : (off.discountPercent > 0
+                                                ? 'خصم ${off.discountPercent}%'
+                                                : 'عرض خاص')),
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w900,
-                                  color: a2zToneColors(context, A2ZTone.danger).fg,
+                                  color: a2zToneColors(
+                                    context,
+                                    A2ZTone.danger,
+                                  ).fg,
                                 ),
                               ),
                             ),
@@ -954,16 +1325,28 @@ class _MarketScreenState extends State<MarketScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(off.title,
-                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis),
+                                  Text(
+                                    off.title,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13,
+                                      color: A2Z.inkOf(context),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                   if (off.desc.isNotEmpty)
-                                    Text(off.desc,
-                                        style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis),
-                                  if (off.offerPrice != null && off.offerPrice! > 0)
+                                    Text(
+                                      off.desc,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: A2Z.ink3Of(context),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  if (off.offerPrice != null &&
+                                      off.offerPrice! > 0)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 2),
                                       child: Text(
@@ -978,14 +1361,20 @@ class _MarketScreenState extends State<MarketScreen> {
                                 ],
                               ),
                             ),
-                            Icon(a2zChevron(context), size: 20, color: A2Z.ink3Of(context)),
+                            Icon(
+                              a2zChevron(context),
+                              size: 20,
+                              color: A2Z.ink3Of(context),
+                            ),
                           ],
                         ),
-                      )),
-                ],
-              ),
-            );
-          }),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
       ],
     );
   }
@@ -997,8 +1386,12 @@ class _MarketScreenState extends State<MarketScreen> {
         setState(() {
           final w = MediaQuery.sizeOf(context).width;
           final h = MediaQuery.sizeOf(context).height;
-          final nx = (_chatPos.dx - details.delta.dx).clamp(4.0, w - 64.0).toDouble();
-          final ny = (_chatPos.dy - details.delta.dy).clamp(110.0, h - 220.0).toDouble();
+          final nx = (_chatPos.dx - details.delta.dx)
+              .clamp(4.0, w - 64.0)
+              .toDouble();
+          final ny = (_chatPos.dy - details.delta.dy)
+              .clamp(110.0, h - 220.0)
+              .toDouble();
           _chatPos = Offset(nx, ny);
         });
       },
@@ -1008,19 +1401,37 @@ class _MarketScreenState extends State<MarketScreen> {
           button: true,
           label: 'المحادثات',
           child: InkWell(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerChatInboxView())),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CustomerChatInboxView()),
+            ),
             customBorder: const CircleBorder(),
             child: Container(
               width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF1565C0), Color(0xFF0A1F44)]),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5))],
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF1565C0), Color(0xFF0A1F44)],
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.35),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.chat_rounded,
+                color: Colors.white,
+                size: 24,
+              ),
             ),
-            child: const Icon(Icons.chat_rounded, color: Colors.white, size: 24),
-          ),
           ),
         ),
       ),
@@ -1028,11 +1439,11 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   Widget _vDivider() => Container(
-        width: 1,
-        height: 18,
-        margin: const EdgeInsets.symmetric(horizontal: 6),
-        color: A2Z.lineOf(context),
-      );
+    width: 1,
+    height: 18,
+    margin: const EdgeInsets.symmetric(horizontal: 6),
+    color: A2Z.lineOf(context),
+  );
 
   // ============================================================
   // 2. شريط البحث الذكي (Search Bar)
@@ -1055,7 +1466,11 @@ class _MarketScreenState extends State<MarketScreen> {
         children: [
           IconButton(
             onPressed: () => _openProductCameraSearch(context.read<AppState>()),
-            icon: const Icon(Icons.camera_alt_rounded, size: 20, color: A2Z.primary),
+            icon: const Icon(
+              Icons.camera_alt_rounded,
+              size: 20,
+              color: A2Z.primary,
+            ),
             tooltip: 'البحث عن منتج بالكاميرا والباركود',
           ),
           Expanded(
@@ -1064,18 +1479,29 @@ class _MarketScreenState extends State<MarketScreen> {
               onChanged: (v) => setState(() => _searchQ = v.trim()),
               decoration: InputDecoration(
                 hintText: 'ابحث في السوق عن وجبة أو منتج أو متجر…',
-                hintStyle: TextStyle(fontSize: 12.5, color: A2Z.ink3Of(context)),
+                hintStyle: TextStyle(
+                  fontSize: 12.5,
+                  color: A2Z.ink3Of(context),
+                ),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 12),
               ),
-              style: TextStyle(color: A2Z.inkOf(context), fontSize: 13, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: A2Z.inkOf(context),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           if (_searchQ.isNotEmpty)
             IconButton(
               tooltip: 'مسح البحث',
-              icon: Icon(Icons.close_rounded, size: 18, color: A2Z.ink3Of(context)),
+              icon: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: A2Z.ink3Of(context),
+              ),
               onPressed: () {
                 _searchCtrl.clear();
                 setState(() => _searchQ = '');
@@ -1131,7 +1557,11 @@ class _MarketScreenState extends State<MarketScreen> {
           _storeCat == 'الكل'
               ? '$productsCount منتجاً من $storesCount متاجر موثقة — ${_deliveryOnly ? 'توصيل مجاني مفعّل' : 'الدفع من أي جيب تريده'}'
               : '$productsCount منتجاً في قسم «$_storeCat» — ${_deliveryOnly ? 'توصيل مجاني مفعّل' : 'الدفع متاح بجميع العملات'}',
-          style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: 11.5,
+            color: A2Z.ink3Of(context),
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -1140,197 +1570,469 @@ class _MarketScreenState extends State<MarketScreen> {
   // ============================================================
   // 5. شبكة المنتجات (Products Grid)
   // ============================================================
-  Widget _buildProductsGrid(List<Product> products, List<Store> stores, AppState app) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 0.76,
-      ),
-      itemCount: products.length,
-      itemBuilder: (ctx, i) {
-        final p = products[i];
-        // بديل آمن عن firstWhere/orElse: stores.first (ينهار عند فراغ القائمة)
-        final store = stores.where((s) => s.id == p.storeId).firstOrNull;
-        final bool isFav = _favorites.contains(p.id);
-        final bool isAdded = _addedFlashId == p.id;
+  Widget _buildProductsGrid(
+    List<Product> products,
+    List<Store> stores,
+    AppState app,
+  ) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = customerMarketProductColumnsForWidth(
+          constraints.maxWidth,
+        );
+        // Cards mirror the reference product card (category + name + description + price).
+        // Reserve a little more vertical room for the two text lines on narrow phones.
+        final aspectRatio = columns >= 4 ? 0.78 : (columns == 3 ? 0.74 : 0.70);
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: aspectRatio,
+          ),
+          itemCount: products.length,
+          itemBuilder: (ctx, i) {
+            final p = products[i];
+            final methodInfo = ProductMethodInfo.fromProduct(p);
+            final variantsMethod = methodInfo.method.isVariants;
+            final priceFrom =
+                methodInfo.method.isFood ||
+                variantsMethod ||
+                methodInfo.method.isUnitMulti ||
+                (methodInfo.method.isMeasured &&
+                    !methodInfo.method.isWeight &&
+                    methodInfo.sellMode != 'amount');
+            final startingPrice = methodInfo.customerStartingPrice(p);
+            final minimumPurchase = methodInfo.method.isWeight
+                ? methodInfo.weightMinInfo(p).minAmount
+                : (methodInfo.method.isMeasured &&
+                          methodInfo.sellMode == 'amount' &&
+                          methodInfo.minAmount > 0
+                      ? methodInfo.minAmount
+                      : startingPrice);
+            // بديل آمن عن firstWhere/orElse: stores.first (ينهار عند فراغ القائمة)
+            final store = stores.where((s) => s.id == p.storeId).firstOrNull;
+            final bool isFav = _favorites.contains(p.id);
+            final bool isAdded = _addedFlashId == p.id;
 
-        return GestureDetector(
-          onTap: () {
-            if (store == null) {
-              A2ZToast.info(ctx, '«${p.name}» — المتجر غير متاح حالياً');
-              return;
-            }
-            A2ZToast.info(ctx, 'فتح «${p.name}» من متجر «${store.name}»');
-            _openStoreDetails(store);
-          },
-          child: A2ZCard(
-            padding: EdgeInsets.zero,
-            radius: 18,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // صورة المنتج مع أزرار المفضلة والإضافة السريعة واسم المتجر
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ProductMediaImage(
-                        category: p.category,
-                        name: p.name,
-                        size: double.infinity,
-                        borderRadius: 0,
-                        fit: BoxFit.cover,
-                        // v16.24 (بلاغ العميل): صورة المنتج الحقيقية أولاً — كانت الشبكة
-                        // تتجاهلها فتظهر صورة الدجاجة الاحتياطية لكل منتج جديد.
-                        dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
-                      ),
-                      // زر المفضلة (♥ / ♡) — v16.30 (QA): تسمية وصولية + tooltip
-                      Positioned(
-                        top: 4,
-                        left: 4,
-                        child: Semantics(
-                          button: true,
-                          label: isFav ? 'إزالة «${p.name}» من المفضلة' : 'إضافة «${p.name}» إلى المفضلة',
-                          excludeSemantics: true,
-                          onTap: () => _toggleFavorite(p.id),
-                          child: Tooltip(
-                            message: isFav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة',
-                            child: GestureDetector(
-                              onTap: () => _toggleFavorite(p.id),
+            return InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () {
+                if (store == null) {
+                  A2ZToast.info(ctx, '«${p.name}» — المتجر غير متاح حالياً');
+                  return;
+                }
+                _openMarketProduct(p, store);
+              },
+              child: A2ZCard(
+                padding: EdgeInsets.zero,
+                radius: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // صورة المنتج مع أزرار المفضلة والإضافة السريعة واسم المتجر
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ProductMediaImage(
+                            category: p.category,
+                            name: p.name,
+                            size: double.infinity,
+                            borderRadius: 0,
+                            fit: BoxFit.cover,
+                            // v16.24 (بلاغ العميل): صورة المنتج الحقيقية أولاً — كانت الشبكة
+                            // تتجاهلها فتظهر صورة الدجاجة الاحتياطية لكل منتج جديد.
+                            dataImage:
+                                (p.displayImage.startsWith('data:') ||
+                                    p.displayImage.startsWith('http'))
+                                ? p.displayImage
+                                : null,
+                          ),
+                          if (p.hasSpecialPrice)
+                            Positioned(
+                              top: 7,
+                              right: 7,
                               child: Container(
-                                width: 44,
-                                height: 44,
-                                color: Colors.transparent,
-                                alignment: Alignment.center,
-                                child: Container(
-                                  width: 30,
-                                  height: 30,
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.45),
-                                    shape: BoxShape.circle,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: A2Z.destructiveOf(context),
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: const Text(
+                                  'عرض خاص',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
                                   ),
-                                  child: Center(
-                                    child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        Icon(
-                                          isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                          color: isFav ? A2Z.destructiveOf(context) : Colors.white,
-                                          size: 18,
+                                ),
+                              ),
+                            ),
+                          if (p.images.length > 1)
+                            Positioned(
+                              bottom: 7,
+                              left: 7,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.68),
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.photo_library_outlined,
+                                      size: 12,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${p.images.length}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        height: 1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          // زر المفضلة (♥ / ♡) — v16.30 (QA): تسمية وصولية + tooltip
+                          Positioned(
+                            top: 4,
+                            left: 4,
+                            child: Semantics(
+                              button: true,
+                              label: isFav
+                                  ? 'إزالة «${p.name}» من المفضلة'
+                                  : 'إضافة «${p.name}» إلى المفضلة',
+                              excludeSemantics: true,
+                              onTap: () => _toggleFavorite(p.id),
+                              child: Tooltip(
+                                message: isFav
+                                    ? 'إزالة من المفضلة'
+                                    : 'إضافة إلى المفضلة',
+                                child: GestureDetector(
+                                  onTap: () => _toggleFavorite(p.id),
+                                  child: Container(
+                                    width: 44,
+                                    height: 44,
+                                    color: Colors.transparent,
+                                    alignment: Alignment.center,
+                                    child: Container(
+                                      width: 30,
+                                      height: 30,
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.45,
                                         ),
-                                        // نص رمزي غير مرئي: يُستخدم في اختبارات الوصول/الدلالات
-                                        Opacity(
-                                          opacity: 0.001,
-                                          child: Text(
-                                            isFav ? '♥' : '♡',
-                                            style: const TextStyle(fontSize: 1),
-                                          ),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Center(
+                                        child: Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            Icon(
+                                              isFav
+                                                  ? Icons.favorite_rounded
+                                                  : Icons
+                                                        .favorite_border_rounded,
+                                              color: isFav
+                                                  ? A2Z.destructiveOf(context)
+                                                  : Colors.white,
+                                              size: 18,
+                                            ),
+                                            // نص رمزي غير مرئي: يُستخدم في اختبارات الوصول/الدلالات
+                                            Opacity(
+                                              opacity: 0.001,
+                                              child: Text(
+                                                isFav ? '♥' : '♡',
+                                                style: const TextStyle(
+                                                  fontSize: 1,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      // شارة اسم المتجر
-                      Positioned(
-                        bottom: 6,
-                        right: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            store?.name ?? 'متجر',
-                            style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700),
-                            maxLines: 1,
-                          ),
-                        ),
-                      ),
-                      // زر الإضافة السريعة (+)
-                      Positioned(
-                        bottom: 6,
-                        left: 6,
-                        child: Semantics(
-                          // تسمية وصولية + إجراء دلالات (كان زراً بلا اسم) — والحجم 36 بدل 32
-                          label: 'إضافة «${p.name}» إلى السلة',
-                          button: true,
-                          excludeSemantics: true,
-                          onTap: () => _quickAdd(p, app),
-                          child: GestureDetector(
-                          onTap: () => _quickAdd(p, app),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: isAdded ? A2Z.okOf(context) : A2Z.gold,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.25),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Text(
-                                isAdded ? '✓' : '+',
-                                style: TextStyle(
-                                  color: isAdded ? Colors.white : A2Z.inkOf(context),
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
+                          // شارة اسم المتجر
+                          Positioned(
+                            bottom: 6,
+                            right: 6,
+                            child: Semantics(
+                              button: store != null,
+                              label: 'فتح متجر ${store?.name ?? ''}',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: store == null
+                                    ? null
+                                    : () => _openStoreDetails(store),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.65),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    store?.name ?? 'متجر',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        ),
+                          // زر تفاصيل المنتج (+) — يطابق إجراء بطاقة HTML.
+                          Positioned(
+                            bottom: 6,
+                            left: 6,
+                            child: Semantics(
+                              label: 'عرض تفاصيل «${p.name}»',
+                              button: true,
+                              excludeSemantics: true,
+                              onTap: () {
+                                if (store != null) {
+                                  _openMarketProduct(p, store);
+                                }
+                              },
+                              child: GestureDetector(
+                                onTap: () {
+                                  if (store != null) {
+                                    _openMarketProduct(p, store);
+                                  }
+                                },
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: isAdded
+                                        ? A2Z.okOf(context)
+                                        : A2Z.gold,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.25,
+                                        ),
+                                        blurRadius: 6,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      '+',
+                                      style: TextStyle(
+                                        color: A2Z.inkOf(context),
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    // تفاصيل المنتج
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            p.category.trim().isEmpty ? 'منتجات' : p.category,
+                            style: TextStyle(
+                              color: A2Z.commerceOf(context),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            p.name,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                              color: A2Z.inkOf(context),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            p.desc.trim().isEmpty
+                                ? 'منتج متاح للطلب من المتجر'
+                                : p.desc.trim(),
+                            style: TextStyle(
+                              fontSize: 10,
+                              height: 1.25,
+                              color: A2Z.ink3Of(context),
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 5),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      priceFrom ? 'يبدأ من' : 'السعر',
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        color: A2Z.ink3Of(context),
+                                      ),
+                                    ),
+                                    A2ZMoneyText(
+                                      startingPrice,
+                                      currency: store?.currency ?? 'YER',
+                                      tone: A2ZTone.primary,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 13,
+                                        fontFamily: 'A2Z',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Semantics(
+                                button: true,
+                                label: 'إضافة «${p.name}» سريعاً إلى السلة',
+                                excludeSemantics: true,
+                                onTap: () => _quickAdd(p, app),
+                                child: Tooltip(
+                                  message: 'إضافة سريعة إلى السلة',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () => _quickAdd(p, app),
+                                    child: Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: isAdded
+                                            ? A2Z.okSoftOf(context)
+                                            : A2Z.softBgOf(context),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: isAdded
+                                              ? A2Z.okOf(context)
+                                              : A2Z.lineOf(context),
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        isAdded
+                                            ? Icons.check_rounded
+                                            : Icons.add_shopping_cart_rounded,
+                                        size: 17,
+                                        color: isAdded
+                                            ? A2Z.okOf(context)
+                                            : A2Z.inkOf(context),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 10,
+                                color: A2Z.okOf(context),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: minimumPurchase > 0
+                                    ? Text.rich(
+                                        TextSpan(
+                                          children: [
+                                            const TextSpan(
+                                              text: 'أقل مبلغ للشراء: ',
+                                            ),
+                                            WidgetSpan(
+                                              alignment:
+                                                  PlaceholderAlignment.middle,
+                                              child: A2ZMoneyText(
+                                                minimumPurchase,
+                                                currency:
+                                                    store?.currency ?? 'YER',
+                                                style: const TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          color: A2Z.okOf(context),
+                                        ),
+                                      )
+                                    : Text(
+                                        'متاح للطلب الآن',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          color: A2Z.okOf(context),
+                                        ),
+                                      ),
+                              ),
+                            ],
+                          ),
+                          // v16.24 (طلب العميل الصريح): لا شارات مخزون للعميل إطلاقاً —
+                          // لا «قارب على النفاد» ولا «نفد» ولا أي رقم كمية؛ الزبون يطلب
+                          // فقط والتاجر يدير مخزونه من بوابة التاجر دون علم الزبون.
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                // تفاصيل المنتج
-                Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.name,
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(context)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      A2ZMoneyText(
-                        p.price,
-                        currency: store?.currency ?? 'YER',
-                        tone: A2ZTone.primary,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          fontFamily: 'A2Z',
-                        ),
-                      ),
-                      // v16.24 (طلب العميل الصريح): لا شارات مخزون للعميل إطلاقاً —
-                      // لا «قارب على النفاد» ولا «نفد» ولا أي رقم كمية؛ الزبون يطلب
-                      // فقط والتاجر يدير مخزونه من بوابة التاجر دون علم الزبون.
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -1350,7 +2052,11 @@ class _MarketScreenState extends State<MarketScreen> {
           padding: EdgeInsets.zero,
           trailing: Text(
             '${stores.length} متجراً موثقاً',
-            style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: A2Z.ink3Of(context),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(height: 10),
@@ -1386,12 +2092,22 @@ class _MarketScreenState extends State<MarketScreen> {
                             top: 10,
                             right: 10,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.black.withValues(alpha: 0.65),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: Text(s.currency, style: const TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w900, fontSize: 10)),
+                              child: Text(
+                                s.currency,
+                                style: const TextStyle(
+                                  color: Color(0xFF90CAF9),
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 10,
+                                ),
+                              ),
                             ),
                           ),
                           // اسم المتجر فوق الغلاف
@@ -1400,7 +2116,14 @@ class _MarketScreenState extends State<MarketScreen> {
                             right: 12,
                             child: Text(
                               s.name,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15, shadows: [Shadow(color: Colors.black87, blurRadius: 6)]),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                                shadows: [
+                                  Shadow(color: Colors.black87, blurRadius: 6),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -1414,9 +2137,19 @@ class _MarketScreenState extends State<MarketScreen> {
                         children: [
                           Row(
                             children: [
-                              Icon(MediaHelpers.getCategoryIcon(s.category), size: 12, color: A2Z.ink3Of(context)),
+                              Icon(
+                                MediaHelpers.getCategoryIcon(s.category),
+                                size: 12,
+                                color: A2Z.ink3Of(context),
+                              ),
                               const SizedBox(width: 6),
-                              Text('${s.category} • ${s.city} • تقييم ${s.rating} ★', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                              Text(
+                                '${s.category} • ${s.city} • تقييم ${s.rating} ★',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: A2Z.ink3Of(context),
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -1428,50 +2161,91 @@ class _MarketScreenState extends State<MarketScreen> {
                                 children: [
                                   if (s.supportsMerchantDelivery)
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(8)),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: A2Z.okSoftOf(context),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(Icons.storefront_rounded, size: 10, color: A2Z.okOf(context)),
+                                          Icon(
+                                            Icons.storefront_rounded,
+                                            size: 10,
+                                            color: A2Z.okOf(context),
+                                          ),
                                           const SizedBox(width: 3),
                                           Text(
                                             'توصيل التاجر',
-                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              color: A2Z.okOf(context),
+                                            ),
                                           ),
                                         ],
                                       ),
                                     ),
                                   if (s.supportsPlatformDelivery)
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color: A2Z.primaryOf(context).withValues(alpha: 0.10),
+                                        color: A2Z
+                                            .primaryOf(context)
+                                            .withValues(alpha: 0.10),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(Icons.delivery_dining_rounded, size: 11, color: A2Z.primaryOf(context)),
+                                          Icon(
+                                            Icons.delivery_dining_rounded,
+                                            size: 11,
+                                            color: A2Z.primaryOf(context),
+                                          ),
                                           const SizedBox(width: 3),
                                           Text(
                                             'توصيل المنصة',
-                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context)),
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              color: A2Z.primaryOf(context),
+                                            ),
                                           ),
                                         ],
                                       ),
                                     ),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(8)),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: A2Z.softBgOf(context),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.location_on_rounded, size: 10, color: A2Z.primaryOf(context)),
+                                        Icon(
+                                          Icons.location_on_rounded,
+                                          size: 10,
+                                          color: A2Z.primaryOf(context),
+                                        ),
                                         const SizedBox(width: 2),
                                         Text(
                                           'نطاق ${s.deliveryRadiusKm.toStringAsFixed(0)} كم',
-                                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: A2Z.ink3Of(context),
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -1480,9 +2254,20 @@ class _MarketScreenState extends State<MarketScreen> {
                               ),
                               Row(
                                 children: [
-                                  Text('تصفح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.primaryOf(context))),
+                                  Text(
+                                    'تصفح',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 11.5,
+                                      color: A2Z.primaryOf(context),
+                                    ),
+                                  ),
                                   const SizedBox(width: 3),
-                                  Icon(Icons.arrow_forward_ios, size: 10, color: A2Z.primaryOf(context)),
+                                  Icon(
+                                    Icons.arrow_forward_ios,
+                                    size: 10,
+                                    color: A2Z.primaryOf(context),
+                                  ),
                                 ],
                               ),
                             ],
@@ -1522,7 +2307,10 @@ class _MarketScreenState extends State<MarketScreen> {
             end: Alignment.bottomLeft,
           ),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFF60A5FA).withValues(alpha: 0.6), width: 1.2),
+          border: Border.all(
+            color: const Color(0xFF60A5FA).withValues(alpha: 0.6),
+            width: 1.2,
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.35),
@@ -1539,33 +2327,62 @@ class _MarketScreenState extends State<MarketScreen> {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    const Icon(Icons.shopping_cart_rounded, size: 18, color: Color(0xFF90CAF9)),
+                    const Icon(
+                      Icons.shopping_cart_rounded,
+                      size: 18,
+                      color: Color(0xFF90CAF9),
+                    ),
                     Positioned(
                       top: -6,
                       left: -8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFEF4444),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           '${app.cartCount}',
-                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(width: 14),
-                const Text('عرض السلة والمتابعة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                const Text(
+                  'عرض السلة والمتابعة',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                  ),
+                ),
               ],
             ),
             const Row(
               children: [
-                Text('إتمام الطلب', style: TextStyle(color: Color(0xFF90CAF9), fontWeight: FontWeight.w800, fontSize: 12)),
+                Text(
+                  'إتمام الطلب',
+                  style: TextStyle(
+                    color: Color(0xFF90CAF9),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
                 SizedBox(width: 4),
-                Icon(Icons.arrow_forward_ios, size: 12, color: Color(0xFF90CAF9)),
+                Icon(
+                  Icons.arrow_forward_ios,
+                  size: 12,
+                  color: Color(0xFF90CAF9),
+                ),
               ],
             ),
           ],
@@ -1583,14 +2400,22 @@ class _MarketScreenState extends State<MarketScreen> {
       builder: (context, snap) {
         final orders = snap.data ?? [];
         if (snap.hasError) {
-          return ErrorRetryCard(label: 'تعذر تحميل الطلبات', onRetry: () => context.read<AppState>().bump());
+          return ErrorRetryCard(
+            label: 'تعذر تحميل الطلبات',
+            onRetry: () => context.read<AppState>().bump(),
+          );
         }
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _buildSubPageHeader('طلباتي', 'تابع حالة طلباتك ولحظة بلحظة مع كود التسليم', Icons.inventory_2_rounded),
+            _buildSubPageHeader(
+              'طلباتي',
+              'تابع حالة طلباتك ولحظة بلحظة مع كود التسليم',
+              Icons.inventory_2_rounded,
+            ),
             const SizedBox(height: 16),
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData)
               const Padding(
                 padding: EdgeInsets.all(A2ZSpace.xl),
                 child: A2ZLoadingView(label: 'جارٍ تحميل الطلبات…'),
@@ -1612,6 +2437,7 @@ class _MarketScreenState extends State<MarketScreen> {
   Widget _buildOrderCard(Order o, AppState app, User? me) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final bool isPending = o.status == 'PENDING';
+    final statusLabel = OrderStatus.labels[o.status] ?? o.status;
     return A2ZCard(
       margin: const EdgeInsets.only(bottom: A2ZSpace.md),
       padding: EdgeInsets.zero,
@@ -1622,7 +2448,9 @@ class _MarketScreenState extends State<MarketScreen> {
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => CustomerOrderTrackingView(orderId: o.id)),
+                MaterialPageRoute(
+                  builder: (_) => CustomerOrderTrackingView(orderId: o.id),
+                ),
               );
             },
             title: Row(
@@ -1632,19 +2460,17 @@ class _MarketScreenState extends State<MarketScreen> {
                     o.code,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: cs.onSurface),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                      color: cs.onSurface,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 StatusChip(
-                  o.status == 'DELIVERED'
-                      ? 'تم التسليم'
-                      : o.status == 'CANCELLED'
-                          ? 'ملغي'
-                          : o.status == 'ON_THE_WAY'
-                              ? 'في الطريق'
-                              : 'قيد التجهيز',
-                  tone: o.status == 'DELIVERED' ? 'ok' : o.status == 'CANCELLED' ? 'bad' : 'warn',
+                  statusLabel,
+                  tone: orderStatusTone(o.status),
                   small: true,
                 ),
               ],
@@ -1653,26 +2479,47 @@ class _MarketScreenState extends State<MarketScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 4),
-                Text(o.address, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                Text(
+                  o.address,
+                  style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
+                ),
                 const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
                       child: Text(
-                        Money.fmt(o.total, withSymbol: true),
+                        Money.fmt(
+                          o.grandTotal,
+                          withSymbol: true,
+                          cur: o.currency,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.w900, color: cs.primary, fontFamily: 'A2Z'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: cs.primary,
+                          fontFamily: 'A2Z',
+                        ),
                       ),
                     ),
                     if (o.deliveryPin.isNotEmpty) ...[
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(6)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: A2Z.warnSoftOf(context),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                         child: Text(
                           'PIN: ${o.deliveryPin}',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: A2Z.warnOf(context)),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 11,
+                            color: A2Z.warnOf(context),
+                          ),
                           textDirection: TextDirection.ltr,
                         ),
                       ),
@@ -1692,7 +2539,10 @@ class _MarketScreenState extends State<MarketScreen> {
                   Expanded(
                     child: Text(
                       'لم يؤكده المتجر بعد — يمكنك الإلغاء والاسترداد الفوري',
-                      style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: A2Z.ink3Of(context),
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1704,26 +2554,52 @@ class _MarketScreenState extends State<MarketScreen> {
                       final ok = await A2ZDialogs.confirm(
                         context,
                         title: 'إلغاء الطلب ${o.code}',
-                        amountLine: Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency),
-                        message: 'هل تريد إلغاء هذا الطلب؟ ستُسترد قيمة الطلب كاملة إلى محفظتك فوراً.',
-                        subMessage: 'المبلغ أعلاه شامل أجرة التوصيل ويُعاد إلى جيبك بالكامل',
+                        amountLine: Money.fmt(
+                          o.grandTotal,
+                          withSymbol: true,
+                          cur: o.currency,
+                        ),
+                        message:
+                            'هل تريد إلغاء هذا الطلب؟ ستُسترد قيمة الطلب كاملة إلى محفظتك فوراً.',
+                        subMessage:
+                            'المبلغ أعلاه شامل أجرة التوصيل ويُعاد إلى جيبك بالكامل',
                         danger: true,
                         confirmLabel: 'نعم، ألغِ الطلب',
                       );
                       if (ok && mounted) {
-                        final r = await app.orders.cancelByCustomer(userId: me.id, orderId: o.id);
+                        final r = await app.orders.cancelByCustomer(
+                          userId: me.id,
+                          orderId: o.id,
+                        );
                         if (mounted) {
-                          A2ZToast.show(context, r.message, type: r.ok ? ToastType.success : ToastType.error);
+                          A2ZToast.show(
+                            context,
+                            r.message,
+                            type: r.ok ? ToastType.success : ToastType.error,
+                          );
                           app.bump();
                         }
                       }
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: A2Z.destructiveOf(context),
-                      side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.45)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      side: BorderSide(
+                        color: A2Z
+                            .destructiveOf(context)
+                            .withValues(alpha: 0.45),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                     ),
-                    child: const Text('إلغاء الطلب', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    child: const Text(
+                      'إلغاء الطلب',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1743,14 +2619,22 @@ class _MarketScreenState extends State<MarketScreen> {
       builder: (context, snap) {
         final inquiries = snap.data ?? [];
         if (snap.hasError) {
-          return ErrorRetryCard(label: 'تعذر تحميل الاستفسارات', onRetry: () => context.read<AppState>().bump());
+          return ErrorRetryCard(
+            label: 'تعذر تحميل الاستفسارات',
+            onRetry: () => context.read<AppState>().bump(),
+          );
         }
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _buildSubPageHeader('استفساراتي', 'أسئلتك وأجوبة المتاجر والكاشير المباشرة', Icons.chat_rounded),
+            _buildSubPageHeader(
+              'استفساراتي',
+              'أسئلتك وأجوبة المتاجر والكاشير المباشرة',
+              Icons.chat_rounded,
+            ),
             const SizedBox(height: 16),
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData)
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData)
               const Padding(
                 padding: EdgeInsets.all(A2ZSpace.xl),
                 child: A2ZLoadingView(label: 'جارٍ تحميل الاستفسارات…'),
@@ -1759,7 +2643,8 @@ class _MarketScreenState extends State<MarketScreen> {
               const A2ZEmptyState(
                 icon: Icons.chat_bubble_outline_rounded,
                 title: 'لا توجد استفسارات بعد',
-                message: 'افتح أي متجر واضغط «استفسار» للتواصل المباشر مع الكاشير',
+                message:
+                    'افتح أي متجر واضغط «استفسار» للتواصل المباشر مع الكاشير',
               )
             else
               ...inquiries.map((iq) => _buildInquiryCard(iq)),
@@ -1784,7 +2669,11 @@ class _MarketScreenState extends State<MarketScreen> {
               Flexible(
                 child: Text(
                   iq.storeName ?? 'المتجر',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context)),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                    color: A2Z.inkOf(context),
+                  ),
                 ),
               ),
               StatusChip(
@@ -1804,7 +2693,11 @@ class _MarketScreenState extends State<MarketScreen> {
             ),
             child: Text(
               iq.message,
-              style: TextStyle(fontSize: 12.5, color: A2Z.inkOf(context), height: 1.4),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: A2Z.inkOf(context),
+                height: 1.4,
+              ),
             ),
           ),
           if (iq.reply != null && iq.reply!.isNotEmpty) ...[
@@ -1814,20 +2707,40 @@ class _MarketScreenState extends State<MarketScreen> {
               decoration: BoxDecoration(
                 color: A2Z.okSoftOf(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
+                border: Border.all(
+                  color: A2Z.okOf(context).withValues(alpha: 0.35),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.storefront_rounded, size: 14, color: A2Z.okOf(context)),
+                  Icon(
+                    Icons.storefront_rounded,
+                    size: 14,
+                    color: A2Z.okOf(context),
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('رد المتجر:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: A2Z.okOf(context))),
+                        Text(
+                          'رد المتجر:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 11,
+                            color: A2Z.okOf(context),
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        Text(iq.reply!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.okOf(context))),
+                        Text(
+                          iq.reply!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: A2Z.okOf(context),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1855,7 +2768,11 @@ class _MarketScreenState extends State<MarketScreen> {
               child: SizedBox(
                 width: 42,
                 height: 42,
-                child: Icon(Icons.arrow_forward_rounded, size: 20, color: cs.onPrimaryContainer),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 20,
+                  color: cs.onPrimaryContainer,
+                ),
               ),
             ),
           ),
@@ -1872,12 +2789,19 @@ class _MarketScreenState extends State<MarketScreen> {
                   Flexible(
                     child: Text(
                       title,
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(context)),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                        color: A2Z.inkOf(context),
+                      ),
                     ),
                   ),
                 ],
               ),
-              Text(sub, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+              Text(
+                sub,
+                style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+              ),
             ],
           ),
         ),
@@ -1906,7 +2830,14 @@ class _MarketScreenState extends State<MarketScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. الدولة
-                Text('الدولة:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
+                Text(
+                  'الدولة:',
+                  style: TextStyle(
+                    color: A2Z.brandTextOf(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: countries.map((c) {
@@ -1933,26 +2864,36 @@ class _MarketScreenState extends State<MarketScreen> {
                         excludeSemantics: true,
                         onTap: selectCountry,
                         child: GestureDetector(
-                        onTap: selectCountry,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSel ? A2Z.primary : A2Z.softBgOf(context),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isSel ? A2Z.primary : A2Z.lineOf(context)),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            c,
-                            style: TextStyle(
-                              color: isSel ? Colors.white : A2Z.inkOf(context),
-                              fontSize: 11,
-                              fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
+                          onTap: selectCountry,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isSel
+                                  ? A2Z.primary
+                                  : A2Z.softBgOf(context),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSel
+                                    ? A2Z.primary
+                                    : A2Z.lineOf(context),
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              c,
+                              style: TextStyle(
+                                color: isSel
+                                    ? Colors.white
+                                    : A2Z.inkOf(context),
+                                fontSize: 11,
+                                fontWeight: isSel
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                       ),
                     );
                   }).toList(),
@@ -1962,13 +2903,23 @@ class _MarketScreenState extends State<MarketScreen> {
                   alignment: Alignment.centerRight,
                   child: Text(
                     'دولة المتجر تُعرف من مدينته المعلنة',
-                    style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: A2Z.ink3Of(context),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
 
                 // 2. المنطقة / المحافظة
-                Text('المنطقة / المحافظة:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
+                Text(
+                  'المنطقة / المحافظة:',
+                  style: TextStyle(
+                    color: A2Z.brandTextOf(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 // v16.30 (QA — طلب العميل): 12 خياراً كشرائح تستهلك ارتفاعاً كبيراً
                 // → قائمة منسدلة توفر المساحة وتحافظ على الوظيفة
@@ -1995,7 +2946,9 @@ class _MarketScreenState extends State<MarketScreen> {
                           style: TextStyle(
                             color: A2Z.inkOf(context),
                             fontSize: 12.5,
-                            fontWeight: _selectedRegion == r ? FontWeight.w900 : FontWeight.w600,
+                            fontWeight: _selectedRegion == r
+                                ? FontWeight.w900
+                                : FontWeight.w600,
                           ),
                         ),
                       ),
@@ -2007,7 +2960,9 @@ class _MarketScreenState extends State<MarketScreen> {
                       // تسمية موقع الخريطة تتبع آخر اختيار موقعي (منطقة ثم دولة ثم الافتراضي)
                       _activeSearchLocation = r != 'الكل'
                           ? r
-                          : (_selectedCountry != 'الكل' ? _selectedCountry : 'صنعاء، اليمن');
+                          : (_selectedCountry != 'الكل'
+                                ? _selectedCountry
+                                : 'صنعاء، اليمن');
                     });
                     setSheetState(() {});
                   },
@@ -2015,7 +2970,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 const SizedBox(height: 16),
 
                 // 3. عملة بيع التاجر
-                Text('سياق عملة بيع التاجر:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
+                Text(
+                  'سياق عملة بيع التاجر:',
+                  style: TextStyle(
+                    color: A2Z.brandTextOf(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   key: ValueKey('cur-$_merchantCurrency'),
@@ -2039,7 +3001,9 @@ class _MarketScreenState extends State<MarketScreen> {
                           style: TextStyle(
                             color: A2Z.inkOf(context),
                             fontSize: 12.5,
-                            fontWeight: _merchantCurrency == curr ? FontWeight.w900 : FontWeight.w600,
+                            fontWeight: _merchantCurrency == curr
+                                ? FontWeight.w900
+                                : FontWeight.w600,
                           ),
                         ),
                       ),
@@ -2055,7 +3019,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 // 4. فلاتر التوثيق والتقييم والقرب والتوصيل
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('المتاجر الموثقة فقط', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text(
+                    'المتاجر الموثقة فقط',
+                    style: TextStyle(
+                      color: A2Z.inkOf(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   value: _verifiedStoreOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2065,7 +3036,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('الأعلى تقييماً (4.5 فما فوق)', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text(
+                    'الأعلى تقييماً (4.5 فما فوق)',
+                    style: TextStyle(
+                      color: A2Z.inkOf(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   value: _topRatedOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2075,7 +3053,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('بالقرب منك (ترتيب حسب المسافة)', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text(
+                    'بالقرب منك (ترتيب حسب المسافة)',
+                    style: TextStyle(
+                      color: A2Z.inkOf(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   value: _nearYouOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2085,7 +3070,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('توصيل التاجر المباشر فقط', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text(
+                    'توصيل التاجر المباشر فقط',
+                    style: TextStyle(
+                      color: A2Z.inkOf(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   value: _merchantDeliveryOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2101,7 +3093,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('مكاتب توصيل المنصة فقط (متعدد المتاجر)', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text(
+                    'مكاتب توصيل المنصة فقط (متعدد المتاجر)',
+                    style: TextStyle(
+                      color: A2Z.inkOf(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   value: _platformDeliveryOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2114,7 +3113,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('المتاجر ذات التوصيل المتاح فقط', style: TextStyle(color: A2Z.inkOf(context), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  title: Text(
+                    'المتاجر ذات التوصيل المتاح فقط',
+                    style: TextStyle(
+                      color: A2Z.inkOf(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   value: _deliveryOnly,
                   activeThumbColor: A2Z.primary,
                   onChanged: (v) {
@@ -2128,7 +3134,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('فئات وخدمات المنصة الكبرى:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
+                    Text(
+                      'فئات وخدمات المنصة الكبرى:',
+                      style: TextStyle(
+                        color: A2Z.brandTextOf(context),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
                     if (_mainServiceCat != 'الكل')
                       TextButton(
                         onPressed: () {
@@ -2138,7 +3151,13 @@ class _MarketScreenState extends State<MarketScreen> {
                           });
                           setSheetState(() {});
                         },
-                        child: Text('عرض الكل', style: TextStyle(fontSize: 11, color: A2Z.brandTextOf(context))),
+                        child: Text(
+                          'عرض الكل',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: A2Z.brandTextOf(context),
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -2154,7 +3173,15 @@ class _MarketScreenState extends State<MarketScreen> {
                           selected: _mainServiceCat == 'الكل',
                           selectedColor: A2Z.primary,
                           backgroundColor: A2Z.softBgOf(context),
-                          label: Text('جميع الخدمات والأنشطة', style: TextStyle(fontSize: 11.5, color: _mainServiceCat == 'الكل' ? Colors.white : A2Z.inkOf(context))),
+                          label: Text(
+                            'جميع الخدمات والأنشطة',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: _mainServiceCat == 'الكل'
+                                  ? Colors.white
+                                  : A2Z.inkOf(context),
+                            ),
+                          ),
                           onSelected: (_) {
                             setState(() {
                               _mainServiceCat = 'الكل';
@@ -2175,15 +3202,26 @@ class _MarketScreenState extends State<MarketScreen> {
                             label: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(SectionHead.iconForEmoji(entry.value.emoji), size: 13,
-                                    color: isSel ? Colors.white : A2Z.primaryOf(context)),
+                                Icon(
+                                  SectionHead.iconForEmoji(entry.value.emoji),
+                                  size: 13,
+                                  color: isSel
+                                      ? Colors.white
+                                      : A2Z.primaryOf(context),
+                                ),
                                 const SizedBox(width: 4),
-                                Text(entry.value.iconLabel,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: isSel ? Colors.white : A2Z.inkOf(context),
-                                      fontWeight: isSel ? FontWeight.w800 : FontWeight.normal,
-                                    )),
+                                Text(
+                                  entry.value.iconLabel,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: isSel
+                                        ? Colors.white
+                                        : A2Z.inkOf(context),
+                                    fontWeight: isSel
+                                        ? FontWeight.w800
+                                        : FontWeight.normal,
+                                  ),
+                                ),
                               ],
                             ),
                             onSelected: (_) {
@@ -2202,14 +3240,23 @@ class _MarketScreenState extends State<MarketScreen> {
                 const SizedBox(height: 12),
 
                 // التصنيفات الفرعية للخدمة المختارة
-                if (_mainServiceCat != 'الكل' && _platformMainServices.containsKey(_mainServiceCat)) ...[
-                  Text('التصنيفات التابعة لـ «$_mainServiceCat»:',
-                      style: TextStyle(color: A2Z.inkSoftOf(context), fontWeight: FontWeight.bold, fontSize: 11.5)),
+                if (_mainServiceCat != 'الكل' &&
+                    _platformMainServices.containsKey(_mainServiceCat)) ...[
+                  Text(
+                    'التصنيفات التابعة لـ «$_mainServiceCat»:',
+                    style: TextStyle(
+                      color: A2Z.inkSoftOf(context),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11.5,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: _platformMainServices[_mainServiceCat]!.subs.map((sub) {
+                    children: _platformMainServices[_mainServiceCat]!.subs.map((
+                      sub,
+                    ) {
                       final isSubSel = _subServiceCat == sub;
                       return GestureDetector(
                         onTap: () {
@@ -2217,18 +3264,31 @@ class _MarketScreenState extends State<MarketScreen> {
                           setSheetState(() {});
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
-                            color: isSubSel ? A2Z.primary : A2Z.softBgOf(context),
+                            color: isSubSel
+                                ? A2Z.primary
+                                : A2Z.softBgOf(context),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isSubSel ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
+                            border: Border.all(
+                              color: isSubSel
+                                  ? A2Z.primaryOf(context)
+                                  : A2Z.lineOf(context),
+                            ),
                           ),
                           child: Text(
                             sub,
                             style: TextStyle(
-                              color: isSubSel ? Colors.white : A2Z.inkSoftOf(context),
+                              color: isSubSel
+                                  ? Colors.white
+                                  : A2Z.inkSoftOf(context),
                               fontSize: 11,
-                              fontWeight: isSubSel ? FontWeight.w900 : FontWeight.w600,
+                              fontWeight: isSubSel
+                                  ? FontWeight.w900
+                                  : FontWeight.w600,
                             ),
                           ),
                         ),
@@ -2240,7 +3300,14 @@ class _MarketScreenState extends State<MarketScreen> {
                 const SizedBox(height: 10),
 
                 // 6. الترتيب
-                Text('ترتيب حسب:', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13)),
+                Text(
+                  'ترتيب حسب:',
+                  style: TextStyle(
+                    color: A2Z.brandTextOf(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -2284,7 +3351,13 @@ class _MarketScreenState extends State<MarketScreen> {
                     side: BorderSide(color: A2Z.primaryOf(context)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  child: Text('إعادة ضبط الكل', style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900)),
+                  child: Text(
+                    'إعادة ضبط الكل',
+                    style: TextStyle(
+                      color: A2Z.brandTextOf(context),
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -2307,7 +3380,9 @@ class _MarketScreenState extends State<MarketScreen> {
           decoration: BoxDecoration(
             color: isSel ? A2Z.primary : A2Z.softBgOf(context),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: isSel ? A2Z.primary : A2Z.lineOf(context)),
+            border: Border.all(
+              color: isSel ? A2Z.primary : A2Z.lineOf(context),
+            ),
           ),
           alignment: Alignment.center,
           child: Text(
@@ -2360,32 +3435,56 @@ class _MarketScreenState extends State<MarketScreen> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            ...rates.map((r) => Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: A2Z.softBgOf(context),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: A2Z.lineOf(context)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Text(r['flag']!, style: const TextStyle(fontSize: 18)),
-                          const SizedBox(width: 8),
-                          Text(r['code']!, style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 13)),
-                        ],
+            ...rates.map(
+              (r) => Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: A2Z.softBgOf(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: A2Z.lineOf(context)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Text(r['flag']!, style: const TextStyle(fontSize: 18)),
+                        const SizedBox(width: 8),
+                        Text(
+                          r['code']!,
+                          style: TextStyle(
+                            color: A2Z.inkOf(context),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      r['rate']!,
+                      style: TextStyle(
+                        color: A2Z.brandTextOf(context),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        fontFamily: 'A2Z',
                       ),
-                      Text(r['rate']!, style: TextStyle(color: A2Z.brandTextOf(context), fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'A2Z')),
-                    ],
-                  ),
-                )),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 10),
             Text(
               'الأسعار المعتمدة من خزانة المنصة، والنظام يتكفل بالتحويل تلقائياً من أي جيب عند الشراء.',
-              style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11, height: 1.4),
+              style: TextStyle(
+                color: A2Z.ink3Of(context),
+                fontSize: 11,
+                height: 1.4,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -2419,7 +3518,8 @@ class _MarketScreenState extends State<MarketScreen> {
     A2ZDialogs.sheet(
       context,
       title: 'التسوق الذاتي داخل المتجر',
-      subTitle: 'امسح كود QR للمتجر أو أدخل رقم المتجر/اسمه لبدء سلة تسوق ذاتية فورية',
+      subTitle:
+          'امسح كود QR للمتجر أو أدخل رقم المتجر/اسمه لبدء سلة تسوق ذاتية فورية',
       child: StatefulBuilder(
         builder: (ctx, setSheetState) {
           // المطابقة تتطلب نصاً غير فارغ — النص الفارغ كان يطابق أول متجر دائماً
@@ -2428,8 +3528,13 @@ class _MarketScreenState extends State<MarketScreen> {
           final candidates = text.isEmpty
               ? openStores
               : openStores
-                  .where((s) => s.id == storeId || s.name.contains(text) || s.category.contains(text))
-                  .toList();
+                    .where(
+                      (s) =>
+                          s.id == storeId ||
+                          s.name.contains(text) ||
+                          s.category.contains(text),
+                    )
+                    .toList();
           void enterStore(Store s) {
             Navigator.pop(ctx);
             _openStoreDetails(s);
@@ -2446,15 +3551,28 @@ class _MarketScreenState extends State<MarketScreen> {
                   decoration: BoxDecoration(
                     color: A2Z.softBgOf(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.primaryOf(context), width: 1.2),
+                    border: Border.all(
+                      color: A2Z.primaryOf(context),
+                      width: 1.2,
+                    ),
                   ),
                   child: Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.qr_code_scanner_rounded, size: 38, color: A2Z.primaryOf(context)),
+                        Icon(
+                          Icons.qr_code_scanner_rounded,
+                          size: 38,
+                          color: A2Z.primaryOf(context),
+                        ),
                         const SizedBox(height: 6),
-                        Text('امسح كود QR عند مدخل المتجر أو الطاولة', style: TextStyle(color: A2Z.inkSoftOf(context), fontSize: 11)),
+                        Text(
+                          'امسح كود QR عند مدخل المتجر أو الطاولة',
+                          style: TextStyle(
+                            color: A2Z.inkSoftOf(context),
+                            fontSize: 11,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -2466,7 +3584,10 @@ class _MarketScreenState extends State<MarketScreen> {
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) {
                     if (text.isEmpty) {
-                      A2ZToast.warning(ctx, 'أدخل رقم المتجر أو جزءاً من اسمه أولاً');
+                      A2ZToast.warning(
+                        ctx,
+                        'أدخل رقم المتجر أو جزءاً من اسمه أولاً',
+                      );
                       return;
                     }
                     if (candidates.isNotEmpty) enterStore(candidates.first);
@@ -2475,11 +3596,20 @@ class _MarketScreenState extends State<MarketScreen> {
                   decoration: InputDecoration(
                     labelText: 'رقم المتجر أو اسمه',
                     hintText: 'مثال: 1 أو سوبرماركت',
-                    hintStyle: TextStyle(color: A2Z.mutedOf(context), fontSize: 11.5),
+                    hintStyle: TextStyle(
+                      color: A2Z.mutedOf(context),
+                      fontSize: 11.5,
+                    ),
                     filled: true,
                     fillColor: A2Z.softBgOf(context),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -2488,7 +3618,10 @@ class _MarketScreenState extends State<MarketScreen> {
                   child: FilledButton(
                     onPressed: () {
                       if (text.isEmpty) {
-                        A2ZToast.warning(ctx, 'أدخل رقم المتجر أو جزءاً من اسمه أولاً، أو اختر متجراً من القائمة أدناه');
+                        A2ZToast.warning(
+                          ctx,
+                          'أدخل رقم المتجر أو جزءاً من اسمه أولاً، أو اختر متجراً من القائمة أدناه',
+                        );
                         return;
                       }
                       if (candidates.isEmpty) {
@@ -2497,8 +3630,14 @@ class _MarketScreenState extends State<MarketScreen> {
                       }
                       enterStore(candidates.first);
                     },
-                    style: FilledButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
-                    child: const Text('دخول', style: TextStyle(fontWeight: FontWeight.w900)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: A2Z.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text(
+                      'دخول',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -2506,30 +3645,63 @@ class _MarketScreenState extends State<MarketScreen> {
                   text.isEmpty
                       ? 'المتاجر المفتوحة الآن للتسوق الذاتي (${openStores.length}):'
                       : 'نتائج المطابقة (${candidates.length}):',
-                  style: TextStyle(color: A2Z.brandTextOf(context), fontSize: 11, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    color: A2Z.brandTextOf(context),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 if (openStores.isEmpty)
-                  Text('لا توجد متاجر مفتوحة حالياً', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)))
+                  Text(
+                    'لا توجد متاجر مفتوحة حالياً',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: A2Z.ink3Of(context),
+                    ),
+                  )
                 else if (candidates.isEmpty)
-                  Text('لا يوجد متجر مفتوح يطابق «$text» — جرّب رقم المتجر أو اسماً مختصراً',
-                      style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)))
+                  Text(
+                    'لا يوجد متجر مفتوح يطابق «$text» — جرّب رقم المتجر أو اسماً مختصراً',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: A2Z.ink3Of(context),
+                    ),
+                  )
                 else
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: candidates.take(8).map((s) => ActionChip(
-                      avatar: Icon(SectionHead.iconForEmoji(s.emoji), size: 16, color: A2Z.primaryOf(context)),
-                      label: Text(s.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                      onPressed: () => enterStore(s),
-                    )).toList(),
+                    children: candidates
+                        .take(8)
+                        .map(
+                          (s) => ActionChip(
+                            avatar: Icon(
+                              SectionHead.iconForEmoji(s.emoji),
+                              size: 16,
+                              color: A2Z.primaryOf(context),
+                            ),
+                            label: Text(
+                              s.name,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            onPressed: () => enterStore(s),
+                          ),
+                        )
+                        .toList(),
                   ),
                 if (candidates.length > 8)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       'تظهر أول 8 نتائج فقط — اكتب حروفاً أكثر لتضييق القائمة',
-                      style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: A2Z.ink3Of(context),
+                      ),
                     ),
                   ),
               ],
@@ -2543,7 +3715,11 @@ class _MarketScreenState extends State<MarketScreen> {
   // ============================================================
   // عرض خريطة المتاجر (Rule 6: Market Map View)
   // ============================================================
-  Widget _buildMarketMapView(List<Store> stores, List<Product> products, AppState app) {
+  Widget _buildMarketMapView(
+    List<Store> stores,
+    List<Product> products,
+    AppState app,
+  ) {
     if (stores.isEmpty) {
       return Container(
         height: 340,
@@ -2553,7 +3729,10 @@ class _MarketScreenState extends State<MarketScreen> {
           border: Border.all(color: A2Z.lineOf(context)),
         ),
         alignment: Alignment.center,
-        child: const Text('لا توجد متاجر مطابقة في هذه المنطقة', style: TextStyle(fontWeight: FontWeight.w700)),
+        child: const Text(
+          'لا توجد متاجر مطابقة في هذه المنطقة',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       );
     }
 
@@ -2582,9 +3761,7 @@ class _MarketScreenState extends State<MarketScreen> {
               Positioned.fill(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(24),
-                  child: CustomPaint(
-                    painter: _MapGridPainter(),
-                  ),
+                  child: CustomPaint(painter: _MapGridPainter()),
                 ),
               ),
 
@@ -2594,9 +3771,20 @@ class _MarketScreenState extends State<MarketScreen> {
                 top: 20,
                 child: Row(
                   children: [
-                    Icon(Icons.my_location_rounded, color: Colors.blue, size: 20),
+                    Icon(
+                      Icons.my_location_rounded,
+                      color: Colors.blue,
+                      size: 20,
+                    ),
                     SizedBox(width: 4),
-                    Text('موقعك الحالي', style: TextStyle(color: Color(0xFF1E3A8A), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                    Text(
+                      'موقعك الحالي',
+                      style: TextStyle(
+                        color: Color(0xFF1E3A8A),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -2610,7 +3798,10 @@ class _MarketScreenState extends State<MarketScreen> {
                 left: 12,
                 right: 12,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: A2Z.surfaceOf(context).withValues(alpha: 0.95),
                     borderRadius: BorderRadius.circular(14),
@@ -2624,16 +3815,32 @@ class _MarketScreenState extends State<MarketScreen> {
                           stores.length > pins.capacity
                               ? 'يظهر ${pins.capacity} من ${stores.length} متجراً على خريطة $_activeSearchLocation — العودة للشبكة تعرض الكل'
                               : '${stores.length} متجراً على خريطة $_activeSearchLocation',
-                          key: ValueKey('map-count-${stores.length}-${pins.capacity}'),
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                          key: ValueKey(
+                            'map-count-${stores.length}-${pins.capacity}',
+                          ),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: A2Z.inkOf(context),
+                          ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       TextButton(
                         onPressed: () => setState(() => _isMapView = false),
-                        style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
-                        child: const Text('العودة للشبكة ←', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: A2Z.royalBlue)),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(50, 24),
+                        ),
+                        child: const Text(
+                          'العودة للشبكة ←',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: A2Z.royalBlue,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -2657,12 +3864,19 @@ class _MarketScreenState extends State<MarketScreen> {
   /// يبني دبابيس المتاجر في شبكة من صفوف وأعمدة محسوبة من عرض الخريطة وارتفاعها:
   /// لكل دبوس عرض ثابت مع قطع اسم المتجر بنقاط (…) بدل خرجه عن الحاوية،
   /// وعدد الدبابيس لا يتجاوز سعة الشبكة — الفائض يُذكَّر في البطاقة السفلية.
-  ({List<Widget> widgets, int capacity}) _buildMapPins(List<Store> stores, double width) {
+  ({List<Widget> widgets, int capacity}) _buildMapPins(
+    List<Store> stores,
+    double width,
+  ) {
     final w = (width.isFinite && width > 0) ? width : 358.0;
     final cols = (w / (_mapPinWidth + _mapPinGapX)).floor().clamp(1, 4);
-    final rows = ((_mapHeight - _mapPinTop - _mapPinBottomReserve) / _mapPinRowH).floor().clamp(1, 4);
+    final rows =
+        ((_mapHeight - _mapPinTop - _mapPinBottomReserve) / _mapPinRowH)
+            .floor()
+            .clamp(1, 4);
     final capacity = cols * rows;
-    final startX = ((w - (cols * _mapPinWidth + (cols - 1) * _mapPinGapX)) / 2).clamp(0.0, double.infinity);
+    final startX = ((w - (cols * _mapPinWidth + (cols - 1) * _mapPinGapX)) / 2)
+        .clamp(0.0, double.infinity);
     final widgets = <Widget>[];
     for (final entry in stores.take(capacity).toList().asMap().entries) {
       final idx = entry.key;
@@ -2686,7 +3900,10 @@ class _MarketScreenState extends State<MarketScreen> {
                   decoration: BoxDecoration(
                     color: A2Z.surfaceOf(context),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF0D47A1), width: 1.5),
+                    border: Border.all(
+                      color: const Color(0xFF0D47A1),
+                      width: 1.5,
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.15),
@@ -2701,14 +3918,22 @@ class _MarketScreenState extends State<MarketScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(SectionHead.iconForEmoji(s.emoji), size: 12, color: A2Z.primaryOf(context)),
+                          Icon(
+                            SectionHead.iconForEmoji(s.emoji),
+                            size: 12,
+                            color: A2Z.primaryOf(context),
+                          ),
                           const SizedBox(width: 3),
                           Expanded(
                             child: Text(
                               s.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: A2Z.inkOf(context),
+                              ),
                             ),
                           ),
                         ],
@@ -2718,12 +3943,20 @@ class _MarketScreenState extends State<MarketScreen> {
                         'على بُعد ${dist.toStringAsFixed(1)} كم',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF166534),
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.location_on, color: Color(0xFFDC2626), size: 24),
+                const Icon(
+                  Icons.location_on,
+                  color: Color(0xFFDC2626),
+                  size: 24,
+                ),
               ],
             ),
           ),
@@ -2736,8 +3969,14 @@ class _MarketScreenState extends State<MarketScreen> {
   // ============================================================
   // قسم المفضلة (Rule 7 #3)
   // ============================================================
-  Widget _buildFavoritesSection(List<Product> allProducts, List<Store> stores, AppState app) {
-    final favProducts = allProducts.where((p) => _favorites.contains(p.id)).toList();
+  Widget _buildFavoritesSection(
+    List<Product> allProducts,
+    List<Store> stores,
+    AppState app,
+  ) {
+    final favProducts = allProducts
+        .where((p) => _favorites.contains(p.id))
+        .toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
       child: Column(
@@ -2748,7 +3987,10 @@ class _MarketScreenState extends State<MarketScreen> {
             icon: Icons.favorite_rounded,
             actionLabel: 'عرض الكل',
             padding: const EdgeInsets.only(bottom: A2ZSpace.sm),
-            onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFavoritesPage())),
+            onAction: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CustomerFavoritesPage()),
+            ),
           ),
           if (favProducts.isEmpty)
             A2ZCard(
@@ -2756,12 +3998,19 @@ class _MarketScreenState extends State<MarketScreen> {
               shadow: A2ZShadowLevel.none,
               child: Row(
                 children: [
-                  Icon(Icons.favorite_border_rounded, color: A2Z.ink3Of(context), size: 28),
+                  Icon(
+                    Icons.favorite_border_rounded,
+                    color: A2Z.ink3Of(context),
+                    size: 28,
+                  ),
                   const SizedBox(width: A2ZSpace.md),
                   Expanded(
                     child: Text(
                       'لم تضف أي منتج إلى المفضلة بعد — انقر على أيقونة القلب بجانب المنتجات لحفظها هنا',
-                      style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: A2Z.ink3Of(context),
+                      ),
                     ),
                   ),
                 ],
@@ -2778,13 +4027,20 @@ class _MarketScreenState extends State<MarketScreen> {
                 itemBuilder: (ctx, i) {
                   final p = favProducts[i];
                   // عملة المتجر صاحب المنتج لعرض السعر برمزه الصحيح بدل «ر.ي» الثابتة
-                  final favCur = stores.where((s) => s.id == p.storeId).firstOrNull?.currency ?? 'YER';
+                  final favCur =
+                      stores
+                          .where((s) => s.id == p.storeId)
+                          .firstOrNull
+                          ?.currency ??
+                      'YER';
                   return SizedBox(
                     width: 190,
                     child: A2ZCard(
                       padding: const EdgeInsets.all(10),
                       radius: 16,
-                      borderColor: A2Z.destructiveOf(ctx).withValues(alpha: 0.25),
+                      borderColor: A2Z
+                          .destructiveOf(ctx)
+                          .withValues(alpha: 0.25),
                       child: Row(
                         children: [
                           ClipRRect(
@@ -2794,7 +4050,11 @@ class _MarketScreenState extends State<MarketScreen> {
                               name: p.name,
                               size: 55,
                               // v16.24: الصورة الحقيقية للمنتج أولاً — نفس إصلاح الشبكة
-                              dataImage: (p.displayImage.startsWith('data:') || p.displayImage.startsWith('http')) ? p.displayImage : null,
+                              dataImage:
+                                  (p.displayImage.startsWith('data:') ||
+                                      p.displayImage.startsWith('http'))
+                                  ? p.displayImage
+                                  : null,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -2805,7 +4065,11 @@ class _MarketScreenState extends State<MarketScreen> {
                               children: [
                                 Text(
                                   p.name,
-                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: A2Z.inkOf(ctx)),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 11.5,
+                                    color: A2Z.inkOf(ctx),
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -2814,14 +4078,21 @@ class _MarketScreenState extends State<MarketScreen> {
                                   p.price,
                                   currency: favCur,
                                   tone: A2ZTone.success,
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12,
+                                  ),
                                 ),
                                 const SizedBox(height: 4),
                                 InkWell(
                                   onTap: () => _quickAdd(p, app),
                                   child: Text(
                                     '+ إضافة للسلة',
-                                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: A2Z.primaryOf(ctx)),
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: A2Z.primaryOf(ctx),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -2850,7 +4121,10 @@ class _MarketScreenState extends State<MarketScreen> {
         if (snap.hasError) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 24),
-            child: ErrorRetryCard(label: 'تعذر تحميل سجل التسوق', onRetry: () => context.read<AppState>().bump()),
+            child: ErrorRetryCard(
+              label: 'تعذر تحميل سجل التسوق',
+              onRetry: () => context.read<AppState>().bump(),
+            ),
           );
         }
         final orders = snap.data ?? [];
@@ -2866,18 +4140,31 @@ class _MarketScreenState extends State<MarketScreen> {
                 padding: const EdgeInsets.only(bottom: A2ZSpace.sm),
                 onAction: () => setState(() => _view = 'orders'),
               ),
-              if (orders.isEmpty)
+              if (snap.connectionState == ConnectionState.waiting &&
+                  !snap.hasData)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: A2ZSpace.lg),
+                  child: A2ZLoadingView(label: 'جارٍ تحميل سجل التسوق…'),
+                )
+              else if (orders.isEmpty)
                 A2ZCard(
                   padding: const EdgeInsets.all(A2ZSpace.lg),
                   shadow: A2ZShadowLevel.none,
                   child: Row(
                     children: [
-                      Icon(Icons.history_rounded, color: A2Z.ink3Of(context), size: 28),
+                      Icon(
+                        Icons.history_rounded,
+                        color: A2Z.ink3Of(context),
+                        size: 28,
+                      ),
                       const SizedBox(width: A2ZSpace.md),
                       Expanded(
                         child: Text(
-                          'لا توجد طلبات سابقة بعد — اطلب الآن وسيظهر تاريخ تسوقك هنا لإعادة الطلب بلمسة واحدة',
-                          style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                          'لا توجد طلبات سابقة بعد — عند إتمام طلب ستجد حالته وتفاصيل تتبعه هنا',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: A2Z.ink3Of(context),
+                          ),
                         ),
                       ),
                     ],
@@ -2891,53 +4178,123 @@ class _MarketScreenState extends State<MarketScreen> {
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (ctx, i) {
                     final o = orders[i];
-                    final ({Color fg, Color bg, Color border}) primaryTone = a2zToneColors(ctx, A2ZTone.primary);
+                    final ({Color fg, Color bg, Color border}) primaryTone =
+                        a2zToneColors(ctx, A2ZTone.primary);
                     return A2ZCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       radius: 14,
-                      child: Row(
-                        children: [
-                          Container(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final icon = Container(
                             width: 36,
                             height: 36,
-                            decoration: BoxDecoration(color: primaryTone.bg, borderRadius: BorderRadius.circular(10)),
+                            decoration: BoxDecoration(
+                              color: primaryTone.bg,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                             alignment: Alignment.center,
-                            child: Icon(Icons.receipt_long_rounded, color: primaryTone.fg, size: 20),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
+                            child: Icon(
+                              Icons.receipt_long_rounded,
+                              color: primaryTone.fg,
+                              size: 20,
+                            ),
+                          );
+                          final details = Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // حالة الطلب بالعربية من خريطة الحالات المعتمدة بدل النص الإنجليزي الخام
                                 Text(
                                   'طلب #${o.id} • ${OrderStatus.labels[o.status] ?? o.status}',
-                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: A2Z.inkOf(context)),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    color: A2Z.inkOf(context),
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
-                                Text('${Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency)} • ${o.address}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                Text(
+                                  '${Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency)} • ${o.address}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: A2Z.ink3Of(context),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ],
                             ),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => CustomerOrderTrackingView(orderId: o.id)),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primaryTone.bg,
-                              foregroundColor: primaryTone.fg,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          );
+                          final trackButton = Semantics(
+                            button: true,
+                            excludeSemantics: true,
+                            label: customerOrderHistoryTrackLabel(
+                              o.id,
+                              OrderStatus.labels[o.status] ?? o.status,
                             ),
-                            child: const Text('تتبع', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                          ),
-                        ],
+                            child: ElevatedButton(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      CustomerOrderTrackingView(orderId: o.id),
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: primaryTone.bg,
+                                foregroundColor: primaryTone.fg,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: const Text(
+                                'تتبع',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          );
+                          if (customerOrderHistoryUsesCompactLayout(
+                            constraints.maxWidth,
+                          )) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    icon,
+                                    const SizedBox(width: 10),
+                                    details,
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: trackButton,
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              icon,
+                              const SizedBox(width: 10),
+                              details,
+                              trackButton,
+                            ],
+                          );
+                        },
                       ),
                     );
                   },
@@ -2949,6 +4306,14 @@ class _MarketScreenState extends State<MarketScreen> {
     );
   }
 }
+
+String customerOrderHistoryTrackLabel(int orderId, String status) {
+  final cleanStatus = status.trim();
+  return 'تتبع الطلب رقم $orderId${cleanStatus.isEmpty ? '' : '، الحالة $cleanStatus'}';
+}
+
+bool customerOrderHistoryUsesCompactLayout(double availableWidth) =>
+    availableWidth < 360;
 
 // رسم شبكة شوارع تحاكي الخريطة
 class _MapGridPainter extends CustomPainter {
@@ -2999,7 +4364,11 @@ class _MapGridPainter extends CustomPainter {
 class _AdBannerCarousel extends StatefulWidget {
   final List<Store> stores;
   final void Function(Store store) onOpenStore;
-  const _AdBannerCarousel({super.key, required this.stores, required this.onOpenStore});
+  const _AdBannerCarousel({
+    super.key,
+    required this.stores,
+    required this.onOpenStore,
+  });
 
   @override
   State<_AdBannerCarousel> createState() => _AdBannerCarouselState();
@@ -3071,7 +4440,11 @@ class _AdBannerCarouselState extends State<_AdBannerCarousel> {
   Widget build(BuildContext context) {
     if (_ads.isEmpty) return const SizedBox.shrink();
     if (_ads.length == 1) {
-      return _AdBannerSlide(ad: _ads.first, stores: widget.stores, onOpenStore: widget.onOpenStore);
+      return _AdBannerSlide(
+        ad: _ads.first,
+        stores: widget.stores,
+        onOpenStore: widget.onOpenStore,
+      );
     }
     return SizedBox(
       height: 132,
@@ -3081,7 +4454,11 @@ class _AdBannerCarouselState extends State<_AdBannerCarousel> {
             controller: _pageCtrl,
             itemCount: _ads.length,
             onPageChanged: _trackViewForIndex,
-            itemBuilder: (_, i) => _AdBannerSlide(ad: _ads[i], stores: widget.stores, onOpenStore: widget.onOpenStore),
+            itemBuilder: (_, i) => _AdBannerSlide(
+              ad: _ads[i],
+              stores: widget.stores,
+              onOpenStore: widget.onOpenStore,
+            ),
           ),
           Positioned(
             bottom: 0,
@@ -3090,7 +4467,9 @@ class _AdBannerCarouselState extends State<_AdBannerCarousel> {
             child: AnimatedBuilder(
               animation: _pageCtrl,
               builder: (_, __) {
-                final cur = (_pageCtrl.hasClients ? (_pageCtrl.page?.round() ?? 0) : 0).clamp(0, _ads.length - 1);
+                final cur =
+                    (_pageCtrl.hasClients ? (_pageCtrl.page?.round() ?? 0) : 0)
+                        .clamp(0, _ads.length - 1);
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -3101,7 +4480,9 @@ class _AdBannerCarouselState extends State<_AdBannerCarousel> {
                         height: 3.5,
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         decoration: BoxDecoration(
-                          color: i == cur ? const Color(0xFF90CAF9) : Colors.white.withValues(alpha: 0.35),
+                          color: i == cur
+                              ? const Color(0xFF90CAF9)
+                              : Colors.white.withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -3120,7 +4501,11 @@ class _AdBannerSlide extends StatelessWidget {
   final Map<String, Object?> ad;
   final List<Store> stores;
   final void Function(Store store) onOpenStore;
-  const _AdBannerSlide({required this.ad, required this.stores, required this.onOpenStore});
+  const _AdBannerSlide({
+    required this.ad,
+    required this.stores,
+    required this.onOpenStore,
+  });
 
   Widget _visual({double size = 54}) {
     final mediaPath = (ad['mediaPath'] ?? '').toString().trim();
@@ -3130,15 +4515,33 @@ class _AdBannerSlide extends StatelessWidget {
       if (mediaPath.startsWith('data:')) {
         try {
           final b64 = mediaPath.substring(mediaPath.indexOf(',') + 1);
-          img = Image.memory(base64Decode(b64),
-              width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+          img = Image.memory(
+            base64Decode(b64),
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          );
         } catch (_) {
           img = null;
         }
       } else if (mediaPath.startsWith('http')) {
-        img = Image.network(mediaPath, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+        img = Image.network(
+          mediaPath,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        );
       } else {
-        img = Image.asset(mediaPath, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+        img = Image.asset(
+          mediaPath,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        );
       }
     }
     return SizedBox(
@@ -3149,7 +4552,9 @@ class _AdBannerSlide extends StatelessWidget {
         children: [
           Container(
             decoration: BoxDecoration(
-              color: isVideo ? const Color(0xFF0F172A) : const Color(0xFF1976D2),
+              color: isVideo
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFF1976D2),
               borderRadius: BorderRadius.circular(14),
             ),
             alignment: Alignment.center,
@@ -3159,7 +4564,8 @@ class _AdBannerSlide extends StatelessWidget {
               color: Colors.white,
             ),
           ),
-          if (img != null) ClipRRect(borderRadius: BorderRadius.circular(14), child: img),
+          if (img != null)
+            ClipRRect(borderRadius: BorderRadius.circular(14), child: img),
         ],
       ),
     );
@@ -3169,7 +4575,9 @@ class _AdBannerSlide extends StatelessWidget {
     final t = (ad['scopeType'] ?? 'CITY').toString();
     final name = (ad['scopeName'] ?? '').toString();
     final radius = ad['radiusKm'];
-    final r = radius is num ? radius.toDouble() : double.tryParse(radius?.toString() ?? '');
+    final r = radius is num
+        ? radius.toDouble()
+        : double.tryParse(radius?.toString() ?? '');
     return switch (t) {
       'COUNTRY' => 'كل اليمن',
       'CITY' => 'مدينة $name',
@@ -3180,11 +4588,23 @@ class _AdBannerSlide extends StatelessWidget {
     };
   }
 
-  Widget _chip(String label, {Color bg = const Color(0x22FFFFFF), Color fg = Colors.white}) {
+  Widget _chip(
+    String label, {
+    Color bg = const Color(0x22FFFFFF),
+    Color fg = Colors.white,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 9, fontWeight: FontWeight.w800)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: fg, fontSize: 9, fontWeight: FontWeight.w800),
+      ),
     );
   }
 
@@ -3201,7 +4621,9 @@ class _AdBannerSlide extends StatelessWidget {
       barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: A2Z.surfaceOf(context),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
@@ -3217,12 +4639,30 @@ class _AdBannerSlide extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(storeName, style: TextStyle(color: A2Z.primaryOf(ctx), fontWeight: FontWeight.w900, fontSize: 12)),
+                        Text(
+                          storeName,
+                          style: TextStyle(
+                            color: A2Z.primaryOf(ctx),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                          ),
+                        ),
                         const SizedBox(height: 3),
-                        Text(title.isEmpty ? 'عرض دعائي من $storeName' : title,
-                            style: TextStyle(color: A2Z.inkOf(ctx), fontWeight: FontWeight.w900, fontSize: 15)),
-                        Text('${_scopeLabel()} • ${isVideo ? 'مقطع فيديو ترويجي' : 'حملة إعلانية'}',
-                            style: TextStyle(color: A2Z.ink3Of(ctx), fontSize: 11)),
+                        Text(
+                          title.isEmpty ? 'عرض دعائي من $storeName' : title,
+                          style: TextStyle(
+                            color: A2Z.inkOf(ctx),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15,
+                          ),
+                        ),
+                        Text(
+                          '${_scopeLabel()} • ${isVideo ? 'مقطع فيديو ترويجي' : 'حملة إعلانية'}',
+                          style: TextStyle(
+                            color: A2Z.ink3Of(ctx),
+                            fontSize: 11,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -3237,7 +4677,14 @@ class _AdBannerSlide extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: A2Z.lineOf(ctx)),
                   ),
-                  child: Text(body, style: TextStyle(color: A2Z.inkOf(ctx), fontSize: 13, height: 1.45)),
+                  child: Text(
+                    body,
+                    style: TextStyle(
+                      color: A2Z.inkOf(ctx),
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 16),
@@ -3245,18 +4692,26 @@ class _AdBannerSlide extends StatelessWidget {
                 ElevatedButton.icon(
                   onPressed: () {
                     if (adId != null) {
-                      context.read<AppState>().repo.trackAdEvent(adId, 'STORE_VISIT');
+                      context.read<AppState>().repo.trackAdEvent(
+                        adId,
+                        'STORE_VISIT',
+                      );
                     }
                     Navigator.pop(ctx);
                     onOpenStore(store);
                   },
                   icon: const Icon(Icons.storefront_rounded, size: 18),
-                  label: Text('زيارة متجر «${store.name}»', style: const TextStyle(fontWeight: FontWeight.w900)),
+                  label: Text(
+                    'زيارة متجر «${store.name}»',
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: A2Z.royalBlue,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
             ],
@@ -3297,9 +4752,16 @@ class _AdBannerSlide extends StatelessWidget {
             end: Alignment.bottomLeft,
           ),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFF1976D2).withValues(alpha: 0.4), width: 1.2),
+          border: Border.all(
+            color: const Color(0xFF1976D2).withValues(alpha: 0.4),
+            width: 1.2,
+          ),
           boxShadow: [
-            BoxShadow(color: Colors.blue.withValues(alpha: 0.12), blurRadius: 10, offset: const Offset(0, 3)),
+            BoxShadow(
+              color: Colors.blue.withValues(alpha: 0.12),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
           ],
         ),
         child: Row(
@@ -3314,41 +4776,79 @@ class _AdBannerSlide extends StatelessWidget {
                   Row(
                     children: [
                       Flexible(
-                        child: Text(storeName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFF90CAF9), fontSize: 10.5, fontWeight: FontWeight.w900)),
+                        child: Text(
+                          storeName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF90CAF9),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 6),
-                      _chip(storeOpen ? 'مفتوح' : 'مغلق',
-                          bg: storeOpen ? const Color(0x330F9D58) : const Color(0x3394888B),
-                          fg: storeOpen ? const Color(0xFFA7F3BA) : Colors.white60),
+                      _chip(
+                        storeOpen ? 'مفتوح' : 'مغلق',
+                        bg: storeOpen
+                            ? const Color(0x330F9D58)
+                            : const Color(0x3394888B),
+                        fg: storeOpen
+                            ? const Color(0xFFA7F3BA)
+                            : Colors.white60,
+                      ),
                       const SizedBox(width: 5),
-                      _chip(isVideo ? 'فيديو ممول' : 'إعلان ممول', bg: const Color(0x33F59E0B), fg: const Color(0xFFFDE68A)),
+                      _chip(
+                        isVideo ? 'فيديو ممول' : 'إعلان ممول',
+                        bg: const Color(0x33F59E0B),
+                        fg: const Color(0xFFFDE68A),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(title.isEmpty ? 'إعلان من $storeName' : title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  Text(
+                    title.isEmpty ? 'إعلان من $storeName' : title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   if (body.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text(body,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 10, height: 1.35)),
+                    Text(
+                      body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.75),
+                        fontSize: 10,
+                        height: 1.35,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.public_rounded, size: 11, color: Colors.white.withValues(alpha: 0.7)),
+                      Icon(
+                        Icons.public_rounded,
+                        size: 11,
+                        color: Colors.white.withValues(alpha: 0.7),
+                      ),
                       const SizedBox(width: 4),
                       Flexible(
-                        child: Text(_scopeLabel(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 9.5, fontWeight: FontWeight.w700)),
+                        child: Text(
+                          _scopeLabel(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.7),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ],
                   ),

@@ -16,6 +16,7 @@ import '../../state/app_state.dart';
 import '../common/image_pick_sheet.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../design/a2z_responsive.dart';
 import '../common/sheets.dart';
 import '../common/premium.dart';
 import '../common/settings.dart';
@@ -1215,8 +1216,14 @@ class _MerchantHomeState extends State<_MerchantHome> {
                   // v16.29.1 (QA): أُزيل زر «الإعلانات» المكرر منها — الزر الذهبي أعلاه هو المسار الوحيد
                   Container(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    child: GridView.count(
-                      crossAxisCount: 3,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => GridView.count(
+                      crossAxisCount: A2ZResponsive.gridColumns(
+                        constraints.maxWidth,
+                        compact: 2,
+                        medium: 3,
+                        expanded: 3,
+                      ),
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       mainAxisSpacing: 12,
@@ -1311,6 +1318,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                           },
                         ),
                       ],
+                    ),
                     ),
                   ),
 
