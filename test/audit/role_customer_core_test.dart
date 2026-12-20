@@ -329,6 +329,28 @@ void main() {
       final txt = visibleText(t);
       debugPrint('CONTROL «$c» -> opened=$opened text=${short(txt, 200)}');
       await snap(t, 'customer_home_action_$i');
+      if (c == 'شبكات الواي فاي') {
+        final filter = find.text('تصفية حسب نوع الخدمة');
+        expect(filter, findsOneWidget, reason: 'فلتر فواتير مضغوط وواضح');
+        await tapAt(t, find.byType(DropdownButtonFormField<String>).first);
+        await rest(t, rounds: 2);
+        expect(
+          find.text('مياه'),
+          findsWidgets,
+          reason: 'خيارات الفئات متاحة داخل القائمة',
+        );
+        await tapAt(t, find.text('مياه').last);
+        await rest(t, rounds: 3);
+        expect(
+          t
+              .widget<DropdownButtonFormField<String>>(
+                find.byType(DropdownButtonFormField<String>).first,
+              )
+              .initialValue,
+          'مياه',
+          reason: 'اختيار الفئة يطبق على شاشة الفواتير',
+        );
+      }
       await back(t, times: 2);
       final changed = await t.runAsync(d.fingerprint) != before;
       debugPrint('CONTROL «$c» -> closed=${closed()} dbChanged=$changed');

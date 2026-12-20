@@ -1402,8 +1402,10 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                       const SizedBox(width: 8),
                       Text(
                         '${Money.fmt(_cartTotalYer)} ر.ي',
+                        // v16.39 (بلاغ العميل): ذهب الهوية الفاتح بدل الأصفر الدخيل
+                        // 0xFFFDE047 — توحيد قاعدة الهوية على أسطح عرض المنتجات والسلة.
                         style: const TextStyle(
-                          color: Color(0xFFFDE047),
+                          color: A2Z.goldLight,
                           fontWeight: FontWeight.w900,
                           fontSize: 15,
                         ),

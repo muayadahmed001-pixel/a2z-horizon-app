@@ -4809,8 +4809,13 @@ class _AdBannerSlide extends StatelessWidget {
                       const SizedBox(width: 5),
                       _chip(
                         isVideo ? 'فيديو ممول' : 'إعلان ممول',
-                        bg: const Color(0x33F59E0B),
-                        fg: const Color(0xFFFDE68A),
+                        // v16.39 (بلاغ العميل): شارة «ممول» بذهب الهوية الرسمي —
+                        // كانت كهرمانية دخيلة (0x33F59E0B/0xFFFDE68A) لا تنتمي
+                        // إلى قاعدة الهوية؛ الذهبي A2Z.gold هو لون التمييز المدفوع
+                        // في الهوية الأصلية (Next.js) بنمط الشفافية نفسه (0x33)
+                        // المعتمد في شارة «مفتوح» المجاورة.
+                        bg: A2Z.gold.withValues(alpha: 0.2),
+                        fg: A2Z.goldLight,
                       ),
                     ],
                   ),
