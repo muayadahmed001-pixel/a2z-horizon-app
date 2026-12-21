@@ -32,6 +32,7 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
   int? _storeId;
   List<Product> _products = [];
   bool _loading = true;
+  Object? _error; // دورة 22: فشل التحميل يظهر بطاقة إعادة محاولة بدل سبينر أبد
   String _search = '';
   String _filter = 'all'; // all | zero | instock
   final Map<int, List<ProductVariant>> _variantsByProduct = {}; // v16.19 تشكيلات كل منتج
@@ -68,24 +69,34 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
     final sid = _storeId;
     if (sid == null) return;
     final app = context.read<AppState>();
-    final list = await app.repo.products(sid, onlyActive: false);
-    // v16.19: تحميل تشكيلات كل منتج — الكمية لكل تشكيلة كما في الملف المرجعي
-    final byProduct = <int, List<ProductVariant>>{};
-    for (final p in list) {
-      try {
-        byProduct[p.id] = await app.repo.variantsOf(p.id);
-      } catch (_) {
-        byProduct[p.id] = const [];
+    try {
+      final list = await app.repo.products(sid, onlyActive: false);
+      // v16.19: تحميل تشكيلات كل منتج — الكمية لكل تشكيلة كما في الملف المرجعي
+      final byProduct = <int, List<ProductVariant>>{};
+      for (final p in list) {
+        try {
+          byProduct[p.id] = await app.repo.variantsOf(p.id);
+        } catch (_) {
+          byProduct[p.id] = const [];
+        }
       }
+      if (!mounted) return;
+      setState(() {
+        _products = list;
+        _variantsByProduct
+          ..clear()
+          ..addAll(byProduct);
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      // دورة 22 (معيار إغلاق الدورة): خطأ التحميل يظهر بإعادة محاولة بدل سبينر أبد
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e;
+      });
     }
-    if (!mounted) return;
-    setState(() {
-      _products = list;
-      _variantsByProduct
-        ..clear()
-        ..addAll(byProduct);
-      _loading = false;
-    });
   }
 
   List<Product> get _filtered {
@@ -158,7 +169,14 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _storeId == null
+          : _error != null
+              // دورة 22: فشل تحميل الكميات — بطاقة إعادة المحاولة المعتمدة
+              ? ErrorRetryCard(
+                  label: 'تعذر تحميل الكميات والمخزون',
+                  error: '$_error',
+                  onRetry: _reload,
+                )
+              : _storeId == null
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),

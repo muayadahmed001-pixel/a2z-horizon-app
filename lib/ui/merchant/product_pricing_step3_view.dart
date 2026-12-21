@@ -41,6 +41,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
   int? _storeId;
   List<Product> _products = [];
   bool _loading = true;
+  Object? _error; // دورة 22: فشل التحميل يظهر بطاقة إعادة محاولة بدل سبينر أبد
   String _search = '';
   String _filter = 'all'; // all | unpriced | priced
 
@@ -76,12 +77,22 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
     final sid = _storeId;
     if (sid == null) return;
     final app = context.read<AppState>();
-    final list = await app.repo.products(sid, onlyActive: false);
-    if (!mounted) return;
-    setState(() {
-      _products = list;
-      _loading = false;
-    });
+    try {
+      final list = await app.repo.products(sid, onlyActive: false);
+      if (!mounted) return;
+      setState(() {
+        _products = list;
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      // دورة 22 (معيار إغلاق الدورة): خطأ التحميل يظهر بإعادة محاولة بدل سبينر أبد
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e;
+      });
+    }
   }
 
   List<Product> get _filtered {
@@ -195,7 +206,14 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _storeId == null
+          : _error != null
+              // دورة 22: فشل تحميل منتجات التسعير — بطاقة إعادة المحاولة المعتمدة
+              ? ErrorRetryCard(
+                  label: 'تعذر تحميل منتجات التسعير',
+                  error: '$_error',
+                  onRetry: _reload,
+                )
+              : _storeId == null
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),

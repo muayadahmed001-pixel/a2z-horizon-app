@@ -36,6 +36,7 @@ class MethodStep3View extends StatefulWidget {
 class _MethodStep3ViewState extends State<MethodStep3View> {
   int? _storeId;
   bool _loading = true;
+  Object? _error; // دورة 22: فشل التحميل يظهر بطاقة إعادة محاولة بدل سبينر أبد
   List<Product> _products = [];
   final Map<int, List<ProductVariant>> _variants = {};
   final _searchCtrl = TextEditingController();
@@ -74,19 +75,34 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
       return;
     }
     final app = context.read<AppState>();
-    final list = await app.repo.products(sid, onlyActive: false);
-    final vars = <int, List<ProductVariant>>{};
-    for (final p in list) {
-      vars[p.id] = await app.repo.variantsOf(p.id);
+    try {
+      final list = await app.repo.products(sid, onlyActive: false);
+      final vars = <int, List<ProductVariant>>{};
+      for (final p in list) {
+        // دورة 22: فشل تشكيلة واحدة لا يُسقط الشاشة كلها — مثل شاشة الكميات (٢) الموازية
+        try {
+          vars[p.id] = await app.repo.variantsOf(p.id);
+        } catch (_) {
+          vars[p.id] = const [];
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _products = list;
+        _variants
+          ..clear()
+          ..addAll(vars);
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      // دورة 22 (معيار إغلاق الدورة): خطأ التحميل يظهر بإعادة محاولة بدل سبينر أبد
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e;
+      });
     }
-    if (!mounted) return;
-    setState(() {
-      _products = list;
-      _variants
-        ..clear()
-        ..addAll(vars);
-      _loading = false;
-    });
   }
 
   /// v16.40: حذف المنتج من شاشة التسعير — تحكم كامل من كل شاشة.
@@ -153,6 +169,13 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          // دورة 22: فشل تحميل منتجات التسعير — بطاقة إعادة المحاولة المعتمدة
+          ? ErrorRetryCard(
+              label: 'تعذر تحميل منتجات التسعير',
+              error: '$_error',
+              onRetry: _load,
+            )
           : _storeId == null
           ? Center(
               child: Padding(

@@ -1,6 +1,6 @@
 // ============================================================
 // A2Z HORIZON — الشاشة (٢) الكميات والمخزون — مطابقة لملف HTML المرجعي
-// (بحث + شرائح تصنيفات + متدرج كمية لكل منتج أو لكل تشكيلة)
+// (بحث + قائمة تصنيفات منسدلة بعدادات + متدرج كمية لكل منتج أو لكل تشكيلة)
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +25,7 @@ class MethodStep2View extends StatefulWidget {
 class _MethodStep2ViewState extends State<MethodStep2View> {
   int? _storeId;
   bool _loading = true;
+  Object? _error; // دورة 22: فشل التحميل يظهر بطاقة إعادة محاولة بدل سبينر أبد
   List<Product> _products = [];
   final Map<int, List<ProductVariant>> _variants = {};
   final _searchCtrl = TextEditingController();
@@ -64,19 +65,34 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
       return;
     }
     final app = context.read<AppState>();
-    final list = await app.repo.products(sid, onlyActive: false);
-    final vars = <int, List<ProductVariant>>{};
-    for (final p in list) {
-      vars[p.id] = await app.repo.variantsOf(p.id);
+    try {
+      final list = await app.repo.products(sid, onlyActive: false);
+      final vars = <int, List<ProductVariant>>{};
+      for (final p in list) {
+        // دورة 22: فشل تشكيلة واحدة لا يُسقط الشاشة كلها — مثل شاشة الكميات (٢) الموازية
+        try {
+          vars[p.id] = await app.repo.variantsOf(p.id);
+        } catch (_) {
+          vars[p.id] = const [];
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _products = list;
+        _variants
+          ..clear()
+          ..addAll(vars);
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      // دورة 22 (معيار إغلاق الدورة): خطأ الشبكة/قاعدة البيانات يظهر بإعادة محاولة
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e;
+      });
     }
-    if (!mounted) return;
-    setState(() {
-      _products = list;
-      _variants
-        ..clear()
-        ..addAll(vars);
-      _loading = false;
-    });
   }
 
   num _totalOf(Product p) {
@@ -166,6 +182,14 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
         if (p.category.trim().isNotEmpty) p.category.trim(),
     }.toList();
     final q = normalizeArabic(_search);
+    // دورة 22: نتاج البحث (قبل تصنيف القائمة) — عدادات المنسدلة كلها من نفس المصدر
+    final searchHits = _products.where((p) {
+      if (q.isEmpty) return true;
+      final hay = normalizeArabic('${p.name} ${p.category} ${p.barcode}');
+      return hay.contains(q);
+    }).toList();
+    int _countFor(String c) =>
+        c == 'الكل' ? searchHits.length : searchHits.where((p) => p.category == c).length;
     final list = _products.where((p) {
       if (_filter != 'الكل' && p.category != _filter) return false;
       if (q.isEmpty) return true;
@@ -207,6 +231,13 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          // دورة 22: فشل تحميل الكميات/المخزون — بطاقة إعادة المحاولة المعتمدة
+          ? ErrorRetryCard(
+              label: 'تعذر تحميل الكميات والمخزون',
+              error: '$_error',
+              onRetry: _load,
+            )
           : _storeId == null
           ? Center(
               child: Padding(
@@ -279,24 +310,41 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  // ---------- شرائح التصنيفات ----------
-                  SizedBox(
-                    height: 36,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final c in ['الكل', ...categories])
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: FlowChoiceChip(
-                              label: c,
-                              selected: _filter == c,
-                              color: k123Emerald,
-                              onTap: () => setState(() => _filter = c),
-                            ),
-                          ),
-                      ],
+                  // ---------- تصنيفات القائمة (دورة 22 — مواصفة التوحيد #2) ----------
+                  // كانت شرائح أفقياً قابلة للتمرير والقص على الشاشة الضيقة — صارت قائمة
+                  // منسدلة واحدة بعدادات حية بنفس نمط فلاتر الطلبات (دورة 21) والفواتير (دورة 20).
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('step2-cat-filter-$_filter'),
+                    initialValue: _filter,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'تصفية حسب التصنيف',
+                      prefixIcon: const Icon(Icons.category_outlined),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
+                    items: [
+                      for (final c in ['الكل', ...categories])
+                        DropdownMenuItem(
+                          value: c,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.label_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              ),
+                              Text(
+                                '(${_countFor(c)})',
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _filter = v ?? 'الكل'),
                   ),
                   const SizedBox(height: 12),
                   if (list.isEmpty)

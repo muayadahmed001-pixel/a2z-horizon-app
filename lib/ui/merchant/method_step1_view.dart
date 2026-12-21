@@ -36,6 +36,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   int? _storeId;
   List<Product> _products = [];
   bool _loading = true;
+  Object? _error; // دورة 22: فشل التحميل يظهر بطاقة إعادة محاولة بدل سبينر أبد
   bool _saving = false;
   bool _imgBusy = false;
 
@@ -87,12 +88,22 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       return;
     }
     final app = context.read<AppState>();
-    final list = await app.repo.products(sid, onlyActive: false);
-    if (!mounted) return;
-    setState(() {
-      _products = list;
-      _loading = false;
-    });
+    try {
+      final list = await app.repo.products(sid, onlyActive: false);
+      if (!mounted) return;
+      setState(() {
+        _products = list;
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      // دورة 22 (معيار إغلاق الدورة): خطأ التحميل يظهر بإعادة محاولة بدل سبينر أبد
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e;
+      });
+    }
   }
 
   bool _validCategoryFor(SaleMethod m, String c) =>
@@ -441,6 +452,13 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          // دورة 22: فشل تحميل قائمة المنتجات للإدخال — بطاقة إعادة المحاولة المعتمدة
+          ? ErrorRetryCard(
+              label: 'تعذر تحميل قائمة منتجات المتجر',
+              error: '$_error',
+              onRetry: _reload,
+            )
           : _storeId == null
           ? Center(
               child: Padding(
