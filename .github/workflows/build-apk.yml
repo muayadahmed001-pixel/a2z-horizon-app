@@ -127,8 +127,10 @@ jobs:
       # بنفس versionCode تماماً — لا فخ «تراجع» عند التنقل بين نوعي الحزم.
       - name: Build release APKs (split per ABI + obfuscated, versionCode-aligned)
         run: |
-          BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
-          echo "Using base build-number: $BUILD_NUM"
+          # قاعدة 40000 منذ 16.41.0: كانت 20000 — ارتفاعها الدائم يضمن أن كل إصدار
+          # جديد أعلى من كل versionCode نُشر سابقاً (كان أقصاها 20305) بهامش ضخم،
+          # فيُستحيل رفض الترقية بذريعة «إصدار أقدم من المثبت» مهما نُسي ترتيب الدفعات.
+          BUILD_NUM=$((40000 + GITHUB_RUN_NUMBER))
           # إعادة محاولة على أخطاء الشبكة العابرة (429 من Maven/Gradle) — ليست أخطاء كود
           retry() { for i in 1 2 3; do if "$@"; then return 0; fi; echo "::warning::attempt $i failed: $*"; sleep $((i * 30)); done; return 1; }
           retry flutter build apk --release \
@@ -165,7 +167,7 @@ jobs:
       # APK شامل يعمل على جميع المعماريات — يمنع خطأ تثبيت ملف معمارية خاطئة
       - name: Build universal release APK (all ABIs, obfuscated)
         run: |
-          BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
+          BUILD_NUM=$((40000 + GITHUB_RUN_NUMBER))
           retry() { for i in 1 2 3; do if "$@"; then return 0; fi; echo "::warning::attempt $i failed: $*"; sleep $((i * 30)); done; return 1; }
           retry flutter build apk --release \
             --build-number=$BUILD_NUM \
@@ -183,7 +185,7 @@ jobs:
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           OUT=build/app/outputs/flutter-apk
           echo "Using build-tools: $BT"
-          BUILD_NUM=$((20000 + GITHUB_RUN_NUMBER))
+          BUILD_NUM=$((40000 + GITHUB_RUN_NUMBER))
           FAIL=0
           # (أ) versionCode موحّد للحزم الأربع
           for APK in app-release.apk app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
