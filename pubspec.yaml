@@ -52,7 +52,12 @@ dependencies:
   record: ^6.2.1
   audioplayers: ^6.4.0
   path_provider: ^2.1.4
-  geolocator: ^14.1.2
+  # v16.47 (دورة 07): موقع GPS للمتاجر/الطلبات — مثبت على 14.0.2 بقرار حل التعارض:
+  # geolocator >=14.0.3 يسحب geolocator_linux الذي يتطلب package_info_plus ^10
+  # (المشروع على ^8.3.0) و>=14.2 يتطلب Dart ^3.12 (السلسلة على 3.9).
+  # كل الواجهات المستخدمة (checkPermission/getCurrentPosition/isLocationServiceEnabled/
+  # requestPermission) موجودة في 14.0.x — لا حاجة لأعلى.
+  geolocator: ^14.0.2
 
 dev_dependencies:
   flutter_test:
