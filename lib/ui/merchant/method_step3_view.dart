@@ -3,7 +3,7 @@
 // مطابقة لملف HTML المرجعي المعتمد (renderStep3) مع هوية A2Z:
 //  • بحث باسم الصنف أو القسم.
 //  • بطاقة لكل صنف: الصورة والاسم والقسم والربح وزر السعر/اضغط للتسعير.
-//  • سعر التكلفة (للتاجر فقط) + 4 مستويات: التجزئة / الجملة /
+//  • سعر الشراء + 4 مستويات: التجزئة / الجملة /
 //    جملة الجملة / سعر خاص.
 //  • حسب طريقة البيع:
 //      - مقاسات وألوان: سعر كل تشكيلة (يحفظ في product_variants).
@@ -856,7 +856,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
             Divider(height: 1, color: A2Z.lineOf(context)),
             const SizedBox(height: 12),
 
-            // سعر التكلفة + مستويات الأسعار الأربعة
+            // سعر الشراء + مستويات الأسعار الأربعة
             Container(
               padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
@@ -871,7 +871,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     children: [
                       Expanded(
                         child: Text(
-                          'سعر التكلفة (للتاجر فقط)',
+                          'سعر الشراء',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
@@ -887,6 +887,17 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                         onChanged: (_) => setState(() {}),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 130),
+                    child: Text(
+                      'سعر شراء الوحدة من المورد',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        color: A2Z.ink3Of(context),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 9),
                   Divider(height: 1, color: A2Z.lineOf(context)),
@@ -941,8 +952,8 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   info.dimensionMode == 'volume'
-                      ? 'التكلفة وشرائح السعر لكل متر مكعب (م³). أدخل كمية المخزون بالمتر المكعب في الخطوة ٢.'
-                      : 'التكلفة وشرائح السعر لكل متر مربع (م²). أدخل كمية المخزون بالمتر المربع في الخطوة ٢.',
+                      ? 'سعر الشراء وشرائح السعر لكل متر مكعب (م³). أدخل كمية المخزون بالمتر المكعب في الخطوة ٢.'
+                      : 'سعر الشراء وشرائح السعر لكل متر مربع (م²). أدخل كمية المخزون بالمتر المربع في الخطوة ٢.',
                   style: TextStyle(
                     fontSize: 10.5,
                     height: 1.5,
@@ -1372,9 +1383,15 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
 
   // ---------- حقول الوحدات المتعددة ----------
   List<Widget> _buildUnitFields(BuildContext context) {
+    // v16.45: للمنتجات العامة (بالقطعة والعبوة) العنوان «أسعار وحدات البيع» —
+    // لا معامل مخزون ولا تحويل باللتر؛ وللمقيسة (كيلو/لتر/متر) يبقى عنوان
+    // الوحدات ومعامل المخزون كما هو.
+    final unitsTitle = method.isMeasured
+        ? 'أسعار الوحدات ومعامل المخزون:'
+        : 'أسعار وحدات البيع:';
     return [
       Text(
-        'أسعار الوحدات ومعامل المخزون:',
+        unitsTitle,
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w900,
@@ -1382,7 +1399,11 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         ),
       ),
       const SizedBox(height: 7),
+      // v16.45: تُعرض وحدها المفعّلة فقط — وحدات البيع التي يختارها التاجر في
+      // الخطوة (١) هي التي تُسعّر هنا وتظهر للزبون؛ الوحدات غير المفعّلة لا
+      // حقول فارغة لها (باقي محاذاة الفهارس مع المتحكمات كما هي).
       for (var i = 0; i < info.multiUnits.length; i++)
+        if (info.multiUnits[i].enabled)
         Padding(
           padding: const EdgeInsets.only(bottom: 7),
           child: Container(

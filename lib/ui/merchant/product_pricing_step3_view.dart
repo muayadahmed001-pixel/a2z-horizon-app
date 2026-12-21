@@ -807,7 +807,7 @@ class _PricingCardState extends State<_PricingCard> {
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
                             child: Text(
-                              'التكلفة (للتاجر فقط): ${Money.fmt(p.costPrice)} ر.ي',
+                              'سعر الشراء: ${Money.fmt(p.costPrice)} ر.ي',
                               style: TextStyle(fontSize: 10.5, color: k123Blue, fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -932,7 +932,7 @@ class _PricingCardState extends State<_PricingCard> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: k123Blue),
                     decoration: const InputDecoration(
-                      labelText: 'سعر التكلفة (للتاجر فقط — لا يظهر للعميل)',
+                      labelText: 'سعر الشراء',
                       hintText: 'اختياري',
                       border: OutlineInputBorder(),
                       isDense: true,

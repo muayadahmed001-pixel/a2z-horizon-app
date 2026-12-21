@@ -63,6 +63,21 @@ void main() {
       expect(inferSaleMethod('صنف ٥', 'أدوية ومستلزمات').id, 'unit_general');
       expect(inferSaleMethod('صنف ٦', 'قسم غير معروف').id, 'unit_general');
     });
+
+    // v16.45 (قرار العميل ٢٠٢٦/١٢/٢١): «عصائر وسوائل» منتجات عامة — لا باللتر؛
+    // طريقة اللتر تخص محطات الوقود والمياه والغاز فقط.
+    test('عصائر وسوائل منتج عام — القسم والأسماء لا تقترح اللتر', () {
+      expect(inferSaleMethod('صنف ٧', 'عصائر وسوائل').id, 'unit_general');
+      expect(suggestSaleMethod('ماء ٦٠٠ ملي')?.id, 'unit_general');
+      expect(suggestSaleMethod('عصير مانجو')?.id, 'unit_general');
+      expect(suggestSaleMethod('بيبسي ٣٣٠ ملي')?.id, 'unit_general');
+      // محطات الوقود والغاز تبقى باللتر
+      expect(suggestSaleMethod('بنزين')?.id, 'liter_price');
+      expect(suggestSaleMethod('ديزل')?.id, 'liter_price');
+      expect(suggestSaleMethod('قاز')?.id, 'liter_price');
+      expect(saleMethodById('liter_price').sections.contains('عصائر وسوائل'), isFalse);
+      expect(saleMethodById('unit_general').sections.contains('عصائر وسوائل'), isTrue);
+    });
   });
 
   group('ProductMethodInfo', () {
@@ -123,6 +138,43 @@ void main() {
       expect(info.priced, isTrue);
       expect(info.mealOptions, isEmpty);
       expect(info.customerStartingPrice(legacy), 500000);
+    });
+
+    // v16.45: المنتجات المحفوظة قديماً بالطريقة اللترية داخل قسم «عصائر وسوائل»
+    // تُقرأ اليوم كمنتج عام (بالقطعة والعبوة) — سعر التجزئة المحفوظ يبقى
+    // سعر أول وحدة بيع، والمنتجات اللترية في بقية الأقسام لا تُمس.
+    test('إعادة تصنيف لتري قديم في «عصائر وسوائل» إلى منتج عام', () {
+      final liter = ProductMethodInfo.blank(saleMethodById('liter_price'), name: 'ماء ٦٠٠ ملي');
+      liter.multiUnits.first.price = 120000;
+      final p = _p(
+        name: 'ماء ٦٠٠ ملي',
+        category: 'عصائر وسوائل',
+        price: 120000,
+        active: 1,
+        unit: 'لتر',
+        attributesJson: jsonEncode({ProductMethodInfo.attrKey: liter.encode()}),
+      );
+      final info = ProductMethodInfo.fromProduct(p);
+      expect(info.method.id, 'unit_general');
+      expect(info.sellMode, 'unit');
+      expect(info.priced, isTrue);
+      expect(info.multiUnits, isNotEmpty);
+      expect(info.multiUnits.first.price, 120000);
+      expect(info.multiUnits.where((u) => u.enabled).map((u) => u.name).toList(), ['حبة']);
+      expect(info.customerStartingPrice(p), 120000);
+
+      // منتج لتري في قسم الوقود لا يُعيد تصنيفه
+      final fuel = ProductMethodInfo.blank(saleMethodById('liter_price'), name: 'بنزين');
+      final fp = _p(
+        name: 'بنزين',
+        category: 'وقود ومشتقات',
+        price: 3500,
+        active: 1,
+        unit: 'لتر',
+        attributesJson: jsonEncode({ProductMethodInfo.attrKey: fuel.encode()}),
+      );
+      final fuelInfo = ProductMethodInfo.fromProduct(fp);
+      expect(fuelInfo.method.id, 'liter_price');
     });
 
     test('customerStartingPrice: أقل خيار/تشكيلة/وحدة مفعّلة', () {

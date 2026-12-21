@@ -1630,7 +1630,12 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
           break;
         }
       }
-      final unitPrice = unit?.price ?? _kiloPrice;
+      // v16.45: وحدة موجودة بسعر غير مسعّر (0) كانت تُحصّل من الزبون صفراً —
+      // الرجوع لسعر المرجعي (_kiloPrice) عند غياب السعر يعمل فقط للوحدة
+      // المفقودة؛ الآن أيضاً عند السعر الفارغ.
+      final unitPrice = (unit != null && unit.price > 0)
+          ? unit.price
+          : _kiloPrice;
       final total = unitPrice + extras;
       return _DetailCalc(
         unitTotal: total,
@@ -1665,7 +1670,10 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
         break;
       }
     }
-    final unitPrice = unit?.price ?? p.price;
+    // v16.45: وحدة موجودة بسعر غير مسعّر (0) كانت تُحصّل من الزبون صفراً —
+    // الرجوع لسعر التجزئة (p.price) عند غياب السعر يعمل فقط للوحدة المفقودة؛
+    // الآن أيضاً عند السعر الفارغ (حقل وحدة البيع الفارغ).
+    final unitPrice = (unit != null && unit.price > 0) ? unit.price : p.price;
     final total = unitPrice + addonsSum;
     return _DetailCalc(
       unitTotal: total,

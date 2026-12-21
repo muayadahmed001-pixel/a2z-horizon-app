@@ -101,7 +101,6 @@ const List<SaleMethod> kSaleMethods = [
       'رز',
       'دجاج',
       'لحم مشوي',
-      'عصير',
       'شاي',
       'حلوى',
     ],
@@ -256,7 +255,7 @@ const List<SaleMethod> kSaleMethods = [
     name: 'طريقة إدخال باللتر أو الدبة والسعر',
     shortName: 'باللتر والسعر',
     summary:
-        'للزيوت، العصائر، العطور المفتوحة، المنظفات السائلة، الوقود والسوائل — البيع باللتر / الدبة / القلص أو بالمبلغ.',
+        'لمحطات الوقود والمياه والغاز، والزيوت والعطور المفتوحة والمنظفات السائلة — البيع باللتر / الدبة / القلص أو بالمبلغ. العصائر والمشروبات المعبأة منتجات عامة تُسعّر بالقطعة والعبوة.',
     defaultUnit: 'لتر',
     pricingMode: 'measured',
     calcType: 'liter',
@@ -266,7 +265,6 @@ const List<SaleMethod> kSaleMethods = [
     prepLabel: 'خيار التعبئة أو التحضير (اختياري)',
     prepOptions: ['تعبئة محكمة', 'طبيعي طازج', 'بدون إضافات'],
     sections: [
-      'عصائر وسوائل',
       'زيوت طعام',
       'عطور مفتوحة',
       'منظفات سائلة',
@@ -275,7 +273,6 @@ const List<SaleMethod> kSaleMethods = [
     keywords: [
       'زيت',
       'زيوت',
-      'عصير',
       'دبة',
       'قلص',
       'لتر',
@@ -285,8 +282,8 @@ const List<SaleMethod> kSaleMethods = [
       'صابون سائل',
       'بترول',
       'ديزل',
-      'سائل',
-      'ماء',
+      'قاز',
+      'غاز',
       'وقود',
       'بنزين',
     ],
@@ -296,13 +293,14 @@ const List<SaleMethod> kSaleMethods = [
     name: 'طريقة إدخال بالقطعة / الدرزن / الكرتون',
     shortName: 'بالقطعة والعبوة',
     summary:
-        'للبقالات، السوبرماركت، الصيدليات، الدجاج المغلف بالأوزان الجاهزة، والمنتجات العامة — حبة / علبة / كيس / درزن / كرتون.',
+        'للبقالات، السوبرماركت، الصيدليات، العصائر والمشروبات المعبأة، الدجاج المغلف بالأوزان الجاهزة، والمنتجات العامة — حبة / علبة / كيس / درزن / كرتون.',
     defaultUnit: 'حبة',
     pricingMode: 'unit_multi',
     units: ['حبة', 'علبة', 'كيس', 'باكت', 'قرطاس', 'درزن', 'كرتون', 'شدة'],
     sections: [
       'بقالة ومواد غذائية',
       'مشروبات باردة',
+      'عصائر وسوائل',
       'مخبوزات مغلفة',
       'أدوية ومستلزمات',
       'أدوات عامة',
@@ -317,6 +315,8 @@ const List<SaleMethod> kSaleMethods = [
       'كرتون',
       'شدة',
       'ماء',
+      'عصير',
+      'مشروب',
       'بيبسي',
       'كولا',
       'حليب',
@@ -713,6 +713,16 @@ class ProductMethodInfo {
 
   static ProductMethodInfo _fromMap(Map m, Product p) {
     final method = saleMethodById('${m['id'] ?? ''}');
+    // v16.45 (قرار العميل ٢٠٢٦/١٢/٢١): «عصائر وسوائل» منتجات عامة —
+    // قسم العصائر والمشروبات المعبأة انتقل من مسار «باللتر والسعر» (المخصص
+    // لمحطات الوقود والمياه والغاز) إلى مسار «بالقطعة والعبوة». المنتجات
+    // المحفوظة سابقاً بالطريقة اللترية داخل هذا القسم تُقرأ اليوم كمنتج
+    // عام بوحدات البيع (حبة/علبة/كيس...) بلا حقول التحويل باللتر — سعر
+    // التجزئة المحفوظ يبقى سعر أول وحدة بيع مفعّلة.
+    if (method.id == 'liter_price' &&
+        normalizeArabic(p.category) == normalizeArabic('عصائر وسوائل')) {
+      return _asGeneralProduct(p);
+    }
     final info = ProductMethodInfo(
       method: method,
       explicitMethod: true,
@@ -767,6 +777,19 @@ class ProductMethodInfo {
         method.isMeasured &&
         p.pricingType == 'WEIGHT') {
       info.sellMode = 'amount';
+    }
+    return info;
+  }
+
+  /// إعادة تصنيف منتج لتري قديم داخل قسم «عصائر وسوائل» إلى منتج عام
+  /// (بالقطعة والعبوة) — يُحفظ سعر التجزئة الحالي كسعر أول وحدة بيع.
+  static ProductMethodInfo _asGeneralProduct(Product p) {
+    final general = saleMethodById('unit_general');
+    final info = ProductMethodInfo.blank(general);
+    info.priced = p.active == 1 && p.price > 0;
+    info.sellMode = 'unit';
+    if (info.multiUnits.isNotEmpty && p.price > 0) {
+      info.multiUnits.first.price = p.price;
     }
     return info;
   }

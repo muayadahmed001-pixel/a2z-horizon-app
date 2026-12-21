@@ -1238,7 +1238,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           small: true,
         ),
         const SizedBox(height: 10),
-        _labeledField('سعر التكلفة (اختياري — لحساب هامش الربح)', _costCtrl, hint: 'مثال: 1200', icon: Icons.payments_outlined),
+        _labeledField('سعر الشراء (اختياري — لحساب هامش الربح)', _costCtrl, hint: 'مثال: 1200', icon: Icons.payments_outlined),
         const SizedBox(height: 12),
         // توجيه التسعير المناسب للنشاط (من القالب — v16.14)
         if (_template.priceHint.isNotEmpty)

@@ -509,34 +509,58 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     const SizedBox(height: 16),
 
                     // 2) سياسة تسعير التوصيل (مجاني، مدفوع، أو الاثنين معاً)
+                    // دورة 24 (مواصفة التوحيد #2): كانت 3 شرائح ChoiceChip في صف
+                    // واحد — خيارات 3+ تُعرض قائمة منسدلة واحدة بنمط مدة الإعلان
+                    // المعتمد في دورة 23.
                     const Text('سياسة تسعير التوصيل للتاجر:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ChoiceChip(
-                            selected: _pricingPolicy == 'FREE_ONLY',
-                            label: const Text('مجاني بالكامل', style: TextStyle(fontSize: 11)),
-                            onSelected: (_) => setState(() => _pricingPolicy = 'FREE_ONLY'),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('delivery-pricing-$_pricingPolicy'),
+                      initialValue: _pricingPolicy,
+                      isExpanded: true,
+                      borderRadius: BorderRadius.circular(14),
+                      decoration: InputDecoration(
+                        labelText: 'سياسة تسعير التوصيل',
+                        prefixIcon: const Icon(Icons.local_shipping_rounded),
+                        filled: true,
+                        fillColor: A2Z.softBgOf(context),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'FREE_ONLY',
+                          child: Row(
+                            children: [
+                              Icon(Icons.card_giftcard_rounded, size: 17),
+                              SizedBox(width: 8),
+                              Expanded(child: Text('مجاني بالكامل — بلا رسوم توصيل')),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: ChoiceChip(
-                            selected: _pricingPolicy == 'PAID_ONLY',
-                            label: const Text('مدفوع برسوم', style: TextStyle(fontSize: 11)),
-                            onSelected: (_) => setState(() => _pricingPolicy = 'PAID_ONLY'),
+                        DropdownMenuItem(
+                          value: 'PAID_ONLY',
+                          child: Row(
+                            children: [
+                              Icon(Icons.paid_rounded, size: 17),
+                              SizedBox(width: 8),
+                              Expanded(child: Text('مدفوع برسوم لكل طلب')),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: ChoiceChip(
-                            selected: _pricingPolicy == 'BOTH',
-                            label: const Text('مجاني ومدفوع معاً', style: TextStyle(fontSize: 11)),
-                            onSelected: (_) => setState(() => _pricingPolicy = 'BOTH'),
+                        DropdownMenuItem(
+                          value: 'BOTH',
+                          child: Row(
+                            children: [
+                              Icon(Icons.done_all_rounded, size: 17),
+                              SizedBox(width: 8),
+                              Expanded(child: Text('مجاني ومدفوع معاً حسب المنطقة')),
+                            ],
                           ),
                         ),
                       ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _pricingPolicy = v);
+                      },
                     ),
                     const SizedBox(height: 16),
 
