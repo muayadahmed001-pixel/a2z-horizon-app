@@ -188,7 +188,7 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
       final hay = normalizeArabic('${p.name} ${p.category} ${p.barcode}');
       return hay.contains(q);
     }).toList();
-    int _countFor(String c) =>
+    int countFor(String c) =>
         c == 'الكل' ? searchHits.length : searchHits.where((p) => p.category == c).length;
     final list = _products.where((p) {
       if (_filter != 'الكل' && p.category != _filter) return false;
@@ -337,7 +337,7 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                                 child: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis),
                               ),
                               Text(
-                                '(${_countFor(c)})',
+                                '(${countFor(c)})',
                                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
                               ),
                             ],
