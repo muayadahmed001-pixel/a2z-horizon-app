@@ -223,6 +223,15 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
           app.repo.myStores(me.id),
         ]),
         builder: (context, snap) {
+          // دورة 23: كان الفشل يترك LoadingView للأبد (لا فرع hasError أصلاً) — الآن
+          // بطاقة الخطأ المعتمدة مع زر إعادة المحاولة يعيد إنشاء المستقبل بإعادة البناء.
+          if (snap.hasError) {
+            return ErrorRetryCard(
+              label: 'تعذر تحميل المتاجر وخيارات التخصيص',
+              error: '${snap.error}',
+              onRetry: () => setState(() {}),
+            );
+          }
           if (!snap.hasData) {
             return const LoadingView(label: 'جارٍ جلب خيارات الإضافات…');
           }
@@ -239,6 +248,19 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
           return FutureBuilder<List<ProductModifier>>(
             future: app.repo.storeModifiers(activeStore.id),
             builder: (context, mSnap) {
+              // دورة 23: فشل تشكيلات المتجر كان يظهر «لا توجد خيارات» (بيانات
+              // ?? قائمة فارغة) بلا تمييز عن الفارغ الحقيقي — الآن بطاقة خطأ
+              // مع إعادة المحاولة، وانتظار يظهر دواراً بدل ومضة حالة الفراغ.
+              if (mSnap.hasError) {
+                return ErrorRetryCard(
+                  label: 'تعذر تحميل خيارات تخصيص المتجر',
+                  error: '${mSnap.error}',
+                  onRetry: () => setState(() {}),
+                );
+              }
+              if (mSnap.connectionState == ConnectionState.waiting && !mSnap.hasData) {
+                return const LoadingView(label: 'جارٍ جلب خيارات المتجر…');
+              }
               final modifiers = mSnap.data ?? [];
               final activeCount = modifiers.where((m) => m.active == 1).length;
 

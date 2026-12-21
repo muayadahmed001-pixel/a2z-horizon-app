@@ -15,6 +15,14 @@ import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../../core/theme.dart';
 
+/// صياغة عربية صحيحة لمدة الإعلان (دورة 23): يوم واحد • يومان • 3-10 أيام • 11+ يوماً
+String _adDurationLabel(int d) {
+  if (d == 1) return 'يوم واحد';
+  if (d == 2) return 'يومان';
+  if (d >= 3 && d <= 10) return '$d أيام';
+  return '$d يوماً';
+}
+
 class MerchantAdsPointsView extends StatefulWidget {
   final int? storeId;
   final String storeName;
@@ -408,22 +416,37 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                   ],
 
                   // ---- المدة: 1 / 3 / 7 / 30 يوماً ----
-                  const Text('مدة الإعلان:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
+                  // دورة 23 (مواصفة التوحيد #2): كانت 4 شرائح في صف غير ممدد — صارت
+                  // قائمة منسدلة واحدة بصياغة جمع عربية صحيحة (يوم واحد / 3 أيام /
+                  // 7 أيام / 30 يوماً) بنفس نمط قائمة النطاق أعلاها.
+                  DropdownButtonFormField<int>(
+                    key: ValueKey('ad-duration-$durationDays'),
+                    initialValue: durationDays,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'مدة الإعلان',
+                      prefixIcon: const Icon(Icons.schedule_rounded),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    items: [
                       for (final d in kAdDurations)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 8),
-                          child: ChoiceChip(
-                            label: Text('$d يوم', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: durationDays == d ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context))),
-                            selected: durationDays == d,
-                            selectedColor: A2Z.primaryOf(context),
-                            backgroundColor: A2Z.softBgOf(context),
-                            onSelected: (_) => setMState(() => durationDays = d),
+                        DropdownMenuItem(
+                          value: d,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.schedule_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(_adDurationLabel(d))),
+                            ],
                           ),
                         ),
                     ],
+                    onChanged: (v) {
+                      if (v != null) setMState(() => durationDays = v);
+                    },
                   ),
                   const SizedBox(height: 16),
 

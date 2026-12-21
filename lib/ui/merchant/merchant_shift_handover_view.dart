@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/widgets.dart';
 
 class MerchantShiftHandoverView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -21,8 +22,9 @@ class MerchantShiftHandoverView extends StatefulWidget {
 }
 
 class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
-  String _filter = 'all'; // all, digital, cash, pending
+  String _filter = 'all'; // all, digital, cash
   bool _isLoading = true;
+  String _error = ''; // دورة 23: الفشل الصامت كان يعرض شاشة فارغة بلا تفسير — الآن بطاقة خطأ مع إعادة المحاولة
   PosShift? _currentShift;
   List<CashierSale> _sales = [];
   int _digitalTotal = 0;
@@ -70,11 +72,19 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
           _cashTotal = csh;
           _cashPending = pending;
           _lastSync = DateTime.now();
+          _error = '';
           _isLoading = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+    } catch (e) {
+      // دورة 23: كان الفشل يُبتلع بصمت (شاشة فارغة بلا وردية ولا مبيعات بلا تفسير)
+      // — الآن حالة خطأ تُعرض ببطاقة إعادة المحاولة المعتمدة في كل أسطح التاجر.
+      if (mounted) {
+        setState(() {
+          _error = '$e';
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -141,7 +151,15 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : RefreshIndicator(
+            // دورة 23: فشل التحميل يعرض بطاقة الخطأ المعتمدة (أيقونة + رسالة + زر إعادة
+            // المحاولة يستدعي نفس دالة التحميل) بدل الشاشة الفارغة الصامتة.
+            : _error.isNotEmpty
+                ? ErrorRetryCard(
+                    label: 'تعذر تحميل بيانات الوردية والمبيعات',
+                    error: _error,
+                    onRetry: _loadData,
+                  )
+                : RefreshIndicator(
                 onRefresh: _loadData,
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -162,8 +180,8 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
 
                     const SizedBox(height: 18),
 
-                    // فلاتر العمليات
-                    _buildFilterChips(),
+                    // فلاتر العمليات — دورة 23 (مواصفة التوحيد #2)
+                    _buildFilterDropdown(),
 
                     const SizedBox(height: 12),
 
@@ -424,47 +442,42 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
     );
   }
 
-  // فلاتر العمليات
-  Widget _buildFilterChips() {
-    final options = [
-      ('all', 'الكل (${_sales.length})'),
-      ('digital', 'رقمي (${_sales.where((s) => s.saleType == 'DIGITAL').length})'),
-      ('cash', 'نقدي (${_sales.where((s) => s.saleType == 'CASH').length})'),
-    ];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: options.map((opt) {
-          final isSelected = _filter == opt.$1;
-          return Padding(
-            padding: const EdgeInsets.only(left: 8),
-            // v16.29.1 (QA): شريحة فلتر بارتفاع ≥44 (كانت 38) وألوان من الثيم للوضع الليلي
-            child: Tooltip(
-              message: 'تصفية العمليات: ${opt.$2}',
-              child: FilterChip(
-                selected: isSelected,
-                label: Text(opt.$2),
-                labelStyle: TextStyle(
-                  color: isSelected ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  fontSize: 12,
-                ),
-                backgroundColor: A2Z.surfaceOf(context),
-                selectedColor: A2Z.primaryOf(context),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  side: BorderSide(color: isSelected ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
-                ),
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                visualDensity: VisualDensity.standard,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                onSelected: (_) => setState(() => _filter = opt.$1),
-              ),
-            ),
-          );
-        }).toList(),
+  // فلاتر العمليات — دورة 23 (مواصفة التوحيد #2): كانت شرائح أفقياً قابلة للتمرير والقص
+  // على الشاشة الضيقة — صارت قائمة منسدلة واحدة بعدادات حية بنفس نمط فلاتر الطلبات
+  // (دورة 21) والفواتير وسجل الحركات (دورة 20) وتصنيفات الكميات (دورة 22).
+  Widget _buildFilterDropdown() {
+    final digitalCount = _sales.where((s) => s.saleType == 'DIGITAL').length;
+    final cashCount = _sales.where((s) => s.saleType == 'CASH').length;
+    return DropdownButtonFormField<String>(
+      key: ValueKey('shift-filter-$_filter'),
+      initialValue: _filter,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(14),
+      decoration: InputDecoration(
+        labelText: 'تصفية العمليات',
+        prefixIcon: const Icon(Icons.filter_list_rounded),
+        filled: true,
+        fillColor: A2Z.softBgOf(context),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
+      items: [
+        DropdownMenuItem(value: 'all', child: _filterOption(Icons.list_alt_rounded, 'الكل', _sales.length)),
+        DropdownMenuItem(value: 'digital', child: _filterOption(Icons.credit_card_rounded, 'رقمي', digitalCount)),
+        DropdownMenuItem(value: 'cash', child: _filterOption(Icons.payments_rounded, 'نقدي', cashCount)),
+      ],
+      onChanged: (v) => setState(() => _filter = v ?? 'all'),
+    );
+  }
+
+  /// صف خيار التصفية داخل القائمة المنسدلة: أيقونة + الاسم + العداد الحي (نمط دورة 21)
+  Widget _filterOption(IconData icon, String label, int count) {
+    return Row(
+      children: [
+        Icon(icon, size: 17),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Text('($count)', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5)),
+      ],
     );
   }
 

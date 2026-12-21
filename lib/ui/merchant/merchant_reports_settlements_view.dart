@@ -218,18 +218,27 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                 ),
                 const SizedBox(height: 14),
 
-                // شريط تصفية الحالات
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildFilterChip('ALL', 'الكل (${allRows.length})'),
-                      const SizedBox(width: 6),
-                      _buildFilterChip('BALANCED', 'مطابقة ($holdsCount)'),
-                      const SizedBox(width: 6),
-                      _buildFilterChip('MANUAL', 'تحتاج تحققاً ($manualCount)'),
-                    ],
+                // شريط تصفية الحالات — دورة 23 (مواصفة التوحيد #2): كانت شرائح أفقياً
+                // قابلة للتمرير والقص على الشاشة الضيقة — صارت قائمة منسدلة واحدة بعدادات
+                // حية بنفس نمط فلاتر الطلبات (دورة 21) والفواتير وسجل الحركات (دورة 20).
+                DropdownButtonFormField<String>(
+                  key: ValueKey('reports-filter-$_filter'),
+                  initialValue: _filter,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(14),
+                  decoration: InputDecoration(
+                    labelText: 'تصفية السجلات حسب الحالة',
+                    prefixIcon: const Icon(Icons.filter_list_rounded),
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
+                  items: [
+                    DropdownMenuItem(value: 'ALL', child: _filterOption(Icons.list_alt_rounded, 'الكل', allRows.length)),
+                    DropdownMenuItem(value: 'BALANCED', child: _filterOption(Icons.check_circle_rounded, 'مطابقة', holdsCount)),
+                    DropdownMenuItem(value: 'MANUAL', child: _filterOption(Icons.warning_rounded, 'تحتاج تحققاً', manualCount)),
+                  ],
+                  onChanged: (v) => setState(() => _filter = v ?? 'ALL'),
                 ),
                 const SizedBox(height: 14),
 
@@ -368,30 +377,15 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
     );
   }
 
-  Widget _buildFilterChip(String key, String label) {
-    final sel = _filter == key;
-    // v16.29.1 (QA): شريحة فلتر الحالة بارتفاع ≥44 (كانت 38) وألوان من الثيم (الوضع الليلي)
-    return Tooltip(
-      message: 'تصفية السجلات: $label',
-      child: ChoiceChip(
-        selected: sel,
-        label: Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'A2Z',
-            fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
-            fontSize: 11.5,
-            color: sel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
-          ),
-        ),
-        selectedColor: A2Z.primaryOf(context),
-        backgroundColor: A2Z.surfaceOf(context),
-        side: BorderSide(color: sel ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-        visualDensity: VisualDensity.standard,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-        onSelected: (_) => setState(() => _filter = key),
-      ),
+  /// صف خيار التصفية داخل القائمة المنسدلة: أيقونة + الاسم + العداد الحي (نمط دورة 21)
+  Widget _filterOption(IconData icon, String label, int count) {
+    return Row(
+      children: [
+        Icon(icon, size: 17),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Text('($count)', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5)),
+      ],
     );
   }
 
@@ -858,21 +852,46 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                     style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w700, color: A2Z.inkSoftOf(context)),
                   );
                 }
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final s in stores)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: ChoiceChip(
-                            label: Text('${s.name} • ${Money.fmt(s.balance, withSymbol: true)}', style: const TextStyle(fontSize: 11)),
-                            selected: (_selectedStoreId ?? stores.first.id) == s.id,
-                            onSelected: (_) => setState(() => _selectedStoreId = s.id),
-                          ),
-                        ),
-                    ],
+                // منتقي المتجر — دورة 23 (مواصفة التوحيد #2): كان شرائح أفقياً قابلة للتمرير
+                // (اسم المتجر + رصيده) — صار قائمة منسدلة واحدة بنفس نمط منتقي فروع الطلبات
+                // (دورة 21). القيمة الابتدائية هي نفس المتجر الذي يستخدمه الإرسال عند عدم
+                // الاختيار (المركز أولاً) فلا انحراف بين المعروض والمُنفّذ.
+                final initialStoreId = _selectedStoreId ??
+                    (stores.firstWhere((s) => s.type == 'HQ', orElse: () => stores.first)).id;
+                return DropdownButtonFormField<int>(
+                  key: ValueKey('settle-store-$initialStoreId'),
+                  initialValue: initialStoreId,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(14),
+                  decoration: InputDecoration(
+                    labelText: 'متجر التسوية (الرصيد التشغيلي)',
+                    prefixIcon: const Icon(Icons.storefront_rounded),
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
+                  items: [
+                    for (final s in stores)
+                      DropdownMenuItem(
+                        value: s.id,
+                        child: Row(
+                          children: [
+                            const Icon(Icons.storefront_rounded, size: 17),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                            ),
+                            Text(
+                              Money.fmt(s.balance, withSymbol: true),
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _selectedStoreId = v);
+                  },
                 );
               },
             ),
