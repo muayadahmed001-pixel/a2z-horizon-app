@@ -1471,7 +1471,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
             label: isFund ? 'تنفيذ التغذية الآن' : 'صرف الاسترداد الآن',
             icon: isFund ? Icons.bolt_rounded : Icons.local_shipping_rounded,
             color: accent,
-            colorEnd: isFund ? A2Z.gradB : (isDark ? const Color(0xFFB45309) : const Color(0xFF92400E)),
+            colorEnd: isFund ? A2Z.gradB : (isDark ? A2Z.gold : A2Z.goldDark), // v16.42: ذهب الهوية بدل كهرماني 92400E/B45309
             busy: _busy,
             onPressed: _busy ? null : _submit,
           ),

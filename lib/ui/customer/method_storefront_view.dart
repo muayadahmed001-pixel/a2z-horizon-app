@@ -37,6 +37,10 @@ import 'customer_checkout_view.dart';
 // دخيلة على هوية A2Z. وُحّدت بالكامل على رموز الهوية الرسمية: الأزرق
 // الملكي للتأكيد، الكحلي للعمق، الأزرق الفاتح للخلفيات الناعمة،
 // وذهب الهوية للأزرار الذهبية — نفس قاعدة theme.dart في كل الواجهات.
+// v16.42: اكتمل المسح — بقيت أربع مواضع برتقالية فاتت من دورة 16.40
+// (شعار «A» في الرأس FF6A2B→F04408، لون أيقونة التنشيط F04408،
+// شريط السلة العائم F04B12→FF7134) — وُحّدت كلها على تدرج الهوية
+// الأزرق الملكي، فلم يبقَ أي لون برتقالي دخيل في هذه الواجهة.
 const Color _kBrand = Color(0xFF1976D2); // A2Z.royalBlue
 const Color _kBrandAccent = Color(0xFF1565C0); // A2Z.gradB
 const Color _kBrandDark = Color(0xFF0D47A1); // A2Z.gradC
@@ -339,14 +343,12 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [Color(0xFFFF6A2B), Color(0xFFF04408)],
-                    ),
+                    // v16.42: شعار «A» — كان تدرجاً برتقالياً دخيلاً (FF6A2B→F04408)
+                    // من المرجع القديم؛ تدرج الهوية الأزرق الملكي المعتمد نفسه.
+                    gradient: _kCtaGrad,
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFFF04408).withValues(alpha: 0.2),
+                        color: _kBrandDark.withValues(alpha: 0.2),
                         blurRadius: 14,
                         offset: const Offset(0, 5),
                       ),
@@ -604,7 +606,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
         child: Icon(
           icon,
           size: 18,
-          color: active ? const Color(0xFFF04408) : A2Z.inkOf(context),
+          color: active ? _kBrand : A2Z.inkOf(context), // v16.42: هوية بدل البرتقالي الدخيل
         ),
       ),
     );
@@ -847,14 +849,16 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(17),
+          // v16.42: شريط السلة العائم — كان برتقالياً دخيلاً (F04B12→FF7134)؛
+          // تدرج الهوية الأزرق الملكي بثلاث درجات (نفس royalBlueGradient) باتجاهه الأصلي.
           gradient: const LinearGradient(
             begin: Alignment.centerRight,
             end: Alignment.centerLeft,
-            colors: [Color(0xFFF04B12), Color(0xFFFF7134)],
+            colors: [Color(0xFF1E88E5), Color(0xFF1565C0), Color(0xFF0D47A1)],
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFFF04B12).withValues(alpha: 0.28),
+              color: _kBrandDark.withValues(alpha: 0.28),
               blurRadius: 25,
               offset: const Offset(0, 9),
             ),

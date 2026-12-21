@@ -330,7 +330,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                 Icon(
                                   Icons.workspace_premium_rounded,
                                   size: 24,
-                                  color: Color(0xFFFFD54F),
+                                  color: A2Z.gold, // v16.42: ذهب الهوية بدل كهرمان دخيل
                                 ),
                                 SizedBox(width: 8),
                                 Column(
@@ -405,13 +405,13 @@ class _MetalsPageState extends State<MetalsPage> {
                                         const Icon(
                                           Icons.workspace_premium_rounded,
                                           size: 13,
-                                          color: Color(0xFFFFD54F),
+                                          color: A2Z.gold, // v16.42: ذهب الهوية
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
                                           'الذهب الخالص',
                                           style: TextStyle(
-                                            color: Color(0xFFFFD54F),
+                                            color: A2Z.gold, // v16.42: ذهب الهوية
                                             fontSize: 11,
                                             fontWeight: FontWeight.w800,
                                           ),
@@ -431,7 +431,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                     Text(
                                       '≈ ${Money.fmt(goldValueYer, withSymbol: true)}',
                                       style: const TextStyle(
-                                        color: Color(0xFFFFE082),
+                                        color: A2Z.goldLight, // v16.42: ذهب الهوية الفاتح
                                         fontSize: 10,
                                         fontFamily: 'A2Z',
                                       ),
@@ -1195,8 +1195,8 @@ class _CountdownLockTileState extends State<_CountdownLockTile> {
           status,
           style: TextStyle(
             color: isUnlocked
-                ? const Color(0xFF81C784)
-                : const Color(0xFFFFB74D),
+                ? A2Z.okOf(context)
+                : A2Z.warnOf(context), // v16.42: دلالياً متكيفان بدل الدخيلين 81C784/FFB74D
             fontWeight: FontWeight.w800,
             fontSize: 10.5,
           ),
@@ -1255,7 +1255,7 @@ class _SettlementSheet extends StatelessWidget {
             'قيد التسوية — Under Settlement',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Color(0xFFE8C74A),
+              color: A2Z.gold, // v16.42: ذهب الهوية بدل كهرمان E8C74A
               fontWeight: FontWeight.w900,
               fontSize: 17,
             ),
@@ -1328,7 +1328,7 @@ class _SettlementSheet extends StatelessWidget {
                     Text(
                       'تحويل فوري',
                       style: TextStyle(
-                        color: Color(0xFF81C784),
+                        color: A2Z.ok, // v16.42: أخضر الهوية بدل دخيل 81C784
                         fontSize: 9.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1346,7 +1346,7 @@ class _SettlementSheet extends StatelessWidget {
                     Text(
                       'خزنة المنصة',
                       style: TextStyle(
-                        color: Color(0xFF81C784),
+                        color: A2Z.ok, // v16.42: أخضر الهوية بدل دخيل 81C784
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                       ),

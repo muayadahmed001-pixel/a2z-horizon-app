@@ -28,7 +28,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
   static const tiers = [
     ('BRONZE', 'برونزي', 0, Icons.circle_outlined, Color(0xFF92400E)),
     ('SILVER', 'فضي', 1000, Icons.adjust_rounded, Color(0xFF64748B)),
-    ('GOLD', 'ذهبي', 5000, Icons.workspace_premium_rounded, Color(0xFFB45309)),
+    ('GOLD', 'ذهبي', 5000, Icons.workspace_premium_rounded, A2Z.gold), // v16.42: ذهب الهوية بدل كهرمان B45309 (برونزي 92400E يبقى — لون معدن البرونز نفسه)
     ('PLATINUM', 'بلاتيني', 15000, Icons.verified_rounded, Color(0xFF155E75)),
   ];
 
@@ -144,7 +144,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
               value: info.tierProgress,
               minHeight: 10,
               backgroundColor: Colors.white.withValues(alpha: 0.25),
-              valueColor: const AlwaysStoppedAnimation(Color(0xFFFFD54F)),
+              valueColor: const AlwaysStoppedAnimation(A2Z.gold), // v16.42: ذهب الهوية
             ),
           ),
           const SizedBox(height: 8),

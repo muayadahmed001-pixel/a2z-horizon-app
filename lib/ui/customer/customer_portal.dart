@@ -853,7 +853,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                     const Icon(
                                       Icons.workspace_premium_rounded,
                                       size: 14,
-                                      color: Color(0xFFFFD54F),
+                                      color: A2Z.gold, // v16.42: ذهب الهوية بدل كهرمان دخيل
                                     ),
                                     const SizedBox(width: 4),
                                     Text(

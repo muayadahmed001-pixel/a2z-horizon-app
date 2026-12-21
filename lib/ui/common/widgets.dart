@@ -909,7 +909,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                     ),
                     icon: Icon(
                       isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-                      color: isNight ? const Color(0xFFFFD54F) : Colors.white,
+                      color: isNight ? A2Z.gold : Colors.white, // v16.42: ذهب الهوية ليلياً بدل كهرمان دخيل
                       size: 20,
                     ),
                   ),

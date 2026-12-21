@@ -135,11 +135,13 @@ class PlatformAccountCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                // v16.42: شارة وسيلة التمويل — كانت تركيبة دخيلة (تيل 0F766E للبنك / كهرمان B45309 للمحفظة)؛
+                // هوية A2Z: الأزرق الملكي للبنك (مؤسسة) وذهب الهوية الداكن للمحفظة (نقود).
                 Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(color: (isBank ? const Color(0xFF0F766E) : const Color(0xFFB45309)).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
-                  child: Icon(isBank ? Icons.account_balance_rounded : Icons.smartphone_rounded, color: isBank ? const Color(0xFF0F766E) : const Color(0xFFB45309), size: 20),
+                  decoration: BoxDecoration(color: (isBank ? A2Z.primary : A2Z.goldDark).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
+                  child: Icon(isBank ? Icons.account_balance_rounded : Icons.smartphone_rounded, color: isBank ? A2Z.primary : A2Z.goldDark, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -198,21 +200,23 @@ class NameMatchNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        // v16.42: بطاقة التنبيه — كانت عائلة كهرمان Tailwind دخيلة
+        // (FFFBEB/FCD34D/B45309/92400E)؛ عائلة تحذير الهوية warn/warnSoft.
+        color: A2Z.warnSoft,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFCD34D)),
+        border: Border.all(color: A2Z.warn.withValues(alpha: 0.4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.policy_rounded, size: 18, color: Color(0xFFB45309)),
+          const Icon(Icons.policy_rounded, size: 18, color: A2Z.warn),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               compact
                   ? 'حوّل من حساب باسمك أنت (الاسم الرباعي كما في المنصة) — اسم مختلف في السند يعرّض الطلب للرفض.'
                   : 'قاعدة المطابقة: اسم المُحوِّل في السند/الإيصال يجب أن يطابق اسمك الرباعي المسجل ورقم هاتفك. التحويل من حساب شخص آخر يُرفض، والوكيل الذي يقبله يُوقف أو يُغرَّم.',
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF92400E), height: 1.5, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 11.5, color: A2Z.warn, height: 1.5, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -227,7 +231,7 @@ class StatusPill extends StatelessWidget {
   const StatusPill(this.status, {super.key});
 
   static (String, Color) of(String s) => switch (s) {
-        'PENDING' => ('بانتظار المراجعة', const Color(0xFFB45309)),
+        'PENDING' => ('بانتظار المراجعة', A2Z.warn), // v16.42: تحذير الهوية بدل كهرمان دخيل
         'MATCHED' => ('وُجدت حركة مطابقة — تحقق بشري', const Color(0xFF0369A1)),
         'CREDITED' || 'APPROVED' => ('نُفذت', const Color(0xFF047857)),
         'REJECTED' => ('مرفوضة', const Color(0xFFB91C1C)),

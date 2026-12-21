@@ -154,7 +154,7 @@ class AdminAmanahView extends StatelessWidget {
             decoration: BoxDecoration(
               color: data.allCovered
                   ? const Color(0xFF10B981).withValues(alpha: 0.2)
-                  : const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                  : A2Z.warnOf(context).withValues(alpha: 0.2), // v16.42: تحذير الهوية بدل كهرمان F59E0B
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: data.allCovered ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
@@ -165,7 +165,7 @@ class AdminAmanahView extends StatelessWidget {
               children: [
                 Icon(
                   data.allCovered ? Icons.check_circle : Icons.warning_amber_rounded,
-                  color: data.allCovered ? const Color(0xFF6EE7B7) : const Color(0xFFFCD34D),
+                  color: data.allCovered ? const Color(0xFF6EE7B7) : A2Z.warnOf(context), // v16.42: تحذير الهوية بدل كهرمان FCD34D
                   size: 24,
                 ),
                 const SizedBox(width: 10),
@@ -178,7 +178,7 @@ class AdminAmanahView extends StatelessWidget {
                             ? 'الرصيد الرقمي = الرصيد الحقيقي — متطابقة تماماً في كل العملات ✓'
                             : 'انتبه: هناك عملة لم تتطابق تغطيتها بالكامل — راجع الدفتر',
                         style: TextStyle(
-                          color: data.allCovered ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                          color: data.allCovered ? const Color(0xFFD1FAE5) : A2Z.warnOf(context), // v16.42: تحذير الهوية بدل كهرمان FEF3C7
                           fontWeight: FontWeight.w900,
                           fontSize: 12.5,
                         ),

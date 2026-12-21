@@ -129,7 +129,7 @@ class _DeluxeToastWidgetState extends State<_DeluxeToastWidget> with SingleTicke
       case ToastType.error:
         return const Color(0xFFEF4444); // Crimson
       case ToastType.warning:
-        return const Color(0xFFF59E0B); // Amber
+        return A2Z.warnOf(context); // v16.42: تحذير الهوية بدل كهرمان F59E0B الدخيل
       case ToastType.info:
         return A2Z.primaryOf(context);
     }

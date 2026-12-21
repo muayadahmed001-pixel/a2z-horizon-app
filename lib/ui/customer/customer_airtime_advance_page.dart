@@ -110,9 +110,10 @@ class _AirtimeAdvancePageState extends State<AirtimeAdvancePage> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF92400E), Color(0xFFB45309)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+        // v16.42: تدرج ذهب الهوية (v16.39 سابقاً في المحفظة) بدل كهرمان 92400E→B45309 الدخيل
+        gradient: const LinearGradient(colors: [A2Z.gold, A2Z.goldDark], begin: Alignment.topRight, end: Alignment.bottomLeft),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: const Color(0xFFB45309).withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 6))],
+        boxShadow: [BoxShadow(color: A2Z.goldDark.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 6))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

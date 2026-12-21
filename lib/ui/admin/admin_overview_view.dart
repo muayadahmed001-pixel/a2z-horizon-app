@@ -247,7 +247,7 @@ class AdminOverviewView extends StatelessWidget {
             children: [
               const Text('حالة التوثيق:', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
               _buildKycPill('موثّق', data.kyc['VERIFIED'] ?? 0, const Color(0xFF10B981)),
-              _buildKycPill('قيد المراجعة', data.kyc['SUBMITTED'] ?? 0, const Color(0xFFF59E0B)),
+              _buildKycPill('قيد المراجعة', data.kyc['SUBMITTED'] ?? 0, A2Z.warnOf(context)), // v16.42: تحذير الهوية بدل كهرمان F59E0B
               _buildKycPill('بانتظار التوثيق', data.kyc['PENDING'] ?? 0, Colors.white60),
               _buildKycPill('مرفوض', data.kyc['REJECTED'] ?? 0, Colors.redAccent),
             ],

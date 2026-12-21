@@ -506,7 +506,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: (allOk ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.2),
+                            color: (allOk ? const Color(0xFF10B981) : A2Z.warnOf(context)).withValues(alpha: 0.2), // v16.42: تحذير الهوية بدل كهرمان F59E0B
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(

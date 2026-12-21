@@ -108,7 +108,7 @@ Widget? _securitySeasonBanners(AppState app) {
   final guard = app.guardReport;
   if (guard != null && guard.warnings.isNotEmpty) {
     warnings.add(_ThinBanner(
-      color: const Color(0xFFB45309),
+      color: A2Z.warn, // v16.42: تحذير الهوية بدل كهرمان B45309 الدخيل
       icon: Icons.security_rounded,
       text: guard.warnings.first,
     ));

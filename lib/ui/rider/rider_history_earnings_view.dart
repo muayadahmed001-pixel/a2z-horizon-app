@@ -209,7 +209,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.bolt_rounded, color: Color(0xFFFDE047), size: 20),
+                              const Icon(Icons.bolt_rounded, color: A2Z.gold, size: 20), // v16.42: ذهب الهوية بدل كهرمان FDE047
                               SizedBox(width: 6),
                               Text(
                                 'أرباح اليوم الفورية',

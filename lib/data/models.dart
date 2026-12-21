@@ -3937,7 +3937,7 @@ class GiftCardTemplate {
 
   static const List<GiftCardTemplate> all = [
     GiftCardTemplate('EID', 'عيدية', '🌙', 'عيد مبارك — تقبل الله طاعتكم، هذه عيدية من القلب 🌙', 0xFF0E7490),
-    GiftCardTemplate('WEDDING', 'زواج', '💐', 'مبروك الزواج — رحمكما الله وبارك فيكما 💐', 0xFFB45309),
+    GiftCardTemplate('WEDDING', 'زواج', '💐', 'مبروك الزواج — رحمكما الله وبارك فيكما 💐', 0xFFAA771C), // v16.42: goldDark الهوية بدل كهرمان B45309
     GiftCardTemplate('BIRTHDAY', 'عيد ميلاد', '🎂', 'كل عام وأنت بخير — عيد ميلاد سعيد 🎂', 0xFF7C3AED),
     GiftCardTemplate('THANKS', 'شكر', '🤍', 'شكراً من القلب — عرفانك جميل 🤍', 0xFF15803D),
     GiftCardTemplate('GRADUATION', 'تخرج', '🎓', 'مبروك التخرج — وظيفة موفقة إن شاء الله 🎓', 0xFF1D4ED8),

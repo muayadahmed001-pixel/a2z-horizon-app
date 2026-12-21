@@ -1183,7 +1183,7 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
           IconButton(
             icon: Icon(
               _flashOn ? Icons.flash_on : Icons.flash_off,
-              color: _flashOn ? Colors.amber : Colors.white70,
+              color: _flashOn ? A2Z.gold : Colors.white70, // v16.42: ذهب الهوية بدل amber
             ),
             onPressed: () => setState(() => _flashOn = !_flashOn),
             tooltip: 'تشغيل الفلاش',
@@ -1207,7 +1207,7 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
                 ),
                 child: Stack(
                   children: [
-                    // زوايا التصويب الذهبية الأربعة
+                    // زوايا التصويب الذهبية الأربعة — v16.42: ذهب الهوية A2Z.gold بدل كهرمان F59E0B الدخيل (النص «الإطار الذهبي» كان يناديه)
                     const Positioned(
                       top: 0,
                       left: 0,
@@ -1243,13 +1243,13 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
                               gradient: LinearGradient(
                                 colors: [
                                   Colors.transparent,
-                                  Color(0xFFF59E0B),
+                                  A2Z.gold,
                                   Colors.transparent,
                                 ],
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Color(0xFFF59E0B),
+                                  color: A2Z.gold,
                                   blurRadius: 8,
                                   spreadRadius: 1,
                                 ),
@@ -1268,7 +1268,7 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
                         'ثبّت الكود داخل الإطار الذهبي...',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Color(0xFFF3EDDA),
+                          color: A2Z.goldLight, // v16.42: ذهب الهوية الفاتح
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1339,16 +1339,16 @@ class _CornerBracket extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           top: isTop
-              ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5)
+              ? const BorderSide(color: A2Z.gold, width: 3.5)
               : BorderSide.none,
           bottom: !isTop
-              ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5)
+              ? const BorderSide(color: A2Z.gold, width: 3.5)
               : BorderSide.none,
           left: isLeft
-              ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5)
+              ? const BorderSide(color: A2Z.gold, width: 3.5)
               : BorderSide.none,
           right: !isLeft
-              ? const BorderSide(color: Color(0xFFF59E0B), width: 3.5)
+              ? const BorderSide(color: A2Z.gold, width: 3.5)
               : BorderSide.none,
         ),
       ),

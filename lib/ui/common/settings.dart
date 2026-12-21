@@ -140,7 +140,7 @@ class A2ZProfileHeader extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFFDE68A),
+                            color: Color(0xFFFFF0B0), // v16.42: goldLight الهوية بدل كهرمان FDE68A
                             fontFamily: 'A2Z',
                           ),
                         ),

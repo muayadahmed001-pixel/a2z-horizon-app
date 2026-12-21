@@ -692,7 +692,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  const Icon(Icons.verified, color: Colors.amber, size: 20),
+                                  const Icon(Icons.verified, color: A2Z.gold, size: 20), // v16.42: ذهب الهوية بدل amber
                                 ],
                               ),
                               const SizedBox(height: 4),
@@ -706,7 +706,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                   ),
                                   if (widget.store.rating > 0) ...[
                                     const SizedBox(width: 8),
-                                    const Icon(Icons.star, color: Colors.amber, size: 14),
+                                    const Icon(Icons.star, color: A2Z.gold, size: 14), // v16.42: ذهب الهوية بدل amber
                                     const SizedBox(width: 2),
                                     Text(
                                       widget.store.rating.toStringAsFixed(1),

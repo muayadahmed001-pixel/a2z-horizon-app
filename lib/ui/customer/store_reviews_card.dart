@@ -46,7 +46,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
         builder: (ctx, setD) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Row(children: [
-            Icon(Icons.star_rounded, color: Colors.amber.shade700, size: 22),
+            Icon(Icons.star_rounded, color: A2Z.gold, size: 22), // v16.42: ذهب الهوية بدل amber دخيل
             const SizedBox(width: 8),
             const Text('تقييم ومراجعة المتجر', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
           ]),
@@ -62,7 +62,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                       onTap: () => setD(() => stars = i),
                       child: Icon(
                         i <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                        color: Colors.amber.shade700,
+                        color: A2Z.gold, // v16.42: ذهب الهوية بدل amber الدخيل
                         size: 34,
                       ),
                     ),
@@ -203,7 +203,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                 ),
               Row(
                 children: [
-                  Icon(Icons.star_rounded, color: Colors.amber.shade700, size: 20),
+                  Icon(Icons.star_rounded, color: A2Z.gold, size: 20), // v16.42: ذهب الهوية
                   const SizedBox(width: 6),
                   // v16.19 (تدقيق): العنوان والتقييم داخل Flexible — الصف كان يتجاوز
                   // حده بقليل على الشاشات الضيقة ومع تكبير خط النظام
@@ -225,7 +225,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                             '${widget.store.rating.toStringAsFixed(1)} ★',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.amber.shade800),
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.goldDark), // v16.42: ذهب الهوية الداكن
                           ),
                         ),
                       ],
@@ -257,7 +257,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                             for (int i = 1; i <= 5; i++)
                               Icon(
                                 i <= rv.rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                                color: Colors.amber.shade700,
+                                color: A2Z.gold, // v16.42: ذهب الهوية
                                 size: 14,
                               ),
                           ],

@@ -189,7 +189,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('سيُطلب رفع الصورة لاحقاً من الإدارة'),
-        backgroundColor: Color(0xFFB45309),
+        backgroundColor: Color(0xFF0D47A1), // v16.42: أزرق الهوية العميق كصنوجات الملف نفسها بدل كهرمان B45309
         duration: Duration(seconds: 2),
       ),
     );

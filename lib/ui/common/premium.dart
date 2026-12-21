@@ -773,7 +773,7 @@ class PremiumAlert extends StatelessWidget {
         c = cs.primary;
         ic = Icons.info_rounded;
       case PremiumAlertType.warning:
-        c = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+        c = A2Z.warnOf(context); // v16.42: تحذير الهوية المتكيف بدل الزوج اليدوي FBBF24/B45309
         ic = Icons.warning_amber_rounded;
       case PremiumAlertType.success:
         c = isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32);
