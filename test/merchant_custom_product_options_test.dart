@@ -18,9 +18,23 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byType(TextField).first, 'قلص صغير');
-    await tester.tap(find.text('إضافة وحدة'));
-    await tester.pump();
+    // دورة 25: وحدة البيع قائمة منسدلة — الوحدة الخاصة عبر «إضافة وحدة أخرى…»
+    final saleUnit = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(saleUnit);
+    await tester.tap(saleUnit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة وحدة أخرى…').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            (widget.decoration?.hintText ?? '').contains('اكتب الوحدة'),
+      ),
+      'قلص صغير',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'إضافة').last);
+    await tester.pumpAndSettle();
     expect(info.multiUnits.any((unit) => unit.name == 'قلص صغير'), isTrue);
 
     await tester.enterText(

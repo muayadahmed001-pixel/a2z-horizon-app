@@ -304,13 +304,40 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
                 ],
               ),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: [
-                  _chip('تحويل بنكي', Icons.account_balance_rounded, _method == 'BANK', () => setState(() => _method = 'BANK')),
-                  _chip('محفظة إلكترونية', Icons.smartphone_rounded, _method == 'EWALLET', () => setState(() => _method = 'EWALLET')),
+              // دورة 25 (مواصفة التوحيد): طريقة السحب كانت شرائح اثنتين — قائمة منسدلة.
+              DropdownButtonFormField<String>(
+                key: ValueKey('payout-method-$_method'),
+                initialValue: _method,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'طريقة السحب',
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'BANK',
+                    child: Row(children: [
+                      Icon(Icons.account_balance_rounded, size: 17),
+                      SizedBox(width: 8),
+                      Expanded(child: Text('تحويل بنكي')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'EWALLET',
+                    child: Row(children: [
+                      Icon(Icons.smartphone_rounded, size: 17),
+                      SizedBox(width: 8),
+                      Expanded(child: Text('محفظة إلكترونية')),
+                    ]),
+                  ),
                 ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => _method = v);
+                },
               ),
               const SizedBox(height: 10),
               TextField(
@@ -375,28 +402,6 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
               )
             else
               ..._requests.map(_requestCard),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _chip(String label, IconData icon, bool active, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: active ? A2Z.okOf(context) : A2Z.softBgOf(context),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? A2Z.okOf(context) : A2Z.lineOf(context)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: active ? (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white) : A2Z.inkSoftOf(context)),
-            const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: active ? (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white) : A2Z.inkSoftOf(context))),
           ],
         ),
       ),

@@ -107,21 +107,40 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('توصيل المتجر (متجر واحد)'),
-                            selected: mode == 'SINGLE_STORE',
-                            onSelected: (_) => setS(() => mode = 'SINGLE_STORE'),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('gift-basket-delivery-$mode'),
+                        initialValue: mode,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(14),
+                        decoration: InputDecoration(
+                          labelText: 'التوصيل',
+                          prefixIcon: const Icon(Icons.local_shipping_rounded, size: 18),
+                          filled: true,
+                          fillColor: A2Z.softBgOf(ctx),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'SINGLE_STORE',
+                            child: Row(children: [
+                              Icon(Icons.storefront_rounded, size: 17),
+                              SizedBox(width: 8),
+                              Expanded(child: Text('توصيل المتجر (متجر واحد)')),
+                            ]),
                           ),
-                          ChoiceChip(
-                            label: const Text('توصيل المنصة (عدة متاجر)'),
-                            selected: mode == 'PLATFORM',
-                            onSelected: (_) => setS(() => mode = 'PLATFORM'),
+                          DropdownMenuItem(
+                            value: 'PLATFORM',
+                            child: Row(children: [
+                              Icon(Icons.local_shipping_rounded, size: 17),
+                              SizedBox(width: 8),
+                              Expanded(child: Text('توصيل المنصة (عدة متاجر)')),
+                            ]),
                           ),
                         ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setS(() => mode = v);
+                        },
                       ),
                       const SizedBox(height: 12),
                       if (pockets.isNotEmpty) ...[

@@ -43,6 +43,9 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _barcodeCtrl = TextEditingController();
+  // دورة 25 (ملاحظة العميل): الحجم الحالي — كبير/صغير/وسط أو أي حجم يكتبه
+  // التاجر للمنتج العام؛ يُحفظ مع اسم المنتج (sizeName) ويظهر للزبون.
+  String _sizeName = '';
   final List<String> _images = [];
   final Set<String> _customCategories = {};
   String _category = kSaleMethods.last.sections.first;
@@ -277,6 +280,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     _images.clear();
     _editingId = null;
     _editingName = '';
+    _sizeName = '';
     _manualMethodLocked = false;
     final m = _info.method;
     _info = ProductMethodInfo.blank(m);
@@ -324,6 +328,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
         barcode: _barcodeCtrl.text,
         unit: _info.method.defaultUnit,
         methodMeta: _info.toJson(),
+        sizeName: _sizeName,
         variantsText: _info.method.isVariants ? _variantsText() : null,
         variantSpecs: _buildVariantSpecs(),
       );
@@ -350,6 +355,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       barcode: _barcodeCtrl.text.trim(),
       attributes: attrs,
       prepOptions: List<String>.from(_info.prepOptions),
+      sizeName: _sizeName,
       variantSpecs: _buildVariantSpecs(),
       variantsText: _variantsText(),
       stockType: _info.method.isFood ? 'PREPARED' : 'STOCK',
@@ -389,6 +395,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       _nameCtrl.text = p.name;
       _descCtrl.text = p.desc;
       _barcodeCtrl.text = p.barcode;
+      _sizeName = p.sizeName.trim();
       _images
         ..clear()
         ..addAll(
@@ -796,6 +803,8 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
               MethodSetupFields(
                 key: ValueKey('setup_${m.id}'),
                 info: _info,
+                currentSizeName: _sizeName,
+                onSizeName: (v) => setState(() => _sizeName = v),
                 onChanged: () {},
               ),
               const SizedBox(height: 12),

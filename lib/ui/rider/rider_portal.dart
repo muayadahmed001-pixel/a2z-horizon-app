@@ -1067,15 +1067,57 @@ class _RiderProfileState extends State<_RiderProfile> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _vehicleChip(Icons.two_wheeler_rounded, 'دراجة نارية', 'دراجة نارية (Motorcycle)'),
-                    _vehicleChip(Icons.directions_car_rounded, 'سيارة', 'سيارة (Car)'),
-                    _vehicleChip(Icons.pedal_bike_rounded, 'دراجة هوائية', 'دراجة هوائية (Bicycle)'),
-                    _vehicleChip(Icons.electric_scooter_rounded, 'سكوتر كهربائي', 'سكوتر كهربائي (E-Scooter)'),
+                // دورة 25 (مواصفة التوحيد): نوع المركبة كان صف شرائح أربعة — قائمة منسدلة.
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('rider-vehicle-$_vehicleType'),
+                  initialValue: _vehicleType,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(14),
+                  decoration: InputDecoration(
+                    labelText: 'نوع المركبة',
+                    prefixIcon: const Icon(Icons.commute_rounded, size: 18),
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'دراجة نارية (Motorcycle)',
+                      child: Row(children: [
+                        Icon(Icons.two_wheeler_rounded, size: 17),
+                        SizedBox(width: 8),
+                        Expanded(child: Text('دراجة نارية')),
+                      ]),
+                    ),
+                    DropdownMenuItem(
+                      value: 'سيارة (Car)',
+                      child: Row(children: [
+                        Icon(Icons.directions_car_rounded, size: 17),
+                        SizedBox(width: 8),
+                        Expanded(child: Text('سيارة')),
+                      ]),
+                    ),
+                    DropdownMenuItem(
+                      value: 'دراجة هوائية (Bicycle)',
+                      child: Row(children: [
+                        Icon(Icons.pedal_bike_rounded, size: 17),
+                        SizedBox(width: 8),
+                        Expanded(child: Text('دراجة هوائية')),
+                      ]),
+                    ),
+                    DropdownMenuItem(
+                      value: 'سكوتر كهربائي (E-Scooter)',
+                      child: Row(children: [
+                        Icon(Icons.electric_scooter_rounded, size: 17),
+                        SizedBox(width: 8),
+                        Expanded(child: Text('سكوتر كهربائي')),
+                      ]),
+                    ),
                   ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    _setVehicle(v);
+                  },
                 ),
               ),
             ],
@@ -1115,17 +1157,6 @@ class _RiderProfileState extends State<_RiderProfile> {
           const A2ZVersionFooter(),
         ],
       ),
-    );
-  }
-
-  Widget _vehicleChip(IconData icon, String label, String value) {
-    final selected = _vehicleType == value;
-    return ChoiceChip(
-      avatar: Icon(icon, size: 18, color: selected ? null : A2Z.inkSoftOf(context)),
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      onSelected: (_) => _setVehicle(value),
     );
   }
 

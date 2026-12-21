@@ -396,18 +396,50 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                 ),
                 const SizedBox(height: 16),
 
-                // شريط تصفية التوصيلات (Tabs)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildTimeFilterChip('ALL', 'الكل (${delivered.length})'),
-                      const SizedBox(width: 6),
-                      _buildTimeFilterChip('TODAY', 'اليوم (${todayOrders.length})'),
-                      const SizedBox(width: 6),
-                      _buildTimeFilterChip('WEEK', 'هذا الأسبوع (${weekOrders.length})'),
-                    ],
+                // شريط تصفية التوصيلات — دورة 25 (مواصفة التوحيد): كان صف شرائح
+                // أفقياً — قائمة منسدلة واحدة بعدادات حية.
+                DropdownButtonFormField<String>(
+                  key: ValueKey('rider-timefilter-$_timeFilter'),
+                  initialValue: _timeFilter,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(14),
+                  decoration: InputDecoration(
+                    labelText: 'تصفية التوصيلات',
+                    prefixIcon: const Icon(Icons.filter_list_rounded, size: 18),
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'ALL',
+                      child: Row(children: [
+                        const Icon(Icons.list_alt_rounded, size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('الكل (${delivered.length})')),
+                      ]),
+                    ),
+                    DropdownMenuItem(
+                      value: 'TODAY',
+                      child: Row(children: [
+                        const Icon(Icons.today_rounded, size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('اليوم (${todayOrders.length})')),
+                      ]),
+                    ),
+                    DropdownMenuItem(
+                      value: 'WEEK',
+                      child: Row(children: [
+                        const Icon(Icons.date_range_rounded, size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('هذا الأسبوع (${weekOrders.length})')),
+                      ]),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _timeFilter = v);
+                  },
                 ),
                 const SizedBox(height: 14),
 
@@ -508,26 +540,6 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildTimeFilterChip(String key, String label) {
-    final sel = _timeFilter == key;
-    return ChoiceChip(
-      selected: sel,
-      label: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'A2Z',
-          fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
-          fontSize: 11.5,
-          color: sel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkSoftOf(context),
-        ),
-      ),
-      selectedColor: A2Z.primaryOf(context),
-      backgroundColor: A2Z.surfaceOf(context),
-      side: BorderSide(color: sel ? A2Z.primaryOf(context) : A2Z.lineOf(context)),
-      onSelected: (_) => setState(() => _timeFilter = key),
     );
   }
 

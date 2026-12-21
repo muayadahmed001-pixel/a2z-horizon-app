@@ -123,24 +123,48 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text('أو نوع آخر:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(ctx))),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final k in const [
-                        ('EWALLET', 'محفظة إلكترونية', Icons.account_balance_wallet_rounded),
-                        ('BANK', 'حساب بنكي', Icons.account_balance_rounded),
-                        ('CARD', 'بطاقة', Icons.credit_card_rounded),
-                      ])
-                        ChoiceChip(
-                          label: Text(k.$2),
-                          selected: kind == k.$1,
-                          avatar: Icon(k.$3, size: 16),
-                          onSelected: (_) => setS(() => kind = k.$1),
-                        ),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('paymethod-kind-$kind'),
+                    initialValue: kind,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'أو نوع آخر',
+                      prefixIcon: const Icon(Icons.category_rounded, size: 18),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(ctx),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'EWALLET',
+                        child: Row(children: [
+                          Icon(Icons.account_balance_wallet_rounded, size: 17),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('محفظة إلكترونية')),
+                        ]),
+                      ),
+                      DropdownMenuItem(
+                        value: 'BANK',
+                        child: Row(children: [
+                          Icon(Icons.account_balance_rounded, size: 17),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('حساب بنكي')),
+                        ]),
+                      ),
+                      DropdownMenuItem(
+                        value: 'CARD',
+                        child: Row(children: [
+                          Icon(Icons.credit_card_rounded, size: 17),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('بطاقة')),
+                        ]),
+                      ),
                     ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setS(() => kind = v);
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -173,16 +197,48 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     decoration: const InputDecoration(labelText: 'رقم الهاتف المرتبط (اختياري)', prefixIcon: Icon(Icons.phone_outlined)),
                   ),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final c in const ['YER', 'SAR', 'USD'])
-                        ChoiceChip(
-                          label: Text(c),
-                          selected: currency == c,
-                          onSelected: (_) => setS(() => currency = c),
-                        ),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('paymethod-currency-$currency'),
+                    initialValue: currency,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'العملة',
+                      prefixIcon: const Icon(Icons.attach_money_rounded, size: 18),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(ctx),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'YER',
+                        child: Row(children: [
+                          Icon(Icons.attach_money_rounded, size: 17),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('YER')),
+                        ]),
+                      ),
+                      DropdownMenuItem(
+                        value: 'SAR',
+                        child: Row(children: [
+                          Icon(Icons.attach_money_rounded, size: 17),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('SAR')),
+                        ]),
+                      ),
+                      DropdownMenuItem(
+                        value: 'USD',
+                        child: Row(children: [
+                          Icon(Icons.attach_money_rounded, size: 17),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('USD')),
+                        ]),
+                      ),
                     ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setS(() => currency = v);
+                    },
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(

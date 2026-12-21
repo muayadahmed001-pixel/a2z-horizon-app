@@ -1185,35 +1185,41 @@ class _CreateSplitBillModalState extends State<_CreateSplitBillModal> {
                     ),
                     const SizedBox(height: 12),
                     // نوع التقسيم
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ChoiceChip(
-                            label: const Center(child: Text('بالتساوي (Equal)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12))),
-                            selected: _splitMode == 'EQUAL',
-                            selectedColor: A2Z.primaryOf(context),
-                            labelStyle: TextStyle(color: _splitMode == 'EQUAL' ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context)),
-                            onSelected: (val) {
-                              if (val) {
-                                setState(() => _splitMode = 'EQUAL');
-                                _recalcShares();
-                              }
-                            },
-                          ),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('split-mode-$_splitMode'),
+                      initialValue: _splitMode,
+                      isExpanded: true,
+                      borderRadius: BorderRadius.circular(14),
+                      decoration: InputDecoration(
+                        labelText: 'نوع التقسيم',
+                        prefixIcon: const Icon(Icons.call_split_rounded, size: 18),
+                        filled: true,
+                        fillColor: A2Z.softBgOf(context),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'EQUAL',
+                          child: Row(children: [
+                            Icon(Icons.pie_chart_rounded, size: 17),
+                            SizedBox(width: 8),
+                            Expanded(child: Text('بالتساوي (Equal)')),
+                          ]),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ChoiceChip(
-                            label: const Center(child: Text('مخصص (Custom)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12))),
-                            selected: _splitMode == 'CUSTOM',
-                            selectedColor: A2Z.primaryOf(context),
-                            labelStyle: TextStyle(color: _splitMode == 'CUSTOM' ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context)),
-                            onSelected: (val) {
-                              if (val) setState(() => _splitMode = 'CUSTOM');
-                            },
-                          ),
+                        DropdownMenuItem(
+                          value: 'CUSTOM',
+                          child: Row(children: [
+                            Icon(Icons.tune_rounded, size: 17),
+                            SizedBox(width: 8),
+                            Expanded(child: Text('مخصص (Custom)')),
+                          ]),
                         ),
                       ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setState(() => _splitMode = v);
+                        if (v == 'EQUAL') _recalcShares();
+                      },
                     ),
                     const SizedBox(height: 10),
                     // خيار تضمين نفسي

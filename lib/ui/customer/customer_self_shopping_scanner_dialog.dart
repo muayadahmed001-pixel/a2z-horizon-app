@@ -360,24 +360,34 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                   children: [
                     // اختيار المتجر إذا لم يكن محدداً
                     if (widget.store == null && _stores.isNotEmpty) ...[
-                      Text('اختر المتجر الذي تتسوق بداخله:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        height: 36,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _stores.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 6),
-                          itemBuilder: (_, i) {
-                            final st = _stores[i];
-                            final sel = _activeStore?.id == st.id;
-                            return ChoiceChip(
-                              selected: sel,
-                              label: Text(st.name, style: TextStyle(fontSize: 11, fontWeight: sel ? FontWeight.w900 : FontWeight.w700)),
-                              onSelected: (_) => _selectStore(st),
-                            );
-                          },
+                      DropdownButtonFormField<int>(
+                        key: ValueKey('selfshop-store-${_activeStore?.id}'),
+                        initialValue: _activeStore?.id,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(14),
+                        decoration: InputDecoration(
+                          labelText: 'اختر المتجر الذي تتسوق بداخله',
+                          prefixIcon: const Icon(Icons.storefront_rounded, size: 18),
+                          filled: true,
+                          fillColor: A2Z.softBgOf(context),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                         ),
+                        items: [
+                          for (final st in _stores)
+                            DropdownMenuItem(
+                              value: st.id,
+                              child: Row(children: [
+                                const Icon(Icons.storefront_rounded, size: 17),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(st.name)),
+                              ]),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          final st = _stores.where((s) => s.id == v).firstOrNull;
+                          if (st != null) _selectStore(st);
+                        },
                       ),
                       const SizedBox(height: 12),
                     ],

@@ -612,20 +612,58 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
               ),
               const SizedBox(height: 14),
 
-              // أزرار تصفية السجل
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildFilterChip('ALL', 'الكل (${allLogs.length})'),
-                    const SizedBox(width: 6),
-                    _buildFilterChip('AUTH', 'الأمان والدخول'),
-                    const SizedBox(width: 6),
-                    _buildFilterChip('MONEY', 'حركات الأموال'),
-                    const SizedBox(width: 6),
-                    _buildFilterChip('ADMIN', 'الإدارة والرقابة'),
-                  ],
+              // تصفية السجل — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
+              // مع الحفاظ على العدّاد الحي وقيمة الفلتر نفسها
+              DropdownButtonFormField<String>(
+                key: ValueKey('audit-filter-$_filter'),
+                initialValue: _filter,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'فلتر سجل التدقيق',
+                  prefixIcon: const Icon(Icons.filter_list_rounded, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'ALL',
+                    child: Row(children: [
+                      const Icon(Icons.list_alt_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('الكل (${allLogs.length})')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'AUTH',
+                    child: Row(children: [
+                      const Icon(Icons.security_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('الأمان والدخول')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'MONEY',
+                    child: Row(children: [
+                      const Icon(Icons.paid_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('حركات الأموال')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'ADMIN',
+                    child: Row(children: [
+                      const Icon(Icons.admin_panel_settings_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('الإدارة والرقابة')),
+                    ]),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => _filter = v);
+                },
               ),
               const SizedBox(height: 14),
 
@@ -638,27 +676,6 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
           );
         },
       ),
-    );
-  }
-
-  Widget _buildFilterChip(String key, String label) {
-    final sel = _filter == key;
-    final cs = Theme.of(context).colorScheme;
-    return ChoiceChip(
-      selected: sel,
-      label: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'A2Z',
-          fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
-          fontSize: 11.5,
-          color: sel ? cs.onPrimary : A2Z.inkOf(context),
-        ),
-      ),
-      selectedColor: cs.primary,
-      backgroundColor: cs.surface,
-      side: BorderSide(color: sel ? cs.primary : cs.outline.withValues(alpha: 0.6)),
-      onSelected: (_) => setState(() => _filter = key),
     );
   }
 

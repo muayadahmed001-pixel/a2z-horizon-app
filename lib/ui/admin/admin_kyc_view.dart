@@ -689,31 +689,111 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
               ),
               const SizedBox(height: 10),
 
-              // فلاتر الأدوار
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _filterChip('كل الأدوار', 'ALL', _roleFilter, (v) => setState(() => _roleFilter = v)),
-                    _filterChip('العملاء', 'CLIENT', _roleFilter, (v) => setState(() => _roleFilter = v)),
-                    _filterChip('المديرون', 'ADMIN', _roleFilter, (v) => setState(() => _roleFilter = v)),
-                  ],
+              // فلاتر الأدوار — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
+              DropdownButtonFormField<String>(
+                key: ValueKey('kyc-role-$_roleFilter'),
+                initialValue: _roleFilter,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'فلتر الدور',
+                  prefixIcon: const Icon(Icons.groups_rounded, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'ALL',
+                    child: Row(children: [
+                      const Icon(Icons.list_alt_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('كل الأدوار')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'CLIENT',
+                    child: Row(children: [
+                      const Icon(Icons.person_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('العملاء')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'ADMIN',
+                    child: Row(children: [
+                      const Icon(Icons.admin_panel_settings_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('المديرون')),
+                    ]),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => _roleFilter = v);
+                },
               ),
               const SizedBox(height: 6),
 
-              // فلاتر التوثيق
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _filterChip('كل الحالات', 'ALL', _kycFilter, (v) => setState(() => _kycFilter = v)),
-                    _filterChip('موثّق', 'VERIFIED', _kycFilter, (v) => setState(() => _kycFilter = v)),
-                    _filterChip('قيد المراجعة', 'SUBMITTED', _kycFilter, (v) => setState(() => _kycFilter = v)),
-                    _filterChip('بانتظار', 'PENDING', _kycFilter, (v) => setState(() => _kycFilter = v)),
-                    _filterChip('مرفوض', 'REJECTED', _kycFilter, (v) => setState(() => _kycFilter = v)),
-                  ],
+              // فلاتر التوثيق — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
+              DropdownButtonFormField<String>(
+                key: ValueKey('kyc-status-$_kycFilter'),
+                initialValue: _kycFilter,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'فلتر حالة التوثيق',
+                  prefixIcon: const Icon(Icons.fact_check_rounded, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'ALL',
+                    child: Row(children: [
+                      const Icon(Icons.list_alt_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('كل الحالات')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'VERIFIED',
+                    child: Row(children: [
+                      const Icon(Icons.verified_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('موثّق')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'SUBMITTED',
+                    child: Row(children: [
+                      const Icon(Icons.hourglass_top_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('قيد المراجعة')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'PENDING',
+                    child: Row(children: [
+                      const Icon(Icons.schedule_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('بانتظار')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'REJECTED',
+                    child: Row(children: [
+                      const Icon(Icons.cancel_outlined, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('مرفوض')),
+                    ]),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => _kycFilter = v);
+                },
               ),
               const SizedBox(height: 12),
 
@@ -1031,20 +1111,6 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _filterChip(String label, String value, String current, ValueChanged<String> onSelected) {
-    final sel = value == current;
-    return Padding(
-      padding: const EdgeInsets.only(left: 6),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: sel,
-        selectedColor: A2Z.primaryOf(context),
-        labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: sel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context)),
-        onSelected: (_) => onSelected(value),
       ),
     );
   }

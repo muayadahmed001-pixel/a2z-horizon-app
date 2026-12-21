@@ -331,28 +331,56 @@ class _MerchantSupplyProcurementViewState
         Container(
           color: A2Z.surfaceOf(context),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _filterChip('الكل (${reqs.length})', 'ALL'),
-                const SizedBox(width: 8),
-                _filterChip(
-                  'بانتظار الموافقة (${reqs.where((r) => r.status == "PENDING_APPROVAL").length})',
-                  'PENDING',
-                ),
-                const SizedBox(width: 8),
-                _filterChip(
-                  'منفذة (${reqs.where((r) => r.status == "EXECUTED").length})',
-                  'EXECUTED',
-                ),
-                const SizedBox(width: 8),
-                _filterChip(
-                  'مرفوضة (${reqs.where((r) => r.status == "REJECTED").length})',
-                  'REJECTED',
-                ),
-              ],
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('supply-filter-$_filter'),
+            initialValue: _filter,
+            isExpanded: true,
+            borderRadius: BorderRadius.circular(14),
+            decoration: InputDecoration(
+              labelText: 'تصفية طلبات التوريد',
+              prefixIcon: const Icon(Icons.filter_list_rounded),
+              filled: true,
+              fillColor: A2Z.softBgOf(context),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
+            items: [
+              DropdownMenuItem(
+                value: 'ALL',
+                child: Row(children: [
+                  const Icon(Icons.list_alt_rounded, size: 17),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('الكل (${reqs.length})')),
+                ]),
+              ),
+              DropdownMenuItem(
+                value: 'PENDING',
+                child: Row(children: [
+                  const Icon(Icons.hourglass_top_rounded, size: 17),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('بانتظار الموافقة (${reqs.where((r) => r.status == "PENDING_APPROVAL").length})')),
+                ]),
+              ),
+              DropdownMenuItem(
+                value: 'EXECUTED',
+                child: Row(children: [
+                  const Icon(Icons.check_circle_rounded, size: 17),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('منفذة (${reqs.where((r) => r.status == "EXECUTED").length})')),
+                ]),
+              ),
+              DropdownMenuItem(
+                value: 'REJECTED',
+                child: Row(children: [
+                  const Icon(Icons.cancel_rounded, size: 17),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('مرفوضة (${reqs.where((r) => r.status == "REJECTED").length})')),
+                ]),
+              ),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() => _filter = v);
+            },
           ),
         ),
         Divider(height: 1, color: A2Z.lineOf(context)),
@@ -403,20 +431,6 @@ class _MerchantSupplyProcurementViewState
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _filterChip(String label, String code) {
-    final selected = _filter == code;
-    return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800)),
-      selected: selected,
-      selectedColor: A2Z.primaryOf(context),
-      labelStyle: TextStyle(color: selected ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context)),
-      backgroundColor: A2Z.softBgOf(context),
-      onSelected: (val) {
-        if (val) setState(() => _filter = code);
-      },
     );
   }
 

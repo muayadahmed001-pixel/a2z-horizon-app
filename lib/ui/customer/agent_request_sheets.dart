@@ -533,29 +533,49 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                 ),
               ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                HubChoiceChip(
-                  label: 'نقداً بيد اليد',
-                  icon: Icons.payments_rounded,
-                  active: _method == 'CASH',
-                  onTap: () => setState(() => _method = 'CASH'),
+            // v16.4x: طريقة الدفع في قائمة منسدلة بدل شرائح
+            DropdownButtonFormField<String>(
+              key: ValueKey('agent-method-$_method'),
+              initialValue: _method,
+              isExpanded: true,
+              borderRadius: BorderRadius.circular(14),
+              decoration: InputDecoration(
+                labelText: 'طريقة الدفع',
+                prefixIcon: const Icon(Icons.payments_rounded, size: 18),
+                filled: true,
+                fillColor: A2Z.softBgOf(context),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'CASH',
+                  child: Row(children: [
+                    Icon(Icons.payments_rounded, size: 17),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('نقداً بيد اليد')),
+                  ]),
                 ),
-                HubChoiceChip(
-                  label: 'تحويل بنكي',
-                  icon: Icons.account_balance_rounded,
-                  active: _method == 'BANK',
-                  onTap: () => setState(() => _method = 'BANK'),
+                DropdownMenuItem(
+                  value: 'BANK',
+                  child: Row(children: [
+                    Icon(Icons.account_balance_rounded, size: 17),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('تحويل بنكي')),
+                  ]),
                 ),
-                HubChoiceChip(
-                  label: 'محفظة إلكترونية',
-                  icon: Icons.smartphone_rounded,
-                  active: _method == 'EWALLET',
-                  onTap: () => setState(() => _method = 'EWALLET'),
+                DropdownMenuItem(
+                  value: 'EWALLET',
+                  child: Row(children: [
+                    Icon(Icons.smartphone_rounded, size: 17),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('محفظة إلكترونية')),
+                  ]),
                 ),
               ],
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() => _method = v);
+              },
             ),
             const SizedBox(height: 12),
             if (_nonCash) ...[

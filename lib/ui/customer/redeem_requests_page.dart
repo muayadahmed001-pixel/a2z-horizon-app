@@ -274,40 +274,34 @@ class _RedeemRequestSheetState extends State<_RedeemRequestSheet> {
                 ),
               )
             else ...[
-              Row(
-                children: [
-                  Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 15,
-                    color: A2Z.ink3Of(context),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'اختر الجيب — الرصيد المعروض نقدي (المحجوز لا يُصرف)',
-                      style: TextStyle(
-                        fontFamily: 'A2Z',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: A2Z.ink3Of(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
+              // v16.4x: اختيار الجيب وطريقة الاستلام في قائمة منسدلة بدل شرائح
+              DropdownButtonFormField<String>(
+                key: ValueKey('redeem-pocket-$_pocketId'),
+                initialValue: _pocketId,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'اختر الجيب — الرصيد المعروض نقدي (المحجوز لا يُصرف)',
+                  prefixIcon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                items: [
                   for (final p in pockets)
-                    HubChoiceChip(
-                      label:
-                          '${p['currency']} • ${feeAmt(p['cashBalance'], '${p['currency']}')}',
-                      active: '${p['id']}' == _pocketId,
-                      onTap: () => _selectPocket(p),
+                    DropdownMenuItem(
+                      value: '${p['id']}',
+                      child: Row(children: [
+                        Icon(Icons.account_balance_wallet_rounded, size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('${p['currency']} • ${feeAmt(p['cashBalance'], '${p['currency']}')}')),
+                      ]),
                     ),
                 ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  _selectPocket(pockets.firstWhere((p) => '${p['id']}' == v));
+                },
               ),
               const SizedBox(height: 14),
               HubAmountField(
@@ -321,45 +315,40 @@ class _RedeemRequestSheetState extends State<_RedeemRequestSheet> {
                 onChanged: _onAmountChanged,
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    Icons.delivery_dining_rounded,
-                    size: 15,
-                    color: A2Z.ink3Of(context),
+              DropdownButtonFormField<String>(
+                key: ValueKey('redeem-method-$_method'),
+                initialValue: _method,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'طريقة الاستلام',
+                  prefixIcon: const Icon(Icons.delivery_dining_rounded, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'BANK',
+                    child: Row(children: [
+                      Icon(Icons.account_balance_rounded, size: 17),
+                      SizedBox(width: 8),
+                      Expanded(child: Text('بنكي')),
+                    ]),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'طريقة الاستلام',
-                      style: TextStyle(
-                        fontFamily: 'A2Z',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: A2Z.ink3Of(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  HubChoiceChip(
-                    label: 'بنكي',
-                    icon: Icons.account_balance_rounded,
-                    active: _method == 'BANK',
-                    onTap: () => setState(() => _method = 'BANK'),
-                  ),
-                  HubChoiceChip(
-                    label: 'محفظة إلكترونية',
-                    icon: Icons.smartphone_rounded,
-                    active: _method == 'EWALLET',
-                    onTap: () => setState(() => _method = 'EWALLET'),
+                  DropdownMenuItem(
+                    value: 'EWALLET',
+                    child: Row(children: [
+                      Icon(Icons.smartphone_rounded, size: 17),
+                      SizedBox(width: 8),
+                      Expanded(child: Text('محفظة إلكترونية')),
+                    ]),
                   ),
                 ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => _method = v);
+                },
               ),
               const SizedBox(height: 12),
               TextField(

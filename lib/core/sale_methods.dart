@@ -602,6 +602,10 @@ class ProductMethodInfo {
   List<String> axis1;
   List<String> axis2;
   Map<String, String> colorHex; // اسم اللون → hex
+  // دورة 25 (ملاحظة العميل ٢٠٢٦/١٢/٢١): وحدة الشراء من المورد — كرتون/
+  // باكت أو أي وحدة يكتبها التاجر؛ تُحفظ مع بيانات الطريقة وتُعرض بجوار
+  // سعر الشراء في شاشة (٣) التسعير والتكلفة.
+  String purchaseUnit;
 
   ProductMethodInfo({
     required this.method,
@@ -623,6 +627,7 @@ class ProductMethodInfo {
     List<String>? axis1,
     List<String>? axis2,
     Map<String, String>? colorHex,
+    this.purchaseUnit = '',
   }) : mealOptions = mealOptions ?? [],
        addons = addons ?? [],
        cookingOptions = cookingOptions ?? [],
@@ -660,6 +665,7 @@ class ProductMethodInfo {
     axis1 = [];
     axis2 = [];
     colorHex = {};
+    purchaseUnit = '';
     switch (m.id) {
       case 'food_cafe':
         mealOptions = [
@@ -743,6 +749,7 @@ class ProductMethodInfo {
       axis2Name: '${m['axis2Name'] ?? 'اللون'}',
       axis1: [for (final e in (m['axis1'] as List? ?? const [])) '$e'],
       axis2: [for (final e in (m['axis2'] as List? ?? const [])) '$e'],
+      purchaseUnit: '${m['pu'] ?? ''}',
     );
     info.mealOptions = [
       for (final e in (m['mealOptions'] as List? ?? const []))
@@ -870,6 +877,7 @@ class ProductMethodInfo {
     'axis1': axis1,
     'axis2': axis2,
     'colorHex': colorHex,
+    'pu': purchaseUnit,
   };
 
   String encode() => jsonEncode(toJson());

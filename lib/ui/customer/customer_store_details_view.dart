@@ -2014,36 +2014,42 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
             // v16.14: محددات التشكيلة — لون/مقاس/حجم… حسب محاور القالب
             if (_variantsLoaded && _hasVariants) ...[
               const SizedBox(height: 12),
+              // دورة 25 (مواصفة التوحيد): اختيار محور التشكيلة (المقاس/اللون…)
+              // كان صف شرائح لكل محور — قائمة منسدلة لكل محور.
               for (final axis in _variantAxes)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(axis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final val in {for (final v in _variants) v.options[axis] ?? ''}.where((e) => e.isNotEmpty))
-                            ChoiceChip(
-                              label: Text(
-                                val,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: _selected[axis] == val ? FontWeight.w900 : FontWeight.w600,
-                                  color: _selected[axis] == val ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
-                                ),
-                              ),
-                              selected: _selected[axis] == val,
-                              onSelected: (_) => setState(() => _selected[axis] = val),
-                              selectedColor: A2Z.primaryOf(context),
-                              backgroundColor: A2Z.softBgOf(context),
+                  child: Builder(
+                    builder: (context) {
+                      final values = {
+                        for (final v in _variants) v.options[axis] ?? ''
+                      }.where((e) => e.isNotEmpty).toList();
+                      final current = _selected[axis] ?? '';
+                      return DropdownButtonFormField<String>(
+                        key: ValueKey('variant-axis-$axis-$current'),
+                        initialValue: values.contains(current) ? current : null,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(14),
+                        decoration: InputDecoration(
+                          labelText: axis,
+                          hintText: 'اختر $axis',
+                          filled: true,
+                          fillColor: A2Z.softBgOf(context),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        items: [
+                          for (final val in values)
+                            DropdownMenuItem(
+                              value: val,
+                              child: Text(val),
                             ),
                         ],
-                      ),
-                    ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => _selected[axis] = v);
+                        },
+                      );
+                    },
                   ),
                 ),
               if (_variantOutOfStock)

@@ -98,7 +98,13 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
       A2ZToast.error(context, 'سجّل الدخول أولاً للإبلاغ عن المتجر');
       return;
     }
-    final reasons = ['متجر نصاب — لا يسلّم بعد الدفع', 'لا يرد على الطلبات', 'المنتج مختلف عن الصورة', 'أسعار مضللة', 'أخرى'];
+    final reasons = <(String, IconData)>[
+      ('متجر نصاب — لا يسلّم بعد الدفع', Icons.gpp_bad_rounded),
+      ('لا يرد على الطلبات', Icons.phone_disabled_rounded),
+      ('المنتج مختلف عن الصورة', Icons.image_not_supported_outlined),
+      ('أسعار مضللة', Icons.price_change_rounded),
+      ('أخرى', Icons.more_horiz_rounded),
+    ];
     String? reason;
     final noteCtrl = TextEditingController();
     final ok = await showDialog<bool>(
@@ -117,22 +123,33 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
             children: [
               const Text('بلاغك يُراجع من إدارة المنصة — تحمي زبائن آخرين 🛡️', style: TextStyle(fontSize: 11.5)),
               const SizedBox(height: 10),
-              // مجموعة الاختيار الراديوي (واجهة RadioGroup بعد إهمال groupValue)
-              RadioGroup<String>(
-                groupValue: reason,
-                onChanged: (v) => setD(() => reason = v),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final r in reasons)
-                      RadioListTile<String>(
-                        value: r,
-                        title: Text(r, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                  ],
+              DropdownButtonFormField<String>(
+                key: ValueKey('report-reason-$reason'),
+                initialValue: reason,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'سبب البلاغ',
+                  prefixIcon: const Icon(Icons.flag_rounded, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(ctx),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
+                items: [
+                  for (final r in reasons)
+                    DropdownMenuItem(
+                      value: r.$1,
+                      child: Row(children: [
+                        Icon(r.$2, size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(r.$1)),
+                      ]),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setD(() => reason = v);
+                },
               ),
               TextField(
                 controller: noteCtrl,

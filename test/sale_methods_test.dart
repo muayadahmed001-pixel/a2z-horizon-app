@@ -140,6 +140,36 @@ void main() {
       expect(info.customerStartingPrice(legacy), 500000);
     });
 
+    // دورة 25 (ملاحظة العميل ٢٠٢٦/١٢/٢١): وحدة الشراء بجوار سعر الشراء —
+    // كرتون/باكت أو أي وحدة يكتبها التاجر — تُرمَّز في بيانات الطريقة
+    // وتُقرأ بالعكس، وresetForMethod تمسحها مع بقية حقول الطريقة.
+    test('وحدة الشراء: الترميز والقراءة والمسح عند تبديل الطريقة', () {
+      final info = ProductMethodInfo.blank(saleMethodById('unit_general'), name: 'ماء ٦٠٠ مللي');
+      expect(info.purchaseUnit, '');
+      info.purchaseUnit = 'كرتون';
+      final p = _p(
+        name: 'ماء ٦٠٠ مللي',
+        category: 'عصائر وسوائل',
+        price: 120000,
+        active: 1,
+        unit: 'حبة',
+        attributesJson: jsonEncode({ProductMethodInfo.attrKey: info.encode()}),
+      );
+      final back = ProductMethodInfo.fromProduct(p);
+      expect(back.method.id, 'unit_general');
+      expect(back.purchaseUnit, 'كرتون');
+
+      // منتج قديم بلا وحدة شراء = سلسلة فارغة (لا null ولا استثناء)
+      final legacy = _p(name: 'سكر', category: 'بقالة ومواد غذائية', price: 90000, active: 1, unit: 'حبة');
+      expect(ProductMethodInfo.fromProduct(legacy).purchaseUnit, '');
+
+      // تبديل الطريقة يمسح وحدة الشراء كغيرها من حقول الطريقة
+      final switched = ProductMethodInfo.blank(saleMethodById('weight_price'));
+      switched.purchaseUnit = 'باكت';
+      switched.resetForMethod(saleMethodById('food_cafe'));
+      expect(switched.purchaseUnit, '');
+    });
+
     // v16.45: المنتجات المحفوظة قديماً بالطريقة اللترية داخل قسم «عصائر وسوائل»
     // تُقرأ اليوم كمنتج عام (بالقطعة والعبوة) — سعر التجزئة المحفوظ يبقى
     // سعر أول وحدة بيع، والمنتجات اللترية في بقية الأقسام لا تُمس.

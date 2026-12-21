@@ -556,23 +556,41 @@ class _AgentAccountsSheetState extends State<_AgentAccountsSheet> {
         // ============ النموذج ============
         HubSectionHeader(editing ? 'تعديل الحساب' : 'إضافة حساب جديد', key: _formKey),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            HubChoiceChip(
-              label: 'بنك',
-              icon: Icons.account_balance_rounded,
-              active: isBank,
-              onTap: () => setState(() => _kind = 'BANK'),
+        // نوع الحساب — v16.45 QA: شريحتا اختيار أفقيتان → قائمة منسدلة واحدة
+        DropdownButtonFormField<String>(
+          key: ValueKey('acct-kind-$_kind'),
+          initialValue: _kind,
+          isExpanded: true,
+          borderRadius: BorderRadius.circular(14),
+          decoration: InputDecoration(
+            labelText: 'نوع الحساب',
+            prefixIcon: const Icon(Icons.category_rounded, size: 18),
+            filled: true,
+            fillColor: A2Z.softBgOf(context),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          items: [
+            DropdownMenuItem(
+              value: 'BANK',
+              child: Row(children: [
+                const Icon(Icons.account_balance_rounded, size: 17),
+                const SizedBox(width: 8),
+                Expanded(child: Text('بنك')),
+              ]),
             ),
-            HubChoiceChip(
-              label: 'محفظة إلكترونية',
-              icon: Icons.smartphone_rounded,
-              active: !isBank,
-              onTap: () => setState(() => _kind = 'EWALLET'),
+            DropdownMenuItem(
+              value: 'EWALLET',
+              child: Row(children: [
+                const Icon(Icons.smartphone_rounded, size: 17),
+                const SizedBox(width: 8),
+                Expanded(child: Text('محفظة إلكترونية')),
+              ]),
             ),
           ],
+          onChanged: (v) {
+            if (v == null) return;
+            setState(() => _kind = v);
+          },
         ),
         const SizedBox(height: 10),
         _AcctField(

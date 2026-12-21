@@ -2459,17 +2459,45 @@ class _MerchantInquiriesListState extends State<_MerchantInquiriesList> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              ChoiceChip(label: const Text('الكل'), selected: _filter == null, onSelected: (_) => setState(() => _filter = null)),
-              const SizedBox(width: 8),
-              ChoiceChip(label: const Text('بانتظار الرد'), selected: _filter == 'OPEN', onSelected: (_) => setState(() => _filter = 'OPEN')),
-              const SizedBox(width: 8),
-       ChoiceChip(label: const Text('تم الرد '), selected: _filter == 'ANSWERED', onSelected: (_) => setState(() => _filter = 'ANSWERED')),
-            ],
+        DropdownButtonFormField<String?>(
+          key: ValueKey('inquiries-filter-$_filter'),
+          initialValue: _filter,
+          isExpanded: true,
+          borderRadius: BorderRadius.circular(14),
+          decoration: InputDecoration(
+            labelText: 'تصفية الاستفسارات',
+            prefixIcon: const Icon(Icons.filter_list_rounded),
+            filled: true,
+            fillColor: A2Z.softBgOf(context),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
+          items: [
+            DropdownMenuItem<String?>(
+              value: null,
+              child: Row(children: [
+                const Icon(Icons.list_alt_rounded, size: 17),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('الكل')),
+              ]),
+            ),
+            DropdownMenuItem<String?>(
+              value: 'OPEN',
+              child: Row(children: [
+                const Icon(Icons.schedule_rounded, size: 17),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('بانتظار الرد')),
+              ]),
+            ),
+            DropdownMenuItem<String?>(
+              value: 'ANSWERED',
+              child: Row(children: [
+                const Icon(Icons.reply_rounded, size: 17),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('تم الرد ')),
+              ]),
+            ),
+          ],
+          onChanged: (v) => setState(() => _filter = v),
         ),
         const SizedBox(height: 10),
         Expanded(
@@ -2951,39 +2979,51 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                 const SizedBox(height: 12),
 
                 if (_viewMode != 'offers') ...[
-                  // 3. شريط كروت أقسام النشاط التجاري — أقسام المتجر الحقيقية أولاً ثم فئات النشاط
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: ChoiceChip(
-              label: const Text('الكل '),
-                            selected: _selectedCategory == 'all',
-                            onSelected: (_) => setState(() => _selectedCategory = 'all'),
-                          ),
-                        ),
-                        ...dbSections.map((sec) => Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: ChoiceChip(
-                                avatar: Text(sec.emoji),
-                                label: Text(sec.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                                selected: _selectedCategory == 'sec-${sec.id}',
-                                onSelected: (_) => setState(() => _selectedCategory = 'sec-${sec.id}'),
-                              ),
-                            )),
-                        ...availableSections.map((sec) => Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: ChoiceChip(
-                                avatar: Text(sec.icon),
-                                label: Text('${sec.label} (${sec.methodLabel})'),
-                                selected: _selectedCategory == sec.id,
-                                onSelected: (_) => setState(() => _selectedCategory = sec.id),
-                              ),
-                            )),
-                      ],
+                  // 3. منتقي أقسام النشاط التجاري — أقسام المتجر الحقيقية أولاً ثم فئات النشاط
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('menu-section-filter-$_selectedCategory'),
+                    initialValue: _selectedCategory,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'تصفية حسب القسم',
+                      prefixIcon: const Icon(Icons.category_outlined),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'all',
+                        child: Row(children: [
+                          const Icon(Icons.label_rounded, size: 17),
+                          const SizedBox(width: 8),
+                          const Expanded(child: Text('الكل ')),
+                        ]),
+                      ),
+                      for (final sec in dbSections)
+                        DropdownMenuItem(
+                          value: 'sec-${sec.id}',
+                          child: Row(children: [
+                            const Icon(Icons.label_rounded, size: 17),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(sec.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          ]),
+                        ),
+                      for (final sec in availableSections)
+                        DropdownMenuItem(
+                          value: sec.id,
+                          child: Row(children: [
+                            const Icon(Icons.label_rounded, size: 17),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text('${sec.label} (${sec.methodLabel})', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          ]),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _selectedCategory = v);
+                    },
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -5405,41 +5445,33 @@ class _MerchantWalletState extends State<_MerchantWallet> {
               children: [
                 // محدد الفروع إذا كان لدى التاجر أكثر من فرع / مركز
                 if (stores.length > 1) ...[
-                  Row(
-                    children: [
-                      Icon(Icons.storefront, size: 16, color: A2Z.brandTextOf(context)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text('اختر الفرع لعرض محفظته:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: A2Z.inkOf(context))),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: stores.map((s) {
-                        final isSel = s.id == currentStore.id;
-                        return Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: ChoiceChip(
-                            selected: isSel,
-                            selectedColor: A2Z.primaryOf(context),
-                            backgroundColor: A2Z.surfaceOf(context),
-                            side: BorderSide(color: A2Z.lineOf(context)),
-                            label: Text(
-                              '${s.name} ${s.type == "HQ" ? "(الرئيسي)" : "(فرع)"}',
-                              style: TextStyle(
-                                color: isSel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
-                                fontWeight: isSel ? FontWeight.w800 : FontWeight.normal,
-                                fontSize: 12,
-                              ),
-                            ),
-                            onSelected: (_) => setState(() => _selectedStoreId = s.id),
-                          ),
-                        );
-                      }).toList(),
+                  DropdownButtonFormField<int>(
+                    key: ValueKey('wallet-branch-$_selectedStoreId'),
+                    initialValue: currentStore.id,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'اختر الفرع لعرض محفظته:',
+                      prefixIcon: const Icon(Icons.storefront_rounded),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
+                    items: [
+                      for (final s in stores)
+                        DropdownMenuItem(
+                          value: s.id,
+                          child: Row(children: [
+                            const Icon(Icons.storefront_rounded, size: 17),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text('${s.name} ${s.type == "HQ" ? "(الرئيسي)" : "(فرع)"}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          ]),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _selectedStoreId = v);
+                    },
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -6133,38 +6165,48 @@ class _MerchantMore extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text('الرصيد التشغيلي المتاح للفرع: ${Money.fmt(store.balance, withSymbol: true)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: A2Z.royalBlue), textAlign: TextAlign.center),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ChoiceChip(
-                        label: const Text('حساب بنكي', style: TextStyle(fontSize: 11)),
-                        selected: payoutMethod == 'BANK',
-                        onSelected: (v) {
-                          if (v) setDialogState(() => payoutMethod = 'BANK');
-                        },
-                      ),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('payout-method-$payoutMethod'),
+                  initialValue: payoutMethod,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(14),
+                  decoration: InputDecoration(
+                    labelText: 'طريقة السحب',
+                    prefixIcon: const Icon(Icons.payments_rounded),
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'BANK',
+                      child: Row(children: [
+                        const Icon(Icons.account_balance, size: 17),
+                        const SizedBox(width: 8),
+                        const Expanded(child: Text('حساب بنكي')),
+                      ]),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: ChoiceChip(
-            label: const Text('محفظة إلكترونية ', style: TextStyle(fontSize: 11)),
-                        selected: payoutMethod == 'WALLET',
-                        onSelected: (v) {
-                          if (v) setDialogState(() => payoutMethod = 'WALLET');
-                        },
-                      ),
+                    DropdownMenuItem(
+                      value: 'WALLET',
+                      child: Row(children: [
+                        const Icon(Icons.phone_android, size: 17),
+                        const SizedBox(width: 8),
+                        const Expanded(child: Text('محفظة إلكترونية ')),
+                      ]),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: ChoiceChip(
-            label: const Text('وكيل صرافة ', style: TextStyle(fontSize: 11)),
-                        selected: payoutMethod == 'AGENT',
-                        onSelected: (v) {
-                          if (v) setDialogState(() => payoutMethod = 'AGENT');
-                        },
-                      ),
+                    DropdownMenuItem(
+                      value: 'AGENT',
+                      child: Row(children: [
+                        const Icon(Icons.local_atm, size: 17),
+                        const SizedBox(width: 8),
+                        const Expanded(child: Text('وكيل صرافة ')),
+                      ]),
                     ),
                   ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setDialogState(() => payoutMethod = v);
+                  },
                 ),
                 const SizedBox(height: 14),
                 TextField(

@@ -1033,6 +1033,7 @@ class Repo {
     List<String> prepOptions = const [], // خيارات التجهيز المقدمة للعميل (لحم/بهارات/وقود)
     List<({Map<String, String> options, String label, String image})> variantSpecs = const [], // تشكيلات حقيقية بمخزون/سعر يبدآن بصفر
     String variantsText = '', // سطر المحاور النصي (يتقدم على buildVariants123 إن أُرسل)
+    String sizeName = '', // دورة 25 (ملاحظة العميل): الحجم — كبير/صغير/وسط أو أي حجم يكتبه التاجر
   }) async {
     final d = await db;
     try {
@@ -1070,7 +1071,7 @@ class Repo {
           'sectionId': null,
           'categoryId': null,
           'name': trimmed,
-          'sizeName': '',
+          'sizeName': sizeName.trim(),
           'desc': desc.trim(),
           'category': symbolName.trim(),
           'productType': 'READY',
@@ -1494,6 +1495,7 @@ class Repo {
     String? imagesJson,
     String? image,
     String? stockType,
+    String? sizeName, // دورة 25: الحجم — يُحدّث إن أُرسل (null = بلا تغيير)
   }) async {
     final d = await db;
     try {
@@ -1530,6 +1532,7 @@ class Repo {
           if (imagesJson != null) 'imagesJson': imagesJson,
           if (image != null) 'image': image,
           if (stockType != null && (stockType == 'PREPARED' || stockType == 'STOCK')) 'stockType': stockType,
+          if (sizeName != null) 'sizeName': sizeName.trim(),
         };
         await txn.update('products', data, where: 'id = ?', whereArgs: [productId]);
         if (variantSpecs != null) {

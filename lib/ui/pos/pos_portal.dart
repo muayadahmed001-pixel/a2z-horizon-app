@@ -2210,38 +2210,50 @@ class _PosInquiriesState extends State<_PosInquiries> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          ChoiceChip(
-                            label: const Text('الكل'),
-                            selected: filterStatus == null,
-                            onSelected: (_) => setState(() => filterStatus = null),
-                            // هدف لمس ≥ 44dp (كانت الشرائح 40dp)
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          const SizedBox(width: 8),
-                          ChoiceChip(
-                            avatar: const Icon(Icons.schedule_rounded, size: 16),
-                            label: const Text('بانتظار الرد'),
-                            selected: filterStatus == 'OPEN',
-                            onSelected: (_) => setState(() => filterStatus = 'OPEN'),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          const SizedBox(width: 8),
-                          ChoiceChip(
-                            avatar: const Icon(Icons.check_circle_outline_rounded, size: 16),
-              label: const Text('تم الرد'),
-                            selected: filterStatus == 'ANSWERED',
-                            onSelected: (_) => setState(() => filterStatus = 'ANSWERED'),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ],
+                    // v16.45 QA: فلاتر حالة الاستفسار كشرائح أفقية → قائمة منسدلة واحدة
+                    // ('ALL' تمثل القيمة الفارغة null — نفس سلوك الاستعلام السابق تماماً)
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('inquiries-status-${filterStatus ?? 'ALL'}'),
+                      initialValue: filterStatus ?? 'ALL',
+                      isExpanded: true,
+                      borderRadius: BorderRadius.circular(14),
+                      decoration: InputDecoration(
+                        labelText: 'فلتر حالة الاستفسار',
+                        prefixIcon: const Icon(Icons.filter_list_rounded, size: 18),
+                        filled: true,
+                        fillColor: A2Z.softBgOf(context),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       ),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'ALL',
+                          child: Row(children: [
+                            const Icon(Icons.list_alt_rounded, size: 17),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text('الكل')),
+                          ]),
+                        ),
+                        DropdownMenuItem(
+                          value: 'OPEN',
+                          child: Row(children: [
+                            const Icon(Icons.schedule_rounded, size: 17),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text('بانتظار الرد')),
+                          ]),
+                        ),
+                        DropdownMenuItem(
+                          value: 'ANSWERED',
+                          child: Row(children: [
+                            const Icon(Icons.check_circle_outline_rounded, size: 17),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text('تم الرد')),
+                          ]),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setState(() => filterStatus = v == 'ALL' ? null : v);
+                      },
                     ),
                     const SizedBox(height: 14),
                     if (inqs.isEmpty)

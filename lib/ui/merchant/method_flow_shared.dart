@@ -254,10 +254,17 @@ class FlowChoiceChip extends StatelessWidget {
 class MethodSetupFields extends StatefulWidget {
   final ProductMethodInfo info;
   final VoidCallback onChanged;
+  // دورة 25 (ملاحظة العميل ٢٠٢٦/١٢/٢١): الحجم الحالي للمنتج — «الحجم كبير
+  // صغير وسط» — يظهر للمنتجات العامة بجوار وحدة البيع، ويُمرَّر للشاشة الأم
+  // لتُحفظ مع اسم المنتج (sizeName) كما في نموذج التاجر الكامل.
+  final String currentSizeName;
+  final ValueChanged<String>? onSizeName;
   const MethodSetupFields({
     super.key,
     required this.info,
     required this.onChanged,
+    this.currentSizeName = '',
+    this.onSizeName,
   });
 
   @override
@@ -269,9 +276,12 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
   late final TextEditingController _minGramsCtrl;
   final _axisAddCtrl = TextEditingController();
   final _customColorCtrl = TextEditingController();
-  final _customUnitCtrl = TextEditingController();
   final _customPrepCtrl = TextEditingController();
   final _customAddonCtrl = TextEditingController();
+  // دورة 25: وحدات/أحجام مخصصة أضافها التاجر في هذه الجلسة — تظهر في القوائم
+  // المنسدلة لبقية منتجات الجلسة نفسها.
+  static final List<String> _sessionCustomSaleUnits = [];
+  static final List<String> _sessionCustomSizes = ['١ لتر', '٦٠٠ مللي', '٦٠٠ ملي'];
 
   ProductMethodInfo get info => widget.info;
 
@@ -292,7 +302,6 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     _minGramsCtrl.dispose();
     _axisAddCtrl.dispose();
     _customColorCtrl.dispose();
-    _customUnitCtrl.dispose();
     _customPrepCtrl.dispose();
     _customAddonCtrl.dispose();
     super.dispose();
@@ -447,66 +456,46 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
 
   // ---------- بالكيلو أو السعر ----------
   List<Widget> _buildWeight(BuildContext context) {
+    final color = saleMethodColor(info.method.id, context);
     return [
-      _miniTitle(context, 'طريقة البيع للزبون'),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          FlowChoiceChip(
-            label: 'بالوزن فقط',
-            selected: info.sellMode == 'unit',
-            onTap: () {
-              info.sellMode = 'unit';
-              _notify();
-            },
-            color: saleMethodColor(info.method.id, context),
-          ),
-          FlowChoiceChip(
-            label: 'بالمبلغ فقط',
-            selected: info.sellMode == 'amount',
-            onTap: () {
-              info.sellMode = 'amount';
-              _notify();
-            },
-            color: saleMethodColor(info.method.id, context),
-          ),
-          FlowChoiceChip(
-            label: 'بالوزن أو بالمبلغ',
-            selected: info.sellMode == 'both',
-            onTap: () {
-              info.sellMode = 'both';
-              _notify();
-            },
-            color: saleMethodColor(info.method.id, context),
-          ),
-        ],
-      ),
+      _sellModeDropdown(context, color),
       const SizedBox(height: 10),
-      _miniTitle(context, 'الحد الأدنى للبيع'),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          FlowChoiceChip(
-            label: 'بالمبلغ (ر.ي)',
-            selected: info.minMode == 'amount',
-            onTap: () {
-              info.minMode = 'amount';
-              _notify();
-            },
-            color: saleMethodColor(info.method.id, context),
+      // دورة 25: الحد الأدنى كان شرائح اثنتين — قائمة منسدلة واحدة.
+      DropdownButtonFormField<String>(
+        key: ValueKey('weight-minmode-${info.minMode}'),
+        initialValue: info.minMode,
+        isExpanded: true,
+        borderRadius: BorderRadius.circular(14),
+        decoration: InputDecoration(
+          labelText: 'الحد الأدنى للبيع',
+          prefixIcon: const Icon(Icons.rule_rounded, size: 18),
+          filled: true,
+          fillColor: A2Z.softBgOf(context),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        items: const [
+          DropdownMenuItem(
+            value: 'amount',
+            child: Row(children: [
+              Icon(Icons.payments_rounded, size: 17),
+              SizedBox(width: 8),
+              Expanded(child: Text('بالمبلغ (ر.ي)')),
+            ]),
           ),
-          FlowChoiceChip(
-            label: 'بالوزن (جرام)',
-            selected: info.minMode == 'grams',
-            onTap: () {
-              info.minMode = 'grams';
-              _notify();
-            },
-            color: saleMethodColor(info.method.id, context),
+          DropdownMenuItem(
+            value: 'grams',
+            child: Row(children: [
+              Icon(Icons.scale_rounded, size: 17),
+              SizedBox(width: 8),
+              Expanded(child: Text('بالوزن (جرام)')),
+            ]),
           ),
         ],
+        onChanged: (v) {
+          if (v == null) return;
+          info.minMode = v;
+          _notify();
+        },
       ),
       const SizedBox(height: 8),
       if (info.minMode == 'amount') ...[
@@ -581,24 +570,40 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
   // ---------- مقاسات وألوان ----------
   List<Widget> _buildVariants(BuildContext context) {
     final color = saleMethodColor(info.method.id, context);
+    final currentPreset = _currentVariantPresetId();
     return [
-      _miniTitle(context, 'قوالب جاهزة للمقاسات'),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
+      // دورة 25 (مواصفة التوحيد): قالب المقاسات كان صف شرائح — قائمة منسدلة.
+      DropdownButtonFormField<String>(
+        key: ValueKey('variant-preset-$currentPreset'),
+        initialValue: currentPreset,
+        isExpanded: true,
+        borderRadius: BorderRadius.circular(14),
+        decoration: InputDecoration(
+          labelText: 'قالب جاهز للمقاسات',
+          hintText: 'اختر قالباً أو أدخل المقاسات يدوياً',
+          prefixIcon: Icon(Icons.checkroom_rounded, size: 18, color: color),
+          filled: true,
+          fillColor: A2Z.softBgOf(context),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        items: [
+          const DropdownMenuItem(
+            value: '',
+            child: Text('يدوي — أدخل المقاسات بنفسي'),
+          ),
           for (final p in kVariantPresets)
-            FlowChoiceChip(
-              label: p.label,
-              selected: _sameList(info.axis1, p.options),
-              color: color,
-              onTap: () {
-                info.axis1 = List<String>.from(p.options);
-                info.axis1Name = p.id == 'storage' ? 'السعة' : 'المقاس';
-                _notify();
-              },
+            DropdownMenuItem(
+              value: p.id,
+              child: Text(p.label),
             ),
         ],
+        onChanged: (v) {
+          if (v == null || v.isEmpty) return;
+          final preset = kVariantPresets.firstWhere((p) => p.id == v);
+          info.axis1 = List<String>.from(preset.options);
+          info.axis1Name = preset.id == 'storage' ? 'السعة' : 'المقاس';
+          _notify();
+        },
       ),
       const SizedBox(height: 10),
       _miniTitle(context, '${info.axis1Name} (المحور الأول — مقاس/موديل/سعة)'),
@@ -752,51 +757,61 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     return true;
   }
 
+  /// id القالب المطابق للمقاسات الحالية ('' = يدوي/لا مطابقة)
+  String _currentVariantPresetId() {
+    for (final p in kVariantPresets) {
+      if (_sameList(info.axis1, p.options)) return p.id;
+    }
+    return '';
+  }
+
   // ---------- بالمتر/باللتر/بالقطعة: وحدات البيع ----------
   List<Widget> _buildMeasured(BuildContext context) {
     final color = saleMethodColor(info.method.id, context);
+    // دورة 25 (ملاحظة العميل ٢٠٢٦/١٢/٢١): إدخال المنتج العام صار
+    // «وحدة البيع + الحجم» بجوار بعضهما — قائمتان منسدلتان بدل صف الشرائح،
+    // وحدة البيع اختيارية (تبقى فارغة إن شاء) والحجم كبير/صغير/وسط أو أي
+    // حجم يكتبه التاجر. بقية الطرق المقاسة (كيلو/لتر/متر) تحتفظ بوحداتها
+    // المتعددة (تعدد اختيار) بالشرائح كما هي.
+    final general = info.method.isUnitMulti;
     return [
-      _miniTitle(
-        context,
-        'وحدات البيع (اختر ما يظهر للزبون — السعر لكل وحدة في الخطوة ٣)',
-      ),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final u in info.multiUnits)
-            FlowChoiceChip(
-              label: u.name,
-              selected: u.enabled,
-              color: color,
-              onTap: () {
-                u.enabled = !u.enabled;
-                _notify();
-              },
-            ),
-        ],
-      ),
-      if (info.method.isUnitMulti) ...[
-        const SizedBox(height: 6),
+      if (general) ...[
+        _miniTitle(context, 'وحدة البيع والحجم'),
         Row(
           children: [
-            Expanded(
-              child: TextField(
-                controller: _customUnitCtrl,
-                decoration: methodInputDecoration(
-                  context,
-                  hint: 'أضف وحدة خاصة (مثال: قلص صغير)',
-                ),
-                onSubmitted: (_) => _addCustomUnit(),
-              ),
-            ),
-            const SizedBox(width: 6),
-            FilledButton.tonal(
-              onPressed: _addCustomUnit,
-              child: const Text('إضافة وحدة'),
-            ),
+            Expanded(child: _saleUnitDropdown(context, color)),
+            const SizedBox(width: 8),
+            Expanded(child: _sizeDropdown(context)),
           ],
         ),
+        const SizedBox(height: 6),
+        Text(
+          'وحدة البيع اختيارية — اتركها «بدون» والسعر الأساسي في الخطوة ٣ يكفي. الحجم يظهر مع اسم المنتج للزبون (كبير/صغير/وسط أو اكتب حجمك مثل ٦٠٠ مللي).',
+          style: TextStyle(fontSize: 10.5, height: 1.5, color: A2Z.ink3Of(context)),
+        ),
+      ] else ...[
+        _miniTitle(
+          context,
+          'وحدات البيع (اختر ما يظهر للزبون — السعر لكل وحدة في الخطوة ٣)',
+        ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final u in info.multiUnits)
+              FlowChoiceChip(
+                label: u.name,
+                selected: u.enabled,
+                color: color,
+                onTap: () {
+                  u.enabled = !u.enabled;
+                  _notify();
+                },
+              ),
+          ],
+        ),
+      ],
+      if (info.method.isUnitMulti) ...[
         const SizedBox(height: 10),
         _miniTitle(context, 'إضافات اختيارية (يُحدد سعرها في الخطوة ٣)'),
         if (info.addons.isNotEmpty)
@@ -837,76 +852,55 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
       if (info.method.isMeasured && !info.method.isWeight) ...[
         if (info.method.calcType == 'meter') ...[
           const SizedBox(height: 10),
-          _miniTitle(context, 'نمط القياس (للأطوال والمقاسات)'),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              FlowChoiceChip(
-                label: 'طولي (متر)',
-                selected: info.dimensionMode == 'linear',
-                color: color,
-                onTap: () {
-                  info.dimensionMode = 'linear';
-                  _notify();
-                },
+          // دورة 25 (مواصفة التوحيد): نمط القياس كان آخر صف شرائح أحادي
+          // الاختيار هنا — صار قائمة منسدلة واحدة.
+          DropdownButtonFormField<String>(
+            key: ValueKey('measured-dimmode-${info.dimensionMode}'),
+            initialValue: info.dimensionMode,
+            isExpanded: true,
+            borderRadius: BorderRadius.circular(14),
+            decoration: InputDecoration(
+              labelText: 'نمط القياس (للأطوال والمقاسات)',
+              prefixIcon: const Icon(Icons.straighten_rounded, size: 18),
+              filled: true,
+              fillColor: A2Z.softBgOf(context),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: 'linear',
+                child: Row(children: [
+                  Icon(Icons.height_rounded, size: 17),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('طولي (متر)')),
+                ]),
               ),
-              FlowChoiceChip(
-                label: 'طول × عرض',
-                selected: info.dimensionMode == 'area',
-                color: color,
-                onTap: () {
-                  info.dimensionMode = 'area';
-                  _notify();
-                },
+              DropdownMenuItem(
+                value: 'area',
+                child: Row(children: [
+                  Icon(Icons.crop_square_rounded, size: 17),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('طول × عرض')),
+                ]),
               ),
-              FlowChoiceChip(
-                label: 'طول × عرض × ارتفاع',
-                selected: info.dimensionMode == 'volume',
-                color: color,
-                onTap: () {
-                  info.dimensionMode = 'volume';
-                  _notify();
-                },
+              DropdownMenuItem(
+                value: 'volume',
+                child: Row(children: [
+                  Icon(Icons.view_in_ar_rounded, size: 17),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('طول × عرض × ارتفاع')),
+                ]),
               ),
             ],
+            onChanged: (v) {
+              if (v == null) return;
+              info.dimensionMode = v;
+              _notify();
+            },
           ),
         ],
         const SizedBox(height: 10),
-        _miniTitle(context, 'طريقة البيع للزبون'),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            FlowChoiceChip(
-              label: 'بالوحدة',
-              selected: info.sellMode == 'unit',
-              onTap: () {
-                info.sellMode = 'unit';
-                _notify();
-              },
-              color: color,
-            ),
-            FlowChoiceChip(
-              label: 'بالمبلغ',
-              selected: info.sellMode == 'amount',
-              onTap: () {
-                info.sellMode = 'amount';
-                _notify();
-              },
-              color: color,
-            ),
-            FlowChoiceChip(
-              label: 'بالوحدة أو بالمبلغ',
-              selected: info.sellMode == 'both',
-              onTap: () {
-                info.sellMode = 'both';
-                _notify();
-              },
-              color: color,
-            ),
-          ],
-        ),
+        _sellModeDropdown(context, color),
       ],
     ];
   }
@@ -969,17 +963,257 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     ];
   }
 
-  void _addCustomUnit() {
-    final value = _customUnitCtrl.text.trim();
-    if (value.isEmpty ||
-        info.multiUnits.any(
-          (unit) => unit.name.toLowerCase() == value.toLowerCase(),
-        )) {
-      return;
+  // ============================================================
+  // دورة 25 — ملاحظة العميل ٢٠٢٦/١٢/٢١ (المنتج العام):
+  // وحدة البيع + الحجم قائمتان منسدلتان بجوار بعضهما، ووحدة البيع
+  // تظل فارغة إن شاء التاجر، والحجم كبير/صغير/وسط أو أي حجم يكتبه.
+  // ============================================================
+
+  /// وحدة البيع الواحدة المفعّلة حالياً ('' = بدون وحدة بيع)
+  String get _currentSaleUnit {
+    final enabled = info.multiUnits.where((u) => u.enabled).toList();
+    return enabled.isEmpty ? '' : enabled.first.name;
+  }
+
+  /// خيارات وحدة البيع: وحدات الطريقة + مخصصة الجلسة (وحدة واحدة فقط)
+  List<String> get _saleUnitOptions {
+    final base = <String>[...info.method.units];
+    for (final u in info.multiUnits) {
+      if (u.name.trim().isNotEmpty && !base.contains(u.name)) base.add(u.name);
     }
-    info.multiUnits.add(MethodUnit(name: value, enabled: true));
-    _customUnitCtrl.clear();
+    for (final u in _sessionCustomSaleUnits) {
+      if (!base.contains(u)) base.add(u);
+    }
+    return base;
+  }
+
+  void _selectSaleUnit(String u) {
+    if (u.isEmpty) {
+      // «بدون» — الوحدة فارغة بقرار العميل، والتسعير بالسعر الأساسي في (٣)
+      info.multiUnits = [];
+    } else {
+      // وحدة موجودة مسبقاً (ربما معلّمة disabled من القالب) تُفعّل مع الحفاظ
+      // على سعرها المحفوظ؛ ووحدة جديدة تُنشأ مفعّلة.
+      final existing = info.multiUnits.where((x) => x.name == u).toList();
+      if (existing.isNotEmpty) {
+        for (final x in existing) {
+          x.enabled = true;
+        }
+        info.multiUnits = existing;
+      } else {
+        info.multiUnits = [MethodUnit(name: u, enabled: true)];
+      }
+    }
     _notify();
+  }
+
+  Widget _saleUnitDropdown(BuildContext context, Color color) {
+    final current = _currentSaleUnit;
+    return DropdownButtonFormField<String>(
+      key: ValueKey('general-saleunit-$current'),
+      initialValue: current,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(14),
+      decoration: InputDecoration(
+        labelText: 'وحدة البيع',
+        hintText: 'بدون',
+        prefixIcon: Icon(Icons.inventory_2_outlined, size: 18, color: color),
+        filled: true,
+        fillColor: A2Z.softBgOf(context),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: '',
+          child: const Text('بدون — وحدة البيع فارغة'),
+        ),
+        for (final u in _saleUnitOptions)
+          DropdownMenuItem(value: u, child: Text(u)),
+        DropdownMenuItem(
+          value: '__ADD__',
+          child: const Row(
+            children: [
+              Icon(Icons.add_circle_outline_rounded, size: 17),
+              SizedBox(width: 6),
+              Expanded(child: Text('إضافة وحدة أخرى…')),
+            ],
+          ),
+        ),
+      ],
+      onChanged: (v) {
+        if (v == '__ADD__') {
+          _addCustomSaleUnit();
+          return;
+        }
+        if (v == null) return;
+        _selectSaleUnit(v);
+      },
+    );
+  }
+
+  Widget _sizeDropdown(BuildContext context) {
+    final current = widget.currentSizeName.trim();
+    final options = <String>['صغير', 'وسط', 'كبير'];
+    for (final s in _sessionCustomSizes) {
+      if (s.isNotEmpty && !options.contains(s)) options.add(s);
+    }
+    if (current.isNotEmpty && !options.contains(current)) options.add(current);
+    return DropdownButtonFormField<String>(
+      key: ValueKey('general-size-$current'),
+      initialValue: current,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(14),
+      decoration: InputDecoration(
+        labelText: 'الحجم',
+        hintText: 'كبير / صغير / وسط',
+        prefixIcon: const Icon(Icons.photo_size_select_large_rounded, size: 18),
+        filled: true,
+        fillColor: A2Z.softBgOf(context),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: '',
+          child: const Text('بدون حجم'),
+        ),
+        for (final s in options) DropdownMenuItem(value: s, child: Text(s)),
+        DropdownMenuItem(
+          value: '__ADD__',
+          child: const Row(
+            children: [
+              Icon(Icons.add_circle_outline_rounded, size: 17),
+              SizedBox(width: 6),
+              Expanded(child: Text('حجم آخر…')),
+            ],
+          ),
+        ),
+      ],
+      onChanged: (v) {
+        if (v == '__ADD__') {
+          _addCustomSize();
+          return;
+        }
+        if (v == null) return;
+        widget.onSizeName?.call(v);
+        _notify();
+      },
+    );
+  }
+
+  Future<void> _addCustomSaleUnit() async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'إضافة وحدة بيع',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: methodInputDecoration(
+            ctx,
+            hint: 'اكتب الوحدة التي تشتهيها…',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('إضافة'),
+          ),
+        ],
+      ),
+    );
+    // المتحكم لا يُدمَّر فور الإغلاق — حركة خروج الحوار ما زالت تستخدمه
+    if (name == null || name.isEmpty || !mounted) return;
+    if (!_sessionCustomSaleUnits.contains(name)) {
+      _sessionCustomSaleUnits.add(name);
+    }
+    _selectSaleUnit(name);
+  }
+
+  Future<void> _addCustomSize() async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'حجم آخر',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: methodInputDecoration(
+            ctx,
+            hint: 'مثال: ٦٠٠ مللي، ١ لتر…',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('إضافة'),
+          ),
+        ],
+      ),
+    );
+    // المتحكم لا يُدمَّر فور الإغلاق — حركة خروج الحوار ما زالت تستخدمه
+    if (name == null || name.isEmpty || !mounted) return;
+    if (!_sessionCustomSizes.contains(name)) {
+      _sessionCustomSizes.add(name);
+    }
+    widget.onSizeName?.call(name);
+    _notify();
+  }
+
+  /// طريقة البيع للزبون (بالوحدة/بالمبلغ/الاثنان) — دورة 25: كانت شرائح
+  /// ثلاثة في الطريقتين (الكيلو والمقاسة) — صارت قائمة منسدلة واحدة.
+  Widget _sellModeDropdown(BuildContext context, Color color) {
+    final weight = info.method.isWeight;
+    final unitWord = weight ? 'بالوزن' : 'بالوحدة';
+    final labels = {
+      'unit': '$unitWord فقط',
+      'amount': 'بالمبلغ فقط',
+      'both': '$unitWord أو بالمبلغ',
+    };
+    return DropdownButtonFormField<String>(
+      key: ValueKey('sellmode-${info.sellMode}'),
+      initialValue: info.sellMode,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(14),
+      decoration: InputDecoration(
+        labelText: 'طريقة البيع للزبون',
+        prefixIcon: Icon(Icons.storefront_rounded, size: 18, color: color),
+        filled: true,
+        fillColor: A2Z.softBgOf(context),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      items: [
+        for (final e in labels.entries)
+          DropdownMenuItem(
+            value: e.key,
+            child: Text(e.value),
+          ),
+      ],
+      onChanged: (v) {
+        if (v == null) return;
+        info.sellMode = v;
+        _notify();
+      },
+    );
   }
 
   void _addCustomPrep() {

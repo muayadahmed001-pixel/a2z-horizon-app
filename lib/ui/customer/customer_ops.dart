@@ -34,23 +34,34 @@ class PocketPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = cashOnly ? pockets.where((p) => p.currency != null).toList() : pockets;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('من جيب', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context))),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: list
-              .map((p) => ChoiceChip(
-                    label: Text('${p.currency ?? 'معادن'} • ${Money.fmt(p.balance, cur: p.currency ?? 'YER')}'),
-                    selected: selected?.id == p.id,
-                    onSelected: (_) => onSelect(p),
-                  ))
-              .toList(),
-        ),
+    // v16.4x: اختيار الجيب في قائمة منسدلة بدل شرائح — القيمة بمعرّف الجيب
+    return DropdownButtonFormField<int>(
+      key: ValueKey('pocket-${selected?.id}'),
+      initialValue: selected?.id,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(14),
+      decoration: InputDecoration(
+        labelText: 'من جيب',
+        prefixIcon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+        filled: true,
+        fillColor: A2Z.softBgOf(context),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      items: [
+        for (final p in list)
+          DropdownMenuItem(
+            value: p.id,
+            child: Row(children: [
+              Icon(Icons.account_balance_wallet_rounded, size: 17),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${p.currency ?? 'معادن'} • ${Money.fmt(p.balance, cur: p.currency ?? 'YER')}')),
+            ]),
+          ),
       ],
+      onChanged: (v) {
+        if (v == null) return;
+        onSelect(list.firstWhere((p) => p.id == v));
+      },
     );
   }
 }

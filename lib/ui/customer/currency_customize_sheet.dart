@@ -128,26 +128,43 @@ class _CurrencyCustomizeSheetState extends State<_CurrencyCustomizeSheet> {
               const SizedBox(height: 14),
 
               // ---------- اختيار العملة ----------
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
+              // v16.4x: اختيار العملة في قائمة منسدلة بدل شرائح
+              DropdownButtonFormField<String>(
+                key: ValueKey('customize-currency-$_selected'),
+                initialValue: _selected,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'اختيار العملة',
+                  prefixIcon: const Icon(Icons.currency_exchange_rounded, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                items: [
                   for (final c in Currencies.all)
-                    ChoiceChip(
-                      label: Text(
-                        '$c • ${Currencies.nameOf(c)}${Currencies.isCustomized(c) ? ' ✓' : ''}',
-                        style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800),
-                      ),
-                      selected: _selected == c,
-                      onSelected: (_) {
-                        setState(() {
-                          _selected = c;
-                          _notice = null;
-                          _loadSelected();
-                        });
-                      },
+                    DropdownMenuItem(
+                      value: c,
+                      child: Row(children: [
+                        Icon(Icons.monetization_on_rounded, size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '$c • ${Currencies.nameOf(c)}${Currencies.isCustomized(c) ? ' ✓' : ''}',
+                            style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ]),
                     ),
                 ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() {
+                    _selected = v;
+                    _notice = null;
+                    _loadSelected();
+                  });
+                },
               ),
               const SizedBox(height: 14),
 

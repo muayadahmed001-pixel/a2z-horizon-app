@@ -67,7 +67,6 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
   Widget _buildDisputesTab(BuildContext context) {
     final app = context.watch<AppState>();
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return FutureBuilder<List<AdminDisputeListItem>>(
       future: app.repo.adminDisputesDetailed(status: 'ALL'),
@@ -133,20 +132,58 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
               ),
               const SizedBox(height: 14),
 
-              // فلاتر الحالة
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _chipFilter('ALL', 'الكل (${allDisputes.length})', cs, isDark),
-                    const SizedBox(width: 6),
-                    _chipFilter('OPEN', 'قيد الانتظار ($openCount)', cs, isDark),
-                    const SizedBox(width: 6),
-                    _chipFilter('RESOLVED', 'مسوى بالتعويض ($resolvedCount)', cs, isDark),
-                    const SizedBox(width: 6),
-                    _chipFilter('REJECTED', 'مردود (${allDisputes.where((d) => d.status == "REJECTED").length})', cs, isDark),
-                  ],
+              // فلاتر الحالة — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
+              // مع الحفاظ على العدّادات الحية وقيمة الفلتر نفسها
+              DropdownButtonFormField<String>(
+                key: ValueKey('disputes-filter-$_disputeFilter'),
+                initialValue: _disputeFilter,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'فلتر حالة النزاع',
+                  prefixIcon: const Icon(Icons.filter_list_rounded, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'ALL',
+                    child: Row(children: [
+                      const Icon(Icons.list_alt_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('الكل (${allDisputes.length})')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'OPEN',
+                    child: Row(children: [
+                      const Icon(Icons.gavel_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('قيد الانتظار ($openCount)')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'RESOLVED',
+                    child: Row(children: [
+                      const Icon(Icons.check_circle_outline_rounded, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('مسوى بالتعويض ($resolvedCount)')),
+                    ]),
+                  ),
+                  DropdownMenuItem(
+                    value: 'REJECTED',
+                    child: Row(children: [
+                      const Icon(Icons.cancel_outlined, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('مردود (${allDisputes.where((d) => d.status == "REJECTED").length})')),
+                    ]),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => _disputeFilter = v);
+                },
               ),
               const SizedBox(height: 14),
 
@@ -175,21 +212,6 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
           ),
         );
       },
-    );
-  }
-
-  Widget _chipFilter(String id, String label, ColorScheme cs, bool isDark) {
-    final sel = _disputeFilter == id;
-    return ChoiceChip(
-      label: Text(label),
-      selected: sel,
-      selectedColor: cs.primary,
-      labelStyle: TextStyle(
-        color: sel ? cs.onPrimary : A2Z.inkOf(context),
-        fontWeight: FontWeight.w800,
-        fontSize: 11.5,
-      ),
-      onSelected: (_) => setState(() => _disputeFilter = id),
     );
   }
 

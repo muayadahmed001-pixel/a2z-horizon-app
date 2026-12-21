@@ -91,21 +91,40 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
                       Text('قسيمة = قيمة مخزنة برمز — للدفع والتسوق فقط ولا تُسترد نقداً',
                           style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx), height: 1.5), textAlign: TextAlign.center),
                       const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('عشوائية — رمز تشاركه لأي مستلم'),
-                            selected: mode == 'RANDOM',
-                            onSelected: (_) => setS(() => mode = 'RANDOM'),
+                      // v16.4x: نوع القسيمة ومدة صلاحيتها في قائمة منسدلة بدل شرائح
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('voucher-mode-$mode'),
+                        initialValue: mode,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(14),
+                        decoration: InputDecoration(
+                          labelText: 'نوع القسيمة',
+                          filled: true,
+                          fillColor: A2Z.softBgOf(ctx),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'RANDOM',
+                            child: Row(children: [
+                              Icon(Icons.shuffle_rounded, size: 17),
+                              SizedBox(width: 8),
+                              Expanded(child: Text('عشوائية — رمز تشاركه لأي مستلم')),
+                            ]),
                           ),
-                          ChoiceChip(
-                            label: const Text('مخصصة — برقم هاتف مستخدم'),
-                            selected: mode == 'CUSTOM',
-                            onSelected: (_) => setS(() => mode = 'CUSTOM'),
+                          DropdownMenuItem(
+                            value: 'CUSTOM',
+                            child: Row(children: [
+                              Icon(Icons.phone_rounded, size: 17),
+                              SizedBox(width: 8),
+                              Expanded(child: Text('مخصصة — برقم هاتف مستخدم')),
+                            ]),
                           ),
                         ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setS(() => mode = v);
+                        },
                       ),
                       const SizedBox(height: 12),
                       if (pockets.isNotEmpty) ...[
@@ -132,16 +151,33 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
                         ),
                       ],
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        children: [
+                      DropdownButtonFormField<int>(
+                        key: ValueKey('voucher-days-$days'),
+                        initialValue: days,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(14),
+                        decoration: InputDecoration(
+                          labelText: 'مدة الصلاحية',
+                          prefixIcon: const Icon(Icons.schedule_rounded, size: 18),
+                          filled: true,
+                          fillColor: A2Z.softBgOf(ctx),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        items: [
                           for (final d in const [7, 30, 60, 90])
-                            ChoiceChip(
-                              label: Text('$d يوم'),
-                              selected: days == d,
-                              onSelected: (_) => setS(() => days = d),
+                            DropdownMenuItem(
+                              value: d,
+                              child: Row(children: [
+                                const Icon(Icons.event_available_rounded, size: 17),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text('$d يوم')),
+                              ]),
                             ),
                         ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setS(() => days = v);
+                        },
                       ),
                       const SizedBox(height: 10),
                       TextField(

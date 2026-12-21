@@ -161,26 +161,40 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   const SizedBox(height: 16),
 
                   // ---- نوع العرض: منفرد أم باقة مجمعة ----
-                  Text('نوع العرض الترويجي:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(ctx))),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          selected: offerMode == 'SINGLE',
-                          label: const Center(child: Text('عرض لمنتجات منفردة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
-                          onSelected: (_) => setMState(() => offerMode = 'SINGLE'),
-                        ),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('offer-mode-$offerMode'),
+                    initialValue: offerMode,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'نوع العرض الترويجي:',
+                      prefixIcon: const Icon(Icons.local_offer_rounded),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(ctx),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'SINGLE',
+                        child: Row(children: [
+                          const Icon(Icons.inventory_2_outlined, size: 17),
+                          const SizedBox(width: 8),
+                          const Expanded(child: Text('عرض لمنتجات منفردة')),
+                        ]),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          selected: offerMode == 'BUNDLE',
-                          label: const Center(child: Text('باقة منتجات مجمّعة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
-                          onSelected: (_) => setMState(() => offerMode = 'BUNDLE'),
-                        ),
+                      DropdownMenuItem(
+                        value: 'BUNDLE',
+                        child: Row(children: [
+                          const Icon(Icons.layers_rounded, size: 17),
+                          const SizedBox(width: 8),
+                          const Expanded(child: Text('باقة منتجات مجمّعة')),
+                        ]),
                       ),
                     ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setMState(() => offerMode = v);
+                    },
                   ),
                   const SizedBox(height: 14),
 

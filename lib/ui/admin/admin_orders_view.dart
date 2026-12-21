@@ -24,15 +24,6 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
 
-  static const _statusFilters = [
-    {'id': 'ALL', 'label': 'الكل'},
-    {'id': 'PENDING', 'label': 'بانتظار التأكيد'},
-    {'id': 'CONFIRMED', 'label': 'مؤكد'},
-    {'id': 'IN_DELIVERY', 'label': 'قيد التوصيل'},
-    {'id': 'DELIVERED', 'label': 'تم التسليم'},
-    {'id': 'CANCELLED', 'label': 'ملغي'},
-  ];
-
   @override
   void dispose() {
     _searchCtrl.dispose();
@@ -183,30 +174,74 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: _statusFilters.map((f) {
-                            final id = f['id']!;
-                            final label = f['label']!;
-                            final isSel = _selectedStatus == id;
-                            final count = id == 'ALL' ? allOrders.length : allOrders.where((o) => o.status == id).length;
-                            return Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: ChoiceChip(
-                                label: Text('$label ($count)'),
-                                selected: isSel,
-                                selectedColor: A2Z.primaryOf(context),
-                                labelStyle: TextStyle(
-                                  color: isSel ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 11,
-                                ),
-                                onSelected: (_) => setState(() => _selectedStatus = id),
-                              ),
-                            );
-                          }).toList(),
+                      // v16.45 QA: فلاتر الحالة كشرائح أفقية تستهلك العرض → قائمة منسدلة واحدة
+                      // تحافظ على العدّادات الحية وعلى قيمة الفلتر نفسها
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('orders-status-$_selectedStatus'),
+                        initialValue: _selectedStatus,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(14),
+                        decoration: InputDecoration(
+                          labelText: 'فلتر حالة الطلب',
+                          prefixIcon: const Icon(Icons.filter_list_rounded, size: 18),
+                          filled: true,
+                          fillColor: A2Z.softBgOf(context),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                         ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'ALL',
+                            child: Row(children: [
+                              const Icon(Icons.list_alt_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('الكل (${allOrders.length})')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'PENDING',
+                            child: Row(children: [
+                              const Icon(Icons.schedule_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('بانتظار التأكيد (${allOrders.where((o) => o.status == 'PENDING').length})')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'CONFIRMED',
+                            child: Row(children: [
+                              const Icon(Icons.check_circle_outline_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('مؤكد (${allOrders.where((o) => o.status == 'CONFIRMED').length})')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'IN_DELIVERY',
+                            child: Row(children: [
+                              const Icon(Icons.local_shipping_outlined, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('قيد التوصيل (${allOrders.where((o) => o.status == 'IN_DELIVERY').length})')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'DELIVERED',
+                            child: Row(children: [
+                              const Icon(Icons.task_alt_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('تم التسليم (${allOrders.where((o) => o.status == 'DELIVERED').length})')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'CANCELLED',
+                            child: Row(children: [
+                              const Icon(Icons.cancel_outlined, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('ملغي (${allOrders.where((o) => o.status == 'CANCELLED').length})')),
+                            ]),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => _selectedStatus = v);
+                        },
                       ),
                     ],
                   ),

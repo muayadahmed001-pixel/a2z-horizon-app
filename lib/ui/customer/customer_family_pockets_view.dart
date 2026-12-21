@@ -485,47 +485,67 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Text('هاتف مسجل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                          selected: !_isManagedMemberMode,
-                          onSelected: (v) => setState(() => _isManagedMemberMode = !v),
-                          selectedColor: A2Z.okOf(context),
-                          labelStyle: TextStyle(color: !_isManagedMemberMode ? (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white) : A2Z.okOf(context)),
-                        ),
+                  DropdownButtonFormField<bool>(
+                    key: ValueKey('family-add-member-mode-$_isManagedMemberMode'),
+                    initialValue: _isManagedMemberMode,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'طريقة إضافة الفرد',
+                      prefixIcon: const Icon(Icons.person_add_rounded, size: 18),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: false,
+                        child: Row(children: [
+                          Icon(Icons.phone_iphone_rounded, size: 17),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('هاتف مسجل')),
+                        ]),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Text('حساب تابع مقيد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                          selected: _isManagedMemberMode,
-                          onSelected: (v) => setState(() => _isManagedMemberMode = v),
-                          selectedColor: A2Z.primaryOf(context),
-                          labelStyle: TextStyle(color: _isManagedMemberMode ? Theme.of(context).colorScheme.onPrimary : A2Z.primaryOf(context)),
-                        ),
+                      DropdownMenuItem(
+                        value: true,
+                        child: Row(children: [
+                          Icon(Icons.manage_accounts_rounded, size: 17),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('حساب تابع مقيد')),
+                        ]),
                       ),
                     ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _isManagedMemberMode = v);
+                    },
                   ),
                   const SizedBox(height: 10),
-                  // ===== صلة القرابة (إلزامية) =====
-                  Text('صلة القرابة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: A2Z.okOf(context))),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
+                  // ===== صلة القرابة (إلزامية) — دورة 25: كانت شرائح — قائمة منسدلة =====
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('family-relationship-$_memberRelationship'),
+                    initialValue: _memberRelationship,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'صلة القرابة',
+                      hintText: 'اختر صلة القرابة',
+                      prefixIcon: const Icon(Icons.family_restroom_rounded, size: 18),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    items: [
                       for (final r in kFamilyRelationships)
-                        ChoiceChip(
-                          label: Text(r, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _memberRelationship == r ? (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white) : A2Z.okOf(context))),
-                          selected: _memberRelationship == r,
-                          onSelected: (v) => setState(() => _memberRelationship = v ? r : ''),
-                          selectedColor: A2Z.okOf(context),
-                          backgroundColor: A2Z.surfaceOf(context),
-                          side: BorderSide(color: A2Z.okOf(context).withValues(alpha: 0.35)),
+                        DropdownMenuItem(
+                          value: r,
+                          child: Text(r),
                         ),
                     ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _memberRelationship = v);
+                    },
                   ),
                   const SizedBox(height: 10),
                   if (!_isManagedMemberMode) ...[

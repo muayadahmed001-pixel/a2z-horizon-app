@@ -46,25 +46,68 @@ class _AdminBankingViewState extends State<AdminBankingView> {
           _TreasuryEntryCard(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminTreasuryView())),
           ),
-          // شريط التبويبات العلوي الأنيق
+          // شريط التبويبات — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
           Container(
             color: A2Z.surfaceOf(context),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _tabChip('المحافظ الرقابية الست', 0),
-                  const SizedBox(width: 8),
-                  _tabChip('سجل البنوك والحسابات', 1),
-                  const SizedBox(width: 8),
-                  _tabChip('دفعات التسوية', 2),
-                  const SizedBox(width: 8),
-                  _tabChip('المطابقة البنكية', 3),
-                  const SizedBox(width: 8),
-                  _tabChip('المقاصة وسحب الأرباح', 4),
-                ],
+            child: DropdownButtonFormField<int>(
+              key: ValueKey('banking-tab-$_activeTab'),
+              initialValue: _activeTab,
+              isExpanded: true,
+              borderRadius: BorderRadius.circular(14),
+              decoration: InputDecoration(
+                labelText: 'تبويب طبقة المصرفية',
+                prefixIcon: const Icon(Icons.dashboard_rounded, size: 18),
+                filled: true,
+                fillColor: A2Z.softBgOf(context),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
+              items: [
+                DropdownMenuItem(
+                  value: 0,
+                  child: Row(children: [
+                    const Icon(Icons.account_balance_wallet_rounded, size: 17),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('المحافظ الرقابية الست')),
+                  ]),
+                ),
+                DropdownMenuItem(
+                  value: 1,
+                  child: Row(children: [
+                    const Icon(Icons.account_balance_rounded, size: 17),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('سجل البنوك والحسابات')),
+                  ]),
+                ),
+                DropdownMenuItem(
+                  value: 2,
+                  child: Row(children: [
+                    const Icon(Icons.payments_rounded, size: 17),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('دفعات التسوية')),
+                  ]),
+                ),
+                DropdownMenuItem(
+                  value: 3,
+                  child: Row(children: [
+                    const Icon(Icons.fact_check_rounded, size: 17),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('المطابقة البنكية')),
+                  ]),
+                ),
+                DropdownMenuItem(
+                  value: 4,
+                  child: Row(children: [
+                    const Icon(Icons.currency_exchange_rounded, size: 17),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('المقاصة وسحب الأرباح')),
+                  ]),
+                ),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() => _activeTab = v);
+              },
             ),
           ),
           Divider(height: 1, color: A2Z.lineOf(context)),
@@ -87,21 +130,6 @@ class _AdminBankingViewState extends State<AdminBankingView> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _tabChip(String label, int index) {
-    final selected = _activeTab == index;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      selectedColor: A2Z.primaryOf(context),
-      labelStyle: TextStyle(
-        color: selected ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
-        fontWeight: FontWeight.w800,
-        fontSize: 12,
-      ),
-      onSelected: (_) => setState(() => _activeTab = index),
     );
   }
 }

@@ -60,12 +60,16 @@ void main() {
         ),
       );
 
-      expect(find.text('طولي (متر)'), findsOneWidget);
-      expect(find.text('طول × عرض'), findsOneWidget);
-      expect(find.text('طول × عرض × ارتفاع'), findsOneWidget);
-      await tester.tap(find.text('طول × عرض × ارتفاع'));
-      await tester.pumpAndSettle();
-      expect(info.dimensionMode, 'volume');
+    // دورة 25: نمط القياس قائمة منسدلة — تُفتح ثم يُختار «طول × عرض × ارتفاع»
+    final dimDropdown = find.byWidgetPredicate(
+      (w) => w is DropdownButtonFormField<String> && w.key == ValueKey('measured-dimmode-${info.dimensionMode}'),
+    );
+    await tester.ensureVisible(dimDropdown);
+    await tester.tap(dimDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('طول × عرض × ارتفاع').last);
+    await tester.pumpAndSettle();
+    expect(info.dimensionMode, 'volume');
     });
 
     testWidgets('يعرض العميل أبعاد المساحة ويحدّث المقياس الحي', (

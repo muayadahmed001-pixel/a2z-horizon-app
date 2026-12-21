@@ -41,6 +41,33 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
   final Map<int, List<ProductVariant>> _variants = {};
   final _searchCtrl = TextEditingController();
   String _search = '';
+  // دورة 25 (ملاحظة العميل): وحدات الشراء المخصصة الموجودة على منتجات
+  // المتجر — تجمع مرة بعد التحميل وتُمرر لبطاقات التسعير (كرتون/باكت
+  // + أي وحدة أضافها التاجر على أي منتج).
+  List<String> _purchaseUnitOptions = [];
+
+  /// وحدات الشراء الجاهزة بجوار سعر الشراء — كلمة العميل: «كرتون باكت او
+  /// اكتب اي واحده يشتيها يضيف اي وحده بعدين».
+  static const List<String> _purchaseUnitPresets = [
+    'كرتون',
+    'باكت',
+    'كيس',
+    'علبة',
+    'درزن',
+    'شدة',
+    'قرطاس',
+  ];
+
+  List<String> _gatherPurchaseUnits(List<Product> products) {
+    final out = <String>[];
+    for (final p in products) {
+      try {
+        final pu = ProductMethodInfo.fromProduct(p).purchaseUnit.trim();
+        if (pu.isNotEmpty && !out.contains(pu)) out.add(pu);
+      } catch (_) {}
+    }
+    return out;
+  }
 
   @override
   void initState() {
@@ -92,6 +119,7 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
         _variants
           ..clear()
           ..addAll(vars);
+        _purchaseUnitOptions = _gatherPurchaseUnits(list);
         _loading = false;
         _error = null;
       });
@@ -287,6 +315,7 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
                           storeId: _storeId!,
                           initiallyOpen: !(p.active == 1 && p.price > 0),
                           onSaved: _load,
+                          purchaseUnitOptions: _purchaseUnitOptions,
                         ),
                       ),
                 ],
@@ -307,6 +336,9 @@ class _MethodPriceCard extends StatefulWidget {
   final int storeId;
   final bool initiallyOpen;
   final Future<void> Function() onSaved;
+  // دورة 25 (ملاحظة العميل): خيارات وحدة الشراء — كرتون/باكت/… + أي وحدة
+  // أضافها التاجر على منتجات المتجر (تجمعها الشاشة الأم من كل المنتجات).
+  final List<String> purchaseUnitOptions;
 
   const _MethodPriceCard({
     super.key,
@@ -317,6 +349,7 @@ class _MethodPriceCard extends StatefulWidget {
     required this.storeId,
     required this.initiallyOpen,
     required this.onSaved,
+    this.purchaseUnitOptions = const [],
   });
 
   @override
@@ -326,6 +359,12 @@ class _MethodPriceCard extends StatefulWidget {
 class _MethodPriceCardState extends State<_MethodPriceCard> {
   late bool _open;
   bool _saving = false;
+
+  // دورة 25 (ملاحظة العميل): وحدة الشراء المختارة — في حالة البطاقة حتى لا
+  // تضيع مع إعادة بناء الشاشة الأم قبل الحفظ، + الوحدات المخصصة المضافة
+  // في هذه الجلسة على هذه البطاقة.
+  String _purchaseUnit = '';
+  final List<String> _extraPurchaseUnits = [];
 
   late final TextEditingController _costCtrl;
   late final TextEditingController _baseCtrl;
@@ -352,6 +391,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
   void initState() {
     super.initState();
     _open = widget.initiallyOpen;
+    _purchaseUnit = info.purchaseUnit.trim();
     _costCtrl = TextEditingController(
       text: p.costPrice > 0 ? Money.fmt(p.costPrice) : '',
     );
@@ -443,6 +483,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
     super.didUpdateWidget(oldWidget);
     // إعادة تحميل البيانات بعد الحفظ: حدّث الحقول من المنتج الجديد دون فقدان حالة الفتح
     if (!identical(oldWidget.product, widget.product)) {
+      _purchaseUnit = info.purchaseUnit.trim();
       _costCtrl.text = p.costPrice > 0 ? Money.fmt(p.costPrice) : '';
       _baseCtrl.text = p.price > 0 ? Money.fmt(p.price) : '';
       _p2Ctrl.text = p.wholesalePrice > 0 ? Money.fmt(p.wholesalePrice) : '0';
@@ -705,6 +746,8 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
     }
     final price4 = _money(_p4Ctrl);
     info.price4 = price4;
+    // دورة 25: وحدة الشراء تُحفظ مع بيانات الطريقة (سعر الشراء كرتون/باكت…)
+    info.purchaseUnit = _purchaseUnit;
     info.priced = true;
     final meta = info.toJson();
 
@@ -856,7 +899,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
             Divider(height: 1, color: A2Z.lineOf(context)),
             const SizedBox(height: 12),
 
-            // سعر الشراء + مستويات الأسعار الأربعة
+            // سعر الشراء + وحدة الشراء (ملاحظة العميل) + مستويات الأسعار الأربعة
             Container(
               padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
@@ -867,36 +910,66 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // دورة 25 (ملاحظة العميل ٢٠٢٦/١٢/٢١): «فوق سعر الشراء ضيف
+                  // جنبه حقل ثاني وحدة الشراء كرتون باكت او اكتب اي واحده
+                  // يشتيها» — الحقلان بجوار بعضهما بنمط صف مستويات الأسعار.
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          'سعر الشراء',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            color: A2Z.inkOf(context),
-                          ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'سعر الشراء',
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: A2Z.commerceOf(context),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            _numField(
+                              controller: _costCtrl,
+                              hint: '0',
+                              textAlign: TextAlign.center,
+                              dense: true,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ],
                         ),
                       ),
-                      _numField(
-                        controller: _costCtrl,
-                        hint: '0',
-                        width: 112,
-                        textAlign: TextAlign.center,
-                        onChanged: (_) => setState(() {}),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              'وحدة الشراء',
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: A2Z.ink3Of(context),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            _purchaseUnitDropdown(context),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 130),
-                    child: Text(
-                      'سعر شراء الوحدة من المورد',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        color: A2Z.ink3Of(context),
-                      ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'سعر شراء الوحدة من المورد — ووحدة الشراء كرتون/باكت أو أي وحدة تكتبها وتضاف بعدين',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      height: 1.4,
+                      color: A2Z.ink3Of(context),
                     ),
                   ),
                   const SizedBox(height: 9),
@@ -1540,6 +1613,112 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
   }
 
   // ---------- حقول مساعدة ----------
+  /// دورة 25: قائمة منسدلة لوحدة الشراء بجوار سعر الشراء — كلمة العميل:
+  /// «كرتون باكت او اكتب اي واحده يشتيها يضيف اي وحده بعدين».
+  Widget _purchaseUnitDropdown(BuildContext context) {
+    final options = <String>[..._MethodStep3ViewState._purchaseUnitPresets];
+    for (final u in widget.purchaseUnitOptions) {
+      final t = u.trim();
+      if (t.isNotEmpty && !options.contains(t)) options.add(t);
+    }
+    for (final u in _extraPurchaseUnits) {
+      if (!options.contains(u)) options.add(u);
+    }
+    if (_purchaseUnit.isNotEmpty && !options.contains(_purchaseUnit)) {
+      options.add(_purchaseUnit);
+    }
+    return DropdownButtonFormField<String>(
+      key: ValueKey('pu-$_purchaseUnit'),
+      initialValue: _purchaseUnit,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(10),
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        color: A2Z.inkOf(context),
+      ),
+      decoration: InputDecoration(
+        hintText: 'بدون',
+        hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        filled: true,
+        fillColor: A2Z.surfaceOf(context),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: A2Z.lineOf(context)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: A2Z.primary, width: 1.5),
+        ),
+      ),
+      menuMaxHeight: 300,
+      items: [
+        const DropdownMenuItem(value: '', child: Text('بدون')),
+        for (final u in options) DropdownMenuItem(value: u, child: Text(u)),
+        const DropdownMenuItem(
+          value: '__ADD__',
+          child: Row(
+            children: [
+              Icon(Icons.add_circle_outline_rounded, size: 16),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text('إضافة وحدة أخرى…', maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+        ),
+      ],
+      onChanged: (v) {
+        if (v == '__ADD__') {
+          _addPurchaseUnitDialog();
+          return;
+        }
+        if (v == null) return;
+        setState(() => _purchaseUnit = v);
+      },
+    );
+  }
+
+  Future<void> _addPurchaseUnitDialog() async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'إضافة وحدة شراء',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: 'اكتب الوحدة التي تشتهيها… (مثال: صندوق، طبق)',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            isDense: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('إضافة'),
+          ),
+        ],
+      ),
+    );
+    // المتحكم لا يُدمَّر فور الإغلاق — حركة خروج الحوار ما زالت تستخدمه
+    if (name == null || name.isEmpty || !mounted) return;
+    if (!_extraPurchaseUnits.contains(name)) {
+      _extraPurchaseUnits.add(name);
+    }
+    setState(() => _purchaseUnit = name);
+  }
+
   Widget _tierField(
     String label,
     TextEditingController ctrl, {

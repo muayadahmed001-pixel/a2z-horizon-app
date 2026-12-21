@@ -449,18 +449,34 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                 ),
               )
             else ...[
-              _FieldLabel('العملة', icon: Icons.monetization_on_outlined),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
+              // v16.4x: اختيار العملة في قائمة منسدلة بدل شرائح
+              DropdownButtonFormField<String>(
+                key: ValueKey('deposit-currency-$_currency'),
+                initialValue: _currency,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: InputDecoration(
+                  labelText: 'العملة',
+                  prefixIcon: const Icon(Icons.monetization_on_outlined, size: 18),
+                  filled: true,
+                  fillColor: A2Z.softBgOf(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                items: [
                   for (final c in currencies)
-                    HubChoiceChip(
-                      label: '${Currencies.nameOf(c)} ($c)',
-                      active: c == _currency,
-                      onTap: () => setState(() => _currency = c),
+                    DropdownMenuItem(
+                      value: c,
+                      child: Row(children: [
+                        Icon(Icons.monetization_on_rounded, size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('${Currencies.nameOf(c)} ($c)')),
+                      ]),
                     ),
                 ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() => _currency = v);
+                },
               ),
               const SizedBox(height: 14),
               _FieldLabel(

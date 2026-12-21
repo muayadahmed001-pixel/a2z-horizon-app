@@ -3171,161 +3171,136 @@ class _MarketScreenState extends State<MarketScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      // خيار الكل
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: ChoiceChip(
-                          selected: _mainServiceCat == 'الكل',
-                          selectedColor: A2Z.primary,
-                          backgroundColor: A2Z.softBgOf(context),
-                          label: Text(
-                            'جميع الخدمات والأنشطة',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: _mainServiceCat == 'الكل'
-                                  ? Colors.white
-                                  : A2Z.inkOf(context),
-                            ),
-                          ),
-                          onSelected: (_) {
-                            setState(() {
-                              _mainServiceCat = 'الكل';
-                              _subServiceCat = 'الكل';
-                            });
-                            setSheetState(() {});
-                          },
-                        ),
-                      ),
-                      ..._platformMainServices.entries.map((entry) {
-                        final isSel = _mainServiceCat == entry.key;
-                        return Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: ChoiceChip(
-                            selected: isSel,
-                            selectedColor: A2Z.primary,
-                            backgroundColor: A2Z.softBgOf(context),
-                            label: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  SectionHead.iconForEmoji(entry.value.emoji),
-                                  size: 13,
-                                  color: isSel
-                                      ? Colors.white
-                                      : A2Z.primaryOf(context),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  entry.value.iconLabel,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: isSel
-                                        ? Colors.white
-                                        : A2Z.inkOf(context),
-                                    fontWeight: isSel
-                                        ? FontWeight.w800
-                                        : FontWeight.normal,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            onSelected: (_) {
-                              setState(() {
-                                _mainServiceCat = entry.key;
-                                _subServiceCat = 'الكل';
-                              });
-                              setSheetState(() {});
-                            },
-                          ),
-                        );
-                      }),
-                    ],
+                // دورة 25 (مواصفة التوحيد): الفلاتر كانت صف شرائح أفقياً — قائمة منسدلة.
+                DropdownButtonFormField<String>(
+                  key: ValueKey('market-maincat-$_mainServiceCat'),
+                  initialValue: _mainServiceCat,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(14),
+                  decoration: InputDecoration(
+                    labelText: 'نوع النشاط',
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'الكل',
+                      child: Row(children: [
+                        Icon(Icons.apps_rounded, size: 17, color: A2Z.primaryOf(context)),
+                        const SizedBox(width: 8),
+                        const Expanded(child: Text('جميع الخدمات والأنشطة')),
+                      ]),
+                    ),
+                    for (final entry in _platformMainServices.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Row(children: [
+                          Icon(SectionHead.iconForEmoji(entry.value.emoji), size: 17, color: A2Z.primaryOf(context)),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(entry.value.iconLabel)),
+                        ]),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() {
+                      _mainServiceCat = v;
+                      _subServiceCat = 'الكل';
+                    });
+                    setSheetState(() {});
+                  },
                 ),
                 const SizedBox(height: 12),
 
-                // التصنيفات الفرعية للخدمة المختارة
+                // التصنيفات الفرعية للخدمة المختارة — دورة 25: قائمة منسدلة
                 if (_mainServiceCat != 'الكل' &&
                     _platformMainServices.containsKey(_mainServiceCat)) ...[
-                  Text(
-                    'التصنيفات التابعة لـ «$_mainServiceCat»:',
-                    style: TextStyle(
-                      color: A2Z.inkSoftOf(context),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11.5,
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('market-subcat-$_subServiceCat'),
+                    initialValue: _platformMainServices[_mainServiceCat]!
+                            .subs
+                            .contains(_subServiceCat)
+                        ? _subServiceCat
+                        : 'الكل',
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'التصنيفات التابعة لـ «$_mainServiceCat»',
+                      prefixIcon: const Icon(Icons.category_rounded, size: 18),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: _platformMainServices[_mainServiceCat]!.subs.map((
-                      sub,
-                    ) {
-                      final isSubSel = _subServiceCat == sub;
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() => _subServiceCat = sub);
-                          setSheetState(() {});
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSubSel
-                                ? A2Z.primary
-                                : A2Z.softBgOf(context),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSubSel
-                                  ? A2Z.primaryOf(context)
-                                  : A2Z.lineOf(context),
-                            ),
-                          ),
-                          child: Text(
-                            sub,
-                            style: TextStyle(
-                              color: isSubSel
-                                  ? Colors.white
-                                  : A2Z.inkSoftOf(context),
-                              fontSize: 11,
-                              fontWeight: isSubSel
-                                  ? FontWeight.w900
-                                  : FontWeight.w600,
-                            ),
-                          ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'الكل',
+                        child: Row(children: [
+                          Icon(Icons.apps_rounded, size: 17, color: A2Z.primaryOf(context)),
+                          const SizedBox(width: 8),
+                          const Expanded(child: Text('كل التصنيفات')),
+                        ]),
+                      ),
+                      for (final sub in _platformMainServices[_mainServiceCat]!.subs)
+                        DropdownMenuItem(
+                          value: sub,
+                          child: Text(sub),
                         ),
-                      );
-                    }).toList(),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _subServiceCat = v);
+                      setSheetState(() {});
+                    },
                   ),
                   const SizedBox(height: 14),
                 ],
                 const SizedBox(height: 10),
 
-                // 6. الترتيب
-                Text(
-                  'ترتيب حسب:',
-                  style: TextStyle(
-                    color: A2Z.brandTextOf(context),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13,
+                // 6. الترتيب — دورة 25: كان صف شرائح ثلاثة — قائمة منسدلة
+                DropdownButtonFormField<String>(
+                  key: ValueKey('market-sort-$_sortMode'),
+                  initialValue: _sortMode,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(14),
+                  decoration: InputDecoration(
+                    labelText: 'ترتيب حسب',
+                    prefixIcon: const Icon(Icons.sort_rounded, size: 18),
+                    filled: true,
+                    fillColor: A2Z.softBgOf(context),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _sortChip('newest', 'الأحدث', setSheetState),
-                    const SizedBox(width: 8),
-                    _sortChip('price-asc', 'الأرخص ↑', setSheetState),
-                    const SizedBox(width: 8),
-                    _sortChip('price-desc', 'الأغلى ↓', setSheetState),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'newest',
+                      child: Row(children: [
+                        Icon(Icons.schedule_rounded, size: 17),
+                        SizedBox(width: 8),
+                        Expanded(child: Text('الأحدث')),
+                      ]),
+                    ),
+                    DropdownMenuItem(
+                      value: 'price-asc',
+                      child: Row(children: [
+                        Icon(Icons.south_rounded, size: 17),
+                        SizedBox(width: 8),
+                        Expanded(child: Text('الأرخص ↑')),
+                      ]),
+                    ),
+                    DropdownMenuItem(
+                      value: 'price-desc',
+                      child: Row(children: [
+                        Icon(Icons.north_rounded, size: 17),
+                        SizedBox(width: 8),
+                        Expanded(child: Text('الأغلى ↓')),
+                      ]),
+                    ),
                   ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _sortMode = v);
+                    setSheetState(() {});
+                  },
                 ),
                 const SizedBox(height: 20),
 
@@ -3372,37 +3347,6 @@ class _MarketScreenState extends State<MarketScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _sortChip(String mode, String label, StateSetter setSheetState) {
-    final bool isSel = _sortMode == mode;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() => _sortMode = mode);
-          setSheetState(() {});
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSel ? A2Z.primary : A2Z.softBgOf(context),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSel ? A2Z.primary : A2Z.lineOf(context),
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSel ? Colors.white : A2Z.inkOf(context),
-              fontSize: 11,
-              fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
-            ),
-          ),
-        ),
       ),
     );
   }
