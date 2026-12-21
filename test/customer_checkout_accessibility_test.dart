@@ -3,12 +3,8 @@ import 'package:a2z_horizon/ui/customer/customer_checkout_view.dart';
 
 void main() {
   group('دلالات خيارات إتمام الطلب', () {
-    test('يرتب خيارات الاستلام عمودياً على الهاتف وصفياً على العرض الواسع', () {
-      expect(customerCheckoutUsesVerticalFulfillmentLayout(320), isTrue);
-      expect(customerCheckoutUsesVerticalFulfillmentLayout(379), isTrue);
-      expect(customerCheckoutUsesVerticalFulfillmentLayout(380), isFalse);
-      expect(customerCheckoutUsesVerticalFulfillmentLayout(600), isFalse);
-    });
+    // v16.40: خيارات الاستلام صارت قائمة منسدلة واحدة — اختبار نقاط
+    // التوقف بين التخطيطين الأفقي/الرأسي لم يعد له سلوك قائم، حُذف مع الدالة.
 
     test('يعلن عنوان الخيار وتفاصيله وحالة تحديده', () {
       expect(

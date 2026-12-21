@@ -1,7 +1,6 @@
 // ============================================================
 // A2Z HORIZON — عناصر مشتركة لمسار طرق البيع الست (v16.32)
 // ============================================================
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -9,6 +8,7 @@ import '../../core/format.dart';
 import '../../core/sale_methods.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../common/media_helpers.dart';
 
 /// أيقونة مادية لكل طريقة بيع (بدل الرموز التعبيرية — كأيقونات المرجع)
 IconData saleMethodIcon(String id) {
@@ -39,40 +39,11 @@ class MethodThumb extends StatelessWidget {
     final p = product;
     final img = p.displayImage.trim();
     final hasImg = img.startsWith('data:') || img.startsWith('http');
-    final fallback = Container(
-      alignment: Alignment.center,
-      color: A2Z.softBgOf(context),
-      child: Icon(
-        Icons.image_outlined,
-        size: size * 0.42,
-        color: A2Z.ink3Of(context),
-      ),
-    );
-    Widget child;
-    if (!hasImg) {
-      child = fallback;
-    } else if (img.startsWith('http')) {
-      child = Image.network(
-        img,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => fallback,
-      );
-    } else {
-      try {
-        child = Image.memory(
-          base64Decode(img.split(',').last),
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => fallback,
-        );
-      } catch (_) {
-        child = fallback;
-      }
-    }
+    // v16.40 (بلاغ العميل «المنتجات تظهر بدون صور»): كان المصغر يعرض أيقونة
+    // محايدة لأي منتج لا تحمل صورة ملتقطة، بينما شبكة السوق تعرض للمنتجات
+    // نفسها صوراً من أصولها (خريطة الاسم←الأصل في MediaHelpers) — فاختلف العرض
+    // بين الواجهتين. الآن المصغر يمر بخط الأنابيب نفسه: الصورة الملتقطة ←
+    // رابط الشبكة ← أصل المنتج المحلي ← أيقونة القسم، بنفس أولويات السوق.
     return Container(
       width: size,
       height: size,
@@ -82,7 +53,14 @@ class MethodThumb extends StatelessWidget {
         border: Border.all(color: A2Z.lineOf(context)),
         color: A2Z.softBgOf(context),
       ),
-      child: child,
+      child: ProductMediaImage(
+        category: p.category,
+        name: p.name,
+        size: size,
+        borderRadius: 12,
+        fit: BoxFit.cover,
+        dataImage: hasImg ? img : null,
+      ),
     );
   }
 }

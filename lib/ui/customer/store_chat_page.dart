@@ -423,7 +423,16 @@ class _StoreChatPageState extends State<StoreChatPage> {
                           return const SizedBox(
                             width: 190,
                             height: 60,
-                            child: Center(child: Text('📷 صورة', style: TextStyle(fontSize: 12))),
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.image_outlined, size: 15),
+                                  SizedBox(width: 4),
+                                  Text('صورة', style: TextStyle(fontSize: 12)),
+                                ],
+                              ),
+                            ),
                           );
                         }
                       }),
@@ -510,7 +519,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
           Row(children: [
             const Icon(Icons.sell_rounded, color: Colors.white, size: 15),
             const SizedBox(width: 5),
-            Text('🎁 كود خصم خصيصاً لك', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: 0.92))),
+            Text('كود خصم خصيصاً لك', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: 0.92))),
           ]),
           const SizedBox(height: 8),
           Container(

@@ -21,7 +21,6 @@ import '../../state/app_state.dart';
 import '../common/image_pick_sheet.dart';
 import '../common/widgets.dart';
 import 'method_flow_shared.dart';
-import 'method_step2_view.dart';
 import 'sale_method_picker.dart';
 import 'step123_shared.dart';
 
@@ -429,15 +428,6 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     await _reload();
   }
 
-  void _goStep2() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MethodStep2View(initialStoreId: _storeId),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -446,25 +436,8 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           '١. إدخال المنتج',
           style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: ActionChip(
-              visualDensity: VisualDensity.compact,
-              backgroundColor: k123Emerald.withValues(alpha: 0.10),
-              side: BorderSide(color: k123Emerald.withValues(alpha: 0.3)),
-              label: const Text(
-                '٢. الكميات',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
-                  color: k123Emerald,
-                ),
-              ),
-              onPressed: _goStep2,
-            ),
-          ),
-        ],
+        // v16.40 (بلاغ العميل): حُذف شريح «٢. الكميات» من الزاوية اليسرى — التنقل
+        // بين الخطوات يتم من بوابة التاجر فقط، والشاشة تحتفظ بمسار إدخال واحد نظيف.
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

@@ -28,19 +28,24 @@ import '../../core/sale_methods.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/media_helpers.dart';
 import '../common/widgets.dart';
 import 'customer_checkout_view.dart';
 
-// ---------- ألوان المرجع (هوية المتجر البرتقالية) ----------
-const Color _kBrand = Color(0xFFFF4D00);
-const Color _kBrandAccent = Color(0xFFED4B12);
-const Color _kBrandDark = Color(0xFF9A3412);
-const Color _kBrandMid = Color(0xFF7C2D12);
-const Color _kBrandSoft = Color(0xFFFFF2EC);
-const Color _kBrandSoft2 = Color(0xFFFFF1E9);
-const Color _kBrandLine = Color(0xFFFFD8C7);
-const Color _kMuted = Color(0xFF8490A2);
-const Color _kOk = Color(0xFF16845B);
+// ---------- لوحة الواجهة — v16.40 (بلاغ العميل «لون برتقالي عند عرض
+// المنتجات»): كانت «هوية المتجر البرتقالية» من المرجع (FF4D00/ED4B12…)
+// دخيلة على هوية A2Z. وُحّدت بالكامل على رموز الهوية الرسمية: الأزرق
+// الملكي للتأكيد، الكحلي للعمق، الأزرق الفاتح للخلفيات الناعمة،
+// وذهب الهوية للأزرار الذهبية — نفس قاعدة theme.dart في كل الواجهات.
+const Color _kBrand = Color(0xFF1976D2); // A2Z.royalBlue
+const Color _kBrandAccent = Color(0xFF1565C0); // A2Z.gradB
+const Color _kBrandDark = Color(0xFF0D47A1); // A2Z.gradC
+const Color _kBrandMid = Color(0xFF0A1F44); // A2Z.navyDark
+const Color _kBrandSoft = Color(0xFFE3F2FD); // A2Z.royalSoft
+const Color _kBrandSoft2 = Color(0xFFD1E4FF); // A2Z.primaryContainer
+const Color _kBrandLine = Color(0xFF90CAF9); // أزرق فاتح للحدود (نظام الهوية)
+const Color _kMuted = Color(0xFF9BA0A6); // A2Z.muted
+const Color _kOk = Color(0xFF2E7D32); // A2Z.ok
 
 /// خلفيات/حدود العلامة البرتقالية تتكيف مع الثيم الليلي (لا خلفيات فاتحة ساطعة).
 Color _kBrandSoftOf(BuildContext c) => Theme.of(c).brightness == Brightness.dark
@@ -56,7 +61,8 @@ Color _kBrandLineOf(BuildContext c) => Theme.of(c).brightness == Brightness.dark
 const LinearGradient _kCtaGrad = LinearGradient(
   begin: Alignment.topRight,
   end: Alignment.bottomLeft,
-  colors: [Color(0xFFFF5A14), Color(0xFFFF4500)],
+  // v16.40: تدرج الهوية الرسمي (royal→deep) بدل التدرج البرتقالي الدخيل
+  colors: [Color(0xFF1E88E5), Color(0xFF0D47A1)],
 );
 
 // ============================================================
@@ -887,7 +893,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                       child: Text(
                         '$_cartCount',
                         style: const TextStyle(
-                          color: Color(0xFFED4B12),
+                          color: _kBrand, // v16.40: هوية بدل البرتقالي الدخيل
                           fontSize: 9,
                           fontWeight: FontWeight.w900,
                           height: 1,
@@ -2075,14 +2081,26 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                                 ),
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: _StoreImage(
-                                src: _images.isNotEmpty
-                                    ? _images[_imgIndex.clamp(
+                              // v16.40 (بلاغ العميل «صورة المنتج تختفي في
+                              // التفاصيل»): كانت الخلفية عند غياب صور ملتقطة
+                              // ترسم أيقونة محايدة، بينما بطاقة السوق تعرض
+                              // للمنتج نفسه صورته من أصوله — الآن نفس خط
+                              // الأنابيب: صورة ملتقطة/رابط ← أصل المنتج ←
+                              // أيقونة القسم.
+                              child: _images.isNotEmpty
+                                  ? _StoreImage(
+                                      src: _images[_imgIndex.clamp(
                                         0,
                                         _images.length - 1,
-                                      )]
-                                    : '',
-                              ),
+                                      )],
+                                    )
+                                  : ProductMediaImage(
+                                      category: widget.product.category,
+                                      name: widget.product.name,
+                                      size: 270,
+                                      borderRadius: 0,
+                                      fit: BoxFit.cover,
+                                    ),
                             ),
                             Positioned(
                               top: 16,

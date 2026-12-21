@@ -638,6 +638,9 @@ void main() {
 
     // الدفع: المجاميع من القاعدة + المتدرج
     await openCheckout(t);
+    // v16.40: بطاقة الأصناف مدمجة افتراضياً — وسّعها للوصول للمتدرج
+    await tapAt(t, find.byTooltip('عرض تفاصيل الأصناف'));
+    await rest(t, rounds: 2);
     var o = await oracle(d);
     // سطر واحد في السلة: إجمالي السطر = المجموع الفرعي، فيظهر الرقم مرتين
     expect(
@@ -681,6 +684,9 @@ void main() {
       await back(t);
       await openStore(t, 'مطعم الأفق');
       await openCheckout(t);
+      // v16.40: بطاقة الأصناف مدمجة افتراضياً — وسّعها للوصول للمتدرج
+      await tapAt(t, find.byTooltip('عرض تفاصيل الأصناف'));
+      await rest(t, rounds: 2);
       // الرسالة توست يختفي بعد ≈2.8 ثانية: نختصر المهلة ونلتقطه فوراً
       await tapAt(t, stepBtn(Icons.add_rounded), settleMillis: 0);
       // v16.24: رسالة المحرك الجديدة بلا رقم المخزون (الزبون لا يعرف الكميات)
@@ -977,8 +983,11 @@ void main() {
       findsNothing,
       reason: 'تختفي رسالة العنوان بعد تصحيح الحقل',
     );
-    // استلام سفري
-    await tapAt(t, find.text('استلام سفري').first);
+    // استلام سفري — v16.40: الخيارات صارت قائمة منسدلة؛ نفتح منسدلة الاستلام
+    // تحديداً بمفتاحها (منسدلة آلية الشراء تسبقها في الشجرة) ثم نختار البند.
+    await tapAt(t, find.byKey(const ValueKey('fulfillment-DELIVERY')));
+    await rest(t, rounds: 2);
+    await tapAt(t, find.textContaining('استلام سفري').last);
     await rest(t, rounds: 4);
     // v16.31: رمز ✓ أُزيل من نص «مجاني» في صف أجرة التوصيل
     expect(

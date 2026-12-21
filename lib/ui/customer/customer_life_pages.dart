@@ -22,12 +22,17 @@ const Map<String, String> _serviceIcons = {
 
 String _svcIcon(String category) => _serviceIcons[category] ?? '🧾';
 
+/// v16.40 (قاعدة الهوية): تدرجات أيقونات الفئات وُحّدت على عائلات هوية A2Z
+/// بدل لوحة Tailwind الدخيلة (كهرماني/برتقالي/سماوي/بنفسجي/تيك/روز) — كل
+/// فئة بدرجة من الهوية: الكهرباء ذهب (D4AF37→AA771C)، المياء أزرق ملكي
+/// فاتح (1976D2→1565C0)، الإنترنت كحلي عميق (0D47A1→0A1F44)، الاتصالات
+/// أخضر الهوية (2E7D32→درجة أدكن منه)، الغاز أحمر الهوية (C62828→درجة أدكن).
 const Map<String, List<Color>> _serviceGradients = {
-  'كهرباء': [Color(0xFFFBBF24), Color(0xFFEA580C)],
-  'مياه': [Color(0xFF38BDF8), Color(0xFF2563EB)],
-  'إنترنت': [Color(0xFFA78BFA), Color(0xFF7C3AED)],
-  'اتصالات': [Color(0xFF34D399), Color(0xFF0D9488)],
-  'غاز': [Color(0xFFFB7185), Color(0xFFE11D48)],
+  'كهرباء': [Color(0xFFD4AF37), Color(0xFFAA771C)],
+  'مياه': [Color(0xFF1976D2), Color(0xFF1565C0)],
+  'إنترنت': [Color(0xFF0D47A1), Color(0xFF0A1F44)],
+  'اتصالات': [Color(0xFF2E7D32), Color(0xFF1B5E20)],
+  'غاز': [Color(0xFFC62828), Color(0xFF8E1B1B)],
 };
 
 List<Color> _svcGrad(String category) =>
@@ -2416,7 +2421,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                '💱 جيبك ${selPocket.currency} يختلف عن عملة السداد $cur — سيتحوّل المبلغ تلقائياً بسعر الصرف',
+                'جيبك ${selPocket.currency} يختلف عن عملة السداد $cur — سيتحوّل المبلغ تلقائياً بسعر الصرف',
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,

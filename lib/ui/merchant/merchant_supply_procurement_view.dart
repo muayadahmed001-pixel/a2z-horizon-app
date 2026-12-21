@@ -596,7 +596,7 @@ class _MerchantSupplyProcurementViewState
         border: Border.all(color: A2Z.destructiveOf(context).withValues(alpha: 0.35)),
       ),
       child: Text(
-        'مرفوضة ⛔',
+        'مرفوضة',
         style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context)),
       ),
     );

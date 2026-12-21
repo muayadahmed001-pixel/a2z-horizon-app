@@ -782,23 +782,27 @@ class A2ZShadow {
       A2ZTokens.of(c).shadowFloating;
 }
 
-/// الهوية البرتقالية التجارية (المتجر / التاجر / CTA الشراء).
+/// هوية الأسطح التجارية (المتجر / التاجر / CTA الشراء).
+/// v16.40 (بلاغ العميل «لون برتقالي عند عرض المنتجات»): كانت «هوية برتقالية
+/// تجارية» كاملة (FF4D00 وعائلتها) دخيلة على هوية A2Z الرسمية (الأزرق
+/// الملكي/الكحلي/الذهبي من Next.js). وُحّدت على الأزرق الملكي: التباين مع
+/// النص الأبيض محفوظ (onCommerce أبيض) فلا تغيير في أي مكوّن.
 class A2ZBrand {
   A2ZBrand._();
 
-  // فاتح
-  static const Color primaryCommerce = Color(0xFFFF4D00);
-  static const Color deep = Color(0xFFED4B12);
-  static const Color soft = Color(0xFFFFF2EC);
-  static const Color border = Color(0xFFFFD8C7);
-  static const Color gradientStart = Color(0xFFFF5A14);
-  static const Color gradientEnd = Color(0xFFFF4500);
+  // فاتح — عائلة الأزرق الملكي من الهوية
+  static const Color primaryCommerce = Color(0xFF1565C0); // A2Z.gradB
+  static const Color deep = Color(0xFF0D47A1); // A2Z.gradC
+  static const Color soft = Color(0xFFE3F2FD); // A2Z.royalSoft
+  static const Color border = Color(0xFF90CAF9); // أزرق فاتح للحدود
+  static const Color gradientStart = Color(0xFF1E88E5); // A2Z.gradA
+  static const Color gradientEnd = Color(0xFF0D47A1); // A2Z.gradC
 
   // ليلي (نسخ مضيئة للتباين على الأسطح الداكنة)
-  static const Color primaryCommerceDark = Color(0xFFFF7A3D);
-  static const Color deepDark = Color(0xFFFF6A33);
-  static const Color softDark = Color(0x2EFF4D00);
-  static const Color borderDark = Color(0x66FF7A3D);
+  static const Color primaryCommerceDark = Color(0xFF90CAF9);
+  static const Color deepDark = Color(0xFF60A5FA);
+  static const Color softDark = Color(0x2E1565C0);
+  static const Color borderDark = Color(0x6690CAF9);
 
   static const LinearGradient ctaGradient = LinearGradient(
     colors: [gradientStart, gradientEnd],

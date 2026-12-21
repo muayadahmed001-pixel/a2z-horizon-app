@@ -33,10 +33,6 @@ String customerCartQuantitySemanticsValue(int quantity) =>
 bool customerCartUsesCompactItemLayout(double availableWidth) =>
     availableWidth < 380;
 
-/// يجعل خيارات نوع الاستلام رأسية على الهاتف لتفادي ضيق عناوين البطاقات.
-bool customerCheckoutUsesVerticalFulfillmentLayout(double availableWidth) =>
-    availableWidth < 380;
-
 /// يميز تعذر تحميل السلة عن كونها فارغة فعلياً.
 bool customerCartShouldShowLoadError({
   required bool isEmpty,
@@ -100,6 +96,7 @@ class CustomerCheckoutView extends StatefulWidget {
 class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   List<Map<String, Object?>> _items = [];
   bool _loading = true;
+  bool _itemsExpanded = false; // v16.40: بطاقة الأصناف مدمجة قابلة للتوسيع
   String _payMethod = 'DIGITAL'; // DIGITAL, CASH, OTHER
   String _fulfillmentType = 'DELIVERY'; // DELIVERY, PICKUP, DINE_IN
   String _deliveryMode =
@@ -785,6 +782,263 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     );
   }
 
+  /// v16.40: وسيلة الدفع (محفظة إلكترونية أو حساب بنكي) في قائمة منسدلة.
+  Widget _paymentInstrumentDropdown() {
+    final methods = _paymentMethods
+        .where(
+          (m) =>
+              _payMethod == 'EWALLET' ? m.kind == 'EWALLET' : m.kind == 'BANK',
+        )
+        .toList();
+    return Semantics(
+      container: true,
+      label: _payMethod == 'EWALLET'
+          ? 'محفظتك الإلكترونية'
+          : 'حسابك البنكي',
+      child: DropdownButtonFormField<int>(
+        key: ValueKey('pm-${_selectedPm?.id}'),
+        initialValue: _selectedPm?.id,
+        isExpanded: true,
+        borderRadius: BorderRadius.circular(14),
+        decoration: InputDecoration(
+          labelText: _payMethod == 'EWALLET'
+              ? 'اختر المحفظة الإلكترونية'
+              : 'اختر الحساب البنكي',
+          filled: true,
+          fillColor: A2Z.softBgOf(context),
+          prefixIcon: Icon(
+            _payMethod == 'EWALLET'
+                ? Icons.account_balance_wallet_rounded
+                : Icons.account_balance_rounded,
+            size: 20,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        items: [
+          for (final m in methods)
+            DropdownMenuItem<int>(
+              value: m.id,
+              child: Text(
+                '${m.providerName} • ${m.maskedNumber}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: A2Z.inkOf(context),
+                ),
+              ),
+            ),
+        ],
+        onChanged: (v) {
+          final m = methods.where((x) => x.id == v).firstOrNull;
+          if (m == null) return;
+          setState(() {
+            _selectedPm = m;
+            _directPayId = null;
+            _directPayCode = null;
+            _directPayNumber = null;
+            _instantPaid = false;
+            _instantPaidRef = null;
+            _previewData = null;
+          });
+        },
+      ),
+    );
+  }
+
+  /// v16.40: سلة الإهداء في قائمة منسدلة.
+  Widget _giftBasketDropdown() {
+    return Semantics(
+      container: true,
+      label: 'سلة الإهداء',
+      child: DropdownButtonFormField<int>(
+        key: ValueKey('gift-${_selectedGift?.id}'),
+        initialValue: _selectedGift?.id,
+        isExpanded: true,
+        borderRadius: BorderRadius.circular(14),
+        decoration: InputDecoration(
+          labelText: 'اختر سلة الإهداء',
+          filled: true,
+          fillColor: A2Z.softBgOf(context),
+          prefixIcon: const Icon(Icons.card_giftcard_rounded, size: 20),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        items: [
+          for (final g in _giftBaskets)
+            DropdownMenuItem<int>(
+              value: g.id,
+              child: Text(
+                '${g.giftNumber} • متبقي ${Money.fmt(g.remaining)} ر.ي',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: A2Z.inkOf(context),
+                ),
+              ),
+            ),
+        ],
+        onChanged: (v) {
+          final g = _giftBaskets.where((x) => x.id == v).firstOrNull;
+          if (g == null) return;
+          setState(() {
+            _selectedGift = g;
+            _previewData = null;
+          });
+        },
+      ),
+    );
+  }
+
+  /// v16.40: آلية الشراء والتوصيل في قائمة منسدلة — بدل صفوف راديو.
+  Widget _deliveryModeDropdown() {
+    const defs = [
+      (
+        'MERCHANT_DELIVERY',
+        'توصيل التاجر المباشر',
+        'متجر واحد فقط',
+        Icons.storefront_rounded,
+      ),
+      (
+        'PLATFORM_DELIVERY',
+        'مكاتب توصيل المنصة',
+        'عدة متاجر معاً',
+        Icons.delivery_dining_rounded,
+      ),
+      (
+        'SELF_SHOPPING',
+        'تسوق ذاتي داخل المتجر',
+        '0 ر.ي رسوم توصيل',
+        Icons.qr_code_scanner_rounded,
+      ),
+    ];
+    return Semantics(
+      container: true,
+      label: 'آلية الشراء والتوصيل',
+      child: DropdownButtonFormField<String>(
+        key: ValueKey('delivery-mode-$_deliveryMode'),
+        initialValue: _deliveryMode,
+        isExpanded: true,
+        borderRadius: BorderRadius.circular(14),
+        decoration: InputDecoration(
+          labelText: 'آلية الشراء والتوصيل',
+          filled: true,
+          fillColor: A2Z.softBgOf(context),
+          prefixIcon: const Icon(Icons.local_shipping_outlined, size: 20),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        items: [
+          for (final (mode, title, sub, icon) in defs)
+            DropdownMenuItem<String>(
+              value: mode,
+              // خيارا التاجر والشراء الذاتي معطّلان لسلة متعددة المتاجر
+              enabled: !(mode != 'PLATFORM_DELIVERY' && _multiStoreCart),
+              child: Row(
+                children: [
+                  Icon(icon, size: 17, color: A2Z.ink3Of(context)),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '$title • $sub',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: A2Z.inkOf(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        onChanged: (v) {
+          if (v == null) return;
+          context.read<AppState>().setShoppingMode(v);
+          setState(() {
+            _deliveryMode = v;
+            if (v == 'SELF_SHOPPING') {
+              _fulfillmentType = 'PICKUP';
+            } else if (_fulfillmentType == 'PICKUP' &&
+                v == 'PLATFORM_DELIVERY') {
+              _fulfillmentType = 'DELIVERY';
+            }
+            _previewData = null;
+          });
+        },
+      ),
+    );
+  }
+
+  /// v16.40: قائمة استلام/تنفيذ الطلب المنسدلة (توصيل للموقع/استلام سفري/حجز محلي)
+  /// — تحل محل صفوف الراديو الأفقية/الرأسية القديمة.
+  Widget _fulfillmentDropdown() {
+    const defs = [
+      ('DELIVERY', 'توصيل للموقع', 'عبر الكابتن', Icons.delivery_dining_rounded),
+      ('PICKUP', 'استلام سفري', 'بدون رسوم', Icons.shopping_bag_outlined),
+      ('DINE_IN', 'حجز محلي', 'طاولة بالمتجر', Icons.table_restaurant_rounded),
+    ];
+    return Semantics(
+      container: true,
+      label: 'طريقة استلام وتنفيذ الطلب',
+      child: DropdownButtonFormField<String>(
+        key: ValueKey('fulfillment-$_fulfillmentType'),
+        initialValue: _fulfillmentType,
+        isExpanded: true,
+        borderRadius: BorderRadius.circular(14),
+        decoration: InputDecoration(
+          labelText: 'طريقة الاستلام وتنفيذ الطلب',
+          filled: true,
+          fillColor: A2Z.softBgOf(context),
+          prefixIcon: const Icon(Icons.delivery_dining_rounded, size: 20),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        items: [
+          for (final (id, title, sub, icon) in defs)
+            DropdownMenuItem<String>(
+              value: id,
+              child: Row(
+                children: [
+                  Icon(icon, size: 17, color: A2Z.ink3Of(context)),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '$title • $sub',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: A2Z.inkOf(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        onChanged: (v) {
+          if (v == null) return;
+          setState(() {
+            _fulfillmentType = v;
+            _previewData = null;
+          });
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -877,40 +1131,95 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // v16.40 (بلاغ العميل «الطلب يظهر بشكل صغير بجانب اسم
+                        // الطلب»): الترويسة تعرض ملخصاً مدمجاً (المبلغ) بجانب
+                        // اسم الطلب مع زر توسيع/طي التفاصيل — التفاصيل الكاملة
+                        // (الأسطر والكميات) مطوية افتراضياً لتوفر مساحة الشاشة.
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
+                            Flexible(
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.receipt_long,
+                                    color: A2Z.royalBlue,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      'أصناف الطلب (${_items.length})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 15,
+                                        color: A2Z.inkOf(context),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: A2Z.commerceSoftOf(context),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      '${Money.fmt(_subtotalYer)} ر.ي',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        color: A2Z.commerceOf(context),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.receipt_long,
-                                  color: A2Z.royalBlue,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'أصناف الطلب (${_items.length})',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 15,
-                                    color: A2Z.inkOf(context),
+                                if (widget.store != null)
+                                  Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 4,
+                                    ),
+                                    child: Text(
+                                      widget.store!.name,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: A2Z.ink3Of(context),
+                                      ),
+                                    ),
+                                  ),
+                                IconButton(
+                                  tooltip: _itemsExpanded
+                                      ? 'إخفاء تفاصيل الأصناف'
+                                      : 'عرض تفاصيل الأصناف',
+                                  icon: Icon(
+                                    _itemsExpanded
+                                        ? Icons.expand_less_rounded
+                                        : Icons.expand_more_rounded,
+                                    size: 20,
+                                    color: A2Z.ink3Of(context),
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _itemsExpanded = !_itemsExpanded,
                                   ),
                                 ),
                               ],
                             ),
-                            if (widget.store != null)
-                              Text(
-                                widget.store!.name,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: A2Z.ink3Of(context),
-                                ),
-                              ),
                           ],
                         ),
                         const Divider(height: 24),
-                        ..._items.map((it) {
+                        // v16.40: تفاصيل الأصناف تظهر عند التوسيع فقط
+                        if (_itemsExpanded) ..._items.map((it) {
                           final p = (it['price'] as int?) ?? 0;
                           final q = (it['qty'] as int?) ?? 0;
                           // v16.11: المنتجات بخطوة زيادة (نص نفر) تُعرض بوحدتها الحقيقية
@@ -948,15 +1257,28 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               if (itemNote.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    '🗨 $itemNote',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: A2Z.warnOf(context),
-                                    ),
+                                  // v16.40: إيموجي الملاحظة → أيقونة محادثة
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.chat_bubble_outline_rounded,
+                                        size: 12,
+                                        color: A2Z.warnOf(context),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          itemNote,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: A2Z.warnOf(context),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                             ],
@@ -1227,30 +1549,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               ),
                             ),
                           ),
-                        _buildDeliveryModeRow(
-                          mode: 'MERCHANT_DELIVERY',
-                          title: 'توصيل التاجر المباشر',
-                          sub: 'متجر واحد فقط — التوصيل بإدارة المتجر',
-                          icon: Icons.storefront_rounded,
-                          disabled: _multiStoreCart,
-                        ),
-                        const SizedBox(height: 8),
-                        _buildDeliveryModeRow(
-                          mode: 'PLATFORM_DELIVERY',
-                          title: 'مكاتب توصيل المنصة',
-                          sub:
-                              'يدعم الشراء من عدة متاجر معاً برسوم المكتب المختار',
-                          icon: Icons.delivery_dining_rounded,
-                          disabled: false,
-                        ),
-                        const SizedBox(height: 8),
-                        _buildDeliveryModeRow(
-                          mode: 'SELF_SHOPPING',
-                          title: 'تسوق ذاتي داخل المتجر',
-                          sub: 'أنت داخل المتجر حالياً — 0 ر.ي رسوم توصيل',
-                          icon: Icons.qr_code_scanner_rounded,
-                          disabled: _multiStoreCart,
-                        ),
+                        // v16.40 (بلاغ العميل «أزرار راديو مثل آلية الشراء
+                        // والتوصيل… قوائم منسدلة»): الآلية الثلاثة صارت قائمة
+                        // منسدلة واحدة — القيم المعطّلة (تعدد المتاجر) لا تُختار.
+                        _deliveryModeDropdown(),
                         if (_deliveryMode == 'PLATFORM_DELIVERY' &&
                             _deliveryOffices.isNotEmpty) ...[
                           const SizedBox(height: 12),
@@ -1418,56 +1720,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final options = [
-                                _buildFulfillmentOption(
-                                  id: 'DELIVERY',
-                                  title: 'توصيل للموقع',
-                                  sub: 'عبر الكابتن',
-                                  icon: Icons.delivery_dining_rounded,
-                                ),
-                                _buildFulfillmentOption(
-                                  id: 'PICKUP',
-                                  title: 'استلام سفري',
-                                  sub: 'بدون رسوم',
-                                  icon: Icons.shopping_bag_outlined,
-                                ),
-                                _buildFulfillmentOption(
-                                  id: 'DINE_IN',
-                                  title: 'حجز محلي',
-                                  sub: 'طاولة بالمتجر',
-                                  icon: Icons.table_restaurant_rounded,
-                                ),
-                              ];
-                              if (customerCheckoutUsesVerticalFulfillmentLayout(
-                                constraints.maxWidth,
-                              )) {
-                                return Column(
-                                  children: [
-                                    for (
-                                      var i = 0;
-                                      i < options.length;
-                                      i++
-                                    ) ...[
-                                      options[i],
-                                      if (i < options.length - 1)
-                                        const SizedBox(height: 8),
-                                    ],
-                                  ],
-                                );
-                              }
-                              return Row(
-                                children: [
-                                  for (var i = 0; i < options.length; i++) ...[
-                                    Expanded(child: options[i]),
-                                    if (i < options.length - 1)
-                                      const SizedBox(width: 8),
-                                  ],
-                                ],
-                              );
-                            },
-                          ),
+                          // v16.40 (بلاغ العميل): خيارات الاستلام الثلاثة صارت قائمة
+                          // منسدلة واحدة بدل صفوف راديو — توفير مساحة كبيرة على
+                          // الهاتف وسلاسة استخدام؛ الاختيار يثبت الحالة ويمسح
+                          // المعاينة كما كان، والقائمة تعرض الأيقونة والعنوان
+                          // والوصف معاً.
+                          _fulfillmentDropdown(),
                         ],
                       ),
                     ),
@@ -1848,34 +2106,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               ),
                             )
                           else ...[
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: _paymentMethods
-                                  .where(
-                                    (m) => _payMethod == 'EWALLET'
-                                        ? m.kind == 'EWALLET'
-                                        : m.kind == 'BANK',
-                                  )
-                                  .map(
-                                    (m) => ChoiceChip(
-                                      label: Text(
-                                        '${m.providerName} • ${m.maskedNumber}',
-                                      ),
-                                      selected: _selectedPm?.id == m.id,
-                                      onSelected: (_) => setState(() {
-                                        _selectedPm = m;
-                                        _directPayId = null;
-                                        _directPayCode = null;
-                                        _directPayNumber = null;
-                                        _instantPaid = false;
-                                        _instantPaidRef = null;
-                                        _previewData = null;
-                                      }),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
+                            // v16.40 (بلاغ العميل): وسيلة الدفع من المحفظة/البنك صارت قائمة
+                            // منسدلة مرتبة بدل أزرار ChoiceChip منفصلة تستهلك
+                            // مساحة أفقية ورأسية — الاختيار يحفظ كل الآثار
+                            // الجانبية نفسها (مسح الدفع الفوري والمعاينة).
+                            _paymentInstrumentDropdown(),
                             const SizedBox(height: 10),
                             // v16.9.7 (REQ العميل): الحساب المرتبط = الدفع الفوري بضغطة
                             // — السيرفر يرسل أمر التحويل للمحفظة وتُصدر النقاط لحظياً
@@ -2094,24 +2329,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               ),
                             ),
                           if (_giftBaskets.isNotEmpty)
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: _giftBaskets
-                                  .map(
-                                    (g) => ChoiceChip(
-                                      label: Text(
-                                        '${g.giftNumber} • متبقي ${Money.fmt(g.remaining)} ر.ي',
-                                      ),
-                                      selected: _selectedGift?.id == g.id,
-                                      onSelected: (_) => setState(() {
-                                        _selectedGift = g;
-                                        _previewData = null;
-                                      }),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
+                            // v16.40: سلال الإهداء صارت قائمة منسدلة بدل أزرار
+                            // منفصلة — عرض مرتب لا يأخذ مساحة كبيرة من الشاشة.
+                            _giftBasketDropdown(),
                           if (_selectedGift != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
@@ -2649,202 +2869,6 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                 ],
               ),
             ),
-    );
-  }
-
-  Widget _buildDeliveryModeRow({
-    required String mode,
-    required String title,
-    required String sub,
-    required IconData icon,
-    required bool disabled,
-  }) {
-    final active = _deliveryMode == mode;
-    final cs = Theme.of(context).colorScheme;
-    return Semantics(
-      container: true,
-      button: true,
-      selected: active,
-      enabled: !disabled,
-      label: customerCheckoutOptionSemanticsLabel(
-        title: title,
-        detail: sub,
-        selected: active,
-        enabled: !disabled,
-      ),
-      onTap: disabled
-          ? () => toast(
-              context,
-              'السلة تحتوي منتجات من عدة متاجر — يتطلب مكاتب توصيل المنصة',
-              error: true,
-            )
-          : () {
-              context.read<AppState>().setShoppingMode(mode);
-              setState(() {
-                _deliveryMode = mode;
-                if (mode == 'SELF_SHOPPING') {
-                  _fulfillmentType = 'PICKUP';
-                } else if (_fulfillmentType == 'PICKUP' &&
-                    mode == 'PLATFORM_DELIVERY') {
-                  _fulfillmentType = 'DELIVERY';
-                }
-                _previewData = null;
-              });
-            },
-      child: ExcludeSemantics(
-        child: Opacity(
-          opacity: disabled ? 0.48 : 1.0,
-          child: InkWell(
-            onTap: disabled
-                ? () => toast(
-                    context,
-                    'السلة تحتوي منتجات من عدة متاجر — يتطلب مكاتب توصيل المنصة',
-                    error: true,
-                  )
-                : () {
-                    context.read<AppState>().setShoppingMode(mode);
-                    setState(() {
-                      _deliveryMode = mode;
-                      if (mode == 'SELF_SHOPPING') {
-                        _fulfillmentType = 'PICKUP';
-                      } else if (_fulfillmentType == 'PICKUP' &&
-                          mode == 'PLATFORM_DELIVERY') {
-                        _fulfillmentType = 'DELIVERY';
-                      }
-                      _previewData = null;
-                    });
-                  },
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: active
-                    ? cs.primary.withValues(alpha: 0.08)
-                    : A2Z.bgOf(context),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: active ? cs.primary : A2Z.lineOf(context),
-                  width: active ? 1.5 : 1.0,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: active ? cs.primary : A2Z.ink3Of(context),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w900,
-                            color: active ? cs.primary : A2Z.inkOf(context),
-                          ),
-                        ),
-                        Text(
-                          sub,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: A2Z.ink3Of(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    active
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_off_rounded,
-                    size: 19,
-                    color: active ? cs.primary : A2Z.mutedOf(context),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFulfillmentOption({
-    required String id,
-    required String title,
-    required String sub,
-    required IconData icon,
-  }) {
-    final active = _fulfillmentType == id;
-    return Semantics(
-      container: true,
-      button: true,
-      selected: active,
-      label: customerCheckoutOptionSemanticsLabel(
-        title: title,
-        detail: sub,
-        selected: active,
-        enabled: true,
-      ),
-      onTap: () => setState(() {
-        _fulfillmentType = id;
-        _previewData = null;
-      }),
-      child: ExcludeSemantics(
-        child: GestureDetector(
-          onTap: () => setState(() {
-            _fulfillmentType = id;
-            _previewData = null;
-          }),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-            decoration: BoxDecoration(
-              color: active
-                  ? Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.06)
-                  : A2Z.softBgOf(context),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: active
-                    ? Theme.of(context).colorScheme.primary
-                    : A2Z.lineOf(context),
-                width: active ? 1.5 : 1.0,
-              ),
-            ),
-            child: Column(
-              children: [
-                Icon(
-                  icon,
-                  color: active ? A2Z.royalBlue : A2Z.ink3Of(context),
-                  size: 22,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                    color: active ? A2Z.navyDark : A2Z.inkOf(context),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  sub,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    color: active ? A2Z.royalBlue : A2Z.ink3Of(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 

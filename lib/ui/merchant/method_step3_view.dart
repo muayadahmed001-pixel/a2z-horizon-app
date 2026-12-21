@@ -22,7 +22,6 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
-import '../customer/customer_store_details_view.dart';
 import 'method_flow_shared.dart';
 import 'step123_shared.dart';
 
@@ -41,7 +40,6 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
   final Map<int, List<ProductVariant>> _variants = {};
   final _searchCtrl = TextEditingController();
   String _search = '';
-  bool _openingStore = false;
 
   @override
   void initState() {
@@ -91,31 +89,47 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
     });
   }
 
-  Future<void> _openCustomerPreview() async {
-    final sid = _storeId;
-    if (sid == null || _openingStore) return;
-    setState(() => _openingStore = true);
-    try {
-      final app = context.read<AppState>();
-      final store = await app.repo.store(sid);
-      if (!mounted) return;
-      setState(() => _openingStore = false);
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CustomerStoreDetailsView(store: store),
-        ),
-      );
-      if (mounted) await _load();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _openingStore = false);
-      toast(
-        context,
-        'تعذر فتح واجهة العميل — تأكد من وجود المتجر',
-        error: true,
-      );
-    }
+  /// v16.40: حذف المنتج من شاشة التسعير — تحكم كامل من كل شاشة.
+  Future<void> deleteProduct(Product p) async {
+    final ok = await A2ZDialogs.confirm(
+      context,
+      title: 'حذف «${p.name}»؟',
+      message:
+          'سيُحذف المنتج نهائياً مع تشكيلاته وأسعاره. سجلات الطلبات السابقة تحتفظ باسمه وسعره لحظة البيع.',
+      confirmLabel: 'حذف نهائي',
+      cancelLabel: 'تراجع',
+      danger: true,
+      icon: Icons.delete_outline_rounded,
+    );
+    if (!ok || !mounted) return;
+    final app = context.read<AppState>();
+    final r = await app.repo.deleteProduct(
+      ownerId: app.me!.id,
+      productId: p.id,
+    );
+    if (!mounted) return;
+    toast(context, r.message, error: !r.ok);
+    await _load();
+  }
+
+  /// v16.40: مسح الباركود بالكاميرا ثم البحث به — يسهّل تسعير صنف بلا كتابة
+  Future<void> _scanBarcode() async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (_) => const RawBarcodeScannerDialog(),
+    );
+    final c = code?.trim() ?? '';
+    if (c.isEmpty || !mounted) return;
+    _searchCtrl.text = c;
+    setState(() => _search = c);
+    final found = _products.where((p) => p.barcode == c).length;
+    toast(
+      context,
+      found > 0
+          ? 'الباركود يطابق $found منتج — سعّره مباشرة'
+          : 'لا يوجد منتج بهذا الباركود ($c)',
+      warning: found == 0,
+    );
   }
 
   @override
@@ -133,36 +147,9 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
           '٣. التسعير والتكلفة (التجزئة والجملة)',
           style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: ActionChip(
-              visualDensity: VisualDensity.compact,
-              backgroundColor: A2Z.commerceSoftOf(context),
-              side: BorderSide(
-                color: A2Z.commerceOf(context).withValues(alpha: 0.3),
-              ),
-              label: _openingStore
-                  ? SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: A2Z.commerceOf(context),
-                      ),
-                    )
-                  : Text(
-                      'واجهة العميل',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w900,
-                        color: A2Z.commerceOf(context),
-                      ),
-                    ),
-              onPressed: _openingStore ? null : _openCustomerPreview,
-            ),
-          ),
-        ],
+        // v16.40 (بلاغ العميل): حُذف شريح «واجهة العميل» من الزاوية اليسرى —
+        // البحث وزر الباركود بنفس الصف هما إجراء الشاشة، ومعاينة العميل تُفتح
+        // من بوابة التاجر.
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -182,24 +169,59 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
                 children: [
-                  TextField(
-                    controller: _searchCtrl,
-                    style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-                    decoration: methodInputDecoration(
-                      context,
-                      hint: 'ابحث باسم الصنف أو القسم...',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      suffixIcon: _search.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                setState(() => _search = '');
-                              },
-                            )
-                          : null,
-                    ),
-                    onChanged: (v) => setState(() => _search = v),
+                  // v16.40 (بلاغ العميل): حقل البحث + زر الباركود بنفس الصف — كان البحث
+                  // وحده بلا ماسح؛ الآن الكاميرا تملأ البحث فوراً كسائر الشاشات.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchCtrl,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: A2Z.inkOf(context),
+                          ),
+                          decoration: methodInputDecoration(
+                            context,
+                            hint: 'ابحث باسم الصنف أو القسم...',
+                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                            suffixIcon: _search.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear_rounded, size: 18),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _search = '');
+                                    },
+                                  )
+                                : null,
+                          ),
+                          onChanged: (v) => setState(() => _search = v),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: 'مسح الباركود بالكاميرا',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: _scanBarcode,
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: A2Z.royalBlue.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: A2Z.royalBlue.withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.qr_code_scanner_rounded,
+                              size: 24,
+                              color: A2Z.royalBlue,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   if (list.isEmpty)
@@ -758,6 +780,20 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     ),
                   ],
                 ),
+              ),
+              // v16.40 (بلاغ العميل «تحكم كامل — حذف من كل شاشة»): حذف
+              // المنتج من شاشة التسعير مباشرة — بنفس مسار التأكيد في
+              // شاشة الإدخال.
+              IconButton(
+                tooltip: 'حذف «${p.name}»',
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 19,
+                  color: A2Z.destructiveOf(context),
+                ),
+                onPressed: () => context
+                    .findAncestorStateOfType<_MethodStep3ViewState>()
+                    ?.deleteProduct(p),
               ),
               const SizedBox(width: 6),
               InkWell(

@@ -2091,7 +2091,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 ),
                 child: Row(
                   children: [
-                    const Text('🎉', style: TextStyle(fontSize: 14)),
+                    const Icon(Icons.savings_rounded, size: 15, color: A2Z.ok),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -2409,7 +2409,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                   ),
                   child: Row(
                     children: [
-                      const Text('🤖', style: TextStyle(fontSize: 13)),
+                      const Icon(Icons.smart_toy_rounded, size: 15, color: A2Z.royalBlue),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(

@@ -11,11 +11,17 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 
-/// ألوان الخطوات الثلاث — من الملف المرجعي حرفياً
+/// ألوان الخطوات الثلاث — v16.40 (بلاغ العميل): وُحّدت على هوية A2Z الرسمية
+/// بدل ألوان الملف المرجعي الدخيلة (زمردي 059669 / كهرماني F59E0B / بنفسجي 7C3AED
+/// من لوحة Tailwind لا تنتمي لهوية التطبيق). كل قيمة الآن من نظام التصميم:
+///   الخطوة ١ الإدخال    → الأزرق الملكي (A2Z.royalBlue)
+///   الخطوة ٢ الكميات    → الأزرق العميق (A2Z.gradC)
+///   الخطوة ٣ التسعير    → الذهبي الداكن (A2Z.goldDark — لون المال في الهوية)
+///   بطاقات التشكيلات    → الكحلي (من تدرج الهوية 0A1F44→1E3A8A)
 const Color k123Blue = Color(0xFF1565C0);
-const Color k123Emerald = Color(0xFF059669);
-const Color k123Amber = Color(0xFFF59E0B);
-const Color k123Purple = Color(0xFF7C3AED); // v16.19 بطاقات التشكيلات — كما في الملف المرجعي المحدّث
+const Color k123Emerald = Color(0xFF0D47A1);
+const Color k123Amber = Color(0xFFAA771C);
+const Color k123Purple = Color(0xFF1E3A8A); // v16.19 بطاقات التشكيلات — حُوّلت للكحلي في v16.40
 
 /// صورة مصغرة للمنتج: الصورة الملتقطة إن وجدت وإلا رمز المنتج
 class ProductThumb123 extends StatelessWidget {

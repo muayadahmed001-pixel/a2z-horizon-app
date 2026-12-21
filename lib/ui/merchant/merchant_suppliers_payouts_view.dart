@@ -178,7 +178,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'تم سداد المورّد بنجاح 🎉',
+                        'تم سداد المورّد بنجاح',
                         style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: A2Z.inkOf(context)),
                       ),
                       const SizedBox(height: 6),

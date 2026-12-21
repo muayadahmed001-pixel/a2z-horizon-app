@@ -538,13 +538,13 @@ void main() {
         ],
         <double>[28, 22, 18, 15, 14, 12, 10.5],
       );
-      expect(A2ZBrand.primaryCommerce, const Color(0xFFFF4D00));
-      expect(A2ZBrand.deep, const Color(0xFFED4B12));
-      expect(A2ZBrand.soft, const Color(0xFFFFF2EC));
-      expect(A2ZBrand.border, const Color(0xFFFFD8C7));
+      expect(A2ZBrand.primaryCommerce, const Color(0xFF1565C0)); // v16.40: هوية زرقاء ملكية
+      expect(A2ZBrand.deep, const Color(0xFF0D47A1)); // v16.40: هوية زرقاء عميقة
+      expect(A2ZBrand.soft, const Color(0xFFE3F2FD)); // v16.40
+      expect(A2ZBrand.border, const Color(0xFF90CAF9)); // v16.40
       expect(A2ZBrand.ctaGradient.colors, const <Color>[
-        Color(0xFFFF5A14),
-        Color(0xFFFF4500),
+        Color(0xFF1E88E5), // v16.40: تدرج الهوية الأزرق الملكي
+        Color(0xFF0D47A1),
       ]);
       expect(A2ZMotion.fast.inMilliseconds, inInclusiveRange(150, 250));
       expect(A2ZMotion.base.inMilliseconds, inInclusiveRange(150, 250));

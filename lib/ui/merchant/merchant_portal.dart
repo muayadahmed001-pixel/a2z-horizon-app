@@ -1220,7 +1220,10 @@ class _MerchantHomeState extends State<_MerchantHome> {
                       builder: (context, constraints) => GridView.count(
                       crossAxisCount: A2ZResponsive.gridColumns(
                         constraints.maxWidth,
-                        compact: 2,
+                        // v16.40 (بلاغ العميل): الشبكة البيضاء 3 أعمدة دائماً حتى على
+                        // الهاتف — كانت عمودين فيضعف توزيع الأدوات التسع (3×3) بينما
+                        // صف الأزرار الذهبية أعلاها ثلاثة.
+                        compact: 3,
                         medium: 3,
                         expanded: 3,
                       ),
