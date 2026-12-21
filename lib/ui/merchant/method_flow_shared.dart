@@ -66,10 +66,12 @@ class MethodThumb extends StatelessWidget {
 }
 
 /// لون مميز لكل طريقة بيع (متوافق مع هوية A2Z)
+/// دورة 21 (مواصفة التوحيد #1): food_cafe كان برتقالي دخيل FF4D00 — صار الذهب الداكن
+/// للهوية (AA771C) نفس المستخدم في ثوابت k123 بدل الكهرماني الدخيل.
 Color saleMethodColor(String id, BuildContext context) {
   switch (id) {
     case 'food_cafe':
-      return const Color(0xFFFF4D00);
+      return A2Z.goldDark;
     case 'weight_price':
       return A2Z.okOf(context);
     case 'variants_color':

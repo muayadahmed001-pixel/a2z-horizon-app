@@ -904,9 +904,10 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
+                  // دورة 21 (مواصفة التوحيد #4): إيموجيات 🛵/🍳 محذوفة (✓ محرف نصي يبقى)
                   isDelivered
                       ? 'تم التسليم بنجاح ✓'
-                      : (isInDelivery ? 'في الطريق للعميل 🛵' : 'قيد التحضير والتجهيز 🍳'),
+                      : (isInDelivery ? 'في الطريق للعميل' : 'قيد التحضير والتجهيز'),
                   style: TextStyle(
                     color: isDelivered
                         ? A2Z.okOf(context)

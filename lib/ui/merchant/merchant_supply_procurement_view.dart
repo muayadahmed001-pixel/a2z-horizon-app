@@ -569,7 +569,7 @@ class _MerchantSupplyProcurementViewState
           border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.35)),
         ),
         child: Text(
-          'بانتظار الموافقة ⏳',
+          'بانتظار الموافقة', // دورة 21: إيموجي ⏳ محذوف (مواصفة التوحيد #4)
           style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
         ),
       );

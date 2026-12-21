@@ -2888,26 +2888,40 @@ class _MerchantMenuState extends State<_MerchantMenu> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (stores.length > 1 && widget.onSelectStore != null) ...[
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        ChoiceChip(
-                          label: const Text('كافة الفروع', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
-                          selected: widget.activeStoreId == null,
-                          onSelected: (_) => widget.onSelectStore!(null),
-                        ),
-                        const SizedBox(width: 6),
-                        ...stores.map((s) => Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: ChoiceChip(
-                            label: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
-                            selected: widget.activeStoreId == s.id,
-                            onSelected: (_) => widget.onSelectStore!(s.id),
-                          ),
-                        )),
-                      ],
+                  // دورة 21 (مواصفة التوحيد #2): منتقي الفروع — من صف شرائح قابل للقص إلى قائمة منسدلة
+                  DropdownButtonFormField<int?>(
+                    key: ValueKey('menu-branch-${widget.activeStoreId}'),
+                    initialValue: widget.activeStoreId,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'فرع المتجر',
+                      prefixIcon: const Icon(Icons.storefront_rounded),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
+                    items: [
+                      DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text(
+                          scopedProducts.isEmpty
+                              ? 'كافة الفروع (لا منتجات)'
+                              : (scopedProducts.length == 1
+                                  ? 'كافة الفروع (منتج واحد)'
+                                  : (scopedProducts.length == 2
+                                      ? 'كافة الفروع (منتجان)'
+                                      : 'كافة الفروع (${scopedProducts.length} منتجات)')),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      ...stores.map((s) => DropdownMenuItem<int?>(
+                        value: s.id,
+                        child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      )),
+                    ],
+                    onChanged: (v) => widget.onSelectStore!(v),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -4319,26 +4333,41 @@ class _MerchantOrdersState extends State<_MerchantOrders> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (stores.length > 1 && widget.onSelectStore != null) ...[
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        ChoiceChip(
-                          label: const Text('كافة الفروع', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
-                          selected: widget.activeStoreId == null,
-                          onSelected: (_) => widget.onSelectStore!(null),
-                        ),
-                        const SizedBox(width: 6),
-                        ...stores.map((s) => Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: ChoiceChip(
-                            label: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
-                            selected: widget.activeStoreId == s.id,
-                            onSelected: (_) => widget.onSelectStore!(s.id),
-                          ),
-                        )),
-                      ],
+                  // دورة 21 (مواصفة التوحيد #2): منتقي الفروع كان صف شرائح أفقياً قابلاً للقص —
+                  // صار قائمة منسدلة واحدة تعرض كل الفروع بلا تمرير.
+                  DropdownButtonFormField<int?>(
+                    key: ValueKey('orders-branch-${widget.activeStoreId}'),
+                    initialValue: widget.activeStoreId,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'فرع المتجر',
+                      prefixIcon: const Icon(Icons.storefront_rounded),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
+                    items: [
+                      DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text(
+                          allOrders.isEmpty
+                              ? 'كافة الفروع (لا طلبات)'
+                              : (allOrders.length == 1
+                                  ? 'كافة الفروع (طلب واحد)'
+                                  : (allOrders.length == 2
+                                      ? 'كافة الفروع (طلبان)'
+                                      : 'كافة الفروع (${allOrders.length} طلبات)')),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      ...stores.map((s) => DropdownMenuItem<int?>(
+                        value: s.id,
+                        child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      )),
+                    ],
+                    onChanged: (v) => widget.onSelectStore!(v),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -4353,19 +4382,30 @@ class _MerchantOrdersState extends State<_MerchantOrders> {
                 const SizedBox(height: 14),
 
                 if (_viewMode == 0) ...[
-                  // فلاتر الحالات مع العدادات الحية
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterChip('ALL', 'الكل (${counts["ALL"]})'),
-                        _buildFilterChip('PENDING', 'بانتظار التأكيد (${counts["PENDING"]})'),
-                        _buildFilterChip('CONFIRMED', 'مؤكد (${counts["CONFIRMED"]})'),
-                        _buildFilterChip('IN_DELIVERY', 'قيد التوصيل (${counts["IN_DELIVERY"]})'),
-                        _buildFilterChip('DELIVERED', 'تم التسليم (${counts["DELIVERED"]})'),
-                        _buildFilterChip('CANCELLED', 'ملغي (${counts["CANCELLED"]})'),
-                      ],
+                  // دورة 21 (مواصفة التوحيد #2): فلاتر الحالات الست كانت صف شرائح أفقياً قابلاً للقص
+                  // مع عدادات حية — صارت قائمة منسدلة واحدة بنفس العدادات (نفس نمط تصفية
+                  // الفواتير وسجل الحركات في دورة 20).
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('order-status-filter-$_filter'),
+                    initialValue: _filter,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: InputDecoration(
+                      labelText: 'تصفية الطلبات حسب الحالة',
+                      prefixIcon: const Icon(Icons.filter_list_rounded),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
+                    items: [
+                      DropdownMenuItem(value: 'ALL', child: _filterOption(Icons.list_alt_rounded, 'الكل', counts['ALL']!)),
+                      DropdownMenuItem(value: 'PENDING', child: _filterOption(Icons.schedule_rounded, 'بانتظار التأكيد', counts['PENDING']!)),
+                      DropdownMenuItem(value: 'CONFIRMED', child: _filterOption(Icons.check_circle_outline_rounded, 'مؤكد', counts['CONFIRMED']!)),
+                      DropdownMenuItem(value: 'IN_DELIVERY', child: _filterOption(Icons.two_wheeler_rounded, 'قيد التوصيل', counts['IN_DELIVERY']!)),
+                      DropdownMenuItem(value: 'DELIVERED', child: _filterOption(Icons.task_alt_rounded, 'تم التسليم', counts['DELIVERED']!)),
+                      DropdownMenuItem(value: 'CANCELLED', child: _filterOption(Icons.cancel_outlined, 'ملغي', counts['CANCELLED']!)),
+                    ],
+                    onChanged: (v) => setState(() => _filter = v ?? 'ALL'),
                   ),
                   const SizedBox(height: 14),
                   if (filteredOrders.isEmpty)
@@ -4393,21 +4433,15 @@ class _MerchantOrdersState extends State<_MerchantOrders> {
     );
   }
 
-  Widget _buildFilterChip(String key, String label) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 6),
-      child: Tooltip(
-        message: 'تصفية الطلبات: $label',
-        child: ChoiceChip(
-          label: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-          selected: _filter == key,
-          onSelected: (_) => setState(() => _filter = key),
-          // v16.29.1 (QA): ارتفاع بصري ولمس ≥44 (كان 38)
-          materialTapTargetSize: MaterialTapTargetSize.padded,
-          visualDensity: VisualDensity.standard,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-        ),
-      ),
+  /// صف خيار تصفية الحالة داخل القائمة المنسدلة: أيقونة + الاسم + العداد الحي
+  Widget _filterOption(IconData icon, String label, int count) {
+    return Row(
+      children: [
+        Icon(icon, size: 17),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Text('($count)', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5)),
+      ],
     );
   }
 }
@@ -4579,7 +4613,17 @@ class _FullOrderCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Flexible(
-                  child: Text('⏱️ ${_elapsedLabel(DateTime.tryParse(order.createdAt) ?? DateTime.now())}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  // دورة 21 (مواصفة التوحيد #4): إيموجي الساعة ⏱️ نُصاً → أيقونة Material
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.schedule_rounded, size: 13, color: A2Z.ink3Of(context)),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(_elapsedLabel(DateTime.tryParse(order.createdAt) ?? DateTime.now()), style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 8),
                 // الدفع: isPrepaid يوحّد WALLET/DIGITAL كمحفظة، وCASH كنقداً
@@ -5553,7 +5597,8 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                           _buildStoreActionBtn(
                             icon: Icons.pending_actions_rounded,
                             label: 'رصيد مستحق',
-                            color: const Color(0xFFFBBF24),
+                            // دورة 21 (مواصفة التوحيد #1): كان كهرماني دخيل FBBF24 — ذهب الهوية
+                            color: A2Z.gold,
                             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MerchantPendingView())),
                           ),
                         ],

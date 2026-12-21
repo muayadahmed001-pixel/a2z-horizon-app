@@ -1053,7 +1053,8 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                     subtitle: Text('${p.bankName}\n${p.accountIban}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                     isThreeLine: true,
                     trailing: StatusChip(
-                      isApproved ? 'تم الصرف ✅' : (isPending ? 'قيد التدقيق ⏳' : 'مرفوض ❌'),
+                      // دورة 21 (مواصفة التوحيد #4): إيموجيات ✅/⏳/❌ محذوفة من النص
+                      isApproved ? 'تم الصرف' : (isPending ? 'قيد التدقيق' : 'مرفوض'),
                       tone: isApproved ? 'ok' : (isPending ? 'warn' : 'bad'),
                       small: true,
                     ),
