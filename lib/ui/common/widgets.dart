@@ -1351,7 +1351,7 @@ class QrVisual extends StatelessWidget {
           dataModuleShape: QrDataModuleShape.square,
           color: Color(0xFF0A1F44),
         ),
-        semanticsLabel: 'رمز الدفع QR',
+        semanticsLabel: 'رمز QR',
       ),
     );
   }

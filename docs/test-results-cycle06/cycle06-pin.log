@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> a2z-horizon-api@1.0.0 test:delivery-pin
+> node --import tsx tests/delivery-pin.test.ts
+
+delivery PIN helper tests passed

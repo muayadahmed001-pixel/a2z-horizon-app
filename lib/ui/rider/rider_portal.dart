@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:geolocator/geolocator.dart';
+import 'dart:async';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -66,7 +68,7 @@ class _RiderPortalState extends State<RiderPortal> {
     final tabs = [
       _RiderHome(onGoTab: (t) => setState(() => tab = t)),
       const _RiderQueue(),
-      const _RiderActive(),
+      _RiderActive(isVisible: tab == 2),
       const RiderHistoryEarningsView(),
       const _RiderProfile(),
     ];
@@ -190,7 +192,7 @@ class _RiderQueue extends StatelessWidget {
       body: RefreshIndicator(
         onRefresh: () async => app.bump(),
         child: FutureBuilder<List<Order>>(
-          future: app.repo.queueForDrivers(),
+          future: app.repo.queueForDrivers(riderId: app.me?.id),
           builder: (context, snap) {
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل طابور المهام', onRetry: () => app.bump());
@@ -211,8 +213,104 @@ class _RiderQueue extends StatelessWidget {
 }
 
 // ==================== مهمتي النشطة ====================
-class _RiderActive extends StatelessWidget {
-  const _RiderActive();
+class _RiderActive extends StatefulWidget {
+  final bool isVisible;
+  const _RiderActive({required this.isVisible});
+
+  @override
+  State<_RiderActive> createState() => _RiderActiveState();
+}
+
+class _RiderActiveState extends State<_RiderActive> with WidgetsBindingObserver {
+  Timer? _locationTimer;
+  bool _publishingLocation = false;
+  DateTime? _lastLocationAttempt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startLocationTimer();
+  }
+
+  void _startLocationTimer() {
+    _locationTimer?.cancel();
+    if (!widget.isVisible || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    _locationTimer = Timer.periodic(const Duration(seconds: 30), (_) => _publishActiveLocation());
+  }
+
+  @override
+  void didUpdateWidget(covariant _RiderActive oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible != widget.isVisible) {
+      if (widget.isVisible) {
+        _startLocationTimer();
+        _publishActiveLocation();
+      } else {
+        _locationTimer?.cancel();
+        _locationTimer = null;
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.isVisible) {
+      _startLocationTimer();
+      _publishActiveLocation();
+    } else {
+      _locationTimer?.cancel();
+      _locationTimer = null;
+    }
+  }
+
+  Future<void> _publishActiveLocation() async {
+    if (!mounted || !widget.isVisible || _publishingLocation || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    final now = DateTime.now();
+    if (_lastLocationAttempt != null && now.difference(_lastLocationAttempt!) < const Duration(seconds: 25)) return;
+    _lastLocationAttempt = now;
+    _publishingLocation = true;
+    try {
+      final app = context.read<AppState>();
+      final user = app.me;
+      if (user == null || !app.serverOnline) return;
+      final tasks = await app.repo.orders(riderId: user.id, statuses: [OrderStatus.inDelivery]);
+      final remoteTasks = <Order>[];
+      for (final order in tasks) {
+        if (await app.repo.remoteOrderId(order.id) != null) remoteTasks.add(order);
+      }
+      if (remoteTasks.isEmpty) return;
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return;
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
+      );
+      // لا نرسل إحداثيات ذات دقة ضعيفة كي لا نعرض للعميل موقعاً مضللاً.
+      if (!position.latitude.isFinite || !position.longitude.isFinite || !position.accuracy.isFinite || position.accuracy > 100) return;
+      for (final order in remoteTasks) {
+        if (!mounted) return;
+        await app.updateServerDriverLocation(
+          localOrderId: order.id,
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracyMeters: position.accuracy,
+        );
+      }
+    } catch (_) {
+      // الموقع اختياري؛ فشل GPS لا يوقف مراحل الطلب أو التسليم.
+    } finally {
+      _publishingLocation = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _locationTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -227,10 +325,22 @@ class _RiderActive extends StatelessWidget {
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل المهمة النشطة', onRetry: () => app.bump());
             final active = snap.data ?? [];
-      if (active.isEmpty) return const EmptyState(icon: '', title: 'لا مهمة نشطة', sub: 'اقبل مهمة من الطابور لتظهر هنا وتتابعها حتى التسليم');
+            if (active.isEmpty) return const EmptyState(icon: '', title: 'لا مهمة نشطة', sub: 'اقبل مهمة من الطابور لتظهر هنا وتتابعها حتى التسليم');
             return ListView(
               padding: const EdgeInsets.all(16),
-              children: active.map((o) => _TaskCard(o: o, mode: 'deliver')).toList(),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+                  child: const Row(children: [
+                    Icon(Icons.location_on_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('للطلبات المرتبطة بالخادم فقط: يُرسل GPS عند فتح تبويب المهمة النشطة ووجود طلب قيد التوصيل. يتوقف عند مغادرة التبويب أو انتقال التطبيق للخلفية.', style: TextStyle(fontSize: 11.5, height: 1.4))),
+                  ]),
+                ),
+                ...active.map((o) => _TaskCard(o: o, mode: 'deliver')),
+              ],
             );
           },
         ),
@@ -348,8 +458,12 @@ class _TaskCard extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 10),
                                 A2ZDeliveryMapView(
-                                  orderCode: 'ORD-${o.id}',
+                                  orderCode: o.orderCode,
                                   customerAddress: o.address,
+                                  customerLat: o.deliveryLat,
+                                  customerLng: o.deliveryLng,
+                                  storeLat: store?.lat,
+                                  storeLng: store?.lng,
                                   storeName: store?.name,
                                 ),
                                 const SizedBox(height: 16),
@@ -414,11 +528,29 @@ class _TaskCard extends StatelessWidget {
                         children: [
                           const Text('أتعاب المهمة', style: TextStyle(fontSize: 11)),
                           const Spacer(),
-                          Text(Money.fmt(o.deliveryFee, withSymbol: true), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.okOf(context), fontFamily: 'A2Z')),
+                          Text(Money.fmt(o.deliveryFee, withSymbol: true, cur: o.currency), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.okOf(context), fontFamily: 'A2Z')),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text('المسار المباشر يتوفر عند تفعيل تحديد الموقع', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                      const SizedBox(height: 8),
+                      if (o.deliveryLat != null && o.deliveryLng != null)
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final uri = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${o.deliveryLat},${o.deliveryLng}&travelmode=driving');
+                              try {
+                                final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                if (!opened && context.mounted) toast(context, 'تعذر فتح تطبيق الملاحة', error: true);
+                              } catch (_) {
+                                if (context.mounted) toast(context, 'تعذر فتح تطبيق الملاحة', error: true);
+                              }
+                            },
+                            icon: const Icon(Icons.navigation_outlined, size: 18),
+                            label: const Text('ابدأ الملاحة إلى العميل', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                          ),
+                        )
+                      else
+                        Text('لم يحدد العميل إحداثيات GPS؛ استخدم العنوان النصي واتصل به لتأكيد الموقع.', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                     ],
                   ),
                 ),
@@ -479,11 +611,11 @@ class _TaskCard extends StatelessWidget {
 
               const SizedBox(height: 8),
               Row(children: [
-                Text('أتعابك الصافية: ${Money.fmt(o.deliveryFee, withSymbol: true)}',
+                Text('أتعابك الصافية: ${Money.fmt(o.deliveryFee, withSymbol: true, cur: o.currency)}',
                     style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.okOf(context))),
                 const Spacer(),
                 Text(
-                  !o.isPrepaid ? 'حصّل: ${Money.fmt(o.grandTotal, withSymbol: true)}' : 'المبلغ محجوز بالأمانة',
+                  !o.isPrepaid ? 'حصّل: ${Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency)}' : 'المبلغ محجوز بالأمانة',
                   style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
                 ),
               ]),
@@ -496,7 +628,7 @@ class _TaskCard extends StatelessWidget {
                     final ok = await confirmMoney(
                       context,
                       title: 'قبول المهمة',
-                      amountLine: '${o.code} — أتعاب ${Money.fmt(o.deliveryFee, withSymbol: true)}',
+                      amountLine: '${o.code} — أتعاب ${Money.fmt(o.deliveryFee, withSymbol: true, cur: o.currency)}',
                       sub: 'تُصرف الأتعاب لمحفظتك فور تسجيل التسليم الصحيح',
                       confirmLabel: 'أقبل المهمة',
                     );
@@ -530,7 +662,7 @@ class _TaskCard extends StatelessWidget {
   /// موقع الكابتن الحقيقي — يختار نقطة الاستئناف بنفسه بدل افتراضها
   Widget _buildIssueResumeActions(BuildContext context, AppState app, Order o) {
     Future<void> resume(String stage) async {
-      final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: stage);
+      final r = await _updateRiderStage(app, o, stage);
       if (!context.mounted) return;
       toast(context, r.message, error: !r.ok);
       app.bump();
@@ -614,12 +746,18 @@ class _TaskCard extends StatelessWidget {
     );
   }
 
+  Future<OpResult> _updateRiderStage(AppState app, Order o, String stage) async {
+    final serverResult = await app.serverOrderStageAction(o.id, stage);
+    if (serverResult != null) return serverResult;
+    return app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: stage);
+  }
+
   Widget _buildStageActionButton(BuildContext context, AppState app, Order o, String stage, User? customer) {
     if (stage == 'HEADING_TO_STORE' || stage == 'ACCEPTED') {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
         onPressed: () async {
-          final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'ARRIVED_STORE');
+          final r = await _updateRiderStage(app, o, 'ARRIVED_STORE');
           if (!context.mounted) return;
           toast(context, r.message, error: !r.ok);
           app.bump();
@@ -631,7 +769,7 @@ class _TaskCard extends StatelessWidget {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primaryOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
         onPressed: () async {
-          final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'PICKED_UP');
+          final r = await _updateRiderStage(app, o, 'PICKED_UP');
           if (!context.mounted) return;
           toast(context, r.message, error: !r.ok);
           app.bump();
@@ -643,7 +781,7 @@ class _TaskCard extends StatelessWidget {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
         onPressed: () async {
-          final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'HEADING_TO_CLIENT');
+          final r = await _updateRiderStage(app, o, 'HEADING_TO_CLIENT');
           if (!context.mounted) return;
           toast(context, r.message, error: !r.ok);
           app.bump();
@@ -655,7 +793,7 @@ class _TaskCard extends StatelessWidget {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.infoOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
         onPressed: () async {
-          final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'ARRIVED_CLIENT');
+          final r = await _updateRiderStage(app, o, 'ARRIVED_CLIENT');
           if (!context.mounted) return;
           toast(context, r.message, error: !r.ok);
           app.bump();
@@ -683,6 +821,8 @@ class _TaskCard extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
       barrierLabel: 'إغلاق',
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
@@ -721,11 +861,43 @@ class _TaskCard extends StatelessWidget {
                       Icon(Icons.payments, color: A2Z.warnOf(ctx)),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true)} نقداً أولاً!',
+                        child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency)} نقداً أولاً!',
                             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.warnOf(ctx))),
                       ),
                     ]),
                   ),
+                OutlinedButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () {
+                          Navigator.of(ctx).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => A2ZQrScannerSheet(
+                                title: 'مسح رمز تسليم العميل',
+                                onScanned: (raw) {
+                                  final pin = deliveryPinFromQrPayload(
+                                    payload: raw,
+                                    expectedOrderCode: o.orderCode,
+                                  );
+                                  if (pin != null) {
+                                    setSheetState(() {
+                                      pinCtrl.text = pin;
+                                      errorText = null;
+                                    });
+                                  } else {
+                                    setSheetState(() {
+                                      errorText = 'رمز QR غير صالح أو لا يخص هذا الطلب. أدخل رمز الطلب الصحيح.';
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: const Text('مسح QR من تطبيق العميل'),
+                ),
+                const SizedBox(height: 8),
                 TextField(
                   controller: pinCtrl,
                   keyboardType: TextInputType.number,
@@ -758,7 +930,7 @@ class _TaskCard extends StatelessWidget {
                             errorText = null;
                           });
                           // طلبات الخادم تُسلَّم عبر الخادم (قيد 2105 الحقيقي هناك) وإلا المحرك المحلي
-                          final sr = await app.serverOrderAction(o.id, 'deliver');
+                          final sr = await app.serverOrderAction(o.id, 'deliver', extra: {'pin': pin});
                           final res = sr ??
                               await app.orders.deliver(
                                 riderId: app.me!.id,
@@ -792,7 +964,7 @@ class _TaskCard extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ).whenComplete(pinCtrl.dispose);
   }
 
   /// بلاغ تعثر التوصيل — الأسباب في قائمة منسدلة (كانت 5 أسطر راديو تستهلك الارتفاع
@@ -866,7 +1038,8 @@ class _TaskCard extends StatelessWidget {
                           setDialogState(() => busy = true);
                           final note = reasonCtrl.text.trim();
                           final finalReason = note.isNotEmpty ? '$selectedReason — $note' : selectedReason;
-                          final r = await app.orders.reportDeliveryIssue(riderId: app.me!.id, orderId: o.id, reason: finalReason);
+                          final remote = await app.serverOrderIssueAction(o.id, finalReason);
+                          final r = remote ?? await app.orders.reportDeliveryIssue(riderId: app.me!.id, orderId: o.id, reason: finalReason);
                           if (!ctx.mounted) return;
                           if (!r.ok) {
                             setDialogState(() => busy = false);
@@ -940,6 +1113,21 @@ class _RiderProfileState extends State<_RiderProfile> {
       if (plate != null) _plate = plate;
       if (range != null) _range = range;
     });
+    // المصدر الموثوق عند الاتصال هو ملف الكابتن الخادمي، لا إعدادات SQLite على جهاز واحد.
+    final remote = await app.fetchServerDriverProfile();
+    if (!mounted || remote == null) return;
+    setState(() {
+      _isOnline = remote['available'] == true;
+      _vehicleType = (remote['vehicleType'] ?? _vehicleType).toString();
+      _plate = (remote['plate'] ?? _plate).toString();
+      _range = (remote['rangeLabel'] ?? _range).toString();
+    });
+    await Future.wait([
+      _saveLocalSetting('online', _isOnline ? '1' : '0'),
+      _saveLocalSetting('vehicle', _vehicleType),
+      _saveLocalSetting('plate', _plate),
+      _saveLocalSetting('range', _range),
+    ]);
   }
 
   Future<void> _saveLocalSetting(String key, String value) async {
@@ -953,14 +1141,32 @@ class _RiderProfileState extends State<_RiderProfile> {
     }
   }
 
+  Future<void> _persistProfile() async {
+    final app = context.read<AppState>();
+    await Future.wait([
+      _saveLocalSetting('online', _isOnline ? '1' : '0'),
+      _saveLocalSetting('vehicle', _vehicleType),
+      _saveLocalSetting('plate', _plate),
+      _saveLocalSetting('range', _range),
+    ]);
+    if (!app.serverOnline) return;
+    final result = await app.saveServerDriverProfile(
+      available: _isOnline,
+      vehicleType: _vehicleType,
+      plate: _plate,
+      rangeLabel: _range,
+    );
+    if (!result.ok && mounted) toast(context, 'حُفظ محلياً ولم تتم المزامنة: ${result.message}', error: true);
+  }
+
   void _setOnline(bool v) {
     setState(() => _isOnline = v);
-    _saveLocalSetting('online', v ? '1' : '0');
+    _persistProfile();
   }
 
   void _setVehicle(String v) {
     setState(() => _vehicleType = v);
-    _saveLocalSetting('vehicle', v);
+    _persistProfile();
   }
 
   /// تحرير رقم اللوحة ونطاق التوصيل (كانا نصين ثابتين «7421 - صنعاء» / «أمانة العاصمة — 15 كم»)
@@ -988,8 +1194,7 @@ class _RiderProfileState extends State<_RiderProfile> {
                 _plate = plateCtrl.text.trim();
                 _range = rangeCtrl.text.trim();
               });
-              _saveLocalSetting('plate', _plate);
-              _saveLocalSetting('range', _range);
+              _persistProfile();
               toast(context, 'تم حفظ بيانات المركبة');
             },
             child: const Text('حفظ'),

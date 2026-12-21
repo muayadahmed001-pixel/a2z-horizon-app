@@ -4,13 +4,15 @@
 // ============================================================
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/pos_auth_code.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -25,6 +27,7 @@ import '../merchant/merchant_shift_handover_view.dart';
 // v16.18: دردشات الزبائن — للكاشير ومن يمنحه المالك صلاحية الرد
 import '../merchant/merchant_chat_inbox_view.dart';
 import 'pos_catalog_view.dart';
+import 'server_pos_view.dart';
 
 class PosPortal extends StatefulWidget {
   const PosPortal({super.key});
@@ -239,6 +242,11 @@ class _PosSellState extends State<_PosSell> {
       appBar: A2ZAppBar(
         title: 'نقطة البيع',
         actions: [
+          IconButton(
+            icon: const Icon(Icons.cloud_outlined),
+            tooltip: 'بيع رقمي متصل',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerPosView(cashier: true))),
+          ),
           IconButton(
             icon: const Icon(Icons.pause_circle_outline),
             tooltip: 'الطلبات المعلقة',
@@ -477,7 +485,7 @@ class _PosSellState extends State<_PosSell> {
                           minimumSize: const Size(0, 44),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        onPressed: () => _openCameraQrScanner(context, app),
+                        onPressed: () => _openCameraQrScanner(context),
                         icon: const Icon(Icons.qr_code_scanner),
             label: const Text('إدخال رمز تفويض العميل', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
@@ -662,6 +670,10 @@ class _PosSellState extends State<_PosSell> {
                                         toast(context, 'أدخل رمز تفويض العميل المكوّن من 6 أرقام', error: true);
                                         return;
                                       }
+                                    }
+                                    if (store.remoteId != null && store.remoteId!.isNotEmpty) {
+                                      toast(context, 'هذا فرع متصل. استخدم البيع الرقمي المتصل؛ بيع الأصناف والنقد الخادمي يحتاج التكامل.', error: true);
+                                      return;
                                     }
                                     final fee = mode == 'DIGITAL' ? (amt * feeBps ~/ 10000) : 0;
                                     final ok = await confirmMoney(
@@ -866,9 +878,9 @@ class _PosSellState extends State<_PosSell> {
     ];
   }
 
-  /// إدخال رمز تفويض المحفظة يدوياً — المسح بالكاميرا غير مفعّل في هذا الإصدار،
-  /// لذا نعرض إدخالاً صادقاً بدل إطار كاميرا وهمي وأزرار عملاء تجريبية (الديمو في وضع التطوير فقط).
-  void _openCameraQrScanner(BuildContext context, AppState app) {
+  /// مسح رمز تفويض العميل عبر QR حقيقي، مع إدخال يدوي بديل عند تعذر الكاميرا.
+  void _openCameraQrScanner(BuildContext context) {
+    var accepted = false;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -876,96 +888,66 @@ class _PosSellState extends State<_PosSell> {
       backgroundColor: A2Z.surfaceOf(context),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-      const Text('رمز تفويض محفظة العميل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
-            const SizedBox(height: 4),
-            Text(
-              'أدخل رمز التفويض المكوّن من 6 أرقام الذي يظهر في محفظة العميل',
-              style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: authCode,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 8),
-              decoration: const InputDecoration(labelText: 'رمز التفويض (6 خانات)', prefixIcon: Icon(Icons.pin), counterText: ''),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'رقم هاتف العميل', prefixIcon: Icon(Icons.phone_outlined)),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () {
-                if (authCode.text.trim().length != 6) {
-                  toast(ctx, 'أدخل رمز التفويض المكوّن من 6 أرقام', error: true);
-                  return;
-                }
-                Navigator.pop(ctx);
-              },
-              icon: const Icon(Icons.check_rounded),
-              label: const Text('استخدام الرمز'),
-            ),
-            if (kDebugMode) ...[
-              const SizedBox(height: 16),
-              const Text('محاكاة مسح كود عميل تجريبي (وضع التطوير فقط):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final codes = await app.repo.activeAuthCodes(3); // سارة
-                        if (!ctx.mounted) return;
-                        Navigator.pop(ctx);
-                        phone.text = '770000003';
-                        if (codes.isNotEmpty) {
-                          authCode.text = codes.first['code'] as String;
-                        } else {
-                          final r = await app.eng.createPosAuthCode(userId: 3, amount: 200000);
-                          authCode.text = (r.data['code'] ?? '888999') as String;
-                        }
-                        if (!context.mounted) return;
-            toast(context, 'تم مسح محفظة العميل: سارة العمري');
-                      },
-                      child: const Text('مسح كود سارة'),
-                    ),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+              const Text('مسح تفويض محفظة العميل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const SizedBox(height: 5),
+              Text('وجّه الكاميرا إلى رمز QR الذي يعرضه العميل في شاشة تفويض نقطة البيع.',
+                  style: TextStyle(fontSize: 12, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  height: 220,
+                  child: MobileScanner(
+                    onDetect: (capture) {
+                      if (accepted) return;
+                      String? value;
+                      for (final barcode in capture.barcodes) {
+                        value = posAuthCodeFromQr(barcode.rawValue);
+                        if (value != null) break;
+                      }
+                      if (value == null) return;
+                      accepted = true;
+                      authCode.text = value!;
+                      Navigator.of(ctx).pop();
+                      toast(context, 'تمت قراءة رمز التفويض');
+                    },
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final codes = await app.repo.activeAuthCodes(1); // زياد
-                        if (!ctx.mounted) return;
-                        Navigator.pop(ctx);
-                        phone.text = '770000001';
-                        if (codes.isNotEmpty) {
-                          authCode.text = codes.first['code'] as String;
-                        } else {
-                          final r = await app.eng.createPosAuthCode(userId: 1, amount: 500000);
-                          authCode.text = (r.data['code'] ?? '777666') as String;
-                        }
-                        if (!context.mounted) return;
-            toast(context, 'تم مسح محفظة العميل: زياد الشميري');
-                      },
-                      child: const Text('مسح كود زياد'),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ],
-          ],
-        ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: authCode,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                textAlign: TextAlign.center,
+                decoration: const InputDecoration(labelText: 'أو أدخل الرمز يدوياً (6 أرقام)', prefixIcon: Icon(Icons.pin), counterText: ''),
+              ),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'رقم هاتف العميل', prefixIcon: Icon(Icons.phone_outlined)),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () {
+                  if (!RegExp(r'^\d{6}$').hasMatch(authCode.text.trim())) {
+                    toast(ctx, 'أدخل رمز التفويض المكوّن من 6 أرقام', error: true);
+                    return;
+                  }
+                  Navigator.pop(ctx);
+                },
+                icon: const Icon(Icons.check_rounded),
+                label: const Text('استخدام الرمز'),
+              ),
+              ],
+            ),
+          ),
       ),
     );
   }
@@ -1675,7 +1657,7 @@ class _SystemOrderCard extends StatelessWidget {
                               Expanded(
                                 child: Text('${it.name} ×${it.qty}', style: TextStyle(fontWeight: isChecked ? FontWeight.w800 : FontWeight.w600, fontSize: 12.5)),
                               ),
-                              Text(Money.fmt(it.price * it.qty, withSymbol: true), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, fontFamily: 'A2Z')),
+                              Text(Money.fmt(it.lineTotal, withSymbol: true), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, fontFamily: 'A2Z')),
                             ],
                           ),
                         ),

@@ -1140,8 +1140,8 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => A2ZMapPickerSheet(
-        initialLat: _gpsLat ?? kYemenDefaultLat,
-        initialLng: _gpsLng ?? kYemenDefaultLng,
+        initialLat: _gpsLat,
+        initialLng: _gpsLng,
         onConfirm: (loc) {
           if (!mounted) return;
           setState(() {

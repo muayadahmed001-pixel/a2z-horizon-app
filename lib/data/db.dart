@@ -3,6 +3,7 @@
 // مطابقة معمارية مشروع الويب: جيوب + قيود مزدوجة + مفاتيح Idempotency
 // ============================================================
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:a2z_horizon/core/constants.dart' show Countries;
 import 'package:path/path.dart';
@@ -56,13 +57,46 @@ class Db {
     // كانت تُستدعى عند الإنشاء الجديد فقط فتُغيب جداول العروض والمعدِّلات والبنوك
     // عن أي جهاز رقّى من إصدار أقدم، وعمود minOrderSteps أُضيف سابقاً في موضع خاطئ.
     await createSchema(db);
-    try { await db.execute("ALTER TABLE orders ADD COLUMN deliveryPin TEXT NOT NULL DEFAULT '1234'"); } catch (_) {}
+    try { await db.execute('ALTER TABLE stores ADD COLUMN remoteId TEXT'); } catch (_) {}
+    // يمنع إنشاء أكثر من سجل محلي لنفس متجر الخادم بعد إعادة المزامنة.
+    try { await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_stores_remote_id ON stores(remoteId) WHERE remoteId IS NOT NULL AND remoteId != ''"); } catch (_) {}
+    try { await db.execute("ALTER TABLE orders ADD COLUMN deliveryPin TEXT NOT NULL DEFAULT ''"); } catch (_) {}
+    for (final table in ['products', 'product_variants']) {
+      final columns = await db.rawQuery('PRAGMA table_info($table)');
+      if (!columns.any((c) => c['name'] == 'remoteId')) {
+        await db.execute('ALTER TABLE $table ADD COLUMN remoteId TEXT');
+      }
+      await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_${table}_remote_id ON $table(remoteId) WHERE remoteId IS NOT NULL AND remoteId != ''");
+    }
+    // التخلص من الرمز الافتراضي المعروف في قواعد الأجهزة التي رُقّيت من إصدار قديم.
+    // نُصدر PIN عشوائياً تشفيرياً لكل طلب نشط مرة واحدة ولا نغيّره في كل تشغيل.
+    try {
+      final legacyPins = await db.query('orders', columns: ['id'], where: "(deliveryPin = '1234' OR deliveryPin = '') AND status IN ('PENDING', 'CONFIRMED', 'IN_DELIVERY') AND id NOT IN (SELECT localOrderId FROM remote_orders)");
+      final secureRandom = math.Random.secure();
+      for (final row in legacyPins) {
+        var pin = (1000 + secureRandom.nextInt(9000)).toString();
+        while (pin == '1234') { pin = (1000 + secureRandom.nextInt(9000)).toString(); }
+        await db.update('orders', {'deliveryPin': pin}, where: 'id = ?', whereArgs: [row['id']]);
+      }
+    } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN stage TEXT NOT NULL DEFAULT 'PENDING'"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN clientRating REAL"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN clientReview TEXT"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN pickedUpAt TEXT"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN orderType TEXT NOT NULL DEFAULT 'DELIVERY'"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN tableNumber INTEGER"); } catch (_) {}
+    try { await db.execute('ALTER TABLE orders ADD COLUMN deliveryLat REAL'); } catch (_) {}
+    try { await db.execute('ALTER TABLE orders ADD COLUMN deliveryLng REAL'); } catch (_) {}
+    try { await db.execute('ALTER TABLE orders ADD COLUMN driverLat REAL'); } catch (_) {}
+    try { await db.execute('ALTER TABLE orders ADD COLUMN driverLng REAL'); } catch (_) {}
+    try { await db.execute('ALTER TABLE orders ADD COLUMN driverLocationAt TEXT'); } catch (_) {}
+    try {
+      await db.update(
+        'notifications',
+        {'body': 'طلبك #ORD-1003 من مركز الوفاء في الطريق إليك. افتح تفاصيل الطلب للاطلاع على رمز الاستلام السري.'},
+        where: "body LIKE '%PIN: 1984%'",
+      );
+    } catch (_) {}
     // v16.19 (تدقيق): حالة توثيق رقم الهاتف للحساب المحلي — القيمة الافتراضية 1
     // تجعل كل حساب قائم (قديم أو ظل لحساب الخادم) موثَّقاً فلا يُغلق أي حساب
     // كان يعمل؛ حساب عميل جديد يُنشأ بلا خادم يبدأ غير موثَّق حتى رمز التحقق
@@ -309,6 +343,7 @@ class Db {
     try { await db.execute("ALTER TABLE products ADD COLUMN attributesJson TEXT NOT NULL DEFAULT ''"); } catch (_) {}
     try { await db.execute('ALTER TABLE product_categories ADD COLUMN parentCategoryId INTEGER'); } catch (_) {}
     try { await db.execute("ALTER TABLE order_items ADD COLUMN variantId INTEGER"); } catch (_) {}
+    try { await db.execute("ALTER TABLE order_items ADD COLUMN serverLineTotal INTEGER"); } catch (_) {}
     try {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS system_settings (
@@ -913,9 +948,10 @@ class Db {
         -- استعلام الإعلانات liveAds (s.city) يفشل بصمت فلا تظهر الإعلانات المدفوعة
         city TEXT NOT NULL DEFAULT 'صنعاء',
         currency TEXT NOT NULL DEFAULT 'YER',
+        remoteId TEXT,
         lat REAL,
         lng REAL,
-        deliveryRadiusKm INTEGER NOT NULL DEFAULT 15,
+        deliveryRadiusKm INTEGER NOT NULL DEFAULT 0,
         supportsMerchantDelivery INTEGER NOT NULL DEFAULT 1,
         supportsPlatformDelivery INTEGER NOT NULL DEFAULT 1,
         createdAt TEXT NOT NULL
@@ -948,6 +984,7 @@ class Db {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS products (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        remoteId TEXT,
         storeId INTEGER NOT NULL,
         sectionId INTEGER,
         categoryId INTEGER,
@@ -1028,7 +1065,12 @@ class Db {
         paymentMethod TEXT NOT NULL DEFAULT 'WALLET',
         status TEXT NOT NULL DEFAULT 'PENDING',
         stage TEXT NOT NULL DEFAULT 'PENDING',
-        deliveryPin TEXT NOT NULL DEFAULT '1234',
+        deliveryPin TEXT NOT NULL DEFAULT '',
+        deliveryLat REAL,
+        deliveryLng REAL,
+        driverLat REAL,
+        driverLng REAL,
+        driverLocationAt TEXT,
         clientRating REAL,
         clientReview TEXT,
         pickedUpAt TEXT,
@@ -1052,6 +1094,7 @@ class Db {
         name TEXT NOT NULL,
         price INTEGER NOT NULL,
         qty INTEGER NOT NULL,
+        serverLineTotal INTEGER,
         note TEXT NOT NULL DEFAULT '',
         variantId INTEGER
       )''');
@@ -1176,6 +1219,12 @@ class Db {
         storeId TEXT NOT NULL,
         status TEXT NOT NULL,
         updatedAt TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS remote_driver_queue (
+        userId INTEGER NOT NULL,
+        remoteOrderId TEXT NOT NULL,
+        PRIMARY KEY (userId, remoteOrderId)
       )''');
     await db.execute('''
       CREATE TABLE IF NOT EXISTS deposit_intents (
@@ -1482,6 +1531,7 @@ class Db {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS product_variants (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        remoteId TEXT,
         productId INTEGER NOT NULL,
         storeId INTEGER NOT NULL,
         optionsJson TEXT NOT NULL DEFAULT '',
@@ -2331,6 +2381,11 @@ class Db {
     ]) {
       try { await db.execute(sql); } catch (_) {}
     }
+    // القيم القديمة 15 كم كانت قيمة افتراضية للعرض، لا نطاقاً أدخله التاجر.
+    // لا نحولها إلى نطاق موثوق إذا لم يكن للمتجر موقع مسجل يمكن القياس منه.
+    try {
+      await db.execute("UPDATE stores SET deliveryRadiusKm = 0 WHERE deliveryRadiusKm = 15 AND (lat IS NULL OR lng IS NULL)");
+    } catch (_) {}
     try {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS delivery_offices (

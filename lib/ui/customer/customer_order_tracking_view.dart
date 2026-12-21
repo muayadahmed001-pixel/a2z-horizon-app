@@ -188,12 +188,19 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   _buildStoreHeaderCard(o, storeName, storeCategory),
                   const SizedBox(height: A2ZSpace.md),
 
-                  // خريطة التوصيل الحية التفاعلية (REQ: Map-Kit Parity)
+                  // مواقع المتجر والعميل والكابتن عند توفر GPS خادمي حديث
                   if (isActive) ...[
                     A2ZDeliveryMapView(
-                      orderCode: 'ORD-${o.id}',
+                      orderCode: o.orderCode,
                       storeName: storeName,
+                      storeLat: store?.lat,
+                      storeLng: store?.lng,
                       customerAddress: o.address,
+                      customerLat: o.deliveryLat,
+                      customerLng: o.deliveryLng,
+                      driverLat: o.driverLat,
+                      driverLng: o.driverLng,
+                      driverLocationAt: o.driverLocationAt,
                       onCallDriver: () => _contactRider(o, whatsapp: false),
                     ),
                     const SizedBox(height: A2ZSpace.md),
@@ -357,11 +364,11 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
-                builder: (_) => CustomerRollingPinQrSheet(orderCode: 'ORD-${o.id}', initialPin: pin),
+                builder: (_) => CustomerRollingPinQrSheet(orderCode: o.orderCode, initialPin: pin),
               );
             },
             icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-            label: const Text('عرض رمز وكود QR الدوار', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+            label: const Text('عرض رمز تأكيد الاستلام وQR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
           ),
           const SizedBox(height: A2ZSpace.sm),
           Text(
@@ -648,7 +655,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                     ),
                     const SizedBox(width: A2ZSpace.sm),
                     Text(
-                      Money.fmt(item.price * item.qty, withSymbol: true, cur: o.currency),
+                      Money.fmt(item.lineTotal, withSymbol: true, cur: o.currency),
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 12.5,

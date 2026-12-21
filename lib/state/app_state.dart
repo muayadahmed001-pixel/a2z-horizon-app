@@ -246,69 +246,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  /// تحويل بيانات الطلب من الـ API إلى نموذج Order
-  Order _parseOrder(Map<String, dynamic> m) {
-    final rawId = m['id'];
-    int parsedId;
-    if (rawId is int) {
-      parsedId = rawId;
-    } else if (rawId is String) {
-      parsedId = int.tryParse(rawId) ?? rawId.hashCode.abs();
-    } else {
-      parsedId = 0;
-    }
 
-    int totalMinor = 0;
-    if (m['total'] is int) {
-      totalMinor = m['total'] as int;
-    } else if (m['total'] != null) {
-      totalMinor = Money.parse(m['total'].toString());
-    }
-
-    int feeMinor = 0;
-    if (m['deliveryFee'] is int) {
-      feeMinor = m['deliveryFee'] as int;
-    } else if (m['deliveryFee'] != null) {
-      feeMinor = Money.parse(m['deliveryFee'].toString());
-    }
-
-    return Order(
-      id: parsedId,
-      code: (m['orderNumber'] ?? m['code'] ?? '').toString(),
-      customerId: me?.id ?? 0,
-      storeId: m['storeId'] is int ? m['storeId'] as int : 0,
-      merchantId: m['merchantId'] is int ? m['merchantId'] as int : 0,
-      riderId: m['riderId'] as int?,
-      total: totalMinor < 0 ? 0 : totalMinor,
-      deliveryFee: feeMinor < 0 ? 0 : feeMinor,
-      commission: (m['commission'] ?? 0) as int,
-      currency: (m['currency'] ?? 'YER').toString(),
-      // الخادم يسمي الدفع الرقمي DIGITAL والمحرك المحلي WALLET — نوحّد الاسم هنا
-      // مرة واحدة حتى تقرأ كل الشاشات (الإيصال، الكابتن، التاجر، التحليلات)
-      // «مدفوع من المحفظة» بدل «نقداً عند الاستلام».
-      paymentMethod: _normalizePaymentMethod(m['paymentMethod']),
-      status: (m['status'] ?? 'PENDING').toString(),
-      stage: (m['stage'] ?? m['status'] ?? 'PENDING').toString(),
-      deliveryPin: (m['deliveryPin'] ?? '1234').toString(),
-      orderType: (m['orderType'] ?? 'DELIVERY').toString(),
-      tableNumber: m['tableNumber'] as int?,
-      clientRating: m['clientRating'] != null ? (m['clientRating'] as num).toDouble() : null,
-      clientReview: m['clientReview'] as String?,
-      pickedUpAt: m['pickedUpAt'] as String?,
-      address: (m['address'] ?? '').toString(),
-      note: (m['note'] ?? '').toString(),
-      createdAt: (m['createdAt'] ?? '').toString(),
-      updatedAt: (m['updatedAt'] ?? m['createdAt'] ?? '').toString(),
-    );
-  }
-
-  /// توحيد أسماء طريقة الدفع: DIGITAL (الخادم) ≡ WALLET (المحرك المحلي)
-  static String _normalizePaymentMethod(dynamic raw) {
-    final v = (raw ?? 'WALLET').toString().toUpperCase();
-    if (v == 'DIGITAL' || v == 'WALLET' || v == 'CARD' || v == 'EWALLET') return 'WALLET';
-    if (v == 'CASH' || v == 'COD') return 'CASH';
-    return 'WALLET';
-  }
 
   /// في إصدارات الإنتاج لا يُسمح بالدخول المحلي (أوفلاين) بحساب إدارة —
   /// كلمة مرور حساب الإدارة التجريبي معروفة في الكود المصدري، والدخول
@@ -879,8 +817,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// إصلاح P0: تثبيت/تحديث متجر قادم من الخادم في قاعدة الجهاز المحلية
   /// بوابة التاجر تقرأ من SQLite — هذا الجسر الذي يجعل متاجر الخادم ظاهرة
-  Future<void> _upsertRemoteStore({
-    required int id,
+  Future<int> _upsertRemoteStore({
+    required String remoteId,
     required int ownerId,
     required String name,
     String category = '',
@@ -889,27 +827,120 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     int? parentId,
     String status = 'ACTIVE',
     int isOpen = 1,
+    String city = 'صنعاء',
+    String currency = 'YER',
+    double? lat,
+    double? lng,
+    int deliveryRadiusKm = 0,
+    int minFreeDelivery = 0,
+    bool supportsMerchantDelivery = true,
+    bool supportsPlatformDelivery = true,
   }) async {
-    final d = await Db.instance();
-    await d.insert(
-      'stores',
-      {
-        'id': id,
-        'ownerId': ownerId,
-        'name': name,
-        'category': category,
-        'emoji': emoji,
-        'type': type,
-        'parentId': parentId,
-        'status': status,
-        'isOpen': isOpen,
-        'minFreeDelivery': 0,
-        'rating': 4.5,
-        'balance': 0,
-        'createdAt': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    return repo.upsertRemoteStore(remoteId, {
+      'ownerId': ownerId,
+      'name': name,
+      'category': category,
+      'emoji': emoji,
+      'type': type,
+      'parentId': parentId,
+      'status': status,
+      'isOpen': isOpen,
+      'minFreeDelivery': minFreeDelivery,
+      'city': city,
+      'currency': currency,
+      'lat': lat,
+      'lng': lng,
+      'deliveryRadiusKm': deliveryRadiusKm,
+      'supportsMerchantDelivery': supportsMerchantDelivery ? 1 : 0,
+      'supportsPlatformDelivery': supportsPlatformDelivery ? 1 : 0,
+    });
+  }
+
+  /// يحفظ موقع الفرع على الخادم أولاً ثم يحدّث نسخة SQLite المحلية.
+  Future<OpResult> updateRemoteStoreLocation({
+    required Store store,
+    required double lat,
+    required double lng,
+  }) async {
+    final remoteId = store.remoteId;
+    if (remoteId == null || remoteId.isEmpty) {
+      return OpResult(false, 'هذا الفرع غير مرتبط بمعرّف متجر خادمي؛ لا يمكن نشر موقعه للتوصيل.');
+    }
+    if (!lat.isFinite || lat < -90 || lat > 90 || !lng.isFinite || lng < -180 || lng > 180) {
+      return OpResult(false, 'إحداثيات الموقع غير صالحة.');
+    }
+    if (!serverOnline || me == null) return OpResult(false, 'اتصل بالخادم أولاً لحفظ موقع الفرع.');
+    try {
+      final response = await ApiClient.instance.post(
+        Endpoints.merchantStoreUpdate,
+        data: {'storeId': remoteId, 'lat': lat, 'lng': lng},
+      );
+      if (response['ok'] != true) {
+        return OpResult(false, (response['message'] ?? response['error'] ?? 'تعذر حفظ الموقع على الخادم').toString());
+      }
+      await repo.updateStoreCoordinates(ownerId: me!.id, storeId: store.id, lat: lat, lng: lng);
+      notifyListeners();
+      return OpResult(true, 'تم حفظ موقع الفرع على الخادم والجهاز.');
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      return OpResult(false, 'تعذر حفظ موقع الفرع؛ لم يتم تغيير النسخة المحلية.');
+    }
+  }
+
+  /// يحفظ نطاق التوصيل وخياراته في Backend ثم يحدّث SQLite لتتطابق البوابتان.
+  Future<OpResult> updateRemoteStoreDeliverySettings({
+    required Store store,
+    required int minFreeDelivery,
+    required bool supportsMerchantDelivery,
+    required bool supportsPlatformDelivery,
+    required int deliveryRadiusKm,
+  }) async {
+    final remoteId = store.remoteId;
+    if (remoteId == null || remoteId.isEmpty) {
+      return OpResult(false, 'هذا الفرع غير مرتبط بمتجر خادمي؛ لم تُحفظ إعدادات التوصيل.');
+    }
+    if (deliveryRadiusKm < 3 || deliveryRadiusKm > 50) {
+      return OpResult(false, 'نطاق التوصيل يجب أن يكون بين 3 و50 كم.');
+    }
+    if (!supportsMerchantDelivery && !supportsPlatformDelivery) {
+      return OpResult(false, 'فعّل طريقة توصيل واحدة على الأقل.');
+    }
+    if (supportsMerchantDelivery && (store.lat == null || store.lng == null)) {
+      return OpResult(false, 'حدد موقع GPS للفرع أولاً قبل تفعيل توصيل المتجر.');
+    }
+    if (!serverOnline || me == null) return OpResult(false, 'اتصل بالخادم أولاً لحفظ إعدادات التوصيل.');
+    try {
+      final freeDeliveryMinOrder = (minFreeDelivery / 100).toStringAsFixed(2);
+      final response = await ApiClient.instance.post(
+        Endpoints.merchantStoreUpdate,
+        data: {
+          'storeId': remoteId,
+          'freeDeliveryEnabled': minFreeDelivery > 0,
+          'freeDeliveryMinOrder': freeDeliveryMinOrder,
+          'deliveryRadiusKm': deliveryRadiusKm.toString(),
+          'supportsMerchantDelivery': supportsMerchantDelivery,
+          'supportsPlatformDelivery': supportsPlatformDelivery,
+        },
+      );
+      if (response['ok'] != true) {
+        return OpResult(false, (response['message'] ?? response['error'] ?? 'تعذر حفظ إعدادات التوصيل').toString());
+      }
+      await repo.updateStoreDelivery(
+        ownerId: me!.id,
+        storeId: store.id,
+        minFreeDelivery: minFreeDelivery,
+        supportsMerchantDelivery: supportsMerchantDelivery,
+        supportsPlatformDelivery: supportsPlatformDelivery,
+        deliveryRadiusKm: deliveryRadiusKm,
+      );
+      notifyListeners();
+      return OpResult(true, 'تم حفظ إعدادات التوصيل على الخادم والجهاز.');
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      return OpResult(false, 'تعذر حفظ إعدادات التوصيل على الخادم.');
+    }
   }
 
   /// إصلاح P0: تثبيت دور العمل محلياً (OWNER/CASHIER/DRIVER/SUPERVISOR)
@@ -944,14 +975,39 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // بوابة التاجر/الكابتن/نقطة البيع تقرأ من SQLite المحلية؛ الطلبات التي
   // يُنشئها الخادم (بوابة الويب أو جهاز آخر) كانت تصل إشعاراتها فقط. الآن
   // تُسحب الطلبات نفسها وتُكتب محلياً بنفس اتفاقية جسر المتاجر/الهويات
-  // (cuid الخادم → hashCode محلي) مع خريطة remote_orders لتنفيذ الإجراءات
+  // (معرّف الخادم → صف SQLite مخصص) مع خريطة remote_orders لتنفيذ الإجراءات
   // (تأكيد/إلغاء/تسليم) على الخادم نفسه عند توفر الاتصال.
   // ============================================================
   Future<void> _syncServerOrdersFromApi() async {
-    if (me == null) return;
+    final syncUser = me;
+    if (syncUser == null) return;
     if (!serverOnline) return;
     int changed = 0;
     try {
+      // 0) طلبات العميل من الخادم — مصدر موثوق لرمز PIN ورسوم التوصيل والحالة.
+      try {
+        final customerOrders = await ApiClient.instance.get(Endpoints.customerOrders);
+        if (customerOrders['ok'] == true && customerOrders['orders'] is List) {
+          for (final o in customerOrders['orders'] as List) {
+            if (o is! Map) continue;
+            final remoteId = (o['id'] ?? '').toString();
+            if (remoteId.isEmpty) continue;
+            final storeId = (o['storeId'] ?? '').toString();
+            if (me?.id != syncUser.id) return;
+            await repo.upsertServerOrder(
+              remoteId: remoteId,
+              remoteStoreId: storeId,
+              merchantUserId: 0,
+              customerId: syncUser.id,
+              o: Map<String, dynamic>.from(o),
+            );
+            changed++;
+          }
+        }
+      } catch (e) {
+        debugPrint('customer orders sync error: $e');
+      }
+
       // 1) طلبات متاجر التاجر (مالك/مشرف) — عبر معرفات المتاجر البعيدة الحية
       final hasMerchantAccess =
           apiMerchantRoles.any((r) => r['role'] == 'OWNER' || r['role'] == 'SUPERVISOR');
@@ -963,7 +1019,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               if (s is! Map) continue;
               final remoteStoreId = s['id']?.toString() ?? '';
               if (remoteStoreId.isEmpty) continue;
-              final localStoreId = int.tryParse(remoteStoreId) ?? remoteStoreId.hashCode.abs();
               final or = await ApiClient.instance.get('${Endpoints.storeOrders}?storeId=$remoteStoreId');
               final list = or['orders'];
               if (or['ok'] == true && list is List) {
@@ -971,10 +1026,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   if (o is! Map) continue;
                   final remoteOrderId = (o['id'] ?? '').toString();
                   if (remoteOrderId.isEmpty) continue;
+                  if (me?.id != syncUser.id) return;
                   await repo.upsertServerOrder(
                     remoteId: remoteOrderId,
-                    localStoreId: localStoreId,
-                    merchantUserId: me!.id,
+                    remoteStoreId: remoteStoreId,
+                    merchantUserId: syncUser.id,
                     o: Map<String, dynamic>.from(o),
                   );
                   changed++;
@@ -993,33 +1049,40 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         try {
           final q = await ApiClient.instance.get(Endpoints.driverQueue);
           if (q['ok'] == true) {
+            final visibleRemoteIds = <String>{};
             for (final o in ((q['myOrders'] as List?) ?? const [])) {
               if (o is! Map) continue;
               final rid = (o['id'] ?? '').toString();
               if (rid.isEmpty) continue;
-              final localStoreId = int.tryParse('${o['storeId'] ?? ''}') ?? (o['storeId']?.toString() ?? '').hashCode.abs();
+              if (me?.id != syncUser.id) return;
               await repo.upsertServerOrder(
                 remoteId: rid,
-                localStoreId: localStoreId,
+                remoteStoreId: (o['storeId'] ?? '').toString(),
                 merchantUserId: 0,
-                riderId: me!.id,
+                riderId: syncUser.id,
                 o: Map<String, dynamic>.from(o),
               );
+              visibleRemoteIds.add(rid);
               changed++;
             }
             for (final o in ((q['available'] as List?) ?? const [])) {
               if (o is! Map) continue;
               final rid = (o['id'] ?? '').toString();
               if (rid.isEmpty) continue;
-              final localStoreId = int.tryParse('${o['storeId'] ?? ''}') ?? (o['storeId']?.toString() ?? '').hashCode.abs();
+              if (me?.id != syncUser.id) return;
               await repo.upsertServerOrder(
                 remoteId: rid,
-                localStoreId: localStoreId,
+                remoteStoreId: (o['storeId'] ?? '').toString(),
                 merchantUserId: 0,
+                availableForDriver: true,
                 o: Map<String, dynamic>.from(o),
               );
+              visibleRemoteIds.add(rid);
               changed++;
             }
+            if (me?.id != syncUser.id) return;
+            await repo.replaceRemoteDriverQueue(syncUser.id, visibleRemoteIds);
+            changed++; // An empty successful queue also changes visibility.
           }
         } catch (e) {
           debugPrint('driver queue sync error: $e');
@@ -1036,14 +1099,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// منه — يرجع null إذا كان الطلب محلياً أصيلاً (ليس من الخادم) ليمرر الاستدعاء
   /// للمحرك المحلي، أو عند تعذر الوصول للخادم
   Future<OpResult?> serverOrderAction(int localOrderId, String action, {Map<String, dynamic> extra = const {}}) async {
-    if (me == null) return null;
     String? remoteId;
     try {
       remoteId = await repo.remoteOrderId(localOrderId);
     } catch (_) {
-      return null;
+      return OpResult(false, 'تعذر قراءة ربط الطلب بالخادم. أعد المحاولة؛ لم يتم تنفيذ أي تغيير محلي.');
     }
     if (remoteId == null) return null;
+    if (me == null) return OpResult(false, 'يجب تسجيل الدخول للخادم لتنفيذ هذا الإجراء.');
     final String endpoint;
     switch (action) {
       case 'confirm':
@@ -1068,7 +1131,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         final st = statusByAction[action];
         if (st != null) {
           await repo.setServerOrderStatus(remoteId, st);
-          if (st == 'CONFIRMED') unawaited(_syncServerOrdersFromApi());
+          if (st == 'IN_DELIVERY' || st == 'DELIVERED' || st == 'CANCELLED') {
+            await _syncServerOrdersFromApi();
+          } else if (st == 'CONFIRMED') {
+            unawaited(_syncServerOrdersFromApi());
+          }
         }
         notifyListeners();
         return OpResult(true, 'نُفّذ الإجراء على الخادم بنجاح ✅');
@@ -1078,8 +1145,125 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } on ApiException catch (e) {
       return OpResult(false, ServerErrors.message(e));
     } catch (_) {
-      // انقطاع اتصال — نسقط للمحرك المحلي
+      // الطلب البعيد لا يُنفّذ محلياً عند انقطاع الشبكة؛ هذا يمنع تجاوز تحقق الخادم.
+      return OpResult(false, 'تعذر الاتصال بالخادم. أعد المحاولة عند استعادة الاتصال؛ لم يتم تغيير الطلب.');
+    }
+  }
+
+  Future<Map<String, dynamic>?> fetchServerDriverProfile() async {
+    if (!serverOnline) return null;
+    try {
+      final response = await ApiClient.instance.get(Endpoints.driverProfile);
+      if (response['ok'] == true) return Map<String, dynamic>.from(response);
       return null;
+    } catch (e) {
+      debugPrint('driver profile API error: $e');
+      return null;
+    }
+  }
+
+  Future<OpResult> saveServerDriverProfile({
+    required bool available,
+    required String vehicleType,
+    required String plate,
+    required String rangeLabel,
+  }) async {
+    try {
+      final response = await ApiClient.instance.post(Endpoints.driverProfile, data: {
+        'available': available,
+        'vehicleType': vehicleType,
+        'plate': plate,
+        'rangeLabel': rangeLabel,
+      });
+      if (response['ok'] == true) return OpResult(true, 'تمت مزامنة حالة الكابتن مع الخادم');
+      return OpResult(false, (response['message'] ?? response['error'] ?? 'تعذر حفظ ملف الكابتن').toString());
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      return OpResult(false, 'تعذر الاتصال بالخادم؛ حُفظت الإعدادات على الجهاز فقط');
+    }
+  }
+
+  /// إرسال موقع GPS حديث للكابتن إلى الخادم لطلب معيّن. لا ينفذ محلياً أبداً.
+  Future<OpResult?> updateServerDriverLocation({
+    required int localOrderId,
+    required double latitude,
+    required double longitude,
+    required double accuracyMeters,
+  }) async {
+    String? remoteId;
+    try {
+      remoteId = await repo.remoteOrderId(localOrderId);
+    } catch (_) {
+      return OpResult(false, 'تعذر قراءة ربط الطلب بالخادم.');
+    }
+    if (remoteId == null) return null; // مهمة محلية؛ لا نخلطها بتتبع خادمي.
+    if (!serverOnline || me == null) return OpResult(false, 'الخادم غير متاح؛ لم يُرسل موقعك.');
+    try {
+      final response = await ApiClient.instance.post(Endpoints.driverLocation, data: {
+        'orderId': remoteId,
+        'lat': latitude,
+        'lng': longitude,
+        'accuracy': accuracyMeters,
+      });
+      if (response['ok'] == true) return OpResult(true, 'تم تحديث موقع الرحلة');
+      return OpResult(false, (response['message'] ?? response['error'] ?? 'تعذر تحديث الموقع').toString());
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      return OpResult(false, 'تعذر الاتصال بالخادم؛ لم يُرسل موقعك.');
+    }
+  }
+
+  Future<OpResult?> serverOrderIssueAction(int localOrderId, String reason) async {
+    String? remoteId;
+    try {
+      remoteId = await repo.remoteOrderId(localOrderId);
+    } catch (_) {
+      return OpResult(false, 'تعذر قراءة ربط الطلب؛ لم يُرسل البلاغ.');
+    }
+    if (remoteId == null) return null;
+    if (me == null || !serverOnline) {
+      return OpResult(false, 'اتصل بالخادم أولاً لإرسال بلاغ تعثر الطلب.');
+    }
+    try {
+      final res = await ApiClient.instance.post(Endpoints.driverIssue, data: {
+        'orderId': remoteId, 'reason': reason,
+      });
+      if (res['ok'] == true) {
+        await repo.setServerOrderStage(remoteId, 'ISSUE_REPORTED');
+        notifyListeners();
+        return OpResult(true, 'أُرسل البلاغ وسُجل على الخادم.');
+      }
+      return OpResult(false, (res['error'] ?? 'تعذر إرسال البلاغ').toString());
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      return OpResult(false, 'تعذر تأكيد إرسال البلاغ. أعد المحاولة عند استعادة الاتصال.');
+    }
+  }
+
+  Future<OpResult?> serverOrderStageAction(int localOrderId, String stage) async {
+    String? remoteId;
+    try {
+      remoteId = await repo.remoteOrderId(localOrderId);
+    } catch (_) {
+      return OpResult(false, 'تعذر قراءة ربط الطلب بالخادم. لم يتم تغيير مرحلة الرحلة.');
+    }
+    if (remoteId == null) return null;
+    if (me == null) return OpResult(false, 'يجب تسجيل الدخول للخادم لتحديث مرحلة الرحلة.');
+    try {
+      final res = await ApiClient.instance.post(Endpoints.driverStage, data: {'orderId': remoteId, 'stage': stage});
+      if (res['ok'] == true) {
+        await repo.setServerOrderStage(remoteId, stage);
+        notifyListeners();
+        return OpResult(true, 'تم تحديث مرحلة الرحلة على الخادم');
+      }
+      return OpResult(false, (res['message'] ?? res['error'] ?? 'تعذر تحديث مرحلة الرحلة').toString());
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      return OpResult(false, 'تعذر الاتصال بالخادم. لم يتم تغيير مرحلة الرحلة.');
     }
   }
 
@@ -1099,15 +1283,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           if (s is! Map) continue;
           final rawId = s['id']?.toString() ?? '';
           if (rawId.isEmpty) continue;
-          // نفس اتفاقية تحويل المعرفات المستخدمة في _parseUser/_parsePocket
-          final localId = int.tryParse(rawId) ?? rawId.hashCode.abs();
-          await _upsertRemoteStore(
-            id: localId,
+          // يحتفظ remoteId بمعرف UUID الأصلي؛ لا نستخدم hashCode غير المستقر عبر إعادة التشغيل.
+          final localId = await _upsertRemoteStore(
+            remoteId: rawId,
             ownerId: me!.id,
             name: (s['name'] ?? 'متجر').toString(),
             category: (s['activityType'] ?? '').toString(),
             status: (s['isActive'] == true || s['isActive'] == null) ? 'ACTIVE' : 'SUSPENDED',
             isOpen: s['isActive'] == false ? 0 : 1,
+            city: (s['city'] ?? 'صنعاء').toString(),
+            currency: (s['currency'] ?? 'YER').toString(),
+            lat: double.tryParse((s['lat'] ?? '').toString()),
+            lng: double.tryParse((s['lng'] ?? '').toString()),
+            deliveryRadiusKm: (double.tryParse((s['deliveryRadiusKm'] ?? '').toString()) ?? 0).round(),
+            minFreeDelivery: ((double.tryParse((s['freeDeliveryMinOrder'] ?? '').toString()) ?? 0) * 100).round(),
+            supportsMerchantDelivery: s['supportsMerchantDelivery'] != false,
+            supportsPlatformDelivery: s['supportsPlatformDelivery'] != false,
           );
           await _upsertMerchantRole(storeId: localId, userId: me!.id, roleType: 'OWNER');
         }
@@ -1380,6 +1571,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Prepare the read-only catalog bridge. Not called automatically until
+  /// server checkout and merchant product edits both use remote identity.
+  Future<OpResult> refreshRemoteCatalogForStore(Store store) async {
+    final remoteId = store.remoteId;
+    if (remoteId == null || remoteId.isEmpty || !serverOnline || me == null) {
+      return OpResult(false, 'يلزم متجر خادمي واتصال بالخادم لمزامنة الكتالوج.');
+    }
+    try {
+      final res = await ApiClient.instance.get('${Endpoints.products}?storeId=${Uri.encodeQueryComponent(remoteId)}');
+      if (res['ok'] != true || res['products'] is! List) {
+        return OpResult(false, 'تعذر قراءة كتالوج المتجر.');
+      }
+      final products = (res['products'] as List).map((p) => Map<String, dynamic>.from(p as Map)).toList();
+      final count = await repo.cacheRemoteCatalog(remoteStoreId: remoteId, products: products);
+      return OpResult(true, 'تمت مزامنة $count منتج من الخادم.', data: {'count': count});
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      return OpResult(false, 'تعذر مزامنة الكتالوج؛ احتُفظ بالنسخة السابقة.');
+    }
+  }
+
   /// إتمام الطلب عبر POST /api/market/checkout (معاينة أو تنفيذ)
   Future<OpResult> checkoutOrder({
     required bool confirm,
@@ -1389,13 +1602,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     double? deliveryLat,
     double? deliveryLng,
     String? payerName,
+    String? quoteToken,
+    String? idempotencyKey,
+    String? deliveryMode,
+    String? deliveryOfficeId,
+    String? couponCode,
   }) async {
+    if (confirm && (quoteToken == null || idempotencyKey == null)) {
+      return OpResult(false, 'راجع الطلب والسعر أولاً');
+    }
     try {
       final res = await ApiClient.instance.post(
         Endpoints.checkout,
+        idempotencyKey: idempotencyKey,
         data: {
           'confirm': confirm,
           'paymentMethod': paymentMethod,
+          if (quoteToken != null) 'quoteToken': quoteToken,
+          if (deliveryMode != null) 'deliveryMode': deliveryMode,
+          if (deliveryOfficeId != null) 'deliveryOfficeId': deliveryOfficeId,
+          if (couponCode != null) 'couponCode': couponCode,
           if (pocketId != null) 'pocketId': pocketId,
           if (address != null) 'address': address,
           if (deliveryLat != null) 'deliveryLat': deliveryLat,
@@ -1419,24 +1645,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// جلب قائمة طلباتي من GET /api/market/orders-my
   Future<List<Order>> fetchMyOrders() async {
-    try {
-      final res = await ApiClient.instance.get(Endpoints.myOrders);
-      if (res['ok'] == true && res['orders'] is List) {
-        final list = <Order>[];
-        for (final o in (res['orders'] as List)) {
-          list.add(_parseOrder(o as Map<String, dynamic>));
-        }
-        return list;
-      }
-    } catch (e) {
-      debugPrint('fetchMyOrders API error: $e');
-      if (me != null) {
-        try {
-          return await repo.orders(customerId: me!.id);
-        } catch (_) {}
-      }
-    }
-    return [];
+    final currentUser = me;
+    if (currentUser == null) return [];
+    await _syncServerOrdersFromApi();
+    return repo.orders(customerId: currentUser.id);
   }
 
   /// طلبات الانضمام التجاري — الخادم أولاً ثم السقوط المحلي (إصلاح فجوة: قائمة طلباتي لم تكن تقرأ من الخادم)

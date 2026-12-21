@@ -729,8 +729,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => A2ZMapPickerSheet(
-        initialLat: _deliveryLat ?? 15.3480,
-        initialLng: _deliveryLng ?? 44.1910,
+        initialLat: _deliveryLat,
+        initialLng: _deliveryLng,
         onConfirm: (loc) {
           setState(() {
             _deliveryLat = loc.lat;

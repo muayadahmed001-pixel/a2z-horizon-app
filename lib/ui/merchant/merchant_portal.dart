@@ -16,12 +16,14 @@ import '../../state/app_state.dart';
 import '../common/image_pick_sheet.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../common/geo_qr_views.dart';
 import '../design/a2z_responsive.dart';
 import '../common/sheets.dart';
 import '../common/premium.dart';
 import '../common/settings.dart';
 import '../notifications_screen.dart';
 import 'merchant_reports_settlements_view.dart';
+import 'server_inventory_view.dart';
 import 'merchant_shift_handover_view.dart';
 import 'merchant_suppliers_payouts_view.dart';
 import 'merchant_supply_procurement_view.dart';
@@ -148,14 +150,15 @@ class _MerchantPortalState extends State<MerchantPortal> {
 
 /// نسخ رابط المتجر وكوده إلى الحافظة فعلياً (بدل رسالة شكلية)
 Future<void> _copyStoreLink(BuildContext context, Store store) async {
-  final text = 'https://a2z.market/s/${store.id}\nكود المتجر: STR-${store.id.toString().padLeft(4, '0')}\n${store.name}';
+  final storeRef = store.remoteId ?? store.id.toString();
+  final text = 'https://a2z.market/s/$storeRef\nكود المتجر: STR-$storeRef\n${store.name}';
   try {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     toast(context, 'تم نسخ الرابط وكود المتجر');
   } catch (_) {
     if (!context.mounted) return;
-    toast(context, 'تعذر النسخ إلى الحافظة — الرابط: https://a2z.market/s/${store.id}', error: true);
+    toast(context, 'تعذر النسخ إلى الحافظة — الرابط: https://a2z.market/s/${store.remoteId ?? store.id}', error: true);
   }
 }
 
@@ -1642,6 +1645,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
       toast(context, 'لا يوجد متجر بعد — سجّل منشأتك أولاً', error: true);
       return;
     }
+    final app = context.read<AppState>();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1650,7 +1654,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
           children: [
             Icon(Icons.location_on_rounded, color: A2Z.brandTextOf(context)),
             const SizedBox(width: 8),
-      Expanded(child: Text('موقع الفرع والخريطة ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)))),
+            const Expanded(child: Text('موقع الفرع ونطاق التوصيل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
           ],
         ),
         content: Column(
@@ -1662,42 +1666,54 @@ class _MerchantHomeState extends State<_MerchantHome> {
             Text('المدينة / المنطقة: ${store.city}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
             const SizedBox(height: 6),
             Text(
-              'الإحداثيات الجغرافية المسجلة: ${store.lat?.toStringAsFixed(4) ?? "—"}° N, ${store.lng?.toStringAsFixed(4) ?? "—"}° E',
+              store.lat != null && store.lng != null
+                  ? 'الإحداثيات المسجلة: ${store.lat!.toStringAsFixed(6)}, ${store.lng!.toStringAsFixed(6)}'
+                  : 'لم يُسجل موقع جغرافي لهذا الفرع بعد.',
               style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: A2Z.inkSoftOf(context)),
             ),
             const SizedBox(height: 6),
-            Text('نطاق التوصيل المعتمد: ${store.deliveryRadiusKm} كم من مركز الفرع', style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
-            const SizedBox(height: 14),
-            Container(
-              height: 100,
-              decoration: BoxDecoration(
-                color: A2Z.softBgOf(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: A2Z.lineOf(context)),
-              ),
-              alignment: Alignment.center,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.map_outlined, size: 36, color: A2Z.brandTextOf(context)),
-                    const SizedBox(height: 4),
-                    Text(
-                      'تحديد الموقع من الخريطة سيُحفظ عند الاتصال — لا يُحفظ أي إحداثي من هذه النافذة',
-                      style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.bold),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
+            Text(
+              store.deliveryRadiusKm > 0
+                  ? 'نطاق التوصيل المسجل: ${store.deliveryRadiusKm} كم'
+                  : 'نطاق التوصيل غير محدد. اضبطه من إدارة التوصيل.',
+              style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context)),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              store.remoteId == null
+                  ? 'هذا السجل محلي ولا يرتبط بمتجر خادمي؛ لن يُستخدم لتأكيد طلبات التوصيل عن بُعد.'
+                  : 'سيتم حفظ موقع GPS في حساب المتجر على الخادم، ويُستخدم للتحقق من نطاق التوصيل.',
+              style: TextStyle(fontSize: 11, height: 1.5, color: store.remoteId == null ? A2Z.destructiveOf(context) : A2Z.inkSoftOf(context)),
             ),
           ],
         ),
         actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('إغلاق'),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          FilledButton.icon(
+            onPressed: store.remoteId == null
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => A2ZMapPickerSheet(
+                        initialLat: store.lat,
+                        initialLng: store.lng,
+                        onConfirm: (point) async {
+                          final result = await app.updateRemoteStoreLocation(
+                            store: store,
+                            lat: point.lat,
+                            lng: point.lng,
+                          );
+                          if (context.mounted) toast(context, result.message, error: !result.ok);
+                        },
+                      ),
+                    );
+                  },
+            icon: const Icon(Icons.my_location_rounded),
+            label: const Text('تحديد / تحديث موقع GPS'),
           ),
         ],
       ),
@@ -1709,7 +1725,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
       toast(context, 'لا يوجد متجر بعد — سجّل منشأتك أولاً', error: true);
       return;
     }
-    final link = 'https://a2z.market/s/${store.id}';
+    final publicStoreId = store.remoteId ?? store.id.toString();
+    final link = 'https://a2z.market/s/$publicStoreId';
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1725,7 +1742,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('رابط متجرك المباشر للتسوق والطلبات — وكود المتجر: STR-${store.id.toString().padLeft(4, '0')}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
+            Text('رابط متجرك المباشر للتسوق والطلبات — كود المتجر: STR-${(store.remoteId ?? store.id.toString())}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -2407,7 +2424,7 @@ class _LatestOrderTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   // v16.29.1 (QA): توحيد المبلغ مع بطاقة الطلب — grandTotal (شامل التوصيل) بتسمية صريحة
                   Text(
-                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true)}',
+                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true, cur: order.currency)}',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
                   ),
                   Text('الدفع: ${order.isPrepaid ? "محفظة" : "نقدي"}', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
@@ -2845,6 +2862,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
     return Scaffold(
       // v16.18.4 (QA): أُزيل زر AppBar «إضافة صنف جديد» المكرر — يبقى FAB «منتج جديد» وحده (مسار واحد للإضافة)
       appBar: A2ZAppBar(title: 'قائمة المنتجات والتسعير', actions: [
+        IconButton(tooltip: 'المخزون المتصل',icon: const Icon(Icons.inventory_2_outlined),onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerInventoryView()))),
         IconButton(
           icon: const Icon(Icons.print_outlined),
           tooltip: 'طباعة الباركود',
@@ -3060,6 +3078,11 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                     ...filtered.map((p) => _InventoryRow(
                           p: p,
                           onAdjust: (delta) async {
+                            if (p.remoteId?.isNotEmpty == true) {
+                              final store = stores.where((s)=>s.id==p.storeId).firstOrNull;
+                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ServerInventoryView(initialStoreId:store?.remoteId)));
+                              return;
+                            }
                             final r = await app.repo.adjustProductStock(ownerId: app.me!.id, productId: p.id, delta: delta);
                             if (!context.mounted) return;
                             toast(context, r.message, error: !r.ok);
@@ -4572,7 +4595,7 @@ class _FullOrderCard extends StatelessWidget {
               decoration: BoxDecoration(color: A2Z.badSoftOf(context), borderRadius: BorderRadius.circular(10)),
               child: Text(
                 order.isPrepaid
-                    ? 'سيتم استرداد ${Money.fmt(order.grandTotal, withSymbol: true)} فوراً إلى محفظة العميل من حساب الأمانات وإعادة كافة الأصناف للمخزون.'
+                    ? 'سيتم استرداد ${Money.fmt(order.grandTotal, withSymbol: true, cur: order.currency)} فوراً إلى محفظة العميل من حساب الأمانات وإعادة كافة الأصناف للمخزون.'
                     : 'سيتم إلغاء الطلب وإعادة كافة الأصناف إلى مخزون المتجر.',
                 style: TextStyle(fontSize: 11.5, color: A2Z.destructiveOf(context), fontWeight: FontWeight.w700),
               ),
@@ -4716,7 +4739,7 @@ class _FullOrderCard extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: Text(
-                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true)}',
+                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true, cur: order.currency)}',
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primary),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -4726,7 +4749,7 @@ class _FullOrderCard extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Text(
-                    'عمولة المنصة: ${Money.fmt(order.commission, withSymbol: true)}',
+                    'عمولة المنصة: ${Money.fmt(order.commission, withSymbol: true, cur: order.currency)}',
                     style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context)),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

@@ -16,6 +16,7 @@ import '../common/sheets.dart';
 // v16.21 (واجهات العميل): تبويب «قسائم 🎁» في مكافآتي — بطاقات ومسح المطالبة من صفحة القسائم
 import 'vouchers_page.dart';
 import 'customer_account_view.dart';
+import 'server_consent_view.dart';
 
 /// REQ العميل 30/11: بطاقة خزنة المدخرات (الجيب 4) مخفية مؤقتاً من واجهة العميل —
 /// الكود والبيانات محفوظة؛ يُعاد إظهارها بجعل القيمة true.
@@ -2256,6 +2257,8 @@ class _ConsentsPageState extends State<ConsentsPage> {
       appBar: AppBar(
         title: const Text('موافقاتي المعلقة'),
         actions: [
+          IconButton(tooltip:'طلبات التحصيل المتصلة',icon:const Icon(Icons.cloud_outlined),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const ServerConsentView()))),
+
           IconButton(
             tooltip: 'تحديث',
             icon: const Icon(Icons.refresh),

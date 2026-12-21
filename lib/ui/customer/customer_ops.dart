@@ -7,6 +7,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/network/api_config.dart';
+import '../pos/server_pos_view.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -197,7 +200,13 @@ void showExchangeSheet(BuildContext context) {
 }
 
 // ==================== تفويض نقطة البيع (رمز 6 خانات) ====================
-void showPosAuthSheet(BuildContext context) {
+void showPosAuthSheet(BuildContext context) async {
+  final prefs = await SharedPreferences.getInstance();
+  if (!context.mounted) return;
+  if ((prefs.getString(ApiConfig.tokenKey) ?? '').isNotEmpty) {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerPosView(cashier: false)));
+    return;
+  }
   final amount = TextEditingController();
   showModalBottomSheet(
     context: context,
@@ -244,11 +253,19 @@ void showPosAuthSheet(BuildContext context) {
                     title: const Text('رمز التفويض'),
                     content: Column(mainAxisSize: MainAxisSize.min, children: [
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(color: A2Z.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-                        child: Text(code, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 8, color: A2Z.onPrimaryContainer, fontFamily: 'A2Z')),
+                        child: Column(
+                          children: [
+                            QrVisual(text: code, size: 176),
+                            const SizedBox(height: 10),
+                            SelectableText(code, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 8, color: A2Z.onPrimaryContainer, fontFamily: 'A2Z')),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 10),
+                      Text('اعرض الرمز للكاشير ليقوم بمسحه. لا تشاركه إلا لإتمام هذه العملية.',
+                          style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                       Text('سقف ${Money.fmt(amt, withSymbol: true)} — صالح 5 دقائق — لمرة واحدة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                     ]),
                     actions: [FilledButton(onPressed: () => Navigator.pop(dctx), child: const Text('تم'))],

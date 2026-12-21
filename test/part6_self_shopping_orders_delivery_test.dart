@@ -191,6 +191,7 @@ void main() {
       // التحقق من إنشاء كود التتبع ورمز الـ PIN المكون من 4 أرقام
       final o = okRes.data['order'] as Order;
       expect(o.deliveryPin.length, 4);
+      expect(o.deliveryPin, isNot('1234'));
       expect(o.status, OrderStatus.pending);
     });
 

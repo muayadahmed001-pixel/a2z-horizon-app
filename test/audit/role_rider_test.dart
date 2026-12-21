@@ -151,6 +151,12 @@ void main() {
         }
         final o2 = (await q<Map<String, Object?>?>(tester, () async => await _queueOrder(d)))!;
         expect(o2['pickedUpAt'], isNotNull, reason: 'خُتم وقت الاستلام');
+        final skippedBack = await q(tester, () => app.orders.driverUpdateStage(
+          riderId: app.me!.id,
+          orderId: orderId,
+          stage: 'HEADING_TO_STORE',
+        ));
+        expect(skippedBack.ok, isFalse, reason: 'لا يسمح بإرجاع مراحل الرحلة بعد الوصول');
 
         // إشعار العميل عند الوصول يذكر رمز الـ PIN
         final customerId = o2['customerId'] as int;

@@ -31,6 +31,7 @@ import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
 import 'customer_checkout_view.dart';
+import 'server_market_view.dart';
 
 // ---------- لوحة الواجهة — v16.40 (بلاغ العميل «لون برتقالي عند عرض
 // المنتجات»): كانت «هوية المتجر البرتقالية» من المرجع (FF4D00/ED4B12…)
@@ -1778,6 +1779,16 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
       );
       return;
     }
+    if (p.remoteId?.isNotEmpty == true || widget.store.remoteId?.isNotEmpty == true) {
+      if (p.remoteId?.isNotEmpty != true || widget.store.remoteId?.isNotEmpty != true) {
+        toast(context, 'لم تكتمل مزامنة الصنف؛ حدّث السوق أولاً', error: true);
+        return;
+      }
+      toast(context, 'راجع خيارات الصنف وأسعاره من الكتالوج المتصل');
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+        ServerMarketView(initialStoreId: widget.store.remoteId, initialProductId: p.remoteId)));
+      return;
+    }
     final calc = _calc();
     var summary = '';
     if (m.isFood) {
@@ -1896,7 +1907,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
       if (m.isMeasured) 'subMode': _subMode,
       if (m.isMeasured && _subMode == 'amount') 'amount': _amountMinor,
       if (m.isWeight && _subMode != 'amount') 'grams': _gramsVal,
-      if (m.isMeasured && _subMode != 'amount') 'unit': _unitName,
+      if ((m.isMeasured && _subMode != 'amount') || m.id == 'unit_general') 'unit': _unitName,
       if (_usesMeterDimensions) ...{
         'dimensionMode': info.dimensionMode,
         'dimensionUnit': _dimUnit,

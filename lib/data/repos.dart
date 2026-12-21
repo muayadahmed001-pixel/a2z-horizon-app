@@ -2471,8 +2471,10 @@ class Repo {
         if (p.isEmpty) return OpResultX(false, 'المنتج غير موجود');
         final s = await txn.query('stores', where: 'id = ?', whereArgs: [p.first['storeId']]);
         if (s.isEmpty || (s.first['ownerId'] as int) != ownerId) return OpResultX(false, 'غير مصرح');
+        if ((p.first['remoteId'] as String?)?.isNotEmpty == true || (s.first['remoteId'] as String?)?.isNotEmpty == true) return OpResultX(false, 'استخدم المخزون المتصل لهذا الصنف');
         final cur = ((p.first['stock'] as num?) ?? 0).round();
-        final next = (cur + delta).clamp(0, 999999);
+        final next = cur + delta;
+        if (delta == 0 || next < 0 || next > 999999) return OpResultX(false, 'الكمية غير صالحة');
         await txn.update('products', {'stock': next}, where: 'id = ?', whereArgs: [productId]);
         return OpResultX(true, 'تم تحديث المخزون إلى $next');
       });
@@ -2520,6 +2522,21 @@ class Repo {
         if (deliveryRadiusKm != null) 'deliveryRadiusKm': deliveryRadiusKm,
       }, where: 'id = ?', whereArgs: [storeId]);
     });
+  }
+
+  Future<void> updateStoreCoordinates({
+    required int ownerId,
+    required int storeId,
+    required double lat,
+    required double lng,
+  }) async {
+    final d = await db;
+    await d.update(
+      'stores',
+      {'lat': lat, 'lng': lng},
+      where: 'id = ? AND ownerId = ?',
+      whereArgs: [storeId, ownerId],
+    );
   }
 
   /// تتبع تفاعلات الإعلان (مشاهدة / نقرة / زيارة متجر)
@@ -2944,6 +2961,10 @@ class Repo {
     if (riderId != null) {
       where.add('riderId = ?');
       args.add(riderId);
+      // The server queue is authoritative for active assignments; historical
+      // completed orders and truly local tasks are not affected.
+      where.add("(status != 'IN_DELIVERY' OR NOT EXISTS (SELECT 1 FROM remote_orders r WHERE r.localOrderId = orders.id) OR EXISTS (SELECT 1 FROM remote_orders r JOIN remote_driver_queue q ON q.remoteOrderId = r.remoteId WHERE r.localOrderId = orders.id AND q.userId = ?))");
+      args.add(riderId);
     }
     if (storeId != null) {
       where.add('storeId = ?');
@@ -2956,7 +2977,7 @@ class Repo {
     final rows = await d.query('orders',
         where: where.isEmpty ? null : where.join(' AND '),
         whereArgs: where.isEmpty ? null : args,
-        orderBy: 'id DESC',
+        orderBy: 'createdAt DESC, id DESC',
         limit: limit);
     return rows.map(Order.fromMap).toList();
   }
@@ -2973,21 +2994,56 @@ class Repo {
       WHERE o.merchantId = ?
          OR s.ownerId = ?
          OR o.storeId IN (SELECT storeId FROM merchant_roles WHERE userId = ?)
-      ORDER BY o.id DESC
+      ORDER BY o.createdAt DESC, o.id DESC
       LIMIT ?
     ''', [userId, userId, userId, limit]);
     return rows.map(Order.fromMap).toList();
   }
 
-  Future<List<Order>> queueForDrivers() async {
+  Future<List<Order>> queueForDrivers({int? riderId}) async {
     final d = await db;
-    final rows = await d.query('orders', where: "status = 'CONFIRMED' AND riderId IS NULL", orderBy: 'id');
+    final rows = await d.rawQuery("""
+      SELECT o.* FROM orders o
+      WHERE o.status = 'CONFIRMED' AND o.riderId IS NULL
+        AND (
+          NOT EXISTS (SELECT 1 FROM remote_orders r WHERE r.localOrderId = o.id)
+          OR EXISTS (
+            SELECT 1 FROM remote_orders r JOIN remote_driver_queue q
+              ON q.remoteOrderId = r.remoteId
+            WHERE r.localOrderId = o.id AND q.userId = ?
+          )
+        )
+      ORDER BY o.createdAt, o.id
+    """, [riderId]);
     return rows.map(Order.fromMap).toList();
   }
 
+  /// An empty successful server queue is authoritative; a network error must
+  /// not overwrite the last snapshot. Another rider's snapshot is isolated.
+  Future<void> replaceRemoteDriverQueue(int riderId, Set<String> remoteIds) async {
+    final d = await db;
+    await d.transaction((tx) async {
+      await tx.delete('remote_driver_queue', where: 'userId = ?', whereArgs: [riderId]);
+      for (final id in remoteIds) {
+        await tx.insert('remote_driver_queue', {'userId': riderId, 'remoteOrderId': id});
+      }
+    });
+  }
+
   // ==================== مزامنة طلبات الخادم إلى محرك الجهاز ====================
-  // نفس اتفاقية الجسور: معرف الخادم cuid → معرف محلي عبر hashCode
-  static int remoteHash(String rawId) => int.tryParse(rawId) ?? rawId.hashCode.abs();
+  // جسر ثابت بين معرف الخادم (cuid) ومعرف SQLite المحلي؛ يحتفظ بالخرائط القديمة عند التحديث.
+  static int remoteHash(String rawId) {
+    final parsed = int.tryParse(rawId);
+    if (parsed != null) return parsed;
+    // FNV-1a 32-bit: stable between app launches and devices (unlike String.hashCode).
+    var hash = 0x811c9dc5;
+    for (final unit in rawId.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    // Keep IDs positive and reserve 0 for invalid/unset values.
+    return (hash & 0x7fffffff) == 0 ? 1 : (hash & 0x7fffffff);
+  }
 
   /// رفع/تحديث طلب قادم من الخادم (طلبات بوابة الويب أو أي جهاز آخر)
   /// داخل الجهاز المحلي حتى تظهر في بوابة التاجر/الكابتن فوراً
@@ -3010,140 +3066,324 @@ class Repo {
     }
   }
 
+  static double? _parseOptionalCoordinate(Object? value) {
+    if (value == null || value.toString().trim().isEmpty) return null;
+    final parsed = value is num ? value.toDouble() : double.tryParse(value.toString());
+    if (parsed == null || !parsed.isFinite) return null;
+    return parsed;
+  }
+
+  /// Never use a server UUID hash as a SQLite primary key. A transaction
+  /// serializes lookup and insert; existing unrelated local rows remain untouched.
+  Future<int> upsertRemoteStore(String remoteId, Map<String, Object?> values) async {
+    if (remoteId.trim().isEmpty) throw ArgumentError('Missing remote store ID');
+    final d = await db;
+    return d.transaction((tx) => _upsertRemoteStoreInTx(tx, remoteId, values));
+  }
+
+  Future<int> _upsertRemoteStoreInTx(
+    Transaction tx, String remoteId, Map<String, Object?> values,
+  ) async {
+    final rows = await tx.query('stores', where: 'remoteId = ?', whereArgs: [remoteId], limit: 1);
+    if (rows.isNotEmpty) {
+      final id = rows.first['id'] as int;
+      if (values.isNotEmpty) await tx.update('stores', values, where: 'id = ?', whereArgs: [id]);
+      return id;
+    }
+    return tx.insert('stores', {
+      'ownerId': 0,
+      'name': 'متجر',
+      'isOpen': 0,
+      'createdAt': DateTime.now().toIso8601String(),
+      ...values,
+      'remoteId': remoteId,
+    });
+  }
+
+  /// Cache a complete catalog returned by GET /market/products?storeId=…
+  /// into already mapped store rows; no name/hash-based identity matching.
+  /// Kept opt-in until the remote cart/checkout UI is completed.
+  Future<int> cacheRemoteCatalog({
+    required String remoteStoreId,
+    required List<Map<String, dynamic>> products,
+  }) async {
+    final d = await db;
+    return d.transaction((tx) async {
+      final stores = await tx.query('stores', where: 'remoteId = ?', whereArgs: [remoteStoreId], limit: 1);
+      if (stores.isEmpty) throw StateError('Remote store must be mapped first');
+      final storeId = stores.single['id'] as int;
+      int money(Object? raw) {
+        if (raw == null || raw.toString().isEmpty) return 0;
+        final parsed = Money.parse(raw.toString());
+        if (parsed < 0) throw FormatException('Invalid catalog price');
+        return parsed;
+      }
+      String jsonText(Object? raw) => raw == null ? '' : raw is String ? raw : jsonEncode(raw);
+      int count(Object? raw, {int fallback = 0}) {
+        if (raw == null) return fallback;
+        final value = int.tryParse(raw.toString());
+        if (value == null || value < 0) throw FormatException('Invalid catalog quantity');
+        return value;
+      }
+      final currentProducts = <String>{};
+      for (final item in products) {
+        final remoteId = (item['id'] ?? '').toString();
+        if (remoteId.isEmpty || item['storeId']?.toString() != remoteStoreId || !currentProducts.add(remoteId)) {
+          throw FormatException('Invalid product or store identity');
+        }
+        final existing = await tx.query('products', where: 'remoteId = ?', whereArgs: [remoteId], limit: 1);
+        if (existing.isNotEmpty && existing.single['storeId'] != storeId) throw StateError('Product belongs to another store');
+        final step = double.tryParse((item['unitStep'] ?? 1).toString());
+        if (step == null || !step.isFinite || step <= 0) throw FormatException('Invalid unit step');
+        final fields = <String, Object?>{
+          'remoteId': remoteId,
+          'storeId': storeId,
+          'name': (item['name'] ?? '').toString(),
+          'desc': (item['description'] ?? '').toString(),
+          'sizeName': (item['sizeName'] ?? '').toString(),
+          'category': (item['category'] ?? '').toString(),
+          'productType': (item['productType'] ?? 'READY').toString(),
+          'price': money(item['price']),
+          'wholesalePrice': money(item['wholesalePrice']),
+          'wholesaleMinQty': count(item['wholesaleMinQty'], fallback: 6),
+          'bulkPrice': money(item['bulkPrice']),
+          'bulkMinQty': count(item['bulkMinQty'], fallback: 24),
+          'stock': count(item['stock']),
+          'unit': (item['unit'] ?? 'قطعة').toString(),
+          'unitStep': step,
+          'pricingType': (item['pricingType'] ?? 'FIXED').toString(),
+          'optionsJson': jsonText(item['optionsJson']),
+          'unitPrice': money(item['unitPrice']),
+          'stockType': (item['stockType'] ?? 'STOCK').toString(),
+          'availableTimesJson': jsonText(item['availableTimesJson']),
+          'attributesJson': jsonText(item['attributesJson']),
+          'imagesJson': jsonText(item['imagesJson']),
+          'variantsJson': jsonText(item['variantsJson']),
+          'image': (item['imageUrl'] ?? '').toString(),
+          'barcode': (item['barcode'] ?? '').toString(),
+          'emoji': (item['emoji'] ?? '📦').toString(),
+          'active': 1,
+        };
+        final int productId;
+        if (existing.isEmpty) {
+          productId = await tx.insert('products', fields);
+        } else {
+          productId = existing.single['id'] as int;
+          await tx.update('products', fields, where: 'id = ?', whereArgs: [productId]);
+        }
+        if (item['variants'] is! List) throw FormatException('Missing catalog variants');
+        final seen = <String>{};
+        final variants = item['variants'] as List;
+        for (final raw in variants) {
+          if (raw is! Map) throw FormatException('Invalid variant');
+          final variantId = (raw['id'] ?? '').toString();
+          if (variantId.isEmpty || !seen.add(variantId)) throw FormatException('Invalid variant identifier');
+          if (raw['options'] is! Map) throw FormatException('Invalid variant options');
+          final opts = Map<String, dynamic>.from(raw['options'] as Map);
+          final keys = opts.keys.toList()..sort();
+          final canonical = jsonEncode({for (final k in keys) k: opts[k].toString()});
+          final delta = double.tryParse((raw['priceDelta'] ?? '0').toString());
+          if (delta == null || !delta.isFinite) throw FormatException('Invalid variant price delta');
+          final known = await tx.query('product_variants', where: 'remoteId = ?', whereArgs: [variantId], limit: 1);
+          if (known.isNotEmpty && known.single['productId'] != productId) throw StateError('Variant belongs to another product');
+          final values = <String, Object?>{
+            'remoteId': variantId, 'productId': productId, 'storeId': storeId,
+            'optionsJson': canonical, 'label': (raw['label'] ?? '').toString(),
+            'price': raw['price'] == null ? null : money(raw['price']),
+            'priceDelta': (delta * 100).round(),
+            'stockSteps': count(raw['stockSteps']), 'barcode': (raw['barcode'] ?? '').toString(),
+            'image': (raw['image'] ?? '').toString(), 'active': 1,
+          };
+          if (known.isEmpty) {
+            await tx.insert('product_variants', {...values, 'createdAt': DateTime.now().toIso8601String()});
+          } else {
+            await tx.update('product_variants', values, where: 'id = ?', whereArgs: [known.single['id']]);
+          }
+        }
+        final oldVariants = await tx.query('product_variants',
+            columns: ['id', 'remoteId'], where: 'productId = ? AND remoteId IS NOT NULL', whereArgs: [productId]);
+        for (final old in oldVariants) {
+          if (!seen.contains(old['remoteId'])) await tx.update('product_variants', {'active': 0}, where: 'id = ?', whereArgs: [old['id']]);
+        }
+      }
+      final oldProducts = await tx.query('products', columns: ['id', 'remoteId'],
+          where: 'storeId = ? AND remoteId IS NOT NULL', whereArgs: [storeId]);
+      for (final old in oldProducts) {
+        if (!currentProducts.contains(old['remoteId'])) {
+          await tx.update('products', {'active': 0}, where: 'id = ?', whereArgs: [old['id']]);
+        }
+      }
+      return currentProducts.length;
+    });
+  }
+
   Future<void> upsertServerOrder({
     required String remoteId,
-    required int localStoreId,
+    required String remoteStoreId,
     required int merchantUserId,
     required Map<String, dynamic> o,
     int? riderId,
+    int? customerId,
+    bool availableForDriver = false,
   }) async {
+    if (remoteId.isEmpty || remoteStoreId.isEmpty) {
+      throw ArgumentError('Missing server order or store ID');
+    }
     final d = await db;
-    try {
-      final code = (o['orderNumber'] ?? o['orderNo'] ?? o['id'] ?? remoteId).toString();
+    await d.transaction((tx) async {
+      final code = (o['orderNumber'] ?? o['orderNo'] ?? remoteId).toString();
       final status = (o['status'] ?? 'PENDING').toString().toUpperCase();
-      final totalMinor = Money.parseCur((o['total'] ?? '0').toString(), cur: (o['currency'] ?? 'YER').toString());
-      final localId = remoteHash(remoteId);
-      final customerName = (o['customerName'] ?? 'زبون').toString();
-      final customerPhone = (o['customerPhone'] ?? '').toString();
-
-      // ظل الزبون المحلي — إن كان رقمه يطابق مستخدماً محلياً نعيد استخدامه
-      // (سيناريو التاجر والزبون على نفس الجهاز)، وإلا ننشئ ظلاً حتى تُعرض
-      // أسماء حقيقية في بطاقة الطلب
-      int customerId;
-      final byPhone = customerPhone.isEmpty
+      final currency = (o['currency'] ?? 'YER').toString();
+      final fee = Money.parse((o['deliveryFee'] ?? '0').toString());
+      final grand = Money.parse((o['total'] ?? '0').toString());
+      final subtotal = o['subtotal'] != null
+          ? Money.parse(o['subtotal'].toString())
+          : grand - fee;
+      if (fee < 0 || grand < 0 || subtotal < 0) {
+        throw FormatException('Invalid server order amount');
+      }
+      final mapping = await tx.query('remote_orders', where: 'remoteId = ?', whereArgs: [remoteId], limit: 1);
+      final mappedId = mapping.isEmpty ? null : mapping.first['localOrderId'] as int;
+      final rows = mappedId == null
           ? <Map<String, Object?>>[]
-          : await d.query('users', where: 'phone = ?', whereArgs: [customerPhone], limit: 1);
-      if (byPhone.isNotEmpty) {
-        customerId = byPhone.first['id'] as int;
-      } else {
-        customerId = remoteHash('cust_$customerPhone$customerName');
-        final existingUser = await d.query('users', where: 'id = ?', whereArgs: [customerId], limit: 1);
-        if (existingUser.isEmpty) {
-          await d.insert('users', {
-            'id': customerId,
-            'username': 'u_${customerPhone.isEmpty ? remoteId : customerPhone}_$customerId',
-            'phone': customerPhone.isEmpty ? 'srv_$remoteId' : customerPhone,
-            'password': '',
-            'name': customerName,
-            'role': 'CLIENT',
-            'status': 'ACTIVE',
-            'kyc': 'UNVERIFIED',
-            'country': 'YE',
-            'createdAt': DateTime.now().toIso8601String(),
-          }, conflictAlgorithm: ConflictAlgorithm.ignore);
-        }
+          : await tx.query('orders', where: 'id = ?', whereArgs: [mappedId], limit: 1);
+      final existing = rows.isEmpty ? null : rows.first;
+      if (existing != null && existing['code'] != code) {
+        // A legacy hash collision must not overwrite a different order.
+        throw StateError('Conflicting legacy order mapping');
       }
+      final store = o['store'] is Map ? o['store'] as Map : const {};
+      final storeName = (store['name'] ?? o['storeName'] ?? '').toString();
+      final localStoreId = await _upsertRemoteStoreInTx(tx, remoteStoreId, {
+        if (storeName.isNotEmpty) 'name': storeName,
+        if (store['city'] != null) 'city': store['city'].toString(),
+        if (store['activityType'] != null) 'category': store['activityType'].toString(),
+        if (store.containsKey('lat')) 'lat': _parseOptionalCoordinate(store['lat']),
+        if (store.containsKey('lng')) 'lng': _parseOptionalCoordinate(store['lng']),
+        'currency': currency,
+      });
 
-      final createdAt = (o['createdAt'] ?? DateTime.now().toIso8601String()).toString();
+      // Customer identity is explicit for the owner's response, or obtained
+      // from an authorized merchant response. Never hash into an occupied ID.
+      int? resolvedCustomerId = customerId;
+      final customerPhone = (o['customerPhone'] ?? '').toString();
+      final customerName = (o['customerName'] ?? 'زبون').toString();
+      if (resolvedCustomerId == null && customerPhone.isNotEmpty) {
+        final byPhone = await tx.query('users', where: 'phone = ?', whereArgs: [customerPhone], limit: 1);
+        if (byPhone.isNotEmpty) resolvedCustomerId = byPhone.first['id'] as int;
+      }
+      // Merchant can replace a prior anonymous driver-only shadow with the real customer.
+      resolvedCustomerId ??= customerPhone.isEmpty ? existing?['customerId'] as int? : null;
+      if (resolvedCustomerId == null) {
+        final shadowPhone = customerPhone.isEmpty ? 'srv_$remoteId' : customerPhone;
+        final shadow = await tx.query('users', where: 'phone = ?', whereArgs: [shadowPhone], limit: 1);
+        resolvedCustomerId = shadow.isNotEmpty
+            ? shadow.first['id'] as int
+            : await tx.insert('users', {
+                'username': 'srv_${remoteId}_${customerPhone.isEmpty ? 'anonymous' : 'customer'}',
+                'phone': shadowPhone,
+                'password': '',
+                'name': customerName,
+                'role': 'CLIENT',
+                'status': 'ACTIVE',
+                'kyc': 'UNVERIFIED',
+                'country': 'YE',
+                'createdAt': DateTime.now().toIso8601String(),
+              });
+      }
       final now = DateTime.now().toIso8601String();
-
-      // ظل المتجر المحلي (لواجهة الكابتن خاصة — طابور المهام يعرض اسم المتجر)
-      final storeName = o['store'] is Map ? ((o['store'] as Map)['name'] ?? '').toString() : '';
-      final existingStore = await d.query('stores', where: 'id = ?', whereArgs: [localStoreId], limit: 1);
-      if (existingStore.isEmpty) {
-        await d.insert('stores', {
-          'id': localStoreId,
-          'ownerId': merchantUserId,
-          'name': storeName.isEmpty ? 'متجر' : storeName,
-          'category': o['store'] is Map ? ((o['store'] as Map)['city'] ?? '').toString() : '',
-          'createdAt': now,
-        }, conflictAlgorithm: ConflictAlgorithm.ignore);
-      }
-
-      final existing = await d.query('orders', where: 'id = ?', whereArgs: [localId], limit: 1);
-      if (existing.isEmpty) {
-        await d.insert('orders', {
-          'id': localId,
-          'code': code,
-          'customerId': customerId,
-          'storeId': localStoreId,
-          'merchantId': merchantUserId,
-          'riderId': riderId,
-          'total': totalMinor < 0 ? 0 : totalMinor,
-          'deliveryFee': 0,
-          'commission': 0,
-          'paymentMethod': 'WALLET',
-          'status': status,
-          'stage': serverStatusToStage(status),
-          'deliveryPin': '1234',
-          'orderType': 'DELIVERY',
-          'address': (o['address'] ?? '').toString(),
-          'note': '',
-          'createdAt': createdAt,
-          'updatedAt': now,
-        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      final terminal = status == 'DELIVERED' || status == 'CANCELLED';
+      final fields = <String, Object?>{
+        'code': code,
+        'customerId': resolvedCustomerId,
+        'storeId': localStoreId,
+        'merchantId': merchantUserId != 0 ? merchantUserId : (existing?['merchantId'] ?? 0),
+        'riderId': riderId ?? (availableForDriver ? null : existing?['riderId']),
+        'total': subtotal,
+        'deliveryFee': fee,
+        'currency': currency,
+        'paymentMethod': ['CASH', 'COD'].contains((o['paymentMethod'] ?? existing?['paymentMethod']).toString().toUpperCase()) ? 'CASH' : 'WALLET',
+        'status': status,
+        'stage': terminal ? status : (o['deliveryStage'] ?? o['stage'] ?? serverStatusToStage(status)).toString(),
+        // PIN is accepted only from the customer's own authenticated response.
+        // Other roles must never generate or replace a code from local defaults.
+        'deliveryPin': customerId != null && !terminal ? (o['deliveryPin'] ?? '').toString() : '',
+        if (o.containsKey('deliveryLat')) 'deliveryLat': _parseOptionalCoordinate(o['deliveryLat']),
+        if (o.containsKey('deliveryLng')) 'deliveryLng': _parseOptionalCoordinate(o['deliveryLng']),
+        if (o.containsKey('driverLat')) 'driverLat': _parseOptionalCoordinate(o['driverLat']),
+        if (o.containsKey('driverLng')) 'driverLng': _parseOptionalCoordinate(o['driverLng']),
+        if (o.containsKey('driverLocationAt')) 'driverLocationAt': o['driverLocationAt']?.toString(),
+        'orderType': (o['orderType'] ?? existing?['orderType'] ?? 'DELIVERY').toString(),
+        'deliveryMode': (o['deliveryMode'] ?? existing?['deliveryMode'] ?? 'PLATFORM_DELIVERY').toString(),
+        'address': (o['address'] ?? existing?['address'] ?? '').toString(),
+        'note': (o['note'] ?? existing?['note'] ?? '').toString(),
+        'updatedAt': now,
+      };
+      final int localId;
+      if (existing == null) {
+        localId = await tx.insert('orders', {
+          ...fields,
+          'createdAt': (o['createdAt'] ?? now).toString(),
+        });
       } else {
-        // لا نكتّب على حركات محلية أحدث — نحدّث الحالة فقط إن تغيّرت على الخادم،
-        // والمرحلة تُترجم من الحالة (وليست نسخاً حرفياً) حتى لا تنكسر أزرار مراحل التوصيل
-        final row = existing.first;
-        if ((row['status'] as String? ?? '') != status) {
-          await d.update('orders', {'status': status, 'stage': serverStatusToStage(status), 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
-        } else if ((row['stage'] as String? ?? '') == status || (row['stage'] as String? ?? '').isEmpty) {
-          // ترحيل الصفوف القديمة التي كُتبت فيها الحالة كمرحلة حرفياً (IN_DELIVERY وغيرها)
-          await d.update('orders', {'stage': serverStatusToStage(status)}, where: 'id = ?', whereArgs: [localId]);
-        }
-        if (riderId != null && row['riderId'] == null) {
-          await d.update('orders', {'riderId': riderId}, where: 'id = ?', whereArgs: [localId]);
-        }
+        localId = mappedId!;
+        await tx.update('orders', fields, where: 'id = ?', whereArgs: [localId]);
       }
 
-      // عناصر الطلب — تُستبدل دفعة واحدة (مصدر الحقيقة: الخادم)
       if (o['items'] is List) {
-        await d.delete('order_items', where: 'orderId = ?', whereArgs: [localId]);
-        for (final it in (o['items'] as List)) {
-          if (it is! Map) continue;
-          final cur = (o['currency'] ?? 'YER').toString();
-          final priceMinor = Money.parseCur((it['lineTotal'] ?? it['price'] ?? '0').toString(), cur: cur);
-          await d.insert('order_items', {
+        await tx.delete('order_items', where: 'orderId = ?', whereArgs: [localId]);
+        for (final it in o['items'] as List) {
+          if (it is! Map) throw FormatException('Invalid order item');
+          final qty = int.tryParse('${it['qty'] ?? it['quantity'] ?? 1}') ?? 0;
+          if (qty <= 0) throw FormatException('Invalid order quantity');
+          final unit = it['unitPrice'] ?? it['price'];
+          final parsedPrice = Money.parse((unit ?? it['lineTotal'] ?? '0').toString());
+          if (parsedPrice < 0) throw FormatException('Invalid item price');
+          final int priceMinor = unit != null ? parsedPrice : (parsedPrice / qty).round();
+          final serverLineTotal = it['lineTotal'] == null ? null : Money.parse(it['lineTotal'].toString());
+          if (serverLineTotal != null && serverLineTotal < 0) throw FormatException('Invalid line total');
+          if (priceMinor < 0) throw FormatException('Invalid item price');
+          final productId = (it['productId'] ?? '').toString();
+          final products = productId.isEmpty ? <Map<String, Object?>>[] :
+              await tx.query('products', columns: ['id'], where: 'remoteId = ?', whereArgs: [productId], limit: 1);
+          await tx.insert('order_items', {
             'orderId': localId,
-            'productId': 0,
-            'name': (it['name'] ?? 'منتج').toString(),
-            'price': priceMinor < 0 ? 0 : priceMinor,
-            'qty': int.tryParse('${it['qty'] ?? it['quantity'] ?? 1}') ?? 1,
+            'productId': products.isEmpty ? 0 : products.first['id'],
+            'name': (it['name'] ?? it['productName'] ?? 'منتج').toString(),
+            'price': priceMinor,
+            'serverLineTotal': serverLineTotal,
+            'qty': qty,
             'note': (it['note'] ?? '').toString(),
           });
         }
       }
-
-      // خريطة البعيد → المحلي (لتنفيذ التأكيد/الإلغاء/التسليم على الخادم نفسه)
-      await d.insert('remote_orders', {
+      await tx.insert('remote_orders', {
         'remoteId': remoteId,
         'localOrderId': localId,
-        'storeId': (o['storeId'] ?? '').toString(),
+        'storeId': remoteStoreId,
         'status': status,
         'updatedAt': now,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
-    } catch (e) {
-      debugPrint('upsertServerOrder($remoteId) error: $e');
-    }
+    });
   }
 
   /// المعرّف البعيد (cuid الخادم) لطلب محلي منسوخ — null إن كان محلياً أصيلاً
   Future<String?> remoteOrderId(int localOrderId) async {
     final d = await db;
-    final rows = await d.query('remote_orders', where: 'localOrderId = ?', whereArgs: [localOrderId], limit: 1);
+    final rows = await d.query('remote_orders', where: 'localOrderId = ?', whereArgs: [localOrderId], limit: 2);
     if (rows.isEmpty) return null;
+    if (rows.length != 1) throw StateError('Ambiguous legacy order mapping');
     return rows.first['remoteId'] as String?;
+  }
+
+  /// حفظ مرحلة الرحلة القادمة من API في نسخة SQLite المحلية.
+  Future<void> setServerOrderStage(String remoteId, String stage) async {
+    final d = await db;
+    final rows = await d.query('remote_orders', where: 'remoteId = ?', whereArgs: [remoteId], limit: 1);
+    if (rows.isEmpty) return;
+    final localId = rows.first['localOrderId'] as int;
+    final now = DateTime.now().toIso8601String();
+    await d.update('orders', {'stage': stage, 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
   }
 
   /// تحديث حالة الطلب المحلي المنسوخ بعد تنفيذ إجراء على الخادم
@@ -3155,8 +3395,13 @@ class Repo {
     final rows = await d.query('remote_orders', where: 'remoteId = ?', whereArgs: [remoteId], limit: 1);
     if (rows.isEmpty) return;
     final localId = rows.first['localOrderId'] as int;
-    await d.update('orders', {'status': status, 'stage': serverStatusToStage(status), 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
-    await d.update('remote_orders', {'status': status, 'updatedAt': now}, where: 'remoteId = ?', whereArgs: [remoteId]);
+    await d.transaction((tx) async {
+      await tx.update('orders', {
+        'status': status, 'stage': serverStatusToStage(status), 'updatedAt': now,
+        if (status == 'DELIVERED' || status == 'CANCELLED') 'deliveryPin': '',
+      }, where: 'id = ?', whereArgs: [localId]);
+      await tx.update('remote_orders', {'status': status, 'updatedAt': now}, where: 'remoteId = ?', whereArgs: [remoteId]);
+    });
   }
 
   Future<Order> order(int id) async {
@@ -5881,7 +6126,7 @@ class Repo {
       LEFT JOIN users u ON u.id = o.customerId
       LEFT JOIN users r ON r.id = o.riderId
       $whereSql
-      ORDER BY o.id DESC
+      ORDER BY o.createdAt DESC, o.id DESC
       LIMIT ?
     ''', [...args, limit]);
 
@@ -5916,7 +6161,7 @@ class Repo {
         address: (r['address'] as String?) ?? '',
         createdAt: (r['createdAt'] as String?) ?? '',
         deliveredAt: (r['pickedUpAt'] as String?),
-        deliveryPin: (r['deliveryPin'] as String?) ?? '1234',
+        deliveryPin: (r['deliveryPin'] as String?) ?? '',
         storeName: storeName,
         storeCity: 'صنعاء',
         storeCategory: (r['storeCategory'] as String?) ?? 'مطعم',

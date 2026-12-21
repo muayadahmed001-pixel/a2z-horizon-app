@@ -5,6 +5,7 @@
 // المحرك مرآة لمحرك الويب (operations.ts + engine.ts)
 // ============================================================
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:sqflite/sqflite.dart';
 import '../core/constants.dart';
@@ -995,7 +996,7 @@ class Engine {
     try {
       return await d.transaction((txn) async {
         await userById(txn, userId);
-        final code = (100000 + DateTime.now().microsecondsSinceEpoch % 900000).toString();
+        final code = (100000 + math.Random.secure().nextInt(900000)).toString();
         await txn.insert('pos_auth_codes', {
           'userId': userId,
           'code': code,

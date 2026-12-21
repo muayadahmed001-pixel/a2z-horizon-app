@@ -1,0 +1,30 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> a2z-horizon-api@1.0.0 test:cart-pricing
+> node --import tsx --test tests/cart-pricing.test.ts
+
+✔ client price and stock overrides cannot change standard price or stock (5.576253ms)
+✔ server wholesale and bulk thresholds take precedence (2.038989ms)
+✔ active catalog offer cannot increase or override variant price (1.380145ms)
+✔ variant price delta comes from catalog (1.134955ms)
+✔ reject invalid quantity 0 (1.396386ms)
+✔ reject invalid quantity -1 (0.128491ms)
+✔ reject invalid quantity 1.5 (0.149049ms)
+✔ reject invalid quantity Infinity (0.441948ms)
+✔ reject invalid quantity NaN (0.126988ms)
+✔ reject invalid quantity 1000 (0.171501ms)
+✔ inactive stores/products and variants are rejected (0.440084ms)
+✔ food size and addons derive from trusted merchant config (1.51644ms)
+✔ configured package factor and unit price determine inventory (3.448167ms)
+✔ required option group is enforced using trusted extra amount (0.899244ms)
+✔ legacy weight per step uses catalog price; unverified measured pricing is blocked (0.324467ms)
+✔ invalid options JSON and unauthorized method cannot pass (0.339075ms)
+✔ stock uses server-derived request and checks variant separately (0.269154ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 980.603808

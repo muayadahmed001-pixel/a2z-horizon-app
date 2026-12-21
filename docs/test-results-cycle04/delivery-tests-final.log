@@ -1,0 +1,17 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> a2z-horizon-api@1.0.0 test:delivery-policy
+> node --import tsx --test tests/delivery-policy.test.ts
+
+✔ normal stages advance only one step and allow identical replay (1.631927ms)
+✔ after issue, only two recovery paths; arrival requires prior progress (0.291866ms)
+✔ PIN is not sufficient before arrival or during unresolved issue (0.167543ms)
+✔ cash handover never creates duplicate wallet debit/payout (0.359112ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 853.100239

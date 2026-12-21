@@ -287,7 +287,8 @@ void main() {
       expect(acc2.ok, isFalse);
 
       // التسليم: التاجر 3000-150 عمولة، الكابتن 1000 أتعاب
-      final dv = await ord.deliver(riderId: rider, orderId: orderId);
+      final orderForDelivery = await repo.order(orderId);
+      final dv = await ord.deliver(riderId: rider, orderId: orderId, pin: orderForDelivery.deliveryPin);
       expect(dv.ok, isTrue);
       final mbal = (await d.query('pockets', where: 'id = ?', whereArgs: [merchantYer])).first['balance'] as int;
       expect(mbal, 295000); // 3000 - 50 ر.ي (شريحة المنصة الأولى حتى 10,000 ر.ي)
@@ -333,7 +334,7 @@ void main() {
       expect(kbal, 5000000); // لم يُخصم شيء
       await ord.merchantConfirm(merchantUserId: merchant, orderId: orderId);
       await ord.driverAccept(riderId: rider, orderId: orderId);
-      await ord.deliver(riderId: rider, orderId: orderId);
+      await ord.deliver(riderId: rider, orderId: orderId, pin: (await repo.order(orderId)).deliveryPin);
       final mbal = (await d.query('pockets', where: 'id = ?', whereArgs: [merchantYer])).first['balance'] as int;
       expect(mbal, 145000); // 1500 - 50 ر.ي (شريحة المنصة الأولى حتى 10,000 ر.ي)
       final rbal = (await d.query('pockets', where: 'id = ?', whereArgs: [riderYer])).first['balance'] as int;

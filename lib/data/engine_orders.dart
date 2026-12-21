@@ -1,6 +1,7 @@
 // ============================================================
 // A2Z HORIZON — المحرك المالي (الجزء 2): السوق والطلبات وPOS والإدارة
 // ============================================================
+import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
@@ -22,7 +23,24 @@ int calculateTieredPlatformCommission(int invoiceTotalYer) {
 
 class OrderEngine {
   final Engine eng;
+
+  static String _newDeliveryPin() {
+    final random = math.Random.secure();
+    String pin;
+    do { pin = (1000 + random.nextInt(9000)).toString(); } while (pin == '1234');
+    return pin;
+  }
   OrderEngine(this.eng);
+
+  static double _distanceKm(double lat1, double lng1, double lat2, double lng2) {
+    const radius = 6371.0;
+    final dLat = (lat2 - lat1) * math.pi / 180;
+    final dLng = (lng2 - lng1) * math.pi / 180;
+    final a = math.pow(math.sin(dLat / 2), 2) +
+        math.cos(lat1 * math.pi / 180) * math.cos(lat2 * math.pi / 180) *
+            math.pow(math.sin(dLng / 2), 2);
+    return radius * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
 
   Future<Database> get db => eng.db;
 
@@ -374,10 +392,14 @@ class OrderEngine {
     final d = await db;
     return d.transaction((txn) async {
       final items = await txn.rawQuery('''
-        SELECT c.qty, c.variantId, c.unitPrice AS lineUnitPrice, c.stockUnits AS lineStockUnits, c.optionsJson AS lineOptionsJson, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.unit, p.unitStep, p.minOrderSteps, s.id AS storeId, s.ownerId, s.name AS storeName, s.minFreeDelivery
+        SELECT c.qty, c.variantId, c.unitPrice AS lineUnitPrice, c.stockUnits AS lineStockUnits, c.optionsJson AS lineOptionsJson, p.id AS productId, p.remoteId AS remoteProductId, s.remoteId AS remoteStoreId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.unit, p.unitStep, p.minOrderSteps, s.id AS storeId, s.ownerId, s.name AS storeName, s.minFreeDelivery
         FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
         WHERE c.userId = ?''', [userId]);
       if (items.isEmpty) return {'ok': false, 'message': 'السلة فارغة'};
+      if (items.any((it) => (it['remoteProductId'] ?? '').toString().isNotEmpty ||
+          (it['remoteStoreId'] ?? '').toString().isNotEmpty)) {
+        return {'ok': false, 'message': 'تتطلب هذه السلة إتمام الطلب على الخادم.'};
+      }
 
       // v16.15: العروض النشطة في المعاينة — نفس ما سيدفع فعلاً
       final offerPrices = await _activeOfferPrices(txn, items.map((it) => it['productId'] as int).toSet().toList());
@@ -554,6 +576,15 @@ class OrderEngine {
     const knownTypes = {'DELIVERY', 'TAKEAWAY', 'DINE_IN'};
     if (!knownTypes.contains(orderType)) return OpResult(false, 'نوع الاستلام غير صالح');
     final isDelivery = orderType == 'DELIVERY' && deliveryMode != 'SELF_SHOPPING';
+    if (deliveryLat != null && (!deliveryLat.isFinite || deliveryLat < -90 || deliveryLat > 90)) {
+      return OpResult(false, 'خط عرض موقع التسليم غير صالح');
+    }
+    if (deliveryLng != null && (!deliveryLng.isFinite || deliveryLng < -180 || deliveryLng > 180)) {
+      return OpResult(false, 'خط طول موقع التسليم غير صالح');
+    }
+    if ((deliveryLat == null) != (deliveryLng == null)) {
+      return OpResult(false, 'أرسل خط العرض وخط الطول معاً أو اتركهما فارغين');
+    }
     if (isDelivery && address.trim().length < 5) return OpResult(false, 'اكتب عنوان التوصيل بشكل واضح');
     final d = await db;
     try {
@@ -564,19 +595,59 @@ class OrderEngine {
         if (!customer.isActive) throw OpFail('حسابك غير نشط');
 
         final items = await txn.rawQuery('''
-          SELECT c.id AS cartId, c.qty, c.note, c.variantId, c.unitPrice AS lineUnitPrice, c.stockUnits AS lineStockUnits, c.optionsJson AS lineOptionsJson, p.id AS productId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.stockType, p.unit, p.unitStep, p.minOrderSteps, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery
+          SELECT c.id AS cartId, c.qty, c.note, c.variantId, c.unitPrice AS lineUnitPrice, c.stockUnits AS lineStockUnits, c.optionsJson AS lineOptionsJson, p.id AS productId, p.remoteId AS remoteProductId, p.name, p.price, p.wholesalePrice, p.wholesaleMinQty, p.bulkPrice, p.bulkMinQty, p.stock, p.stockType, p.unit, p.unitStep, p.minOrderSteps, s.id AS storeId, s.ownerId, s.name AS storeName, s.isOpen, s.minFreeDelivery, s.lat AS storeLat, s.lng AS storeLng, s.deliveryRadiusKm, s.remoteId AS remoteStoreId, s.supportsMerchantDelivery, s.supportsPlatformDelivery
           FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId
           WHERE c.userId = ?''', [userId]);
         if (items.isEmpty) throw OpFail('السلة فارغة');
 
+        if (items.any((item) => (item['remoteProductId'] ?? '').toString().isNotEmpty || (item['remoteStoreId'] ?? '').toString().isNotEmpty)) {
+          throw OpFail('منتجات الخادم تحتاج إتمام الطلب عبر الخادم. لم يتم خصم أي مبلغ.');
+        }
         final storeGroups = <int, List<Map<String, Object?>>>{};
         for (final it in items) {
           final sid = it['storeId'] as int;
           if ((it['isOpen'] as int? ?? 0) != 1) throw OpFail('المتجر «${it['storeName']}» مغلق حالياً — لا يستقبل طلبات');
           (storeGroups[sid] ??= []).add(it);
         }
+        if (!['PLATFORM_DELIVERY', 'MERCHANT_DELIVERY', 'SELF_SHOPPING'].contains(deliveryMode)) {
+          throw OpFail('طريقة التوصيل غير معروفة — حدّث التطبيق واختر طريقة صحيحة');
+        }
         if (storeGroups.length > 1 && deliveryMode != 'PLATFORM_DELIVERY') {
           throw OpFail('السلة تحتوي على منتجات من أكثر من متجر — اختر توصيل المنصة أو أفرغ المنتجات الإضافية');
+        }
+        for (final group in storeGroups.values) {
+          final storeRow = group.first;
+          if (deliveryMode == 'MERCHANT_DELIVERY' && (storeRow['supportsMerchantDelivery'] as int? ?? 1) != 1) {
+            throw OpFail('المتجر «${storeRow['storeName']}» لا يدعم توصيل التاجر المباشر — اختر توصيل المنصة');
+          }
+          if (deliveryMode == 'PLATFORM_DELIVERY' && (storeRow['supportsPlatformDelivery'] as int? ?? 1) != 1) {
+            throw OpFail('المتجر «${storeRow['storeName']}» لا يدعم توصيل المنصة حالياً');
+          }
+        }
+        if (isDelivery && deliveryMode == 'MERCHANT_DELIVERY' && storeGroups.length == 1) {
+          final storeRow = storeGroups.values.first.first;
+          final radiusKm = ((storeRow['deliveryRadiusKm'] as num?) ?? 0).toDouble();
+          final storeLat = (storeRow['storeLat'] as num?)?.toDouble();
+          final storeLng = (storeRow['storeLng'] as num?)?.toDouble();
+          // Legacy local stores with no geofence retain their local zones.
+          // A configured radius or a server-backed store must pass GPS checks.
+          final requiresGeo = radiusKm != 0 || storeLat != null || storeLng != null ||
+              (storeRow['remoteStoreId'] ?? '').toString().isNotEmpty;
+          if (requiresGeo) {
+            if (!radiusKm.isFinite || radiusKm <= 0 || radiusKm > 200) {
+              throw OpFail('لم يضبط المتجر نطاق التوصيل بعد؛ اختر توصيل المنصة أو تواصل مع المتجر');
+            }
+            if (storeLat == null || storeLng == null) {
+              throw OpFail('لم يسجل المتجر موقعه الجغرافي؛ لا يمكن تأكيد نطاق التوصيل حالياً');
+            }
+            if (deliveryLat == null || deliveryLng == null) {
+              throw OpFail('حدد موقع التسليم عبر GPS للتحقق من وقوعه داخل نطاق المتجر');
+            }
+            final distance = _distanceKm(storeLat, storeLng, deliveryLat, deliveryLng);
+            if (distance > radiusKm) {
+              throw OpFail('عنوانك خارج نطاق توصيل المتجر البالغ ${radiusKm.toStringAsFixed(1)} كم (المسافة ${distance.toStringAsFixed(1)} كم)');
+            }
+          }
         }
         final s = await eng.settings(txn);
         final baseFee = int.tryParse(s[SettingsKeys.deliveryFee] ?? '') ?? 100000;
@@ -659,7 +730,7 @@ class OrderEngine {
             final gFee = groupIdx == 0 ? (isDelivery ? officeFee : 0) : 0;
             final gComm = calculateTieredPlatformCommission(gTotal);
             final code = await Ledger.nextCode(txn, SettingsKeys.ordCounter, 'ORD');
-            final deliveryPin = (1000 + ((DateTime.now().microsecondsSinceEpoch + groupIdx) % 9000)).toString();
+            final deliveryPin = _newDeliveryPin();
             final orderId = await txn.insert('orders', {
               'code': code,
               'customerId': userId,
@@ -673,6 +744,8 @@ class OrderEngine {
               'status': OrderStatus.pending,
               'stage': 'PENDING',
               'deliveryPin': deliveryPin,
+              'deliveryLat': isDelivery ? deliveryLat : null,
+              'deliveryLng': isDelivery ? deliveryLng : null,
               'orderType': orderType,
               'deliveryMode': deliveryMode,
               'deliveryOfficeId': deliveryOfficeId,
@@ -883,7 +956,7 @@ class OrderEngine {
         }
 
         final code = await Ledger.nextCode(txn, SettingsKeys.ordCounter, 'ORD');
-        final deliveryPin = (1000 + (DateTime.now().microsecondsSinceEpoch % 9000)).toString();
+        final deliveryPin = _newDeliveryPin();
         final orderId = await txn.insert('orders', {
           'code': code,
           'customerId': userId,
@@ -897,6 +970,8 @@ class OrderEngine {
           'status': OrderStatus.pending,
           'stage': 'PENDING',
           'deliveryPin': deliveryPin,
+              'deliveryLat': isDelivery ? deliveryLat : null,
+              'deliveryLng': isDelivery ? deliveryLng : null,
           'orderType': orderType,
           'deliveryMode': deliveryMode,
           'deliveryOfficeId': deliveryOfficeId,
@@ -1203,7 +1278,7 @@ class OrderEngine {
   }
 
   // ==================== التسليم (تحرير الضمان + تحقق PIN) ====================
-  Future<OpResult> deliver({required int riderId, required int orderId, String? pin, DateTime? at}) async {
+  Future<OpResult> deliver({required int riderId, required int orderId, required String pin, DateTime? at}) async {
     final d = await db;
     try {
       return await d.transaction((txn) async {
@@ -1213,10 +1288,12 @@ class OrderEngine {
         final o = Order.fromMap(rows.first);
         if (o.status != OrderStatus.inDelivery) throw OpFail('الطلب ليس قيد التوصيل');
         if (o.riderId != riderId) throw OpFail('هذه المهمة مسندة لكابتن آخر');
-        if (pin != null && pin.trim().isNotEmpty) {
-          if (pin.trim() != o.deliveryPin.trim()) {
-            throw OpFail('رمز التسليم (PIN) غير صحيح! اطلب الرمز المكون من 4 أرقام من العميل');
-          }
+        final suppliedPin = pin.trim();
+        if (!RegExp(r'^\d{4}$').hasMatch(suppliedPin) || o.deliveryPin.isEmpty) {
+          throw OpFail('تعذر التحقق من رمز التسليم. اطلب من العميل تحديث الطلب أو إعادة مزامنته.');
+        }
+        if (suppliedPin != o.deliveryPin) {
+          throw OpFail('رمز التسليم (PIN) غير صحيح! اطلب الرمز المكون من 4 أرقام من العميل');
         }
         final n = await txn.rawUpdate("UPDATE orders SET status = 'DELIVERED', stage = 'DELIVERED', updatedAt = ? WHERE id = ? AND status = 'IN_DELIVERY' AND riderId = ?",
             [(at ?? DateTime.now()).toIso8601String(), orderId, riderId]);
@@ -1400,6 +1477,7 @@ class OrderEngine {
         final cashier = await eng.userById(txn, cashierId);
         final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
         if (store.isEmpty) throw OpFail('المتجر غير موجود');
+        if ((store.first['remoteId'] as String?)?.isNotEmpty == true) throw OpFail('الفرع الخادمي يتطلب البيع عبر الخادم');
         // الكاشير يجب أن يكون له دور في هذا المتجر (حماية صلاحيات)
         final role = await txn.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [storeId, cashierId]);
         if (role.isEmpty && (store.first['ownerId'] as int) != cashierId) throw OpFail('لست كاشيراً في هذا المتجر');
@@ -1435,7 +1513,15 @@ class OrderEngine {
         for (final it in items) {
           final pId = it['productId'] as int;
           final qty = (it['qty'] as int?) ?? 1;
-          await txn.rawUpdate('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?', [qty, pId]);
+          if (qty <= 0) throw OpFail('كمية الصنف غير صالحة');
+          final product = await txn.query('products', where: 'id = ? AND storeId = ? AND active = 1', whereArgs: [pId, storeId]);
+          if (product.isEmpty || (product.first['remoteId'] as String?)?.isNotEmpty == true) throw OpFail('الصنف غير متاح لهذا الفرع');
+          if (!_tracksStock(product.first)) continue;
+          final changed = await txn.rawUpdate(
+            'UPDATE products SET stock = stock - ? WHERE id = ? AND storeId = ? AND stock >= ? AND (remoteId IS NULL OR remoteId = ?)',
+            [qty, pId, storeId, qty, ''],
+          );
+          if (changed != 1) throw OpFail('الصنف غير متاح أو كميته غير كافية');
         }
         final saleCode = await Ledger.nextCode(txn, SettingsKeys.saleCounter, 'CS');
         await txn.insert('cashier_sales', {
@@ -1496,6 +1582,7 @@ class OrderEngine {
         await eng.userById(txn, cashierId);
         final store = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
         if (store.isEmpty) throw OpFail('المتجر غير موجود');
+        if ((store.first['remoteId'] as String?)?.isNotEmpty == true) throw OpFail('الفرع الخادمي يتطلب البيع عبر الخادم');
         final role = await txn.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [storeId, cashierId]);
         if (role.isEmpty && (store.first['ownerId'] as int) != cashierId) throw OpFail('لست كاشيراً في هذا المتجر');
         final saleCode = await Ledger.nextCode(txn, SettingsKeys.saleCounter, 'CS');
@@ -1503,7 +1590,15 @@ class OrderEngine {
         for (final it in items) {
           final pId = it['productId'] as int;
           final qty = (it['qty'] as int?) ?? 1;
-          await txn.rawUpdate('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?', [qty, pId]);
+          if (qty <= 0) throw OpFail('كمية الصنف غير صالحة');
+          final product = await txn.query('products', where: 'id = ? AND storeId = ? AND active = 1', whereArgs: [pId, storeId]);
+          if (product.isEmpty || (product.first['remoteId'] as String?)?.isNotEmpty == true) throw OpFail('الصنف غير متاح لهذا الفرع');
+          if (!_tracksStock(product.first)) continue;
+          final changed = await txn.rawUpdate(
+            'UPDATE products SET stock = stock - ? WHERE id = ? AND storeId = ? AND stock >= ? AND (remoteId IS NULL OR remoteId = ?)',
+            [qty, pId, storeId, qty, ''],
+          );
+          if (changed != 1) throw OpFail('الصنف غير متاح أو كميته غير كافية');
         }
         await txn.insert('cashier_sales', {
           'code': saleCode,
@@ -1805,21 +1900,36 @@ class OrderEngine {
         if (rows.isEmpty) throw OpFail('الطلب غير موجود');
         final o = Order.fromMap(rows.first);
         if (o.riderId != riderId) throw OpFail('هذه المهمة مسندة لكابتن آخر');
+        if (o.status != OrderStatus.inDelivery) throw OpFail('لا يمكن تحديث رحلة ليست قيد التوصيل');
+        const transitions = <String, List<String>>{
+          'HEADING_TO_STORE': ['ARRIVED_STORE'],
+          'ARRIVED_STORE': ['PICKED_UP'],
+          'PICKED_UP': ['HEADING_TO_CLIENT'],
+          'HEADING_TO_CLIENT': ['ARRIVED_CLIENT'],
+          'ARRIVED_CLIENT': [],
+          'ISSUE_REPORTED': ['ARRIVED_CLIENT', 'HEADING_TO_STORE'],
+        };
+        final currentStage = o.stage.toUpperCase();
+        final nextStage = stage.toUpperCase();
+        if (!transitions.containsKey(nextStage) ||
+            (nextStage != currentStage && !(transitions[currentStage] ?? const <String>[]).contains(nextStage))) {
+          throw OpFail('لا يمكن الانتقال من $currentStage إلى $nextStage');
+        }
 
         final updates = <String, Object?>{
-          'stage': stage,
+          'stage': nextStage,
           'updatedAt': (at ?? DateTime.now()).toIso8601String(),
         };
-        if (stage == 'PICKED_UP') {
+        if (nextStage == 'PICKED_UP') {
           updates['pickedUpAt'] = (at ?? DateTime.now()).toIso8601String();
         }
         await txn.update('orders', updates, where: 'id = ?', whereArgs: [orderId]);
 
         String msg = '';
-        if (stage == 'ARRIVED_STORE') msg = 'وصل الكابتن إلى المتجر لاستلام طلبك 🏪';
-        if (stage == 'PICKED_UP') msg = 'استلم الكابتن طلبك وهو في الطريق إليك 📦';
-        if (stage == 'HEADING_TO_CLIENT') msg = 'الكابتن متوجه لموقعك الآن 🛵';
-        if (stage == 'ARRIVED_CLIENT') msg = 'وصل الكابتن لموقعك! جهز رمز الاستلام PIN: ${o.deliveryPin} 📍';
+        if (nextStage == 'ARRIVED_STORE') msg = 'وصل الكابتن إلى المتجر لاستلام طلبك 🏪';
+        if (nextStage == 'PICKED_UP') msg = 'استلم الكابتن طلبك وهو في الطريق إليك 📦';
+        if (nextStage == 'HEADING_TO_CLIENT') msg = 'الكابتن متوجه لموقعك الآن 🛵';
+        if (nextStage == 'ARRIVED_CLIENT') msg = 'وصل الكابتن لموقعك! افتح تفاصيل الطلب لعرض رمز الاستلام السري عند استلامك الفعلي. 📍';
 
         if (msg.isNotEmpty) {
           await Ledger.notify(txn, o.customerId, 'تحديث التوصيل 🛵', msg, type: 'order', at: at);
@@ -2171,6 +2281,7 @@ class OrderEngine {
 
   // ==================== تزويد المخزون ====================
   Future<OpResult> restockProduct({required int merchantUserId, required int productId, required int addQty}) async {
+    if (addQty <= 0) return OpResult(false, 'كمية التوريد غير صالحة');
     final d = await db;
     try {
       return await d.transaction((txn) async {
@@ -2182,6 +2293,7 @@ class OrderEngine {
         if (storeRows.isEmpty || (storeRows.first['ownerId'] as int) != merchantUserId) {
           throw OpFail('غير مصرح لك بتعديل هذا المنتج');
         }
+        if ((p['remoteId'] as String?)?.isNotEmpty == true || (storeRows.first['remoteId'] as String?)?.isNotEmpty == true) throw OpFail('استخدم المخزون المتصل');
         await txn.rawUpdate('UPDATE products SET stock = stock + ? WHERE id = ?', [addQty, productId]);
         return OpResult(true, 'تم تزويد المخزون بـ $addQty بنجاح ✅');
       });
@@ -2256,6 +2368,10 @@ class OrderEngine {
         if (rows.isEmpty) throw OpFail('الطلب غير موجود');
         final o = Order.fromMap(rows.first);
         if (o.riderId != riderId) throw OpFail('هذا الطلب ليس مسنداً إليك');
+        if (o.status != OrderStatus.inDelivery) throw OpFail('الطلب ليس قيد التوصيل');
+        if (reason.trim().isEmpty || reason.trim().length > 400) throw OpFail('اكتب سبباً صالحاً للبلاغ');
+        if (o.stage == 'ISSUE_REPORTED') return OpResult(true, 'تم تسجيل البلاغ مسبقاً');
+
 
         await txn.update('orders', {
           'stage': 'ISSUE_REPORTED',
@@ -2310,6 +2426,9 @@ class OrderEngine {
         final storeRows = await txn.query('stores', where: 'id = ?', whereArgs: [storeId]);
         if (storeRows.isEmpty) throw OpFail('المتجر غير موجود');
         final store = storeRows.first;
+        if ((store['remoteId'] as String?)?.isNotEmpty == true) throw OpFail('الفرع الخادمي يتطلب البيع عبر الخادم');
+        final roles = await txn.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [storeId, cashierId]);
+        if (roles.isEmpty && store['ownerId'] != cashierId) throw OpFail('لست كاشيراً في هذا المتجر');
         final merchantId = store['ownerId'] as int;
 
         User? customer;
@@ -2349,7 +2468,15 @@ class OrderEngine {
         for (final it in items) {
           final pId = it['productId'] as int;
           final qty = (it['qty'] as int?) ?? 1;
-          await txn.rawUpdate('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?', [qty, pId]);
+          if (qty <= 0) throw OpFail('كمية الصنف غير صالحة');
+          final product = await txn.query('products', where: 'id = ? AND storeId = ? AND active = 1', whereArgs: [pId, storeId]);
+          if (product.isEmpty || (product.first['remoteId'] as String?)?.isNotEmpty == true) throw OpFail('الصنف غير متاح لهذا الفرع');
+          if (!_tracksStock(product.first)) continue;
+          final changed = await txn.rawUpdate(
+            'UPDATE products SET stock = stock - ? WHERE id = ? AND storeId = ? AND stock >= ? AND (remoteId IS NULL OR remoteId = ?)',
+            [qty, pId, storeId, qty, ''],
+          );
+          if (changed != 1) throw OpFail('الصنف غير متاح أو كميته غير كافية');
         }
 
         final s = await eng.settings(txn);

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 ﻿// ============================================================
 // A2Z HORIZON — بذر البيانات المحلية (نفس حسابات مشروع الويب)
 // يُشغَّل مرة واحدة عند أول تشغيل — كل الأدوار + متاجر + إعدادات
@@ -8,6 +9,8 @@ import 'engine.dart';
 import 'ledger.dart';
 
 class Seed {
+  static String _newDemoDeliveryPin() => (1000 + math.Random.secure().nextInt(9000)).toString();
+
   /// يزرع البيانات إن كانت القاعدة فارغة — ويعيد خريطة الحسابات (للوصول السريع)
   static Future<List<Map<String, String>>> run(Future<Database> Function() open) async {
     final db = await open();
@@ -234,7 +237,7 @@ class Seed {
         'code': code, 'customerId': sara, 'storeId': stHorizon, 'merchantId': horizon,
         'total': 400000, 'deliveryFee': 100000, 'commission': 20000,
         'paymentMethod': 'WALLET', 'status': 'PENDING',
-        'stage': 'PENDING', 'deliveryPin': '4821',
+        'stage': 'PENDING', 'deliveryPin': _newDemoDeliveryPin(),
         'address': 'صنعاء — شارع حدة — قرب جامع النور', 'note': 'بدون بصل رجاءً',
         'createdAt': DateTime.now().toIso8601String(), 'updatedAt': DateTime.now().toIso8601String(),
       });
@@ -492,7 +495,7 @@ class Seed {
         'paymentMethod': 'WALLET',
         'status': 'CONFIRMED',
         'stage': 'ACCEPTED',
-        'deliveryPin': '3892',
+        'deliveryPin': _newDemoDeliveryPin(),
         'address': 'صنعاء — شارع حدة — حي الأندلس',
         'note': 'الرجاء جعل الشاي ساخناً',
         'createdAt': DateTime.now().subtract(const Duration(minutes: 35)).toIso8601String(),
@@ -514,7 +517,7 @@ class Seed {
         'paymentMethod': 'WALLET',
         'status': 'IN_DELIVERY',
         'stage': 'HEADING_TO_CLIENT',
-        'deliveryPin': '1984',
+        'deliveryPin': _newDemoDeliveryPin(),
         'address': 'صنعاء — شارع حدة — حي الأندلس',
         'note': 'الاتصال عند الوصول للبوابة',
         'createdAt': DateTime.now().subtract(const Duration(minutes: 45)).toIso8601String(),
@@ -536,7 +539,7 @@ class Seed {
         'paymentMethod': 'WALLET',
         'status': 'DELIVERED',
         'stage': 'DELIVERED',
-        'deliveryPin': '7651',
+        'deliveryPin': _newDemoDeliveryPin(),
         'clientRating': 5.0,
         'clientReview': 'خدمة سريعة جداً وطعام ساخن ممتاز، شكراً جزيلاً لسرعة التوصيل 🌟',
         'address': 'صنعاء — شارع الستين الجنوبي — برج الأفق',
@@ -557,7 +560,7 @@ class Seed {
       await d.insert('notifications', {
         'userId': ziadId,
         'title': 'كابتن سامي في الطريق لموقعك 🛵',
-        'body': 'طلبك #ORD-1003 من مركز الوفاء في الطريق إليك، رمز استلامك السري PIN: 1984',
+        'body': 'طلبك #ORD-1003 من مركز الوفاء في الطريق إليك. افتح تفاصيل الطلب للاطلاع على رمز الاستلام السري.',
         'type': 'order',
         'read': 0,
         'createdAt': DateTime.now().subtract(const Duration(minutes: 5)).toIso8601String(),

@@ -186,7 +186,7 @@ void main() {
       final acc = await ord.driverAccept(riderId: riderUserId, orderId: orderId);
       expect(acc.ok, isTrue);
 
-      final deliv = await ord.deliver(riderId: riderUserId, orderId: orderId);
+      final deliv = await ord.deliver(riderId: riderUserId, orderId: orderId, pin: (await repo.order(orderId)).deliveryPin);
       expect(deliv.ok, isTrue);
 
       // Net merchant balance: 20,000 YER - 80 YER commission = 19,920 YER = 1,992,000 فلس

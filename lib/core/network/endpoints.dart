@@ -50,6 +50,7 @@ class Endpoints {
 
   // ---------- عمليات المتاجر والكباتن (Orders Lifecycle) ----------
   static const String storeOrders = '/orders/store-orders';
+  static const String customerOrders = '/orders/customer-orders';
   static const String confirmOrder = '/orders/confirm';
   static const String cancelOrder = '/orders/cancel';
   static const String deliverOrder = '/orders/deliver';
@@ -57,10 +58,15 @@ class Endpoints {
   static const String driverHistory = '/orders/driver-history';
   static const String assignDriver = '/orders/assign-driver';
   static const String driverAccept = '/orders/driver-accept';
+  static const String driverStage = '/orders/driver-stage';
+  static const String driverIssue = '/orders/driver-issue';
+  static const String driverLocation = '/orders/driver-location';
+  static const String driverProfile = '/orders/driver-profile';
 
   // ---------- بوابة التاجر (Merchant Portal) ----------
   // إصلاح P0: التاجر المعتمد عبر الخادم يجلب متاجر شجرته من الخادم
   static const String merchantMyStores = '/merchant/my-stores';
+  static const String merchantStoreUpdate = '/merchant/store-update';
   static const String merchantMyTree = '/merchant/my-tree';
 
   // ---------- طلبات الانضمام (Join Requests) ----------

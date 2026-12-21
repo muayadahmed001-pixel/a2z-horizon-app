@@ -30,6 +30,7 @@ import 'store_chat_page.dart';
 import 'store_reviews_card.dart';
 import 'gas_station_fuel_fill_card.dart';
 import 'method_storefront_view.dart';
+import 'server_market_view.dart';
 
 /// Accessible spoken label for a store category filter chip.
 /// Kept pure so the wording can be verified independently of the widget tree.
@@ -170,6 +171,16 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
     final app = context.read<AppState>();
     if (app.me == null) {
       toast(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة', error: true);
+      return;
+    }
+    final remote = _products.where((p) => p.id == productId).firstOrNull;
+    if (widget.store.remoteId?.isNotEmpty == true || remote?.remoteId?.isNotEmpty == true) {
+      if (widget.store.remoteId?.isNotEmpty != true || remote?.remoteId?.isNotEmpty != true) {
+        toast(context, 'لم تكتمل مزامنة الصنف؛ حدّث السوق أولاً', error: true);
+        return;
+      }
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+        ServerMarketView(initialStoreId: widget.store.remoteId, initialProductId: remote!.remoteId)));
       return;
     }
     final mode = overrideMode ?? app.shoppingMode;
@@ -322,15 +333,15 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                   storeLat: widget.store.lat,
                   storeLng: widget.store.lng,
                   storeName: widget.store.name,
-                  customerLat: widget.store.lat != null ? widget.store.lat! + 0.015 : null,
-                  customerLng: widget.store.lng != null ? widget.store.lng! + 0.012 : null,
-                  customerAddress: 'موقعك التقديري',
+                  customerAddress: 'موقع المتجر المسجل',
                 ),
               ),
             ),
             const SizedBox(height: 12),
             Text(
-              'يوصل المتجر حتى ${widget.store.deliveryRadiusKm} كم من موقعه — الدائرة الزرقاء توضح نطاق التغطية',
+              widget.store.deliveryRadiusKm > 0
+                  ? 'نطاق التوصيل المعلن من المتجر: ${widget.store.deliveryRadiusKm} كم. يتم التحقق من موقعك عند إتمام الطلب.'
+                  : 'لم يحدد المتجر نطاق التوصيل بعد؛ سيتم تأكيد إمكانية التوصيل قبل قبول الطلب.',
               style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
               textAlign: TextAlign.center,
             ),
@@ -572,6 +583,10 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
               onPressed: () => Navigator.pop(context),
             ),
             actions: [
+              if (widget.store.remoteId?.isNotEmpty == true)
+                IconButton(tooltip: 'السلة المتصلة', icon: const Icon(Icons.shopping_cart_checkout, color: Colors.white),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+                    ServerMarketView(initialStoreId: widget.store.remoteId)))),
               IconButton(
                 icon: Container(
                   padding: const EdgeInsets.all(6),
@@ -815,7 +830,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'نطاق التغطية: حتى ${widget.store.deliveryRadiusKm} كم • وقت التجهيز المتوقع 20-35 دقيقة',
+                          widget.store.deliveryRadiusKm > 0
+                              ? 'نطاق التغطية: حتى ${widget.store.deliveryRadiusKm} كم • وقت التجهيز المتوقع 20-35 دقيقة'
+                              : 'نطاق التغطية غير محدد • وقت التجهيز المتوقع 20-35 دقيقة',
                           style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                         ),
                         // v16.13: أوقات الدوام + رقم الهاتف (طلب العميل 8/12)

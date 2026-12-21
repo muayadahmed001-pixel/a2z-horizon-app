@@ -1,0 +1,8 @@
+test_migration_excludes_server_pins (__main__.SchemaSmoke.test_migration_excludes_server_pins) ... ok
+test_queue_filters_remote_visibility_and_preserves_local (__main__.SchemaSmoke.test_queue_filters_remote_visibility_and_preserves_local) ... ok
+test_remote_ids_are_unique_but_multiple_local_products_allowed (__main__.SchemaSmoke.test_remote_ids_are_unique_but_multiple_local_products_allowed) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.010s
+
+OK

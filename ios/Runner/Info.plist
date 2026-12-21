@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>يستخدم A2Z الكاميرا لمسح رمز QR للطلبات والباركود.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>يستخدم A2Z موقعك أثناء الاستخدام لتحديد عنوان التوصيل بدقة.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

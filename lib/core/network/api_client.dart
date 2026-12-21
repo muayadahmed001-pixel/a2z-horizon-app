@@ -154,7 +154,7 @@ class ApiClient {
           requestHeader: false,
           requestBody: false,
           responseHeader: false,
-          responseBody: true,
+          responseBody: false,
           error: true,
           logPrint: (obj) => debugPrint('[DIO] $obj'),
         ),

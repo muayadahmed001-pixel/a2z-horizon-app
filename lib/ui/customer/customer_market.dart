@@ -21,6 +21,7 @@ import '../common/widgets.dart';
 import '../design/a2z_design.dart' hide A2ZAppBar;
 import '../design/a2z_responsive.dart';
 import 'customer_checkout_view.dart';
+import 'server_market_view.dart';
 import 'customer_order_tracking_view.dart';
 import 'customer_store_details_view.dart';
 import 'method_storefront_view.dart';
@@ -336,6 +337,22 @@ class _MarketScreenState extends State<MarketScreen> {
         context,
         'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة',
       );
+      return;
+    }
+    if (p.remoteId?.isNotEmpty == true) {
+      try {
+        final store = await app.repo.store(p.storeId);
+        if (!mounted) return;
+        if (store.remoteId?.isNotEmpty != true) {
+          A2ZToast.error(context, 'لم تكتمل مزامنة هذا المتجر؛ حدّث السوق أولاً');
+          return;
+        }
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+          ServerMarketView(initialStoreId: store.remoteId, initialProductId: p.remoteId)));
+        if (mounted) app.bump();
+      } catch (_) {
+        if (mounted) A2ZToast.error(context, 'تعذر فتح المنتج المتصل؛ حاول مجدداً');
+      }
       return;
     }
     // v16.19 من الملف المرجعي المحدّث: منتج التشكيلات (مقاس/لون/سعة/RAM)
@@ -722,6 +739,14 @@ class _MarketScreenState extends State<MarketScreen> {
             children: [
               // 1. الشريط العلوي المبسّط (4 أدوات رئيسية)
               _buildTopGoldBar(app, me, stores),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerMarketView())),
+                  icon: const Icon(Icons.cloud_outlined),
+                  label: const Text('التسوق والشراء عبر الخادم'),
+                ),
+              ),
               const SizedBox(height: 12),
 
               // 2. مساحة إعلانية أعلى السوق (بث حي من حملات الإعلانات النشطة)
@@ -2523,13 +2548,12 @@ class _MarketScreenState extends State<MarketScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          'PIN: ${o.deliveryPin}',
+                          'رمز الاستلام محفوظ داخل تفاصيل الطلب',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 10,
                             color: A2Z.warnOf(context),
                           ),
-                          textDirection: TextDirection.ltr,
                         ),
                       ),
                     ],

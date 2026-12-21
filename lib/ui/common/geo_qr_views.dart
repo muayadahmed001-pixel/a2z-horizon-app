@@ -7,12 +7,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/emvco_qr.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/theme.dart';
 import 'widgets.dart';
-
-// مركز اليمن الافتراضي (صنعاء)
-const double kYemenDefaultLat = 15.3694;
-const double kYemenDefaultLng = 44.1910;
 
 /// حساب مسافة هافرساين بين نقطتين جغرافيتين بالكيلومترات
 double geoDistanceKm(double lat1, double lng1, double lat2, double lng2) {
@@ -26,6 +25,29 @@ double geoDistanceKm(double lat1, double lng1, double lat2, double lng2) {
       math.sin(dLat / 2) * math.sin(dLat / 2) +
       math.cos(la1) * math.cos(la2) * math.sin(dLng / 2) * math.sin(dLng / 2);
   return 2 * r * math.asin(math.sqrt(h));
+}
+
+/// يرفض مواقع الكابتن القديمة أو الإحداثيات غير الصالحة قبل عرضها للعميل.
+bool isFreshDriverLocation({
+  required double? latitude,
+  required double? longitude,
+  required String? updatedAt,
+  DateTime? now,
+  Duration maxAge = const Duration(minutes: 2),
+}) {
+  if (latitude == null || longitude == null || updatedAt == null) return false;
+  if (!latitude.isFinite || !longitude.isFinite || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return false;
+  final parsed = DateTime.tryParse(updatedAt);
+  if (parsed == null) return false;
+  final age = (now ?? DateTime.now()).toUtc().difference(parsed.toUtc());
+  return !age.isNegative && age <= maxAge;
+}
+
+/// يستخرج PIN فقط من QR يطابق رقم الطلب المتوقع؛ يمنع استخدام QR لطلب آخر.
+String? deliveryPinFromQrPayload({required String payload, required String expectedOrderCode}) {
+  final parts = payload.trim().split(':');
+  if (parts.length != 3 || parts[0] != 'A2Z' || parts[1] != expectedOrderCode) return null;
+  return RegExp(r'^\d{4}$').hasMatch(parts[2]) ? parts[2] : null;
 }
 
 /// رابط فتح الموقع في خرائط Google
@@ -50,12 +72,13 @@ class MapMarkerSpec {
 }
 
 // ============================================================
-// 1) خريطة التوصيل الحية التفاعلية (A2ZDeliveryMapView)
+// 1) عرض مواقع التوصيل المسجلة (لا يدّعي تتبع GPS غير متوفر)
 // ============================================================
 class A2ZDeliveryMapView extends StatefulWidget {
   final List<MapMarkerSpec> markers;
   final double? driverLat;
   final double? driverLng;
+  final String? driverLocationAt;
   final double? storeLat;
   final double? storeLng;
   final double? customerLat;
@@ -71,6 +94,7 @@ class A2ZDeliveryMapView extends StatefulWidget {
     this.markers = const [],
     this.driverLat,
     this.driverLng,
+    this.driverLocationAt,
     this.storeLat,
     this.storeLng,
     this.customerLat,
@@ -86,43 +110,37 @@ class A2ZDeliveryMapView extends StatefulWidget {
   State<A2ZDeliveryMapView> createState() => _A2ZDeliveryMapViewState();
 }
 
-class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _pulseController;
+class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView> {
   double _zoom = 1.0;
 
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
+  bool get _hasDriverPosition => isFreshDriverLocation(
+        latitude: widget.driverLat,
+        longitude: widget.driverLng,
+        updatedAt: widget.driverLocationAt,
+      );
+  bool get _hasCustomerPosition => widget.customerLat != null && widget.customerLng != null;
+  bool get _hasStorePosition => widget.storeLat != null && widget.storeLng != null;
+  double? get _calculatedDistanceKm => _hasDriverPosition && _hasCustomerPosition
+      ? geoDistanceKm(widget.driverLat!, widget.driverLng!, widget.customerLat!, widget.customerLng!)
+      : null;
+
+  (double, double)? get _destinationCoordinates {
+    if (_hasCustomerPosition) return (widget.customerLat!, widget.customerLng!);
+    if (_hasStorePosition) return (widget.storeLat!, widget.storeLng!);
+    return null;
   }
 
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  double get _calculatedDistanceKm {
-    final dLat = widget.driverLat ?? kYemenDefaultLat;
-    final dLng = widget.driverLng ?? kYemenDefaultLng;
-    final cLat = widget.customerLat ?? (dLat + 0.02);
-    final cLng = widget.customerLng ?? (dLng + 0.02);
-    return geoDistanceKm(dLat, dLng, cLat, cLng);
-  }
-
-  int get _calculatedEtaMins {
-    final dist = _calculatedDistanceKm;
-    return math.max(3, (dist * 3.5).round());
+  Future<void> _openDestinationInMaps() async {
+    final point = _destinationCoordinates;
+    if (point == null) return;
+    final uri = Uri.parse(googleMapsLink(point.$1, point.$2));
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) toast(context, 'تعذر فتح تطبيق الخرائط على هذا الجهاز');
   }
 
   @override
   Widget build(BuildContext context) {
     final distance = _calculatedDistanceKm;
-    final eta = _calculatedEtaMins;
     final colors = Theme.of(context).colorScheme;
 
     return Container(
@@ -147,10 +165,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
             width: double.infinity,
             child: LayoutBuilder(
               builder: (context, mapConstraints) {
-                final pinMaxWidth = (mapConstraints.maxWidth / 3 - 12).clamp(
-                  72.0,
-                  160.0,
-                );
+                final pinMaxWidth = (mapConstraints.maxWidth / 3 - 12).clamp(72.0, 160.0);
                 final driverLeft = (mapConstraints.maxWidth - pinMaxWidth) / 2;
                 return Stack(
                   children: [
@@ -167,84 +182,96 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                         roadBorderColor: colors.outlineVariant,
                       ),
                     ),
-
-                    // دائرة نطاق التغطية النبضية
-                    AnimatedBuilder(
-                      animation: _pulseController,
-                      builder: (context, _) {
-                        return Center(
-                          child: Container(
-                            width: 140 + (_pulseController.value * 24),
-                            height: 140 + (_pulseController.value * 24),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: const Color(0x141976D2),
-                              border: Border.all(
-                                color: Color.lerp(
-                                  const Color(0x331976D2),
-                                  const Color(0x661976D2),
-                                  _pulseController.value,
-                                )!,
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                    // مسار التوصيل المتقطع الواصل بين النقاط
-                    CustomPaint(
-                      size: const Size(double.infinity, 240),
-                      painter: _RoutePolylinePainter(),
-                    ),
-
-                    // دبابيس المواقع الثلاثة
-                    // 1) المتجر (اليمين)
+                    // توضيح صريح: هذه لوحة مواقع تخطيطية وليست خرائط/مسارات ملاحية.
                     Positioned(
-                      top: 18,
-                      right: 8,
-                      child: _buildPin(
-                        title: widget.storeName ?? 'المتجر',
-                        icon: Icons.storefront,
-                        gradient: const [Color(0xFF1E88E5), Color(0xFF0D47A1)],
-                        badgeColor: const Color(0xFFD1E4FF),
-                        maxLabelWidth: pinMaxWidth,
+                      top: 8,
+                      left: 66,
+                      right: 66,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: colors.surface.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: colors.outlineVariant),
+                          ),
+                          child: Text(
+                            'مخطط توضيحي — افتح خرائط Google للملاحة الفعلية',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
+                          ),
+                        ),
                       ),
                     ),
 
-                    // 2) السائق (الوسط متحرك)
-                    AnimatedBuilder(
-                      animation: _pulseController,
-                      builder: (context, _) {
-                        return Positioned(
-                          top: 88 + (_pulseController.value * 4),
-                          left: driverLeft,
-                          child: _buildPin(
-                            title: 'الكابتن قيد التوصيل',
-                            icon: Icons.delivery_dining,
-                            gradient: const [
-                              Color(0xFF00B0FF),
-                              Color(0xFF00838F),
-                            ],
-                            badgeColor: const Color(0xFFE0F7FA),
-                            isPulse: true,
-                            maxLabelWidth: pinMaxWidth,
+                    // نقاط المواقع لا تظهر إلا عند وجود إحداثيات فعلية.
+                    if (_hasStorePosition)
+                      Positioned(
+                        top: 18,
+                        right: 8,
+                        child: _buildPin(
+                          title: widget.storeName ?? 'المتجر المسجل',
+                          icon: Icons.storefront,
+                          gradient: const [Color(0xFF1E88E5), Color(0xFF0D47A1)],
+                          badgeColor: const Color(0xFFD1E4FF),
+                          maxLabelWidth: pinMaxWidth,
+                        ),
+                      ),
+                    if (_hasDriverPosition)
+                      Positioned(
+                        top: 88,
+                        left: driverLeft,
+                        child: _buildPin(
+                          title: 'آخر موقع GPS حديث للكابتن',
+                          icon: Icons.delivery_dining,
+                          gradient: const [Color(0xFF00B0FF), Color(0xFF00838F)],
+                          badgeColor: const Color(0xFFE0F7FA),
+                          maxLabelWidth: pinMaxWidth,
+                        ),
+                      ),
+                    if (_hasCustomerPosition)
+                      Positioned(
+                        bottom: 8,
+                        left: 8,
+                        child: _buildPin(
+                          title: widget.customerAddress ?? 'وجهة التسليم المسجلة',
+                          icon: Icons.location_on,
+                          gradient: const [Color(0xFFE53935), Color(0xFFB71C1C)],
+                          badgeColor: const Color(0xFFFFCDD2),
+                          maxLabelWidth: pinMaxWidth,
+                        ),
+                      ),
+                    if (!_hasStorePosition && !_hasCustomerPosition && !_hasDriverPosition)
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          margin: const EdgeInsets.symmetric(horizontal: 74),
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: colors.outlineVariant),
                           ),
-                        );
-                      },
-                    ),
-
-                    // 3) العميل (اليسار)
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.location_searching, size: 28, color: colors.onSurfaceVariant),
+                              const SizedBox(height: 8),
+                              Text('لم تُسجّل إحداثيات GPS لهذا الطلب', textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: colors.onSurface)),
+                            ],
+                          ),
+                        ),
+                      ),
                     Positioned(
+                      right: 10,
                       bottom: 8,
-                      left: 8,
-                      child: _buildPin(
-                        title: widget.customerAddress ?? 'وجهة التسليم',
-                        icon: Icons.location_on,
-                        gradient: const [Color(0xFFE53935), Color(0xFFB71C1C)],
-                        badgeColor: const Color(0xFFFFCDD2),
-                        maxLabelWidth: pinMaxWidth,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: colors.surface.withValues(alpha: 0.94), borderRadius: BorderRadius.circular(8)),
+                        child: Text(_hasDriverPosition ? 'موقع الكابتن المرسل عبر GPS' : 'لا يوجد موقع GPS حديث للكابتن',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant)),
                       ),
                     ),
 
@@ -303,24 +330,12 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                           ),
                           const SizedBox(height: 8),
                           IconButton.filledTonal(
-                            tooltip: 'نسخ رابط الموقع إلى خرائط Google',
+                            tooltip: 'فتح الوجهة المسجلة في خرائط Google',
                             style: IconButton.styleFrom(
                               backgroundColor: colors.surface,
                               foregroundColor: colors.primary,
                             ),
-                            onPressed: () {
-                              final lat =
-                                  widget.customerLat ?? kYemenDefaultLat;
-                              final lng =
-                                  widget.customerLng ?? kYemenDefaultLng;
-                              Clipboard.setData(
-                                ClipboardData(text: googleMapsLink(lat, lng)),
-                              );
-                              toast(
-                                context,
-                                'تم نسخ رابط الموقع في خرائط Google',
-                              );
-                            },
+                            onPressed: _destinationCoordinates == null ? null : _openDestinationInMaps,
                             icon: const Icon(Icons.map_outlined, size: 18),
                           ),
                         ],
@@ -354,20 +369,12 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                   child: Column(
                     children: [
                       Text(
-                        'الوصول المتوقع',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: colors.onPrimaryContainer,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        'وقت الوصول',
+                        style: TextStyle(fontSize: 10, color: colors.onPrimaryContainer, fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        '~$eta دقيقة',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: colors.onPrimaryContainer,
-                        ),
+                        'غير متاح',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: colors.onPrimaryContainer),
                       ),
                     ],
                   ),
@@ -385,7 +392,9 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            'المسافة: ${distance.toStringAsFixed(1)} كم',
+                            distance == null
+                                ? 'المسافة: تنتظر موقع GPS للكابتن'
+                                : 'المسافة الخطية: ${distance.toStringAsFixed(1)} كم',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -400,7 +409,9 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                     Text(
                       widget.orderCode != null
                           ? 'طلب رقم: ${widget.orderCode}'
-                          : 'الكابتن في طريقه إليك',
+                          : (_hasDriverPosition && _hasCustomerPosition
+                              ? 'المسافة محسوبة بين إحداثيين مرسلين'
+                              : 'لا يوجد تتبع حي لموقع الكابتن بعد'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -574,7 +585,7 @@ class _MapGridPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
     }
 
-    // شوارع خريطة واقعية
+    // مسارات شوارع تخطيطية — لا تمثل شبكة طرق فعلية
     final path1 = Path()
       ..moveTo(0, size.height * 0.4)
       ..cubicTo(
@@ -611,37 +622,19 @@ class _MapGridPainter extends CustomPainter {
       oldDelegate.roadBorderColor != roadBorderColor;
 }
 
-class _RoutePolylinePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF1976D2)
-      ..strokeWidth = 3.5
-      ..style = PaintingStyle.stroke;
-
-    final path = Path()
-      ..moveTo(size.width - 70, 80)
-      ..cubicTo(size.width * 0.55, 90, 160, 120, 65, size.height - 40);
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
 
 // ============================================================
-// 2) شاشة اختيار وتحديد الموقع على الخريطة (A2ZMapPickerSheet)
+// 2) اختيار عنوان موثّق عبر GPS أو إحداثيات يدوية
 // ============================================================
 class A2ZMapPickerSheet extends StatefulWidget {
-  final double initialLat;
-  final double initialLng;
+  final double? initialLat;
+  final double? initialLng;
   final ValueChanged<({double lat, double lng})> onConfirm;
 
   const A2ZMapPickerSheet({
     super.key,
-    this.initialLat = kYemenDefaultLat,
-    this.initialLng = kYemenDefaultLng,
+    this.initialLat,
+    this.initialLng,
     required this.onConfirm,
   });
 
@@ -650,445 +643,326 @@ class A2ZMapPickerSheet extends StatefulWidget {
 }
 
 class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
-  late double _lat;
-  late double _lng;
-  Offset _pinPos = const Offset(180, 180);
+  late final TextEditingController _latController;
+  late final TextEditingController _lngController;
+  bool _locating = false;
+  String? _locationError;
+
+  double? get _latitude => double.tryParse(_latController.text.trim());
+  double? get _longitude => double.tryParse(_lngController.text.trim());
+
+  bool get _coordinatesValid {
+    final lat = _latitude;
+    final lng = _longitude;
+    return lat != null &&
+        lng != null &&
+        lat.isFinite &&
+        lng.isFinite &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180;
+  }
 
   @override
   void initState() {
     super.initState();
-    _lat = widget.initialLat;
-    _lng = widget.initialLng;
+    _latController = TextEditingController(
+      text: widget.initialLat?.toStringAsFixed(6) ?? '',
+    );
+    _lngController = TextEditingController(
+      text: widget.initialLng?.toStringAsFixed(6) ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _latController.dispose();
+    _lngController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _captureCurrentLocation() async {
+    setState(() {
+      _locating = true;
+      _locationError = null;
+    });
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw const _LocationPickerException('فعّل خدمة الموقع GPS في جهازك ثم أعد المحاولة.');
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) {
+        throw const _LocationPickerException('لم يتم منح إذن الوصول إلى الموقع.');
+      }
+      if (permission == LocationPermission.deniedForever) {
+        throw const _LocationPickerException(
+          'إذن الموقع مرفوض نهائياً. افتح إعدادات التطبيق واسمح بالوصول إلى الموقع أثناء الاستخدام.',
+        );
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+      if (!position.latitude.isFinite ||
+          !position.longitude.isFinite ||
+          position.latitude < -90 ||
+          position.latitude > 90 ||
+          position.longitude < -180 ||
+          position.longitude > 180) {
+        throw const _LocationPickerException('أعاد الجهاز إحداثيات غير صالحة.');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _latController.text = position.latitude.toStringAsFixed(6);
+        _lngController.text = position.longitude.toStringAsFixed(6);
+      });
+    } on _LocationPickerException catch (e) {
+      if (mounted) setState(() => _locationError = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(() => _locationError = 'انتهت مهلة تحديد الموقع. تحرّك إلى مكان مفتوح وحاول مجدداً.');
+      }
+    } on PermissionDeniedException {
+      if (mounted) setState(() => _locationError = 'إذن الموقع غير متاح. راجع إعدادات التطبيق.');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _locationError = 'تعذر تحديد موقعك حالياً. تحقق من GPS والإنترنت ثم أعد المحاولة.');
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  void _confirm() {
+    if (!_coordinatesValid) {
+      setState(() => _locationError = 'أدخل خط العرض والطول بأرقام صحيحة ضمن النطاق الجغرافي.');
+      return;
+    }
+    widget.onConfirm((lat: _latitude!, lng: _longitude!));
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        children: [
-          // رأس الشاشة
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.edit_location_alt,
-                    color: Color(0xFF1976D2),
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'تحديد موقع التوصيل على الخريطة',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 15,
-                        ),
-                      ),
-                      Text(
-                        'انقر أو اسحب الدبوس لتحديد مكانك الدقيق',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: A2Z.ink3Of(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final colors = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          const Divider(height: 1),
-
-          // منطقة الخريطة التفاعلية
-          Expanded(
-            child: GestureDetector(
-              onTapDown: (details) {
-                setState(() {
-                  _pinPos = details.localPosition;
-                  _lat = kYemenDefaultLat + (_pinPos.dy - 180) * 0.0005;
-                  _lng = kYemenDefaultLng + (_pinPos.dx - 180) * 0.0005;
-                });
-              },
-              onPanUpdate: (details) {
-                setState(() {
-                  _pinPos += details.delta;
-                  _lat = kYemenDefaultLat + (_pinPos.dy - 180) * 0.0005;
-                  _lng = kYemenDefaultLng + (_pinPos.dx - 180) * 0.0005;
-                });
-              },
-              child: Stack(
-                children: [
-                  CustomPaint(
-                    size: Size.infinite,
-                    painter: _MapGridPainter(zoom: 1.2),
-                  ),
-
-                  // دبوس الموقع المختار
-                  Positioned(
-                    left: _pinPos.dx - 20,
-                    top: _pinPos.dy - 44,
-                    child: Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0A1F44),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'الموقع المختار',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const Icon(
-                          Icons.location_on,
-                          color: Color(0xFFE53935),
-                          size: 42,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // شريط الإحداثيات والتأكيد
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.outlineVariant,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'الإحداثيات المختارة:',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: A2Z.ink3Of(context),
+                    Icon(Icons.location_on_outlined, color: colors.primary, size: 28),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'تحديد موقعك للتوصيل',
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
                       ),
                     ),
-                    Text(
-                      '${_lat.toStringAsFixed(5)}, ${_lng.toStringAsFixed(5)}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13,
-                        color: Color(0xFF1976D2),
+                    IconButton(
+                      tooltip: 'إغلاق',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'استخدم GPS للحصول على إحداثيات جهازك الفعلية. لا يتم تخمين موقعك من مدينة افتراضية.',
+                  style: TextStyle(color: colors.onSurfaceVariant, height: 1.5),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: _locating ? null : _captureCurrentLocation,
+                  icon: _locating
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.my_location),
+                  label: Text(_locating ? 'جارٍ تحديد الموقع...' : 'استخدم موقعي الحالي GPS'),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                ),
+                const SizedBox(height: 18),
+                Text('أو أدخل الإحداثيات يدوياً', style: TextStyle(fontWeight: FontWeight.w800, color: colors.onSurface)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _latController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                        onChanged: (_) => setState(() => _locationError = null),
+                        decoration: const InputDecoration(labelText: 'خط العرض Latitude', hintText: '15.369400', border: OutlineInputBorder()),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _lngController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                        onChanged: (_) => setState(() => _locationError = null),
+                        decoration: const InputDecoration(labelText: 'خط الطول Longitude', hintText: '44.191000', border: OutlineInputBorder()),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF1976D2),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                if (_locationError != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: colors.errorContainer,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    onPressed: () {
-                      widget.onConfirm((lat: _lat, lng: _lng));
-                      Navigator.pop(context);
-                    },
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: const Text(
-                      'تأكيد وحفظ الموقع المختار',
-                      style: TextStyle(fontWeight: FontWeight.w900),
-                    ),
+                    child: Text(_locationError!, style: TextStyle(color: colors.onErrorContainer, height: 1.4)),
                   ),
+                ],
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: _coordinatesValid ? _confirm : null,
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: const Text('تأكيد وحفظ هذا الموقع'),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'تأكد من صحة الموقع قبل إرسال الطلب؛ قد يؤثر الموقع الخاطئ على إمكانية التوصيل.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
+class _LocationPickerException implements Exception {
+  final String message;
+  const _LocationPickerException(this.message);
+}
+
 // ============================================================
-// 3) كود الاستلام الدوار والباركود الآمن (CustomerRollingPinQrSheet)
+// 3) رمز استلام مرتبط بالخادم (ثابت طوال دورة الطلب)
 // ============================================================
-class CustomerRollingPinQrSheet extends StatefulWidget {
+class CustomerRollingPinQrSheet extends StatelessWidget {
   final String orderCode;
   final String initialPin;
 
   const CustomerRollingPinQrSheet({
     super.key,
     required this.orderCode,
-    this.initialPin = '4829',
+    required this.initialPin,
   });
 
   @override
-  State<CustomerRollingPinQrSheet> createState() =>
-      _CustomerRollingPinQrSheetState();
-}
-
-class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
-  late int _remainingSeconds;
-  late String _currentPin;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _remainingSeconds = 300; // 5 دقائق عد تنازلي
-    _currentPin = widget.initialPin;
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
-      setState(() {
-        if (_remainingSeconds > 1) {
-          _remainingSeconds--;
-        } else {
-          _remainingSeconds = 300;
-          // تدوير الرمز الآمن تلقائياً
-          _currentPin = (1000 + math.Random().nextInt(9000)).toString();
-        }
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final progress = _remainingSeconds / 300.0;
-    final mins = _remainingSeconds ~/ 60;
-    final secs = _remainingSeconds % 60;
-
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'رمز وتأكيد الاستلام الآمن',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'أعطِ هذا الرمز للكابتن فقط عند استلام طلبك يداً بيد لتحرير ضمان المحفظة',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
-          ),
-          const SizedBox(height: 18),
-
-          // كود QR مرسوم بجودة عالية
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFD1E4FF), width: 1.5),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A0A1F44),
-                  blurRadius: 10,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: SizedBox(
-              width: 160,
-              height: 160,
-              child: CustomPaint(
-                painter: _QrCanvasPainter(
-                  data: 'A2Z:${widget.orderCode}:$_currentPin',
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // مربع الرمز الدوار المكون من 4 أرقام
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0F7FF),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF1976D2), width: 1.5),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+    final validPin = RegExp(r'^\d{4}$').hasMatch(initialPin);
+    final colors = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
               children: [
-                Text(
-                  _currentPin,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w900,
-                    fontSize: 28,
-                    letterSpacing: 8,
-                    color: Color(0xFF0D47A1),
-                  ),
+                const Expanded(
+                  child: Text('رمز تأكيد الاستلام', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                 ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.copy,
-                    size: 20,
-                    color: Color(0xFF1976D2),
-                  ),
-                  tooltip: 'نسخ الرمز',
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: _currentPin));
-                    toast(context, 'تم نسخ رمز الاستلام الآمن');
-                  },
-                ),
+                IconButton(tooltip: 'إغلاق', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-
-          // حلقة العد التنازلي للتجديد التلقائي
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  value: progress,
-                  strokeWidth: 2.5,
-                  color: const Color(0xFF1976D2),
-                  backgroundColor: const Color(0xFFE2E8F0),
+            const SizedBox(height: 6),
+            Text(
+              'اعرض الرمز للكابتن عند استلام الطلب فعلياً. هذا الرمز مرتبط بالطلب والتحقق منه يتم على الخادم.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant, height: 1.5),
+            ),
+            const SizedBox(height: 18),
+            if (validPin) ...[
+              QrVisual(text: 'A2Z:$orderCode:$initialPin', size: 184),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: colors.primary.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      initialPin,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w900, fontSize: 28, letterSpacing: 8, color: colors.onPrimaryContainer),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.copy, size: 20, color: colors.primary),
+                      tooltip: 'نسخ الرمز',
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: initialPin));
+                        toast(context, 'تم نسخ رمز الاستلام');
+                      },
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                'يتجدد الرمز تلقائياً خلال ${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: A2Z.ink3Of(context),
-                  fontWeight: FontWeight.w700,
+            ] else
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: colors.errorContainer, borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  'رمز الاستلام غير متاح لهذا الطلب حالياً. حدّث الطلب أو تواصل مع الدعم؛ لا تستخدم رمزاً بديلاً.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.onErrorContainer, height: 1.5),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-        ],
+            const SizedBox(height: 12),
+            Text('رقم الطلب: $orderCode', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+          ],
+        ),
       ),
     );
   }
-}
-
-class _QrCanvasPainter extends CustomPainter {
-  final String data;
-  _QrCanvasPainter({required this.data});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final darkPaint = Paint()..color = const Color(0xFF0A0F1E);
-    final lightPaint = Paint()..color = Colors.white;
-
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), lightPaint);
-
-    final blockSize = size.width / 15.0;
-
-    // مربعات التحديد الثلاثة في الزوايا
-    _drawFinderPattern(canvas, darkPaint, 0, 0, blockSize);
-    _drawFinderPattern(
-      canvas,
-      darkPaint,
-      size.width - 7 * blockSize,
-      0,
-      blockSize,
-    );
-    _drawFinderPattern(
-      canvas,
-      darkPaint,
-      0,
-      size.height - 7 * blockSize,
-      blockSize,
-    );
-
-    // شبكة نقاط عشوائية حتمية تمثل البيانات
-    final hash = data.hashCode.abs();
-    for (int r = 0; r < 15; r++) {
-      for (int c = 0; c < 15; c++) {
-        final isFinder =
-            (r < 7 && c < 7) || (r < 7 && c >= 8) || (r >= 8 && c < 7);
-        if (isFinder) continue;
-
-        if (((hash >> ((r * 15 + c) % 30)) & 1) == 1 || (r + c) % 3 == 0) {
-          canvas.drawRect(
-            Rect.fromLTWH(c * blockSize, r * blockSize, blockSize, blockSize),
-            darkPaint,
-          );
-        }
-      }
-    }
-  }
-
-  void _drawFinderPattern(
-    Canvas canvas,
-    Paint paint,
-    double x,
-    double y,
-    double b,
-  ) {
-    canvas.drawRect(Rect.fromLTWH(x, y, 7 * b, 7 * b), paint);
-    canvas.drawRect(
-      Rect.fromLTWH(x + b, y + b, 5 * b, 5 * b),
-      Paint()..color = Colors.white,
-    );
-    canvas.drawRect(Rect.fromLTWH(x + 2 * b, y + 2 * b, 3 * b, 3 * b), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _QrCanvasPainter oldDelegate) =>
-      oldDelegate.data != data;
 }
 
 // ============================================================
@@ -1111,7 +985,9 @@ class A2ZQrScannerSheet extends StatefulWidget {
 class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
     with SingleTickerProviderStateMixin {
   late AnimationController _laserAnim;
+  late MobileScannerController _scannerController;
   bool _flashOn = false;
+  bool _scanHandled = false;
   final TextEditingController _manualCtrl = TextEditingController();
 
   /// v16.9: فك حمولة EMVCo MPM (نمط جيب وكاش ONE) — كود التاجر داخل الرمز
@@ -1119,7 +995,21 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
   void _submitManual() {
     final val = _manualCtrl.text.trim();
     if (val.isEmpty) return;
-    String result = val;
+    _completeScan(val);
+  }
+
+  void _handleCapture(BarcodeCapture capture) {
+    if (_scanHandled) return;
+    final value = capture.barcodes
+        .map((barcode) => barcode.rawValue ?? '')
+        .firstWhere((raw) => raw.trim().isNotEmpty, orElse: () => '');
+    if (value.trim().isNotEmpty) _completeScan(value.trim());
+  }
+
+  void _completeScan(String val) {
+    if (_scanHandled || val.trim().isEmpty) return;
+    _scanHandled = true;
+    String result = val.trim();
     final tags = EmvcoQr.parse(val);
     if (tags != null) {
       final info = EmvcoQr.merchantInfo(tags);
@@ -1151,11 +1041,16 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+    _scannerController = MobileScannerController(
+      detectionSpeed: DetectionSpeed.noDuplicates,
+      facing: CameraFacing.back,
+    );
   }
 
   @override
   void dispose() {
     _laserAnim.dispose();
+    _scannerController.dispose();
     _manualCtrl.dispose();
     super.dispose();
   }
@@ -1185,7 +1080,14 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
               _flashOn ? Icons.flash_on : Icons.flash_off,
               color: _flashOn ? A2Z.gold : Colors.white70, // v16.42: ذهب الهوية بدل amber
             ),
-            onPressed: () => setState(() => _flashOn = !_flashOn),
+            onPressed: () async {
+              try {
+                await _scannerController.toggleTorch();
+                if (mounted) setState(() => _flashOn = !_flashOn);
+              } catch (_) {
+                if (mounted) toast(context, 'الفلاش غير متاح على هذا الجهاز', error: true);
+              }
+            },
             tooltip: 'تشغيل الفلاش',
           ),
         ],
@@ -1207,7 +1109,23 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
                 ),
                 child: Stack(
                   children: [
-                    // زوايا التصويب الذهبية الأربعة — v16.42: ذهب الهوية A2Z.gold بدل كهرمان F59E0B الدخيل (النص «الإطار الذهبي» كان يناديه)
+                    Positioned.fill(
+                      child: MobileScanner(
+                        controller: _scannerController,
+                        onDetect: _handleCapture,
+                        errorBuilder: (context, error) => Container(
+                          color: const Color(0xFF111827),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.all(18),
+                          child: Text(
+                            'تعذر تشغيل الكاميرا: ${error.errorCode.name}\nاستخدم الإدخال اليدوي أدناه.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // زوايا التصويب الذهبية الأربعة على معاينة الكاميرا.
                     const Positioned(
                       top: 0,
                       left: 0,
@@ -1265,7 +1183,7 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
                       left: 0,
                       right: 0,
                       child: Text(
-                        'ثبّت الكود داخل الإطار الذهبي...',
+                        'وجّه الكاميرا نحو الرمز...',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: A2Z.goldLight, // v16.42: ذهب الهوية الفاتح

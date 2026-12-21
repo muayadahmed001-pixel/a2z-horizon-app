@@ -1,0 +1,49 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> a2z-horizon-api@1.0.0 build
+> next build --webpack
+
+▲ Next.js 16.5.2 (webpack)
+✓ Running next.config.ts took 43ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 4.7s
+  Running TypeScript ...
+  Finished TypeScript in 6.5s ...
+  Collecting page data using 8 workers ...
+[A2Z SANDBOX] A2Z_SANDBOX_PROVIDER_SECRET مفقود في الإنتاج — مزود الدفع التجريبي معطّل
+  Generating static pages using 8 workers (0/2) ...
+✓ Generating static pages using 8 workers (2/2) in 226ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /api/admin/[action]
+├ ƒ /api/agent/[action]
+├ ƒ /api/auth/[action]
+├ ƒ /api/bank/[action]
+├ ƒ /api/bills/[action]
+├ ƒ /api/consent/[action]
+├ ƒ /api/family/[action]
+├ ƒ /api/finance/[action]
+├ ƒ /api/join/[action]
+├ ƒ /api/journal/[action]
+├ ƒ /api/market/[action]
+├ ƒ /api/merchant/[action]
+├ ƒ /api/meta
+├ ƒ /api/notify/[action]
+├ ƒ /api/orders/[action]
+├ ƒ /api/pos/[action]
+├ ƒ /api/registry/[action]
+├ ƒ /api/settings/[action]
+├ ƒ /api/tx/[action]
+└ ƒ /api/wallet/[action]
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
