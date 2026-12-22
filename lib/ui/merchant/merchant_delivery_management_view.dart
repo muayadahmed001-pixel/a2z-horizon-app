@@ -604,7 +604,10 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              activeStore.deliveryRadiusKm <= 0
+                              // إصلاح CI: activeStore nullable — نقرأ النطاق من
+                              // الحقل المتزامن مع الخادم (يُحدَّث في build عند
+                              // وجود activeStore) بدل قراءة المتغير المعلن nullable.
+                              (activeStore == null || activeStore.deliveryRadiusKm <= 0)
                                   ? 'لم يُحفظ نطاق التغطية بعد. حدده أدناه، وسجّل موقع الفرع أولاً قبل تفعيل توصيل المتجر. الطلبات متعددة المتاجر تتطلب توصيل المنصة.'
                                   : 'داخل نطاق ${_deliveryRadiusKm.toStringAsFixed(0)} كم يغطيه أسطول المتجر عند التفعيل، والطلبات متعددة المتاجر تتطلب توصيل المنصة.',
                               style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),

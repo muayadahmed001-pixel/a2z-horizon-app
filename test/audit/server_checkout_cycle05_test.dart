@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../lib/ui/customer/server_market_view.dart';
+// إصلاح CI: استيراد حزمة بدل المسار النسبي (avoid_relative_lib_imports)
+import 'package:a2z_horizon/ui/customer/server_market_view.dart';
 
 void main() {
   test('server money stays decimal text without double rounding', () {

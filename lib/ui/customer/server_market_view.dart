@@ -119,12 +119,14 @@ class _ServerMarketViewState extends State<ServerMarketView> {
   });
   Future<void> fetchProducts(String id) async {
     final res = await api.get(Endpoints.products, queryParameters: {'storeId': id});
-    if (sameAccount) setState(() {
-      products = serverRows(res['products']);
-      final index = products.indexWhere((p) => p['id'] == widget.initialProductId);
-      if (index > 0) products.insert(0, products.removeAt(index));
-      selected = id; search = '';
-    });
+    if (sameAccount) {
+      setState(() {
+        products = serverRows(res['products']);
+        final index = products.indexWhere((p) => p['id'] == widget.initialProductId);
+        if (index > 0) products.insert(0, products.removeAt(index));
+        selected = id; search = '';
+      });
+    }
   }
   Future<void> refreshCart() async {
     final c = await api.get(Endpoints.cart);

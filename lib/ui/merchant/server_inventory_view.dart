@@ -51,8 +51,11 @@ class _ServerInventoryViewState extends State<ServerInventoryView> {
     final res=await api.get('/merchant/my-stores');
     if(!valid) return;
     setState(() {stores=serverRows(res['stores']);store=stores.any((s)=>s['id']==(store??widget.initialStoreId))?store??widget.initialStoreId:stores.firstOrNull?['id']?.toString();});
-    if(showSupply) await fetchSupply();
-    else if(store!=null) await fetch(store!);
+    if(showSupply) {
+      await fetchSupply();
+    } else if(store!=null) {
+      await fetch(store!);
+    }
   }
   Future<void> fetch(String id) async {
     final res=await api.get('/merchant/inventory',queryParameters:{'storeId':id});

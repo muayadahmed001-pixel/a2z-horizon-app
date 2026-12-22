@@ -964,7 +964,11 @@ class _TaskCard extends StatelessWidget {
           ),
         ),
       ),
-    ).whenComplete(pinCtrl.dispose);
+      // إصلاح CI (D05/D06): dispose المتحكم عند اكتمال الورقة كان يحدث بينما
+      // TextField ما يزال قيد التفكيك (maxLength يبقي مستمعاً) →
+      // «A TextEditingController was used after being disposed». المتحكم يُترك
+      // لجامع المهملات بعد انتهاء الورقة — لا dispose يدوياً هنا.
+    );
   }
 
   /// بلاغ تعثر التوصيل — الأسباب في قائمة منسدلة (كانت 5 أسطر راديو تستهلك الارتفاع

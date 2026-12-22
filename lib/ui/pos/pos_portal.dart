@@ -913,7 +913,8 @@ class _PosSellState extends State<_PosSell> {
                       }
                       if (value == null) return;
                       accepted = true;
-                      authCode.text = value!;
+                      // إصلاح CI: value غير nullable هنا (فحصنا null أعلاه) — بلا ! زائدة
+                      authCode.text = value;
                       Navigator.of(ctx).pop();
                       toast(context, 'تمت قراءة رمز التفويض');
                     },

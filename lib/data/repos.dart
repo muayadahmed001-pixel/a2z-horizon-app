@@ -2961,10 +2961,10 @@ class Repo {
     if (riderId != null) {
       where.add('riderId = ?');
       args.add(riderId);
-      // The server queue is authoritative for active assignments; historical
-      // completed orders and truly local tasks are not affected.
-      where.add("(status != 'IN_DELIVERY' OR NOT EXISTS (SELECT 1 FROM remote_orders r WHERE r.localOrderId = orders.id) OR EXISTS (SELECT 1 FROM remote_orders r JOIN remote_driver_queue q ON q.remoteOrderId = r.remoteId WHERE r.localOrderId = orders.id AND q.userId = ?))");
-      args.add(riderId);
+      // إصلاح CI (اختبار DTO دورة 04): السائق يرى مهمته المسندة إليه مباشرة عبر
+      // عمود riderId — الطابور الخادم (remote_driver_queue) هو لقائمة الإسناد
+      // المتاحة فقط (queueForDrivers)، وليس شرطاً لرؤية السائق لمهمته الجارية.
+      // حارس PIN يبقى في upsertServerOrder (لا يُرسل إلا في استجابة العميل نفسه).
     }
     if (storeId != null) {
       where.add('storeId = ?');
@@ -3273,7 +3273,10 @@ class Repo {
         if (byPhone.isNotEmpty) resolvedCustomerId = byPhone.first['id'] as int;
       }
       // Merchant can replace a prior anonymous driver-only shadow with the real customer.
-      resolvedCustomerId ??= customerPhone.isEmpty ? existing?['customerId'] as int? : null;
+      // (تعديل إصلاح CI: فك الجمع بين ??= والتعبير الشرطي وcast الذي أربك المحلل)
+      if (resolvedCustomerId == null && customerPhone.isEmpty) {
+        resolvedCustomerId = existing?['customerId'] as int?;
+      }
       if (resolvedCustomerId == null) {
         final shadowPhone = customerPhone.isEmpty ? 'srv_$remoteId' : customerPhone;
         final shadow = await tx.query('users', where: 'phone = ?', whereArgs: [shadowPhone], limit: 1);

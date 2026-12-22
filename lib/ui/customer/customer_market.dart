@@ -2538,21 +2538,27 @@ class _MarketScreenState extends State<MarketScreen> {
                     ),
                     if (o.deliveryPin.isNotEmpty) ...[
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: A2Z.warnSoftOf(context),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'رمز الاستلام محفوظ داخل تفاصيل الطلب',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 10,
-                            color: A2Z.warnOf(context),
+                      // إصلاح CI (C3): شارة غير مقيدة داخل Row مع Expanded كانت
+                      // تدفع 56px خارج العرض على الشاشات الضيقة — Flexible + قص.
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: A2Z.warnSoftOf(context),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'رمز الاستلام محفوظ داخل تفاصيل الطلب',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 10,
+                              color: A2Z.warnOf(context),
+                            ),
                           ),
                         ),
                       ),
