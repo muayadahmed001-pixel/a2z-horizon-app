@@ -162,7 +162,7 @@ class _ServerProductsViewState extends State<ServerProductsView>
     }
     final locked = busy;
     return ServerPage(
-      title: 'إدارة المنتجات (خادمية)',
+      title: 'إدارة المنتجات',
       actions: [
         IconButton(
           tooltip: 'تحديث',

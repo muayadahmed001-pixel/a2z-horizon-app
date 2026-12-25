@@ -216,17 +216,12 @@ class _MerchantOpBannerState extends State<MerchantOpBanner> {
                   children: [
                     Text(
                       done
-                          ? (voided ? 'أُبطلت العملية (المفتاح محجوز)' : 'تم تأكيد العملية')
-                          : '${widget.title} — بانتظار التأكيد',
+                          ? (voided ? 'أُلغيت العملية — جرّب مرة أخرى' : 'تم تنفيذ العملية بنجاح')
+                          : '${widget.title} — جارٍ التنفيذ…',
                       style: TextStyle(
                           fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
                     ),
-                    const SizedBox(height: 3),
-                    SelectableText(
-                      'مفتاح العملية: ${widget.operationKey}',
-                      style: TextStyle(
-                          fontSize: 11, color: A2Z.ink3Of(context), fontFamily: 'monospace'),
-                    ),
+                    // v16.50: مفتاح العملية تقنية داخلية — لا يعرض للمستخدم
                   ],
                 ),
               ),

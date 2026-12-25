@@ -4,6 +4,8 @@
 // حسابات القيد المزدوج الحقيقي 1101=2101، محدد الخريطة، ودعم العملات الثلاث
 // ============================================================
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
@@ -395,6 +397,77 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       // رسالة المخزون الواضحة من المحرك (مثلاً: الكمية تتجاوز المخزون المتاح)
       toast(context, e.toString(), error: true);
     }
+  }
+
+  /// v16.50 (طلب العميل): مصغّرة صورة المنتج لبند السلة — أولوية لصورة
+  /// الخيار المحدد ثم صور المنتج (الرئيسية ثم الملتقطة) ثم إيموجي المنتج.
+  Widget? _cartProductThumb(BuildContext context, Map<String, Object?> it) {
+    final variantImage = (it['variantImage'] as String?) ?? '';
+    final productImage = (it['productImage'] as String?) ?? '';
+    String src = variantImage;
+    if (src.isEmpty) {
+      final imagesJson = (it['productImagesJson'] as String?) ?? '';
+      if (imagesJson.trim().isNotEmpty) {
+        try {
+          final list = (jsonDecode(imagesJson) as List).cast<String>();
+          if (list.isNotEmpty) src = list.first;
+        } catch (_) {}
+      }
+    }
+    if (src.isEmpty) src = productImage;
+
+    const size = 46.0;
+    Widget? img;
+    if (src.startsWith('data:')) {
+      try {
+        final b64 = src.substring(src.indexOf(',') + 1);
+        img = Image.memory(
+          base64Decode(b64),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        );
+      } catch (_) {
+        img = null;
+      }
+    } else if (src.startsWith('http')) {
+      img = Image.network(
+        src,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
+    } else if (src.isNotEmpty) {
+      img = Image.asset(
+        src,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
+    }
+
+    final emoji = (it['emoji'] as String?) ?? '';
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: A2Z.softBgOf(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: img ??
+          Center(
+            child: Text(
+              emoji.isNotEmpty ? emoji : '🛒',
+              style: const TextStyle(fontSize: 18),
+            ),
+          ),
+    );
   }
 
   Widget _cartQtyStepper(int q, Map<String, Object?> it) {
@@ -1299,6 +1372,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               _cartQtyStepper(q, it),
                             ],
                           );
+                          // v16.50 (طلب العميل): صورة المنتج مع بند السلة
+                          final itemThumb = _cartProductThumb(context, it);
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: LayoutBuilder(
@@ -1310,7 +1385,17 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
-                                      itemDetails,
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (itemThumb != null) ...[
+                                            itemThumb,
+                                            const SizedBox(width: 10),
+                                          ],
+                                          Expanded(child: itemDetails),
+                                        ],
+                                      ),
                                       const SizedBox(height: 8),
                                       Align(
                                         alignment:
@@ -1324,6 +1409,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
+                                    if (itemThumb != null) ...[
+                                      itemThumb,
+                                      const SizedBox(width: 10),
+                                    ],
                                     Expanded(child: itemDetails),
                                     itemControls,
                                   ],

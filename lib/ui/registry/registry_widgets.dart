@@ -351,7 +351,7 @@ mixin RegistryOpsMixin<T extends StatefulWidget> on State<T> {
         ServerNotice(message: opError!),
       if (opKey != null || opReceipt != null)
         RegistryOpBanner(
-          label: opLabel ?? 'عملية خادمية',
+          label: opLabel ?? 'عملية قيد التنفيذ',
           keyId: opKey,
           found: opFound,
           checking: opChecking,

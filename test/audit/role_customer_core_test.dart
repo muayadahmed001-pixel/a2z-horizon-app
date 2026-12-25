@@ -130,8 +130,23 @@ Future<Map<String, int>> oracle(
 }
 
 Future<void> goMarket(WidgetTester t) async {
+  await goHome(t);
   await tapAt(t, find.text('السوق').first);
   expect(find.byType(mk.MarketScreen), findsOneWidget);
+}
+
+/// v16.50 (طلب العميل): الأنشطة هي التبويب الأول — بعد التشغيل نصل
+/// للرئيسية بسحب PageView جهة اليمين (في RTL الصفحة التالية على اليسار)
+Future<void> goHome(WidgetTester t) async {
+  if (find.byType(cw.A2ZBottomNav).evaluate().isNotEmpty) return; // في الرئيسية أصلاً
+  await t.drag(find.byType(PageView).first, const Offset(420, 0));
+  await t.pump(const Duration(milliseconds: 380));
+  await rest(t, rounds: 8);
+  expect(
+    find.byType(cw.A2ZBottomNav),
+    findsOneWidget,
+    reason: 'السحب من الأنشطة يصل إلى الرئيسية',
+  );
 }
 
 Future<void> openStore(WidgetTester t, String name) async {
@@ -196,6 +211,8 @@ void main() {
     final d = (await t.runAsync(() => bootDevice(id: 'c1', role: 'CLIENT')))!;
     addTearDown(d.dispose);
     await pumpApp(t, d);
+    // v16.50: الأنشطة أول تبويب — الوصول إلى الرئيسية بالسحب
+    await goHome(t);
     expect(d.app.me?.id, uid);
     await snap(t, 'customer_home_default');
     final fp0 = await t.runAsync(d.fingerprint);
@@ -351,7 +368,16 @@ void main() {
           reason: 'اختيار الفئة يطبق على شاشة الفواتير',
         );
       }
-      await back(t, times: 2);
+      // v16.50: الرجوع يغلق ما فُتح فقط (صفحة/ورقة) — رجوع إضافي فوق جذر
+      // البوابة يُفعّل PopScope فينتقل إلى التبويب الأول (الأنشطة) بلا داعٍ
+      for (var b = 0;
+          b < 3 &&
+              (pagesOn(t).isNotEmpty ||
+                  overlaysOn(t).isNotEmpty ||
+                  find.byType(Scaffold).evaluate().length > baseScaffolds);
+          b++) {
+        await back(t);
+      }
       final changed = await t.runAsync(d.fingerprint) != before;
       debugPrint('CONTROL «$c» -> closed=${closed()} dbChanged=$changed');
       expect(opened, isNotEmpty, reason: '«$c» يفتح شاشة/ورقة');
@@ -406,16 +432,24 @@ void main() {
       );
       await back(t);
     }
-    // الرجوع من الأنشطة: شريط الأنشطة بلا زر «الرئيسية»، فزر/إيماءة الرجوع
-    // في النظام يجب أن تعيد إلى الرئيسية (قبل الإصلاح كانت تبقي المستخدم
-    // في الأنشطة أو تخرج من التطبيق) — دليل العودة: شريط التنقل الرئيسي
+    // v16.50 (طلب العميل): الأنشطة هي الأولى الآن — زر «تسوق الآن» فيها
+    // يفتح السوق، والرجوع من السوق يعيد إليها
+    await tapAt(t, find.text('تسوق الآن').first);
+    await rest(t, rounds: 8);
+    expect(find.byType(mk.MarketScreen), findsOneWidget);
     await back(t);
+    await rest(t, rounds: 12);
     expect(
-      find.byType(cw.A2ZBottomNav),
-      findsOneWidget,
-      reason: 'الرجوع من الأنشطة يعيد إلى الرئيسية',
+      find.byType(mk.MarketScreen),
+      findsNothing,
+      reason: 'الرجوع من السوق يغادر السوق',
     );
-    await snap(t, 'customer_back_to_home');
+    expect(
+      find.text('تسوق الآن'),
+      findsWidgets,
+      reason: 'الرجوع من السوق يعيد إلى الأنشطة (التبويب الأول)',
+    );
+    await snap(t, 'customer_back_to_activities');
 
     restore();
     expect(auditErrors, isEmpty);
@@ -1192,13 +1226,14 @@ void main() {
       expect(flag, isTrue, reason: 'علم «شوهد التلميح» محفوظ');
       await snap(t, 'customer_swipe_hint');
 
-      // مغادرة الرئيسية إلى السوق تغلق التلميح، وشريط السوق يبقى قابلاً للضغط كاملاً
-      await tapAt(t, find.text('السوق').first);
+      // v16.50: مغادرة التبويب الأول (الأنشطة) إلى السوق تغلق التلميح — عبر
+      // زر «تسوق الآن» في شاشة الأنشطة (التنقل الجانبي بالسحب متاح أيضاً)
+      await tapAt(t, find.text('تسوق الآن').first);
       await rest(t, rounds: 8);
       expect(
         find.byType(SnackBar),
         findsNothing,
-        reason: 'مغادرة الرئيسية تغلق التلميح',
+        reason: 'مغادرة الأنشطة تغلق التلميح',
       );
       for (final label in const [
         'السلة',
@@ -1220,13 +1255,19 @@ void main() {
           reason: '«$label» في شريط السوق قابل للضغط',
         );
       }
-      // شريط السوق بلا زر «الرئيسية» (بالتصميم): زر/إيماءة الرجوع تعيد إلى الرئيسية
+      // شريط السوق بلا زر «الرئيسية» (بالتصميم): زر/إيماءة الرجوع تعيد إلى
+      // الأنشطة — التبويب الأول (v16.50 بطلب العميل)
       await back(t);
       await rest(t, rounds: 20);
       expect(
+        find.text('تسوق الآن'),
+        findsWidgets,
+        reason: 'الرجوع من السوق يعيد إلى الأنشطة (التبويب الأول)',
+      );
+      expect(
         find.byType(cw.A2ZBottomNav),
-        findsOneWidget,
-        reason: 'الرجوع من السوق يعيد إلى الرئيسية',
+        findsNothing,
+        reason: 'لم نعد في الرئيسية — الأنشطة هي الأولى الآن',
       );
       expect(
         find.byType(SnackBar),

@@ -154,18 +154,20 @@ class _CustomerPortalState extends State<CustomerPortal> {
     }
 
     final screens = [
+      // v16.50 (طلب العميل): «انضم بنشاطك / دخول الفريق / سجل شبكة واي فاي /
+      // شركة التوصيل» أولاً — صفحة الأنشطة هي الأولى والرئيسية بعدها
+      CustomerActivitiesScreen(onOpenMarket: () => _goTab(2)),
       _CustomerHomeTab(
-        onOpenMarket: () => _goTab(1),
-        onOpenActivities: () => _goTab(2),
+        onOpenMarket: () => _goTab(2),
+        onOpenActivities: () => _goTab(0),
         onOpenMore: () {
           final nav = Navigator.of(context);
           if (nav.canPop()) nav.pop(); // أغلق صفحة «المزيد» إن كانت مفتوحة
-          _goTab(1); // ثم افتح تبويب السوق
+          _goTab(2); // ثم افتح تبويب السوق
         },
       ),
       // v16.9.11: شريط السوق الموحد داخل شاشته — التنقل بالسحب يمين/يسار
       const MarketScreen(),
-      CustomerActivitiesScreen(onOpenMarket: () => _goTab(1)),
     ];
 
     // v16.9.11 (REQ العميل): الشريط السفلي لكل واجهة الخاص بها وبنفس التصميم
@@ -222,9 +224,9 @@ class _CustomerPortalState extends State<CustomerPortal> {
         ),
         bottomNavigationBar: switch (_currentTab) {
           // السوق: شريطه الخاص داخل شاشته (بنفس التصميم الموحد) — بلا شريط تحته
-          1 => null,
-          // الأنشطة: شريط إجراءاتها بنفس التصميم الموحد — بلا مؤشر تحديد
-          2 => A2ZScreenBar(
+          2 => null,
+          // الأنشطة (الأولى الآن): شريط إجراءاتها بنفس التصميم الموحد — بلا مؤشر تحديد
+          0 => A2ZScreenBar(
             items: const [
               PremiumNavDestination(
                 icon: Icons.receipt_long_outlined,
@@ -1105,7 +1107,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         ),
                         _ServiceBox(
                           icon: Icons.family_restroom_rounded,
-                          label: 'جيوب العائلة الخادمية',
+                          label: 'جيوب العائلة',
                           sub: 'مجموعات وسحب',
                           onTap: () => Navigator.push(
                             context,

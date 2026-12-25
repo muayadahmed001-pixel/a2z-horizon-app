@@ -286,7 +286,7 @@ class _MerchantPurchaseOrdersViewState extends State<MerchantPurchaseOrdersView>
       return const Scaffold(body: Center(child: Text('انتهت جلسة الحساب')));
     }
     return ServerPage(
-      title: 'أوامر الشراء (خادمية)',
+      title: 'أوامر الشراء',
       actions: [
         IconButton(
           tooltip: 'تحديث',

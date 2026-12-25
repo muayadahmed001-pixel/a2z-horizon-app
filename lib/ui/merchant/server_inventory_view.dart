@@ -193,7 +193,7 @@ class _ServerInventoryViewState extends State<ServerInventoryView> {
             const SizedBox(height:12),
             ServerSecondaryButton(label:'التحقق من الإيصال',icon:Icons.fact_check_outlined,onPressed:busy?null:()=>run(check)),
             const SizedBox(height:8),
-            ServerPrimaryButton(label:'إعادة المحاولة بالمفتاح نفسه',icon:Icons.replay_rounded,onPressed:busy?null:()=>run(send)),
+            ServerPrimaryButton(label:'إعادة المحاولة',icon:Icons.replay_rounded,onPressed:busy?null:()=>run(send)),
           ]),
         ),
         serverSelect(context,'الإدارة',showSupply?'supply':'stock',const {'stock':'المخزون والجرد','supply':'طلبات التوريد المالي'},locked?null:(v)=>run(()async{setState(()=>showSupply=v=='supply');if(showSupply) await fetchSupply();}),Icons.dashboard_outlined),

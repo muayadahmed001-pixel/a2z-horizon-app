@@ -1260,6 +1260,13 @@ class A2ZBottomNav extends StatelessWidget {
       },
       destinations: [
         ...const [
+          // v16.50 (طلب العميل): الأنشطة أولاً ثم الرئيسية ثم السوق —
+          // بنفس ترتيب صفحات البوابة
+          PremiumNavDestination(
+            icon: Icons.receipt_long_outlined,
+            activeIcon: Icons.receipt_long_rounded,
+            label: 'الأنشطة',
+          ),
           PremiumNavDestination(
             icon: Icons.account_balance_wallet_outlined,
             activeIcon: Icons.account_balance_wallet_rounded,
@@ -1269,11 +1276,6 @@ class A2ZBottomNav extends StatelessWidget {
             icon: Icons.storefront_outlined,
             activeIcon: Icons.storefront_rounded,
             label: 'السوق',
-          ),
-          PremiumNavDestination(
-            icon: Icons.receipt_long_outlined,
-            activeIcon: Icons.receipt_long_rounded,
-            label: 'الأنشطة',
           ),
         ],
         if (hasActivity)

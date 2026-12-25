@@ -217,7 +217,7 @@ class _MerchantChatDiscountViewState extends State<MerchantChatDiscountView>
                   const SizedBox(height: 8),
                   ServerNotice(
                     message:
-                        'الكود لا يظهر هنا — يصل الزبون داخل خيط المحادثة فقط. نسخة الخصم تُقفل بالمفتاح أعلاه ويمكن التحقق منها لاحقاً.',
+                        'الكود لا يظهر هنا — يصل الزبون داخل خيط المحادثة فقط، ويمكنك التحقق منه عند الاستخدام.',
                     error: false,
                   ),
                 ],

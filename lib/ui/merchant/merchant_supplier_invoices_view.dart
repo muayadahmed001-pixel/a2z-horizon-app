@@ -1,5 +1,5 @@
 // ============================================================
-// A2Z HORIZON — فواتير الموردين وسدادها (خادمية)
+// A2Z HORIZON — فواتير الموردين وسدادها
 // تغطي: supplier-invoices / supplier-invoice-status /
 // supplier-invoice-issue / supplier-invoice-review /
 // supplier-invoice-decide / supplier-invoice-withdraw /
@@ -335,7 +335,7 @@ class _MerchantSupplierInvoicesViewState extends State<MerchantSupplierInvoicesV
       return const Scaffold(body: Center(child: Text('انتهت جلسة الحساب')));
     }
     return ServerPage(
-      title: 'فواتير الموردين (خادمية)',
+      title: 'فواتير الموردين',
       actions: [
         IconButton(
           tooltip: 'تحديث',

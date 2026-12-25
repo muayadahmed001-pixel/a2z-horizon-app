@@ -326,7 +326,7 @@ class OrderEngine {
     final d = await db;
     final rows = await d.rawQuery('''
       SELECT c.id AS cartId, c.qty, c.note, c.variantId, c.unitPrice AS lineUnitPrice, c.stockUnits AS lineStockUnits, c.optionsJson AS lineOptionsJson,
-             p.id AS productId, p.name, p.price, p.emoji, p.stock, p.unit, p.unitStep, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji,
+             p.id AS productId, p.name, p.price, p.emoji, p.stock, p.unit, p.unitStep, p.image AS productImage, p.imagesJson AS productImagesJson, s.name AS storeName, s.id AS storeId, s.emoji AS storeEmoji,
              pv.label AS variantLabel, pv.image AS variantImage,
              mo.offerPrice AS offerPrice, mo.discountPercent AS offerDiscount, mo.title AS offerTitle, mo.badgeText AS offerBadge, mo.expiresAt AS offerEndsAt
       FROM cart_items c JOIN products p ON p.id = c.productId JOIN stores s ON s.id = p.storeId

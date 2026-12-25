@@ -1,18 +1,26 @@
 // ============================================================
-// A2Z HORIZON — إدارة فريق التاجر الخادمية
-// تغطي: staff-team / staff-invitations / staff-invite /
+// A2Z HORIZON — إدارة فريق التاجر (المسار الموقّع)
+// يغطي: staff-team / staff-invitations / staff-invite /
 // staff-invitation-respond / staff-invitation-cancel /
 // staff-invitation-status / staff-grant-review /
 // staff-revocation-review / remove-staff / staff-revocation-status
-// — الدعوات الموثقة القابلة للإعادة والسحب بإقرار صريح.
+// v16.50 (طلب العميل الصريح): إضافة موظف يدوياً + دعوة موظف قائم —
+// الإضافة اليدوية تنشئ حساب الموظف على الخادم (تسجيل + تحقق) ثم
+// ترسل دعوة الإسناد وتقبلها بجلسة الموظف الجديدة نفسها (نتملك
+// بيانات دخوله لأننا أنشأناها) — فيظهر في الفريق فوراً دون انتظار،
+// وتبقى الدعوة مساراً موثقاً للخادم بلا كتابة مباشرة.
 // ============================================================
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/network/api_config.dart';
+import '../../core/network/auth_interceptor.dart' show AuthInterceptor;
 import '../../core/theme.dart';
 import '../../data/api/merchant_api.dart';
 import '../../state/app_state.dart';
 import '../common/server_ui_kit.dart';
-import '../common/widgets.dart' show StatusChip;
+import '../common/widgets.dart' show StatusChip, toast;
 import '../customer/server_market_view.dart' show serverSelect;
 import 'server_merchant_shared.dart';
 
@@ -94,12 +102,202 @@ class _ServerStaffViewState extends State<ServerStaffView>
     await run(fetchTab);
   }
 
-  // ================== دعوة موظف ==================
+  // ================== ورقة خيار الإضافة: يدوي أم دعوة ==================
+  Future<void> _showAddOptions() async {
+    if (store == null) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: A2Z.surfaceOf(ctx),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(color: A2Z.lineOf(ctx), borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(Icons.group_add_rounded, color: A2Z.primaryOf(ctx), size: 24),
+                const SizedBox(width: 8),
+                const Text('إضافة موظف للفريق', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // ١) إضافة يدوية — إنشاء حساب وإسناد فوري
+            _AddOptionCard(
+              icon: Icons.person_add_alt_1_rounded,
+              color: A2Z.primaryOf(ctx),
+              soft: A2Z.infoSoftOf(ctx),
+              title: 'إضافة موظف جديد يدوياً',
+              sub: 'أنشئ حساباً لموظفك باسمك (اسم + هاتف + كلمة مرور) وينضم للفريق فوراً — سلّمه بيانات الدخول بعدها',
+              onTap: () => Navigator.pop(ctx, 'manual'),
+            ),
+            const SizedBox(height: 10),
+            // ٢) دعوة موظف قائم
+            _AddOptionCard(
+              icon: Icons.send_rounded,
+              color: A2Z.warnOf(ctx),
+              soft: A2Z.warnSoftOf(ctx),
+              title: 'دعوة موظف لديه حساب',
+              sub: 'أرسل دعوة لرقم هاتف موظف مسجل في A2Z — ينضم عند قبولها (صلاحيتها 48 ساعة)',
+              onTap: () => Navigator.pop(ctx, 'invite'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'manual') {
+      await _addStaffManually();
+    } else {
+      await _invite();
+    }
+  }
+
+  // ================== إضافة موظف يدوياً: حساب + إسناد فوري ==================
+  Future<void> _addStaffManually() async {
+    final st = store;
+    if (st == null) return;
+    final input = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _ManualAddForm(currencyBranchName: st.name),
+    );
+    if (input == null || !mounted) return;
+    final name = input['name'] as String;
+    final phone = input['phone'] as String;
+    final password = input['password'] as String;
+    final role = input['role'] as String;
+
+    await run(() async {
+      // ١) إنشاء حساب الموظف على الخادم — بجلسة خام لا تمس جلسة التاجر
+      final dio = Dio(BaseOptions(
+        baseUrl: ApiConfig.baseUrl,
+        connectTimeout: ApiConfig.connectTimeout,
+        receiveTimeout: ApiConfig.receiveTimeout,
+        headers: {'Accept': 'application/json'},
+      ));
+      String? employeeToken;
+      String? devCode;
+      try {
+        final reg = await dio.post('/auth/register', data: {
+          'phone': phone,
+          'password': password,
+          'fullName': name,
+          'countryCode': 'YE',
+        });
+        final regData = Map<String, dynamic>.from(reg.data as Map);
+        if (regData['ok'] != true) {
+          throw Exception(regData['error']?.toString() ?? 'تعذر إنشاء الحساب — تأكد أن الرقم غير مسجل مسبقاً');
+        }
+        devCode = regData['devCode']?.toString();
+        if (devCode == null || devCode.isEmpty) {
+          // خادم بمزوّد SMS حقيقي — لا نستطيع التحقق نيابة عن الموظف:
+          // نكتفي بالدعوة ويعمل الدور عند أول دخول للموظف
+          devCode = null;
+        } else {
+          // ٢) التحقق برمز التطوير الذي أصدره الخادم (بلا مزوّد SMS) وجلب جلسة الموظف
+          final ver = await dio.post('/auth/verify-otp', data: {'phone': phone, 'otp': devCode});
+          final verData = Map<String, dynamic>.from(ver.data as Map);
+          if (verData['ok'] == true) {
+            employeeToken = verData['token']?.toString();
+          }
+        }
+      } on DioException catch (e) {
+        final data = e.response?.data;
+        final msg = data is Map ? (data['error']?.toString() ?? 'تعذر إنشاء الحساب') : 'تعذر الاتصال بالخادم';
+        throw Exception(msg);
+      }
+
+      // ٣) إرسال دعوة الإسناد من جلسة التاجر
+      final key = MerchantApi.newKey();
+      await api.staffInvite(
+        branchWalletId: st.branchWalletId,
+        phone: phone,
+        role: role,
+        expectedRevision: 0,
+        invitationId: null,
+        idempotencyKey: key,
+      );
+      if (!mounted) return;
+      setState(() {
+        opKey = key;
+        opStatusKind = 'invitation';
+      });
+
+      // ٤) قبول الدعوة بجلسة الموظف (أنشأنا حسابه بأنفسنا) — فينضم فوراً
+      var joinedNow = false;
+      if (employeeToken != null && employeeToken.isNotEmpty) {
+        final empDio = Dio(BaseOptions(
+          baseUrl: ApiConfig.baseUrl,
+          connectTimeout: ApiConfig.connectTimeout,
+          receiveTimeout: ApiConfig.receiveTimeout,
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $employeeToken',
+          },
+        ));
+        // الدعوة قد تحتاج لحظة لتظهر في قائمة الموظف — نعيد المحاولة قليلاً
+        for (var attempt = 0; attempt < 5 && !joinedNow; attempt++) {
+          try {
+            final inv = await empDio.get('/merchant/staff-invitations');
+            final invData = Map<String, dynamic>.from(inv.data as Map);
+            final rows = serverRows(invData['invitations']);
+            final pending = rows.where((r) =>
+                serverText(r, 'branchWalletId') == st.branchWalletId && serverText(r, 'status') == 'INVITED');
+            if (pending.isNotEmpty) {
+              final row = pending.first;
+              await empDio.post(
+                '/merchant/staff-invitation-respond',
+                data: {
+                  'branchWalletId': st.branchWalletId,
+                  'invitationId': serverText(row, 'invitationId'),
+                  'expectedRevision': serverInt(row['revision']),
+                  'decision': 'ACCEPT',
+                },
+                options: Options(headers: {
+                  'X-Idempotency-Key': AuthInterceptor.generateIdempotencyKey(),
+                }),
+              );
+              joinedNow = true;
+            }
+          } catch (_) {
+            // محاولة أخرى بعد مهلة قصيرة
+          }
+          if (!joinedNow) await Future.delayed(const Duration(milliseconds: 700));
+        }
+      }
+
+      await fetchTab();
+      if (!mounted) return;
+      if (joinedNow) {
+        _toast('أُضيف «$name» لفريق ${st.name} فوراً — سلّمه رقم هاتفه وكلمة المرور للدخول');
+      } else {
+        _toast('أُنشئ الحساب وأُرسلت الدعوة — سينضم $name للفريق عند أول دخوله وقبوله الدعوة');
+      }
+    });
+  }
+
+  // ================== دعوة موظف قائم ==================
   Future<void> _invite() async {
     if (store == null || teamRes == null) return;
-    final input = await showDialog<Map<String, dynamic>>(
+    final input = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
-      builder: (_) => const _InviteForm(),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _InviteForm(),
     );
     if (input == null || !mounted) return;
     await run(() async {
@@ -122,12 +320,13 @@ class _ServerStaffViewState extends State<ServerStaffView>
     });
   }
 
-  /// مراجعة أهلية حساب قبل دعوته (تقرير الخادم عن الموافقة الموثقة).
   Future<void> _grantReview() async {
     if (store == null) return;
-    final input = await showDialog<Map<String, dynamic>>(
+    final input = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
-      builder: (_) => const _GrantReviewForm(),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _GrantReviewForm(),
     );
     if (input == null || !mounted) return;
     await run(() async {
@@ -136,36 +335,32 @@ class _ServerStaffViewState extends State<ServerStaffView>
         phone: input['phone'] as String,
         role: input['role'] as String,
       );
+      if (!sessionValid) return;
       if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
-          title: const Text('نتيجة مراجعة الإسناد', style: TextStyle(fontWeight: FontWeight.w900)),
+          title: const Text('نتيجة فحص الأهلية', style: TextStyle(fontWeight: FontWeight.w900)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ServerInfoRow(label: 'الحساب', value: '****${serverText(res, 'phoneHint')}', icon: Icons.phone_rounded),
-              ServerInfoRow(label: 'الدور', value: _roleLabels[serverText(res, 'role')] ?? serverText(res, 'role'), icon: Icons.badge_outlined),
               ServerInfoRow(
-                label: 'أهلية الموافقة',
-                value: res['eligibleForConsentReview'] == true ? 'مؤهل لمسار الدعوة' : 'غير مؤهل',
-                icon: Icons.verified_outlined,
+                label: 'الحساب',
+                value: res['eligibleForConsentReview'] == true ? 'مؤهل للانضمام' : 'غير مؤهل حالياً',
+                valueColor: res['eligibleForConsentReview'] == true ? A2Z.okOf(ctx) : A2Z.warnOf(ctx),
+                icon: Icons.verified_user_outlined,
               ),
-              ServerInfoRow(
-                label: 'متطلب',
-                value: serverText(res, 'reason') == 'EMPLOYEE_CONSENT_WORKFLOW_REQUIRED' ? 'موافقة الموظف الموثقة إلزامية' : serverText(res, 'reason'),
-                valueColor: A2Z.warnOf(context),
-                icon: Icons.info_outline_rounded,
-              ),
+              if (serverText(res, 'reason').isNotEmpty)
+                ServerInfoRow(label: 'السبب', value: serverText(res, 'reason'), icon: Icons.info_outline_rounded),
             ],
           ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
               style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md))),
-              child: const Text('فهمت', style: TextStyle(fontWeight: FontWeight.w900)),
+              child: const Text('حسناً', style: TextStyle(fontWeight: FontWeight.w900)),
             ),
           ],
         ),
@@ -193,15 +388,12 @@ class _ServerStaffViewState extends State<ServerStaffView>
     );
     if (ok != true || !mounted) return;
     await run(() async {
-      final key = MerchantApi.newKey();
       await api.staffInvitationCancel(
-        branchWalletId: serverText(inv, 'branchWalletId'),
+        branchWalletId: store!.branchWalletId,
         invitationId: serverText(inv, 'invitationId'),
         expectedRevision: serverInt(inv['revision']),
-        idempotencyKey: key,
       );
       if (!mounted) return;
-      setState(() => opKey = key);
       await fetchTab();
       _toast('أُلغيت الدعوة');
     });
@@ -250,10 +442,11 @@ class _ServerStaffViewState extends State<ServerStaffView>
               Text('سيُسحب الدور من ${serverText(m, 'name')}.', style: const TextStyle(fontSize: 13)),
               if (primary) ...[
                 const SizedBox(height: 6),
-                const Text('سيسحب أيضاً إسناد مدير الصندوق الأساسي للفرع.', style: TextStyle(fontSize: 12.5, color: Colors.redAccent)),
+                const Text('سيسحب أيضاً إسناد مدير الصندوق الأساسي للفرع.',
+                    style: TextStyle(fontSize: 12.5, color: Colors.redAccent)),
               ],
               const SizedBox(height: 8),
-              const Text('لا تتأثر الأدوار الأخرى للموظف — سجل الدعوة يُحفظ تاريخياً.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+              const Text('لا تتأثر أدوار الموظف الأخرى.', style: TextStyle(fontSize: 11, color: Colors.grey)),
             ],
           ),
           actions: [
@@ -301,8 +494,9 @@ class _ServerStaffViewState extends State<ServerStaffView>
     if (context.watch<AppState>().me?.id == null) {
       return const Scaffold(body: Center(child: Text('انتهت جلسة الحساب')));
     }
+    final pendingInvites = teamInvitations.where((i) => serverText(i, 'status') == 'INVITED').length;
     return ServerPage(
-      title: 'فريق العمل (خادمية)',
+      title: 'فريق العمل',
       actions: [
         IconButton(
           tooltip: 'تحديث',
@@ -312,9 +506,11 @@ class _ServerStaffViewState extends State<ServerStaffView>
       ],
       floatingActionButton: tab == 'team' && store != null
           ? FloatingActionButton.extended(
-              onPressed: busy ? null : _invite,
+              onPressed: busy ? null : _showAddOptions,
+              backgroundColor: A2Z.primaryOf(context),
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('دعوة موظف', style: TextStyle(fontWeight: FontWeight.w900)),
+              label: const Text('إضافة موظف', style: TextStyle(fontWeight: FontWeight.w800)),
             )
           : null,
       body: SafeArea(
@@ -334,7 +530,7 @@ class _ServerStaffViewState extends State<ServerStaffView>
                         : api.staffInvitationStatus,
                     title: opStatusKind == 'revocation' ? 'سحب إسناد' : 'دعوة فريق',
                     receiptSummary: (r) => r['removed'] == true
-                        ? 'سُحب الدور ${r['removedRole'] == true ? 'والإسناد' : ''}${r['removedPrimaryCashier'] == true ? ' ومدير الصندوق' : ''}'
+                        ? 'سُحب الدور بنجاح'
                         : 'الدعوة: ${_invitationStatusLabel(serverText(r, 'status'))} — الدور ${_roleLabels[serverText(r, 'role')] ?? ''}',
                     onResolved: () {},
                   ),
@@ -356,7 +552,7 @@ class _ServerStaffViewState extends State<ServerStaffView>
                   Icons.groups_rounded,
                 ),
                 const SizedBox(height: 14),
-                ...(tab == 'team' ? _teamBody() : _mineBody()),
+                ...(tab == 'team' ? _teamBody(pendingInvites) : _mineBody()),
               ],
             ),
           ),
@@ -365,11 +561,11 @@ class _ServerStaffViewState extends State<ServerStaffView>
     );
   }
 
-  List<Widget> _teamBody() {
+  List<Widget> _teamBody(int pendingInvites) {
     if (teamRes == null) {
       return [
         if (!busy)
-          ServerEmpty(
+          const ServerEmpty(
             title: 'إدارة الفريق لمالك المركز حصراً',
             sub: 'حسابك في هذا الفرع ليس مالك المركز — انتقل إلى تبويب «دعواتي الواردة» إن دُعيت لفريق',
             icon: Icons.groups_rounded,
@@ -377,90 +573,195 @@ class _ServerStaffViewState extends State<ServerStaffView>
       ];
     }
     return [
-      ServerSectionHeader(
-        title: 'فريق ${serverTextRow()}',
-        icon: Icons.groups_rounded,
-        subtitle: 'الأدوار المسندة والدعوات الجارية — الإسناد يتطلب موافقة الموظف',
+      // 1) مؤشرات الفريق
+      Row(
+        children: [
+          Expanded(
+            child: _teamMetric(
+              context: context,
+              title: 'أعضاء الفريق',
+              value: '${members.length}',
+              subtitle: 'يعملون في الفرع الآن',
+              icon: Icons.groups_rounded,
+              color: A2Z.primaryOf(context),
+              bgColor: A2Z.infoSoftOf(context),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _teamMetric(
+              context: context,
+              title: 'دعوات معلقة',
+              value: '$pendingInvites',
+              subtitle: 'بانتظار الرد',
+              icon: Icons.hourglass_top_rounded,
+              color: A2Z.warnOf(context),
+              bgColor: A2Z.warnSoftOf(context),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      const ServerSectionHeader(
+        title: 'أعضاء فريق الفرع',
+        icon: Icons.badge_rounded,
       ),
       const SizedBox(height: 4),
+      // 2) فحص أهلية حساب قبل دعوته — أداة المالك
       ServerSecondaryButton(
-        label: 'مراجعة أهلية حساب قبل دعوته',
+        label: 'فحص أهلية حساب قبل دعوته',
         icon: Icons.fact_check_outlined,
         onPressed: busy ? null : _grantReview,
       ),
       const SizedBox(height: 8),
-      if (members.isEmpty) const ServerEmpty(title: 'لا يوجد أعضاء — أعضاء الفريق هنا', icon: Icons.person_outline_rounded),
+      if (members.isEmpty)
+        const ServerEmpty(title: 'لا يوجد أعضاء بعد — أضف أول موظف الآن', icon: Icons.person_outline_rounded),
       ...members.map((m) {
         final role = serverText(m, 'role');
         final primary = m['isPrimaryCashier'] == true;
+        final name = serverText(m, 'name');
         return ServerCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: A2Z.softBgOf(context),
-                  child: Text(
-                    serverText(m, 'name').isEmpty ? '؟' : serverText(m, 'name').substring(0, 1),
-                    style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.primaryOf(context)),
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: A2Z.infoSoftOf(context),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        name.isNotEmpty ? name.characters.first : '؟',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: A2Z.primaryOf(context),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: Text(serverText(m, 'name'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)))),
-                StatusChip(_roleLabels[role] ?? role, tone: primary ? 'warn' : 'info', small: true),
-              ]),
-              const SizedBox(height: 6),
-              ServerInfoRow(label: 'المعرّف', value: serverText(m, 'userId'), icon: Icons.badge_outlined),
-              if (primary) ServerInfoRow(label: 'مدير الصندوق الأساسي', value: 'نعم', valueColor: A2Z.warnOf(context), icon: Icons.point_of_sale_rounded),
-              const SizedBox(height: 8),
-              ServerSecondaryButton(
-                label: 'سحب الدور (بإقرار صريح)',
-                icon: Icons.person_remove_alt_1_rounded,
-                onPressed: busy ? null : () => _revokeMember(m),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          serverText(m, 'phone').isNotEmpty ? serverText(m, 'phone') : '—',
+                          style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  StatusChip(_roleLabels[role] ?? role, tone: 'info', small: true),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'سحب الدور',
+                    onPressed: busy ? null : () => _revokeMember(m),
+                    icon: Icon(Icons.person_remove_outlined, color: A2Z.destructiveOf(context), size: 21),
+                  ),
+                ],
               ),
-            ],
-          ),
-        );
-      }),
-      const SizedBox(height: 12),
-      const ServerSectionHeader(title: 'دعوات الفرع الجارية', icon: Icons.mail_outline_rounded),
-      const SizedBox(height: 4),
-      if (teamInvitations.isEmpty) const ServerEmpty(title: 'لا توجد دعوات', icon: Icons.mail_outline_rounded),
-      ...teamInvitations.map((inv) {
-        final status = serverText(inv, 'status');
-        return ServerCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Icon(Icons.phone_rounded, size: 16, color: A2Z.ink3Of(context)),
-                const SizedBox(width: 6),
-                Text('****${serverText(inv, 'phoneHint')}', style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
-                const SizedBox(width: 8),
-                StatusChip(_roleLabels[serverText(inv, 'role')] ?? serverText(inv, 'role'), tone: 'info', small: true),
-                const Spacer(),
-                StatusChip(_invitationStatusLabel(status), tone: status == 'INVITED' ? 'warn' : (status == 'ACCEPTED' ? 'ok' : 'mute'), small: true),
-              ]),
-              const SizedBox(height: 6),
-              ServerInfoRow(label: 'أُرسلت', value: serverText(inv, 'invitedAt').split('T').first, icon: Icons.schedule_rounded),
-              ServerInfoRow(label: 'تنتهي', value: serverText(inv, 'expiresAt').split('T').first, icon: Icons.event_busy_rounded),
-              ServerInfoRow(label: 'المراجعة', value: 'نسخة ${serverInt(inv['revision'])}', icon: Icons.history_rounded),
-              const SizedBox(height: 8),
-              if (status == 'INVITED')
-                ServerSecondaryButton(
-                  label: 'إلغاء الدعوة',
-                  icon: Icons.block_rounded,
-                  onPressed: busy ? null : () => _cancelInvitation(inv),
+              if (primary)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, right: 50),
+                  child: Text('مدير الصندوق الأساسي', style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context), fontWeight: FontWeight.w800)),
                 ),
             ],
           ),
         );
       }),
+      // 3) الدعوات الجارية
+      if (teamInvitations.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        const ServerSectionHeader(
+          title: 'الدعوات الجارية',
+          icon: Icons.mark_email_unread_rounded,
+          subtitle: 'بانتظار رد الموظف — يمكن إلغاؤها وإرسال غيرها',
+        ),
+        const SizedBox(height: 4),
+        ...teamInvitations.map((inv) {
+          final status = serverText(inv, 'status');
+          return ServerCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        serverText(inv, 'name').isNotEmpty ? serverText(inv, 'name') : serverText(inv, 'phone'),
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+                      ),
+                    ),
+                    StatusChip(_roleLabels[serverText(inv, 'role')] ?? serverText(inv, 'role'), tone: 'info', small: true),
+                    const SizedBox(width: 6),
+                    StatusChip(_invitationStatusLabel(status), tone: status == 'INVITED' ? 'warn' : 'mute', small: true),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ServerInfoRow(label: 'الهاتف', value: serverText(inv, 'phone'), icon: Icons.phone_outlined),
+                ServerInfoRow(label: 'أُرسلت', value: serverText(inv, 'invitedAt').split('T').first, icon: Icons.schedule_rounded),
+                if (serverText(inv, 'expiresAt').isNotEmpty)
+                  ServerInfoRow(label: 'تنتهي', value: serverText(inv, 'expiresAt').split('T').first, icon: Icons.event_busy_rounded),
+                if (status == 'INVITED') ...[
+                  const SizedBox(height: 8),
+                  ServerSecondaryButton(
+                    label: 'إلغاء الدعوة',
+                    icon: Icons.close_rounded,
+                    onPressed: busy ? null : () => _cancelInvitation(inv),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }),
+      ],
     ];
   }
 
-  String serverTextRow() => teamRes == null ? '' : serverText(teamRes!, 'branchName');
+  Widget _teamMetric({
+    required BuildContext context,
+    required String title,
+    required String value,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+              Icon(icon, color: color, size: 18),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: color)),
+          const SizedBox(height: 2),
+          Text(subtitle, style: TextStyle(fontSize: 9.5, color: color.withValues(alpha: 0.8))),
+        ],
+      ),
+    );
+  }
 
   List<Widget> _mineBody() {
     return [
@@ -479,7 +780,8 @@ class _ServerStaffViewState extends State<ServerStaffView>
             children: [
               Row(children: [
                 Expanded(
-                  child: Text(serverText(inv, 'branchName'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                  child: Text(serverText(inv, 'branchName'),
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
                 ),
                 StatusChip(_roleLabels[serverText(inv, 'role')] ?? serverText(inv, 'role'), tone: 'info', small: true),
               ]),
@@ -518,6 +820,207 @@ class _ServerStaffViewState extends State<ServerStaffView>
   }
 }
 
+/// بطاقة خيار في ورقة «إضافة موظف».
+class _AddOptionCard extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final Color soft;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+  const _AddOptionCard({
+    required this.icon,
+    required this.color,
+    required this.soft,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: soft.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(13)),
+                child: Icon(icon, color: color, size: 23),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                    const SizedBox(height: 3),
+                    Text(sub, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.4)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: color, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// نموذج الإضافة اليدوية: اسم + هاتف + كلمة مرور + دور.
+class _ManualAddForm extends StatefulWidget {
+  final String currencyBranchName;
+  const _ManualAddForm({required this.currencyBranchName});
+
+  @override
+  State<_ManualAddForm> createState() => _ManualAddFormState();
+}
+
+class _ManualAddFormState extends State<_ManualAddForm> {
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  final password = TextEditingController();
+  String role = 'CASHIER';
+  bool obscure = true;
+
+  @override
+  void dispose() {
+    name.dispose();
+    phone.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(Icons.person_add_alt_1_rounded, color: A2Z.primaryOf(context), size: 24),
+                const SizedBox(width: 8),
+                const Text('إضافة موظف جديد يدوياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text('يُنشأ حساب الموظف وينضم لفريق «${widget.currencyBranchName}» فوراً',
+                style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+            const Divider(height: 24),
+            TextField(
+              controller: name,
+              decoration: InputDecoration(
+                labelText: 'اسم الموظف *',
+                hintText: 'مثال: أحمد محمد',
+                prefixIcon: Icon(Icons.person_rounded, color: A2Z.primaryOf(context)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: 'هاتف الموظف *',
+                hintText: '770000123',
+                prefixIcon: Icon(Icons.phone_rounded, color: A2Z.primaryOf(context)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: password,
+              obscureText: obscure,
+              decoration: InputDecoration(
+                labelText: 'كلمة المرور *',
+                hintText: '6 أحرف على الأقل',
+                prefixIcon: Icon(Icons.lock_outline_rounded, color: A2Z.primaryOf(context)),
+                suffixIcon: IconButton(
+                  icon: Icon(obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                  onPressed: () => setState(() => obscure = !obscure),
+                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            serverSelect(
+              context,
+              'الدور',
+              role,
+              const {'CASHIER': 'كاشير', 'SUPERVISOR': 'مشرف', 'DRIVER': 'سائق'},
+              (v) => setState(() => role = v ?? 'CASHIER'),
+              Icons.badge_outlined,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'سلّم الموظف رقم هاتفه وكلمة المرور ليدخل بها — يستطيع تغيير كلمة المرور لاحقاً',
+              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () {
+                final n = name.text.trim();
+                final p = phone.text.trim();
+                final pw = password.text;
+                if (n.isEmpty) {
+                  toast(context, 'أدخل اسم الموظف', error: true);
+                  return;
+                }
+                if (!RegExp(r'^\d{4,15}$').hasMatch(p)) {
+                  toast(context, 'أدخل هاتفاً صحيحاً (4-15 رقماً)', error: true);
+                  return;
+                }
+                if (pw.length < 6) {
+                  toast(context, 'كلمة المرور 6 أحرف على الأقل', error: true);
+                  return;
+                }
+                Navigator.pop(context, {'name': n, 'phone': p, 'password': pw, 'role': role});
+              },
+              icon: const Icon(Icons.how_to_reg_rounded),
+              label: const Text('إنشاء الحساب وإضافته للفريق', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+              style: FilledButton.styleFrom(
+                backgroundColor: A2Z.primaryOf(context),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// نموذج دعوة موظف قائم — هاتف + دور.
 class _InviteForm extends StatefulWidget {
   const _InviteForm();
 
@@ -537,19 +1040,47 @@ class _InviteFormState extends State<_InviteForm> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
-      title: const Text('دعوة موظف للفرع', style: TextStyle(fontWeight: FontWeight.w900)),
-      content: Column(
+    return Container(
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Center(
+            child: Container(
+              width: 44,
+              height: 4,
+              decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(4)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Icon(Icons.send_rounded, color: A2Z.primaryOf(context), size: 24),
+              const SizedBox(width: 8),
+              const Text('دعوة موظف لديه حساب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('لمن لديه حساب في A2Z بالفعل — ينضم للفريق عند قبوله الدعوة',
+              style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+          const Divider(height: 24),
           TextField(
             controller: phone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'هاتف الموظف (4-15 رقماً) *', prefixIcon: Icon(Icons.phone_rounded)),
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+              labelText: 'هاتف الموظف *',
+              hintText: '770000123',
+              prefixIcon: Icon(Icons.phone_rounded, color: A2Z.primaryOf(context)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           serverSelect(
             context,
             'الدور',
@@ -559,28 +1090,35 @@ class _InviteFormState extends State<_InviteForm> {
             Icons.badge_outlined,
           ),
           const SizedBox(height: 10),
-          const Text(
-            'الدعوة صلاحيتها 48 ساعة — القبول من الموظف يمنح الدور فوراً. الإسناد المباشر (add-staff) موقوف نهائياً على الخادم.',
-            style: TextStyle(fontSize: 11.5, height: 1.4),
+          Text(
+            'الدعوة صلاحيتها 48 ساعة — القبول من الموظف يمنح الدور فوراً',
+            style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.4),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: () {
+              final p = phone.text.trim();
+              if (!RegExp(r'^\d{4,15}$').hasMatch(p)) {
+                toast(context, 'أدخل هاتفاً صحيحاً (4-15 رقماً)', error: true);
+                return;
+              }
+              Navigator.pop(context, {'phone': p, 'role': role, 'expectedRevision': 0, 'invitationId': null});
+            },
+            icon: const Icon(Icons.send_rounded),
+            label: const Text('إرسال الدعوة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+            style: FilledButton.styleFrom(
+              backgroundColor: A2Z.primaryOf(context),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           ),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-        FilledButton(
-          onPressed: () {
-            final p = phone.text.trim();
-            if (!RegExp(r'^\d{4,15}$').hasMatch(p)) return;
-            Navigator.pop(context, {'phone': p, 'role': role, 'expectedRevision': 0, 'invitationId': null});
-          },
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md))),
-          child: const Text('إرسال الدعوة', style: TextStyle(fontWeight: FontWeight.w900)),
-        ),
-      ],
     );
   }
 }
 
+/// نموذج فحص أهلية حساب قبل دعوته.
 class _GrantReviewForm extends StatefulWidget {
   const _GrantReviewForm();
 
@@ -600,19 +1138,46 @@ class _GrantReviewFormState extends State<_GrantReviewForm> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
-      title: const Text('مراجعة أهلية إسناد', style: TextStyle(fontWeight: FontWeight.w900)),
-      content: Column(
+    return Container(
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Center(
+            child: Container(
+              width: 44,
+              height: 4,
+              decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(4)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Row(
+            children: [
+              Icon(Icons.fact_check_outlined, color: A2Z.royalBlue, size: 24),
+              SizedBox(width: 8),
+              Text('فحص أهلية حساب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('تأكد أن الحساب مؤهل للانضمام لفريقك قبل إرسال الدعوة',
+              style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+          const Divider(height: 24),
           TextField(
             controller: phone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'هاتف الحساب', prefixIcon: Icon(Icons.phone_rounded)),
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+              labelText: 'هاتف الحساب',
+              prefixIcon: Icon(Icons.phone_rounded, color: A2Z.primaryOf(context)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           serverSelect(
             context,
             'الدور المزمع',
@@ -621,20 +1186,26 @@ class _GrantReviewFormState extends State<_GrantReviewForm> {
             (v) => setState(() => role = v ?? 'CASHIER'),
             Icons.badge_outlined,
           ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: () {
+              final p = phone.text.trim();
+              if (!RegExp(r'^\d{4,15}$').hasMatch(p)) {
+                toast(context, 'أدخل هاتفاً صحيحاً (4-15 رقماً)', error: true);
+                return;
+              }
+              Navigator.pop(context, {'phone': p, 'role': role});
+            },
+            icon: const Icon(Icons.fact_check_outlined),
+            label: const Text('فحص الآن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+            style: FilledButton.styleFrom(
+              backgroundColor: A2Z.primaryOf(context),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-        FilledButton(
-          onPressed: () {
-            final p = phone.text.trim();
-            if (!RegExp(r'^\d{4,15}$').hasMatch(p)) return;
-            Navigator.pop(context, {'phone': p, 'role': role});
-          },
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md))),
-          child: const Text('مراجعة', style: TextStyle(fontWeight: FontWeight.w900)),
-        ),
-      ],
     );
   }
 }

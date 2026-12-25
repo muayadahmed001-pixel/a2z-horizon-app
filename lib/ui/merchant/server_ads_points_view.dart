@@ -106,7 +106,7 @@ class _ServerAdsPointsViewState extends State<ServerAdsPointsView>
               Text('السعر: $price ريال يمني (من جيب اليمن الشخصي)', style: const TextStyle(fontSize: 13)),
               Text('الرصيد بعد الشراء: ${serverMoney(r['pointsBefore'])} + $points = ${serverMoney((num.tryParse('${r['pointsBefore'] ?? 0}') ?? 0) + points)}', style: const TextStyle(fontSize: 12.5)),
               const SizedBox(height: 8),
-              const Text('لا حركة مالية قبل التنفيذ — يُنفّذ بمفتاح المعاينة نفسه', style: TextStyle(fontSize: 11, color: Colors.grey)),
+              const Text('لا تُخصم أي نقاط قبل تأكيدك النهائي', style: TextStyle(fontSize: 11, color: Colors.grey)),
             ],
           ),
           actions: [
@@ -168,7 +168,7 @@ class _ServerAdsPointsViewState extends State<ServerAdsPointsView>
               Text('التكلفة: ${serverMoney(r['pointsCost'])} نقطة — من رصيد ${serverMoney(r['pointsBefore'])}'),
               Text('الاستهداف: الدولة المسجلة حصراً — المدة ${input['durationDays']} يوماً', style: const TextStyle(fontSize: 12.5)),
               const SizedBox(height: 8),
-              const Text('يُخصم من رصيد النقاط عند التنفيذ بمفتاح المعاينة', style: TextStyle(fontSize: 11, color: Colors.grey)),
+              const Text('يُخصم من رصيد النقاط بعد تأكيدك النهائي فقط', style: TextStyle(fontSize: 11, color: Colors.grey)),
             ],
           ),
           actions: [
@@ -239,7 +239,7 @@ class _ServerAdsPointsViewState extends State<ServerAdsPointsView>
     final wallet = walletRes?['wallet'] is Map ? Map<String, dynamic>.from(walletRes!['wallet'] as Map) : null;
     final serviceConfigured = walletRes?['serviceConfigured'] == true;
     return ServerPage(
-      title: 'الإعلانات بالنقاط (خادمية)',
+      title: 'الإعلانات بالنقاط',
       actions: [
         IconButton(
           tooltip: 'تحديث',
