@@ -245,7 +245,7 @@ class _PosSellState extends State<_PosSell> {
             tooltip: 'الطلبات المعلقة',
             onPressed: () => _showHeldOrders(context),
           ),
-          if (app.serverOnline) PopupMenuButton<String>(
+          if (app.hasServerSession) PopupMenuButton<String>(
             tooltip: 'خيارات نقطة البيع',
             icon: const Icon(Icons.more_vert_rounded),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

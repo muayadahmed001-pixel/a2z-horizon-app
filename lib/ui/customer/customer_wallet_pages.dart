@@ -2293,7 +2293,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                 ),
                 const SizedBox(height: 12),
                 // مدخل طلبات التحصيل المتصلة — يظهر فقط عند اتصال الخادم
-                if (app.serverOnline) ...[
+                if (app.hasServerSession) ...[
                   Material(
                     color: Colors.transparent,
                     child: InkWell(

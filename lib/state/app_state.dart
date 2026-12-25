@@ -62,6 +62,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// هل الخادم متاح؟ (يُحدَّث من نتائج الاتصال؛ تعرضه الواجهة كشريط «وضع محلي»)
   bool serverOnline = true;
 
+  /// هل لهذه الجلسة رمز خادم حقيقي؟ — يُستخدم لمداخل الشاشات الخادمية
+  /// (لافتة السوق المتصل وقائمة نقطة البيع وبطاقة التحصيل) حتى لا تظهر
+  /// في الجلسات المحلية/التجريبية مهما كان تصرف مؤشر الاتصال.
+  bool _hasServerToken = false;
+  bool get hasServerSession => _hasServerToken;
+
   /// v16.3: آخر رسالة فشل جلب من الخادم (عربية واضحة من ServerErrors) —
   /// دوال الجلب لا ترمي استثناءات تكسر الواجهة؛ الفشل يعيد بنية فارغة
   /// ويسجل سببه هنا لتعرضه الشاشات التي تريد ذلك بجانب الحالة الفارغة
@@ -148,6 +154,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     availablePortals = ['client'];
     vpnAcknowledged = false;
     lockPending = false; // v16.4.7: لا قفل بعد انتهاء الجلسة — نعود لشاشة الدخول
+    _hasServerToken = false;
     SharedPreferences.getInstance().then((prefs) {
       prefs.remove(ApiConfig.tokenKey);
       prefs.remove(ApiConfig.sessionUserIdKey);
@@ -281,6 +288,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await refresh();
     // جلسة محلية بلا رمز خادم = وضع محلي كما في مسار الدخول المحلي الحقيقي
     final hasToken = (prefs.getString(ApiConfig.tokenKey) ?? '').isNotEmpty;
+    _hasServerToken = hasToken;
     serverOnline = hasToken && !ApiClient.isServerSuspectedOffline;
     notifyListeners();
   }
@@ -473,6 +481,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             if (meRes['ok'] == true && meRes['user'] != null) {
               me = await _bridgeToLocal(_parseUser(meRes['user'] as Map<String, dynamic>));
               apiMerchantRoles = _parseApiMerchantRoles((meRes['user'] as Map<String, dynamic>)['merchantRoles']);
+              _hasServerToken = true;
               await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
               _pendingAutoRoute = true; // إصلاح P0: فتح لوحة الدور مباشرة بعد الدخول
               await refresh();
@@ -495,6 +504,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               }
               me = u;
               serverOnline = true; // التوكن الخادمي صحيح — الخادم متصل
+              _hasServerToken = true;
               final prefs2 = await SharedPreferences.getInstance();
               await prefs2.setInt(ApiConfig.sessionUserIdKey, me!.id);
               _pendingAutoRoute = true;
@@ -523,6 +533,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           }
           me = u;
           serverOnline = false;
+          _hasServerToken = false;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
           _pendingAutoRoute = true; // إصلاح P0: التوجيه يعمل أيضاً في الوضع المحلي
@@ -552,6 +563,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           }
           me = u;
           serverOnline = false;
+          _hasServerToken = false;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
           _pendingAutoRoute = true;
@@ -1748,6 +1760,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           vpnRequired = vpnVal == '1' || vpnVal == 'true';
         } catch (_) {}
       }
+      // 401 بلا توكن لا يعني أن الخادم معطلاً — القرار لقاطع الدائرة وحده:
+      // serverOnline = لم يحدث فشل اتصال حقيقي (مهلة/رفض اتصال).
+      serverOnline = !ApiClient.isServerSuspectedOffline;
+
       await fetchPockets();
       // إصلاح P0: جلب متاجر التاجر من الخادم قبل بناء البوابات والشاشات
       await _syncMerchantStoresFromApi();

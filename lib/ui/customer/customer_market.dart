@@ -732,7 +732,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 onOpenStore: _openStoreDetails,
               ),
               // 2ب. لافتة السوق المتصل — بنفس لغة بطاقات A2Z (متاجر الخادم)
-              if (app.serverOnline)
+              if (app.hasServerSession)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                   child: _ConnectedMarketBanner(
