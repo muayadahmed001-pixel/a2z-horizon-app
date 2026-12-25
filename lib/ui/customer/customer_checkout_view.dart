@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../data/engine_orders.dart' as eo;
 import '../../core/wallet_currency_prefs.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -4031,24 +4032,34 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           color: A2Z.ink3Of(context),
                         ),
                       ),
-                      Semantics(
-                        container: true,
-                        label: customerOrderReceiptSemanticsLabel(
-                          title: 'الإجمالي المدفوع',
-                          value:
-                              '${Money.fmt(_completedOrder!.total + _completedOrder!.deliveryFee)} ريال يمني',
-                        ),
-                        child: ExcludeSemantics(
-                          child: Text(
-                            '${Money.fmt(_completedOrder!.total + _completedOrder!.deliveryFee)} ر.ي',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15,
-                              color: A2Z.inkOf(context),
+                      // v16.52 (إصلاح إيصال): الإجمالي المدفوع يشمل رسم المنصة
+                      // 0.5% لطلبات التوصيل — كان الإيصال يعرض مبلغاً أقل من
+                      // المخصوم فعلياً من جيب العميل
+                      Builder(builder: (_) {
+                        final custFee = eo.customerDeliveryPlatformFee(
+                          _completedOrder!.total,
+                          isDelivery: _completedOrder!.orderType == 'DELIVERY',
+                        );
+                        final paidTxt =
+                            '${Money.fmt(_completedOrder!.total + _completedOrder!.deliveryFee + custFee)}';
+                        return Semantics(
+                          container: true,
+                          label: customerOrderReceiptSemanticsLabel(
+                            title: 'الإجمالي المدفوع',
+                            value: '$paidTxt ريال يمني',
+                          ),
+                          child: ExcludeSemantics(
+                            child: Text(
+                              '$paidTxt ر.ي',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                                color: A2Z.inkOf(context),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                      }),
                     ],
                   ),
                   const Divider(height: 20),

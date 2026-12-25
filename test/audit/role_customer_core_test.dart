@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:a2z_horizon/core/format.dart';
 import 'package:a2z_horizon/data/models.dart' show Store;
+import 'package:a2z_horizon/data/engine_orders.dart' as eo;
 import 'package:a2z_horizon/ui/common/premium.dart' show PremiumNavBar;
 
 import 'package:a2z_horizon/ui/common/widgets.dart' as cw;
@@ -137,8 +138,14 @@ Future<void> goMarket(WidgetTester t) async {
 
 /// v16.50 (طلب العميل): الأنشطة هي التبويب الأول — بعد التشغيل نصل
 /// للرئيسية بسحب PageView جهة اليمين (في RTL الصفحة التالية على اليسار)
+/// v16.52: الشريط الموحد صار في كل التبويبات — اكتشاف الرئيسية يكون
+/// بموضع التبويب (currentIndex == 1) وليس بوجود الشريط فقط
 Future<void> goHome(WidgetTester t) async {
-  if (find.byType(cw.A2ZBottomNav).evaluate().isNotEmpty) return; // في الرئيسية أصلاً
+  final navs = find.byType(cw.A2ZBottomNav).evaluate();
+  if (navs.isNotEmpty) {
+    final nav = navs.first.widget as cw.A2ZBottomNav;
+    if (nav.currentIndex == 1) return; // في الرئيسية أصلاً
+  }
   await t.drag(find.byType(PageView).first, const Offset(420, 0));
   await t.pump(const Duration(milliseconds: 380));
   await rest(t, rounds: 8);
@@ -407,31 +414,35 @@ void main() {
       reason: 'سجل القيود لا يعرض قيود مستخدم آخر',
     );
     await snap(t, 'customer_activities_orders');
-    const bar = {
-      'السجل المالي': wp.LedgerPage,
-      'المعادن': wp.MetalsPage,
-      'المكافآت': wp.RewardsPage,
-      'حسابي': wp.AccountPage,
-    };
-    for (final e in bar.entries) {
-      await tapAt(t, find.text(e.key).first);
+    // v16.52 (طلب العميل): الشريط السفلي الموحد في كل التبويبات — شريط
+    // إجراءات الأنشطة القديم (السجل المالي/المعادن/المكافآت/حسابي) حُذف،
+    // وبطاقات الإجراءات (انضم بنشاطك/دخول الفريق/شبكة واي فاي/شركة توصيل)
+    // أصبحت في أعلى صفحة الأنشطة نفسها
+    await tapAt(t, find.text('الرئيسية').first);
+    await rest(t, rounds: 8);
+    expect(
+      (find.byType(cw.A2ZBottomNav).evaluate().first.widget
+              as cw.A2ZBottomNav)
+          .currentIndex,
+      1,
+      reason: 'زر الرئيسية من الأنشطة يصل للرئيسية',
+    );
+    await snap(t, 'customer_activities_home_via_nav');
+    await tapAt(t, find.text('الأنشطة').first);
+    await rest(t, rounds: 8);
+    for (final card in [
+      'انضم بنشاطك',
+      'دخول الفريق',
+      'سجّل شبكة واي فاي',
+      'سجّل غرفة توصيل',
+    ]) {
       expect(
-        find.byType(e.value),
-        findsOneWidget,
-        reason: 'شريط الأنشطة يفتح ${e.key}',
+        find.text(card),
+        findsWidgets,
+        reason: '«$card» ظاهر في صفحة الأنشطة (بالبطاقات العلوية)',
       );
-      await snap(
-        t,
-        'customer_activities_${e.key == 'السجل المالي'
-            ? 'ledger'
-            : e.key == 'المعادن'
-            ? 'metals'
-            : e.key == 'المكافآت'
-            ? 'rewards'
-            : 'account'}',
-      );
-      await back(t);
     }
+    await snap(t, 'customer_activities_cards_on_top');
     // v16.50 (طلب العميل): الأنشطة هي الأولى الآن — زر «تسوق الآن» فيها
     // يفتح السوق، والرجوع من السوق يعيد إليها
     await tapAt(t, find.text('تسوق الآن').first);
@@ -760,6 +771,9 @@ void main() {
     await openCheckout(t);
     var o = await oracle(d);
     debugPrint('ORACLE delivery: $o');
+    // v16.51: رسوم المنصة على العميل 0.5% لطلبات التوصيل — من نفس دالة المحرك
+    final cFee =
+        eo.customerDeliveryPlatformFee(o['total']! as int, isDelivery: true);
     // v16.30: طريقة الدفع صارت قائمة منسدلة وقيمتها الافتراضية «من رصيدي» —
     // لا حاجة لفتحها وإلا حجبت القائمة زر «مراجعة الطلب» فلم تُفتح الفاتورة
     expect(
@@ -840,16 +854,17 @@ void main() {
     ));
     expect(je, hasLength(1), reason: 'قيد واحد للطلب');
     expect(je.first['dr'], je.first['cr'], reason: 'مدين = دائن');
-    expect(je.first['dr'], o['grand']);
+    expect(je.first['dr'], (o['grand']! as int) + cFee,
+        reason: 'v16.51: القيد يشمل رسم المنصة 0.5% للتوصيل');
     expect(
       await pocket(d),
-      bal0 - o['grand']!,
-      reason: 'الجيب ينقص بمبلغ الطلب مرة واحدة',
+      bal0 - ((o['grand']! as int) + cFee),
+      reason: 'الجيب ينقص بمبلغ الطلب + رسم المنصة مرة واحدة',
     );
     expect(
-      find.text('${Money.fmt(o['grand']!)} ر.ي'),
+      find.text('${Money.fmt(((o['grand']! as int) + cFee))} ر.ي'),
       findsOneWidget,
-      reason: 'الإجمالي المدفوع على الشاشة',
+      reason: 'الإجمالي المدفوع على الشاشة (مع رسم المنصة)',
     );
     expect(
       await d.count(
@@ -880,6 +895,9 @@ void main() {
     await tapAt(t, find.text('تطبيق').first);
     await rest(t, rounds: 8);
     o = await oracle(d, coupon: 'A2Z10');
+    // v16.51: رسم المنصة يُحسب من مجموع هذا الطلب (بعد الخصم)
+    final cFee2 =
+        eo.customerDeliveryPlatformFee(o['total']! as int, isDelivery: true);
     expect(o['discount'], greaterThan(0));
     expect(
       find.text('${Money.fmt(o['grand']!)} ر.ي'),
@@ -901,8 +919,8 @@ void main() {
     expect(ord2['deliveryFee'], o['fee']);
     expect(
       await pocket(d),
-      bal1 - o['grand']!,
-      reason: 'الخصم يُطرح فعلياً من المحفظة',
+      bal1 - ((o['grand']! as int) + cFee2),
+      reason: 'الخصم يُطرح فعلياً من المحفظة (مع رسم المنصة 0.5%)',
     );
     await tapAt(t, find.text('متابعة التسوق').first);
 
@@ -1084,7 +1102,8 @@ void main() {
     );
     expect(
       (pD['grandYer'] as int) - (p8['grandYer'] as int),
-      pD['deliveryFee'] as int,
+      // v16.51: الفرق = الأجرة + رسم المنصة 0.5% (للتوصيل فقط)
+      (pD['deliveryFee'] as int) + (pD['customerPlatformFee'] as int),
     );
     final badType = await t.runAsync(
       () => eng2.checkout(
@@ -1264,10 +1283,19 @@ void main() {
         findsWidgets,
         reason: 'الرجوع من السوق يعيد إلى الأنشطة (التبويب الأول)',
       );
+      // v16.52: الشريط الموحد صار في كل التبويبات (طلب العميل) — الاكتشاف
+      // بوجوده لم يعد دليلاً على الرئيسية؛ الدليل هو موضع التبويب الحالي
       expect(
         find.byType(cw.A2ZBottomNav),
-        findsNothing,
-        reason: 'لم نعد في الرئيسية — الأنشطة هي الأولى الآن',
+        findsOneWidget,
+        reason: 'الشريط الموحد يظهر في الأنشطة أيضاً (v16.52)',
+      );
+      expect(
+        (find.byType(cw.A2ZBottomNav).evaluate().first.widget
+                as cw.A2ZBottomNav)
+            .currentIndex,
+        0,
+        reason: 'الرجوع من السوق يعيد إلى الأنشطة (التبويب الأول)',
       );
       expect(
         find.byType(SnackBar),

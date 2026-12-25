@@ -68,7 +68,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
     final hasMerchantAccess =
         app.availablePortals.contains('merchant') ||
         app.availablePortals.contains('pos') ||
-        app.availablePortals.contains('driver');
+        app.availablePortals.contains('driver') ||
+        // v16.52: صاحب شبكة الواي فاي ومدير شركة التوصيل — بطاقة الدخول
+        // تظهر لهما مثل التاجر بالضبط
+        app.availablePortals.contains('network') ||
+        app.availablePortals.contains('delivery');
 
     return RefreshIndicator(
       onRefresh: () async => _reload(),
@@ -113,63 +117,6 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                     onRetry: _reload,
                   ),
                 ),
-              // ===== طلباتي والتوصيل الحي =====
-              _buildSectionHeader(
-                icon: Icons.local_shipping_outlined,
-                title: 'طلباتي والتوصيل',
-                sub: orders.isEmpty
-                    ? 'لا توجد طلبات بعد'
-                    : '${orders.length} طلب — اضغط لتتبع خط السير',
-                action: widget.onOpenMarket != null
-                    ? TextButton.icon(
-                        onPressed: widget.onOpenMarket,
-                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                        label: const Text(
-                          'تسوق الآن',
-                          style: TextStyle(
-                            fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-
-              if (orders.isEmpty)
-                _buildEmptyOrdersCard()
-              else
-                ...orders.map((o) => _buildOrderCard(context, o)),
-
-              const SizedBox(height: 18),
-
-              // ===== سجل القيود والعمليات الحية مع فلاتر =====
-              _buildSectionHeader(
-                icon: Icons.receipt_long_rounded,
-                title: 'العمليات وسجل الحركات',
-                sub: 'سجل كل حركاتك المالية',
-              ),
-              _buildFilterChips(),
-              const SizedBox(height: 10),
-
-              ..._filterEntries(
-                entries,
-              ).map((e) => _buildEntryTile(context, e)),
-
-              // حالة فارغة واضحة: بلا قيود أصلاً، أو الفلتر لا يطابق شيئاً —
-              // كان القسم يظهر فارغاً تماماً تحت الفلاتر
-              if (entries.isEmpty)
-                _buildEmptyEntriesCard(
-                  'لا توجد حركات مالية بعد',
-                  'كل إيداع أو تحويل أو شراء يصدر قيداً موثقاً يظهر هنا.',
-                )
-              else if (_filterEntries(entries).isEmpty)
-                _buildEmptyEntriesCard(
-                  'لا نتائج ضمن هذا التصنيف',
-                  'جرّب تصنيفاً آخر أو اختر «الكل» لعرض كل حركاتك.',
-                ),
-
-              const SizedBox(height: 16),
-
               // ===== بطاقتان رئيسيتان (مطابقة Next.js 1:1 بأيقونات فلاتر أصلية) =====
               Row(
                 children: [
@@ -252,6 +199,64 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
               ),
               const SizedBox(height: 14),
 
+
+              // ===== طلباتي والتوصيل الحي =====
+              _buildSectionHeader(
+                icon: Icons.local_shipping_outlined,
+                title: 'طلباتي والتوصيل',
+                sub: orders.isEmpty
+                    ? 'لا توجد طلبات بعد'
+                    : '${orders.length} طلب — اضغط لتتبع خط السير',
+                action: widget.onOpenMarket != null
+                    ? TextButton.icon(
+                        onPressed: widget.onOpenMarket,
+                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
+                        label: const Text(
+                          'تسوق الآن',
+                          style: TextStyle(
+                            fontFamily: 'A2Z',
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+
+              if (orders.isEmpty)
+                _buildEmptyOrdersCard()
+              else
+                ...orders.map((o) => _buildOrderCard(context, o)),
+
+              const SizedBox(height: 18),
+
+              // ===== سجل القيود والعمليات الحية مع فلاتر =====
+              _buildSectionHeader(
+                icon: Icons.receipt_long_rounded,
+                title: 'العمليات وسجل الحركات',
+                sub: 'سجل كل حركاتك المالية',
+              ),
+              _buildFilterChips(),
+              const SizedBox(height: 10),
+
+              ..._filterEntries(
+                entries,
+              ).map((e) => _buildEntryTile(context, e)),
+
+              // حالة فارغة واضحة: بلا قيود أصلاً، أو الفلتر لا يطابق شيئاً —
+              // كان القسم يظهر فارغاً تماماً تحت الفلاتر
+              if (entries.isEmpty)
+                _buildEmptyEntriesCard(
+                  'لا توجد حركات مالية بعد',
+                  'كل إيداع أو تحويل أو شراء يصدر قيداً موثقاً يظهر هنا.',
+                )
+              else if (_filterEntries(entries).isEmpty)
+                _buildEmptyEntriesCard(
+                  'لا نتائج ضمن هذا التصنيف',
+                  'جرّب تصنيفاً آخر أو اختر «الكل» لعرض كل حركاتك.',
+                ),
+
+              const SizedBox(height: 16),
+
               // الوصول المباشر للنشاط التجاري إن كانت له أدوار
               if (hasMerchantAccess) ...[
                 Container(
@@ -303,6 +308,12 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                             app.setPortal('pos');
                           } else if (app.availablePortals.contains('driver')) {
                             app.setPortal('driver');
+                          } else if (app.availablePortals.contains('network')) {
+                            // v16.52: لوحة شبكة الواي فاي — مثل التاجر بالضبط
+                            app.setPortal('network');
+                          } else if (app.availablePortals.contains('delivery')) {
+                            // v16.52: لوحة شركة التوصيل — مثل التاجر بالضبط
+                            app.setPortal('delivery');
                           }
                         },
                         style: ElevatedButton.styleFrom(

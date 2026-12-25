@@ -1,11 +1,13 @@
 // ============================================================
 // A2Z HORIZON — نقطة الإطلاق
 // ============================================================
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'dart:async' show runZonedGuarded;
+import 'dart:ui' show PlatformDispatcher;
 import 'core/theme.dart';
 import 'state/app_state.dart';
 import 'ui/auth/app_lock_screen.dart';
@@ -14,8 +16,22 @@ import 'ui/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // v16.52 (تتبع الأخطاء — النمط الرسمي docs.flutter.dev/testing/errors):
+  // لا خطأ صامت يختفي في الإنتاج — كل استثناء يُسجَّل ولا يُسقط التطبيق
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('⚠️ FlutterError: ${details.exception}\n${details.stack}');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('⚠️ غير ملتقط: $error\n$stack');
+    return true; // عالجناه — لا انهيار صامت
+  };
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
-  runApp(const A2ZApp());
+  runZonedGuarded(() {
+    runApp(const A2ZApp());
+  }, (error, stack) {
+    debugPrint('⚠️ Zone: $error\n$stack');
+  });
 }
 
 class A2ZApp extends StatelessWidget {
