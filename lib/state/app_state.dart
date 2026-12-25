@@ -1748,10 +1748,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           vpnRequired = vpnVal == '1' || vpnVal == 'true';
         } catch (_) {}
       }
-      // 401 بلا توكن لا يعني أن الخادم معطلاً — القرار لقاطع الدائرة وحده:
-      // serverOnline = لم يحدث فشل اتصال حقيقي (مهلة/رفض اتصال).
-      serverOnline = !ApiClient.isServerSuspectedOffline;
-
       await fetchPockets();
       // إصلاح P0: جلب متاجر التاجر من الخادم قبل بناء البوابات والشاشات
       await _syncMerchantStoresFromApi();

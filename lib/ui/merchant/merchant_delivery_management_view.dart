@@ -608,8 +608,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                               // الحقل المتزامن مع الخادم (يُحدَّث في build عند
                               // وجود activeStore) بدل قراءة المتغير المعلن nullable.
                               (activeStore == null || activeStore.deliveryRadiusKm <= 0)
-                                  ? 'لم يُحفظ نطاق التغطية بعد. حدده أدناه، وسجّل موقع الفرع أولاً قبل تفعيل توصيل المتجر. الطلبات متعددة المتاجر تتطلب توصيل المنصة.'
-                                  : 'داخل نطاق ${_deliveryRadiusKm.toStringAsFixed(0)} كم يغطيه أسطول المتجر عند التفعيل، والطلبات متعددة المتاجر تتطلب توصيل المنصة.',
+                                  ? 'لم يُحدد نطاق التغطية بعد — حدده أدناه وسجّل موقع الفرع أولاً قبل تفعيل توصيل المتجر'
+                                  : 'داخل نطاق ${_deliveryRadiusKm.toStringAsFixed(0)} كم يغطيه أسطول المتجر عند التفعيل، والطلبات متعددة المتاجر تُوجّه لمكاتب المنصة المعتمدة.',
                               style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -999,6 +999,24 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.primaryOf(context)),
                   ),
                 ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: A2Z.softBgOf(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: A2Z.lineOf(context)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.key_rounded, size: 14, color: A2Z.primaryOf(context)),
+                    const SizedBox(width: 6),
+                    Text(
+                      'رمز التسليم: ${ord.deliveryPin}',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

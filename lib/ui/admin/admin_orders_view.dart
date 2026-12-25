@@ -597,7 +597,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                           const SizedBox(height: 6),
                           Text(order.driverName ?? 'لم يُعيّن بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: order.driverName != null ? A2Z.inkOf(ctx) : A2Z.warnOf(context)), overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 2),
-                          Text(order.driverPhone ?? 'لم يُعيّن كابتن بعد', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
+                          Text(order.driverPhone ?? 'PIN: ${order.deliveryPin}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
                         ],
                       ),
                     ),

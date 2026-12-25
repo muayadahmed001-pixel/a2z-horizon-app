@@ -368,7 +368,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               );
             },
             icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-            label: const Text('عرض رمز تأكيد الاستلام وQR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+            label: const Text('عرض رمز وكود QR الدوار', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
           ),
           const SizedBox(height: A2ZSpace.sm),
           Text(

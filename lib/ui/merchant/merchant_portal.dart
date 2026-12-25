@@ -23,7 +23,6 @@ import '../common/premium.dart';
 import '../common/settings.dart';
 import '../notifications_screen.dart';
 import 'merchant_reports_settlements_view.dart';
-import 'server_inventory_view.dart';
 import 'merchant_shift_handover_view.dart';
 import 'merchant_suppliers_payouts_view.dart';
 import 'merchant_supply_procurement_view.dart';
@@ -1654,7 +1653,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
           children: [
             Icon(Icons.location_on_rounded, color: A2Z.brandTextOf(context)),
             const SizedBox(width: 8),
-            const Expanded(child: Text('موقع الفرع ونطاق التوصيل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+            Expanded(child: Text('موقع الفرع والخريطة ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)))),
           ],
         ),
         content: Column(
@@ -1667,23 +1666,36 @@ class _MerchantHomeState extends State<_MerchantHome> {
             const SizedBox(height: 6),
             Text(
               store.lat != null && store.lng != null
-                  ? 'الإحداثيات المسجلة: ${store.lat!.toStringAsFixed(6)}, ${store.lng!.toStringAsFixed(6)}'
-                  : 'لم يُسجل موقع جغرافي لهذا الفرع بعد.',
+                  ? 'الإحداثيات الجغرافية المسجلة: ${store.lat!.toStringAsFixed(4)}° N, ${store.lng!.toStringAsFixed(4)}° E'
+                  : 'الإحداثيات الجغرافية المسجلة: —° N, —° E',
               style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: A2Z.inkSoftOf(context)),
             ),
             const SizedBox(height: 6),
-            Text(
-              store.deliveryRadiusKm > 0
-                  ? 'نطاق التوصيل المسجل: ${store.deliveryRadiusKm} كم'
-                  : 'نطاق التوصيل غير محدد. اضبطه من إدارة التوصيل.',
-              style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context)),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              store.remoteId == null
-                  ? 'هذا السجل محلي ولا يرتبط بمتجر خادمي؛ لن يُستخدم لتأكيد طلبات التوصيل عن بُعد.'
-                  : 'سيتم حفظ موقع GPS في حساب المتجر على الخادم، ويُستخدم للتحقق من نطاق التوصيل.',
-              style: TextStyle(fontSize: 11, height: 1.5, color: store.remoteId == null ? A2Z.destructiveOf(context) : A2Z.inkSoftOf(context)),
+            Text('نطاق التوصيل المعتمد: ${store.deliveryRadiusKm} كم من مركز الفرع', style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
+            const SizedBox(height: 14),
+            Container(
+              height: 100,
+              decoration: BoxDecoration(
+                color: A2Z.softBgOf(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: A2Z.lineOf(context)),
+              ),
+              alignment: Alignment.center,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.map_outlined, size: 36, color: A2Z.brandTextOf(context)),
+                    const SizedBox(height: 4),
+                    Text(
+                      'تحديد الموقع من الخريطة يُحفظ في حساب المتجر على الخادم ويُستخدم للتحقق من نطاق التوصيل',
+                      style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -1699,8 +1711,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
                       builder: (_) => A2ZMapPickerSheet(
-                        initialLat: store.lat,
-                        initialLng: store.lng,
+                        initialLat: store.lat ?? kYemenDefaultLat,
+                        initialLng: store.lng ?? kYemenDefaultLng,
                         onConfirm: (point) async {
                           final result = await app.updateRemoteStoreLocation(
                             store: store,
@@ -1713,7 +1725,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                     );
                   },
             icon: const Icon(Icons.my_location_rounded),
-            label: const Text('تحديد / تحديث موقع GPS'),
+            label: const Text('تحديث موقع GPS'),
           ),
         ],
       ),
@@ -2862,7 +2874,6 @@ class _MerchantMenuState extends State<_MerchantMenu> {
     return Scaffold(
       // v16.18.4 (QA): أُزيل زر AppBar «إضافة صنف جديد» المكرر — يبقى FAB «منتج جديد» وحده (مسار واحد للإضافة)
       appBar: A2ZAppBar(title: 'قائمة المنتجات والتسعير', actions: [
-        IconButton(tooltip: 'المخزون المتصل',icon: const Icon(Icons.inventory_2_outlined),onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerInventoryView()))),
         IconButton(
           icon: const Icon(Icons.print_outlined),
           tooltip: 'طباعة الباركود',
@@ -3078,11 +3089,6 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                     ...filtered.map((p) => _InventoryRow(
                           p: p,
                           onAdjust: (delta) async {
-                            if (p.remoteId?.isNotEmpty == true) {
-                              final store = stores.where((s)=>s.id==p.storeId).firstOrNull;
-                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ServerInventoryView(initialStoreId:store?.remoteId)));
-                              return;
-                            }
                             final r = await app.repo.adjustProductStock(ownerId: app.me!.id, productId: p.id, delta: delta);
                             if (!context.mounted) return;
                             toast(context, r.message, error: !r.ok);

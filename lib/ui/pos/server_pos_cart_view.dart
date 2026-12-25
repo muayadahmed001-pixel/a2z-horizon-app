@@ -8,6 +8,7 @@ import '../../core/pos_auth_code.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
+import '../common/server_ui_kit.dart';
 import '../customer/server_market_view.dart' show serverRows, serverText, serverMoney, serverJson, serverSelect;
 
 /// A real branch-catalog checkout. Never uses the local POS ledger.
@@ -108,6 +109,7 @@ class _ServerPosCartViewState extends State<ServerPosCartView> {
     final chosen = <String, String>{}, extras = <String>{};
     if (variants.isNotEmpty || groups.isNotEmpty || choices.isNotEmpty || addons.isNotEmpty) {
       final accepted = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, change) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
         title: Text(serverText(p, 'name')),
         content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (variants.isNotEmpty) serverSelect(ctx, 'التشكيلة', variant, {for (final v in variants.where((v) => (num.tryParse(serverText(v, 'stockSteps')) ?? 0) > 0)) serverText(v, 'id'): serverText(v, 'label')}, (v) => change(() => variant = v), Icons.style_rounded),
@@ -153,6 +155,7 @@ class _ServerPosCartViewState extends State<ServerPosCartView> {
       final key = serverText(quote!, 'idempotencyKey');
       final expiry = (quote!['expiresAt'] as num).toInt();
       final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
         title: const Text('تأكيد الفاتورة'), content: Text('الإجمالي: ${serverMoney(quote!['total'])} $currency\nنقداً: ${serverMoney(quote!['cashAmount'])}\nرقمياً: ${serverMoney(quote!['digitalAmount'])}'),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تنفيذ'))]));
       if (accepted != true || !valid) return;
@@ -188,7 +191,8 @@ class _ServerPosCartViewState extends State<ServerPosCartView> {
     if (branch == null) return;
     final amount = deposit.text.trim();
     if (!RegExp(r'^\d+(\.\d{1,8})?$').hasMatch(amount) || (double.tryParse(amount) ?? 0) <= 0) throw Exception('أدخل مبلغ الإيداع');
-    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('اعتماد الإيداع النقدي'), content: Text('أكد أن مبلغ $amount $currency أُودع فعلياً في البنك.'),
+    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
+      title: const Text('اعتماد الإيداع النقدي'), content: Text('أكد أن مبلغ $amount $currency أُودع فعلياً في البنك.'),
       actions: [TextButton(onPressed: () => Navigator.pop(c,false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(c,true), child: const Text('اعتماد'))]));
     if (yes != true || !valid) return;
     final payload = {'branchWalletId': branch, 'amount': amount};
@@ -200,56 +204,105 @@ class _ServerPosCartViewState extends State<ServerPosCartView> {
   @override
   Widget build(BuildContext context) {
     if (context.watch<AppState>().me?.id != account || account == null) return const Scaffold(body: Center(child: Text('انتهت جلسة الحساب')));
-    return PopScope(canPop: !busy, child: Scaffold(
-      appBar: AppBar(title: const Text('سلة نقطة البيع المتصلة'), actions: [IconButton(tooltip: 'تحديث', onPressed: locked ? null : () => run(load), icon: const Icon(Icons.refresh_rounded))]),
-      body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: ListView(padding: const EdgeInsets.all(16), children: [
+    return PopScope(canPop: !busy, child: ServerPage(
+      title: 'سلة نقطة البيع المتصلة',
+      actions: [IconButton(tooltip: 'تحديث', onPressed: locked ? null : () => run(load), icon: const Icon(Icons.refresh_rounded))],
+      body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
         if (busy) const LinearProgressIndicator(),
-        if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Semantics(liveRegion: true, child: Text(error!, style: TextStyle(color: A2Z.destructiveOf(context))))),
-        if (recoveryKey != null) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          const Text('عملية قيد التحقق؛ لا تبدأ عملية أخرى قبل استعادة الإيصال.'),
-          OutlinedButton(onPressed: busy ? null : () => run(checkReceipt), child: const Text('التحقق من الإيصال')),
-          if (pending != null) FilledButton(onPressed: busy ? null : () => run(sendPending), child: const Text('إعادة المحاولة بنفس المفتاح')),
+        const SizedBox(height: 6),
+        const ServerSectionHeader(title: 'سلة نقطة البيع المتصلة', icon: Icons.point_of_sale_rounded,
+          subtitle: 'بيع حقيقي من كتالوج الفرع يخصم المخزون — لا يستخدم دفتر نقطة البيع المحلي'),
+        const SizedBox(height: 12),
+        if (error != null) Semantics(liveRegion: true, child: ServerNotice(message: error!)),
+        if (recoveryKey != null) ServerCard(borderColor: A2Z.warnOf(context).withValues(alpha: 0.45), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const ServerNotice(message: 'عملية قيد التحقق؛ لا تبدأ عملية أخرى قبل استعادة الإيصال.', error: false),
+          ServerSecondaryButton(label: 'التحقق من الإيصال', icon: Icons.receipt_long_outlined, onPressed: busy ? null : () => run(checkReceipt)),
+          if (pending != null) Padding(padding: const EdgeInsets.only(top: 8), child: ServerPrimaryButton(label: 'إعادة المحاولة بنفس المفتاح', icon: Icons.replay_rounded, onPressed: busy ? null : () => run(sendPending))),
           if (recoveryKind == 'sale') TextButton(onPressed: busy ? null : () => run(() async {
             if (DateTime.now().millisecondsSinceEpoch < recoveryExpiry + 180000) throw Exception('انتظر انتهاء المعاينة والمهلة ثم تحقق مجدداً');
             await checkReceipt(); if (valid && recoveryKey != null) { await clearKey(); setState(() => quote = null); }
-          }), child: const Text('التحقق بعد انتهاء المهلة')),
-        ]))),
-        if (receipt != null) Card(child: ListTile(leading: Icon(Icons.check_circle_outline, color: A2Z.okOf(context)), title: const Text('تم تأكيد العملية'), subtitle: SelectableText('${receipt!['receiptId'] ?? receipt!['entry']?['entryNumber'] ?? ''}\n${serverMoney(receipt!['total'] ?? receipt!['deposited'])} ${receipt!['currency'] ?? ''}'))),
-        const SizedBox(height: 12),
-        serverSelect(context, 'الفرع', branch, {for (final b in branches) serverText(b,'id'): '${b['name']} · ${b['currency']}'}, locked ? null : selectBranch, Icons.storefront_rounded),
+          }), child: const Text('التحقق بعد انتهاء المهلة', style: TextStyle(fontWeight: FontWeight.w800))),
+        ])),
+        if (receipt != null) ServerCard(borderColor: A2Z.okOf(context).withValues(alpha: 0.4), child: ListTile(contentPadding: EdgeInsets.zero,
+          leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: A2Z.okSoftOf(context), shape: BoxShape.circle), child: Icon(Icons.check_circle_outline, color: A2Z.okOf(context), size: 26)),
+          title: Text('تم تأكيد العملية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
+          subtitle: SelectableText('${receipt!['receiptId'] ?? receipt!['entry']?['entryNumber'] ?? ''}\n${serverMoney(receipt!['total'] ?? receipt!['deposited'])} ${receipt!['currency'] ?? ''}',
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700, fontSize: 12.5, color: A2Z.inkSoftOf(context), height: 1.5)))),
+        ServerCard(child: serverSelect(context, 'الفرع', branch, {for (final b in branches) serverText(b,'id'): '${b['name']} · ${b['currency']}'}, locked ? null : selectBranch, Icons.storefront_rounded)),
         if (branch != null) ...[
-          const SizedBox(height: 12),
-          Text('الكتالوج', style: Theme.of(context).textTheme.titleLarge),
-          TextField(enabled: !locked, onChanged: (v) => setState(() => search = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'بحث بالاسم أو الباركود')),
-          if (products.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا توجد منتجات متاحة في هذا الفرع')),
-          for (final p in products.where((p) => '${p['name']} ${p['barcode'] ?? ''}'.toLowerCase().contains(search.toLowerCase())))
-            Card(child: ListTile(leading: ProductMediaImage(category: serverText(p,'category'), name: serverText(p,'name'), imageUrl: serverText(p,'imageUrl')), title: Text(serverText(p,'name')), subtitle: Text('السعر الأساسي ${serverMoney(p['price'])} $currency'), trailing: IconButton(tooltip: 'إضافة', onPressed: locked ? null : () => add(p), icon: const Icon(Icons.add_circle_outline_rounded)))),
-          const SizedBox(height: 16),
-          Text('السلة (${lines.length})', style: Theme.of(context).textTheme.titleLarge),
-          if (lines.isEmpty) const Text('أضف أصنافاً من الكتالوج'),
-          for (int i = 0; i < lines.length; i++) Card(child: ListTile(title: Text('${lines[i]['name']}'), subtitle: Text(lines[i]['variantLabel']?.toString() ?? ''),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [IconButton(tooltip: 'إنقاص', onPressed: locked ? null : () => qty(i,-1), icon: const Icon(Icons.remove)), Text('${lines[i]['quantity']}'), IconButton(tooltip: 'زيادة', onPressed: locked ? null : () => qty(i,1), icon: const Icon(Icons.add))]))),
-          const SizedBox(height: 12),
-          serverSelect(context, 'وسيلة الدفع', method, const {'CASH':'نقدي','DIGITAL':'رقمي','SPLIT':'مجزأ'}, locked ? null : (v) => setState(() { method = v ?? 'CASH'; invalidate(); }), Icons.payments_rounded),
-          if (method == 'SPLIT') TextField(controller: cash, enabled: !locked, onChanged: (_) => setState(invalidate), keyboardType: const TextInputType.numberWithOptions(decimal:true), decoration: InputDecoration(labelText: 'الجزء النقدي $currency')),
+          const SizedBox(height: 4),
+          const ServerSectionHeader(title: 'الكتالوج', icon: Icons.storefront_rounded, subtitle: 'أضف الأصناف إلى السلة بأسعار الفرع'),
           const SizedBox(height: 10),
-          OutlinedButton.icon(onPressed: locked || lines.isEmpty ? null : preview, icon: const Icon(Icons.receipt_long_rounded), label: const Text('معاينة السعر النهائي')),
-          if (quote != null) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final l in serverRows(quote!['lines'])) ListTile(dense:true, title: Text('${l['name']} × ${l['quantity']}'), trailing: Text('${serverMoney(l['lineTotal'])} $currency')),
-            Text('الإجمالي: ${serverMoney(quote!['total'])} $currency', style: Theme.of(context).textTheme.titleLarge),
-            Text('نقداً: ${serverMoney(quote!['cashAmount'])} · رقمياً: ${serverMoney(quote!['digitalAmount'])}'),
+          TextField(enabled: !locked, onChanged: (v) => setState(() => search = v),
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: 'بحث بالاسم أو الباركود', filled: true, fillColor: A2Z.softBgOf(context))),
+          const SizedBox(height: 12),
+          if (products.isEmpty) const ServerEmpty(title: 'لا توجد منتجات متاحة في هذا الفرع'),
+          for (final p in products.where((p) => '${p['name']} ${p['barcode'] ?? ''}'.toLowerCase().contains(search.toLowerCase())))
+            ServerCard(padding: const EdgeInsets.all(10), margin: const EdgeInsets.only(bottom: 10), child: Row(children: [
+              ProductMediaImage(category: serverText(p,'category'), name: serverText(p,'name'), imageUrl: serverText(p,'imageUrl'), size: 48),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(serverText(p,'name'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context))),
+                const SizedBox(height: 3),
+                Text('السعر الأساسي ${serverMoney(p['price'])} $currency', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.goldDark)),
+              ])),
+              IconButton(tooltip: 'إضافة', onPressed: locked ? null : () => add(p), icon: const Icon(Icons.add_circle_outline_rounded)),
+            ])),
+          const SizedBox(height: 8),
+          ServerSectionHeader(title: 'السلة (${lines.length})', icon: Icons.shopping_basket_outlined, subtitle: 'راجع الكميات ثم اختر وسيلة الدفع'),
+          const SizedBox(height: 10),
+          if (lines.isEmpty) const ServerEmpty(title: 'أضف أصنافاً من الكتالوج', icon: Icons.shopping_basket_outlined),
+          for (int i = 0; i < lines.length; i++) ServerCard(padding: const EdgeInsets.fromLTRB(12, 8, 6, 8), margin: const EdgeInsets.only(bottom: 10), child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${lines[i]['name']}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context))),
+              Text(lines[i]['variantLabel']?.toString() ?? '', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+            ])),
+            Container(decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(A2ZRadius.md)), child: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: 'إنقاص', onPressed: locked ? null : () => qty(i,-1), icon: const Icon(Icons.remove)),
+              SizedBox(width: 22, child: Text('${lines[i]['quantity']}', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14))),
+              IconButton(tooltip: 'زيادة', onPressed: locked ? null : () => qty(i,1), icon: const Icon(Icons.add)),
+            ])),
+          ])),
+          const SizedBox(height: 2),
+          ServerCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            serverSelect(context, 'وسيلة الدفع', method, const {'CASH':'نقدي','DIGITAL':'رقمي','SPLIT':'مجزأ'}, locked ? null : (v) => setState(() { method = v ?? 'CASH'; invalidate(); }), Icons.payments_rounded),
+            if (method == 'SPLIT') Padding(padding: const EdgeInsets.only(top: 12), child: TextField(controller: cash, enabled: !locked, onChanged: (_) => setState(invalidate), keyboardType: const TextInputType.numberWithOptions(decimal:true), decoration: InputDecoration(labelText: 'الجزء النقدي $currency', prefixIcon: const Icon(Icons.payments_outlined), filled: true, fillColor: A2Z.softBgOf(context)))),
+            const SizedBox(height: 12),
+            ServerSecondaryButton(label: 'معاينة السعر النهائي', icon: Icons.receipt_long_rounded, onPressed: locked || lines.isEmpty ? null : preview),
+          ])),
+          if (quote != null) ServerCard(borderColor: A2Z.gold.withValues(alpha: 0.5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final l in serverRows(quote!['lines'])) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [
+              Expanded(child: Text('${l['name']} × ${l['quantity']}', style: TextStyle(fontSize: 12.5, color: A2Z.inkSoftOf(context)))),
+              Text('${serverMoney(l['lineTotal'])} $currency', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.goldDark)),
+            ])),
+            const SizedBox(height: 8),
+            Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(A2ZRadius.md)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('الإجمالي: ${serverMoney(quote!['total'])} $currency', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(context))),
+                const SizedBox(height: 2),
+                Text('نقداً: ${serverMoney(quote!['cashAmount'])} · رقمياً: ${serverMoney(quote!['digitalAmount'])}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.ink3Of(context))),
+              ])),
             if (method != 'CASH') ...[
-              const Text('اطلب من العميل تفويض الجزء الرقمي الظاهر أعلاه فقط.'),
-              TextField(controller: phone, enabled: !locked, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'هاتف العميل')),
-              TextField(controller: code, enabled: !locked, keyboardType: TextInputType.number, maxLength:6, decoration: const InputDecoration(labelText: 'رمز التفويض')),
+              const SizedBox(height: 12),
+              const ServerNotice(message: 'اطلب من العميل تفويض الجزء الرقمي الظاهر أعلاه فقط.', error: false),
+              TextField(controller: phone, enabled: !locked, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'هاتف العميل', prefixIcon: const Icon(Icons.phone_outlined), filled: true, fillColor: A2Z.softBgOf(context))),
+              const SizedBox(height: 10),
+              TextField(controller: code, enabled: !locked, keyboardType: TextInputType.number, maxLength:6, decoration: InputDecoration(labelText: 'رمز التفويض', prefixIcon: const Icon(Icons.pin_outlined), filled: true, fillColor: A2Z.softBgOf(context))),
             ],
-            FilledButton(onPressed: locked ? null : confirm, child: const Text('تأكيد البيع وخصم المخزون')),
-          ]))),
-          const Divider(),
-          Text('الإيداع والمبيعات', style: Theme.of(context).textTheme.titleLarge),
-          ListTile(title: const Text('نقدي غير مودع (جميع الأيام)'), trailing: Text('${serverMoney(sales?['cashPendingDeposit'])} $currency')),
-          TextField(controller: deposit, enabled: !locked, keyboardType: const TextInputType.numberWithOptions(decimal:true), decoration: const InputDecoration(labelText: 'مبلغ الإيداع الفعلي في البنك')),
-          OutlinedButton(onPressed: locked ? null : depositCash, child: const Text('اعتماد إيداع النقد')),
+            const SizedBox(height: 12),
+            ServerPrimaryButton(label: 'تأكيد البيع وخصم المخزون', icon: Icons.check_circle_rounded, onPressed: locked ? null : confirm),
+          ])),
+          Divider(height: 32, color: A2Z.lineOf(context)),
+          const ServerSectionHeader(title: 'الإيداع والمبيعات', icon: Icons.account_balance_outlined, subtitle: 'اعتماد ما أُودع فعلياً في البنك'),
+          const SizedBox(height: 10),
+          ServerCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ServerInfoRow(label: 'نقدي غير مودع (جميع الأيام)', value: '${serverMoney(sales?['cashPendingDeposit'])} $currency', icon: Icons.payments_outlined, valueColor: A2Z.goldDark),
+            const SizedBox(height: 8),
+            TextField(controller: deposit, enabled: !locked, keyboardType: const TextInputType.numberWithOptions(decimal:true), decoration: InputDecoration(labelText: 'مبلغ الإيداع الفعلي في البنك', prefixIcon: const Icon(Icons.savings_outlined), filled: true, fillColor: A2Z.softBgOf(context))),
+            const SizedBox(height: 12),
+            ServerSecondaryButton(label: 'اعتماد إيداع النقد', icon: Icons.account_balance_outlined, onPressed: locked ? null : depositCash),
+          ])),
         ],
       ])))),
     ));

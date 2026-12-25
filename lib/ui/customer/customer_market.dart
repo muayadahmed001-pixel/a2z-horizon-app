@@ -339,22 +339,6 @@ class _MarketScreenState extends State<MarketScreen> {
       );
       return;
     }
-    if (p.remoteId?.isNotEmpty == true) {
-      try {
-        final store = await app.repo.store(p.storeId);
-        if (!mounted) return;
-        if (store.remoteId?.isNotEmpty != true) {
-          A2ZToast.error(context, 'لم تكتمل مزامنة هذا المتجر؛ حدّث السوق أولاً');
-          return;
-        }
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
-          ServerMarketView(initialStoreId: store.remoteId, initialProductId: p.remoteId)));
-        if (mounted) app.bump();
-      } catch (_) {
-        if (mounted) A2ZToast.error(context, 'تعذر فتح المنتج المتصل؛ حاول مجدداً');
-      }
-      return;
-    }
     // v16.19 من الملف المرجعي المحدّث: منتج التشكيلات (مقاس/لون/سعة/RAM)
     // لا يُضاف بالنقر السريع — يُفتح صفحة المنتج لاختيار التشكيلة أولاً
     // (المخزون والسعر لكل تشكيلة مختلفان) كما في واجهة العميل المرجعية.
@@ -739,14 +723,6 @@ class _MarketScreenState extends State<MarketScreen> {
             children: [
               // 1. الشريط العلوي المبسّط (4 أدوات رئيسية)
               _buildTopGoldBar(app, me, stores),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerMarketView())),
-                  icon: const Icon(Icons.cloud_outlined),
-                  label: const Text('التسوق والشراء عبر الخادم'),
-                ),
-              ),
               const SizedBox(height: 12),
 
               // 2. مساحة إعلانية أعلى السوق (بث حي من حملات الإعلانات النشطة)
@@ -755,6 +731,16 @@ class _MarketScreenState extends State<MarketScreen> {
                 stores: stores,
                 onOpenStore: _openStoreDetails,
               ),
+              // 2ب. لافتة السوق المتصل — بنفس لغة بطاقات A2Z (متاجر الخادم)
+              if (app.serverOnline)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: _ConnectedMarketBanner(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ServerMarketView()),
+                    ),
+                  ),
+                ),
 
               // 3. شريط البحث الذكي مع كاميرا وموقع
               _buildSearchBar(),
@@ -2551,12 +2537,13 @@ class _MarketScreenState extends State<MarketScreen> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'رمز الاستلام محفوظ داخل تفاصيل الطلب',
+                            'PIN: ${o.deliveryPin}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            textDirection: TextDirection.ltr,
                             style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11,
                               color: A2Z.warnOf(context),
                             ),
                           ),
@@ -4844,6 +4831,93 @@ class _AdBannerSlide extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// لافتة «السوق المتصل» — بنفس لغة بطاقات A2Z: تدرج أزرق ملكي، أيقونة
+/// داخل قرص أبيض، عنوان عريض وسطر توضيحي — مدخل واحد أنيق للشراء المتصل.
+class _ConnectedMarketBanner extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _ConnectedMarketBanner({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(A2ZRadius.lg),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [A2Z.gradA, A2Z.gradB, A2Z.gradC],
+              begin: Alignment.centerRight,
+              end: Alignment.centerLeft,
+            ),
+            borderRadius: BorderRadius.circular(A2ZRadius.lg),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x260D47A1),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.cloud_done_rounded,
+                  size: 20,
+                  color: Color(0xFF0D47A1),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      'السوق المتصل',
+                      style: TextStyle(
+                        fontFamily: 'A2Z',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'تسوّق من متاجر الخادم وتابع طلبك مباشرة',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_left_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+            ],
+          ),
         ),
       ),
     );

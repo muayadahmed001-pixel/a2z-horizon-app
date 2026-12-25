@@ -328,19 +328,7 @@ class _RiderActiveState extends State<_RiderActive> with WidgetsBindingObserver 
             if (active.isEmpty) return const EmptyState(icon: '', title: 'لا مهمة نشطة', sub: 'اقبل مهمة من الطابور لتظهر هنا وتتابعها حتى التسليم');
             return ListView(
               padding: const EdgeInsets.all(16),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(11),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
-                  child: const Row(children: [
-                    Icon(Icons.location_on_outlined, size: 18),
-                    SizedBox(width: 8),
-                    Expanded(child: Text('للطلبات المرتبطة بالخادم فقط: يُرسل GPS عند فتح تبويب المهمة النشطة ووجود طلب قيد التوصيل. يتوقف عند مغادرة التبويب أو انتقال التطبيق للخلفية.', style: TextStyle(fontSize: 11.5, height: 1.4))),
-                  ]),
-                ),
-                ...active.map((o) => _TaskCard(o: o, mode: 'deliver')),
-              ],
+              children: active.map((o) => _TaskCard(o: o, mode: 'deliver')).toList(),
             );
           },
         ),

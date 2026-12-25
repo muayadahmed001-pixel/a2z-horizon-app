@@ -10,6 +10,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
+import '../common/server_ui_kit.dart';
 
 List<Map<String, dynamic>> serverRows(dynamic value) => value is List
     ? value.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
@@ -137,7 +138,8 @@ class _ServerMarketViewState extends State<ServerMarketView> {
     String? variant;
     if (variants.isNotEmpty) {
       variant = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
-        title: const Text('اختر التشكيلة'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
+        title: const Text('اختر التشكيلة', style: TextStyle(fontWeight: FontWeight.w900)),
         children: variants.map((v) => SimpleDialogOption(
           onPressed: (num.tryParse(serverText(v, 'stockSteps')) ?? 0) > 0
               ? () => Navigator.pop(ctx, serverText(v, 'id')) : null,
@@ -163,7 +165,8 @@ class _ServerMarketViewState extends State<ServerMarketView> {
       final extras = <String>{};
       final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
         builder: (ctx, change) => AlertDialog(
-          title: Text(serverText(p, 'name')),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
+          title: Text(serverText(p, 'name'), style: const TextStyle(fontWeight: FontWeight.w900)),
           content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (methods.isNotEmpty) serverSelect(ctx, method == 'food_cafe' ? 'حجم الوجبة' : 'الوحدة', selection,
               {for (final m in methods) serverText(m, 'n'): serverText(m, 'n')},
@@ -172,16 +175,18 @@ class _ServerMarketViewState extends State<ServerMarketView> {
               serverText(group, 'title'), selections[serverText(group, 'title')],
               {for (final o in serverRows(group['options'])) serverText(o, 'name'): serverText(o, 'name')},
               (v) => change(() { if (v != null) selections[serverText(group, 'title')] = v; }), Icons.tune)),
-            if (addons.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 12), child: Text('إضافات اختيارية')),
+            if (addons.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 12), child: Text('إضافات اختيارية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
             for (final extra in addons) CheckboxListTile(contentPadding: EdgeInsets.zero,
               value: extras.contains(serverText(extra, 'n')), title: Text(serverText(extra, 'n')),
               onChanged: (v) => change(() { if (v == true) { extras.add(serverText(extra, 'n')); } else { extras.remove(serverText(extra, 'n')); } })),
           ]))),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(fontWeight: FontWeight.w800))),
             FilledButton(onPressed: (methods.isNotEmpty && selection == null) ||
               groups.any((g) => g['required'] != false && !selections.containsKey(serverText(g, 'title')))
-              ? null : () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+              ? null : () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md))),
+              child: const Text('إضافة', style: TextStyle(fontWeight: FontWeight.w900))),
           ],
         ),
       ));
@@ -272,27 +277,42 @@ class _ServerMarketViewState extends State<ServerMarketView> {
     final locked = busy || attempted || recoveryKey != null;
     return PopScope(
       canPop: !busy,
-      child: Scaffold(
-        appBar: AppBar(title: Text(checkout ? 'مراجعة الطلب' : 'السوق المتصل'),
-          actions: [IconButton(tooltip: 'تحديث', onPressed: busy ? null : load, icon: const Icon(Icons.refresh_rounded)),
-            IconButton(tooltip: 'السلة', onPressed: locked || items.isEmpty ? null : openCheckout, icon: const Icon(Icons.shopping_bag_outlined))]),
+      child: ServerPage(
+        title: checkout ? 'مراجعة الطلب' : 'السوق المتصل',
+        actions: [IconButton(tooltip: 'تحديث', onPressed: busy ? null : load, icon: const Icon(Icons.refresh_rounded)),
+          IconButton(tooltip: 'السلة', onPressed: locked || items.isEmpty ? null : openCheckout, icon: const Icon(Icons.shopping_bag_outlined))],
         body: current != account || account == null
-            ? const Center(child: Text('انتهت جلسة الحساب. افتح السوق مجدداً.'))
+            ? const Center(child: Text('انتهت جلسة الحساب. افتح السوق مجدداً.', style: TextStyle(fontWeight: FontWeight.w800)))
             : SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
                 child: Column(children: [
                   if (busy) const LinearProgressIndicator(),
-                  if (error != null) Padding(padding: const EdgeInsets.all(12), child: Semantics(liveRegion: true,
-                    child: Text(error!, style: TextStyle(color: A2Z.destructiveOf(context))))),
-                  Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
-                    if (receipt != null) Card(child: ListTile(leading: Icon(Icons.check_circle, color: A2Z.okOf(context)),
-                      title: const Text('تم تأكيد الطلب'), subtitle: Text('رقم الطلب: ${receipt!['orderNumber']}\nالإجمالي: ${serverMoney(receipt!['total'])}'),
-                      trailing: IconButton(tooltip: 'إغلاق الإيصال', onPressed: () => setState(() => receipt = null), icon: const Icon(Icons.close)))),
-                    if (recoveryKey != null && !attempted) Card(child: Padding(
-                      padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text('استعادة نتيجة طلب سابق', style: Theme.of(context).textTheme.titleMedium),
-                        const Text('أوقفنا إنشاء طلب جديد حتى يتحقق الخادم من نتيجة المحاولة السابقة.'),
-                        OutlinedButton(onPressed: busy ? null : () => run(checkRecovery), child: const Text('التحقق من الإيصال')),
-                        TextButton(onPressed: busy ? null : () => run(() async {
+                  if (error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Semantics(liveRegion: true,
+                    child: ServerNotice(message: error!))),
+                  Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), children: [
+                    if (receipt != null) ServerCard(borderColor: A2Z.okOf(context).withValues(alpha: 0.45),
+                      child: Row(children: [
+                        Container(width: 42, height: 42, decoration: BoxDecoration(color: A2Z.okSoftOf(context), shape: BoxShape.circle),
+                          child: Icon(Icons.check_circle, color: A2Z.okOf(context), size: 26)),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('تم تأكيد الطلب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
+                          const SizedBox(height: 3),
+                          Text('رقم الطلب: ${receipt!['orderNumber']}\nالإجمالي: ${serverMoney(receipt!['total'])}',
+                            style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), height: 1.45)),
+                        ])),
+                        IconButton(tooltip: 'إغلاق الإيصال', onPressed: () => setState(() => receipt = null), icon: const Icon(Icons.close)),
+                      ])),
+                    if (recoveryKey != null && !attempted) ServerCard(borderColor: A2Z.warnOf(context).withValues(alpha: 0.45),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        const ServerSectionHeader(title: 'استعادة نتيجة طلب سابق', icon: Icons.restore_page_outlined,
+                          subtitle: 'أوقفنا إنشاء طلب جديد حتى يتحقق الخادم من نتيجة المحاولة السابقة.'),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(onPressed: busy ? null : () => run(checkRecovery), icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md))),
+                          label: const Text('التحقق من الإيصال', style: TextStyle(fontWeight: FontWeight.w900))),
+                        const SizedBox(height: 8),
+                        OutlinedButton(onPressed: busy ? null : () => run(() async {
                           // Quote expires in 5 min; allow a 3 min grace window
                           // for the serializable transaction/retries before checking again.
                           if (DateTime.now().millisecondsSinceEpoch < recoveryExpiresAt + 180000) {
@@ -304,52 +324,80 @@ class _ServerMarketViewState extends State<ServerMarketView> {
                             await clearRecovery();
                             await refreshCart();
                           }
-                        }), child: const Text('إعادة التحقق بعد انتهاء المهلة')),
-                      ]),
-                    )),
+                        }), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md))),
+                          child: const Text('إعادة التحقق بعد انتهاء المهلة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                      ])),
                     if (checkout) ...[
-                      Text('الاستلام والدفع', style: Theme.of(context).textTheme.titleLarge),
+                      const ServerSectionHeader(title: 'الاستلام والدفع', icon: Icons.local_shipping_outlined,
+                        subtitle: 'حدد طريقة الاستلام والدفع ثم اطلب معاينة السعر قبل التأكيد'),
                       const SizedBox(height: 12),
-                      serverSelect(context, 'طريقة الاستلام', delivery, const {
-                        'PLATFORM_DELIVERY': 'توصيل المنصة', 'MERCHANT_DELIVERY': 'توصيل المتجر', 'SELF_SHOPPING': 'التسوق الذاتي',
-                      }, locked ? null : (v) => changed(() => delivery = v!), Icons.local_shipping_outlined),
-                      if (delivery == 'PLATFORM_DELIVERY') ...[
-                        const SizedBox(height: 10),
-                        serverSelect(context, 'مكتب التوصيل', office ?? '', {'': 'التوصيل الافتراضي', for (final o in offices) serverText(o, 'id'): '${o['name']} · ${o['city']}'},
-                          locked ? null : (v) => changed(() => office = v), Icons.store_mall_directory_outlined),
-                      ],
-                      if (delivery != 'SELF_SHOPPING') ...[
-                        const SizedBox(height: 10),
-                        TextField(controller: address, enabled: !locked, maxLength: 200, onChanged: (_) => changed(() {}),
-                          decoration: const InputDecoration(labelText: 'عنوان التسليم', prefixIcon: Icon(Icons.location_on_outlined))),
-                        OutlinedButton.icon(onPressed: locked ? null : locate, icon: const Icon(Icons.my_location),
-                          label: Text(lat == null ? 'تحديد الموقع' : 'تم تحديد الموقع — تحديث')),
-                      ],
-                      const SizedBox(height: 10),
-                      serverSelect(context, 'الدفع', payment, const {'CASH': 'نقداً عند الاستلام', 'DIGITAL': 'المحفظة الرقمية'},
-                        locked ? null : (v) => changed(() => payment = v!), Icons.payments_outlined),
-                      if (payment == 'DIGITAL') ...[
-                        const SizedBox(height: 10),
-                        serverSelect(context, 'جيب الدفع', pocket, {for (final p in pockets) serverText(p, 'id'): '${p['currency']} · ${serverMoney(p['cashBalance'])}'},
-                          locked ? null : (v) => changed(() => pocket = v), Icons.account_balance_wallet_outlined),
-                      ],
-                      const SizedBox(height: 10),
-                      TextField(controller: coupon, enabled: !locked, onChanged: (_) => changed(() {}), decoration: const InputDecoration(labelText: 'كوبون الخصم (اختياري)')),
-                      const SizedBox(height: 20),
-                      if (quote != null) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text('ملخص الخادم', style: Theme.of(context).textTheme.titleMedium),
-                        for (final pair in const [('subtotal','المشتريات بعد الخصم'), ('discount','الخصم'), ('deliveryFee','أجرة التوصيل'), ('total','الإجمالي')])
-                          ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(pair.$2), trailing: Text('${serverMoney(quote![pair.$1])} ${quote!['currency']}')),
-                        if (payment == 'DIGITAL') ...[
-                          Text('خصم المشتريات الآن: ${serverMoney(quote!['debitAmount'])} ${quote!['pocketCurrency']}'),
-                          if ((num.tryParse(serverText(quote!, 'deliveryFeeHeld')) ?? 0) > 0)
-                            Text('سيُحجز ${serverMoney(quote!['deliveryFeeHeld'])} ${quote!['deliveryFeeHoldCurrency']} من جيب بعملة الطلب حتى التسليم. يُحرر الحجز عند الإلغاء.')
-                          else const Text('أجرة التوصيل عند التسليم (إن وجدت).'),
+                      ServerCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        serverSelect(context, 'طريقة الاستلام', delivery, const {
+                          'PLATFORM_DELIVERY': 'توصيل المنصة', 'MERCHANT_DELIVERY': 'توصيل المتجر', 'SELF_SHOPPING': 'التسوق الذاتي',
+                        }, locked ? null : (v) => changed(() => delivery = v!), Icons.local_shipping_outlined),
+                        if (delivery == 'PLATFORM_DELIVERY') ...[
+                          const SizedBox(height: 10),
+                          serverSelect(context, 'مكتب التوصيل', office ?? '', {'': 'التوصيل الافتراضي', for (final o in offices) serverText(o, 'id'): '${o['name']} · ${o['city']}'},
+                            locked ? null : (v) => changed(() => office = v), Icons.store_mall_directory_outlined),
                         ],
-                        const SizedBox(height: 12),
-                        FilledButton(onPressed: busy ? null : confirm, child: Text(attempted ? 'إعادة طلب النتيجة بنفس المفتاح' : 'تأكيد الشراء')),
-                        if (attempted) const Text('النتيجة غير مؤكدة. لا تبدأ شراءً آخر حتى تتحقق من النتيجة.'),
-                        if (attempted) OutlinedButton(onPressed: busy ? null : () => run(() async {
+                        if (delivery != 'SELF_SHOPPING') ...[
+                          const SizedBox(height: 10),
+                          TextField(controller: address, enabled: !locked, maxLength: 200, onChanged: (_) => changed(() {}),
+                            decoration: InputDecoration(labelText: 'عنوان التسليم', prefixIcon: const Icon(Icons.location_on_outlined),
+                              filled: true, fillColor: A2Z.softBgOf(context))),
+                          const SizedBox(height: 8),
+                          ServerSecondaryButton(label: lat == null ? 'تحديد الموقع' : 'تم تحديد الموقع — تحديث', icon: Icons.my_location,
+                            onPressed: locked ? null : locate),
+                        ],
+                        const SizedBox(height: 10),
+                        serverSelect(context, 'الدفع', payment, const {'CASH': 'نقداً عند الاستلام', 'DIGITAL': 'المحفظة الرقمية'},
+                          locked ? null : (v) => changed(() => payment = v!), Icons.payments_outlined),
+                        if (payment == 'DIGITAL') ...[
+                          const SizedBox(height: 10),
+                          serverSelect(context, 'جيب الدفع', pocket, {for (final p in pockets) serverText(p, 'id'): '${p['currency']} · ${serverMoney(p['cashBalance'])}'},
+                            locked ? null : (v) => changed(() => pocket = v), Icons.account_balance_wallet_outlined),
+                        ],
+                        const SizedBox(height: 10),
+                        TextField(controller: coupon, enabled: !locked, onChanged: (_) => changed(() {}),
+                          decoration: InputDecoration(labelText: 'كوبون الخصم (اختياري)', prefixIcon: const Icon(Icons.local_offer_outlined),
+                            filled: true, fillColor: A2Z.softBgOf(context))),
+                      ])),
+                      if (quote != null) ServerCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        const ServerSectionHeader(title: 'ملخص الخادم', icon: Icons.receipt_long_outlined),
+                        const SizedBox(height: 8),
+                        for (final pair in const [('subtotal','المشتريات بعد الخصم'), ('discount','الخصم'), ('deliveryFee','أجرة التوصيل'), ('total','الإجمالي')])
+                          if (pair.$1 == 'total')
+                            Container(padding: const EdgeInsets.only(top: 10), decoration: BoxDecoration(
+                              border: Border(top: BorderSide(color: A2Z.lineOf(context)))),
+                              child: Row(children: [
+                                Text(pair.$2, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                                const Spacer(),
+                                Text.rich(TextSpan(children: [
+                                  TextSpan(text: serverMoney(quote![pair.$1]), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 18, color: A2Z.goldDark)),
+                                  TextSpan(text: ' ${quote!['currency']}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context))),
+                                ])),
+                              ]))
+                          else
+                            ServerInfoRow(label: pair.$2, value: '${serverMoney(quote![pair.$1])} ${quote!['currency']}',
+                              icon: const {'subtotal': Icons.receipt_outlined, 'discount': Icons.discount_outlined, 'deliveryFee': Icons.local_shipping_outlined}[pair.$1]),
+                        if (payment == 'DIGITAL') ...[
+                          const SizedBox(height: 4),
+                          ServerInfoRow(label: 'خصم المشتريات الآن', value: '${serverMoney(quote!['debitAmount'])} ${quote!['pocketCurrency']}',
+                            icon: Icons.account_balance_wallet_outlined, valueColor: A2Z.primaryOf(context)),
+                          if ((num.tryParse(serverText(quote!, 'deliveryFeeHeld')) ?? 0) > 0)
+                            ServerNotice(message: 'سيُحجز ${serverMoney(quote!['deliveryFeeHeld'])} ${quote!['deliveryFeeHoldCurrency']} من جيب بعملة الطلب حتى التسليم. يُحرر الحجز عند الإلغاء.', error: false)
+                          else const ServerNotice(message: 'أجرة التوصيل عند التسليم (إن وجدت).', error: false),
+                        ],
+                        const SizedBox(height: 6),
+                        ServerPrimaryButton(label: attempted ? 'إعادة طلب النتيجة بنفس المفتاح' : 'تأكيد الشراء',
+                          icon: Icons.shopping_cart_checkout, onPressed: busy ? null : confirm),
+                        if (attempted) ...[
+                          const SizedBox(height: 8),
+                          const ServerNotice(message: 'النتيجة غير مؤكدة. لا تبدأ شراءً آخر حتى تتحقق من النتيجة.', error: false),
+                        ],
+                        if (attempted) ServerSecondaryButton(label: 'التحقق من إيصال الطلب', icon: Icons.receipt_long_outlined,
+                          onPressed: busy ? null : () => run(() async {
                           final status = await api.get('/market/checkout-status', queryParameters: {'key': quote!['idempotencyKey']});
                           if (status['found'] != true) throw Exception('لم يظهر إيصال مؤكد بعد — أعد المحاولة بنفس المفتاح.');
                           if (!sameAccount) return;
@@ -358,47 +406,78 @@ class _ServerMarketViewState extends State<ServerMarketView> {
                           setState(() { receipt = Map<String, dynamic>.from(r['order']); attempted = false; quote = null; pending = null; checkout = false; });
                           await clearRecovery();
                           await refreshCart();
-                        }), child: const Text('التحقق من إيصال الطلب')),
-
-                      ]))),
+                        })),
+                      ])),
                       if (!attempted) ...[
-                        OutlinedButton(onPressed: busy ? null : preview, child: Text(quote == null ? 'معاينة السعر النهائي' : 'تحديث المعاينة')),
-                        TextButton(onPressed: busy ? null : () => changed(() => checkout = false), child: const Text('العودة إلى السلة')),
+                        ServerSecondaryButton(label: quote == null ? 'معاينة السعر النهائي' : 'تحديث المعاينة', icon: Icons.price_check_outlined,
+                          onPressed: busy ? null : preview),
+                        TextButton.icon(onPressed: busy ? null : () => changed(() => checkout = false), icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                          label: const Text('العودة إلى السلة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
                       ],
                     ] else ...[
-                      Text('المتاجر', style: Theme.of(context).textTheme.titleLarge),
+                      const ServerSectionHeader(title: 'المتاجر', icon: Icons.storefront_outlined,
+                        subtitle: 'اختر المتجر ثم أضف منتجاته إلى السلة'),
                       const SizedBox(height: 12),
                       serverSelect(context, 'اختر المتجر', selected, {for (final s in stores) serverText(s, 'id'): '${s['name']} · ${s['city']}'},
                         locked ? null : (v) { if (v != null) run(() => fetchProducts(v)); }, Icons.storefront_outlined),
-                      if (stores.isEmpty && !busy) const Padding(padding: EdgeInsets.all(16), child: Text('لا توجد متاجر متاحة. حدّث القائمة لإعادة المحاولة.')),
+                      if (stores.isEmpty && !busy) const ServerEmpty(title: 'لا توجد متاجر متاحة. حدّث القائمة لإعادة المحاولة.', icon: Icons.storefront_outlined),
                       if (selected != null) ...[
                         const SizedBox(height: 12),
-                        TextField(onChanged: (v) => setState(() => search = v), decoration: const InputDecoration(labelText: 'ابحث في منتجات المتجر', prefixIcon: Icon(Icons.search))),
+                        TextField(onChanged: (v) => setState(() => search = v), decoration: InputDecoration(labelText: 'ابحث في منتجات المتجر',
+                          prefixIcon: const Icon(Icons.search), filled: true, fillColor: A2Z.softBgOf(context))),
+                        const SizedBox(height: 10),
                         for (final p in products.where((p) => serverText(p, 'name').contains(search)))
-                          Card(child: ListTile(
-                            leading: ProductMediaImage(category: serverText(p, 'category'), name: serverText(p, 'name'), imageUrl: serverText(p, 'imageUrl')),
-                            title: Text(serverText(p, 'name')), subtitle: Text('السعر الأساسي: ${serverMoney(p['price'])} ${p['currency'] ?? ''}'),
-                            trailing: IconButton(tooltip: 'إضافة إلى السلة', onPressed: locked || (num.tryParse(serverText(p, 'stock')) ?? 0) <= 0 ? null : () => add(p), icon: const Icon(Icons.add_shopping_cart_rounded)))),
-                        if (products.isEmpty && !busy) const Padding(padding: EdgeInsets.all(16), child: Text('لا توجد منتجات متاحة في هذا المتجر.')),
+                          ServerCard(child: Row(children: [
+                            ProductMediaImage(category: serverText(p, 'category'), name: serverText(p, 'name'), imageUrl: serverText(p, 'imageUrl')),
+                            const SizedBox(width: 12),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(serverText(p, 'name'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context))),
+                              const SizedBox(height: 3),
+                              Text.rich(TextSpan(children: [
+                                TextSpan(text: 'السعر الأساسي: ', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
+                                TextSpan(text: serverMoney(p['price']), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.goldDark)),
+                                TextSpan(text: ' ${p['currency'] ?? ''}', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+                              ])),
+                            ])),
+                            const SizedBox(width: 8),
+                            IconButton.filled(tooltip: 'إضافة إلى السلة',
+                              onPressed: locked || (num.tryParse(serverText(p, 'stock')) ?? 0) <= 0 ? null : () => add(p),
+                              icon: const Icon(Icons.add_shopping_cart_rounded),
+                              style: IconButton.styleFrom(minimumSize: const Size(44, 44), padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md)))),
+                          ])),
+                        if (products.isEmpty && !busy) const ServerEmpty(title: 'لا توجد منتجات متاحة في هذا المتجر.'),
                       ],
                       const SizedBox(height: 20),
-                      Text('السلة المتصلة', style: Theme.of(context).textTheme.titleLarge),
-                      if (items.isEmpty) const ListTile(leading: Icon(Icons.shopping_bag_outlined), title: Text('سلتك فارغة')),
-                      for (final item in items) Card(child: Column(children: [
-                        ListTile(title: Text(serverText(item, 'name')), subtitle: Text(item['validationError']?.toString() ?? '${serverMoney(item['lineTotal'])} ${item['storeCurrency'] ?? ''}'),
-                          trailing: IconButton(tooltip: 'حذف الصنف', onPressed: locked ? null : () => update(item, 0), icon: const Icon(Icons.delete_outline))),
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          IconButton(tooltip: 'إنقاص الكمية', onPressed: locked ? null : () => update(item, (item['quantity'] as num).toInt() - 1), icon: const Icon(Icons.remove)),
-                          Text('${item['quantity']}'),
-                          IconButton(tooltip: 'زيادة الكمية', onPressed: locked ? null : () => update(item, (item['quantity'] as num).toInt() + 1), icon: const Icon(Icons.add)),
+                      const ServerSectionHeader(title: 'السلة المتصلة', icon: Icons.shopping_bag_outlined,
+                        subtitle: 'راجع الأصناف والكميات قبل متابعة الطلب'),
+                      const SizedBox(height: 12),
+                      if (items.isEmpty) const ServerEmpty(title: 'سلتك فارغة', icon: Icons.shopping_bag_outlined),
+                      for (final item in items) ServerCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(child: Text(serverText(item, 'name'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context)))),
+                          IconButton(tooltip: 'حذف الصنف', onPressed: locked ? null : () => update(item, 0), icon: const Icon(Icons.delete_outline)),
+                        ]),
+                        Row(children: [
+                          Expanded(child: Text(item['validationError']?.toString() ?? '${serverMoney(item['lineTotal'])} ${item['storeCurrency'] ?? ''}',
+                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700, fontSize: 12.5,
+                              color: item['validationError'] != null ? A2Z.destructiveOf(context) : A2Z.ink3Of(context)))),
+                          Container(padding: const EdgeInsets.all(2), decoration: BoxDecoration(color: A2Z.softBgOf(context),
+                            borderRadius: BorderRadius.circular(A2ZRadius.full)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              IconButton(tooltip: 'إنقاص الكمية', onPressed: locked ? null : () => update(item, (item['quantity'] as num).toInt() - 1), icon: const Icon(Icons.remove)),
+                              SizedBox(width: 34, child: Text('${item['quantity']}', textAlign: TextAlign.center,
+                                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)))),
+                              IconButton(tooltip: 'زيادة الكمية', onPressed: locked ? null : () => update(item, (item['quantity'] as num).toInt() + 1), icon: const Icon(Icons.add)),
+                            ])),
                         ]),
                       ])),
-                      if (cart?['checkoutBlocked'] == true) const Text('صحح الأصناف غير المتاحة قبل إتمام الطلب.'),
+                      if (cart?['checkoutBlocked'] == true) const ServerNotice(message: 'صحح الأصناف غير المتاحة قبل إتمام الطلب.', error: false),
                     ],
                   ])),
-                  if (!checkout && items.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: SizedBox(width: double.infinity,
-                    child: FilledButton.icon(onPressed: locked || cart?['checkoutBlocked'] == true ? null : openCheckout,
-                      icon: const Icon(Icons.arrow_forward), label: Text('متابعة الطلب · ${serverMoney(cart?['subtotal'])}')))),
+                  if (!checkout && items.isNotEmpty) Padding(padding: const EdgeInsets.all(16),
+                    child: ServerPrimaryButton(label: 'متابعة الطلب · ${serverMoney(cart?['subtotal'])}', icon: Icons.arrow_forward,
+                      onPressed: locked || cart?['checkoutBlocked'] == true ? null : openCheckout)),
                 ])))),
       ),
     );
