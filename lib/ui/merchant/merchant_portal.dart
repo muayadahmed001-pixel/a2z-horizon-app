@@ -28,6 +28,16 @@ import 'merchant_suppliers_payouts_view.dart';
 import 'merchant_supply_procurement_view.dart';
 import 'merchant_sales_analytics_view.dart';
 import 'merchant_staff_view.dart';
+// شاشات التاجر الخادمية — تظهر فقط عند جلسة خادم متصلة (hasServerSession)
+import 'server_products_view.dart';
+import 'merchant_categories_view.dart';
+import 'merchant_inventory_locations_view.dart';
+import 'merchant_purchase_orders_view.dart';
+import 'merchant_supplier_invoices_view.dart';
+import 'merchant_branches_view.dart';
+import 'merchant_supply_workspace_view.dart';
+import 'merchant_refunds_view.dart';
+import 'merchant_chat_discount_view.dart';
 // v16.18: صندوق وارد دردشات الزبائن — ردود الفريق بصلاحيات المالك
 import 'merchant_chat_inbox_view.dart';
 // v16.17.1 نظام ١-٢-٣: ثلاث شاشات Scaffold مستقلة تماماً — لا شاشة مدمجة
@@ -6095,6 +6105,71 @@ class _MerchantMore extends StatelessWidget {
                     ),
                   ],
                 ),
+
+                // ---------- شاشات الخادم المتصلة (hasServerSession) ----------
+                if (app.hasServerSession) ...[
+                  A2ZSettingsGroup(
+                    icon: Icons.cloud_done_outlined,
+                    title: 'إدارة الخادم المتصلة',
+                    subtitle: 'المصدر الكنسي لبيانات التاجر عند الجلسة المتصلة — القوائم/الفريق/المخزون/المشتريات/الفواتير/الفروع',
+                    tiles: [
+                      A2ZSettingsTile(
+                        icon: Icons.inventory_2_outlined,
+                        title: 'المنتجات والمسودات (خادمي)',
+                        subtitle: 'القائمة الكاملة • محرر المنشور (بيانات/كميات/تسعير) • مسودات ١-٢-٣ • التسعير • بحث الباركود',
+                        onTap: push(const ServerProductsView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.dashboard_outlined,
+                        title: 'الأقسام والفئات (خادمي)',
+                        subtitle: 'أقسام القائمة بترتيبها المحفوظ + فئات المنتجات بفئة أب واحدة',
+                        onTap: push(const MerchantCategoriesView(initialStoreId: null)),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.warehouse_outlined,
+                        title: 'مواقع المخزون والجرد (خادمي)',
+                        subtitle: 'سجل المواقع • الجرد الفعلي بالعد والاعتماد • توزيع الأصناف على المواقع',
+                        onTap: push(const MerchantInventoryLocationsView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.list_alt_outlined,
+                        title: 'أوامر الشراء (خادمي)',
+                        subtitle: 'كتالوج الاستلام • بحث مورد • إنشاء/مراجعة/رفع/قرار/استلام/إلغاء',
+                        onTap: push(const MerchantPurchaseOrdersView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'فواتير الموردين (خادمي)',
+                        subtitle: 'إصدار/مراجعة/اعتماد/رفض • سداد بقيد مركزي موثّق أو تخلي عن المعاينة',
+                        onTap: push(const MerchantSupplierInvoicesView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.business_rounded,
+                        title: 'الفروع والمراكز (خادمي)',
+                        subtitle: 'فتح فرع تحت مركزك (ذري) • عرض شجرتك وأرصدتها — المركز الجديد عبر الانضمام الموثق',
+                        onTap: push(const MerchantBranchesView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.alt_route_outlined,
+                        title: 'مساحة التوريد المالي (خادمي)',
+                        subtitle: 'مسارات فروعي • طلب توريد v2 بمفتاح • موافقة مدير الصندوق • إبطال النية',
+                        onTap: push(const MerchantSupplyWorkspaceView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.undo_rounded,
+                        title: 'الاسترداد والتغذية (خادمي)',
+                        subtitle: 'طلبات تحصيل بموافقة العميل • تغذية جيب عميل من رصيد الفرع',
+                        onTap: push(const MerchantRefundsView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.chat_rounded,
+                        title: 'خصم المحادثة الموثق (خادمي)',
+                        subtitle: 'سعر خاص لزبون عبر خيط المتجر — 48 ساعة وحد استخدام واحد',
+                        onTap: push(const MerchantChatDiscountView()),
+                      ),
+                    ],
+                  ),
+                ],
 
                 // ---------- طلبات الاسترداد ----------
                 if (consents.isNotEmpty)

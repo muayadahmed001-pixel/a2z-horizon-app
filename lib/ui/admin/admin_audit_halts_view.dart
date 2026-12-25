@@ -8,9 +8,46 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/api/admin_gov_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+
+/// سجل التوقفات من الخادم مباشرة: GET /admin/halts (حتى 50 حالة)
+Future<List<Map<String, Object?>>> _fetchServerHalts() async {
+  final res = await AdminGovApi.instance.halts();
+  final halts = serverRows(res['halts']);
+  return halts.map((h) => <String, Object?>{
+        'id': serverText(h, 'id'),
+        'checkName': serverText(h, 'checkName').isEmpty ? 'فحص رقابي' : serverText(h, 'checkName'),
+        'details': serverText(h, 'details'),
+        'isResolved': serverBool(h['isResolved']) ? 1 : 0,
+        'resolvedBy': h['resolvedBy']?.toString(),
+        'resolvedAt': h['resolvedAt'] == null ? null : serverDate(h['resolvedAt']),
+        'createdAt': serverDate(h['createdAt']),
+      }).toList();
+}
+
+/// سجل التدقيق من الخادم مباشرة: GET /admin/audit (آخر 100)
+Future<List<AuditLog>> _fetchServerAuditLogs() async {
+  final res = await AdminGovApi.instance.audit();
+  final logs = serverRows(res['logs']);
+  return logs.asMap().entries.map((e) {
+    final user = serverMap(e.value['user']);
+    var details = serverText(e.value, 'details');
+    final entity = serverText(e.value, 'entity');
+    final entityId = serverText(e.value, 'entityId');
+    if (details.isEmpty) details = entity.isEmpty ? 'حدث إداري' : '$entity${entityId.isEmpty ? '' : ' • $entityId'}';
+    final performer = user == null ? '' : ' — المنفذ: ${serverText(user, 'fullName')}';
+    return AuditLog(
+      id: e.key + 1,
+      actorId: null,
+      action: serverText(e.value, 'action'),
+      details: details + performer,
+      createdAt: serverDate(e.value['createdAt']),
+    );
+  }).toList();
+}
 
 class AdminAuditHaltsView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -99,7 +136,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
     return RefreshIndicator(
       onRefresh: () async => app.bump(),
       child: FutureBuilder<List<Map<String, Object?>>>(
-        future: app.repo.systemHalts(),
+        future: _fetchServerHalts(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const LoadingView(label: 'جارٍ جلب حالات التوقف…');
@@ -265,7 +302,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
 
   Widget _buildHaltCard(Map<String, Object?> h) {
     final isResolved = (h['isResolved'] as int? ?? 0) == 1;
-    final id = h['id'] as int;
+    final id = h['id']?.toString() ?? '';
     final cs = Theme.of(context).colorScheme;
     final checkName = (h['checkName'] ?? '').toString().isNotEmpty ? h['checkName'] as String : 'فحص رقابي';
     final details = (h['details'] ?? '') as String;
@@ -465,7 +502,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
     );
   }
 
-  void _confirmResolveHalt(int haltId) {
+  void _confirmResolveHalt(String haltId) {
     final noteCtrl = TextEditingController(text: 'تمت المراجعة والتأكد من سلامة القيود واستئناف الخدمة');
 
     showDialog(
@@ -501,14 +538,23 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
             onPressed: () async {
-              final app = context.read<AppState>();
-              await app.repo.resolveHalt(haltId, noteCtrl.text.trim(), app.me?.id ?? 1);
-              if (!mounted) return;
-              Navigator.pop(ctx);
-              setState(() {});
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('تمت معالجة التوقف واستئناف الخدمة'), backgroundColor: A2Z.ok),
-              );
+              // الخادم يقيّد رفع التوقف عمداً (409) دون إثبات بنكي خارجي
+              // وموافقة مستقلة موثقة — رسالته تُعرض للمدير بصراحة.
+              try {
+                await AdminGovApi.instance.resolveHalt(haltId: haltId, reason: noteCtrl.text.trim());
+                if (!mounted) return;
+                Navigator.pop(ctx);
+                setState(() {});
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('تمت معالجة التوقف على الخادم'), backgroundColor: A2Z.ok),
+                );
+              } catch (err) {
+                if (!mounted) return;
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(err.toString()), backgroundColor: A2Z.destructiveOf(context)),
+                );
+              }
             },
             child: const Text('تأكيد الاستئناف', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
           ),
@@ -538,7 +584,7 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
     return RefreshIndicator(
       onRefresh: () async => app.bump(),
       child: FutureBuilder<List<AuditLog>>(
-        future: app.repo.auditLogs(limit: 80),
+        future: _fetchServerAuditLogs(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const LoadingView(label: 'جارٍ جلب سجل التدقيق…');

@@ -9,10 +9,59 @@ import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/api/admin_gov_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../design/a2z_responsive.dart';
+
+/// سحب مركز القيادة من نقطة الحقيقة الوحيدة: GET /admin/overview
+/// ثم تحويلها لنموذج العرض نفسه (الأرقام حية من الخادم مباشرة).
+Future<AdminOverviewData> _fetchServerOverview() async {
+  final res = await AdminGovApi.instance.overview();
+  final kycRaw = serverMap(res['kyc']) ?? const <String, dynamic>{};
+  final kyc = <String, int>{
+    for (final e in kycRaw.entries) e.key: serverInt(e.value),
+  };
+  final entries = serverRows(res['recentEntries']);
+  final lastEntry = serverMap(res['lastEntry']);
+  JournalEntry mapEntry(Map<String, dynamic> e) => JournalEntry(
+      id: 0,
+      code: serverText(e, 'entryNumber'),
+      opType: serverText(e, 'operation'),
+      note: serverText(e, 'description'),
+      currency: serverText(e, 'currencyFrom'),
+      amount: ((double.tryParse(serverTextOf(e['amountFrom'])) ?? 0) * 100).round(),
+      actorId: null,
+      refType: null,
+      refId: null,
+      createdAt: serverDate(e['createdAt']));
+
+  return AdminOverviewData(
+    usersTotal: serverInt(res['usersTotal']),
+    usersNewToday: serverInt(res['usersNewToday']),
+    kyc: kyc,
+    storesTotal: serverInt(res['storesTotal']),
+    storesActive: serverInt(res['storesActive']),
+    ordersToday: serverInt(res['ordersToday']),
+    ordersTotal: serverInt(res['ordersTotal']),
+    entriesToday: serverInt(res['entriesToday']),
+    entriesTotal: serverInt(res['entriesTotal']),
+    todayVolumeUsd: double.tryParse(serverTextOf(res['todayVolumeUsd'])) ?? 0,
+    lastEntry: lastEntry == null ? null : mapEntry(lastEntry),
+    recentEntries: entries.map((e) => mapEntry(e)).toList(),
+    checks: serverRows(res['checks'])
+        .map((c) => AdminCheck(
+              id: serverInt(c['id']),
+              name: serverText(c, 'name'),
+              passed: serverBool(c['passed']),
+              details: serverText(c, 'details'),
+            ))
+        .toList(),
+    systemHalted: serverBool(res['systemHalted']),
+    haltReason: res['haltReason']?.toString(),
+  );
+}
 
 class AdminOverviewView extends StatelessWidget {
   final ValueChanged<int> onNavigateTab;
@@ -29,7 +78,7 @@ class AdminOverviewView extends StatelessWidget {
     final app = context.watch<AppState>();
 
     return FutureBuilder<AdminOverviewData>(
-      future: app.repo.adminOverview(),
+      future: _fetchServerOverview(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const LoadingView(label: 'جارٍ جلب نبض مركز القيادة…');

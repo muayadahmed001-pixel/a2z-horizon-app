@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import 'server_staff_view.dart';
 
 class MerchantStaffView extends StatefulWidget {
   final int? initialStoreId;
@@ -545,6 +546,10 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    if (app.hasServerSession) {
+      // الجلسة المتصلة: مسار الدعوات الموثقة الخادمي
+      return ServerStaffView(initialStoreId: widget.initialStoreId?.toString());
+    }
     final me = app.me!;
 
     return Scaffold(

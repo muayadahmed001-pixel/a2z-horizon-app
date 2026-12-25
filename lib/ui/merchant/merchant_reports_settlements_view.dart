@@ -13,6 +13,8 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import 'merchant_payout_view.dart';
+import '../../data/api/merchant_api.dart';
+import '../common/server_ui_kit.dart';
 
 class MerchantReportsSettlementsView extends StatefulWidget {
   final VoidCallback? onBack;
@@ -95,6 +97,8 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
               children: [
+                // التقرير الرقابي الخادمي للمعادلتين (reports) — عند جلسة متصلة
+                if (app.hasServerSession) const _ServerRegulatoryReportsCard(),
                 // رأس القسم
                 Row(
                   children: [
@@ -1055,5 +1059,89 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
         _error = 'تعذر تنفيذ العملية — تحقق من البيانات وأعد المحاولة';
       });
     }
+  }
+}
+
+// ============================================================
+// التقرير الرقابي الخادمي (GET /merchant/reports)
+// المعادلة: المبيعات الرقمية ≥ رصيد الفرع + المورَد للمركز
+// ============================================================
+class _ServerRegulatoryReportsCard extends StatefulWidget {
+  const _ServerRegulatoryReportsCard();
+
+  @override
+  State<_ServerRegulatoryReportsCard> createState() => _ServerRegulatoryReportsCardState();
+}
+
+class _ServerRegulatoryReportsCardState extends State<_ServerRegulatoryReportsCard> {
+  final api = MerchantApi.instance;
+  Map<String, dynamic>? _res;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final res = await api.reports();
+      if (mounted) setState(() => _res = res);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final branches = _res == null ? <Map<String, dynamic>>[] : serverRows(_res!['branches']);
+    return ServerCard(
+      borderColor: A2Z.primaryOf(context).withValues(alpha: 0.25),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ServerSectionHeader(
+            title: 'التقرير الرقابي الخادمي (فروعي)',
+            icon: Icons.cloud_done_outlined,
+            subtitle: 'المعادلة: المبيعات الرقمية ≥ رصيد الفرع + المورَد للمركز',
+          ),
+          const SizedBox(height: 6),
+          if (_busy) const LinearProgressIndicator(),
+          if (_error != null) ServerNotice(message: _error!),
+          if (branches.isEmpty && !_busy)
+            const ServerEmpty(title: 'لا توجد فروع للمركز على الخادم', icon: Icons.cloud_off_outlined),
+          ...branches.map((b) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    const Icon(Icons.storefront_outlined, size: 16),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(serverText(b, 'name'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5))),
+                    Icon(b['equationHolds'] == true ? Icons.check_circle_rounded : Icons.warning_rounded,
+                        size: 18, color: b['equationHolds'] == true ? A2Z.okOf(context) : A2Z.warnOf(context)),
+                  ]),
+                  ServerInfoRow(label: 'المدينة', value: serverText(b, 'city').isEmpty ? '—' : serverText(b, 'city'), icon: Icons.location_city_outlined),
+                  ServerInfoRow(label: 'المبيعات الرقمية', value: serverMoney(b['digitalSales']), icon: Icons.phone_iphone_rounded),
+                  ServerInfoRow(label: 'نقد معلق', value: serverMoney(b['cashPending']), icon: Icons.payments_outlined),
+                  ServerInfoRow(label: 'المورَد للمركز', value: serverMoney(b['suppliedOut']), icon: Icons.outbox_rounded),
+                  ServerInfoRow(label: 'رصيد الفرع', value: serverMoney(b['balance']), valueColor: A2Z.goldDark, icon: Icons.account_balance_wallet_rounded),
+                  ServerInfoRow(label: 'عدد المتاجر', value: '${serverInt(b['storesCount'])}', icon: Icons.storefront_outlined),
+                ],
+              )),
+          const SizedBox(height: 8),
+          ServerSecondaryButton(label: 'تحديث التقرير الخادمي', icon: Icons.refresh_rounded, onPressed: _busy ? null : _load),
+        ],
+      ),
+    );
   }
 }

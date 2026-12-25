@@ -29,6 +29,25 @@ import 'agent_request_sheets.dart';
 import 'customer_exchange_gift_view.dart';
 // v16.9.13 (REQ العميل): العملة المطفاة من «تفعيل العملات الرئيسية» لا تظهر في بطاقة الرئيسية
 import '../../core/wallet_currency_prefs.dart';
+// v16.49 (تغطية الخادم الكاملة): واجهات العميل الخادمية — فواتير/عائلة/دوري/تقسيم/ضمان/نزاعات/نقدي/جلسات/إيداع/صرف/محادثة/قسائم
+import 'bills_hub_view.dart';
+import 'family_server_view.dart';
+import 'recurring_payments_view.dart';
+import 'split_bill_server_view.dart';
+import 'escrow_server_view.dart';
+import 'disputes_server_view.dart';
+import 'cash_code_server_view.dart';
+import 'auth_sessions_view.dart';
+import 'deposit_intents_view.dart';
+import 'p2p_exchange_view.dart';
+import 'store_chat_server_view.dart';
+import 'voucher_claim_view.dart';
+// v16.49: مساحات عمل المزودين (أصحاب الشبكات وشركات التوصيل) + شراء بطاقات الواي فاي
+import '../registry/registry_portal.dart';
+import '../registry/wifi_buyer_view.dart';
+// v16.49: إعلانات السوق الحية + أقسام المتاجر (بيانات الخادم)
+import '../pos/market_live_ads_view.dart';
+import '../pos/market_sections_view.dart';
 
 class CustomerPortal extends StatefulWidget {
   const CustomerPortal({super.key});
@@ -1070,7 +1089,174 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         ),
                       ),
                       // v16.5 (REQ العميل): حُذفت «شحن عبر وكيل» (علامة X) — مكررة
-                      // مع زر تغذية الحساب في البطاقة أعلاه وصفحة المزيد
+                      // مع زر تغذية الحساب في البطاقة أعلاه وصفحة المكثر
+                      // v16.49 (تغطية الخادم الكاملة): خدمات خادمية إضافية تظهر فقط
+                      // بجلسة خادم نشطة — كل واحدة مربوطة بنقطة REST حقيقية على ccb3aea.
+                      if (app.hasServerSession) ...[
+                        _ServiceBox(
+                          icon: Icons.receipt_long_outlined,
+                          label: 'فواتير الخدمات',
+                          sub: 'مزودون وسداد',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const BillsHubView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.family_restroom_rounded,
+                          label: 'جيوب العائلة الخادمية',
+                          sub: 'مجموعات وسحب',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const FamilyServerView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.event_repeat_outlined,
+                          label: 'الدفعات الدورية',
+                          sub: 'جدولة وتشغيل',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const RecurringPaymentsView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.call_split_outlined,
+                          label: 'تقسيم الفواتير',
+                          sub: 'مشاركة وتحصيل',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const SplitBillServerView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.verified_user_outlined,
+                          label: 'الضمان المالي',
+                          sub: 'حجز وتحرير',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const EscrowServerView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.gavel_outlined,
+                          label: 'النزاعات',
+                          sub: 'فتح ومتابعة',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const DisputesServerView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.qr_code_outlined,
+                          label: 'رمز الاسترداد النقدي',
+                          sub: 'حجز ومعاينة',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const CashCodeServerView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.devices_outlined,
+                          label: 'الجلسات والأمان',
+                          sub: 'أجهزة وإغلاق',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const AuthSessionsView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.savings_outlined,
+                          label: 'نوايا الإيداع',
+                          sub: 'مطابقة وتأكيد',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const DepositIntentsView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.swap_horiz_rounded,
+                          label: 'تحويل وعرض الصرف',
+                          sub: 'P2P واقتباس',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const P2pExchangeView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.storefront_outlined,
+                          label: 'محادثة المتاجر',
+                          sub: 'تواصل وخصومات',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const StoreChatServerView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.redeem_outlined,
+                          label: 'استبدال القسائم',
+                          sub: 'مطالبة بكود',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const VoucherClaimView()),
+                          ),
+                        ),
+                        // v16.49 (REQ المستخدم): بطاقات الواي فاي من مزودي الخدمة
+                        _ServiceBox(
+                          icon: Icons.wifi_rounded,
+                          label: 'بطاقات الواي فاي',
+                          sub: 'استعراض ومراجعة',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const WifiBuyerView()),
+                          ),
+                        ),
+                        // v16.49 (REQ المستخدم): مساحات عمل المزودين — أصحاب الشبكات وشركات التوصيل
+                        _ServiceBox(
+                          icon: Icons.dashboard_customize_outlined,
+                          label: 'لوحة المزودين',
+                          sub: 'شبكات وتوصيل',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const RegistryPortalView()),
+                          ),
+                        ),
+                        // v16.49: إعلانات السوق الحية + أقسام المتاجر من الخادم
+                        _ServiceBox(
+                          icon: Icons.campaign_outlined,
+                          label: 'إعلانات السوق',
+                          sub: 'العروض الممولة',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const MarketLiveAdsView()),
+                          ),
+                        ),
+                        _ServiceBox(
+                          icon: Icons.category_outlined,
+                          label: 'أقسام المتاجر',
+                          sub: 'تصفح الأقسام',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const MarketSectionsView()),
+                          ),
+                        ),
+                      ],
                     ],
                   );
                 },

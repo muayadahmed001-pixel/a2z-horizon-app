@@ -14,6 +14,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../../core/theme.dart';
+import 'server_ads_points_view.dart';
 
 /// صياغة عربية صحيحة لمدة الإعلان (دورة 23): يوم واحد • يومان • 3-10 أيام • 11+ يوماً
 String _adDurationLabel(int d) {
@@ -558,6 +559,10 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    if (app.hasServerSession) {
+      // الجلسة المتصلة: مسار النقاط والإعلانات الخادمي المعتمد (معاينة ← تنفيذ)
+      return ServerAdsPointsView(initialStoreId: widget.storeId?.toString());
+    }
     final me = app.me;
     if (me == null) {
       return const Scaffold(body: Center(child: Text('يرجى تسجيل الدخول أولاً')));

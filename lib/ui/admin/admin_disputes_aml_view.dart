@@ -4,14 +4,21 @@
 // قرارات النزاعات والتعويض الفوري من أمانة المنصة + مراقبة مكافحة غسل الأموال
 // v16: كل أرقام الامتثال محسوبة الآن من الدفتر (لا «100% طبيعي» ثابتة)
 //     + ألوان theme-aware (كانت بطاقات بيضاء بنصوص كحلية تختفي في الوضع الليلي)
+// v16.49 (AFIN): تبويب ثالث — موافقات التحصيل (consent) بالمسار الخادمي
+//     الكامل: pending → collection-review → resolve-collection-v1 (بمفتاح
+//     المعاينة نفسه) → collection-status بمتابعة تلقائية.
 // ============================================================
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/api/admin_fin_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/server_ui_kit.dart';
 import '../common/widgets.dart';
 
 class AdminDisputesAmlView extends StatefulWidget {
@@ -28,7 +35,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -50,6 +57,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
           tabs: const [
             Tab(text: 'تسوية النزاعات'),
             Tab(text: 'الامتثال المالي AML'),
+            Tab(text: 'موافقات التحصيل'),
           ],
         ),
       ),
@@ -58,6 +66,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
         children: [
           _buildDisputesTab(context),
           _buildAmlComplianceTab(context),
+          const _ConsentReviewTab(),
         ],
       ),
     );
@@ -711,6 +720,525 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
             ),
           ),
           Icon(SectionHead.iconForEmoji(icon), size: 22, color: color), // QA: أيقونة Material بدل إيموجي
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// تبويب 3: موافقات التحصيل — consent بالمسار الخادمي الكامل
+//   pending → collection-review → resolve-collection-v1 → collection-status
+// التحصيل خصم من جيب العميل لصالح التاجر بموافقته الصريحة —
+// ليست إعادة مبلغ إلى العميل أبداً.
+// ============================================================
+class _ConsentReviewTab extends StatefulWidget {
+  const _ConsentReviewTab();
+
+  @override
+  State<_ConsentReviewTab> createState() => _ConsentReviewTabState();
+}
+
+class _ConsentReviewTabState extends State<_ConsentReviewTab> {
+  final api = AdminFinApi.instance;
+  final _statusKeyCtrl = TextEditingController();
+
+  List<Map<String, dynamic>> consents = [];
+  List<Map<String, dynamic>> pockets = [];
+  String? error;
+  String? notice;
+  bool busy = false;
+  bool acting = false;
+
+  // متابعة عملية التحصيل ثنائية الطور (مفتاح + حالة + تحديث تلقائي)
+  Timer? _opTimer;
+  String? opKey;
+  String? opLabel;
+  Map<String, dynamic>? opStatus;
+  bool polling = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    _opTimer?.cancel();
+    _statusKeyCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final results =
+          await Future.wait([api.consentPending(), api.walletPockets()]);
+      if (!mounted) return;
+      final pending = results[0];
+      final walletRes = results[1];
+      final wallet = serverMap(walletRes['wallet']);
+      setState(() {
+        consents = serverRows(pending['consents']);
+        pockets = serverRows(wallet['pockets'])
+            .where((p) =>
+                serverText(p, 'pocketNumber') != 'POCKET_4' &&
+                serverText(p, 'currency').isNotEmpty)
+            .toList();
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  // ---------- متابعة العملية ----------
+  void startTracking(String key, String label) {
+    _opTimer?.cancel();
+    opKey = key;
+    opLabel = label;
+    opStatus = null;
+    polling = true;
+    if (mounted) setState(() {});
+    _opTimer = Timer.periodic(const Duration(seconds: 5), (_) => pollStatus());
+    pollStatus();
+  }
+
+  Future<void> pollStatus() async {
+    final k = opKey;
+    if (k == null) return;
+    try {
+      final res = await api.consentCollectionStatus(key: k);
+      opStatus = res;
+      if (serverBool(res['found'])) {
+        _opTimer?.cancel();
+        polling = false;
+      }
+    } catch (_) {
+      // يُعاد الفحص في الدورة التالية
+    }
+    if (mounted) setState(() {});
+  }
+
+  void dismissTracking() {
+    _opTimer?.cancel();
+    _opTimer = null;
+    opKey = null;
+    opLabel = null;
+    opStatus = null;
+    polling = false;
+    if (mounted) setState(() {});
+  }
+
+  // ---------- اختيار جيب الخصم (customerPocketId) ----------
+  Future<Map<String, dynamic>?> _pickPocket(String currency) async {
+    final candidates =
+        pockets.where((p) => serverText(p, 'currency') == currency).toList();
+    if (candidates.isEmpty) {
+      toast(context, 'لا يوجد جيب نقدي بنفس عملة التحصيل ($currency) في محفظة الجلسة', error: true);
+      return null;
+    }
+    if (candidates.length == 1) return candidates.first;
+    return showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('اختر جيب الخصم ($currency)', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+        children: [
+          for (final p in candidates)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, p),
+              child: Row(
+                children: [
+                  Icon(Icons.account_balance_wallet_rounded, size: 18, color: A2Z.primaryOf(ctx)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${serverText(p, 'pocketNumber')} — رصيد ${serverMoney(p['cashBalance'])} (متاح ${serverMoney(p['available'] ?? p['cashBalance'])})',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- دورة التحصيل: معاينة ← تأكيد ----------
+  Future<void> collectionFlow(Map<String, dynamic> consent) async {
+    final consentId = serverText(consent, 'id');
+    final currency = serverText(consent, 'currency');
+    final pocket = await _pickPocket(currency);
+    if (pocket == null) return;
+    final pocketId = serverText(pocket, 'id');
+
+    setState(() {
+      acting = true;
+      error = null;
+      notice = null;
+    });
+    Map<String, dynamic>? review;
+    try {
+      review = await api.consentCollectionReview(
+          consentId: consentId, customerPocketId: pocketId);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => acting = false);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => acting = false);
+    await _confirmCollection(review, pocketId);
+  }
+
+  Future<void> _confirmCollection(
+      Map<String, dynamic> review, String pocketId) async {
+    final key = serverText(review, 'idempotencyKey');
+    final token = serverText(review, 'quoteToken');
+    final payee = serverMap(review['payee']);
+    final source = serverMap(review['source']);
+    final destination = serverMap(review['destination']);
+    final risk = serverMap(review['riskEvidence']);
+    final limits = serverRows(review['limitEvidence']);
+    final consentInfo = serverMap(review['consent']);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('معاينة التحصيل قبل التنفيذ',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'خصم من جيبك لصالح التاجر — ليست إعادة مبلغ إليك.',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.warnOf(ctx)),
+              ),
+              const SizedBox(height: 10),
+              ServerInfoRow(label: 'المستفيد', value: serverText(payee, 'hqName'), icon: Icons.storefront_rounded),
+              ServerInfoRow(label: 'الفرع', value: serverText(payee, 'branchName'), icon: Icons.call_split_rounded),
+              ServerInfoRow(
+                  label: 'المبلغ',
+                  value: '${serverMoney(review['amount'])} ${serverText(review, 'currency')}',
+                  icon: Icons.attach_money_rounded,
+                  valueColor: A2Z.warnOf(ctx)),
+              ServerInfoRow(label: 'الرسوم', value: serverMoney(review['feeAmount']), icon: Icons.percent_rounded),
+              ServerInfoRow(label: 'سعر الصرف', value: serverMoney(review['exchangeRate']), icon: Icons.currency_exchange_rounded),
+              ServerInfoRow(
+                  label: 'جيب الخصم',
+                  value: '${serverText(source, 'pocketNumber')} (متاح ${serverMoney(source['available'])})',
+                  icon: Icons.account_balance_wallet_rounded),
+              ServerInfoRow(
+                  label: 'جيب المستفيد', value: serverText(destination, 'pocketNumber'), icon: Icons.savings_rounded),
+              ServerInfoRow(
+                  label: 'المكافئ الدولاري للحدود', value: '${serverMoney(risk['usd'])} USD', icon: Icons.public_rounded),
+              if (serverText(consentInfo, 'note').isNotEmpty)
+                ServerInfoRow(label: 'ملاحظة الطلب', value: serverText(consentInfo, 'note'), icon: Icons.notes_rounded),
+              if (limits.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('حدود التحصيل المعتمدة:',
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.ink3Of(ctx))),
+                      for (final l in limits)
+                        Text(
+                          '${serverText(l, 'period')}: سقف ${serverMoney(l['capUsd'])} USD — مستهلك ${serverMoney(l['usedUsd'])}',
+                          style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(ctx)),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              ServerInfoRow(label: 'صلاحية المعاينة', value: serverText(review, 'expiresAt'), icon: Icons.timer_outlined),
+              ServerInfoRow(label: 'مفتاح العملية', value: key, icon: Icons.vpn_key_rounded),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تنفيذ التحصيل')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    setState(() => acting = true);
+    try {
+      final res = await api.consentResolveCollection(
+        consentId: serverText(review, 'consentId'),
+        customerPocketId: pocketId,
+        quoteToken: token,
+        idempotencyKey: key,
+      );
+      if (!mounted) return;
+      final entry = serverMap(res['entry']);
+      startTracking(key, 'تحصيل ${serverText(payee, 'hqName')}');
+      setState(() => notice =
+          'نُفّذ التحصيل — القيد ${serverText(entry, 'entryNumber')} (الحالة ${serverText(res, 'consentStatus')})');
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => acting = false);
+    }
+  }
+
+  // ---------- رفض طلب التحصيل ----------
+  Future<void> rejectConsent(Map<String, dynamic> consent) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('رفض طلب التحصيل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+        content: Text(
+          'لن يُخصم أي مبلغ من المحفظة — طلب ${serverText(consent, 'merchantName')} بمبلغ '
+          '${serverMoney(consent['amount'])} ${serverText(consent, 'currency')} يُرفض نهائياً.',
+          style: const TextStyle(fontSize: 12.5, height: 1.5),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('رفض الطلب')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() {
+      acting = true;
+      error = null;
+    });
+    try {
+      await api.consentRejectRefund(consentId: serverText(consent, 'id'));
+      if (!mounted) return;
+      setState(() => notice = 'رُفض طلب التحصيل ${serverText(consent, 'id')}');
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => acting = false);
+    }
+  }
+
+  // ---------- استعلام حالة مفتاح تحصيل ----------
+  Future<void> queryStatus() async {
+    final key = _statusKeyCtrl.text.trim();
+    if (key.isEmpty) {
+      toast(context, 'أدخل مفتاح عملية التحصيل', error: true);
+      return;
+    }
+    setState(() => error = null);
+    try {
+      final res = await api.consentCollectionStatus(key: key);
+      if (!mounted) return;
+      startTracking(key, 'عملية تحصيل');
+      opStatus = res;
+      if (mounted) setState(() {});
+      if (!serverBool(res['found'])) {
+        toast(context, 'لا إيصال مكتمل لهذا المفتاح — بدأت المتابعة التلقائية', warning: true);
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = serverBool(opStatus?['found']);
+    final receipt = serverMap(opStatus?['receipt']);
+    final entry = serverMap(receipt['entry']);
+    final consentStatus = serverText(receipt, 'consentStatus');
+
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (busy && consents.isEmpty)
+            const LoadingView(label: 'جارٍ جلب طلبات التحصيل من الخادم…'),
+          if (error != null) ServerNotice(message: error!),
+          if (notice != null) ServerNotice(message: notice!, error: false),
+
+          // شريط متابعة العملية (مفتاح + حالة + تحديث تلقائي كل 5 ثوان)
+          if (opKey != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: found ? A2Z.okSoftOf(context) : A2Z.infoSoftOf(context),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: (found ? A2Z.okOf(context) : A2Z.infoOf(context)).withValues(alpha: 0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        found ? Icons.verified_rounded : Icons.autorenew_rounded,
+                        size: 18,
+                        color: found ? A2Z.okOf(context) : A2Z.infoOf(context),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${opLabel ?? 'عملية تحصيل'} — ${found ? 'مكتملة ومسجلة' : 'قيد المتابعة'}',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+                        ),
+                      ),
+                      if (polling)
+                        const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      IconButton(
+                        tooltip: 'تحديث الحالة الآن',
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        onPressed: pollStatus,
+                      ),
+                      IconButton(
+                        tooltip: 'إغلاق الشريط',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: dismissTracking,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text('مفتاح العملية: $opKey',
+                      style: TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: A2Z.inkSoftOf(context))),
+                  if (found && consentStatus.isNotEmpty)
+                    Text('حالة التحصيل: $consentStatus — القيد ${serverText(entry, 'entryNumber')}',
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+                  if (!found)
+                    Text('لا إيصال مكتمل بعد — يُعاد الفحص تلقائياً كل 5 ثوان',
+                        style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
+                ],
+              ),
+            ),
+
+          const ServerSectionHeader(
+            title: 'طلبات التحصيل المعلقة',
+            icon: Icons.policy_outlined,
+            subtitle: 'خصم من محفظة العميل لصالح التاجر بموافقته الصريحة — ليست استرداداً',
+          ),
+          const SizedBox(height: 12),
+          if (consents.isEmpty && !busy)
+            const ServerEmpty(
+              title: 'لا توجد طلبات تحصيل معلقة',
+              sub: 'عندما يطلب تاجر تحصيلاً من محفظة صاحب هذه الجلسة يظهر هنا لاعتماده أو رفضه',
+              icon: Icons.task_alt_rounded,
+            ),
+          for (final c in consents) _buildConsentCard(context, c),
+
+          // استعلام حالة مفتاح تحصيل سابق
+          const SizedBox(height: 8),
+          ServerCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const ServerSectionHeader(
+                  title: 'متابعة عملية تحصيل بمفتاحها',
+                  icon: Icons.manage_search_rounded,
+                  subtitle: 'الإيصال الدائم للمفتاح نفسه بعد اكتمال resolve-collection-v1',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _statusKeyCtrl,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: 'مفتاح العملية (idempotencyKey)',
+                    prefixIcon: Icon(Icons.vpn_key_rounded, size: 20),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ServerSecondaryButton(
+                  label: 'استعلام ومتابعة الحالة',
+                  icon: Icons.search_rounded,
+                  onPressed: queryStatus,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConsentCard(BuildContext context, Map<String, dynamic> c) {
+    return ServerCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                    color: A2Z.warnOf(context).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(9)),
+                child: Icon(Icons.storefront_rounded, size: 17, color: A2Z.warnOf(context)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(serverText(c, 'merchantName'),
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              ),
+              StatusChip('بانتظار الموافقة', tone: 'warn', small: true),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${serverMoney(c['amount'])} ${serverText(c, 'currency')}',
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 20, color: A2Z.goldDark),
+          ),
+          const SizedBox(height: 2),
+          Text('خصم من الجيب لصالح التاجر — ليس إعادة مبلغ',
+              style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
+          if (serverText(c, 'note').isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(serverText(c, 'note'),
+                style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context), height: 1.4)),
+          ],
+          const SizedBox(height: 6),
+          ServerInfoRow(label: 'معرف الطلب', value: serverText(c, 'id'), icon: Icons.tag_rounded),
+          ServerInfoRow(label: 'أُنشئ', value: serverText(c, 'createdAt'), icon: Icons.schedule_rounded),
+          const SizedBox(height: 10),
+          if (acting)
+            const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)))
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: serverText(c, 'direction') == 'CUSTOMER_TO_MERCHANT'
+                      ? () => collectionFlow(c)
+                      : null,
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md))),
+                  label: const Text('معاينة وتنفيذ التحصيل', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => rejectConsent(c),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md))),
+                  label: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
         ],
       ),
     );

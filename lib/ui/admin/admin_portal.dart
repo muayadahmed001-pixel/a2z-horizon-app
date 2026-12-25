@@ -31,6 +31,21 @@ import 'admin_supervisory_dash_view.dart';
 import 'admin_fx_clearing_view.dart';
 import 'admin_agents_view.dart';
 import 'admin_treasury_view.dart';
+// v16.49 (تغطية الخادم الكاملة): واجهات الحوكمة الخادمية والعمليات المالية
+import 'admin_server_dashboards_view.dart';
+import 'admin_users_view.dart';
+import 'admin_compliance_view.dart';
+import 'admin_account_closure_view.dart';
+import 'admin_halts_view.dart';
+import 'admin_fx_admin_view.dart';
+import 'admin_provider_reviews_view.dart';
+import 'admin_ops_diagnostics_view.dart';
+import 'admin_bank_module_view.dart';
+import 'admin_reconciliation_view.dart';
+import 'admin_settlements_view.dart';
+import 'admin_reservations_view.dart';
+import 'admin_deposited_cash_view.dart';
+import 'admin_escrow_review_view.dart';
 
 class AdminPortal extends StatefulWidget {
   const AdminPortal({super.key});
@@ -244,6 +259,114 @@ class _AdminSettings extends StatelessWidget {
               subtitle: 'الرصيد الحقيقي مقابل الدفتر — أموال الناس مقابل اللي عندنا',
               tint: A2Z.okOf(context),
               onTap: () => onNavigateTab(2),
+            ),
+            // v16.49 (تغطية الخادم الكاملة): العمليات المالية الخادمية
+            A2ZSettingsTile(
+              icon: Icons.credit_card_rounded,
+              title: 'التكامل المصرفي (Banking API)',
+              subtitle: 'أرصدة حسابات البنوك • دفعات وحالتها • كشوف • webhooks موقعة',
+              tint: cs.primary,
+              onTap: () => _push(context, const AdminBankModuleView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.fact_check_rounded,
+              title: 'المطابقة الشاملة (الفحوص السبعة)',
+              subtitle: 'تشغيل المطابقة • سجل الجولات ومراجعتها • حجز التسوية • مطابقة المزودين',
+              tint: A2Z.primaryOf(context),
+              onTap: () => _push(context, const AdminReconciliationView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.payments_rounded,
+              title: 'دفعات تسوية التجار',
+              subtitle: 'بناء الدفعات • تقديم • إقرار بنكي • تسوية نهائية • تسديد المزودين',
+              tint: cs.primary,
+              onTap: () => _push(context, const AdminSettlementsView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.lock_clock_rounded,
+              title: 'حجوزات الأموال',
+              subtitle: 'الحجوزات النشطة والمحتجزة والمنتهية + التحرير الإداري الموثق',
+              tint: A2Z.warnOf(context),
+              onTap: () => _push(context, const AdminReservationsView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.point_of_sale_rounded,
+              title: 'مرتجعات النقد المودع (POS)',
+              subtitle: 'مطالبات إرجاع النقد المودَع لدى نقاط البيع ومراجعتها',
+              tint: cs.primary,
+              onTap: () => _push(context, const AdminDepositedCashView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.lock_rounded,
+              title: 'الضمانات المالية (Escrow)',
+              subtitle: 'قائمة الضمانات • مراجعة التحرير • تحضير وإطلاق معقول',
+              tint: A2Z.okOf(context),
+              onTap: () => _push(context, const AdminEscrowReviewView()),
+            ),
+          ],
+        ),
+
+        // ============ الحوكمة الخادمية (v16.49 — تغطية الخادم الكاملة) ============
+        A2ZSettingsGroup(
+          icon: Icons.cloud_outlined,
+          title: 'الحوكمة الخادمية',
+          subtitle: 'اللوحات والمراجعات الخادمية المباشرة على قاعدة البيانات',
+          tiles: [
+            A2ZSettingsTile(
+              icon: Icons.space_dashboard_outlined,
+              title: 'اللوحات الرقابية الخادمية',
+              subtitle: 'نظرة عامة • ميزان المراجعة • الأمانة • المقاصة • المطابقة • المعادن • العائلات',
+              tint: A2Z.infoOf(context),
+              onTap: () => _push(context, const AdminServerDashboardsView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.people_alt_outlined,
+              title: 'دليل المستخدمين الخادمي',
+              subtitle: 'المستخدمون وحساباتهم ومحافظهم وآخر القيود المحاسبية',
+              tint: cs.primary,
+              onTap: () => _push(context, const AdminUsersView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.wifi_tethering_outlined,
+              title: 'مراجعات جاهزية المزودين',
+              subtitle: 'جاهزية الشبكات • تحقق التجهيز • الشراء والصلاحيات • جاهزية التوصيل',
+              tint: A2Z.primaryOf(context),
+              onTap: () => _push(context, const AdminProviderReviewsView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.currency_exchange_rounded,
+              title: 'أسعار الصرف والمراجع الإقليمية',
+              subtitle: 'أسعار ومعادن • عروض الصرف • مراجع YER-N/YER-S الإقليمية',
+              tint: A2Z.okOf(context),
+              onTap: () => _push(context, const AdminFxAdminView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.flash_on_rounded,
+              title: 'حوكمة التوقفات',
+              subtitle: 'سجل التوقفات + مراجعة الدليل المحاسبي + سياسة التحرير',
+              tint: A2Z.warnOf(context),
+              onTap: () => _push(context, const AdminHaltsView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.person_remove_outlined,
+              title: 'طلبات إغلاق الحسابات',
+              subtitle: 'طابور المراجعة وفحص الالتزامات غير المنتهية',
+              tint: A2Z.destructiveOf(context),
+              onTap: () => _push(context, const AdminAccountClosureView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.policy_outlined,
+              title: 'الامتثال الخادمي',
+              subtitle: 'قائمة العقوبات • سجل التدقيق • صندوق الرسائل SMS',
+              tint: A2Z.destructiveOf(context),
+              onTap: () => _push(context, const AdminComplianceView()),
+            ),
+            A2ZSettingsTile(
+              icon: Icons.fingerprint_rounded,
+              title: 'تشخيص العمليات',
+              subtitle: 'منع التكرار • مكنسة الصلاحيات • آخر القيود • المدفوعات والطلبات',
+              tint: A2Z.infoOf(context),
+              onTap: () => _push(context, const AdminOpsDiagnosticsView()),
             ),
           ],
         ),

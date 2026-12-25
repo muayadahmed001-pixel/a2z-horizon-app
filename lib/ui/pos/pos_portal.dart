@@ -26,6 +26,13 @@ import '../merchant/merchant_shift_handover_view.dart';
 import '../merchant/merchant_chat_inbox_view.dart';
 import 'pos_catalog_view.dart';
 import 'server_pos_view.dart';
+import 'server_returns_view.dart';
+import 'pos_invoices_view.dart';
+import 'pos_inquiries_view.dart';
+import 'pos_deposited_cash_view.dart';
+import 'pos_stock_consume_view.dart';
+import 'external_pos_view.dart';
+import 'market_tracked_location_view.dart';
 
 class PosPortal extends StatefulWidget {
   const PosPortal({super.key});
@@ -2132,6 +2139,59 @@ class _PosMore extends StatelessWidget {
                       title: 'الإيداع البنكي',
                       subtitle: 'إيداع نقد المبيعات في بنك الأمانة ليُضاف إلى محفظة التاجر',
                       onTap: () => onGoTab(3),
+                    ),
+                  ],
+                ),
+                // v16.49: أدوات الخادم المتصلة — مرتجعات وفواتير ومسارات مراجعة الخادم
+                A2ZSettingsGroup(
+                  icon: Icons.cloud_done_outlined,
+                  title: 'أدوات الخادم المتصلة',
+                  subtitle: app.hasServerSession
+                      ? 'مرتجعات الفواتير والاستفسارات ومرتجع النقد المودع والمحطات الخارجية'
+                      : 'سجّل الدخول بحسابك المتصل لتفعيل أدوات الخادم',
+                  tiles: [
+                    A2ZSettingsTile(
+                      icon: Icons.replay_rounded,
+                      title: 'مركز المرتجعات',
+                      subtitle: 'مرتجع نقدي/رقمي/مختلط ومتتبع بالموقع + احتجاز وتسليم النقد',
+                      tint: A2Z.primaryOf(context),
+                      onTap: app.hasServerSession ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServerReturnsView())) : null,
+                    ),
+                    A2ZSettingsTile(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'فواتير نقطة البيع',
+                      subtitle: 'سجل الفواتير الصادرة عنك بسطورها ومرتجعاتها',
+                      onTap: app.hasServerSession ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosInvoicesView())) : null,
+                    ),
+                    A2ZSettingsTile(
+                      icon: Icons.forum_outlined,
+                      title: 'استفسارات الخادم',
+                      subtitle: 'استفسارات زبائن فروعك بالخادم — رد وإغلاق',
+                      onTap: app.hasServerSession ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosInquiriesView())) : null,
+                    ),
+                    A2ZSettingsTile(
+                      icon: Icons.savings_outlined,
+                      title: 'مرتجع النقد المودع',
+                      subtitle: 'طلبات المرتجع للفواتير المودعة: اعتماد وحجز وإقرار وإعادة مخزون',
+                      onTap: app.hasServerSession ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosDepositedCashView())) : null,
+                    ),
+                    A2ZSettingsTile(
+                      icon: Icons.inventory_2_outlined,
+                      title: 'خصم المخزون والمواقع',
+                      subtitle: 'خصم كميات بعد بيع خارج السلة + قراءة توزيع المواقع',
+                      onTap: app.hasServerSession ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PosStockConsumeView())) : null,
+                    ),
+                    A2ZSettingsTile(
+                      icon: Icons.travel_explore_rounded,
+                      title: 'التسليم المؤكد',
+                      subtitle: 'موقع متتبع + تسعير مكتب التوصيل + الشراء المتتبع',
+                      onTap: app.hasServerSession ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MarketTrackedLocationView())) : null,
+                    ),
+                    A2ZSettingsTile(
+                      icon: Icons.cable_outlined,
+                      title: 'نقاط البيع الخارجية',
+                      subtitle: 'ربط محطات خارجية وصلاحيات فواتيرها والدفع الداخلي التجريبي',
+                      onTap: app.hasServerSession ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExternalPosView())) : null,
                     ),
                   ],
                 ),

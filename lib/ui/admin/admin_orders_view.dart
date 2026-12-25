@@ -7,10 +7,63 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/api/admin_gov_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../common/sheets.dart';
+
+/// طلبات المنصة من الخادم مباشرة: GET /admin/orders (حتى 200)
+/// ثم تحويلها لنموذج العرض نفسه — الأرقام والعملاء من الخادم فقط.
+Future<List<AdminOrderListItem>> _fetchServerOrders() async {
+  final res = await AdminGovApi.instance.orders(status: 'ALL', take: 200);
+  final rows = serverRows(res['orders']);
+  return rows.asMap().entries.map((entry) {
+    final o = entry.value;
+    final store = serverMap(o['store']);
+    final customer = serverMap(o['customer']);
+    final driver = serverMap(o['driver']);
+    final items = serverRows(o['items']);
+    return AdminOrderListItem(
+      id: entry.key,
+      orderNumber: serverText(o, 'orderNumber'),
+      status: serverText(o, 'status'),
+      subtotal: ((double.tryParse(serverTextOf(o['subtotal'])) ?? 0) * 100).round(),
+      deliveryFee: ((double.tryParse(serverTextOf(o['deliveryFee'])) ?? 0) * 100).round(),
+      total: ((double.tryParse(serverTextOf(o['total'])) ?? 0) * 100).round(),
+      currency: serverText(o, 'currency'),
+      address: serverText(o, 'address'),
+      createdAt: serverDate(o['createdAt']),
+      deliveredAt: o['deliveredAt'] == null ? null : serverDate(o['deliveredAt']),
+      deliveryPin: '',
+      storeName: store == null ? '—' : serverText(store, 'name'),
+      storeCity: store == null ? '' : serverText(store, 'city'),
+      storeCategory: store == null ? '' : serverText(store, 'activityType'),
+      customerName: customer == null ? 'عميل' : serverText(customer, 'fullName'),
+      customerPhone: customer == null ? '' : serverText(customer, 'phone'),
+      customerId: 0,
+      storeId: 0,
+      riderId: null,
+      driverName: driver == null ? null : serverText(driver, 'fullName'),
+      driverPhone: null,
+      itemsCount: serverInt(o['itemsCount']),
+      items: items
+          .asMap()
+          .entries
+          .map((it) => OrderItem(
+                id: it.key,
+                orderId: entry.key,
+                productId: 0,
+                name: serverText(it.value, 'productName'),
+                price: ((double.tryParse(serverTextOf(it.value['unitPrice'])) ?? 0) * 100).round(),
+                qty: serverInt(it.value['quantity']),
+                serverLineTotal: ((double.tryParse(serverTextOf(it.value['lineTotal'])) ?? 0) * 100).round(),
+              ))
+          .toList(),
+    );
+  }).toList();
+}
+
 
 class AdminOrdersView extends StatefulWidget {
   const AdminOrdersView({super.key});
@@ -48,7 +101,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
         ],
       ),
       body: FutureBuilder<List<AdminOrderListItem>>(
-        future: app.repo.adminOrdersDetailed(status: 'ALL'),
+        future: _fetchServerOrders(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -597,7 +650,9 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                           const SizedBox(height: 6),
                           Text(order.driverName ?? 'لم يُعيّن بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: order.driverName != null ? A2Z.inkOf(ctx) : A2Z.warnOf(context)), overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 2),
-                          Text(order.driverPhone ?? 'PIN: ${order.deliveryPin}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
+                          // الخادم يحجب رمز التسليم المشفر — يُعرض رقم الكابتن فقط إن وُجد
+                          Text(order.driverPhone ?? (order.driverName ?? 'بدون كابتن مسند'),
+                              style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
                         ],
                       ),
                     ),

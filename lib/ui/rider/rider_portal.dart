@@ -10,6 +10,7 @@ import 'package:geolocator/geolocator.dart';
 import 'dart:async';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -20,6 +21,8 @@ import '../common/settings.dart';
 import '../notifications_screen.dart';
 import '../common/geo_qr_views.dart';
 import 'rider_history_earnings_view.dart';
+import '../../data/api/pos_market_api.dart';
+import '../common/server_ui_kit.dart';
 
 class RiderPortal extends StatefulWidget {
   const RiderPortal({super.key});
@@ -572,6 +575,22 @@ class _TaskCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                // v16.49: أدوات إيصالات الخادم — استرداد إيصالات التسليم/الاستلام الذاتي/الإلغاء
+                // وإكمال الاستلام الذاتي (complete-pickup) عبر مسارات /orders المتصلة
+                if (app.hasServerSession)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: A2Z.primaryOf(context),
+                        side: BorderSide(color: A2Z.primaryOf(context).withValues(alpha: 0.6)),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      onPressed: () => _showServerOpsSheet(context, app, o),
+                      icon: const Icon(Icons.cloud_sync_outlined, size: 16),
+                      label: const Text('أدوات إيصالات الخادم', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
               ],
 
               if (mode == 'deliver' && issueReported)
@@ -1371,3 +1390,162 @@ class _RiderProfileState extends State<_RiderProfile> {
   }
 }
 
+
+// ============================================================
+// v16.49 — أدوات إيصالات الخادم للكابتن: استرداد إيصالات التسليم
+// (handoff-receipt) والاستلام الذاتي (complete-pickup receipt)
+// والإلغاء (cancel-receipt)، وإكمال الاستلام الذاتي بـ PIN
+// عبر مسارات /orders المتصلة بمفاتيح idempotency حقيقية.
+// ============================================================
+void _showServerOpsSheet(BuildContext context, AppState app, Order o) {
+  final api = PosMarketApi.instance;
+  final keyCtrl = TextEditingController();
+  final pinCtrl = TextEditingController();
+  // حالة الورقة خارج StatefulBuilder حتى لا تُصفَّر مع كل إعادة بناء
+  bool busy = false;
+  String? error;
+  Map<String, dynamic>? result;
+  Future<void> runAction(StateSetter setSheet, Future<Map<String, dynamic>> Function() fn) async {
+    if (busy) return;
+    setSheet(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final res = await fn();
+      setSheet(() => result = res);
+    } catch (e) {
+      setSheet(() => error = e.toString());
+    } finally {
+      setSheet(() => busy = false);
+    }
+  }
+
+  String renderResult(Map<String, dynamic> res) {
+    final receipt = res['receipt'] is Map ? Map<String, dynamic>.from(res['receipt'] as Map) : res;
+    final parts = <String>[
+      if (res['found'] != null) 'وجد؟ ${res['found'] == true ? 'نعم' : 'لا'}',
+      if (receipt['orderId'] != null) 'الطلب ${receipt['orderId']}',
+      if (receipt['delivered'] != null) 'سلّم؟ ${receipt['delivered'] == true ? 'نعم' : 'لا'}',
+      if (receipt['replayed'] != null) 'إعادة نفس المفتاح؟ ${receipt['replayed'] == true ? 'نعم' : 'لا'}',
+      if (receipt['feeEntryNumber'] != null) 'قيد الأجرة ${receipt['feeEntryNumber']}',
+      if (receipt['payoutEntryNumber'] != null) 'قيد الأتعاب ${receipt['payoutEntryNumber']}',
+      if (receipt['statusAtCommit'] != null) 'الحالة ${receipt['statusAtCommit']}',
+      if (receipt['status'] != null) 'الحالة ${receipt['status']}',
+      if (receipt['returnMethod'] != null) 'المسار ${receipt['returnMethod']}',
+    ];
+    return parts.isEmpty ? res.toString() : parts.join(' · ');
+  }
+
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) {
+        return FutureBuilder<String?>(
+          future: app.repo.remoteOrderId(o.id),
+          builder: (ctx, snap) {
+            final remoteId = snap.data;
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Icon(Icons.cloud_sync_outlined, size: 20, color: A2Z.primaryOf(ctx)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text('أدوات إيصالات الخادم — طلب ${o.code}',
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx)))),
+                    IconButton(onPressed: busy ? null : () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                  ]),
+                  const SizedBox(height: 6),
+                  if (snap.connectionState == ConnectionState.waiting) const LinearProgressIndicator(),
+                  if (snap.hasError) ServerNotice(message: 'تعذر قراءة ربط الطلب بالخادم: ${snap.error}'),
+                  if (snap.hasData && remoteId == null)
+                    const ServerNotice(message: 'هذا الطلب محلي فقط — لا معرف خادم مرتبط به لإدارة الإيصالات.'),
+                  if (remoteId != null) ...[
+                    ServerInfoRow(label: 'معرف الطلب بالخادم', value: remoteId, icon: Icons.tag),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: keyCtrl,
+                      enabled: !busy,
+                      decoration: const InputDecoration(
+                        labelText: 'مفتاح العملية (X-Idempotency-Key) لاسترداد إيصال',
+                        prefixIcon: Icon(Icons.vpn_key_outlined),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      OutlinedButton.icon(
+                        onPressed: busy || keyCtrl.text.trim().isEmpty
+                            ? null
+                            : () => runAction(setSheet, () => api.handoffReceipt(remoteId, 'deliver', keyCtrl.text.trim())),
+                        icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                        label: const Text('إيصال التسليم', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy || keyCtrl.text.trim().isEmpty
+                            ? null
+                            : () => runAction(setSheet, () => api.handoffReceipt(remoteId, 'complete-pickup', keyCtrl.text.trim())),
+                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
+                        label: const Text('إيصال الاستلام الذاتي', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy || keyCtrl.text.trim().isEmpty
+                            ? null
+                            : () => runAction(setSheet, () => api.cancelReceipt(remoteId, keyCtrl.text.trim())),
+                        icon: const Icon(Icons.block_outlined, size: 16),
+                        label: const Text('إيصال الإلغاء', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                    ]),
+                    const Divider(height: 20),
+                    TextField(
+                      controller: pinCtrl,
+                      enabled: !busy,
+                      keyboardType: TextInputType.number,
+                      maxLength: 4,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        labelText: 'رمز الاستلام الذاتي PIN (4 أرقام من تطبيق العميل)',
+                        prefixIcon: Icon(Icons.pin_outlined),
+                        counterText: '',
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ServerPrimaryButton(
+                      label: 'إكمال الاستلام الذاتي (complete-pickup)',
+                      icon: Icons.storefront_outlined,
+                      onPressed: busy || pinCtrl.text.trim().length != 4
+                          ? null
+                          : () => runAction(setSheet, () => api.completePickup(
+                              orderId: remoteId,
+                              pin: pinCtrl.text.trim(),
+                              idempotencyKey: ApiClient.generateIdempotencyKey(),
+                            )),
+                    ),
+                  ],
+                  if (busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+                  if (error != null) ServerNotice(message: error!),
+                  if (result != null)
+                    ServerCard(
+                      margin: const EdgeInsets.only(top: 10),
+                      borderColor: A2Z.okOf(ctx).withValues(alpha: 0.5),
+                      child: SelectableText(renderResult(result!),
+                          style: TextStyle(fontSize: 11.5, height: 1.6, color: A2Z.inkOf(ctx))),
+                    ),
+                  const SizedBox(height: 18),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
+}

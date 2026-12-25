@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import 'merchant_supplier_invoices_view.dart';
 
 class MerchantSuppliersPayoutsView extends StatefulWidget {
   final int initialTab;
@@ -29,6 +30,11 @@ class _MerchantSuppliersPayoutsViewState extends State<MerchantSuppliersPayoutsV
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    if (app.hasServerSession) {
+      // الجلسة المتصلة: فواتير الموردين المعتمدة وسدادها — مسار الخادم
+      return MerchantSupplierInvoicesView();
+    }
     return Scaffold(
       appBar: const A2ZAppBar(
         title: 'الموردون والتوريدات وسحب الأرباح',
