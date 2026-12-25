@@ -250,7 +250,8 @@ class _SplitBillServerViewState extends State<SplitBillServerView> {
                             value: '${serverMoney(review!['amount'])} ${serverText(review!, 'currency')}'),
                         ServerInfoRow(label: 'المستلم (مالك الفاتورة)', value: serverText(review!, 'ownerName')),
                         ServerInfoRow(
-                            label: 'الرصيد المتاح في جيبك', value: serverMoney(review!['availableFrom'])),
+                            label: 'الرصيد المتاح في جيبك',
+                            value: '${serverMoney(review!['availableFrom'])} ${serverText(review!, 'currency')}'),
                         ServerInfoRow(
                             label: 'تنتهي المعاينة', value: serverDate(serverText(review!, 'expiresAt'))),
                       ],
@@ -520,7 +521,7 @@ class _SplitBillServerViewState extends State<SplitBillServerView> {
       children: [
         if (!creationAvailable)
           const ServerNotice(
-              message: 'إنشاء الفواتير غير متاح لهذا الحساب حالياً (creationAvailable=false) — راجع حالة توثيق حسابك.'),
+              message: 'إنشاء الفواتير غير متاح لهذا الحساب حالياً — راجع حالة توثيق حسابك.'),
         _SplitCreatePanel(
           myPockets: myPockets,
           onDone: (key) {

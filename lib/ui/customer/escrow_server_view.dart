@@ -180,7 +180,7 @@ class _EscrowServerViewState extends State<EscrowServerView> {
                         ServerInfoRow(
                             label: 'مبلغ التحرير',
                             value: '${serverMoney(review!['releaseAmount'])} ${serverText(e, 'currency')}'),
-                        ServerInfoRow(label: 'الرسوم', value: serverMoney(review!['feeAmount'])),
+                        ServerInfoRow(label: 'الرسوم', value: '${serverMoney(review!['feeAmount'])} ${serverText(e, 'currency')}'),
                         ServerInfoRow(
                             label: 'تنتهي المعاينة', value: serverDate(serverText(review!, 'expiresAt'))),
                       ],
@@ -684,7 +684,9 @@ class _EscrowPreparePanelState extends State<_EscrowPreparePanel> {
                   ServerInfoRow(
                       label: 'المبلغ', value: '${serverMoney(review!['amount'])} ${serverText(review!, 'currency')}'),
                   ServerInfoRow(label: 'المستلم', value: serverText(review!, 'receiverName')),
-                  ServerInfoRow(label: 'الرصيد المتاح في جيبك', value: serverMoney(review!['availableFrom'])),
+                      ServerInfoRow(
+                          label: 'الرصيد المتاح في جيبك',
+                          value: '${serverMoney(review!['availableFrom'])} ${serverText(review!, 'currency')}'),
                   ServerInfoRow(
                       label: 'المكافئ بالدولار (حدود فقط)', value: serverMoney(review!['riskAmountUsd'])),
                   ServerInfoRow(label: 'نمط العملية', value: review!['holdOnly'] == true ? 'حجز فقط دون تحويل' : 'تحويل'),

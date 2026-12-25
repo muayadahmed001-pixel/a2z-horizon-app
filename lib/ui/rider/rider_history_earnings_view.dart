@@ -62,16 +62,18 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           final delivered = (snap.data?[0] as List<Order>?) ?? [];
           final settlements = (snap.data?[1] as List<DriverSettlement>?) ?? [];
 
-          // Calculate today and week stats
+          // v16.51: «أرباح اليوم/الأسبوع» تُحسب من وقت إتمام التسليم (updatedAt)
+          // لا من وقت إنشاء الطلب — مطابقة تماماً لعدّاد «تسليم اليوم» في
+          // لوحة الكابتن (riderStats) حتى لا يظهر رقمان مختلفان لنفس اليوم
           final now = DateTime.now();
           final todayOrders = delivered.where((o) {
-            final d = DateTime.tryParse(o.createdAt);
+            final d = DateTime.tryParse(o.updatedAt);
             if (d == null) return false;
             return d.year == now.year && d.month == now.month && d.day == now.day;
           }).toList();
 
           final weekOrders = delivered.where((o) {
-            final d = DateTime.tryParse(o.createdAt);
+            final d = DateTime.tryParse(o.updatedAt);
             if (d == null) return false;
             return now.difference(d).inDays <= 7;
           }).toList();
@@ -590,7 +592,8 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                             ),
                           ),
                           Text(
-                            Dates.fmtFull(o.createdAt),
+                            // وقت إتمام التسليم الفعلي — وقت إنشاء الطلب لا يعني شيئاً لسجل الكابتن
+                            Dates.fmtFull(o.updatedAt),
                             style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context)),
                           ),
                         ],
@@ -706,7 +709,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              KV('التاريخ', Dates.fmtFull(o.createdAt)),
+              KV('وقت التسليم', Dates.fmtFull(o.updatedAt)),
               KV('العنوان', o.deliveryAddress.isNotEmpty ? o.deliveryAddress : 'صنعاء — تسليم مباشر'),
               KV('طريقة الدفع', o.isPrepaid ? 'دفع رقمي' : 'نقدي عند التسليم'),
               KV('إجمالي المبلغ', formatMoney(o.grandTotal, o.currency), bold: true),

@@ -2760,7 +2760,26 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               ),
                             ],
                           ),
-                          // عمولة المنصة يتحملها التاجر — لا تُعرض للمشتري (كانت تسبب التباساً)
+                          // v16.51 (طلب العميل): رسوم المنصة على العميل — 0.5%
+                          // على طلبات التوصيل فقط، صفر للسفري والتسوق الذاتي
+                          if (((_previewData!['customerPlatformFee'] as int?) ?? 0) > 0)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'رسوم المنصة (توصيل):',
+                                  style: TextStyle(fontSize: 12, color: A2Z.ink2),
+                                ),
+                                Text(
+                                  '${Money.fmt(_previewData!['customerPlatformFee'])} ر.ي',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12,
+                                    color: A2Z.warnOf(context),
+                                  ),
+                                ),
+                              ],
+                            ),
                           if (_previewData!['pocketCurrency'] != null &&
                               _previewData!['pocketCurrency'] != 'YER') ...[
                             const Divider(height: 16),

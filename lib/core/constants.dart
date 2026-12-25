@@ -9,6 +9,9 @@ class Roles {
   static const cashier = 'CASHIER';
   static const driver = 'DRIVER';
   static const agent = 'AGENT'; // وكيل تغذية — تغذية/استرداد/تسوية فقط (REQ العميل)
+  // v16.51 (طلب العميل): مديرو الغرف — شبكات واي فاي وشركات التوصيل المعتمدة
+  static const network = 'NETWORK'; // مدير شبكة واي فاي معتمدة
+  static const delivery = 'DELIVERY'; // مدير شركة توصيل معتمدة
 
   static const labels = {
     admin: 'مدير النظام',
@@ -17,6 +20,8 @@ class Roles {
     cashier: 'كاشير',
     driver: 'كابتن توصيل',
     agent: 'وكيل تغذية',
+    network: 'مدير شبكة واي فاي',
+    delivery: 'مدير شركة توصيل',
   };
 }
 

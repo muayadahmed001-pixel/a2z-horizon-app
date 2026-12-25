@@ -57,6 +57,10 @@ class _DisputesServerViewState extends State<DisputesServerView> {
   String? openCaseId;
   Map<String, dynamic>? detail;
 
+  // نص ملاحظة النزاع — حقل واحد في الـState كي لا يضيع النص عند إعادة
+  // البناء ولا يُدمَّر متحكم وهو ما زال مربوطاً بحقل الإدخال.
+  final TextEditingController noteCtrl = TextEditingController();
+
   // مراقبة نتيجة عملية غير مؤكدة
   Timer? _watchTimer;
   String? _watchKey;
@@ -74,6 +78,7 @@ class _DisputesServerViewState extends State<DisputesServerView> {
   @override
   void dispose() {
     _watchTimer?.cancel();
+    noteCtrl.dispose();
     super.dispose();
   }
 
@@ -128,6 +133,7 @@ class _DisputesServerViewState extends State<DisputesServerView> {
         final res = await CustomerFinApi.disputesDetail(caseId, scope: 'customer', limit: 20, afterRevision: 0);
         if (!mounted) return;
         setState(() {
+          if (openCaseId != caseId) noteCtrl.clear();
           openCaseId = caseId;
           detail = res;
         });
@@ -279,7 +285,11 @@ class _DisputesServerViewState extends State<DisputesServerView> {
           ServerInfoRow(label: 'آخر تحديث', value: serverDate(serverText(c, 'updatedAt')), icon: Icons.update_outlined),
           const SizedBox(height: 6),
           OutlinedButton.icon(
-            onPressed: busy ? null : () => expanded ? setState(() {openCaseId = null; detail = null;}) : openDetail(id),
+            onPressed: busy ? null : () => expanded ? setState(() {
+              noteCtrl.clear();
+              openCaseId = null;
+              detail = null;
+            }) : openDetail(id),
             icon: Icon(expanded ? Icons.unfold_less_rounded : Icons.unfold_more_rounded, size: 16),
             label: Text(expanded ? 'إخفاء التفاصيل' : 'التفاصيل والأحداث',
                 style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
@@ -297,7 +307,6 @@ class _DisputesServerViewState extends State<DisputesServerView> {
     final current = detail!['current'] is Map ? Map<String, dynamic>.from(detail!['current']) : null;
     final events = serverRows(detail!['events']);
     final revision = (current?['revision'] as num?)?.toInt() ?? 0;
-    final noteCtrl = TextEditingController();
     return ServerCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,6 +322,7 @@ class _DisputesServerViewState extends State<DisputesServerView> {
               IconButton(
                 tooltip: 'إغلاق التفاصيل',
                 onPressed: () => setState(() {
+                  noteCtrl.clear();
                   openCaseId = null;
                   detail = null;
                 }),
@@ -374,12 +384,13 @@ class _DisputesServerViewState extends State<DisputesServerView> {
               icon: Icons.send_outlined,
               onPressed: busy ? null : () async {
                 final note = noteCtrl.text.trim();
-                noteCtrl.dispose();
                 if (note.isEmpty) {
                   if (mounted) setState(() => error = 'اكتب نص الملاحظة أولاً');
                   return;
                 }
                 await addNote(serverText(current ?? {}, 'id'), revision, note);
+                // يُمسح الحقل عند النجاح فقط — عند الفشل يبقى النص لتعديله وإعادة الإرسال.
+                if (mounted && error == null) noteCtrl.clear();
               },
             ),
           ],

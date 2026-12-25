@@ -12,10 +12,12 @@ import '../state/app_state.dart';
 import 'admin/admin_portal.dart';
 import 'agent/agent_portal.dart';
 import 'customer/customer_portal.dart';
+import 'delivery_company/delivery_company_portal.dart';
 import 'design/a2z_button.dart';
 import 'design/a2z_dialog.dart';
 import 'design/a2z_network_banner.dart';
 import 'merchant/merchant_portal.dart';
+import 'network/network_portal.dart';
 import 'pos/pos_portal.dart';
 import 'rider/rider_portal.dart';
 import 'splash_screen.dart';
@@ -67,6 +69,9 @@ class _ShellState extends State<Shell> {
       'pos' => const PosPortal(),
       'driver' => const RiderPortal(),
       'agent' => const AgentPortal(), // بوابة وكيل التغذية (REQ العميل)
+      // v16.51 (طلب العميل): لوحات إدارة الغرف المعتمدة — شبكة واي فاي وشركة توصيل
+      'network' => const NetworkPortal(),
+      'delivery' => const DeliveryCompanyPortal(),
       _ => const CustomerPortal(),
     };
 

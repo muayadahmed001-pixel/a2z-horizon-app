@@ -275,9 +275,8 @@ class _FamilyServerViewState extends State<FamilyServerView> {
       padding: const EdgeInsets.all(16),
       children: [
         if (groupsRes != null)
-          ServerNotice(
-            message: 'سحب الوصي غير متاح (guardianWithdrawalAvailable='
-                '${groupsRes!['guardianWithdrawalAvailable']}), والتغذية عبر الحدود أو بين العملات غير متاحة — '
+          const ServerNotice(
+            message: 'سحب الوصي غير متاح حالياً، والتغذية عبر الحدود أو بين العملات غير متاحة — '
                 'الخدمة داخلية بنفس العملة والبلد فقط.',
             error: false,
           ),
@@ -292,8 +291,9 @@ class _FamilyServerViewState extends State<FamilyServerView> {
                   ServerInfoRow(
                       label: '$cur → USD', value: rates[cur]?.toString() ?? '—', icon: Icons.attach_money_outlined),
                 const SizedBox(height: 4),
-                Text('الغرض: ${serverText(groupsRes!, 'usdRatesPurpose')}',
-                    style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
+                if (serverText(groupsRes!, 'usdRatesPurpose').isNotEmpty)
+                  Text('الغرض: ${serverText(groupsRes!, 'usdRatesPurpose')}',
+                      style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
               ],
             ),
           ),
@@ -786,7 +786,8 @@ class _FamilyServerViewState extends State<FamilyServerView> {
                             ServerInfoRow(
                                 label: 'المبلغ', value: '${serverMoney(review!['amount'])} ${serverText(review!, 'currency')}'),
                             ServerInfoRow(
-                                label: 'الرصيد المتاح في جيبك', value: serverMoney(review!['availableFrom'])),
+                                label: 'الرصيد المتاح في جيبك',
+                                value: '${serverMoney(review!['availableFrom'])} ${serverText(review!, 'currency')}'),
                             ServerInfoRow(
                                 label: 'المكافئ بالدولار (حدود فقط)', value: serverMoney(review!['riskAmountUsd'])),
                             ServerInfoRow(

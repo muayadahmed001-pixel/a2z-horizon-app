@@ -116,11 +116,11 @@ class TeamGateSheet extends StatelessWidget {
             ],
           ),
           const Divider(height: 24),
-          // ===== المربع الأول: فريق تابع للنشاط التجاري =====
+          // ===== المربع الأول: فريق تابع للنشاط التجاري + شركة التوصيل =====
           _TeamGateBox(
             icon: Icons.storefront_rounded,
             title: 'دخول فريق تابع للنشاط التجاري',
-            sub: 'موظفو المحلات والمطاعم ونقاط البيع — كاشير • مشرف • مالك متجر',
+            sub: 'موظفو المحلات والمطاعم ونقاط البيع وفريق شركة التوصيل — كاشير • مشرف • مالك متجر',
             onTap: () {
               Navigator.pop(context);
               TeamLoginModal.show(context);
@@ -277,7 +277,7 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                       style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
                     ),
                     Text(
-                      'كاشير • كابتن • مشرف متاجر',
+                      'كاشير • كابتن • مشرف متاجر • فريق شركة التوصيل',
                       style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context)),
                     ),
                   ],
@@ -336,13 +336,26 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                       return;
                     }
                     if (r.ok) {
-                      // بوابة الفريق: موظفو المنشآت فقط (تاجر / نقطة بيع)
+                      // بوابة الفريق: موظفو المنشآت (تاجر/نقطة بيع) + فريق شركة
+                      // التوصيل — مديرها إلى لوحة الشركة والكابتن إلى بوابة الكابتن
+                      String portal = 'merchant';
+                      if (app.availablePortals.contains('merchant')) {
+                        portal = 'merchant';
+                      } else if (app.availablePortals.contains('pos')) {
+                        portal = 'pos';
+                      } else if (app.availablePortals.contains('delivery')) {
+                        // v16.51: مدير شركة توصيل معتمد → لوحة شركة التوصيل
+                        portal = 'delivery';
+                      } else if (app.availablePortals.contains('driver')) {
+                        // v16.51: كابتن لدى شركة توصيل → بوابة الكابتن
+                        portal = 'driver';
+                      }
                       final routed = _RoleGate.routeTo(
                         context,
                         app,
-                        accepted: const ['merchant', 'pos'],
-                        portal: 'merchant',
-                        rejectMsg: 'هذا الحساب لا يملك بوابة عمل (تاجر/نقطة بيع) — إن كنت كابتن توصيل استخدم «دخول مزودي الخدمات»',
+                        accepted: const ['merchant', 'pos', 'delivery', 'driver'],
+                        portal: portal,
+                        rejectMsg: 'هذا الحساب لا يملك بوابة عمل (تاجر/نقطة بيع/شركة توصيل) — تحقق من الفريق المناسب لحسابك',
                       );
                       if (routed) {
                         // التخطير قبل الإغلاق — سياق الورقة يبطل بعد pop

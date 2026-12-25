@@ -162,7 +162,7 @@ class _DepositIntentsViewState extends State<DepositIntentsView> {
                   const ServerSectionHeader(
                       title: 'بدء نية إيداع',
                       icon: Icons.savings_outlined,
-                      subtitle: 'اختر جيباً نقدياً وأدخل المبلغ ثم أكّد النية بتوكن المزود'),
+                      subtitle: 'اختر جيباً نقدياً وأدخل المبلغ ثم أكّد النية برمز المزود'),
                   const SizedBox(height: 12),
                   if (error != null) ServerNotice(message: error!),
                   _InitiatePanel(
@@ -181,7 +181,7 @@ class _DepositIntentsViewState extends State<DepositIntentsView> {
                           ServerInfoRow(
                               label: 'المبلغ',
                               value: '${serverMoney(pendingIntent!['amount'])} ${serverText(pendingIntent!, 'currency')}'),
-                          ServerInfoRow(label: 'الحالة', value: serverText(pendingIntent!, 'status')),
+                          ServerInfoRow(label: 'الحالة', value: _intentStatusAr(serverText(pendingIntent!, 'status'))),
                           const SizedBox(height: 8),
                           ServerPrimaryButton(
                             label: 'تأكيد إيداع المزود (ويبهوك موقّع)',

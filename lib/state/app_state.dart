@@ -1823,6 +1823,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (me!.role == Roles.agent) {
           list.add('agent');
         }
+        // v16.51 (طلب العميل): لوحات إدارة الغرف — مدير الشبكة ومدير شركة
+        // التوصيل يفتحان لوحتيهما مباشرة بعد الدخول (الاعتماد يرقّي الدور)
+        if (me!.role == Roles.network) {
+          list.add('network');
+        }
+        if (me!.role == Roles.delivery) {
+          list.add('delivery');
+        }
         availablePortals = list;
       }
 
@@ -1844,6 +1852,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           // إلى بوابة العميل (agentPortal=0 بالتشخيص الحي) لأن التوجيه التلقائي
           // لا يملك فرعاً للوكيل رغم إضافته إلى availablePortals.
           activePortal = 'agent';
+        } else if (availablePortals.contains('network')) {
+          // v16.51: مدير شبكة واي فاي — لوحة الشبكة أولاً بعد الدخول
+          activePortal = 'network';
+        } else if (availablePortals.contains('delivery')) {
+          // v16.51: مدير شركة توصيل — لوحة الشركة أولاً بعد الدخول
+          activePortal = 'delivery';
         } else {
           activePortal = 'client';
         }

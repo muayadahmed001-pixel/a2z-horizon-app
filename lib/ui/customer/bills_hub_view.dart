@@ -41,6 +41,20 @@ DropdownButtonFormField<String> _finSelect(
   );
 }
 
+/// نوع خدمة المزود بالعربية — القيم الموثقة في مخطط الخادم.
+String _serviceTypeAr(String s) => {
+      'electricity': 'كهرباء',
+      'water': 'مياه',
+      'internet': 'إنترنت',
+      'telecom': 'اتصالات',
+      'gas': 'غاز',
+    }[s] ??
+    s;
+
+/// حالة تسوية الفاتورة مع المزود — القيمة الموثقة في عقد الخادم.
+String _billStatusAr(String s) =>
+    s == 'PROVIDER_SETTLEMENT_NOT_VERIFIED' ? 'بانتظار توثيق التسوية مع المزود' : s;
+
 class BillsHubView extends StatefulWidget {
   const BillsHubView({super.key});
 
@@ -181,10 +195,10 @@ class _BillsHubViewState extends State<BillsHubView> {
   Widget _contractNotice() {
     if (contract == null) return const SizedBox.shrink();
     final reason = serverText(contract!, 'reason');
+    final reasonText = reason.isEmpty ? '' : ' السبب: $reason —';
     return ServerNotice(
-      message:
-          'تنفيذ السداد غير متاح حالياً (إصدار العقد ${serverText(contract!, 'contractVersion')}).'
-          ' السبب: $reason — لن يُخصم أي رصيد حتى التحقق من الربط والتسوية مع المزود.',
+      message: 'تنفيذ السداد غير متاح حالياً.$reasonText'
+          ' لن يُخصم أي رصيد حتى التحقق من الربط والتسوية مع المزود.',
       error: false,
     );
   }
@@ -202,7 +216,8 @@ class _BillsHubViewState extends State<BillsHubView> {
         if (providers.isEmpty && !loading) const ServerEmpty(
             title: 'لا يوجد مزودو خدمة نشطون حالياً', icon: Icons.domain_outlined),
         for (final p in providers)
-          ServerCard(            child: Column(
+          ServerCard(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -224,7 +239,7 @@ class _BillsHubViewState extends State<BillsHubView> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                ServerInfoRow(label: 'نوع الخدمة', value: serverText(p, 'serviceType'), icon: Icons.category_outlined),
+                ServerInfoRow(label: 'نوع الخدمة', value: _serviceTypeAr(serverText(p, 'serviceType')), icon: Icons.category_outlined),
                 ServerInfoRow(label: 'الدولة', value: serverText(p, 'countryCode'), icon: Icons.public_outlined),
                 ServerInfoRow(label: 'العملة', value: serverText(p, 'currency'), icon: Icons.currency_exchange_outlined),
                 ServerInfoRow(
@@ -257,7 +272,7 @@ class _BillsHubViewState extends State<BillsHubView> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('${serverText(b, 'provider')} · ${serverText(b, 'serviceType')}',
+                      child: Text('${serverText(b, 'provider')} · ${_serviceTypeAr(serverText(b, 'serviceType'))}',
                           style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
                     ),
                     Text('${serverMoney(b['amount'])} ${serverText(b, 'currency')}',
@@ -269,7 +284,7 @@ class _BillsHubViewState extends State<BillsHubView> {
                 ServerInfoRow(label: 'التاريخ', value: serverDate(serverText(b, 'createdAt')), icon: Icons.schedule_outlined),
                 ServerInfoRow(
                     label: 'حالة تسوية المزود',
-                    value: serverText(b, 'status'),
+                    value: _billStatusAr(serverText(b, 'status')),
                     valueColor: A2Z.warnOf(context)),
               ],
             ),
@@ -315,7 +330,7 @@ class _BillsHubViewState extends State<BillsHubView> {
                 controller: labelCtrl,
                 enabled: !busy,
                 decoration: InputDecoration(
-                  labelText: 'اسم مختكر (اختياري)',
+                  labelText: 'اسم مختصر (اختياري)',
                   prefixIcon: const Icon(Icons.label_outline),
                   filled: true,
                   fillColor: A2Z.softBgOf(context),
@@ -351,7 +366,7 @@ class _BillsHubViewState extends State<BillsHubView> {
                   ],
                 ),
                 ServerInfoRow(label: 'رقم الحساب', value: serverText(f, 'accountNumber'), icon: Icons.tag_outlined),
-                ServerInfoRow(label: 'نوع الخدمة', value: serverText(f, 'serviceType'), icon: Icons.category_outlined),
+                ServerInfoRow(label: 'نوع الخدمة', value: _serviceTypeAr(serverText(f, 'serviceType')), icon: Icons.category_outlined),
                 ServerInfoRow(label: 'العملة', value: serverText(f, 'currency'), icon: Icons.currency_exchange_outlined),
               ],
             ),

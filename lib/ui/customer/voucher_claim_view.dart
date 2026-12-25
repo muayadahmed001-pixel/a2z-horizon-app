@@ -15,6 +15,24 @@ import '../../data/api/customer_fin_api.dart';
 import '../../state/app_state.dart';
 import '../common/server_ui_kit.dart';
 
+/// نوع القسيمة بالعربية — القيم الموثقة في مخطط الخادم.
+String _voucherKindAr(String s) => {
+      'RANDOM': 'عشوائية',
+      'CUSTOM': 'مخصصة',
+      'MARKETING': 'تسويقية',
+    }[s] ??
+    s;
+
+/// حالة القسيمة بالعربية — القيم الموثقة في مخطط الخادم.
+String _voucherStatusAr(String s) => {
+      'ACTIVE': 'نشطة',
+      'PARTIAL': 'مستخدمة جزئياً',
+      'REDEEMED': 'مستخدمة',
+      'CANCELLED': 'ملغاة',
+      'EXPIRED': 'منتهية',
+    }[s] ??
+    s;
+
 class VoucherClaimView extends StatefulWidget {
   const VoucherClaimView({super.key});
 
@@ -165,11 +183,12 @@ class _VoucherClaimViewState extends State<VoucherClaimView> {
           const ServerSectionHeader(title: 'تفاصيل القسيمة المطالبة', icon: Icons.card_membership_outlined),
           const SizedBox(height: 8),
           if (voucher != null) ...[
-            ServerInfoRow(label: 'النوع', value: serverText(voucher, 'kind')),
-            ServerInfoRow(label: 'الحالة', value: serverText(voucher, 'status')),
+            ServerInfoRow(label: 'النوع', value: _voucherKindAr(serverText(voucher, 'kind'))),
+            ServerInfoRow(label: 'الحالة', value: _voucherStatusAr(serverText(voucher, 'status'))),
             ServerInfoRow(
                 label: 'القيمة', value: '${serverMoney(voucher['amount'])} ${serverText(voucher, 'currency')}'),
-            ServerInfoRow(label: 'المستخدم', value: serverMoney(voucher['usedAmount'])),
+            ServerInfoRow(
+                label: 'المستخدم', value: '${serverMoney(voucher['usedAmount'])} ${serverText(voucher, 'currency')}'),
             ServerInfoRow(
                 label: 'المتبقي', value: serverMoney(voucher['remaining']), valueColor: A2Z.okOf(context)),
             ServerInfoRow(label: 'ينتهي', value: serverDate(serverText(voucher, 'expiresAt'))),
@@ -179,7 +198,7 @@ class _VoucherClaimViewState extends State<VoucherClaimView> {
           if (receipt != null) ...[
             const SizedBox(height: 8),
             ServerInfoRow(label: 'نوع الإيصال', value: serverText(receipt, 'kind')),
-            ServerInfoRow(label: 'حالة القسيمة', value: serverText(receipt, 'status')),
+            ServerInfoRow(label: 'حالة القسيمة', value: _voucherStatusAr(serverText(receipt, 'status'))),
             const ServerNotice(
                 message: 'المطالبة تربط القسيمة بحسابك — الاستخدام عند الشراء من متجرها، وليست رصيداً نقدياً.',
                 error: false),

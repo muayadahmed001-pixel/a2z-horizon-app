@@ -125,9 +125,15 @@ class _RiderHome extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                // v16.51: بطاقة الترحيب الذهبية الفخمة — تدرج ذهب الهوية الرسمي
                 Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(
+                    gradient: A2Z.goldGradient,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
+                    boxShadow: [BoxShadow(color: A2Z.gold.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+                  ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
                       // أفاتار حرفي (كان إيموجي من بيانات الحساب)
@@ -135,15 +141,16 @@ class _RiderHome extends StatelessWidget {
                         width: 44,
                         height: 44,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
-                        child: Text(me.name.isNotEmpty ? me.name.characters.first : 'ك', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.55), shape: BoxShape.circle),
+                        child: Text(me.name.isNotEmpty ? me.name.characters.first : 'ك', style: const TextStyle(color: Color(0xFF4A3510), fontSize: 18, fontWeight: FontWeight.w900)),
                       ),
                       const SizedBox(width: 10),
-           Expanded(child: Text('أهلاً ${me.name} ', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16))),
+           Expanded(child: Text('أهلاً ${me.name} ', style: const TextStyle(color: Color(0xFF4A3510), fontWeight: FontWeight.w900, fontSize: 16))),
+                      const Icon(Icons.workspace_premium_rounded, color: Color(0xFF4A3510), size: 26),
                     ]),
                     const SizedBox(height: 14),
-                    Text('أتعابك المودعة', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
-                    Text(Money.fmt(pockets.firstOrNull?.balance ?? 0, withSymbol: true), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 30, fontFamily: 'A2Z')),
+                    Text('أتعابك المودعة', style: TextStyle(color: const Color(0xFF4A3510).withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text(Money.fmt(pockets.firstOrNull?.balance ?? 0, withSymbol: true), style: const TextStyle(color: Color(0xFF3D2B06), fontWeight: FontWeight.w900, fontSize: 30, fontFamily: 'A2Z')),
                   ]),
                 ),
                 const SizedBox(height: 16),
@@ -168,11 +175,24 @@ class _RiderHome extends StatelessWidget {
                 ),
                 ),
                 const SizedBox(height: 16),
-        const SectionHead(icon: '', title: 'إجراءات سريعة'),
+        const SectionHead(icon: Icons.bolt_rounded, title: 'إجراءات سريعة'),
                 Row(children: [
                   Expanded(child: FilledButton.icon(onPressed: () => onGoTab(1), icon: const Icon(Icons.view_agenda), label: const Text('طابور المهام'))),
                   const SizedBox(width: 10),
                   Expanded(child: OutlinedButton.icon(onPressed: () => onGoTab(2), icon: const Icon(Icons.delivery_dining), label: const Text('مهمتي النشطة'))),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(onPressed: () => onGoTab(3), icon: const Icon(Icons.sports_score_outlined), label: const Text('أرباحي وسجلي'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                      app.bump();
+                    },
+                    icon: const Icon(Icons.notifications_outlined),
+                    label: const Text('الإشعارات'),
+                  )),
                 ]),
               ],
             );
@@ -200,11 +220,11 @@ class _RiderQueue extends StatelessWidget {
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل طابور المهام', onRetry: () => app.bump());
             final queue = snap.data ?? [];
-      if (queue.isEmpty) return const EmptyState(icon: '', title: 'لا مهام في الطابور', sub: 'الطلبات المؤكدة تظهر هنا — أسرع كابتن يقبل يحصل على المهمة');
+      if (queue.isEmpty) return const EmptyState(icon: Icons.view_agenda_outlined, title: 'لا مهام في الطابور', sub: 'الطلبات المؤكدة تظهر هنا — أسرع كابتن يقبل يحصل على المهمة');
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-        const SectionHead(icon: '', title: 'مهام جاهزة للقبول', sub: 'الطلبات المؤكدة تُسند تلقائياً إن كنت الكابتن الوحيد'),
+        const SectionHead(icon: Icons.assignment_rounded, title: 'مهام جاهزة للقبول', sub: 'الطلبات المؤكدة تُسند تلقائياً إن كنت الكابتن الوحيد'),
                 ...queue.map((o) => _TaskCard(o: o, mode: 'queue')),
               ],
             );
@@ -328,7 +348,7 @@ class _RiderActiveState extends State<_RiderActive> with WidgetsBindingObserver 
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل المهمة النشطة', onRetry: () => app.bump());
             final active = snap.data ?? [];
-            if (active.isEmpty) return const EmptyState(icon: '', title: 'لا مهمة نشطة', sub: 'اقبل مهمة من الطابور لتظهر هنا وتتابعها حتى التسليم');
+            if (active.isEmpty) return const EmptyState(icon: Icons.delivery_dining_outlined, title: 'لا مهمة نشطة', sub: 'اقبل مهمة من الطابور لتظهر هنا وتتابعها حتى التسليم');
             return ListView(
               padding: const EdgeInsets.all(16),
               children: active.map((o) => _TaskCard(o: o, mode: 'deliver')).toList(),
@@ -364,11 +384,18 @@ class _TaskCard extends StatelessWidget {
         // صريحاً وتتيح استئناف التوصيل بدل الظهور كأن شيئاً لم يحدث
         final issueReported = o.stage == 'ISSUE_REPORTED';
 
-        return Card(
+        // v16.51: بطاقة المهام الذهبية الفخمة — إطار ذهبي لمهام الطابور،
+        // وإطار ملكي للمهمة النشطة (نفس هوية A2Z في الوضعين الفاتح والليلي)
+        return Container(
           margin: const EdgeInsets.only(bottom: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: mode == 'deliver' ? A2Z.primary.withValues(alpha: 0.5) : Colors.transparent, width: 1.5),
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(context),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: mode == 'deliver' ? A2Z.primaryOf(context).withValues(alpha: 0.55) : A2Z.gold.withValues(alpha: 0.65),
+              width: 1.5,
+            ),
+            boxShadow: A2Z.shadowCardOf(context),
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -376,8 +403,20 @@ class _TaskCard extends StatelessWidget {
               Row(children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: A2Z.royalSoft, borderRadius: BorderRadius.circular(8)),
-                  child: Text(o.code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primary, fontFamily: 'A2Z')),
+                  decoration: BoxDecoration(
+                    color: mode == 'deliver' ? A2Z.royalSoft : A2Z.goldLight.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: A2Z.gold.withValues(alpha: mode == 'deliver' ? 0.0 : 0.55)),
+                  ),
+                  child: Text(
+                    o.code,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                      color: mode == 'deliver' ? A2Z.primary : A2Z.goldDark,
+                      fontFamily: 'A2Z',
+                    ),
+                  ),
                 ),
                 const Spacer(),
                 StatusChip(
@@ -1239,9 +1278,13 @@ class _RiderProfileState extends State<_RiderProfile> {
       ),
       // الصفحة الموحّدة (نفس تصميم الإعدادات في كل البوابات): ترويسة الحساب +
       // مجموعات الإعدادات + الإعدادات العامة المشتركة + تذييل الإصدار
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
+      // v16.51: مؤشر تحديث بالسحب — يعيد تحميل إعدادات الكابتن (محلي + خادمي) والإحصاءات
+      body: RefreshIndicator(
+        onRefresh: () => _loadLocalSettings(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
           A2ZProfileHeader(
             name: me.name,
             phone: me.phone,
@@ -1371,7 +1414,8 @@ class _RiderProfileState extends State<_RiderProfile> {
           ),
           const A2ZCommonSettings(portalLabel: 'الكابتن'),
           const A2ZVersionFooter(),
-        ],
+          ],
+        ),
       ),
     );
   }

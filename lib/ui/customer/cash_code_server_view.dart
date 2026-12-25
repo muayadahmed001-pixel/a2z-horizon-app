@@ -166,7 +166,7 @@ class _CashCodeServerViewState extends State<CashCodeServerView> {
                     style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.primaryOf(ctx))),
                 const SizedBox(height: 8),
                 const ServerNotice(
-                    message: 'المرجع للاستخدام الشخصي فقط — غير قابل للصرف النقدي (referenceUsableForWithdrawal=false).',
+                    message: 'المرجع للاستخدام الشخصي فقط — غير قابل للصرف النقدي عبر التطبيق.',
                     error: false),
               ] else
                 const Center(child: CircularProgressIndicator()),
@@ -1010,8 +1010,8 @@ class _CashCodePreparePanelState extends State<_CashCodePreparePanel> {
                 children: [
                   ServerInfoRow(
                       label: 'المبلغ', value: '${serverMoney(review!['amount'])} ${serverText(review!, 'currency')}'),
-                  ServerInfoRow(label: 'الرصيد المتاح', value: serverMoney(review!['available'])),
-                  ServerInfoRow(label: 'المحجوز حالياً', value: serverMoney(review!['reserved'])),
+                  ServerInfoRow(label: 'الرصيد المتاح', value: '${serverMoney(review!['available'])} ${serverText(review!, 'currency')}'),
+                  ServerInfoRow(label: 'المحجوز حالياً', value: '${serverMoney(review!['reserved'])} ${serverText(review!, 'currency')}'),
                   ServerInfoRow(
                       label: 'صلاحية الحجز',
                       value:

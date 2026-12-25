@@ -162,7 +162,7 @@ class _P2pExchangeViewState extends State<P2pExchangeView> {
         const ServerSectionHeader(
             title: 'تحويل شخصي داخلي',
             icon: Icons.swap_horiz_rounded,
-            subtitle: 'بنفس البلد والعملة — بلا رسوم (feeAmount=0) — معاينة موقعة ثم تنفيذ فوري'),
+            subtitle: 'بنفس البلد والعملة — بلا رسوم — معاينة موقعة ثم تنفيذ فوري'),
         const SizedBox(height: 12),
         if (error != null) ServerNotice(message: error!),
         if (myPockets.isEmpty && !loading)
@@ -217,7 +217,7 @@ class _P2pExchangeViewState extends State<P2pExchangeView> {
       padding: const EdgeInsets.all(16),
       children: [
         const ServerNotice(
-            message: 'عرض الصرف معلوماتي فقط (executionAvailable=false) — لا تنفيذ مالي حتى عقد تنفيذ موثق مرتبط بالجيبين والمبلغ.',
+            message: 'عرض الصرف معلوماتي فقط — لا تنفيذ مالي حتى عقد تنفيذ موثق مرتبط بالجيبين والمبلغ.',
             error: false),
         const ServerSectionHeader(
             title: 'عرض صرف بين جيبيك',
@@ -527,8 +527,10 @@ class _P2pPanelState extends State<_P2pPanel> {
                   ServerInfoRow(
                       label: 'المبلغ', value: '${serverMoney(review!['amount'])} ${serverText(review!, 'currency')}'),
                   ServerInfoRow(label: 'المستلم', value: serverText(review!, 'receiverName')),
-                  ServerInfoRow(label: 'الرسوم', value: serverMoney(review!['feeAmount'])),
-                  ServerInfoRow(label: 'الرصيد المتاح في جيبك', value: serverMoney(review!['availableFrom'])),
+                  ServerInfoRow(label: 'الرسوم', value: '${serverMoney(review!['feeAmount'])} ${serverText(review!, 'currency')}'),
+                  ServerInfoRow(
+                      label: 'الرصيد المتاح في جيبك',
+                      value: '${serverMoney(review!['availableFrom'])} ${serverText(review!, 'currency')}'),
                   ServerInfoRow(label: 'تنتهي المعاينة', value: serverDate(serverText(review!, 'expiresAt'))),
                 ],
               ),
@@ -671,8 +673,10 @@ class _ExchangePanelState extends State<_ExchangePanel> {
                   ServerInfoRow(label: 'الإجمالي التقديري', value: serverMoney(quote!['estimatedGrossTo'])),
                   ServerInfoRow(label: 'الرسوم', value: quote!['feeAmount']?.toString() ?? 'غير محددة'),
                   ServerInfoRow(label: 'نطاق السعر', value: serverText(quote!, 'priceScope')),
-                  ServerInfoRow(label: 'التنفيذ متاح', value: serverText(quote!, 'executionAvailable')),
-                  ServerInfoRow(label: 'السبب', value: serverText(quote!, 'reason')),
+                  ServerInfoRow(
+                      label: 'التنفيذ متاح', value: quote!['executionAvailable'] == true ? 'نعم' : 'لا'),
+                  if (serverText(quote!, 'reason').isNotEmpty)
+                    ServerInfoRow(label: 'السبب', value: serverText(quote!, 'reason')),
                   ServerInfoRow(label: 'ينتهي العرض', value: serverDate(serverText(quote!, 'expiresAt'))),
                 ],
               ),

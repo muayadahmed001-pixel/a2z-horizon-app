@@ -80,6 +80,8 @@ class Db {
       }
     } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN stage TEXT NOT NULL DEFAULT 'PENDING'"); } catch (_) {}
+    // v16.51: وسم التسوية الفورية عند قبول التاجر (رسوم المنصة 1%)
+    try { await db.execute("ALTER TABLE orders ADD COLUMN settledAtAccept INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN clientRating REAL"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN clientReview TEXT"); } catch (_) {}
     try { await db.execute("ALTER TABLE orders ADD COLUMN pickedUpAt TEXT"); } catch (_) {}

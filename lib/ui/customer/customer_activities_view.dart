@@ -190,7 +190,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                     child: _ActionCard(
                       icon: Icons.badge_rounded,
                       title: 'دخول الفريق',
-                      sub: 'كاشير • كابتن • مشرف',
+                      sub: 'كاشير • كابتن • مشرف • فريق شركة التوصيل',
                       badge: 'طاقم العمل',
                       iconColor: A2Z.primaryOf(context),
                       bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),

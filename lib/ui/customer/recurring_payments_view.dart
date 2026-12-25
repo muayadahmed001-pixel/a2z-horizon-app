@@ -179,7 +179,8 @@ class _RecurringPaymentsViewState extends State<RecurringPaymentsView> {
                         ServerInfoRow(
                             label: 'المستلم', value: serverText(review!, 'receiverName')),
                         ServerInfoRow(
-                            label: 'الرصيد المتاح في جيبك', value: serverMoney(review!['availableFrom'])),
+                            label: 'الرصيد المتاح في جيبك',
+                            value: '${serverMoney(review!['availableFrom'])} ${serverText(review!, 'currency')}'),
                         ServerInfoRow(
                             label: 'تاريخ الاستحقاق', value: serverDate(serverText(i, 'nextDueAt'))),
                         ServerInfoRow(

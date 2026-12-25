@@ -434,19 +434,19 @@ class _ServerStaffViewState extends State<ServerStaffView>
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
-          title: Text('سحب دور ${_roleLabels[role] ?? role}', style: const TextStyle(fontWeight: FontWeight.w900)),
+          title: Text('حذف ${_roleLabels[role] ?? role} من الفريق', style: const TextStyle(fontWeight: FontWeight.w900)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('سيُسحب الدور من ${serverText(m, 'name')}.', style: const TextStyle(fontSize: 13)),
+              Text('سيُحذف ${serverText(m, 'name')} من فريق الفرع نهائياً.', style: const TextStyle(fontSize: 13)),
               if (primary) ...[
                 const SizedBox(height: 6),
                 const Text('سيسحب أيضاً إسناد مدير الصندوق الأساسي للفرع.',
                     style: TextStyle(fontSize: 12.5, color: Colors.redAccent)),
               ],
               const SizedBox(height: 8),
-              const Text('لا تتأثر أدوار الموظف الأخرى.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+              const Text('لا تتأثر أدوار الموظف الأخرى في الفروع الأخرى.', style: TextStyle(fontSize: 11, color: Colors.grey)),
             ],
           ),
           actions: [
@@ -457,7 +457,7 @@ class _ServerStaffViewState extends State<ServerStaffView>
                 backgroundColor: A2Z.destructiveOf(ctx),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md)),
               ),
-              child: const Text('سحب الدور نهائياً', style: TextStyle(fontWeight: FontWeight.w900)),
+              child: const Text('حذف من الفريق نهائياً', style: TextStyle(fontWeight: FontWeight.w900)),
             ),
           ],
         ),
@@ -478,7 +478,118 @@ class _ServerStaffViewState extends State<ServerStaffView>
         opStatusKind = 'revocation';
       });
       await fetchTab();
-      _toast('سُحب دور الموظف');
+      _toast('حُذف الموظف من فريق الفرع');
+    });
+  }
+
+  // ================== تعديل دور عضو (سحب + دعوة بالدور الجديد في دالة واحدة) ==================
+  // لا يوجد مسار مباشر على الخادم لتغيير دور عضو قائم — التحديث يتم بذكاء داخل
+  // دالة UI واحدة: سحب الإسناد الحالي ثم إرسال دعوة فورية بالدور الجديد لنفس
+  // الهاتف. يقبلها الموظف من تطبيقه فيتفعّل الدور الجديد فوراً (بروتوكول الدعوات
+  // الموثقة يمنح الأدوار بموافقة الموظف فقط).
+  Future<void> _editMemberRole(Map<String, dynamic> m) async {
+    if (store == null || busy) return;
+    final st = store!;
+    final currentRole = serverText(m, 'role');
+    final name = serverText(m, 'name');
+    final phone = serverText(m, 'phone');
+
+    final input = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _EditRoleForm(currentRole: currentRole),
+    );
+    if (input == null || !mounted) return;
+    final newRole = input['role'] as String;
+    if (newRole == currentRole) {
+      _toast('اخترت الدور الحالي نفسه — لا حاجة لأي تغيير');
+      return;
+    }
+
+    await run(() async {
+      // ١) مراجعة السحب أولاً (هل العضو مدير الصندوق الأساسي؟)
+      final review = await api.staffRevocationReview(
+        branchWalletId: st.branchWalletId,
+        staffUserId: serverText(m, 'userId'),
+        role: currentRole,
+      );
+      if (!sessionValid) return;
+      final primary = review['expectedPrimaryCashier'] == true;
+      final roleEntryId = serverText(review, 'roleEntryId').isEmpty ? null : serverText(review, 'roleEntryId');
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.xl)),
+          title: const Text('تغيير دور العضو', style: TextStyle(fontWeight: FontWeight.w900)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RichText(
+                text: TextSpan(
+                  style: TextStyle(fontSize: 13, color: A2Z.inkOf(ctx), height: 1.6),
+                  children: [
+                    const TextSpan(text: 'سيُسحب دور «'),
+                    TextSpan(text: _roleLabels[currentRole] ?? currentRole, style: const TextStyle(fontWeight: FontWeight.w900)),
+                    TextSpan(text: '» من $name ويُرسل فوراً دعوة بدور «'),
+                    TextSpan(text: _roleLabels[newRole] ?? newRole, style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.primaryOf(ctx))),
+                    const TextSpan(text: '». يتفعّل الدور الجديد عند قبول الموظف للدعوة من تطبيقه.'),
+                  ],
+                ),
+              ),
+              if (primary) ...[
+                const SizedBox(height: 6),
+                const Text('سيُسحب أيضاً إسناد مدير الصندوق الأساسي للفرع.',
+                    style: TextStyle(fontSize: 12.5, color: Colors.redAccent)),
+              ],
+              const SizedBox(height: 8),
+              const Text('صلاحية الدعوة 48 ساعة — يمكن إعادة إرسالها إن انتهت.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: A2Z.primaryOf(ctx),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md)),
+              ),
+              child: const Text('تأكيد تغيير الدور', style: TextStyle(fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+
+      // ٢) سحب الدور الحالي (atomic بإقرار صريح)
+      final revokeKey = MerchantApi.newKey();
+      await api.removeStaff(
+        branchWalletId: st.branchWalletId,
+        staffUserId: serverText(m, 'userId'),
+        role: currentRole,
+        roleEntryId: roleEntryId,
+        expectedPrimaryCashier: primary,
+        idempotencyKey: revokeKey,
+      );
+
+      // ٣) دعوة فورية بنفس الهاتف بالدور الجديد
+      final inviteKey = MerchantApi.newKey();
+      await api.staffInvite(
+        branchWalletId: st.branchWalletId,
+        phone: phone,
+        role: newRole,
+        expectedRevision: 0,
+        invitationId: null,
+        idempotencyKey: inviteKey,
+      );
+      if (!mounted) return;
+      setState(() {
+        opKey = inviteKey;
+        opStatusKind = 'invitation';
+      });
+      await fetchTab();
+      _toast('أُرسلت دعوة دور «${_roleLabels[newRole] ?? newRole}» إلى $name — يتفعّل عند قبوله');
     });
   }
 
@@ -649,9 +760,19 @@ class _ServerStaffViewState extends State<ServerStaffView>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          name,
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            // عضوية فعّالة حالياً — قائمة الفريق تُرجع الإسنادات الجارية فقط
+                            StatusChip('نشط', tone: 'ok', small: true),
+                          ],
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -662,12 +783,6 @@ class _ServerStaffViewState extends State<ServerStaffView>
                     ),
                   ),
                   StatusChip(_roleLabels[role] ?? role, tone: 'info', small: true),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    tooltip: 'سحب الدور',
-                    onPressed: busy ? null : () => _revokeMember(m),
-                    icon: Icon(Icons.person_remove_outlined, color: A2Z.destructiveOf(context), size: 21),
-                  ),
                 ],
               ),
               if (primary)
@@ -675,6 +790,39 @@ class _ServerStaffViewState extends State<ServerStaffView>
                   padding: const EdgeInsets.only(top: 4, right: 50),
                   child: Text('مدير الصندوق الأساسي', style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context), fontWeight: FontWeight.w800)),
                 ),
+              const SizedBox(height: 8),
+              // أزرار التحكم الكامل: تعديل الدور + الحذف من الفريق
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: busy ? null : () => _editMemberRole(m),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text('تعديل الدور', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: A2Z.primaryOf(context),
+                        side: BorderSide(color: A2Z.primaryOf(context).withValues(alpha: 0.55)),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: busy ? null : () => _revokeMember(m),
+                      icon: const Icon(Icons.person_remove_outlined, size: 16),
+                      label: const Text('حذف من الفريق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: A2Z.destructiveOf(context),
+                        side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.55)),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(A2ZRadius.md)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         );
@@ -1205,6 +1353,87 @@ class _GrantReviewFormState extends State<_GrantReviewForm> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// نموذج تعديل دور عضو قائم في الفريق — يعرض الدور الحالي ويختار الدور الجديد.
+/// التنفيذ على الخادم (سحب + دعوة) يتم في دالة واحدة بعد الإرجاع من هذه الورقة.
+class _EditRoleForm extends StatefulWidget {
+  final String currentRole;
+  const _EditRoleForm({required this.currentRole});
+
+  @override
+  State<_EditRoleForm> createState() => _EditRoleFormState();
+}
+
+class _EditRoleFormState extends State<_EditRoleForm> {
+  late String role = widget.currentRole;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: A2Z.surfaceOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(Icons.manage_accounts_rounded, color: A2Z.primaryOf(context), size: 24),
+                const SizedBox(width: 8),
+                const Text('تعديل دور العضو', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'الدور الحالي: ${_roleLabels[widget.currentRole] ?? widget.currentRole} — اختر الدور الجديد ليُسحب الحالي وتُرسل دعوة به',
+              style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.4),
+            ),
+            const Divider(height: 24),
+            serverSelect(
+              context,
+              'الدور الجديد',
+              role,
+              const {'CASHIER': 'كاشير', 'SUPERVISOR': 'مشرف', 'DRIVER': 'سائق'},
+              (v) => setState(() => role = v ?? 'CASHIER'),
+              Icons.badge_outlined,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'يُفعّل الدور الجديد عند قبول الموظف للدعوة من تطبيقه (صلاحيتها 48 ساعة)',
+              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(context, {'role': role}),
+              icon: const Icon(Icons.task_alt_rounded),
+              label: Text(
+                role == widget.currentRole ? 'الدور الحالي — إغلاق' : 'متابعة تغيير الدور إلى «${_roleLabels[role] ?? role}»',
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: A2Z.primaryOf(context),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

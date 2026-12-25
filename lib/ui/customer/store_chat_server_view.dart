@@ -435,7 +435,7 @@ class _StoreChatServerViewState extends State<StoreChatServerView> {
                     child: TextField(
                       controller: inboxStoreCtrl,
                       decoration: InputDecoration(
-                        labelText: 'معرّف المتجر (storeId)',
+                        labelText: 'معرّف متجرك الفريد',
                         prefixIcon: const Icon(Icons.storefront_outlined),
                         filled: true,
                         fillColor: A2Z.softBgOf(context),

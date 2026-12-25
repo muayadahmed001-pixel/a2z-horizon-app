@@ -3506,6 +3506,51 @@ class Repo {
     });
   }
 
+
+  /// v16.51 (طلب العميل): إسناد دور فريق لمستخدم قائم بالهاتف — دعوة محلية
+  /// بدون إنشاء حساب جديد. لا تُخفض أدوار أعلى ولا تكرر الإسناد.
+  Future<OpResultX> assignStaffRole({
+    required int ownerId,
+    required int storeId,
+    required String phone,
+    required String roleType,
+    bool canViewSales = true,
+    bool canWalletTransfer = false,
+    bool canWalletWithdraw = false,
+    bool canSettlement = false,
+    bool canReplyChat = false,
+  }) async {
+    final d = await db;
+    final stores = await d.query('stores', where: 'id = ?', whereArgs: [storeId]);
+    if (stores.isEmpty) return OpResultX(false, 'الفرع غير موجود');
+    if ((stores.first['ownerId'] as int?) != ownerId) {
+      return OpResultX(false, 'لا تملك صلاحية إدارة هذا الفرع');
+    }
+    final user = await userByPhone(phone.trim());
+    if (user == null) return OpResultX(false, 'لا يوجد حساب بهذا الهاتف — أنشئ حساب موظف جديد بدلاً من ذلك');
+    final existing = await d.query('merchant_roles', where: 'storeId = ? AND userId = ?', whereArgs: [storeId, user.id]);
+    if (existing.isNotEmpty) return OpResultX(false, 'هذا الموظف مضاف إلى فريق الفرع بالفعل');
+    await d.insert('merchant_roles', {
+      'storeId': storeId,
+      'userId': user.id,
+      'roleType': roleType,
+      'canViewSales': canViewSales ? 1 : 0,
+      'canWalletTransfer': canWalletTransfer ? 1 : 0,
+      'canWalletWithdraw': canWalletWithdraw ? 1 : 0,
+      'canSettlement': canSettlement ? 1 : 0,
+      'canReplyChat': canReplyChat ? 1 : 0,
+    });
+    await d.insert('notifications', {
+      'userId': user.id,
+      'title': 'انضممت لفريق ${stores.first['name']}',
+      'body': 'أُضيفت إلى فريق عمل ${stores.first['name']} — سجّل الدخول من «دخول الفريق» برقمك الحالي',
+      'type': 'system',
+      'read': 0,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    return OpResultX(true, 'أُضيف ${user.name} إلى فريق الفرع بنجاح');
+  }
+
   Future<User?> userByPhone(String phone) async {
     final d = await db;
     final rows = await d.query('users', where: 'phone = ?', whereArgs: [phone.trim()]);
@@ -4235,10 +4280,30 @@ class Repo {
     await d.update('provider_registrations',
         {'status': 'APPROVED', 'resolvedAt': now, 'reviewNote': null}, where: 'id = ?', whereArgs: [idInt]);
     if (reg.submittedByUserId != null) {
+      // v16.51 (طلب العميل): ترقية دور صاحب الطلب المُعتمَد إلى دور الإدارة
+      // المناسب — شبكة واي فاي → مدير شبكة (NETWORK)، شركة توصيل → مدير شركة
+      // توصيل (DELIVERY). الترقية من دور العميل العادي فقط: أدوار العمل
+      // الأخرى (ADMIN/MERCHANT/CASHIER/DRIVER/AGENT) لا تُخفَّض أبداً — صاحب
+      // متجر يُعتمد طلبه كشبكة يبقى تاجراً وتُدار الشبكة من مساحته الأخرى.
+      bool roleUpgraded = false;
+      try {
+        final uRows = await d.query('users', where: 'id = ?', whereArgs: [reg.submittedByUserId]);
+        if (uRows.isNotEmpty && ((uRows.first['role'] ?? '') as String) == Roles.client) {
+          await d.update('users',
+              {'role': reg.isWifi ? Roles.network : Roles.delivery},
+              where: 'id = ?',
+              whereArgs: [reg.submittedByUserId]);
+          roleUpgraded = true;
+        }
+      } catch (_) {}
+
       await d.insert('notifications', {
         'userId': reg.submittedByUserId,
         'title': 'تم اعتماد تسجيلك',
-        'body': 'أهلاً بك! ${reg.companyName} أصبحت شريكاً معتمداً في A2Z — سنتواصل معك لتفعيل الخدمة.',
+        'body': roleUpgraded
+            ? 'أهلاً بك! ${reg.companyName} أصبحت شريكاً معتمداً في A2Z. '
+                'فعّلنا لك لوحة إدارة ${reg.isWifi ? 'شبكتك' : 'شركة التوصيل'} — سجّل الدخول من جديد للدخول إليها.'
+            : 'أهلاً بك! ${reg.companyName} أصبحت شريكاً معتمداً في A2Z — سنتواصل معك لتفعيل الخدمة.',
         'type': 'system',
         'read': 0,
         'createdAt': now,

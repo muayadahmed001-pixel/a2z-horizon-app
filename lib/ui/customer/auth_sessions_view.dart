@@ -391,8 +391,7 @@ class _AuthSessionsViewState extends State<AuthSessionsView> {
         if (privacy != null) ...[
           const SizedBox(height: 6),
           ServerNotice(
-              message:
-                  'التحويلات تكشف هوية المستلم كما هي (transferIdentityDisclosureUnchanged=true) — المعرّف البديل ليس تحويلاً موجهاً بالمعرّف (aliasTransferAvailable=false).',
+              message: 'التحويلات تكشف هوية المستلم كما هي عند التحويل برقم الهاتف — والمعرّف البديل لا يُستخدم موجهاً للتحويل.',
               error: false),
         ],
         const SizedBox(height: 24),
@@ -523,7 +522,7 @@ class _ClosureRequestPanelState extends State<_ClosureRequestPanel> {
             subtitle: 'صورة الالتزامات غير المسوية قبل أي طلب — العدّ فقط بلا أرصدة'),
         const SizedBox(height: 8),
         if (widget.blockers.isEmpty && widget.unavailable.isEmpty && scanComplete)
-          const ServerNotice(message: 'لا توجد التزامات مانعة حالياً (scanComplete=true).', error: false),
+          const ServerNotice(message: 'لا توجد التزامات مانعة حالياً.', error: false),
         if (!scanComplete)
           ServerNotice(message: 'الفحص غير مكتمل (${widget.unavailable.length} فحص غير متاح) — سيطلب مراجعة بشرية.'),
         for (final b in widget.blockers)
@@ -609,7 +608,7 @@ class _ClosureRequestPanelState extends State<_ClosureRequestPanel> {
           ),
         ],
         if (!requestAvailable && widget.latest == null)
-          const ServerNotice(message: 'الطلب غير متاح لحسابك (requestAvailable=false).'),
+          const ServerNotice(message: 'الطلب غير متاح لحسابك حالياً.'),
         const SizedBox(height: 12),
         if (widget.watchKey != null) _watchPanel(context),
         const SizedBox(height: 24),

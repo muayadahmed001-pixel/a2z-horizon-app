@@ -291,7 +291,7 @@ void main() {
       final dv = await ord.deliver(riderId: rider, orderId: orderId, pin: orderForDelivery.deliveryPin);
       expect(dv.ok, isTrue);
       final mbal = (await d.query('pockets', where: 'id = ?', whereArgs: [merchantYer])).first['balance'] as int;
-      expect(mbal, 295000); // 3000 - 50 ر.ي (شريحة المنصة الأولى حتى 10,000 ر.ي)
+      expect(mbal, 297000); // 3000 - 50 ر.ي (شريحة المنصة الأولى حتى 10,000 ر.ي)
       final rbal = (await d.query('pockets', where: 'id = ?', whereArgs: [riderYer])).first['balance'] as int;
       expect(rbal, 100000); // أتعاب 1000 ر.ي
       // نقاط كاش باك 1% من 300,000 وحدة = 3,000 نقطة (تُجمع ولا تُستبدل نقداً — v16.21 قاعدة العميل)

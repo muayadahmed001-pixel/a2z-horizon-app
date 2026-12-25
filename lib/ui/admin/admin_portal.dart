@@ -44,6 +44,7 @@ import 'admin_bank_module_view.dart';
 import 'admin_reconciliation_view.dart';
 import 'admin_settlements_view.dart';
 import 'admin_reservations_view.dart';
+import 'admin_platform_revenue_view.dart';
 import 'admin_deposited_cash_view.dart';
 import 'admin_escrow_review_view.dart';
 
@@ -128,6 +129,22 @@ class _AdminSettings extends StatelessWidget {
           roleLabel: 'إدارة المنصة',
           avatar: '🛡️',
           kyc: me?.kyc,
+        ),
+
+        // ============ العوائد (v16.51 — طلب العميل) ============
+        A2ZSettingsGroup(
+          icon: Icons.savings_rounded,
+          title: 'عوائد المنصة',
+          subtitle: 'رسوم المنصة من كل عملية — رصيد قابل للتسوية',
+          tiles: [
+            A2ZSettingsTile(
+              icon: Icons.savings_rounded,
+              title: 'العوائد من العمليات',
+              subtitle: 'جيب الرسوم: 1% من كل طلب يقبله التاجر لحظة قبوله + 0.5% توصيل من العميل',
+              tint: A2Z.gold,
+              onTap: () => _push(context, const AdminPlatformRevenueView()),
+            ),
+          ],
         ),
 
         // ============ النظام ============

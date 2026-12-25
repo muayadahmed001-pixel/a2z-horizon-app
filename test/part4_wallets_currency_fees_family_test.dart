@@ -134,26 +134,18 @@ void main() {
       await rawDb.close();
     });
 
-    test('1. حساب رسوم المنصة المتدرجة بدقة وفق الشرائح الخمس', () {
-      // شريحة 1: حتى 10,000 ر.ي (1,000,000 فلس) -> 50 ر.ي (5,000 فلس)
-      expect(calculateTieredPlatformCommission(500000), 5000);
-      expect(calculateTieredPlatformCommission(1000000), 5000);
+    test('1. رسوم المنصة على التاجر 1% ثابتة من قيمة الطلب (v16.51)', () {
+      // مثال العميل: سلة 5,000 ر.ي → رسوم 50 ر.ي وصافي التاجر 4,950 ر.ي
+      expect(calculateTieredPlatformCommission(500000), 5000); // 5,000 ر.ي → 50
+      expect(calculateTieredPlatformCommission(1000000), 10000); // 10,000 → 100
+      expect(calculateTieredPlatformCommission(2500000), 25000); // 25,000 → 250
+      expect(calculateTieredPlatformCommission(5000000), 50000); // 50,000 → 500
+      expect(calculateTieredPlatformCommission(10000000), 100000); // 100,000 → 1,000
+      expect(calculateTieredPlatformCommission(35000000), 350000); // 350,000 → 3,500
 
-      // شريحة 2: أكثر من 10,000 إلى 25,000 ر.ي -> 80 ر.ي (8,000 فلس)
-      expect(calculateTieredPlatformCommission(1000100), 8000);
-      expect(calculateTieredPlatformCommission(2500000), 8000);
-
-      // شريحة 3: أكثر من 25,000 إلى 50,000 ر.ي -> 100 ر.ي (10,000 فلس)
-      expect(calculateTieredPlatformCommission(2500100), 10000);
-      expect(calculateTieredPlatformCommission(5000000), 10000);
-
-      // شريحة 4: أكثر من 50,000 إلى 100,000 ر.ي -> 180 ر.ي (18,000 فلس)
-      expect(calculateTieredPlatformCommission(5000100), 18000);
-      expect(calculateTieredPlatformCommission(10000000), 18000);
-
-      // شريحة 5: أكثر من 100,000 ر.ي -> 200 ر.ي (20,000 فلس)
-      expect(calculateTieredPlatformCommission(10000100), 20000);
-      expect(calculateTieredPlatformCommission(35000000), 20000);
+      // رسوم العميل 0.5% على التوصيل حصراً
+      expect(customerDeliveryPlatformFee(500000, isDelivery: true), 2500); // 5,000 → 25
+      expect(customerDeliveryPlatformFee(500000, isDelivery: false), 0); // سفري/ذاتي
     });
 
     test('2. تسوية رصيد الفرع التشغيلي وطلب السحب متعدد القنوات (BANK, WALLET, AGENT)', () async {
@@ -189,9 +181,9 @@ void main() {
       final deliv = await ord.deliver(riderId: riderUserId, orderId: orderId, pin: (await repo.order(orderId)).deliveryPin);
       expect(deliv.ok, isTrue);
 
-      // Net merchant balance: 20,000 YER - 80 YER commission = 19,920 YER = 1,992,000 فلس
+      // Net merchant balance: 20,000 YER - 1% (200 YER) commission = 19,800 YER = 1,980,000 فلس
       final s = await repo.store(storeId);
-      expect(s.balance, equals(1992000));
+      expect(s.balance, equals(1980000));
 
       // Attempt payout exceeding balance -> should fail
       final excessPayout = await ord.requestStorePayout(
@@ -230,7 +222,7 @@ void main() {
       expect(approveRes.ok, isTrue);
 
       final storeAfter = await repo.store(storeId);
-      expect(storeAfter.balance, equals(1992000 - 1000000));
+      expect(storeAfter.balance, equals(1980000 - 1000000));
     });
 
     test('3. الحساب العائلي المقيد: منع الإيداع والسحب الذاتي، وإتاحة تمويل واسترداد رب الأسرة', () async {

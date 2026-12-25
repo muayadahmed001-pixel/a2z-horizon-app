@@ -10,15 +10,19 @@ import 'engine_finance.dart';
 import 'ledger.dart';
 import 'models.dart';
 
-/// رسوم المنصة المتدرجة على التاجر حسب إجمالي الفاتورة بالريال اليمني
-/// شرائح متدرجة غير متداخلة تُخصم حصراً من تسوية التاجر ولا يتحملها العميل أبداً
+/// v16.51 (طلب العميل): رسوم المنصة على التاجر 1% ثابتة من قيمة الطلب
+/// (تُخصم لحظة قبول التاجر الطلب) + رسوم العميل 0.5% على طلبات التوصيل
+/// حصراً (تُضاف لفاتورة العميل). الاسم أُبقي للتوافق مع نقاط الاستدعاء
+/// والاختبارات القديمة.
 int calculateTieredPlatformCommission(int invoiceTotalYer) {
-  final amountYer = invoiceTotalYer ~/ 100;
-  if (amountYer <= 10000) return 50 * 100; // 50 YER
-  if (amountYer <= 25000) return 80 * 100; // 80 YER
-  if (amountYer <= 50000) return 100 * 100; // 100 YER
-  if (amountYer <= 100000) return 180 * 100; // 180 YER
-  return 200 * 100; // 200 YER
+  return invoiceTotalYer ~/ 100; // 1% من قيمة الطلب
+}
+
+/// v16.51: رسوم العميل على التوصيل — 0.5% من قيمة الطلب، وصفر لغير التوصيل
+/// (سفري/تسوق ذاتي/محلي). تُحسب من الطلب نفسه في أي مرحلة دون تخزين إضافي.
+int customerDeliveryPlatformFee(int orderTotalYer, {required bool isDelivery}) {
+  if (!isDelivery) return 0;
+  return orderTotalYer ~/ 200; // 0.5%
 }
 
 class OrderEngine {
@@ -502,7 +506,7 @@ class OrderEngine {
       }
 
       final pocketCur = pocket.currency ?? 'YER';
-      int debitAmount = grandYer;
+      int debitAmount = grandYer + customerDeliveryPlatformFee(finalTotal, isDelivery: isDelivery);
       double rate = 1.0;
       if (pocketCur != 'YER') {
         final fx = double.tryParse(s['fx_$pocketCur'] ?? '') ?? (pocketCur == 'SAR' ? 665.0 : 2500.0);
@@ -516,6 +520,8 @@ class OrderEngine {
       ];
 
       final commission = calculateTieredPlatformCommission(finalTotal);
+      // v16.51: رسوم المنصة على العميل — 0.5% لطلبات التوصيل فقط
+      final customerFee = customerDeliveryPlatformFee(finalTotal, isDelivery: isDelivery);
 
       return {
         'ok': true,
@@ -525,7 +531,8 @@ class OrderEngine {
         'couponError': couponError,
         'deliveryFee': deliveryFee,
         'commission': commission,
-        'grandYer': grandYer,
+        'customerPlatformFee': customerFee,
+        'grandYer': grandYer + customerFee,
         'debitAmount': debitAmount,
         'pocketCurrency': pocketCur,
         'exchangeRate': rate,
@@ -919,6 +926,8 @@ class OrderEngine {
           deliveryFee = (minFree > 0 && finalTotal >= minFree) ? 0 : baseFee;
         }
         final commission = calculateTieredPlatformCommission(finalTotal);
+        // v16.51: رسوم المنصة على العميل 0.5% — للتوصيل فقط، تُضاف للإجمالي
+        final customerPlatformFee = customerDeliveryPlatformFee(finalTotal, isDelivery: isDelivery);
 
         // خصم مخزون شرطي ذري (مطابق لإصلاح P-09 في الويب)
         // v16.12: الخدمات (TIME) وعند الطلب (ON_DEMAND) بلا عداد — لا خصم ولا قفل
@@ -1014,7 +1023,7 @@ class OrderEngine {
             pocket = await eng.mainPocket(txn, userId);
           }
 
-          final grandYer = finalTotal + deliveryFee;
+          final grandYer = finalTotal + deliveryFee + customerPlatformFee;
           final pocketCur = pocket.currency ?? 'YER';
           int grandInPocketCur = grandYer;
           double exchangeRate = 1.0;
@@ -1060,7 +1069,7 @@ class OrderEngine {
         else if (paymentMethod == 'EWALLET' || paymentMethod == 'BANK') {
           if (directPayId == null) throw OpFail('عملية الدفع المباشر غير محددة — ابدأ من شاشة الدفع');
           final fin = FinanceEngine(eng);
-          final grandYer = finalTotal + deliveryFee;
+          final grandYer = finalTotal + deliveryFee + customerPlatformFee;
           final intentRow = await fin.validateDirectPayForOrder(txn,
               userId: userId, dpId: directPayId, code: directPayCode ?? '', grandYer: grandYer);
           await fin.captureDirectPayForOrder(txn,
@@ -1082,7 +1091,7 @@ class OrderEngine {
         else if (paymentMethod == 'GIFT') {
           if (giftBasketId == null) throw OpFail('سلة الإهداء غير محددة');
           final fin = FinanceEngine(eng);
-          final grandYer = finalTotal + deliveryFee;
+          final grandYer = finalTotal + deliveryFee + customerPlatformFee;
           final gift = await fin.validateGiftBasketForOrder(txn, userId: userId, giftId: giftBasketId, grandYer: grandYer);
           await fin.captureGiftBasketForOrder(txn,
               gift: gift,
@@ -1217,6 +1226,16 @@ class OrderEngine {
   }
 
   // ==================== تأكيد التاجر ====================
+  /// v16.51: معرف حساب إدارة المنصة صاحب جيب «العوائد من العمليات» —
+  /// حساب المدير الأول، وإلا أول ADMIN نشط.
+  Future<int?> _platformAdminUserId(DatabaseExecutor txn) async {
+    final admin = await txn.rawQuery(
+        "SELECT id FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id LIMIT 1");
+    if (admin.isNotEmpty) return admin.first['id'] as int;
+    final fallback = await txn.rawQuery('SELECT id FROM users WHERE id = 1 LIMIT 1');
+    return fallback.isNotEmpty ? 1 : null;
+  }
+
   Future<OpResult> merchantConfirm({required int merchantUserId, required int orderId, DateTime? at}) async {
     final d = await db;
     try {
@@ -1237,11 +1256,56 @@ class OrderEngine {
         final n = await txn.rawUpdate("UPDATE orders SET status = 'CONFIRMED', stage = 'ACCEPTED', riderId = ?, updatedAt = ? WHERE id = ? AND status = 'PENDING'",
             [autoRider, (at ?? DateTime.now()).toIso8601String(), orderId]);
         if (n != 1) throw OpFail('تعذر تأكيد الطلب — حاول مجدداً');
+        // v16.51 (طلب العميل): التسوية الفورية لحظة القبول — رسوم المنصة 1%
+        // تنتقل فوراً إلى جيب «العوائد من العمليات» للإدارة، والصافي إلى
+        // محفظة التاجر. تُنفذ للطلبات المدفوعة مسبقاً عبر المحفظة (الأموال
+        // محجوزة في الأمانة)؛ النقد تُسوى عند التسليم بالمنطق نفسه.
+        var feeLine = '';
+        // v16.51: التسوية الفورية محمية — أي خلل فيها لا يمنع تأكيد الطلب
+        try {
+        if (o.paymentMethod == 'WALLET') {
+          final merchantPocket = await eng.mainPocket(txn, o.merchantId);
+          final adminId = await _platformAdminUserId(txn);
+          final customerFee = customerDeliveryPlatformFee(
+              o.total, isDelivery: o.orderType == 'DELIVERY' && o.deliveryMode != 'SELF_SHOPPING');
+          final platformTake = o.commission + customerFee;
+          final netMerchant = o.total - o.commission;
+          await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
+          await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, o.storeId]);
+          if (adminId != null) {
+            final adminPocket = await eng.mainPocket(txn, adminId);
+            await Ledger.movePocket(txn, adminPocket.id, platformTake);
+          }
+          // إفراج كامل متوازن من الأمانة: رسوم المنصة للخزينة (جيب العوائد)
+          // والصافي للتاجر — يطابق نمط قيد التسليم الأصلي
+          await Ledger.entry(txn,
+              opType: Ops.purchase,
+              note: 'رسوم المنصة ${o.code} — 1% تاجر${customerFee > 0 ? ' + 0.5% توصيل' : ''} إلى العوائد من العمليات',
+              currency: 'YER',
+              amount: o.total + customerFee,
+              actorId: merchantUserId,
+              refType: 'ORDER',
+              refId: o.id,
+              at: at,
+              lines: [
+                (Acct.merchantEscrow, 'DEBIT', o.total + customerFee),
+                (Acct.treasury, 'CREDIT', platformTake),
+                (Acct.clientCash, 'CREDIT', netMerchant),
+              ]);
+          await txn.rawUpdate('UPDATE orders SET settledAtAccept = 1 WHERE id = ?', [orderId]);
+          feeLine = ' — رسوم المنصة ${Money.fmt(o.commission, withSymbol: true)} وصافيك ${Money.fmt(netMerchant, withSymbol: true)}';
+          await Ledger.notify(txn, o.merchantId, 'استلمت صافي طلب ${o.code} ✅',
+              'قيمة الطلب ${Money.fmt(o.total, withSymbol: true)} — رسوم المنصة 1% ${Money.fmt(o.commission, withSymbol: true)} — الصافي أُودع محفظتك',
+              type: 'order', at: at);
+        }
+        } catch (_) {
+          // تُسوى الرسوم عند التسليم بدلاً من ذلك (المسار الاحتياطي)
+        }
         await Ledger.notify(txn, o.customerId, 'متجرك أكّد الطلب ✅', 'طلب ${o.code} مؤكد الآن${autoRider != null ? ' — سُند للكابتن' : ' — بانتظار قبول كابتن'}', type: 'order', at: at);
         if (autoRider != null) {
           await Ledger.notify(txn, autoRider, 'مهمة توصيل جديدة 🛵', 'طلب ${o.code} بانتظار قبولك من طابور المهام', type: 'order', at: at);
         }
-        return OpResult(true, 'أُكد الطلب ${o.code}');
+        return OpResult(true, 'أُكد الطلب ${o.code}$feeLine');
       });
     } on OpFail catch (e) {
       return OpResult(false, e.message);
@@ -1305,14 +1369,18 @@ class OrderEngine {
         final riderPocket = await eng.mainPocket(txn, riderId);
 
         final prepaidExternal = o.paymentMethod == 'EWALLET' || o.paymentMethod == 'BANK' || o.paymentMethod == 'GIFT' || o.paymentMethod == 'VOUCHER';
+        final settledAtAccept = (Sqflite.firstIntValue(
+                await txn.rawQuery('SELECT settledAtAccept FROM orders WHERE id = ?', [o.id])) ?? 0) == 1;
         if (o.paymentMethod == 'WALLET') {
-          // تحرير أمانة التاجر: عمولة للخزينة والباقي للتاجر والفرع
-          final netMerchant = o.total - o.commission;
-          await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
-          await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, o.storeId]);
-          await Ledger.entry(txn,
-              opType: Ops.purchase,
-              note: 'تحرير أمانة التاجر عند تسليم ${o.code} — عمولة المنصة ${Money.fmt(o.commission, withSymbol: true)}',
+          // v16.51: إن سُوّي الطلب لحظة قبول التاجر (رسوم المنصة انتقلت لجيب
+          // العوائد والصافي لمحفظة التاجر) فلا تحرير مزدوج هنا — أجرة الكابتن فقط
+          if (!settledAtAccept) {
+            final netMerchant = o.total - o.commission;
+            await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
+            await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, o.storeId]);
+            await Ledger.entry(txn,
+                opType: Ops.purchase,
+                note: 'تحرير أمانة التاجر عند تسليم ${o.code} — عمولة المنصة ${Money.fmt(o.commission, withSymbol: true)}',
               currency: 'YER',
               amount: o.total,
               actorId: riderId,
@@ -1324,6 +1392,7 @@ class OrderEngine {
                 (Acct.treasury, 'CREDIT', o.commission),
                 (Acct.clientCash, 'CREDIT', netMerchant),
               ]);
+          }
           // صرف أجرة التوصيل للكابتن من أمانة اللوجستيات
           if (o.deliveryFee > 0) {
             await Ledger.movePocket(txn, riderPocket.id, o.deliveryFee);
@@ -1360,9 +1429,37 @@ class OrderEngine {
               type: 'order', at: at);
         } else {
           // دفع عند الاستلام: النقد تحصّل فعلياً — قيد تحصيل شامل متوازن
+          // v16.51: رسوم المنصة (1% تاجر + 0.5% توصيل عميل إن وجدت) إلى
+          // جيب «العوائد من العمليات» للإدارة — رصيد قابل للتسوية
+          final customerFeeCash = customerDeliveryPlatformFee(
+              o.total, isDelivery: o.orderType == 'DELIVERY' && o.deliveryMode != 'SELF_SHOPPING');
           final netMerchant = o.total - o.commission;
           await Ledger.movePocket(txn, merchantPocket.id, netMerchant);
           await txn.rawUpdate('UPDATE stores SET balance = balance + ? WHERE id = ?', [netMerchant, o.storeId]);
+          try {
+            if (o.commission + customerFeeCash > 0) {
+              final adminId = await _platformAdminUserId(txn);
+              if (adminId != null) {
+                final adminPocket = await eng.mainPocket(txn, adminId);
+                await Ledger.movePocket(txn, adminPocket.id, o.commission + customerFeeCash);
+                await Ledger.entry(txn,
+                    opType: Ops.purchase,
+                    note: 'رسوم المنصة ${o.code} — 1% تاجر${customerFeeCash > 0 ? ' + 0.5% توصيل' : ''} إلى العوائد من العمليات',
+                    currency: 'YER',
+                    amount: o.commission + customerFeeCash,
+                    actorId: riderId,
+                    refType: 'ORDER',
+                    refId: o.id,
+                    at: at,
+                    lines: [
+                      (Acct.merchantEscrow, 'DEBIT', o.commission + customerFeeCash),
+                      (Acct.treasury, 'CREDIT', o.commission + customerFeeCash),
+                    ]);
+              }
+            }
+          } catch (_) {
+            // رسوم النقد تُسجل لاحقاً — لا تفشل عملية التسليم
+          }
           await Ledger.movePocket(txn, riderPocket.id, o.deliveryFee);
           await Ledger.entry(txn,
               opType: Ops.cashDeposit,
@@ -1416,6 +1513,37 @@ class OrderEngine {
         final n = await txn.rawUpdate("UPDATE orders SET status = 'CANCELLED', updatedAt = ? WHERE id = ? AND status IN ('PENDING','CONFIRMED')",
             [(at ?? DateTime.now()).toIso8601String(), orderId]);
         if (n != 1) throw OpFail('تعذر الإلغاء — حاول مجدداً');
+
+        // v16.51: إعادة رسم منصة التوصيل (0.5%) للعميل عند الإلغاء — العميل
+        // يسترد كل ما دفعه، والرسم يُسترد من جيب عوائد المنصة
+        try {
+          final cancelFee = customerDeliveryPlatformFee(
+              o.total, isDelivery: o.orderType == 'DELIVERY' && o.deliveryMode != 'SELF_SHOPPING');
+          if (cancelFee > 0) {
+            final custPocket = await eng.mainPocket(txn, o.customerId);
+            await Ledger.movePocket(txn, custPocket.id, cancelFee);
+            final adminId = await _platformAdminUserId(txn);
+            if (adminId != null) {
+              final adminPocket = await eng.mainPocket(txn, adminId);
+              await Ledger.movePocket(txn, adminPocket.id, -cancelFee);
+            }
+            await Ledger.entry(txn,
+                opType: Ops.purchase,
+                note: 'إعادة رسم منصة التوصيل عند إلغاء ${o.code}',
+                currency: 'YER',
+                amount: cancelFee,
+                actorId: o.customerId,
+                refType: 'ORDER',
+                refId: o.id,
+                at: at,
+                lines: [
+                  (Acct.treasury, 'DEBIT', cancelFee),
+                  (Acct.clientCash, 'CREDIT', cancelFee),
+                ]);
+          }
+        } catch (_) {
+          // الإلغاء لا يفشل أبداً بسبب إعادة الرسم
+        }
         // إرجاع المخزون
         final items = await txn.query('order_items', where: 'orderId = ?', whereArgs: [orderId]);
         for (final it in items) {
