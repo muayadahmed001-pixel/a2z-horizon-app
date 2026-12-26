@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import 'merchant_staff_server_view.dart';
 
 class MerchantStaffView extends StatefulWidget {
   final int? initialStoreId;
@@ -545,6 +546,15 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+
+    // v16.46.1: مالك مع جلسة خادم حية → إدارة الفريق بعقد الدعوات الخادمي
+    // (staff-team/staff-invite/remove-staff) — النمط الموثق بموافقة الموظف.
+    // الوضع المحلي بلا خادم يبقى على الإدارة المحلية كما هي
+    final isOwner = app.apiMerchantRoles.any((r) => r['role'] == 'OWNER');
+    if (app.serverOnline && isOwner) {
+      return const MerchantStaffServerView();
+    }
+
     final me = app.me!;
 
     return Scaffold(

@@ -3071,6 +3071,12 @@ class Repo {
       }
 
       final existing = await d.query('orders', where: 'id = ?', whereArgs: [localId], limit: 1);
+      // v16.46.1: أجرة التوصيل الحقيقية من الخادم (كانت 0 فيُضلل الكابتن
+      // وواجهة الأرباح) + طريقة الدفع الحقيقية (نقداً عند الاستلام أم محفظة)
+      // + مرحلة الرحلة كما هي على الخادم (تنتقل بين الأجهزة)
+      final feeMinor = Money.parseCur((o['deliveryFee'] ?? '0').toString(), cur: (o['currency'] ?? 'YER').toString());
+      final payMethod = ((o['paymentMethod'] ?? 'WALLET').toString().toUpperCase() == 'CASH') ? 'CASH' : 'WALLET';
+      final serverStage = _normalizeServerStage(o['deliveryStage']) ?? serverStatusToStage(status);
       if (existing.isEmpty) {
         await d.insert('orders', {
           'id': localId,
@@ -3080,11 +3086,11 @@ class Repo {
           'merchantId': merchantUserId,
           'riderId': riderId,
           'total': totalMinor < 0 ? 0 : totalMinor,
-          'deliveryFee': 0,
+          'deliveryFee': feeMinor < 0 ? 0 : feeMinor,
           'commission': 0,
-          'paymentMethod': 'WALLET',
+          'paymentMethod': payMethod,
           'status': status,
-          'stage': serverStatusToStage(status),
+          'stage': serverStage,
           'deliveryPin': '1234',
           'orderType': 'DELIVERY',
           'address': (o['address'] ?? '').toString(),
@@ -3102,8 +3108,17 @@ class Repo {
           // ترحيل الصفوف القديمة التي كُتبت فيها الحالة كمرحلة حرفياً (IN_DELIVERY وغيرها)
           await d.update('orders', {'stage': serverStatusToStage(status)}, where: 'id = ?', whereArgs: [localId]);
         }
+        // v16.46.1: المرحلة الحقيقية من الخادم تُسبق ترجمة الحالة — الخادم هو
+        // مصدر الحقيقة المشترك بين أجهزة الكابتن والتاجر (يتحدث عبر driver-stage)
+        if (_normalizeServerStage(o['deliveryStage']) != null) {
+          await d.update('orders', {'stage': serverStage, 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
+        }
         if (riderId != null && row['riderId'] == null) {
           await d.update('orders', {'riderId': riderId}, where: 'id = ?', whereArgs: [localId]);
+        }
+        // v16.46.1: ترقية الصفوف القديمة التي كُتبت بأجرة 0 وطريقة دفع افتراضية
+        if ((row['deliveryFee'] as int? ?? 0) == 0 && feeMinor > 0) {
+          await d.update('orders', {'deliveryFee': feeMinor, 'paymentMethod': payMethod}, where: 'id = ?', whereArgs: [localId]);
         }
       }
 
@@ -3144,6 +3159,27 @@ class Repo {
     final rows = await d.query('remote_orders', where: 'localOrderId = ?', whereArgs: [localOrderId], limit: 1);
     if (rows.isEmpty) return null;
     return rows.first['remoteId'] as String?;
+  }
+
+  /// v16.46.1: مرحلة رحلة الخادم إن وردت صالحة — null إذا لم تُرسل أو كانت
+  /// قيمة غير معروفة فنسقط لترجمة الحالة
+  String? _normalizeServerStage(dynamic raw) {
+    const known = {
+      'ACCEPTED', 'HEADING_TO_STORE', 'ARRIVED_STORE', 'PICKED_UP',
+      'HEADING_TO_CLIENT', 'ARRIVED_CLIENT', 'DELIVERED', 'ISSUE_REPORTED',
+    };
+    final s = (raw ?? '').toString().toUpperCase();
+    return known.contains(s) ? s : null;
+  }
+
+  /// v16.46.1: تحديث مرحلة رحلة التوصيل لطلب منسوخ من الخادم — المرحلة
+  /// ملك الخادم (تنتقل بين أجهزة الكابتن والتاجر والعميل) وتُنسخ حرفياً
+  Future<void> setServerOrderStage(String remoteId, String stage) async {
+    final d = await db;
+    final rows = await d.query('remote_orders', where: 'remoteId = ?', whereArgs: [remoteId], limit: 1);
+    if (rows.isEmpty) return;
+    final localId = rows.first['localOrderId'] as int;
+    await d.update('orders', {'stage': stage, 'updatedAt': DateTime.now().toIso8601String()}, where: 'id = ?', whereArgs: [localId]);
   }
 
   /// تحديث حالة الطلب المحلي المنسوخ بعد تنفيذ إجراء على الخادم

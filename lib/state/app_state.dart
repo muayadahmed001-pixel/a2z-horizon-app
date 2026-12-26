@@ -73,6 +73,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// SQLite المحلية فقط عند بناء البوابات المتاحة
   List<Map<String, String>> apiMerchantRoles = [];
 
+  /// v16.46.1: ملف الكابتن الخادمي (/orders/driver-profile) — حالة التوفر
+  /// والمركبة من مصدر خادمي واحد حتى تسري على كل الأجهزة والطابور نفسه.
+  /// null = لا يوجد ملف (غير مسجّل كابتن أو وضع محلي بلا خادم)
+  Map<String, dynamic>? apiDriverProfile;
+
+  /// آخر إيصال تسليم من الخادم (قيد أجرة التوصيل 2105) — يعرضه سجل الأرباح
+  Map<String, dynamic>? lastServerDeliveryReceipt;
+
   /// توجيه تلقائي مرة واحدة بعد تسجيل الدخول أو استعادة الجلسة، ثم يصبح
   /// التنقل بين البوابات حرًا بدون قفزات عند كل تحديث (إصلاح إحباط التاجر)
   bool _pendingAutoRoute = false;
@@ -1032,9 +1040,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// تنفيذ إجراء طلب (تأكيد/إلغاء/تسليم/قبول) على الخادم إن كان الطلب منسوخاً
-  /// منه — يرجع null إذا كان الطلب محلياً أصيلاً (ليس من الخادم) ليمرر الاستدعاء
-  /// للمحرك المحلي، أو عند تعذر الوصول للخادم
+  /// تنفيذ إجراء طلب (تأكيد/إلغاء/تسليم/قبول/مرحلة/بلاغ) على الخادم إن كان
+  /// الطلب منسوخاً منه — يرجع null إذا كان الطلب محلياً أصيلاً (ليس من
+  /// الخادم) ليمرر الاستدعاء للمحرك المحلي، أو عند تعذر الوصول للخادم
   Future<OpResult?> serverOrderAction(int localOrderId, String action, {Map<String, dynamic> extra = const {}}) async {
     if (me == null) return null;
     String? remoteId;
@@ -1045,6 +1053,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (remoteId == null) return null;
     final String endpoint;
+    final Map<String, dynamic> payload = {...extra, 'orderId': remoteId};
+    // التسليم وبلاغ التعثر عمليتان نقديتان مقيدتان — يلزمهما مفتاح idempotency
+    // كي لا يتكرر القيد عند إعادة المحاولة بعد انقطاع الشبكة
+    String? idempotencyKey;
     switch (action) {
       case 'confirm':
         endpoint = Endpoints.confirmOrder;
@@ -1054,24 +1066,61 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         break;
       case 'deliver':
         endpoint = Endpoints.deliverOrder;
+        idempotencyKey = ApiClient.generateIdempotencyKey();
         break;
       case 'driver-accept':
         endpoint = Endpoints.driverAccept;
+        break;
+      case 'driver-stage':
+        endpoint = Endpoints.driverStage;
+        break;
+      case 'driver-issue':
+        endpoint = Endpoints.driverIssue;
+        idempotencyKey = ApiClient.generateIdempotencyKey();
+        break;
+      case 'driver-location':
+        endpoint = Endpoints.driverLocation;
         break;
       default:
         return null;
     }
     try {
-      final res = await ApiClient.instance.post(endpoint, data: {...extra, 'orderId': remoteId});
+      final res = await ApiClient.instance.post(endpoint, data: payload, idempotencyKey: idempotencyKey);
       if (res['ok'] == true) {
         final statusByAction = {'confirm': 'CONFIRMED', 'cancel': 'CANCELLED', 'deliver': 'DELIVERED', 'driver-accept': 'IN_DELIVERY'};
         final st = statusByAction[action];
         if (st != null) {
           await repo.setServerOrderStatus(remoteId, st);
           if (st == 'CONFIRMED') unawaited(_syncServerOrdersFromApi());
+          if (st == 'IN_DELIVERY') {
+            // القبول يبدأ الرحلة من المتجر — مطابق deliveryStage الخادم
+            await repo.setServerOrderStage(remoteId, 'HEADING_TO_STORE');
+          }
+        }
+        if (action == 'driver-stage') {
+          // المرحلة ملك الخادم (تنتقل بين الأجهزة) — ننسخها حرفياً محلياً
+          await repo.setServerOrderStage(remoteId, (payload['stage'] ?? '').toString().toUpperCase());
+        }
+        if (action == 'driver-issue') {
+          await repo.setServerOrderStage(remoteId, 'ISSUE_REPORTED');
+        }
+        if (action == 'deliver') {
+          lastServerDeliveryReceipt = (res['feeEntryNumber'] != null || res['payoutEntryNumber'] != null)
+              ? Map<String, dynamic>.from(res)
+              : null;
         }
         notifyListeners();
-        return OpResult(true, 'نُفّذ الإجراء على الخادم بنجاح ✅');
+        var msg = 'نُفّذ الإجراء على الخادم بنجاح ✅';
+        if (action == 'deliver') {
+          final fee = res['feeEntryNumber'];
+          final payout = res['payoutEntryNumber'];
+          if (fee != null) {
+            msg = payout != null
+                ? 'تم التسليم ✅ — قيد الأجرة #$fee وقيد الصرف #$payout'
+                : 'تم التسليم ✅ — قيد الأجرة #$fee';
+          }
+        }
+        return OpResult(true, msg);
       }
       final msg = (res['message'] ?? res['error'] ?? 'تعذر تنفيذ الإجراء على الخادم').toString();
       return OpResult(false, msg);
@@ -1079,6 +1128,105 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return OpResult(false, ServerErrors.message(e));
     } catch (_) {
       // انقطاع اتصال — نسقط للمحرك المحلي
+      return null;
+    }
+  }
+
+  /// v16.46.1: نسخة عامة تستدعيها بوابة الكابتن عند فتحها — تحديث ملف
+  /// التوفر فور الدخول دون انتظار تحديث الجلسة الكامل
+  Future<void> syncDriverProfile() => _syncDriverProfileFromApi();
+
+  /// v16.46.1: سحب ملف الكابتن من الخادم (التوفر/المركبة/النطاق) — يُستدعى
+  /// مع كل تحديث للجلسة إن كان للمستخدم دور DRIVER خادمي. فشل الجلب صامت
+  /// (المحلي يبقى المرجع الاحتياطي) وليس خطيراً على بقية التطبيق
+  Future<void> _syncDriverProfileFromApi() async {
+    final isDriver = apiMerchantRoles.any((r) => r['role'] == 'DRIVER');
+    if (!isDriver) {
+      apiDriverProfile = null;
+      return;
+    }
+    try {
+      final res = await ApiClient.instance.get(Endpoints.driverProfile);
+      if (res['ok'] == true && res['available'] != null) {
+        apiDriverProfile = Map<String, dynamic>.from(res);
+        // مطابقة محلية دائمة: إن كان الخادم يراه متاحاً فالمحلي متاح أيضاً —
+        // الطابور الخادمي لا يعرض شيئاً لغير المتاح أصلاً
+        final localKey = 'rider_online_${me!.id}';
+        try {
+          final cur = await repo.setting(localKey);
+          if ((res['available'] as bool) && cur == null) {
+            await repo.saveSetting(localKey, '1');
+          } else if (!(res['available'] as bool) && (cur ?? '1') == '1') {
+            await repo.saveSetting(localKey, '0');
+          }
+        } catch (_) {}
+      } else {
+        apiDriverProfile = null;
+      }
+    } catch (_) {
+      // الخادم غير متاح الآن — يبقى آخر ملف معروف
+    }
+  }
+
+  /// v16.46.1: حفظ حالة توفر الكابتن ومركبته — على الخادم أولاً (مصدر واحد
+  /// لكل الأجهزة والطابور) ثم محلياً؛ null = الخادم غير متاح فالمحلي فقط
+  Future<OpResult> setDriverProfile({
+    required bool available,
+    String? vehicleType,
+    String? plate,
+    String? rangeLabel,
+  }) async {
+    // حفظ محلي دائم (وضع بلا خادم)
+    final id = me?.id;
+    if (id != null) {
+      try {
+        await repo.saveSetting('rider_online_$id', available ? '1' : '0');
+        if (vehicleType != null) await repo.saveSetting('rider_vehicle_$id', vehicleType);
+        if (plate != null) await repo.saveSetting('rider_plate_$id', plate);
+        if (rangeLabel != null) await repo.saveSetting('rider_range_$id', rangeLabel);
+      } catch (_) {}
+    }
+    // مسار الخادم — إن توفرت جلسة خادمية ودور DRIVER
+    final isDriver = apiMerchantRoles.any((r) => r['role'] == 'DRIVER');
+    if (!isDriver || !serverOnline) {
+      if (apiDriverProfile != null) {
+        apiDriverProfile = {...apiDriverProfile!, 'available': available};
+      }
+      notifyListeners();
+      return OpResult(true, available ? 'أنت متاح الآن' : 'تم إيقاف الاستقبال');
+    }
+    try {
+      final body = <String, dynamic>{'available': available};
+      final prev = apiDriverProfile;
+      body['vehicleType'] = vehicleType ?? prev?['vehicleType'];
+      body['plate'] = plate ?? prev?['plate'];
+      body['rangeLabel'] = rangeLabel ?? prev?['rangeLabel'];
+      final res = await ApiClient.instance.post(Endpoints.driverProfile, data: body);
+      if (res['ok'] == true) {
+        apiDriverProfile = {...?prev, 'available': res['available'] ?? available};
+        notifyListeners();
+        return OpResult(true, available ? 'أنت متاح الآن — ظهرت لك مهام فروعك' : 'تم إيقاف استقبال المهام');
+      }
+      return OpResult(false, (res['message'] ?? 'تعذر حفظ حالة التوفر على الخادم').toString());
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (_) {
+      return OpResult(true, available ? 'أنت متاح الآن (محلياً — الخادم غير متاح)' : 'تم الإيقاف محلياً');
+    }
+  }
+
+  /// v16.46.1: سجل توصيلات الكابتن من الخادم (/orders/driver-history) مع
+  /// أرقام قيود الأجرة الحقيقية — null يعني: لا خادم/لا دور، استخدم المحلي
+  Future<List<Map<String, dynamic>>?> serverDriverHistory() async {
+    final isDriver = apiMerchantRoles.any((r) => r['role'] == 'DRIVER');
+    if (!isDriver || !serverOnline) return null;
+    try {
+      final res = await ApiClient.instance.get(Endpoints.driverHistory);
+      if (res['ok'] == true && res['orders'] is List) {
+        return (res['orders'] as List).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+      }
+      return null;
+    } catch (_) {
       return null;
     }
   }
@@ -1549,6 +1697,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       // تكن تُجلب من /orders/store-orders و /orders/driver-queue أبداً، فيرى
       // التاجر/الكابتن إشعاراً بطلب ولا يجد الطلب في القائمة
       unawaited(_syncServerOrdersFromApi());
+
+      // v16.46.1: ملف الكابتن الخادمي (توفر/مركبة) — بعد امتلاك الأدوار
+      unawaited(_syncDriverProfileFromApi());
 
       // v16.1 إصلاح جوهري: سحب إشعارات الخادم إلى التخزين المحلي قبل حساب غير المقروء —
       // إشعارات الخادم (اعتماد الانضمام/التسجيل، تمويل الوكيل، KYC…) لم تكن تصل للتطبيق إطلاقاً

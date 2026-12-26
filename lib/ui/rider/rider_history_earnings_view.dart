@@ -183,6 +183,11 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                 ),
                 const SizedBox(height: 16),
 
+                // v16.46.1: قيود أجور التوصيل الدفترية من الخادم — رقم قيد
+                // الأجرة الحقيقي (2105) لكل تسليم كما في دفاتر الأنظمة العالمية؛
+                // يختفي تلقائياً في الوضع المحلي بلا خادم
+                _ServerFeeEntriesCard(),
+
                 // بطاقة أرباح اليوم الكبرى (Emerald Radiant Card)
                 Container(
                   padding: const EdgeInsets.all(18),
@@ -916,6 +921,88 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ==================== قيود أجور التوصيل من الخادم ====================
+/// v16.46.1: آخر التوصيلات المسلَّمة على الخادم مع أرقام قيود الأجرة
+/// الدفترية الحقيقية (2105) — إيصال مالي قابل للتدقيق لكل تسليم،
+/// كما تعرضه أنظمة التوصيل العالمية لسائقيها. لا تظهر بلا خادم
+class _ServerFeeEntriesCard extends StatefulWidget {
+  const _ServerFeeEntriesCard();
+
+  @override
+  State<_ServerFeeEntriesCard> createState() => _ServerFeeEntriesCardState();
+}
+
+class _ServerFeeEntriesCardState extends State<_ServerFeeEntriesCard> {
+  List<Map<String, dynamic>>? _orders;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    final rows = await app.serverDriverHistory();
+    if (!mounted) return;
+    setState(() {
+      _orders = rows;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const SizedBox.shrink();
+    final rows = _orders;
+    // الوضع المحلي أو لا توصيلات خادمية بعد — البطاقة تختفي بهدوء
+    if (rows == null || rows.isEmpty) return const SizedBox.shrink();
+    final withEntry = rows.where((o) => o['feeEntryNumber'] != null).take(5).toList();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: A2Z.softBgOf(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: A2Z.okOf(context).withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.receipt_long_rounded, size: 18, color: A2Z.okOf(context)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('قيود أجورك الدفترية (الخادم)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+              ),
+              Text('${rows.length} تسليم', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...withEntry.map((o) {
+            final num = '${o['feeEntryNumber'] ?? ''}';
+            final fee = Money.parseCur((o['deliveryFee'] ?? '0').toString(), cur: (o['currency'] ?? 'YER').toString());
+            final storeName = o['store'] is Map ? ((o['store'] as Map)['name'] ?? '').toString() : '';
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Text('قيد #$num', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context), fontFamily: 'A2Z')),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(storeName, style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  Text(Money.fmt(fee, withSymbol: true), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
+                ],
+              ),
+            );
+          }),
+        ],
       ),
     );
   }

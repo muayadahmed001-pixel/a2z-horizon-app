@@ -1,12 +1,18 @@
 // ============================================================
 // A2Z HORIZON — بوابة الكابتن: الرئيسية • الطابور • مهمتي • الأرباح
-// (مطابقة driver-portal.tsx: طابور المهام + تسليم + أتعاب فورية)
+// v16.46.1: عقد التوصيل الخادمي الكامل (ccb3aea) — التوفر والمركبة من
+// /orders/driver-profile، المراحل من /orders/driver-stage، البلاغ من
+// /orders/driver-issue، موقع GPS الحي من /orders/driver-location، والتسليم
+// برمز PIN مع مفتاح idempotency — بنمط أنظمة التوصيل العالمية
 // ============================================================
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
+import '../../core/driver_location.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -60,6 +66,14 @@ Future<void> launchWhatsApp(BuildContext context, String? phone, {String? messag
 
 class _RiderPortalState extends State<RiderPortal> {
   int tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // v16.46.1: تحديث ملف الكابتن الخادمي عند فتح البوابة — حالة التوفر
+    // والمركبة آخر نسخة من الخادم قبل رسم البطاقة الأولى
+    unawaited(context.read<AppState>().syncDriverProfile());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +156,11 @@ class _RiderHome extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(height: 16),
+                // v16.46.1: بطاقة التوفر — نقطة ارتكاز أنظمة التوصيل العالمية
+                // (Uber/Deliveroo/DoorDash): مفتاح واحد يفتح استقبال المهام،
+                // متزامن مع الخادم فيسري على كل الأجهزة وعلى الطابور نفسه
+                const _DriverAvailabilityCard(),
+                const SizedBox(height: 16),
                 LayoutBuilder(
                   builder: (context, constraints) => GridView.count(
                   crossAxisCount: A2ZResponsive.gridColumns(
@@ -173,6 +192,141 @@ class _RiderHome extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+// ==================== بطاقة التوفر (النمط العالمي) ====================
+/// مفتاح التوفر الكبير — على الخادم أولاً (driver-profile) ثم محلياً؛
+/// الطابور الخادمي لا يعرض أصلاً لغير المتاحين، فالتبديل هنا يفتح/يغلق
+/// مصدر المهام الحقيقي لا مجرد علامة عرض. الحالة المحلية تُستعمل عند
+/// غياب الخادم (وضع محلي بلا إنترنت)
+class _DriverAvailabilityCard extends StatefulWidget {
+  const _DriverAvailabilityCard();
+
+  @override
+  State<_DriverAvailabilityCard> createState() => _DriverAvailabilityCardState();
+}
+
+class _DriverAvailabilityCardState extends State<_DriverAvailabilityCard> {
+  bool _busy = false;
+  bool? _localOnline;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLocal();
+  }
+
+  Future<void> _loadLocal() async {
+    final app = context.read<AppState>();
+    final id = app.me?.id;
+    if (id == null) return;
+    try {
+      final v = await app.repo.setting('rider_online_$id');
+      if (mounted) setState(() => _localOnline = v == null ? true : v == '1');
+    } catch (_) {}
+  }
+
+  bool _resolveOnline(AppState app) {
+    // الخادم هو المرجع إن وُجد ملفه؛ وإلا الإعداد المحلي
+    final serverAvail = app.apiDriverProfile?['available'];
+    if (serverAvail is bool) return serverAvail;
+    return _localOnline ?? true;
+  }
+
+  Future<void> _toggle(bool v) async {
+    final app = context.read<AppState>();
+    if (_busy) return;
+    setState(() => _busy = true);
+    final r = await app.setDriverProfile(available: v);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _localOnline = v;
+    });
+    toast(context, r.message, error: !r.ok);
+    // التوفر تغيّر على الخادم — أعد سحب الطابور فوراً
+    if (r.ok) app.bump();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final online = _resolveOnline(app);
+    final isServerBacked = app.apiDriverProfile?['available'] is bool;
+    final branches = (app.apiDriverProfile?['branchCount'] as num?)?.toInt() ?? 0;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
+      decoration: BoxDecoration(
+        color: online ? A2Z.okSoftOf(context) : A2Z.softBgOf(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: online ? A2Z.okOf(context).withValues(alpha: 0.5) : A2Z.lineOf(context), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: online ? A2Z.okOf(context) : A2Z.inkSoftOf(context),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  online ? Icons.two_wheeler_rounded : Icons.pause_circle_rounded,
+                  color: Colors.white,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      online ? 'أنت متاح الآن' : 'استقبال المهام موقوف',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16.5, color: online ? A2Z.okOf(context) : A2Z.inkOf(context)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      online
+                          ? (branches > 0 ? 'مهام فروعك ($branches فروع) تظهر في الطابور فور تأكيدها' : 'الطلبات المؤكدة في نطاقك تظهر في الطابور')
+                          : 'لن تصلك مهام جديدة حتى تعيد التفعيل',
+                      style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+              _busy
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                  : Switch(
+                      value: online,
+                      activeThumbColor: A2Z.okOf(context),
+                      onChanged: _toggle,
+                    ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(Icons.cloud_done_outlined, size: 14, color: isServerBacked ? A2Z.okOf(context) : A2Z.ink3Of(context)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isServerBacked
+                      ? 'الحالة محفوظة على الخادم وتسري على كل أجهزتك'
+                      : 'الحالة محفوظة على هذا الجهاز (وضع محلي)',
+                  style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -372,53 +526,26 @@ class _TaskCard extends StatelessWidget {
                 ),
 
               if (mode == 'deliver') ...[
-                const SizedBox(height: 10),
-                // بيانات التوصيل الحقيقية فقط (المتجر + العنوان + الأتعاب) — بلا قياسات GPS وهمية
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: A2Z.primaryOf(context).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: A2Z.primaryOf(context).withValues(alpha: 0.3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 8),
+                // v16.46.1: بث الموقع الحي — يرسل موقع GPS للخادم (driver-location)
+                // كل 30 ثانية فيتابع العميل رحلة الكابتن لحظة بلحظة كأنظمة التوصيل
+                // العالمية. صف واحد مدمج (أيقونة + نص + مفتاح) بلا ارتفاع إضافي
+                _LiveLocationToggle(o: o),
+                // أتعاب المهمة + طريقة صرفها — سطر واحد مكان البطاقة القديمة
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, right: 4),
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Icon(Icons.route_outlined, color: A2Z.primaryOf(context), size: 16),
-                          const SizedBox(width: 6),
-             Expanded(child: Text('بيانات التوصيل ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)))),
-                        ],
+                      const Icon(Icons.payments_outlined, size: 13, color: Color(0xFF25D366)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'أتعاب المهمة ${Money.fmt(o.deliveryFee, withSymbol: true)} — تُصرف لمحفظتك فور تسجيل التسليم برمز PIN',
+                          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(SectionHead.iconForEmoji('🏪'), size: 14, color: A2Z.primaryOf(context)),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text('من: ${store?.name ?? "…"}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(SectionHead.iconForEmoji('📍'), size: 14, color: A2Z.primaryOf(context)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text('إلى: ${o.address}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context)), maxLines: 2, overflow: TextOverflow.ellipsis),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 16),
-                      Row(
-                        children: [
-                          const Text('أتعاب المهمة', style: TextStyle(fontSize: 11)),
-                          const Spacer(),
-                          Text(Money.fmt(o.deliveryFee, withSymbol: true), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.okOf(context), fontFamily: 'A2Z')),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text('المسار المباشر يتوفر عند تفعيل تحديد الموقع', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                     ],
                   ),
                 ),
@@ -527,10 +654,13 @@ class _TaskCard extends StatelessWidget {
   }
 
   /// استئناف التوصيل بعد بلاغ تعثر: المرحلة الخامدة (ISSUE_REPORTED) لا تحمل
-  /// موقع الكابتن الحقيقي — يختار نقطة الاستئناف بنفسه بدل افتراضها
+  /// موقع الكابتن الحقيقي — يختار نقطة الاستئناف بنفسه بدل افتراضها.
+  /// v16.46.1: الاستئناف يمر بالخادم أولاً (driver-stage) — كان يتجاوزه
+  /// فتعود المرحلة القديمة مع أول مزامنة
   Widget _buildIssueResumeActions(BuildContext context, AppState app, Order o) {
     Future<void> resume(String stage) async {
-      final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: stage);
+      final sr = await app.serverOrderAction(o.id, 'driver-stage', extra: {'stage': stage});
+      final r = sr ?? await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: stage);
       if (!context.mounted) return;
       toast(context, r.message, error: !r.ok);
       app.bump();
@@ -615,53 +745,43 @@ class _TaskCard extends StatelessWidget {
   }
 
   Widget _buildStageActionButton(BuildContext context, AppState app, Order o, String stage, User? customer) {
+    // v16.46.1: المراحل الخمس تُنفّذ على الخادم أولاً (driver-stage — المرحلة
+    // ملك الخادم وتنتقل بين أجهزة الكابتن والتاجر والعميل) ثم محلياً عند غيابه
+    Future<void> go(String next, {String? successMsg}) async {
+      final sr = await app.serverOrderAction(o.id, 'driver-stage', extra: {'stage': next});
+      final r = sr ?? await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: next);
+      if (!context.mounted) return;
+      toast(context, r.ok ? (successMsg ?? r.message) : r.message, error: !r.ok);
+      app.bump();
+    }
+
     if (stage == 'HEADING_TO_STORE' || stage == 'ACCEPTED') {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
-        onPressed: () async {
-          final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'ARRIVED_STORE');
-          if (!context.mounted) return;
-          toast(context, r.message, error: !r.ok);
-          app.bump();
-        },
+        onPressed: () => go('ARRIVED_STORE', successMsg: 'وصلت للمتجر — سجّل استلام الأصناف'),
         icon: const Icon(Icons.store),
-    label: const Text('أنا الآن عند المتجر ', style: TextStyle(fontWeight: FontWeight.w800)),
+    label: const Text('أنا الآن عند المتجر', style: TextStyle(fontWeight: FontWeight.w800)),
       );
     } else if (stage == 'ARRIVED_STORE') {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primaryOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
-        onPressed: () async {
-          final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'PICKED_UP');
-          if (!context.mounted) return;
-          toast(context, r.message, error: !r.ok);
-          app.bump();
-        },
+        onPressed: () => go('PICKED_UP', successMsg: 'استلام مؤكد — انطلق للعميل'),
         icon: const Icon(Icons.inventory_2),
-    label: const Text('استلمت الأصناف وجاهز للانطلاق ', style: TextStyle(fontWeight: FontWeight.w800)),
+    label: const Text('استلمت الأصناف وجاهز للانطلاق', style: TextStyle(fontWeight: FontWeight.w800)),
       );
     } else if (stage == 'PICKED_UP') {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
-        onPressed: () async {
-          final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'HEADING_TO_CLIENT');
-          if (!context.mounted) return;
-          toast(context, r.message, error: !r.ok);
-          app.bump();
-        },
+        onPressed: () => go('HEADING_TO_CLIENT'),
         icon: const Icon(Icons.navigation),
-    label: const Text('في طريقي إلى العميل ', style: TextStyle(fontWeight: FontWeight.w800)),
+    label: const Text('في طريقي إلى العميل', style: TextStyle(fontWeight: FontWeight.w800)),
       );
     } else if (stage == 'HEADING_TO_CLIENT') {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.infoOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
-        onPressed: () async {
-          final r = await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: 'ARRIVED_CLIENT');
-          if (!context.mounted) return;
-          toast(context, r.message, error: !r.ok);
-          app.bump();
-        },
+        onPressed: () => go('ARRIVED_CLIENT'),
         icon: const Icon(Icons.pin_drop),
-    label: const Text('وصلت لموقع العميل ', style: TextStyle(fontWeight: FontWeight.w800)),
+    label: const Text('وصلت لموقع العميل', style: TextStyle(fontWeight: FontWeight.w800)),
       );
     } else {
       // ARRIVED_CLIENT -> التسليم برمز PIN
@@ -758,7 +878,9 @@ class _TaskCard extends StatelessWidget {
                             errorText = null;
                           });
                           // طلبات الخادم تُسلَّم عبر الخادم (قيد 2105 الحقيقي هناك) وإلا المحرك المحلي
-                          final sr = await app.serverOrderAction(o.id, 'deliver');
+                          // v16.46.1: PIN يُرسل للخادم مع إجراء التسليم (قيد 2105
+                          // + مفتاح idempotency يمنع تكرار القيد عند إعادة المحاولة)
+                          final sr = await app.serverOrderAction(o.id, 'deliver', extra: {'pin': pin});
                           final res = sr ??
                               await app.orders.deliver(
                                 riderId: app.me!.id,
@@ -866,7 +988,11 @@ class _TaskCard extends StatelessWidget {
                           setDialogState(() => busy = true);
                           final note = reasonCtrl.text.trim();
                           final finalReason = note.isNotEmpty ? '$selectedReason — $note' : selectedReason;
-                          final r = await app.orders.reportDeliveryIssue(riderId: app.me!.id, orderId: o.id, reason: finalReason);
+                          // v16.46.1: بلاغ التعثر يُرسل للخادم أولاً (driver-issue
+                          // — سجل تدقيق + إشعار للمتجر والعميل من غرفة العمليات)
+                          // وإلا المحرك المحلي عند غياب الخادم
+                          final sr = await app.serverOrderAction(o.id, 'driver-issue', extra: {'reason': finalReason});
+                          final r = sr ?? await app.orders.reportDeliveryIssue(riderId: app.me!.id, orderId: o.id, reason: finalReason);
                           if (!ctx.mounted) return;
                           if (!r.ok) {
                             setDialogState(() => busy = false);
@@ -897,6 +1023,135 @@ class _TaskCard extends StatelessWidget {
 
 // Note: RiderEarnings migrated to dedicated RiderHistoryEarningsView (Screen 35)
 
+// ==================== بث الموقع الحي أثناء المهمة ====================
+/// v16.46.1: مفتاح مدمج في بطاقة المهمة (صف واحد: أيقونة + نص حالة +
+/// مفتاح) — أول نقطة GPS فور التفعيل ثم كل 30 ثانية إلى /orders/driver-location
+/// فيتابع العميل رحلة الكابتن لحظة بلحظة كأنظمة التوصيل العالمية.
+/// البطاقة تظل بمقاسها الأصلي (صف واحد بلا ارتفاع إضافي) والتغذية الراجعة
+/// عبر toast: سبب أي فشل يظهر فوراً بلا صمت (صلاحية الموقع، مهمة محلية
+/// بلا خادم، انتهاء الرحلة)
+class _LiveLocationToggle extends StatefulWidget {
+  final Order o;
+  const _LiveLocationToggle({required this.o});
+
+  @override
+  State<_LiveLocationToggle> createState() => _LiveLocationToggleState();
+}
+
+class _LiveLocationToggleState extends State<_LiveLocationToggle> {
+  bool _on = false;
+  Timer? _timer;
+  DateTime? _lastAt;
+  bool _sending = false;
+  bool _first = true; // toast التأكيد على النقطة الأولى فقط لا على كل 30 ثانية
+
+  static const _interval = Duration(seconds: 30);
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// إيقاف البث مع رسالة السبب — يُستعمل من كل مسارات الفشل
+  void _halt(String msg) {
+    _timer?.cancel();
+    _timer = null;
+    _first = true;
+    if (!mounted) return;
+    setState(() => _on = false);
+    toast(context, msg, error: true);
+  }
+
+  Future<void> _tick() async {
+    if (_sending) return;
+    _sending = true;
+    try {
+      final app = context.read<AppState>();
+      final p = await DriverLocation.current();
+      if (!mounted) return;
+      if (p == null) {
+        _halt('تعذر تحديد الموقع — تأكد من تفعيل خدمة الموقع وصلاحيته');
+        return;
+      }
+      final extra = <String, dynamic>{'lat': p.lat, 'lng': p.lng};
+      if (p.accuracy != null) extra['accuracy'] = p.accuracy;
+      final r = await app.serverOrderAction(widget.o.id, 'driver-location', extra: extra);
+      if (!mounted) return;
+      if (r == null) {
+        // طلب محلي أصيل أو بلا اتصال بالخادم — لا معنى للبث هنا
+        _halt('هذه المهمة محلية — بث الموقع يعمل مع مهام الخادم فقط');
+        return;
+      }
+      if (!r.ok) {
+        _halt(r.message);
+        return;
+      }
+      setState(() => _lastAt = DateTime.now());
+      if (_first) {
+        _first = false;
+        toast(context, 'بدأ بث موقعك الحي للعميل — كل 30 ثانية ✅');
+      }
+    } finally {
+      _sending = false;
+    }
+  }
+
+  void _start() {
+    setState(() {
+      _on = true;
+      _first = true;
+    });
+    _tick();
+    _timer = Timer.periodic(_interval, (_) => _tick());
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+    _first = true;
+    setState(() => _on = false);
+    toast(context, 'أُوقف بث الموقع');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _lastAt;
+    final hhmm = t == null
+        ? ''
+        : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    return Row(
+      children: [
+        Icon(
+          _on ? Icons.my_location_rounded : Icons.location_on_outlined,
+          size: 15,
+          color: _on ? A2Z.infoOf(context) : A2Z.ink3Of(context),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            _on
+                ? (hhmm.isEmpty ? 'بث موقعك الحي جارٍ للعميل…' : 'بث موقعك الحي جارٍ — آخر تحديث $hhmm')
+                : 'شارك موقعك الحي مع العميل',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: _on ? A2Z.infoOf(context) : A2Z.inkSoftOf(context),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        Switch(
+          value: _on,
+          activeThumbColor: A2Z.infoOf(context),
+          onChanged: (_) => _on ? _stop() : _start(),
+        ),
+      ],
+    );
+  }
+}
+
 // ==================== حساب الكابتن والإعدادات ====================
 class _RiderProfile extends StatefulWidget {
   const _RiderProfile();
@@ -907,6 +1162,7 @@ class _RiderProfile extends StatefulWidget {
 
 class _RiderProfileState extends State<_RiderProfile> {
   bool _isOnline = true;
+  bool _busy = false;
   String _vehicleType = 'دراجة نارية (Motorcycle)';
   String _plate = '';
   String _range = '';
@@ -915,6 +1171,9 @@ class _RiderProfileState extends State<_RiderProfile> {
   void initState() {
     super.initState();
     _loadLocalSettings();
+    // v16.46.1: سحب ملف الخادم فور الفتح — التوفر والمركبة ملك الخادم
+    // وتسري على كل الأجهزة وعلى الطابور نفسه
+    unawaited(context.read<AppState>().syncDriverProfile());
   }
 
   /// استرجاع الإعدادات المحفوظة (الاتصال / المركبة / اللوحة / النطاق) — كانت حالة محلية تُفقد عند الإغلاق
@@ -942,25 +1201,29 @@ class _RiderProfileState extends State<_RiderProfile> {
     });
   }
 
-  Future<void> _saveLocalSetting(String key, String value) async {
+  // v16.46.1: الحفظ المحلي صار داخل AppState.setDriverProfile — عنصر واحد
+
+  /// v16.46.1: حفظ عبر الخادم أولاً (يحفظ محلياً داخلياً أيضاً) — مصدر واحد لكل الأجهزة
+  Future<void> _setOnline(bool v) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     final app = context.read<AppState>();
-    final id = app.me?.id;
-    if (id == null) return;
-    try {
-      await app.repo.saveSetting('rider_${key}_$id', value);
-    } catch (_) {
-      // حفظ محلي بأفضل جهد — لا نعطّل الواجهة
-    }
+    final r = await app.setDriverProfile(available: v);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (r.ok) _isOnline = v;
+    });
+    toast(context, r.message, error: !r.ok);
+    if (r.ok) app.bump();
   }
 
-  void _setOnline(bool v) {
-    setState(() => _isOnline = v);
-    _saveLocalSetting('online', v ? '1' : '0');
-  }
-
-  void _setVehicle(String v) {
+  Future<void> _setVehicle(String v) async {
     setState(() => _vehicleType = v);
-    _saveLocalSetting('vehicle', v);
+    final app = context.read<AppState>();
+    final cur = (app.apiDriverProfile?['available'] as bool?) ?? _isOnline;
+    final r = await app.setDriverProfile(available: cur, vehicleType: v);
+    if (mounted && !r.ok) toast(context, r.message, error: true);
   }
 
   /// تحرير رقم اللوحة ونطاق التوصيل (كانا نصين ثابتين «7421 - صنعاء» / «أمانة العاصمة — 15 كم»)
@@ -984,12 +1247,19 @@ class _RiderProfileState extends State<_RiderProfile> {
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
+              final plate = plateCtrl.text.trim();
+              final range = rangeCtrl.text.trim();
               setState(() {
-                _plate = plateCtrl.text.trim();
-                _range = rangeCtrl.text.trim();
+                _plate = plate;
+                _range = range;
               });
-              _saveLocalSetting('plate', _plate);
-              _saveLocalSetting('range', _range);
+              // v16.46.1: الحفظ عبر الخادم (مع المحلي داخلياً) — يوحد بيانات
+              // المركبة على كل أجهزة الكابتن
+              final app = context.read<AppState>();
+              final cur = (app.apiDriverProfile?['available'] as bool?) ?? _isOnline;
+              unawaited(app.setDriverProfile(available: cur, plate: plate, rangeLabel: range).then((r) {
+                if (mounted && !r.ok) toast(context, r.message, error: true);
+              }));
               toast(context, 'تم حفظ بيانات المركبة');
             },
             child: const Text('حفظ'),
@@ -1036,8 +1306,8 @@ class _RiderProfileState extends State<_RiderProfile> {
           ),
           A2ZSettingsGroup(
             icon: Icons.online_prediction_rounded,
-            title: 'حالة التخوي',
-            subtitle: 'تظهر للمنصة والمتاجر فور تغييرها وتُحفظ على هذا الجهاز',
+            title: 'حالة التوفر',
+            subtitle: app.apiDriverProfile != null ? 'محفوظة على الخادم — تسري على كل أجهزتك وعلى الطابور نفسه' : 'تُحفظ على هذا الجهاز (وضع محلي)',
             tiles: [
               A2ZSettingsTile(
                 icon: Icons.power_settings_new_rounded,

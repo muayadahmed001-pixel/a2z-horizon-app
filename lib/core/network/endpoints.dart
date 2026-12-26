@@ -57,6 +57,25 @@ class Endpoints {
   static const String driverHistory = '/orders/driver-history';
   static const String assignDriver = '/orders/assign-driver';
   static const String driverAccept = '/orders/driver-accept';
+  // v16.46.1: عقد التوصيل الكامل على الخادم — ملف الكابتن (توفر/مركبة)،
+  // مرحلة الرحلة المشتركة بين الأجهزة، بلاغ التعثر، موقع GPS الحي،
+  // واستعادة إيصال التسليم بعد انقطاع الشبكة
+  static const String driverProfile = '/orders/driver-profile';
+  static const String driverStage = '/orders/driver-stage';
+  static const String driverIssue = '/orders/driver-issue';
+  static const String driverLocation = '/orders/driver-location';
+  static const String handoffReceipt = '/orders/handoff-receipt';
+
+  // ---------- فريق العمل (Merchant Staff — عقد الدعوات v3) ----------
+  // الخادم لا يسمح بإسناد مباشر؛ التدفق: دعوة → موافقة الموظف → دور موثق
+  static const String staffTeam = '/merchant/staff-team';
+  static const String staffInvitations = '/merchant/staff-invitations';
+  static const String staffInvite = '/merchant/staff-invite';
+  static const String staffInvitationCancel = '/merchant/staff-invitation-cancel';
+  static const String staffInvitationRespond = '/merchant/staff-invitation-respond';
+  static const String removeStaff = '/merchant/remove-staff';
+  static const String staffGrantReview = '/merchant/staff-grant-review';
+  static const String staffRevocationReview = '/merchant/staff-revocation-review';
 
   // ---------- بوابة التاجر (Merchant Portal) ----------
   // إصلاح P0: التاجر المعتمد عبر الخادم يجلب متاجر شجرته من الخادم

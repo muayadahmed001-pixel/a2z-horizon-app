@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <!-- v16.12: الأوامر الصوتية في سلة المنتجات بالكيلو (تعرّف الكلام + المايك) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- v16.46.1: موقع GPS الحي للكابتن أثناء المهمة النشطة (driver-location) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 
     <application
         android:label="A2Z Super App"
