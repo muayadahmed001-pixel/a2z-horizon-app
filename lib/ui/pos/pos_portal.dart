@@ -296,7 +296,7 @@ class _PosSellState extends State<_PosSell> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: _topMode == 'DIRECT_POS' ? A2Z.primary : A2Z.lineOf(context), width: 1.5),
                             boxShadow: _topMode == 'DIRECT_POS'
-                                ? [BoxShadow(color: A2Z.primary.withValues(alpha: 0.2), blurRadius: 8, offset: const Offset(0, 3))]
+                                ? A2Z.shadowCardOf(context)
                                 : [],
                           ),
                           child: Column(
@@ -306,7 +306,7 @@ class _PosSellState extends State<_PosSell> {
                               Text(
                                 'البيع الفوري / المباشر',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                   color: _topMode == 'DIRECT_POS' ? Colors.white : A2Z.inkOf(context),
                                 ),
@@ -327,7 +327,7 @@ class _PosSellState extends State<_PosSell> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: _topMode == 'SYSTEM_ORDERS' ? A2Z.primary : A2Z.lineOf(context), width: 1.5),
                             boxShadow: _topMode == 'SYSTEM_ORDERS'
-                                ? [BoxShadow(color: A2Z.primary.withValues(alpha: 0.2), blurRadius: 8, offset: const Offset(0, 3))]
+                                ? A2Z.shadowCardOf(context)
                                 : [],
                           ),
                           child: Column(
@@ -341,7 +341,7 @@ class _PosSellState extends State<_PosSell> {
                               Text(
                                 'الطلبات عبر النظام',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                   color: _topMode == 'SYSTEM_ORDERS' ? Colors.white : A2Z.inkOf(context),
                                 ),
@@ -376,7 +376,7 @@ class _PosSellState extends State<_PosSell> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(
                               currentShift != null ? 'وردية الكاشير نشطة' : 'لا توجد وردية مفتوحة',
-                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: currentShift != null ? A2Z.okOf(context) : A2Z.warnOf(context)),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: currentShift != null ? A2Z.okOf(context) : A2Z.warnOf(context)),
                             ),
                             if (currentShift != null)
                               Text('رصيد بداية الدرج: ${Money.fmt(currentShift.openingFloat, withSymbol: true)}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
@@ -436,7 +436,7 @@ class _PosSellState extends State<_PosSell> {
                       children: [
                         StoreMediaAvatar(category: store.category, name: store.name, size: 28, borderRadius: 8),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(store.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15))),
+                        Expanded(child: Text(store.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
                         if (heldOrders.isNotEmpty)
                           Badge(
                             label: Text('${heldOrders.length}'),
@@ -479,7 +479,7 @@ class _PosSellState extends State<_PosSell> {
                         ),
                         onPressed: () => _openCameraQrScanner(context, app),
                         icon: const Icon(Icons.qr_code_scanner),
-            label: const Text('إدخال رمز تفويض العميل', style: TextStyle(fontWeight: FontWeight.w800)),
+            label: const Text('إدخال رمز تفويض العميل', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
                       const SizedBox(height: 10),
                       TextField(
@@ -764,7 +764,7 @@ class _PosSellState extends State<_PosSell> {
                                     }
                                   },
                             icon: _charging ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: mode == 'SPLIT' ? Theme.of(context).colorScheme.onPrimary : Colors.white)) : const Icon(Icons.bolt),
-              label: Text(_charging ? 'جارٍ التنفيذ…' : 'تنفيذ البيع', style: const TextStyle(fontWeight: FontWeight.w900)),
+              label: Text(_charging ? 'جارٍ التنفيذ…' : 'تنفيذ البيع', style: const TextStyle(fontWeight: FontWeight.w600)),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -881,7 +881,7 @@ class _PosSellState extends State<_PosSell> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-      const Text('رمز تفويض محفظة العميل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+      const Text('رمز تفويض محفظة العميل', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17), textAlign: TextAlign.center),
             const SizedBox(height: 4),
             Text(
               'أدخل رمز التفويض المكوّن من 6 أرقام الذي يظهر في محفظة العميل',
@@ -895,7 +895,7 @@ class _PosSellState extends State<_PosSell> {
               keyboardType: TextInputType.number,
               maxLength: 6,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 8),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: 8),
               decoration: const InputDecoration(labelText: 'رمز التفويض (6 خانات)', prefixIcon: Icon(Icons.pin), counterText: ''),
             ),
             const SizedBox(height: 10),
@@ -1026,7 +1026,7 @@ class _PosSellState extends State<_PosSell> {
             children: [
               StoreMediaAvatar(category: store.category, name: store.name, size: 48, borderRadius: 12),
               const SizedBox(height: 8),
-              Text(store.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Colors.black)),
+              Text(store.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17, color: Colors.black)),
               const Text('فاتورة مبيعات معتمدة', style: TextStyle(fontSize: 11, color: Colors.black54)),
               const Divider(color: Colors.black45, thickness: 1, height: 20),
               // رقم الإيصال على سطر واحد (كان يلتف على سطرين داخل السطر الثنائي)
@@ -1036,7 +1036,7 @@ class _PosSellState extends State<_PosSell> {
                   Flexible(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.black)),
+                      child: Text(code, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.black)),
                     ),
                   ),
                 ],
@@ -1068,7 +1068,7 @@ class _PosSellState extends State<_PosSell> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-                        Text('إيصال موثّق — A2Z', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black)),
+                        Text('إيصال موثّق — A2Z', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.black)),
                         Text('يُتحقق منه برقم الإيصال', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.5, color: Colors.black54)),
                       ]),
                     ),
@@ -1117,7 +1117,7 @@ class _PosSellState extends State<_PosSell> {
                   }
                 },
                 icon: const Icon(Icons.print_rounded, size: 18),
-                label: Text(kIsWeb ? 'طباعة الفاتورة (جهاز)' : 'طباعة على الطابعة الحرارية', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                label: Text(kIsWeb ? 'طباعة الفاتورة (جهاز)' : 'طباعة على الطابعة الحرارية', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               ),
               // المتصفح لا يدعم البلوتوث: توضيح مكتوب بجوار الزر بدل رسالة خطأ عند الضغط
               if (kIsWeb)
@@ -1329,13 +1329,13 @@ class _PosSellState extends State<_PosSell> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('الطلبات المعلقة (المحفوظة مؤقتاً)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
+                  const Text('الطلبات المعلقة (المحفوظة مؤقتاً)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   ...list.map((h) => Card(
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           leading: const Icon(Icons.pause_circle, color: A2Z.primary),
-                          title: Text(h.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                          title: Text(h.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                           subtitle: Text('المبلغ: ${Money.fmt(h.total, withSymbol: true)}'),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1459,7 +1459,7 @@ class _PosSellState extends State<_PosSell> {
             // يُعرض دائماً — رصيد 0 معلومة يحتاجها الكاشير أيضاً
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('النقد المتوقع في الدرج: ${Money.fmt(expectedCash, withSymbol: true)}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.okOf(context))),
+              child: Text('النقد المتوقع في الدرج: ${Money.fmt(expectedCash, withSymbol: true)}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.okOf(context))),
             ),
             const SizedBox(height: 10),
             TextField(controller: cashCtrl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'النقد الفعلي بالدرج (ر.ي)')),
@@ -1551,7 +1551,7 @@ class _SystemOrderCard extends StatelessWidget {
                           child: Text(
                             order.code,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primary),
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.primary),
                           ),
                         ),
                       ),
@@ -1595,7 +1595,7 @@ class _SystemOrderCard extends StatelessWidget {
                       order.isPrepaid
                           ? 'مدفوع مسبقاً عبر النظام (${Money.fmt(order.total + order.deliveryFee, withSymbol: true)}) — المبلغ محجوز بالأمانة'
                           : 'الدفع عند الاستلام (${Money.fmt(order.total + order.deliveryFee, withSymbol: true)}) — يُحصَّل نقداً عند التسليم',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: order.isPrepaid ? A2Z.okOf(context) : A2Z.warnOf(context)),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: order.isPrepaid ? A2Z.okOf(context) : A2Z.warnOf(context)),
                     ),
                   ),
                 ],
@@ -1625,7 +1625,7 @@ class _SystemOrderCard extends StatelessWidget {
                     Icon(Icons.notes, size: 16, color: A2Z.ink3Of(context)),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text('ملاحظة: ${order.note}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context), fontStyle: FontStyle.italic)),
+                      child: Text('ملاحظة: ${order.note}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ),
                   ],
                 ),
@@ -1634,7 +1634,7 @@ class _SystemOrderCard extends StatelessWidget {
             const Divider(height: 16),
 
             // قائمة الأصناف مع مطابقة الكاشير
-            const Text('الأصناف ومطابقة الكاشير للتغليف:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+            const Text('الأصناف ومطابقة الكاشير للتغليف:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
             const SizedBox(height: 8),
             FutureBuilder<List<OrderItem>>(
               future: app.repo.orderItems(order.id),
@@ -1673,7 +1673,7 @@ class _SystemOrderCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text('${it.name} ×${it.qty}', style: TextStyle(fontWeight: isChecked ? FontWeight.w800 : FontWeight.w600, fontSize: 12.5)),
+                                child: Text('${it.name} ×${it.qty}', style: TextStyle(fontWeight: isChecked ? FontWeight.w600 : FontWeight.w500, fontSize: 12.5)),
                               ),
                               Text(Money.fmt(it.price * it.qty, withSymbol: true), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, fontFamily: 'A2Z')),
                             ],
@@ -1693,7 +1693,7 @@ class _SystemOrderCard extends StatelessWidget {
                           if (res.ok) app.bump();
                         },
                         icon: const Icon(Icons.check_circle_outline),
-            label: const Text('موافقة وتأكيد الطلب', style: TextStyle(fontWeight: FontWeight.w900)),
+            label: const Text('موافقة وتأكيد الطلب', style: TextStyle(fontWeight: FontWeight.w600)),
                       )
                     else if (order.status == OrderStatus.confirmed)
                       FilledButton.icon(
@@ -1711,28 +1711,28 @@ class _SystemOrderCard extends StatelessWidget {
                           if (res.ok) app.bump();
                         },
                         icon: const Icon(Icons.inventory_2_outlined),
-            label: Text(allMatched ? 'إتمام التغليف والجاهزية للتسليم' : 'مطابقة جميع الأصناف لإتمام التغليف (${matchedIds.length}/${items.length})', style: const TextStyle(fontWeight: FontWeight.w900)),
+            label: Text(allMatched ? 'إتمام التغليف والجاهزية للتسليم' : 'مطابقة جميع الأصناف لإتمام التغليف (${matchedIds.length}/${items.length})', style: const TextStyle(fontWeight: FontWeight.w600)),
                       )
                     else if (order.stage == 'READY_FOR_PICKUP')
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(10)),
                         alignment: Alignment.center,
-      child: Text('تم التغليف — الطلب جاهز بانتظار استلام الكابتن أو العميل', style: TextStyle(color: A2Z.okOf(context), fontWeight: FontWeight.w800, fontSize: 12)),
+      child: Text('تم التغليف — الطلب جاهز بانتظار استلام الكابتن أو العميل', style: TextStyle(color: A2Z.okOf(context), fontWeight: FontWeight.w600, fontSize: 12)),
                       )
                     else if (order.status == OrderStatus.inDelivery)
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(color: A2Z.royalSoft, borderRadius: BorderRadius.circular(10)),
                         alignment: Alignment.center,
-            child: const Text('الطلب مع الكابتن الآن — متوجه للعميل', style: TextStyle(color: A2Z.primary, fontWeight: FontWeight.w800, fontSize: 12)),
+            child: const Text('الطلب مع الكابتن الآن — متوجه للعميل', style: TextStyle(color: A2Z.primary, fontWeight: FontWeight.w600, fontSize: 12)),
                       )
                     else if (order.status == OrderStatus.delivered)
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(10)),
                         alignment: Alignment.center,
-            child: Text('تم التسليم واكتمال الضمان المالي', style: TextStyle(color: A2Z.okOf(context), fontWeight: FontWeight.w800, fontSize: 12)),
+            child: Text('تم التسليم واكتمال الضمان المالي', style: TextStyle(color: A2Z.okOf(context), fontWeight: FontWeight.w600, fontSize: 12)),
                       ),
                   ],
                 );
@@ -1916,7 +1916,7 @@ class _PosDepositState extends State<_PosDeposit> {
                 child: Column(children: [
                   const Text('نقد بالدرج (مبيعات نقدية بعد خصم الإيداعات)', style: TextStyle(color: Colors.white, fontSize: 12.5)),
                   const SizedBox(height: 6),
-                  Text(Money.fmt(undeposited, withSymbol: true), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 28, fontFamily: 'A2Z')),
+                  Text(Money.fmt(undeposited, withSymbol: true), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 28, fontFamily: 'A2Z')),
                   const SizedBox(height: 6),
                   Text('محصّل ${Money.fmt(cashCollected, withSymbol: true)} • مُودع ${Money.fmt(deposited, withSymbol: true)}', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5)),
                   const SizedBox(height: 4),
@@ -2200,7 +2200,7 @@ class _PosInquiriesState extends State<_PosInquiries> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('استفسارات متجر ${store.name}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                                Text('استفسارات متجر ${store.name}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
                                 const SizedBox(height: 2),
                                 Text('رد على أسئلة العملاء فورياً لزيادة المبيعات ورضا الزبائن', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11)),
                               ],
@@ -2277,7 +2277,7 @@ class _PosInquiriesState extends State<_PosInquiries> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(q.userName ?? 'عميل', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                                          Text(q.userName ?? 'عميل', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                                           Text(q.userPhone ?? '', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                         ],
                                       ),
@@ -2315,12 +2315,12 @@ class _PosInquiriesState extends State<_PosInquiries> {
                                     child: Row(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Icon(SectionHead.iconForEmoji('💬 '), size: 13, color: A2Z.primaryOf(context)),
+                                        Icon(SectionHead.iconForEmoji('💬'), size: 13, color: A2Z.primaryOf(context)),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Text('ردك:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.okOf(context))),
+                                              Text('ردك:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: A2Z.okOf(context))),
                                               Text(q.reply!, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: A2Z.okOf(context))),
                                             ],
                                           ),
@@ -2391,9 +2391,9 @@ class _PosInquiriesState extends State<_PosInquiries> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('الرد على استفسار ${q.userName ?? "العميل"}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              Text('الرد على استفسار ${q.userName ?? "العميل"}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
               const SizedBox(height: 6),
-              Text('سؤال العميل: "${q.message}"', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), fontStyle: FontStyle.italic)),
+              Text('سؤال العميل: "${q.message}"', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
               const SizedBox(height: 12),
               TextField(
                 controller: replyCtrl,

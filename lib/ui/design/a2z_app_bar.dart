@@ -67,10 +67,10 @@ class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
 
     final TextStyle titleStyle = large
-        ? A2ZType.h1(context, color: cs.onSurface)
+        ? A2ZType.h1(context, color: cs.onSurface, weight: FontWeight.w700)
         : TextStyle(
             fontSize: 16.5,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: cs.onSurface,
           );
 
@@ -195,7 +195,7 @@ class A2ZSectionHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: cs.onSurface,
                     height: 1.3,
                   ),

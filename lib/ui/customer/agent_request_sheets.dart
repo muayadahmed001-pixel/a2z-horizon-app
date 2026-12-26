@@ -474,7 +474,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                       : 'عرض الوكلاء',
                   style: const TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),
                 ),
@@ -638,7 +638,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                           : 'إرسال طلب الاسترداد للوكيل'),
                 style: const TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 14.5,
                 ),
               ),
@@ -684,7 +684,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                     '$c — ${Currencies.nameOf(c)}',
                     style: const TextStyle(
                       fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       fontSize: 12.5,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -753,7 +753,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                               '${a['fullName'] ?? ''}',
                               style: TextStyle(
                                 fontFamily: 'A2Z',
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13,
                                 color: A2Z.inkOf(context),
                               ),
@@ -824,7 +824,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
                           c,
                           style: TextStyle(
                             fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.ink3Of(context),
                           ),
                         ),
@@ -888,7 +888,7 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
       TextField(
         controller: _refCtrl,
         textDirection: TextDirection.ltr,
-        style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800),
+        style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600),
         decoration: InputDecoration(
           labelText: 'رقم العملية / السند *',
           helperText: 'من إيصال التحويل أو رسالة البنك/المحفظة',
@@ -1095,7 +1095,7 @@ class _Label extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: A2Z.ink3Of(context),
             ),
           ),
@@ -1164,7 +1164,7 @@ class _KycBadge extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 9.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: c,
             ),
           ),
@@ -1217,7 +1217,7 @@ class _AgentAccountRow extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkOf(context),
                   ),
                 ),
@@ -1256,7 +1256,7 @@ class _AgentAccountRow extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
             ),
@@ -1268,7 +1268,7 @@ class _AgentAccountRow extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
             ),
@@ -1280,7 +1280,7 @@ class _AgentAccountRow extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
             ),
@@ -1365,7 +1365,7 @@ class _NoteBox extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: '$label: ',
-                    style: TextStyle(fontWeight: FontWeight.w900, color: c),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: c),
                   ),
                   TextSpan(text: text),
                 ],
@@ -1506,7 +1506,7 @@ class _EmptyRequests extends StatelessWidget {
             'لا توجد طلبات بعد',
             style: TextStyle(
               fontFamily: 'A2Z',
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 15,
               color: A2Z.inkOf(context),
             ),
@@ -1592,7 +1592,7 @@ class _AgentRequestCard extends StatelessWidget {
                       type ? 'تغذية عبر وكيل' : 'استرداد الرصيد',
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13.5,
                         color: A2Z.inkOf(context),
                       ),
@@ -1617,7 +1617,7 @@ class _AgentRequestCard extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                       color: accent,
                     ),
@@ -1638,7 +1638,7 @@ class _AgentRequestCard extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 10,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: statusColor,
                       ),
                     ),
@@ -1685,7 +1685,7 @@ class _AgentRequestCard extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                     ),
@@ -1709,7 +1709,7 @@ class _AgentRequestCard extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: nameOk == true
                                 ? A2Z.okOf(context)
                                 : A2Z.warnOf(context),
@@ -1793,7 +1793,7 @@ class _AgentRequestCard extends StatelessWidget {
                     'إلغاء الطلب',
                     style: TextStyle(
                       fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 12,
                     ),
                   ),
@@ -1809,7 +1809,7 @@ class _AgentRequestCard extends StatelessWidget {
                   'سجل الدردشة',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),
                 ),

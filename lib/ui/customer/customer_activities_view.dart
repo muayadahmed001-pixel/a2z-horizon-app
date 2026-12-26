@@ -128,7 +128,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                           'تسوق الآن',
                           style: TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       )
@@ -280,7 +280,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontSize: 13,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 color: A2Z.inkOf(context),
                               ),
                             ),
@@ -322,7 +322,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                         child: const Text(
                           'دخول النشاط ←',
                           style: TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
                         ),
@@ -440,7 +440,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   r.companyName,
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                     color: A2Z.inkOf(context),
                   ),
@@ -480,7 +480,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   label,
                   style: TextStyle(
                     fontSize: 10,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: color,
                   ),
                 ),
@@ -527,7 +527,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   title,
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 14.5,
                     color: A2Z.inkOf(context),
                   ),
@@ -590,7 +590,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   req.bizName,
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 14,
                     color: A2Z.inkOf(context),
                   ),
@@ -614,7 +614,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                         fontFamily: 'A2Z',
                         color: statusColor,
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -690,7 +690,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 'دخول لوحة التاجر الآن',
                 style: TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   fontSize: 12,
                 ),
               ),
@@ -717,7 +717,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 'إعادة تقديم الطلب',
                 style: TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   fontSize: 12,
                 ),
               ),
@@ -773,7 +773,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   title,
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13,
                     color: A2Z.inkOf(context),
                   ),
@@ -827,7 +827,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             'لا توجد طلبات تسوق حالياً',
             style: TextStyle(
               fontFamily: 'A2Z',
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 14.5,
               color: A2Z.inkOf(context),
             ),
@@ -902,7 +902,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                                 '${o.code} • $storeName',
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 13.5,
                                   color: A2Z.inkOf(context),
                                 ),
@@ -943,7 +943,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                               ),
                               style: TextStyle(
                                 fontFamily: 'A2Z',
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13.5,
                                 color: A2Z.inkOf(context),
                               ),
@@ -960,7 +960,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                                     color: Theme.of(
                                       context,
                                     ).colorScheme.primary,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 const SizedBox(width: 2),
@@ -1121,7 +1121,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
           style: TextStyle(
             fontFamily: 'A2Z',
             fontSize: 12.5,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             color: A2Z.inkOf(context),
           ),
         ),
@@ -1149,7 +1149,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.primary,
                 ),
               ),
@@ -1250,7 +1250,7 @@ class _ActionCard extends StatelessWidget {
                       fontFamily: 'A2Z',
                       color: iconColor,
                       fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1261,7 +1261,7 @@ class _ActionCard extends StatelessWidget {
               title,
               style: TextStyle(
                 fontFamily: 'A2Z',
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 14,
                 color: A2Z.inkOf(context),
               ),

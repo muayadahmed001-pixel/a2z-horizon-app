@@ -39,7 +39,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
       appBar: AppBar(
         title: const Text(
           'التقارير الرقابية والتسويات',
-          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17),
+          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 17),
         ),
         leading: widget.onBack != null
             ? IconButton(
@@ -118,7 +118,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                             'التقارير الرقابية والتسويات',
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 16,
                               color: A2Z.inkOf(context),
                             ),
@@ -195,7 +195,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                               'المعادلة الرقابية لمنصة A2Z:',
                               style: TextStyle(
                                 fontFamily: 'A2Z',
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 12,
                                 color: A2Z.primaryOf(context),
                               ),
@@ -250,18 +250,12 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+                        colors: [A2Z.gradC, A2Z.primary],
                         begin: Alignment.topRight,
                         end: Alignment.bottomLeft,
                       ),
                       borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: A2Z.primaryOf(context).withValues(alpha: 0.25),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      boxShadow: A2ZShadow.card(context),
                     ),
                     child: Row(
                       children: [
@@ -284,7 +278,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                                 'تسوية البيع — سحب باقي الرصيد',
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 14,
                                   color: Colors.white,
                                 ),
@@ -346,7 +340,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                 val,
                 style: TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 18,
                   color: color,
                 ),
@@ -417,7 +411,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                       b.name,
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 14.5,
                         color: A2Z.inkOf(context),
                       ),
@@ -456,7 +450,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
                       b.equationHolds ? 'مطابقة' : 'تحقق يدوي',
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 10.5,
                         color: b.equationHolds ? A2Z.okOf(context) : A2Z.warnOf(context),
                       ),
@@ -540,7 +534,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
           formatMoney(amount, currency),
           style: TextStyle(
             fontFamily: 'A2Z',
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             fontSize: 13,
             color: color,
           ),
@@ -564,7 +558,7 @@ class _MerchantReportsSettlementsViewState extends State<MerchantReportsSettleme
           const SizedBox(height: 12),
           Text(
             'لا توجد فروع مسجلة',
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(context)),
           ),
           const SizedBox(height: 4),
           Text(
@@ -669,7 +663,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                         _mode == 'SETTLE' ? 'تسوية البيع — سحب باقي الرصيد' : 'تغذية حساب المركز',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 16,
                           color: A2Z.inkOf(context),
                         ),
@@ -717,7 +711,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                           'تسوية للبيع (سحب)',
                           style: TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12,
                             color: _mode == 'SETTLE' ? A2Z.primaryOf(context) : A2Z.inkSoftOf(context),
                           ),
@@ -741,7 +735,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                           'تغذية الحساب ＋',
                           style: TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12,
                             color: _mode == 'DEPOSIT' ? A2Z.primaryOf(context) : A2Z.inkSoftOf(context),
                           ),
@@ -939,7 +933,7 @@ class _MerchantSettlementModalState extends State<_MerchantSettlementModal> {
                   ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                   : Text(
                       _mode == 'SETTLE' ? 'تأكيد التسوية البنكية' : 'تأكيد التغذية الفورية',
-                      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14),
+                      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14),
                     ),
             ),
           ],

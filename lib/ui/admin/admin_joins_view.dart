@@ -41,7 +41,7 @@ class _AdminJoinsViewState extends State<AdminJoinsView> with SingleTickerProvid
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('طلبات الانضمام التجاري (انضم بنشاطك)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('طلبات الانضمام التجاري (انضم بنشاطك)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         leading: widget.onBack != null
             ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: widget.onBack)
             : null,
@@ -123,7 +123,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                         children: [
                           Text(
                             'طلبات الانضمام التجاري — ${pending.length} بانتظار المراجعة',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5),
                           ),
                           const SizedBox(height: 2),
                           const Text(
@@ -146,7 +146,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                       children: [
                         Icon(SectionHead.iconForEmoji('🏪'), size: 40, color: A2Z.primaryOf(context)),
                         const SizedBox(height: 12),
-                        const Text('لا طلبات انضمام بانتظار المراجعة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                        const Text('لا طلبات انضمام بانتظار المراجعة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                         const SizedBox(height: 4),
                         Text('ستظهر طلبات «انضم بنشاطك» من شاشة الأنشطة هنا فور تقديمها', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                       ],
@@ -197,7 +197,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                           Expanded(
                             child: Text(
                               r.bizName,
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                             ),
                           ),
                           if (r.local) ...[
@@ -208,7 +208,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(6)),
-                            child: Text('قيد المراجعة', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.warnOf(context))),
+                            child: Text('قيد المراجعة', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.warnOf(context))),
                           ),
                         ],
                       ),
@@ -238,7 +238,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                     Row(
                       children: [
                         Text('الإحداثيات الجغرافية: ', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
-                        Text(r.mapCoords!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w800)),
+                        Text(r.mapCoords!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ],
@@ -257,7 +257,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
               ),
               onPressed: () => _showLicensePreview(context, r),
               icon: const Icon(Icons.attachment, size: 16),
-       label: const Text(' عرض صورة السجل التجاري والترخيص', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+       label: const Text(' عرض صورة السجل التجاري والترخيص', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
             ),
             const SizedBox(height: 12),
 
@@ -273,7 +273,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () => _showDecisionDialog(context, r, false),
-                    child: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                    child: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -287,7 +287,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () => _showDecisionDialog(context, r, true),
-                    child: const Text('اعتماد وإنشاء المتجر ✓', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                    child: const Text('اعتماد وإنشاء المتجر ✓', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
                 ),
               ],
@@ -310,7 +310,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
             const Icon(Icons.attach_file_rounded, color: A2Z.primary, size: 20),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('مستندات الطلب: ${r.bizName}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900), maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text('مستندات الطلب: ${r.bizName}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ],
         ),
@@ -332,7 +332,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: hasDoc ? 'monospace' : null,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   fontSize: 12.5,
                   color: hasDoc ? A2Z.inkOf(ctx) : A2Z.inkSoftOf(ctx),
                 ),
@@ -364,7 +364,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
           return AlertDialog(
             title: Text(
               approve ? 'اعتماد «${r.bizName}»؟' : 'رفض طلب «${r.bizName}»؟',
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -420,7 +420,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
                     ));
                   }
                 },
-                child: Text(approve ? 'اعتماد نهائي' : 'تأكيد الرفض', style: const TextStyle(fontWeight: FontWeight.w900)),
+                child: Text(approve ? 'اعتماد نهائي' : 'تأكيد الرفض', style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           );
@@ -437,7 +437,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l1, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
-              Text(v1, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+              Text(v1, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
             ],
           ),
         ),
@@ -446,7 +446,7 @@ class _PendingJoinsTabState extends State<_PendingJoinsTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l2, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
-              Text(v2, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+              Text(v2, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
             ],
           ),
         ),
@@ -512,7 +512,7 @@ class _DecidedJoinsTab extends StatelessWidget {
                     backgroundColor: isApp ? A2Z.okSoftOf(context) : A2Z.badSoftOf(context),
                     child: Icon(isApp ? Icons.check : Icons.close, color: isApp ? A2Z.okOf(context) : A2Z.destructiveOf(context), size: 18),
                   ),
-                  title: Text(r.bizName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                  title: Text(r.bizName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                   subtitle: Text(
                     '${r.applicantName} • ${r.phone} • ${r.createdAt.split("T").first}',
                     style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
@@ -525,7 +525,7 @@ class _DecidedJoinsTab extends StatelessWidget {
                     ),
                     child: Text(
                       isApp ? 'معتمد' : 'مرفوض',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isApp ? A2Z.okOf(context) : A2Z.destructiveOf(context)),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: isApp ? A2Z.okOf(context) : A2Z.destructiveOf(context)),
                     ),
                   ),
                 ),
@@ -693,7 +693,7 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(title, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+        title: Text(title, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
         content: Text(body, style: const TextStyle(fontSize: 13, height: 1.5)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
@@ -708,7 +708,7 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('سبب الرفض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('سبب الرفض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
         content: TextField(
           controller: ctrl,
           maxLines: 3,
@@ -818,7 +818,7 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(r.companyName, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                    Text(r.companyName, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                     Text('${r.kindLabel} — ${r.contactName}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                   ],
                 ),
@@ -831,7 +831,7 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
                   children: [
                     Icon(icon, size: 13, color: color),
                     const SizedBox(width: 4),
-                    Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color)),
+                    Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color)),
                   ],
                 ),
               ),
@@ -868,7 +868,7 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
                     ),
                     onPressed: _busy ? null : () => _resolve(r, true),
                     icon: const Icon(Icons.check_rounded, size: 18),
-                    label: const Text('اعتماد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                    label: const Text('اعتماد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -881,7 +881,7 @@ class _ProviderRegsTabState extends State<_ProviderRegsTab> {
                     ),
                     onPressed: _busy ? null : () => _resolve(r, false),
                     icon: const Icon(Icons.close_rounded, size: 18),
-                    label: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                    label: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   ),
                 ),
               ],

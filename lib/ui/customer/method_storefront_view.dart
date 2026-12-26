@@ -41,15 +41,15 @@ import 'customer_checkout_view.dart';
 // (شعار «A» في الرأس FF6A2B→F04408، لون أيقونة التنشيط F04408،
 // شريط السلة العائم F04B12→FF7134) — وُحّدت كلها على تدرج الهوية
 // الأزرق الملكي، فلم يبقَ أي لون برتقالي دخيل في هذه الواجهة.
-const Color _kBrand = Color(0xFF1976D2); // A2Z.royalBlue
-const Color _kBrandAccent = Color(0xFF1565C0); // A2Z.gradB
-const Color _kBrandDark = Color(0xFF0D47A1); // A2Z.gradC
-const Color _kBrandMid = Color(0xFF0A1F44); // A2Z.navyDark
-const Color _kBrandSoft = Color(0xFFE3F2FD); // A2Z.royalSoft
-const Color _kBrandSoft2 = Color(0xFFD1E4FF); // A2Z.primaryContainer
-const Color _kBrandLine = Color(0xFF90CAF9); // أزرق فاتح للحدود (نظام الهوية)
-const Color _kMuted = Color(0xFF9BA0A6); // A2Z.muted
-const Color _kOk = Color(0xFF2E7D32); // A2Z.ok
+const Color _kBrand = A2Z.royalBlue;
+const Color _kBrandAccent = A2Z.gradB;
+const Color _kBrandDark = A2Z.gradC;
+const Color _kBrandMid = A2Z.navyDark;
+const Color _kBrandSoft = A2Z.royalSoft;
+const Color _kBrandSoft2 = A2Z.primaryContainer;
+const Color _kBrandLine = A2ZBrand.border; // أزرق فاتح للحدود (نظام الهوية)
+const Color _kMuted = A2Z.muted;
+const Color _kOk = A2Z.ok;
 
 /// خلفيات/حدود العلامة البرتقالية تتكيف مع الثيم الليلي (لا خلفيات فاتحة ساطعة).
 Color _kBrandSoftOf(BuildContext c) => Theme.of(c).brightness == Brightness.dark
@@ -66,7 +66,7 @@ const LinearGradient _kCtaGrad = LinearGradient(
   begin: Alignment.topRight,
   end: Alignment.bottomLeft,
   // v16.40: تدرج الهوية الرسمي (royal→deep) بدل التدرج البرتقالي الدخيل
-  colors: [Color(0xFF1E88E5), Color(0xFF0D47A1)],
+  colors: [A2Z.gradA, A2Z.gradC],
 );
 
 // ============================================================
@@ -346,20 +346,14 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                     // v16.42: شعار «A» — كان تدرجاً برتقالياً دخيلاً (FF6A2B→F04408)
                     // من المرجع القديم؛ تدرج الهوية الأزرق الملكي المعتمد نفسه.
                     gradient: _kCtaGrad,
-                    boxShadow: [
-                      BoxShadow(
-                        color: _kBrandDark.withValues(alpha: 0.2),
-                        blurRadius: 14,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
+                    boxShadow: A2ZShadow.raised(context),
                   ),
                   child: const Text(
                     'A',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 21,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       height: 1,
                     ),
                   ),
@@ -375,8 +369,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
+                          fontWeight: FontWeight.w600,
                           color: ink,
                         ),
                       ),
@@ -437,7 +430,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                       TextSpan(
                         text: '${_products.length}',
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           fontSize: 12,
                           color: ink,
                         ),
@@ -453,15 +446,9 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                 Container(
                   width: 7,
                   height: 7,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF16A36A),
+                  decoration: const BoxDecoration(
+                    color: A2Z.success,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF16A36A).withValues(alpha: 0.1),
-                        spreadRadius: 3,
-                      ),
-                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -504,7 +491,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                       decoration: InputDecoration(
                         isDense: true,
                         border: InputBorder.none,
-                        hintText: 'ابحث عن منتج أو قسم...',
+                        hintText: 'بحث',
                         hintStyle: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF8A96A8),
@@ -653,8 +640,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
+                                fontWeight: FontWeight.w600,
                                 color: ink,
                               ),
                             ),
@@ -786,7 +772,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 15,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: ink,
             ),
           ),
@@ -854,15 +840,9 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
           gradient: const LinearGradient(
             begin: Alignment.centerRight,
             end: Alignment.centerLeft,
-            colors: [Color(0xFF1E88E5), Color(0xFF1565C0), Color(0xFF0D47A1)],
+            colors: [A2Z.gradA, A2Z.gradB, A2Z.gradC],
           ),
-          boxShadow: [
-            BoxShadow(
-              color: _kBrandDark.withValues(alpha: 0.28),
-              blurRadius: 25,
-              offset: const Offset(0, 9),
-            ),
-          ],
+          boxShadow: A2ZShadow.floating(context),
         ),
         child: Row(
           children: [
@@ -899,7 +879,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                         style: const TextStyle(
                           color: _kBrand, // v16.40: هوية بدل البرتقالي الدخيل
                           fontSize: 9,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           height: 1,
                         ),
                       ),
@@ -919,7 +899,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   SizedBox(height: 2),
@@ -941,7 +921,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 14,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const TextSpan(
@@ -1077,7 +1057,7 @@ class _ProductCard extends StatelessWidget {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 9,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -1109,8 +1089,8 @@ class _ProductCard extends StatelessWidget {
                               : Icons.favorite_border_rounded,
                           size: 15,
                           color: isFav
-                              ? const Color(0xFFEF4444)
-                              : const Color(0xFF64748B),
+                              ? A2Z.destructiveOf(context)
+                              : A2Z.ink3Of(context),
                         ),
                       ),
                     ),
@@ -1188,7 +1168,7 @@ class _ProductCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: isWide ? 14 : 12.5,
                           height: 1.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: ink,
                         ),
                       ),
@@ -1232,7 +1212,7 @@ class _ProductCard extends StatelessWidget {
                                         text: Money.fmt(starting),
                                         style: TextStyle(
                                           fontSize: 15,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w600,
                                           color: ink,
                                           height: 1.2,
                                         ),
@@ -2363,13 +2343,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                 decoration: BoxDecoration(
                   gradient: _kCtaGrad,
                   borderRadius: BorderRadius.circular(999),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _kBrand.withValues(alpha: 0.28),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+                  boxShadow: A2ZShadow.floating(context),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Material(
@@ -2407,7 +2381,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
@@ -2417,7 +2391,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 14.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                             ),
                           );
                           if (constraints.maxWidth < 410) {
@@ -3036,7 +3010,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                   '${_dimensionNumber(_meterMeasure)} ${isVolume ? 'م³' : 'م²'}',
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: _kBrand,
                   ),
                 ),

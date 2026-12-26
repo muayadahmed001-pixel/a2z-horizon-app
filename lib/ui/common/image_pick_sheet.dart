@@ -136,7 +136,7 @@ class _SourceOption extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         fontSize: 14,
                         color: cs.onSurface,
                       ),

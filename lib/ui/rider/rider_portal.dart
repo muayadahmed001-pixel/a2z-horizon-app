@@ -145,14 +145,14 @@ class _RiderHome extends StatelessWidget {
                         height: 44,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
-                        child: Text(me.name.isNotEmpty ? me.name.characters.first : 'ك', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                        child: Text(me.name.isNotEmpty ? me.name.characters.first : 'ك', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
                       ),
                       const SizedBox(width: 10),
-           Expanded(child: Text('أهلاً ${me.name} ', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16))),
+           Expanded(child: Text(me.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16))),
                     ]),
                     const SizedBox(height: 14),
                     Text('أتعابك المودعة', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
-                    Text(Money.fmt(pockets.firstOrNull?.balance ?? 0, withSymbol: true), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 30, fontFamily: 'A2Z')),
+                    Text(Money.fmt(pockets.firstOrNull?.balance ?? 0, withSymbol: true), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 30, fontFamily: 'A2Z')),
                   ]),
                 ),
                 const SizedBox(height: 16),
@@ -290,7 +290,7 @@ class _DriverAvailabilityCardState extends State<_DriverAvailabilityCard> {
                   children: [
                     Text(
                       online ? 'أنت متاح الآن' : 'استقبال المهام موقوف',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16.5, color: online ? A2Z.okOf(context) : A2Z.inkOf(context)),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16.5, color: online ? A2Z.okOf(context) : A2Z.inkOf(context)),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -430,7 +430,7 @@ class _TaskCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(color: A2Z.royalSoft, borderRadius: BorderRadius.circular(8)),
-                  child: Text(o.code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primary, fontFamily: 'A2Z')),
+                  child: Text(o.code, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.primary, fontFamily: 'A2Z')),
                 ),
                 const Spacer(),
                 StatusChip(
@@ -451,7 +451,7 @@ class _TaskCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('المتجر: ${store?.name ?? "…"}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        Text('المتجر: ${store?.name ?? "…"}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                       ]),
                     ),
                     IconButton(
@@ -471,7 +471,7 @@ class _TaskCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('العميل: ${customer?.name ?? "…"}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        Text('العميل: ${customer?.name ?? "…"}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                         Text(o.address, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ]),
                     ),
@@ -496,7 +496,7 @@ class _TaskCard extends StatelessWidget {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('خريطة مسار التوصيل — طلب #${o.id}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                                    Text('خريطة مسار التوصيل — طلب #${o.id}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                                     IconButton(icon: const Icon(Icons.close), tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx)),
                                   ],
                                 ),
@@ -561,7 +561,7 @@ class _TaskCard extends StatelessWidget {
                         ),
             onPressed: () => launchWhatsApp(context, customer?.phone, message: 'مرحباً ${customer?.name ?? ""}، معك كابتن توصيل A2Z بخصوص الطلب ${o.code} '),
                         icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                        label: const Text('واتساب العميل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        label: const Text('واتساب العميل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -574,7 +574,7 @@ class _TaskCard extends StatelessWidget {
                         ),
                         onPressed: () => _showReportIssueDialog(context, app, o),
                         icon: const Icon(Icons.report_problem_outlined, size: 16),
-            label: const Text('إبلاغ عن مشكلة ', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+            label: const Text('إبلاغ عن مشكلة ', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                       ),
                     ),
                   ],
@@ -597,7 +597,7 @@ class _TaskCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'بلاغ تعثر تسليم مفتوح — بانتظار مراجعة العمليات. يمكنك استئناف التوصيل إن ظهر العميل، وتُسجَّل المراحل من جديد.',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.warnOf(context), height: 1.4),
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.warnOf(context), height: 1.4),
                         ),
                       ),
                     ]),
@@ -607,7 +607,7 @@ class _TaskCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(children: [
                 Text('أتعابك الصافية: ${Money.fmt(o.deliveryFee, withSymbol: true)}',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.okOf(context))),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.okOf(context))),
                 const Spacer(),
                 Text(
                   !o.isPrepaid ? 'حصّل: ${Money.fmt(o.grandTotal, withSymbol: true)}' : 'المبلغ محجوز بالأمانة',
@@ -636,7 +636,7 @@ class _TaskCard extends StatelessWidget {
                     if (r.ok) app.bump();
                   },
                   icon: const Icon(Icons.two_wheeler),
-                  label: const Text('أقبل مهمة التوصيل', style: TextStyle(fontWeight: FontWeight.w800)),
+                  label: const Text('أقبل مهمة التوصيل', style: TextStyle(fontWeight: FontWeight.w600)),
                 )
               else if (issueReported)
                 _buildIssueResumeActions(context, app, o)
@@ -673,13 +673,13 @@ class _TaskCard extends StatelessWidget {
           style: FilledButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
           onPressed: () => resume('ARRIVED_CLIENT'),
           icon: const Icon(Icons.place_rounded),
-          label: const Text('العميل حاضر الآن — متابعة التوصيل', style: TextStyle(fontWeight: FontWeight.w900)),
+          label: const Text('العميل حاضر الآن — متابعة التوصيل', style: TextStyle(fontWeight: FontWeight.w600)),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () => resume('HEADING_TO_STORE'),
           icon: const Icon(Icons.restart_alt_rounded, size: 18),
-          label: const Text('إعادة مراحل التوصيل من المتجر', style: TextStyle(fontWeight: FontWeight.w800)),
+          label: const Text('إعادة مراحل التوصيل من المتجر', style: TextStyle(fontWeight: FontWeight.w600)),
         ),
       ],
     );
@@ -718,7 +718,7 @@ class _TaskCard extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Text(
                     isDone ? '✓' : '${i + 1}',
-                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onPrimary),
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onPrimary),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -729,7 +729,7 @@ class _TaskCard extends StatelessWidget {
                     steps[i],
                     style: TextStyle(
                       fontSize: 9.5,
-                      fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w500,
+                      fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
                       color: isCurrent ? cs.primary : (isDone ? A2Z.okOf(context) : cs.onSurfaceVariant),
                     ),
                     textAlign: TextAlign.center,
@@ -760,28 +760,28 @@ class _TaskCard extends StatelessWidget {
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
         onPressed: () => go('ARRIVED_STORE', successMsg: 'وصلت للمتجر — سجّل استلام الأصناف'),
         icon: const Icon(Icons.store),
-    label: const Text('أنا الآن عند المتجر', style: TextStyle(fontWeight: FontWeight.w800)),
+    label: const Text('أنا الآن عند المتجر', style: TextStyle(fontWeight: FontWeight.w600)),
       );
     } else if (stage == 'ARRIVED_STORE') {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primaryOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
         onPressed: () => go('PICKED_UP', successMsg: 'استلام مؤكد — انطلق للعميل'),
         icon: const Icon(Icons.inventory_2),
-    label: const Text('استلمت الأصناف وجاهز للانطلاق', style: TextStyle(fontWeight: FontWeight.w800)),
+    label: const Text('استلمت الأصناف وجاهز للانطلاق', style: TextStyle(fontWeight: FontWeight.w600)),
       );
     } else if (stage == 'PICKED_UP') {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.primary, foregroundColor: Colors.white),
         onPressed: () => go('HEADING_TO_CLIENT'),
         icon: const Icon(Icons.navigation),
-    label: const Text('في طريقي إلى العميل', style: TextStyle(fontWeight: FontWeight.w800)),
+    label: const Text('في طريقي إلى العميل', style: TextStyle(fontWeight: FontWeight.w600)),
       );
     } else if (stage == 'HEADING_TO_CLIENT') {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: A2Z.infoOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
         onPressed: () => go('ARRIVED_CLIENT'),
         icon: const Icon(Icons.pin_drop),
-    label: const Text('وصلت لموقع العميل', style: TextStyle(fontWeight: FontWeight.w800)),
+    label: const Text('وصلت لموقع العميل', style: TextStyle(fontWeight: FontWeight.w600)),
       );
     } else {
       // ARRIVED_CLIENT -> التسليم برمز PIN
@@ -789,7 +789,7 @@ class _TaskCard extends StatelessWidget {
         style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context), foregroundColor: Theme.of(context).colorScheme.onPrimary),
         onPressed: () => _showPinDeliveryDialog(context, app, o, customer),
         icon: const Icon(Icons.verified_user),
-    label: const Text('تأكيد التسليم برمز PIN ', style: TextStyle(fontWeight: FontWeight.w900)),
+    label: const Text('تأكيد التسليم برمز PIN ', style: TextStyle(fontWeight: FontWeight.w600)),
       );
     }
   }
@@ -816,7 +816,7 @@ class _TaskCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('إثبات التسليم السري (PIN) ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(ctx)), textAlign: TextAlign.center),
+                      child: Text('إثبات التسليم السري (PIN) ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17, color: A2Z.inkOf(ctx)), textAlign: TextAlign.center),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded),
@@ -841,8 +841,8 @@ class _TaskCard extends StatelessWidget {
                       Icon(Icons.payments, color: A2Z.warnOf(ctx)),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true)} نقداً أولاً!',
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.warnOf(ctx))),
+                        child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true)} نقداً أولاً.',
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.warnOf(ctx))),
                       ),
                     ]),
                   ),
@@ -853,7 +853,7 @@ class _TaskCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   enabled: !busy,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 14, fontFamily: 'A2Z', color: A2Z.inkOf(ctx)),
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: 14, fontFamily: 'A2Z', color: A2Z.inkOf(ctx)),
                   decoration: InputDecoration(
                     labelText: 'رمز التسليم PIN (4 أرقام)',
                     counterText: '',
@@ -902,12 +902,12 @@ class _TaskCard extends StatelessWidget {
                           app.bump();
                         },
                   icon: const Icon(Icons.verified_user),
-                  label: Text(busy ? 'جارٍ التحقق والتسليم…' : 'تحقق وإنهاء الطلب وحصاد الأتعاب ', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  label: Text(busy ? 'جارٍ التحقق والتسليم…' : 'تحقق وإنهاء الطلب وحصاد الأتعاب ', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: busy ? null : () => Navigator.pop(ctx),
-                  child: const Text('تراجع — إغلاق', style: TextStyle(fontWeight: FontWeight.w800)),
+                  child: const Text('تراجع — إغلاق', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -946,7 +946,7 @@ class _TaskCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('إبلاغ عن مشكلة تسليم ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(ctx)), textAlign: TextAlign.center),
+                      child: Text('إبلاغ عن مشكلة تسليم ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17, color: A2Z.inkOf(ctx)), textAlign: TextAlign.center),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded),
@@ -1004,12 +1004,12 @@ class _TaskCard extends StatelessWidget {
                           app.bump();
                         },
                   icon: const Icon(Icons.send_outlined),
-                  label: Text(busy ? 'جارٍ إرسال البلاغ…' : 'إرسال البلاغ لغرفة العمليات ', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  label: Text(busy ? 'جارٍ إرسال البلاغ…' : 'إرسال البلاغ لغرفة العمليات ', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: busy ? null : () => Navigator.pop(ctx),
-                  child: const Text('تراجع — إغلاق', style: TextStyle(fontWeight: FontWeight.w800)),
+                  child: const Text('تراجع — إغلاق', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -1090,7 +1090,7 @@ class _LiveLocationToggleState extends State<_LiveLocationToggle> {
       setState(() => _lastAt = DateTime.now());
       if (_first) {
         _first = false;
-        toast(context, 'بدأ بث موقعك الحي للعميل — كل 30 ثانية ✅');
+        toast(context, 'بدأ بث موقعك الحي للعميل — كل 30 ثانية ✓');
       }
     } finally {
       _sending = false;
@@ -1135,7 +1135,7 @@ class _LiveLocationToggleState extends State<_LiveLocationToggle> {
                 : 'شارك موقعك الحي مع العميل',
             style: TextStyle(
               fontSize: 10.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: _on ? A2Z.infoOf(context) : A2Z.inkSoftOf(context),
             ),
             maxLines: 1,
@@ -1405,13 +1405,13 @@ class _RiderProfileState extends State<_RiderProfile> {
                     icon: Icons.flag_rounded,
                     title: 'الطلبات المنجزة',
                     subtitle: 'كل طلب سُلّم برمز PIN منذ انضمامك',
-                    trailing: Text(Money.fmtInt(s['delivered'] ?? 0), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
+                    trailing: Text(Money.fmtInt(s['delivered'] ?? 0), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
                   ),
                   A2ZSettingsTile(
                     icon: Icons.payments_rounded,
                     title: 'إجمالي الأتعاب',
                     subtitle: 'تُصرف فورياً إلى المحفظة عند كل تسليم',
-                    trailing: Text(Money.fmt(s['earned'] ?? 0, withSymbol: true), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: A2Z.okOf(context), fontFamily: 'A2Z')),
+                    trailing: Text(Money.fmt(s['earned'] ?? 0, withSymbol: true), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: A2Z.okOf(context), fontFamily: 'A2Z')),
                   ),
                   A2ZSettingsTile(
                     icon: Icons.receipt_long_rounded,

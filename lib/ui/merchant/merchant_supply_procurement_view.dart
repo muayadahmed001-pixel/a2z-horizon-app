@@ -79,7 +79,7 @@ class _MerchantSupplyProcurementViewState
                 'التوريد من الفرع للمركز والمشتريات B2B',
                 style: TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 15,
                 ),
               ),
@@ -98,7 +98,7 @@ class _MerchantSupplyProcurementViewState
             indicatorWeight: 3.5,
             labelColor: A2Z.primaryOf(context),
             unselectedLabelColor: A2Z.ink3Of(context),
-            labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
+            labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13),
             unselectedLabelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5),
             tabs: const [
               Tab(
@@ -169,7 +169,7 @@ class _MerchantSupplyProcurementViewState
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+          colors: [A2Z.gradC, A2Z.primary],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -200,7 +200,7 @@ class _MerchantSupplyProcurementViewState
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         color: Colors.white,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
                     ),
@@ -291,7 +291,7 @@ class _MerchantSupplyProcurementViewState
             val,
             style: const TextStyle(
               fontFamily: 'A2Z',
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 15,
               color: Colors.white,
             ),
@@ -407,7 +407,7 @@ class _MerchantSupplyProcurementViewState
                           'لا توجد طلبات توريد في هذه القائمة',
                           style: TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 15,
                             color: A2Z.inkOf(context),
                           ),
@@ -486,7 +486,7 @@ class _MerchantSupplyProcurementViewState
                         r.branchName ?? 'فرع المتجر',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 14.5,
                           color: A2Z.inkOf(context),
                         ),
@@ -505,7 +505,7 @@ class _MerchantSupplyProcurementViewState
                       '${Money.fmt(r.amount)} ${r.currency}',
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 15,
                         color: A2Z.primaryOf(context),
                       ),
@@ -544,7 +544,7 @@ class _MerchantSupplyProcurementViewState
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
                       onPressed: isBusy ? null : () => _resolveRequest(r.id, false, app, me),
-                      child: const Text('رفض الطلب', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5)),
+                      child: const Text('رفض الطلب', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -560,7 +560,7 @@ class _MerchantSupplyProcurementViewState
                       icon: isBusy
                           ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white))
                           : const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('موافقة وتنفيذ (مدير الصندوق)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5)),
+                      label: const Text('موافقة وتنفيذ (مدير الصندوق)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5)),
                       onPressed: isBusy ? null : () => _resolveRequest(r.id, true, app, me),
                     ),
                   ),
@@ -584,7 +584,7 @@ class _MerchantSupplyProcurementViewState
         ),
         child: Text(
           'بانتظار الموافقة', // دورة 21: إيموجي ⏳ محذوف (مواصفة التوحيد #4)
-          style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
+          style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.warnOf(context)),
         ),
       );
     }
@@ -598,7 +598,7 @@ class _MerchantSupplyProcurementViewState
         ),
         child: Text(
           'منفذة ومعتمدة ✓',
-          style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.okOf(context)),
+          style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.okOf(context)),
         ),
       );
     }
@@ -611,7 +611,7 @@ class _MerchantSupplyProcurementViewState
       ),
       child: Text(
         'مرفوضة',
-        style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context)),
+        style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.destructiveOf(context)),
       ),
     );
   }
@@ -642,7 +642,7 @@ class _MerchantSupplyProcurementViewState
                 children: [
                   Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 26),
                   SizedBox(width: 8),
-                  Text('تم تنفيذ التوريد بنجاح', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+                  Text('تم تنفيذ التوريد بنجاح', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
                 ],
               ),
               content: Column(
@@ -665,7 +665,7 @@ class _MerchantSupplyProcurementViewState
                         const SizedBox(height: 4),
                         Text(
                           '$entryNum',
-                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primaryOf(context)),
+                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.primaryOf(context)),
                           textDirection: TextDirection.ltr,
                         ),
                         const SizedBox(height: 6),
@@ -682,7 +682,7 @@ class _MerchantSupplyProcurementViewState
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                   onPressed: () => Navigator.pop(dCtx),
-                  child: const Text('إغلاق الإيصال', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+                  child: const Text('إغلاق الإيصال', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -778,7 +778,7 @@ class _NewSupplyRequestFormState extends State<_NewSupplyRequestForm> {
                     'طلب توريد جديد من الفرع للمركز',
                     style: TextStyle(
                       fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 16,
                       color: A2Z.inkOf(context),
                     ),
@@ -795,7 +795,7 @@ class _NewSupplyRequestFormState extends State<_NewSupplyRequestForm> {
               // اختيار الفرع المصدر
               Text(
                 'الفرع المُورِّد (المصدر):',
-                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkSoftOf(context)),
+                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkSoftOf(context)),
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<Store>(
@@ -823,7 +823,7 @@ class _NewSupplyRequestFormState extends State<_NewSupplyRequestForm> {
               // اختيار المركز المستلم
               Text(
                 'المركز الرئيسي (المستلم):',
-                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkSoftOf(context)),
+                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkSoftOf(context)),
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<Store>(
@@ -872,7 +872,7 @@ class _NewSupplyRequestFormState extends State<_NewSupplyRequestForm> {
               // حقل المبلغ
               Text(
                 'مبلغ التوريد:',
-                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkSoftOf(context)),
+                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkSoftOf(context)),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -913,7 +913,7 @@ class _NewSupplyRequestFormState extends State<_NewSupplyRequestForm> {
               // ملاحظة
               Text(
                 'ملاحظة أو بيان التوريد (اختياري):',
-                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkSoftOf(context)),
+                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkSoftOf(context)),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -942,7 +942,7 @@ class _NewSupplyRequestFormState extends State<_NewSupplyRequestForm> {
                     ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                     : const Text(
                         'إرسال طلب التوريد للمراجعة',
-                        style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14),
+                        style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14),
                       ),
               ),
             ],

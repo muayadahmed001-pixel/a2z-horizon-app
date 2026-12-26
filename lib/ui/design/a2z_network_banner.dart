@@ -100,7 +100,7 @@ class A2ZNetworkBanner extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 textStyle: const TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               child: Text(retryLabel),

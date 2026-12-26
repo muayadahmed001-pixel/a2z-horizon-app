@@ -47,13 +47,7 @@ class A2ZProfileHeader extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: A2Z.royalBlueGradient,
         borderRadius: BorderRadius.circular(A2ZRadius.xl),
-        boxShadow: [
-          BoxShadow(
-            color: A2Z.primary.withValues(alpha: 0.25),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: A2ZShadow.raised(context),
       ),
       child: Material(
         color: Colors.transparent,
@@ -92,7 +86,7 @@ class A2ZProfileHeader extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                           fontFamily: 'A2Z',
                         ),
@@ -139,8 +133,8 @@ class A2ZProfileHeader extends StatelessWidget {
                           balanceLine!,
                           style: const TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFFFFF0B0), // v16.42: goldLight الهوية بدل كهرمان FDE68A
+                            fontWeight: FontWeight.w600,
+                            color: A2Z.goldLight, // v16.42: goldLight الهوية بدل كهرمان FDE68A
                             fontFamily: 'A2Z',
                           ),
                         ),
@@ -172,7 +166,7 @@ class A2ZProfileHeader extends StatelessWidget {
         label,
         style: const TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
           color: Colors.white,
           fontFamily: 'A2Z',
         ),

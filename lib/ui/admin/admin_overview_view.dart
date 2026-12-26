@@ -110,13 +110,7 @@ class AdminOverviewView extends StatelessWidget {
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0D47A1).withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: A2ZShadow.raised(context),
       ),
       padding: EdgeInsets.all(20),
       child: Column(
@@ -159,7 +153,7 @@ class AdminOverviewView extends StatelessWidget {
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -205,7 +199,7 @@ class AdminOverviewView extends StatelessWidget {
                               textAlign: TextAlign.end,
                               style: TextStyle(
                                 color: data.systemHalted ? Colors.red[100] : const Color(0xFFD1FAE5),
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 10.5,
                               ),
                             ),
@@ -272,7 +266,7 @@ class AdminOverviewView extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             '$count',
-            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'monospace'),
+            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'monospace'),
           ),
         ],
       ),
@@ -392,7 +386,7 @@ class AdminOverviewView extends StatelessWidget {
               value,
               style: TextStyle(
                 fontSize: 22,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
                 fontFamily: 'monospace',
               ),
@@ -437,7 +431,7 @@ class AdminOverviewView extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'الفحوص الرقابية الثمانية — قراءة حية',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -508,7 +502,7 @@ class AdminOverviewView extends StatelessWidget {
                                 child: Text(
                                   c.name,
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 11,
                                     color: A2Z.inkOf(context),
                                   ),
@@ -520,9 +514,9 @@ class AdminOverviewView extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          c.passed ? '✓' : '✖',
+                          c.passed ? '✓' : '✗',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: c.passed ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                             fontSize: 13,
                           ),
@@ -579,7 +573,7 @@ class AdminOverviewView extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'آخر القيود المحاسبية المزدوجة',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -624,7 +618,7 @@ class AdminOverviewView extends StatelessWidget {
                         e.code,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 11,
                           fontFamily: 'monospace',
                         ),
@@ -638,7 +632,7 @@ class AdminOverviewView extends StatelessWidget {
                           // اسم العملية بالعربية بدل الكود الخام (DEPOSIT → إيداع)
                           Text(
                             Ops.labels[e.opType] ?? e.opType,
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: A2Z.inkOf(context)),
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.inkOf(context)),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -656,7 +650,7 @@ class AdminOverviewView extends StatelessWidget {
                       children: [
                         Text(
                           Money.fmt(e.amount, cur: e.currency, withSymbol: true),
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context)),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.inkOf(context)),
                         ),
                         Text(
                           Dates.ago(e.createdAt),
@@ -700,7 +694,7 @@ class AdminOverviewView extends StatelessWidget {
               Expanded(
                 child: Text(
                   'روابط سريعة لأقسام الرقابة والتشغيل',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -748,7 +742,7 @@ class AdminOverviewView extends StatelessWidget {
                           children: [
                             Text(
                               it['title'] as String,
-                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.inkOf(context)),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: A2Z.inkOf(context)),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),

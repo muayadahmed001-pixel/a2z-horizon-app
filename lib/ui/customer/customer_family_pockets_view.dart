@@ -150,7 +150,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
             title: Row(children: [
               Icon(verified ? Icons.verified_rounded : Icons.family_restroom_rounded, color: verified ? A2Z.okOf(context) : A2Z.warnOf(context)),
               const SizedBox(width: 8),
-              Text(verified ? 'عضو موثق' : 'عضو غير موثق', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              Text(verified ? 'عضو موثق' : 'عضو غير موثق', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
             ]),
             content: Text(
               verified
@@ -210,7 +210,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
             title: Row(children: [
               Icon(Icons.family_restroom_rounded, color: A2Z.primaryOf(context)),
               SizedBox(width: 8),
-              Text('حساب عائلي مؤقت', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              Text('حساب عائلي مؤقت', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
             ]),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -218,8 +218,8 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
               children: [
                 const Text('سيصله: «لديك حساب عائلي — قم بتثبيت منصة A2Z وسجّل الدخول برقم هاتفك والكلمة المؤقتة ثم غيّرها».', style: TextStyle(height: 1.55, fontSize: 12.5)),
                 const SizedBox(height: 10),
-                Text('الهاتف: ${res.data['phone'] ?? phone}', style: const TextStyle(fontWeight: FontWeight.w900)),
-                Text('الكلمة المؤقتة: ${res.data['tempPassword'] ?? pass}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text('الهاتف: ${res.data['phone'] ?? phone}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text('الكلمة المؤقتة: ${res.data['tempPassword'] ?? pass}', style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 Text('القيود: مشتريات ومصروف فقط • لا استرداد نقدي • التغذية منك وحداً حتى يوثّق', style: TextStyle(fontSize: 11.5, color: A2Z.warnOf(context), height: 1.5)),
               ],
@@ -314,13 +314,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: A2Z.primaryOf(context).withValues(alpha: 0.2),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: A2ZShadow.card(context),
       ),
       child: Row(
         children: [
@@ -340,7 +334,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 const Text('مركز العائلة عبر الدول', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 4),
                 Text(
-                  'غذِّ أفراد عائلتك في أي دولة بضغطة واحدة ضمن سقوف شهرية مريحة وبحماية المقاصة الدولية 1103.',
+                  'غذِّ أفراد عائلتك في أي دولة ضمن سقوف شهرية مريحة وبحماية المقاصة الدولية 1103.',
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5, height: 1.3),
                 ),
               ],
@@ -434,7 +428,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(g.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
+                    Text(g.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(context))),
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -682,9 +676,9 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: m.isFamilyRestricted
-                        ? [const Color(0xFF7C3AED), const Color(0xFF6D28D9)]
+                        ? [A2Z.gradA, A2Z.gradC]
                         : (m.isVerified
-                            ? [const Color(0xFF10B981), const Color(0xFF059669)]
+                            ? [A2Z.success, A2Z.ok]
                             : [const Color(0xFF64748B), const Color(0xFF475569)]),
                   ),
                   borderRadius: BorderRadius.circular(10),
@@ -1203,7 +1197,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
           Text('لا توجد مجموعات عائلية حتى الآن', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: A2Z.inkSoftOf(context))),
           const SizedBox(height: 6),
           Text(
-            'أنشئ مجموعة عائلية وأضف أفراد أسرتك في أي دولة لتغذية محافظهم بضغطة واحدة.',
+            'أنشئ مجموعة عائلية وأضف أفراد أسرتك في أي دولة لتغذية محافظهم.',
             style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
             textAlign: TextAlign.center,
           ),

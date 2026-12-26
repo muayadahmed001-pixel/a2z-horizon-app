@@ -52,7 +52,7 @@ class A2ZMoneyText extends StatelessWidget {
 
     final TextStyle base = TextStyle(
       fontSize: 15,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
       color: color ?? cs.onSurface,
       height: 1.3,
     );

@@ -91,7 +91,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   )
                 : const Text(
                     'تعليم الكل مقروءاً',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
           ),
           const SizedBox(width: A2ZSpace.xs),
@@ -245,7 +245,7 @@ class _NotificationCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontWeight: unread ? FontWeight.w900 : FontWeight.w700,
+                          fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
                           fontSize: 13.5,
                           height: 1.35,
                           color: cs.onSurface,
@@ -303,7 +303,7 @@ class _NotificationCard extends StatelessWidget {
                       unread ? 'جديد' : 'مقروء',
                       style: TextStyle(
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: unread ? cs.primary : A2Z.ink3Of(context),
                       ),
                     ),

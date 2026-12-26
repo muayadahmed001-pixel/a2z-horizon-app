@@ -102,12 +102,12 @@ class _CustomerLimitsHubPageState extends State<CustomerLimitsHubPage> {
                                         color: Colors.white.withValues(alpha: 0.18),
                                         borderRadius: BorderRadius.circular(20),
                                       ),
-                                      child: Text(verified ? 'موثّق' : 'غير موثّق', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                                      child: Text(verified ? 'موثّق' : 'غير موثّق', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
-                                Text(Money.fmt(usedYer, withSymbol: true, cur: 'YER'), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                                Text(Money.fmt(usedYer, withSymbol: true, cur: 'YER'), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w600)),
                                 Text('من أصل ${Money.fmt(limitYer, withSymbol: true, cur: 'YER')}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                                 const SizedBox(height: 12),
                                 ClipRRect(
@@ -120,7 +120,7 @@ class _CustomerLimitsHubPageState extends State<CustomerLimitsHubPage> {
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                Text('المتبقي اليوم: ${Money.fmt(remainYer, withSymbol: true, cur: 'YER')}', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                                Text('المتبقي اليوم: ${Money.fmt(remainYer, withSymbol: true, cur: 'YER')}', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ),
@@ -167,7 +167,7 @@ class _CustomerLimitsHubPageState extends State<CustomerLimitsHubPage> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(verified ? 'حسابك موثق — السقف الكامل مفعّل' : 'وثّق حسابك لرفع السقف',
-                                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                                       Text(
                                         verified
                                             ? 'التوثيق يحمي أموالك ويرفع حدود التحويل والاسترداد'
@@ -181,7 +181,7 @@ class _CustomerLimitsHubPageState extends State<CustomerLimitsHubPage> {
                                   FilledButton(
                                     style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14)),
                                     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerAccountView())),
-                                    child: const Text('توثيق', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                    child: const Text('توثيق', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                   ),
                               ],
                             ),
@@ -243,7 +243,7 @@ class _LimitCard extends StatelessWidget {
                 child: Icon(icon, size: 18, color: tint),
               ),
               const SizedBox(width: 10),
-              Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.inkOf(context))),
+              Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
             ],
           ),
           const SizedBox(height: 10),

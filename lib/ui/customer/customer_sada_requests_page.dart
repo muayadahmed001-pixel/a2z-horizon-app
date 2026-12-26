@@ -81,7 +81,7 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('طلب سداد جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(ctx))),
+                  Text('طلب سداد جديد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(ctx))),
                   const SizedBox(height: 4),
                   Text('مطالبة فردية أو مطالبة جماعية لعدة أرقام (جمعية، حدث، مساهمة)', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx))),
                   const SizedBox(height: 14),
@@ -126,7 +126,7 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       icon: const Icon(Icons.send_rounded, size: 18),
-                      label: const Text('إرسال الطلبات', style: TextStyle(fontWeight: FontWeight.w800)),
+                      label: const Text('إرسال الطلبات', style: TextStyle(fontWeight: FontWeight.w600)),
                       onPressed: () {
                         final amount = Money.parse(amountCtrl.text);
                         if (titleCtrl.text.trim().isEmpty) {
@@ -262,7 +262,7 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
                         children: [
                           FilledButton.tonalIcon(
                             icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                            label: const Text('إنشاء طلب سداد', style: TextStyle(fontWeight: FontWeight.w800)),
+                            label: const Text('إنشاء طلب سداد', style: TextStyle(fontWeight: FontWeight.w600)),
                             onPressed: _createRequest,
                           ),
                           const SizedBox(height: 12),
@@ -308,8 +308,8 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
               children: [
                 Icon(paid ? Icons.check_circle_rounded : Icons.pending_rounded, size: 18, color: _statusColor(context, member.status)),
                 const SizedBox(width: 8),
-                Expanded(child: Text(req.title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                Text(Money.fmt(member.amount, withSymbol: true, cur: req.currency), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: cs.primary)),
+                Expanded(child: Text(req.title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Text(Money.fmt(member.amount, withSymbol: true, cur: req.currency), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: cs.primary)),
               ],
             ),
             const SizedBox(height: 4),
@@ -326,7 +326,7 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
                   Expanded(
                     child: FilledButton.icon(
                       icon: const Icon(Icons.payments_rounded, size: 16),
-                      label: const Text('سدد الآن', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                      label: const Text('سدد الآن', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                       onPressed: () => _pay(item),
                     ),
                   ),
@@ -362,8 +362,8 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
             children: [
               Icon(req.kind == 'GROUP' ? Icons.groups_rounded : Icons.person_rounded, size: 18, color: cs.primary),
               const SizedBox(width: 8),
-              Expanded(child: Text(req.title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis)),
-              Text(_statusLabel(req.status), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _statusColor(context, req.status))),
+              Expanded(child: Text(req.title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Text(_statusLabel(req.status), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _statusColor(context, req.status))),
             ],
           ),
           const SizedBox(height: 8),
@@ -419,7 +419,7 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
-          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
         ],
       ),
     );

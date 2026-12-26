@@ -272,7 +272,7 @@ class StoreMediaAvatar extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF0F2B48), Color(0xFF153A60)],
+          colors: [A2Z.nightCard, A2Z.nightCard2],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -353,9 +353,9 @@ class ProductMediaImage extends StatelessWidget {
       inner = _buildFallback(icon);
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF14151A) : const Color(0xFFF1F5F9);
-    final borderColor = isDark ? const Color(0x406090D0) : const Color(0xFFE2E8F0);
+    // v16.46.2: سطح المصغّر وحدوده من رموز الهوية المتكيفة بدل slate Tailwind (F1F5F9/E2E8F0)
+    final bgColor = A2Z.softBgOf(context);
+    final borderColor = A2Z.lineOf(context);
 
     return Container(
       width: size,
@@ -381,7 +381,7 @@ class ProductMediaImage extends StatelessWidget {
     return Container(
       color: isDark ? const Color(0xFF17181C) : const Color(0xFFF8FAFC),
       alignment: Alignment.center,
-      child: Icon(icon, color: isDark ? A2Z.goldLight : const Color(0xFF1565C0), size: size * 0.44),
+      child: Icon(icon, color: isDark ? A2Z.goldLight : A2Z.gradB, size: size * 0.44),
     );
   }
 }
@@ -412,7 +412,7 @@ class StoreBannerImage extends StatelessWidget {
       height: height,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFF0A1F44),
+        color: A2Z.navyDark,
         borderRadius: BorderRadius.circular(borderRadius),
       ),
       clipBehavior: Clip.antiAlias,
@@ -447,7 +447,7 @@ class StoreBannerImage extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF0D2744), Color(0xFF153A60)],
+          colors: [Color(0xFF0D2744), A2Z.nightCard2],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

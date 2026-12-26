@@ -22,6 +22,19 @@ const Map<String, String> _serviceIcons = {
 
 String _svcIcon(String category) => _serviceIcons[category] ?? '🧾';
 
+/// أيقونات فئات الفواتير (Material) — تكمل SectionHead.iconForEmoji محلياً
+/// للفئات التي لم تُضف إلى الماسح المركزي بعد (💧/📞/🔥)؛ ما عداها يمر بالمسار المركزي.
+const Map<String, IconData> _serviceIconData = {
+  'كهرباء': Icons.bolt_rounded,
+  'مياه': Icons.water_drop_rounded,
+  'إنترنت': Icons.language_rounded,
+  'اتصالات': Icons.phone_in_talk_rounded,
+  'غاز': Icons.local_fire_department_rounded,
+};
+
+IconData _svcIconData(String category) =>
+    _serviceIconData[category] ?? SectionHead.iconForEmoji(_svcIcon(category));
+
 /// v16.40 (قاعدة الهوية): تدرجات أيقونات الفئات وُحّدت على عائلات هوية A2Z
 /// بدل لوحة Tailwind الدخيلة (كهرماني/برتقالي/سماوي/بنفسجي/تيك/روز) — كل
 /// فئة بدرجة من الهوية: الكهرباء ذهب (D4AF37→AA771C)، المياء أزرق ملكي
@@ -38,16 +51,6 @@ const Map<String, List<Color>> _serviceGradients = {
 List<Color> _svcGrad(String category) =>
     _serviceGradients[category] ??
     [const Color(0xFF94A3B8), const Color(0xFF475569)];
-
-const Map<String, String> _currencyFlags = {
-  'YER': '🇾🇪',
-  'SAR': '🇸🇦',
-  'USD': '🇺🇸',
-  'EUR': '🇪🇺',
-  'AED': '🇦🇪',
-};
-
-String _flag(String? cur) => _currencyFlags[cur] ?? '💰';
 
 /// رسالة خطأ ودية للمستخدم: يعرض نص الاستثناء فقط إذا كان رسالة نظام عربية، وإلا رسالة عامة
 String _friendlyError(
@@ -120,7 +123,7 @@ class _FamilyPageState extends State<FamilyPage> {
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text(
                     '+ مجموعة عائلية',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
@@ -144,13 +147,7 @@ class _FamilyPageState extends State<FamilyPage> {
                   border: Border.all(
                     color: A2Z.primaryOf(context).withValues(alpha: 0.3),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: A2Z.primaryOf(context).withValues(alpha: 0.08),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  boxShadow: A2ZShadow.card(context),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,13 +256,13 @@ class _FamilyPageState extends State<FamilyPage> {
                         const Text(
                           'لا توجد مجموعات عائلية بعد',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 16,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'أنشئ مجموعتك وأضف أفراد عائلتك في أي دولة وغذِّهم بضغطة واحدة',
+                          'أنشئ مجموعتك وأضف أفراد عائلتك في أي دولة ثم غذِّ محافظهم من هنا',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
@@ -315,15 +312,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                     end: Alignment.bottomRight,
                                   ),
                                   borderRadius: BorderRadius.circular(14),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: A2Z
-                                          .primaryOf(context)
-                                          .withValues(alpha: 0.25),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
+                                  boxShadow: A2ZShadow.card(context),
                                 ),
                                 alignment: Alignment.center,
                                 child: const Icon(
@@ -339,7 +328,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                   Text(
                                     group.name,
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 15,
                                       color: A2Z.inkOf(context),
                                     ),
@@ -364,7 +353,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                             style: TextStyle(
                                               fontSize: 10,
                                               color: A2Z.primaryOf(context),
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                         ),
@@ -390,7 +379,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                 '+ عضو',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
@@ -419,7 +408,7 @@ class _FamilyPageState extends State<FamilyPage> {
                               const Text(
                                 'إضافة عضو برقم الهاتف (يجب أن يكون مسجلاً بالنظام):',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 11.5,
                                 ),
                               ),
@@ -553,10 +542,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                           decoration: BoxDecoration(
                                             gradient: LinearGradient(
                                               colors: m.isVerified
-                                                  ? [
-                                                      const Color(0xFF34D399),
-                                                      const Color(0xFF0D9488),
-                                                    ]
+                                                  ? [A2Z.success, A2Z.ok]
                                                   : [
                                                       const Color(0xFF94A3B8),
                                                       const Color(0xFF475569),
@@ -569,16 +555,20 @@ class _FamilyPageState extends State<FamilyPage> {
                                             ),
                                           ),
                                           alignment: Alignment.center,
-                                          child: Text(
-                                            m.name.isNotEmpty
-                                                ? m.name.characters.first
-                                                : '👤',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 16,
-                                            ),
-                                          ),
+                                          child: m.name.isNotEmpty
+                                              ? Text(
+                                                  m.name.characters.first,
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 16,
+                                                  ),
+                                                )
+                                              : Icon(
+                                                  SectionHead.iconForEmoji('👤'),
+                                                  color: Colors.white,
+                                                  size: 16,
+                                                ),
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(
@@ -589,7 +579,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                               Text(
                                                 m.name,
                                                 style: TextStyle(
-                                                  fontWeight: FontWeight.w900,
+                                                  fontWeight: FontWeight.w600,
                                                   fontSize: 13.5,
                                                   color: A2Z.inkOf(context),
                                                 ),
@@ -642,7 +632,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                               'تغذية',
                                               style: TextStyle(
                                                 fontSize: 11.5,
-                                                fontWeight: FontWeight.w900,
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                           ),
@@ -701,7 +691,7 @@ class _FamilyPageState extends State<FamilyPage> {
                                           '${pct.round()}%',
                                           style: TextStyle(
                                             fontSize: 10.5,
-                                            fontWeight: FontWeight.w900,
+                                            fontWeight: FontWeight.w600,
                                             color: isHigh
                                                 ? A2Z.destructiveOf(context)
                                                 : A2Z.ink3Of(context),
@@ -760,7 +750,7 @@ class _FamilyPageState extends State<FamilyPage> {
               Text(
                 'سحب من محفظة ${member.name}',
                 style: const TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 17,
                 ),
                 textAlign: TextAlign.center,
@@ -921,7 +911,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                                 Text(
                                   'تغذية ${widget.member.name}',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 16,
                                     color: A2Z.inkOf(context),
                                   ),
@@ -972,9 +962,9 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'وصلت التغذية بنجاح!',
+                          'وصلت التغذية بنجاح',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 16,
                             color: A2Z.okOf(context),
                           ),
@@ -1055,7 +1045,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                     Text(
                       'ملخص القيد المزدوج:',
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         fontSize: 11.5,
                         color: A2Z.ink3Of(context),
                       ),
@@ -1091,7 +1081,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                                     Text(
                                       isDebit ? 'مدين' : 'دائن',
                                       style: TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 10.5,
                                         color: isDebit
                                             ? A2Z.destructiveOf(context)
@@ -1162,7 +1152,7 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
                       return DropdownMenuItem<int>(
                         value: p.id,
                         child: Text(
-                          '${_flag(p.currency)} جيب ${p.number} — ${p.currency} (رصيد: ${Money.fmt(p.balance)})',
+                          'جيب ${p.number} — ${p.currency} (رصيد: ${Money.fmt(p.balance)})',
                           style: const TextStyle(fontSize: 13),
                         ),
                       );
@@ -1413,7 +1403,10 @@ class _BillsPageState extends State<BillsPage> {
                       child: Row(
                         children: [
                           if (category != 'الكل') ...[
-                            Text(_svcIcon(category)),
+                            Icon(
+                              _svcIconData(category),
+                              size: 18,
+                            ),
                             const SizedBox(width: 8),
                           ],
                           Expanded(child: Text(category)),
@@ -1443,7 +1436,7 @@ class _BillsPageState extends State<BillsPage> {
                       Text(
                         'الأكثر استخداماً',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 13,
                           color: A2Z.inkOf(context),
                         ),
@@ -1479,15 +1472,7 @@ class _BillsPageState extends State<BillsPage> {
                                 end: Alignment.bottomRight,
                               ),
                               borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(
-                                    0xFF0A1F44,
-                                  ).withValues(alpha: 0.2),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
+                              boxShadow: A2ZShadow.card(context),
                             ),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -1502,9 +1487,10 @@ class _BillsPageState extends State<BillsPage> {
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   alignment: Alignment.center,
-                                  child: Text(
-                                    _svcIcon(p.category),
-                                    style: const TextStyle(fontSize: 20),
+                                  child: Icon(
+                                    _svcIconData(p.category),
+                                    size: 20,
+                                    color: Colors.white,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -1512,7 +1498,7 @@ class _BillsPageState extends State<BillsPage> {
                                   p.name,
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 11,
                                   ),
                                   maxLines: 1,
@@ -1542,7 +1528,7 @@ class _BillsPageState extends State<BillsPage> {
                     Text(
                       'المفضلة',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
                         color: A2Z.inkOf(context),
                       ),
@@ -1617,15 +1603,16 @@ class _BillsPageState extends State<BillsPage> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
-                            child: Text(
-                              _svcIcon(f.category),
-                              style: const TextStyle(fontSize: 18),
+                            child: Icon(
+                              _svcIconData(f.category),
+                              size: 18,
+                              color: Colors.white,
                             ),
                           ),
                           title: Text(
                             f.label ?? f.providerName,
                             style: const TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               fontSize: 13,
                             ),
                           ),
@@ -1660,7 +1647,7 @@ class _BillsPageState extends State<BillsPage> {
                     Text(
                       'كافة الخدمات',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
                         color: A2Z.inkOf(context),
                       ),
@@ -1719,27 +1706,20 @@ class _BillsPageState extends State<BillsPage> {
                                     colors: _svcGrad(p.category),
                                   ),
                                   borderRadius: BorderRadius.circular(14),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: _svcGrad(
-                                        p.category,
-                                      ).first.withValues(alpha: 0.3),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
+                                  boxShadow: A2ZShadow.card(context),
                                 ),
                                 alignment: Alignment.center,
-                                child: Text(
-                                  _svcIcon(p.category),
-                                  style: const TextStyle(fontSize: 22),
+                                child: Icon(
+                                  _svcIconData(p.category),
+                                  size: 22,
+                                  color: Colors.white,
                                 ),
                               ),
                               const SizedBox(height: 8),
                               Text(
                                 p.name,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                   color: A2Z.inkOf(context),
                                 ),
@@ -1781,7 +1761,7 @@ class _BillsPageState extends State<BillsPage> {
                       Text(
                         'فواتيري',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 13,
                           color: A2Z.inkOf(context),
                         ),
@@ -1819,9 +1799,10 @@ class _BillsPageState extends State<BillsPage> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               alignment: Alignment.center,
-                              child: Text(
-                                _svcIcon(bCategory),
-                                style: const TextStyle(fontSize: 16),
+                              child: Icon(
+                                _svcIconData(bCategory),
+                                size: 16,
+                                color: Colors.white,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -1832,7 +1813,7 @@ class _BillsPageState extends State<BillsPage> {
                                   Text(
                                     (b['providerName'] ?? '') as String,
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 12.5,
                                     ),
                                   ),
@@ -1858,7 +1839,7 @@ class _BillsPageState extends State<BillsPage> {
                                     cur: (b['currency'] as String?) ?? 'YER',
                                   ),
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 12.5,
                                     color: A2Z.primaryOf(context),
                                     fontFamily: 'A2Z',
@@ -1894,7 +1875,7 @@ class _BillsPageState extends State<BillsPage> {
                                     'إعادة السداد',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       color: A2Z.primaryOf(context),
                                     ),
                                   ),
@@ -1944,7 +1925,7 @@ class _BillsPageState extends State<BillsPage> {
       builder: (ctx) => AlertDialog(
         title: const Text(
           'حذف من المفضلة؟',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w600),
         ),
         content: Text('${f.label ?? f.providerName} — ${f.accountNumber}'),
         actions: [
@@ -2086,7 +2067,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
       appBar: AppBar(
         title: const Text(
           'الشحن والسداد',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         elevation: 0,
       ),
@@ -2188,15 +2169,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
               colors: _svcGrad(widget.provider.category),
             ),
             borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: _svcGrad(
-                  widget.provider.category,
-                ).last.withValues(alpha: 0.28),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
-              ),
-            ],
+            boxShadow: A2ZShadow.raised(context),
           ),
           child: Row(
             children: [
@@ -2208,9 +2181,10 @@ class _PayBillScreenState extends State<PayBillScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  _svcIcon(widget.provider.category),
-                  style: const TextStyle(fontSize: 26),
+                child: Icon(
+                  _svcIconData(widget.provider.category),
+                  size: 26,
+                  color: A2Z.primaryOf(context),
                 ),
               ),
               const SizedBox(width: 12),
@@ -2221,7 +2195,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     Text(
                       widget.provider.name,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 16,
                         color: Colors.white,
                       ),
@@ -2271,7 +2245,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                         'الأرقام المحفوظة',
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: A2Z.ink3Of(context),
                         ),
                       ),
@@ -2296,7 +2270,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                             '${f.label ?? f.accountNumber} • ${f.accountNumber}',
                             style: const TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           onPressed: () => setState(
@@ -2319,7 +2293,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
               ? TextInputType.phone
               : TextInputType.text,
           style: const TextStyle(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             fontSize: 15,
             letterSpacing: 0.5,
           ),
@@ -2354,7 +2328,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                 'ادفع من جيبك',
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.ink3Of(context),
                 ),
               ),
@@ -2392,10 +2366,10 @@ class _PayBillScreenState extends State<PayBillScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${_flag(p.currency)} جيب ${p.number} • ${p.currency}',
+                          'جيب ${p.number} • ${p.currency}',
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: active
                                 ? A2Z.primaryOf(context)
                                 : A2Z.inkOf(context),
@@ -2406,7 +2380,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                           'الرصيد ${Money.fmt(p.balance)}',
                           style: TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.ink3Of(context),
                           ),
                         ),
@@ -2437,7 +2411,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
           'الباقات والقيم السريعة',
           style: TextStyle(
             fontSize: 11.5,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             color: A2Z.ink3Of(context),
           ),
         ),
@@ -2480,7 +2454,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                             Money.fmtInt(b.amount),
                             style: const TextStyle(
                               fontSize: 14.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontFamily: 'A2Z',
                             ),
                           ),
@@ -2542,7 +2516,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
           ],
           onChanged: (_) => setState(() {}),
           style: const TextStyle(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             fontSize: 16,
             fontFamily: 'A2Z',
           ),
@@ -2576,7 +2550,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                   'كل عملية تُقيَّد في دفتر الأستاذ ويصلك إيصال برقم القيد — ولا يمكن إلغاؤها بعد التأكيد.',
                   style: TextStyle(
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkSoftOf(context),
                     height: 1.5,
                   ),
@@ -2618,7 +2592,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                   style: TextStyle(
                     fontSize: 11,
                     color: A2Z.warnOf(context),
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     height: 1.5,
                   ),
                 ),
@@ -2638,12 +2612,12 @@ class _PayBillScreenState extends State<PayBillScreen> {
             children: [
               _payRow(
                 'المزود',
-                '${_svcIcon(widget.provider.category)} ${widget.provider.name}',
+                widget.provider.name,
               ),
               _payRow('رقم الحساب / العداد', _accountCtrl.text),
               _payRow(
                 'من جيب',
-                '${_flag(selPocket.currency)} جيب ${selPocket.number} — ${selPocket.currency}',
+                'جيب ${selPocket.number} — ${selPocket.currency}',
               ),
               if (selPocket.currency != widget.provider.currency &&
                   _debitAmountPreview != null)
@@ -2668,7 +2642,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                           style: TextStyle(
                             fontSize: 10.5,
                             color: A2Z.primaryOf(context),
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -2710,7 +2684,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                 Text(
                   'ملخص العملية والقيد المزدوج:',
                   style: TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 11,
                     color: A2Z.ink3Of(context),
                   ),
@@ -2738,7 +2712,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                             Text(
                               isDebit ? 'مدين' : 'دائن',
                               style: TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 10,
                                 color: isDebit
                                     ? A2Z.destructiveOf(context)
@@ -2757,7 +2731,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                         Text(
                           l['amount'].toString(),
                           style: const TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 10.5,
                             fontFamily: 'A2Z',
                           ),
@@ -2804,9 +2778,9 @@ class _PayBillScreenState extends State<PayBillScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'سُددت الفاتورة بنجاح!',
+                'سُددت الفاتورة بنجاح',
                 style: TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 16.5,
                   color: A2Z.okOf(context),
                 ),
@@ -2830,7 +2804,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     fontSize: 13,
                     fontFamily: 'A2Z',
                     color: A2Z.okOf(context),
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -2875,7 +2849,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     Text(
                       'حفظ رقم الحساب في المفضلة؟',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 12,
                         color: A2Z.warnOf(context),
                       ),
@@ -2944,7 +2918,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
           icon: const Icon(Icons.check_rounded, size: 20),
           label: const Text(
             'تم — عودة للفواتير',
-            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
           ),
         ),
       );
@@ -2966,7 +2940,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     : () => setState(() => _previewMode = false),
                 child: const Text(
                   'رجوع وتعديل',
-                  style: TextStyle(fontWeight: FontWeight.w900),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -2997,7 +2971,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
                     : const Icon(Icons.lock_outline_rounded, size: 18),
                 label: const Text(
                   'تأكيد السداد',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -3033,7 +3007,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
             : const Icon(Icons.arrow_forward_rounded, size: 20),
         label: const Text(
           'متابعة للمعاينة',
-          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -3050,7 +3024,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
         text,
         style: const TextStyle(
           fontSize: 9.5,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w600,
           color: Colors.white,
         ),
       ),
@@ -3113,7 +3087,7 @@ class _PayBillScreenState extends State<PayBillScreen> {
               value,
               textAlign: TextAlign.end,
               style: TextStyle(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 12,
                 fontFamily: 'A2Z',
                 color: A2Z.inkOf(context),
@@ -3179,7 +3153,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
                           'تقسيم الفواتير مع الأصدقاء',
                           style: TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 15,
                           ),
                         ),
@@ -3244,7 +3218,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
                                     Text(
                                       'حصتك المطلوبة: ${Money.fmt(p.amount, withSymbol: true)}',
                                       style: TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 14,
                                         color: A2Z.inkOf(context),
                                       ),
@@ -3340,7 +3314,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
   }
 
   void _openCreateSplitSheet(BuildContext context, AppState app) {
-    final titleCtrl = TextEditingController(text: 'غداء مع الأصدقاء 🍕');
+    final titleCtrl = TextEditingController(text: 'غداء مع الأصدقاء');
     final amountCtrl = TextEditingController();
     final p1Name = TextEditingController(text: 'أحمد');
     final p1Phone = TextEditingController(text: '777111222');
@@ -3360,7 +3334,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
             children: [
               const Text(
                 'تقسيم فاتورة جديدة',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 14),
@@ -3384,7 +3358,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
               const SizedBox(height: 14),
               const Text(
                 'المشاركون في الفاتورة:',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               ),
               const SizedBox(height: 8),
               Row(
@@ -3505,7 +3479,7 @@ class _SplitBillCard extends StatelessWidget {
                   child: Text(
                     bill.code,
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 12,
                       color: A2Z.warnOf(context),
                       fontFamily: 'A2Z',
@@ -3517,13 +3491,13 @@ class _SplitBillCard extends StatelessWidget {
                   child: Text(
                     bill.title,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
                 ),
                 StatusChip(
-                  isSettled ? 'مكتملة بالكامل ✅' : 'قيد السداد ⏳',
+                  isSettled ? 'مكتملة بالكامل' : 'قيد السداد',
                   tone: isSettled ? 'ok' : 'warn',
                   small: true,
                 ),
@@ -3544,7 +3518,7 @@ class _SplitBillCard extends StatelessWidget {
                     cur: bill.currency,
                   ),
                   style: const TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 14,
                     fontFamily: 'A2Z',
                   ),
@@ -3556,7 +3530,7 @@ class _SplitBillCard extends StatelessWidget {
               'حالة المشاركين:',
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: A2Z.ink3Of(context),
               ),
             ),
@@ -3596,7 +3570,7 @@ class _SplitBillCard extends StatelessWidget {
                         color: p.status == 'PAID'
                             ? A2Z.okOf(context)
                             : A2Z.warnOf(context),
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -3676,7 +3650,7 @@ class _EscrowPageState extends State<EscrowPage> {
                               'حماية المعاملات المالية المباشرة',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                               ),
                             ),
@@ -3723,7 +3697,7 @@ class _EscrowPageState extends State<EscrowPage> {
   }
 
   void _openCreateEscrowSheet(BuildContext context, AppState app) {
-    final titleCtrl = TextEditingController(text: 'شراء هاتف مستعمل 📱');
+    final titleCtrl = TextEditingController(text: 'شراء هاتف مستعمل');
     final amountCtrl = TextEditingController();
     final descCtrl = TextEditingController(
       text: 'معاينة الجهاز واستلامه شخصياً قبل تحرير المبلغ',
@@ -3744,7 +3718,7 @@ class _EscrowPageState extends State<EscrowPage> {
             children: [
               const Text(
                 'إنشاء ضمان مالي معلق',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 14),
@@ -3903,7 +3877,7 @@ class _EscrowCard extends StatelessWidget {
                   child: Text(
                     esc.code,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 12,
                       color: A2Z.primary,
                       fontFamily: 'A2Z',
@@ -3915,17 +3889,17 @@ class _EscrowCard extends StatelessWidget {
                   child: Text(
                     esc.title,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
                 ),
                 StatusChip(
                   esc.status == 'ACTIVE'
-                      ? 'محجوز بالأمانة 🔒'
+                      ? 'محجوز بالأمانة'
                       : (esc.status == 'COMPLETED'
-                            ? 'محرر للبائع ✅'
-                            : 'مسترد ومُلغى ↩️'),
+                            ? 'محرر للبائع'
+                            : 'مسترد ومُلغى'),
                   tone: esc.status == 'ACTIVE'
                       ? 'warn'
                       : (esc.status == 'COMPLETED' ? 'ok' : 'bad'),
@@ -3944,7 +3918,7 @@ class _EscrowCard extends StatelessWidget {
                 Text(
                   Money.fmt(esc.amount, withSymbol: true, cur: esc.currency),
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 15,
                     fontFamily: 'A2Z',
                     color: A2Z.okOf(context),
@@ -4127,7 +4101,7 @@ class _RecurringPageState extends State<RecurringPage> {
                               'التحويل التلقائي المجدول',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                               ),
                             ),
@@ -4170,7 +4144,7 @@ class _RecurringPageState extends State<RecurringPage> {
                         title: Text(
                           rec.title,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             fontSize: 14,
                           ),
                         ),
@@ -4191,7 +4165,7 @@ class _RecurringPageState extends State<RecurringPage> {
                                 cur: rec.currency,
                               ),
                               style: const TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13,
                                 fontFamily: 'A2Z',
                               ),
@@ -4229,7 +4203,7 @@ class _RecurringPageState extends State<RecurringPage> {
   }
 
   void _openCreateRecurringSheet(BuildContext context, AppState app) {
-    final titleCtrl = TextEditingController(text: 'مصروف العائلة الشهري 🏡');
+    final titleCtrl = TextEditingController(text: 'مصروف العائلة الشهري');
     final phoneCtrl = TextEditingController(text: '777000111');
     final amountCtrl = TextEditingController();
     String freq = 'MONTHLY';
@@ -4250,7 +4224,7 @@ class _RecurringPageState extends State<RecurringPage> {
               children: [
                 const Text(
                   'جدولة حوالة دورية',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 14),
@@ -4424,14 +4398,14 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                             Text(
                               addr.label,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 14,
                               ),
                             ),
                             if (addr.isDefault) ...[
                               const SizedBox(width: 8),
                               const StatusChip(
-                                'الافتراضي ⭐',
+                                'الافتراضي',
                                 tone: 'ok',
                                 small: true,
                               ),
@@ -4499,7 +4473,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
             children: [
               const Text(
                 'إضافة عنوان توصيل جديد',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 14),

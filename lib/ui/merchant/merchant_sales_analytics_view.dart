@@ -70,7 +70,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                   children: [
                     Icon(Icons.error_outline_rounded, size: 48, color: A2Z.destructiveOf(context)),
                     const SizedBox(height: 12),
-                    const Text('تعذر تحميل بيانات التحليلات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    const Text('تعذر تحميل بيانات التحليلات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                     const SizedBox(height: 6),
                     Text('${snap.error}', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     const SizedBox(height: 16),
@@ -143,7 +143,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                         children: [
                           const Icon(Icons.storefront_rounded, size: 18, color: A2Z.royalBlue),
                           const SizedBox(width: 8),
-                          const Text('عرض بيانات الفرع:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                          const Text('عرض بيانات الفرع:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                           const Spacer(),
                           DropdownButton<int?>(
                             value: _selectedStoreId,
@@ -248,7 +248,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                       children: [
                         Icon(Icons.pie_chart_rounded, size: 18, color: A2Z.royalBlue),
                         SizedBox(width: 8),
-                        Text('توزيع طرق الدفع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                        Text('توزيع طرق الدفع', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -275,7 +275,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                                 const SizedBox(height: 4),
                                 Text(
                                   '${Money.fmt(walletSales)} ر.ي',
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.primaryOf(context)),
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.primaryOf(context)),
                                 ),
                               ],
                             ),
@@ -303,7 +303,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                                 const SizedBox(height: 4),
                                 Text(
                                   '${Money.fmt(cashSales)} ر.ي',
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.warnOf(context)),
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.warnOf(context)),
                                 ),
                               ],
                             ),
@@ -334,7 +334,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                           children: [
                             Icon(Icons.leaderboard_rounded, size: 18, color: A2Z.royalBlue),
                             SizedBox(width: 8),
-                            Text('الأصناف الأعلى نشاطاً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                            Text('الأصناف الأعلى نشاطاً', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                           ],
                         ),
                         Text('حسب المخزون والطلب', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
@@ -360,14 +360,14 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                                      Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                                       Text('${p.category} • المخزون: ${p.stock}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                                     ],
                                   ),
                                 ),
                                 Text(
                                   '${Money.fmt(p.price)} ر.ي',
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primaryOf(context)),
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.primaryOf(context)),
                                 ),
                               ],
                             ),
@@ -405,7 +405,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
               label,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w700,
                 color: active ? Colors.white : A2Z.inkOf(context),
               ),
             ),
@@ -446,7 +446,7 @@ class _MerchantSalesAnalyticsViewState extends State<MerchantSalesAnalyticsView>
             ],
           ),
           const SizedBox(height: 6),
-          Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color)),
+          Text(value, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: color)),
           const SizedBox(height: 2),
           Text(subtitle, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
         ],

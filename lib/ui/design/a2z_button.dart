@@ -137,7 +137,7 @@ class A2ZButton extends StatelessWidget {
         case A2ZButtonVariant.primary:
           bg = cs.primary;
           fg = cs.onPrimary;
-          shadows = _tintedShadow(context, cs.primary);
+          shadows = A2ZShadow.raised(context);
         case A2ZButtonVariant.secondary:
           bg = cs.primaryContainer;
           fg = cs.onPrimaryContainer;
@@ -151,15 +151,15 @@ class A2ZButton extends StatelessWidget {
         case A2ZButtonVariant.danger:
           bg = cs.error;
           fg = cs.onError;
-          shadows = _tintedShadow(context, cs.error);
+          shadows = A2ZShadow.raised(context);
         case A2ZButtonVariant.commerce:
           bg = t.commerce;
           fg = t.onCommerce;
           gradient = A2Z.commerceGradientOf(context);
-          shadows = _tintedShadow(context, t.commerce);
+          shadows = A2ZShadow.raised(context);
       }
     }
-    // في الوضع الليلي نقلل الظل الملون ونستخدم ظلاً داكناً محايداً.
+    // في الوضع الليلي نخفّض الظل المحايد إلى مستوى البطاقة (أدقّ على الأسطح الداكنة).
     if (isDark && shadows != null) {
       shadows = A2ZShadow.card(context);
     }
@@ -189,7 +189,7 @@ class A2ZButton extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: _fontSize,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             color: fg,
             height: 1.2,
           ),
@@ -251,15 +251,5 @@ class A2ZButton extends StatelessWidget {
       return Tooltip(message: tooltip!, child: semantics);
     }
     return semantics;
-  }
-
-  List<BoxShadow> _tintedShadow(BuildContext context, Color color) {
-    return <BoxShadow>[
-      BoxShadow(
-        color: color.withValues(alpha: 0.28),
-        blurRadius: 14,
-        offset: const Offset(0, 5),
-      ),
-    ];
   }
 }

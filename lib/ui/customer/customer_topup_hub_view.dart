@@ -36,7 +36,7 @@ class CustomerTopupHubView extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('الشحن والسداد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          title: const Text('الشحن والسداد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17)),
           elevation: 0,
           bottom: const TabBar(
             indicatorWeight: 3,
@@ -180,7 +180,7 @@ class _TopupTab extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(p.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
                                   const SizedBox(height: 3),
                                   Text(
                                     prefixes != null
@@ -203,7 +203,7 @@ class _TopupTab extends StatelessWidget {
                                 ),
                                 child: Text(
                                   'شحنته ${p.myUsage}×',
-                                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800),
+                                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ],
@@ -303,7 +303,7 @@ class _PaymentsTab extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(c.cat, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                              Text(c.cat, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                               const SizedBox(height: 3),
                               Text(c.sub, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                             ],

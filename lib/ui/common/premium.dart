@@ -105,21 +105,12 @@ class PremiumNavBar extends StatelessWidget {
                           child: Container(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                colors: [
-                                  cs.primary,
-                                  isDark ? const Color(0xFF1565C0) : A2Z.gradB,
-                                ],
+                                colors: [cs.primary, A2Z.gradB],
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
                               ),
                               borderRadius: BorderRadius.circular(17),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: cs.primary.withValues(alpha: 0.38),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
+                              boxShadow: A2ZShadow.card(context),
                             ),
                           ),
                         ),
@@ -202,7 +193,7 @@ class _PremiumNavItem extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                         constraints: const BoxConstraints(minWidth: 17),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444),
+                          color: A2Z.destructive,
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(color: Colors.white, width: 1.4),
                         ),
@@ -211,7 +202,7 @@ class _PremiumNavItem extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 8.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: Colors.white,
                             height: 1.2,
                           ),
@@ -226,7 +217,7 @@ class _PremiumNavItem extends StatelessWidget {
                 style: TextStyle(
                   // ≥11 للقراءة (كان 10/10.5)
                   fontSize: selected ? 11.5 : 11,
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: selected ? Colors.white : cs.onSurfaceVariant,
                   height: 1.1,
                 ),
@@ -423,7 +414,7 @@ class PremiumSectionHead extends StatelessWidget {
                   title,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: cs.onSurface,
                     height: 1.2,
                   ),
@@ -490,9 +481,7 @@ class PremiumFilterChip extends StatelessWidget {
             border: Border.all(
               color: active ? cs.primary : cs.outline.withValues(alpha: 0.7),
             ),
-            boxShadow: active
-                ? [BoxShadow(color: cs.primary.withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 3))]
-                : null,
+            boxShadow: active ? A2ZShadow.card(context) : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -505,7 +494,7 @@ class PremiumFilterChip extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: active ? Colors.white : cs.onSurfaceVariant,
                 ),
               ),
@@ -521,7 +510,7 @@ class PremiumFilterChip extends StatelessWidget {
                     '$count',
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: active ? Colors.white : cs.primary,
                     ),
                   ),
@@ -576,7 +565,7 @@ class PremiumEmpty extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: cs.onSurface),
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: cs.onSurface),
             ),
             if (sub != null) ...[
               const SizedBox(height: 6),
@@ -646,7 +635,7 @@ class PremiumStatTile extends StatelessWidget {
               value,
               style: TextStyle(
                 fontSize: 14.5,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: cs.onSurface,
               ),
             ),
@@ -706,9 +695,7 @@ class PremiumSegmented extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: i == index ? cs.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(11),
-                    boxShadow: i == index
-                        ? [BoxShadow(color: cs.primary.withValues(alpha: 0.30), blurRadius: 8, offset: const Offset(0, 3))]
-                        : null,
+                    boxShadow: i == index ? A2ZShadow.card(context) : null,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -726,7 +713,7 @@ class PremiumSegmented extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: i == index ? Colors.white : cs.onSurfaceVariant,
                           ),
                         ),
@@ -776,10 +763,10 @@ class PremiumAlert extends StatelessWidget {
         c = A2Z.warnOf(context); // v16.42: تحذير الهوية المتكيف بدل الزوج اليدوي FBBF24/B45309
         ic = Icons.warning_amber_rounded;
       case PremiumAlertType.success:
-        c = isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32);
+        c = A2Z.okOf(context);
         ic = Icons.check_circle_rounded;
       case PremiumAlertType.danger:
-        c = isDark ? const Color(0xFFF87171) : const Color(0xFFC62828);
+        c = A2Z.destructiveOf(context);
         ic = Icons.error_rounded;
     }
     return Container(
@@ -805,7 +792,7 @@ class PremiumAlert extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: c),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c),
                 ),
                 if (message != null && message!.isNotEmpty) ...[
                   const SizedBox(height: 3),
@@ -843,7 +830,7 @@ class PremiumStatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: color),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
       ),
     );
   }
@@ -887,9 +874,7 @@ class PremiumGradientButton extends StatelessWidget {
               end: Alignment.bottomLeft,
             ),
             borderRadius: BorderRadius.circular(14),
-            boxShadow: [
-              BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 5)),
-            ],
+            boxShadow: A2ZShadow.card(context),
           ),
           child: Material(
             color: Colors.transparent,
@@ -913,7 +898,7 @@ class PremiumGradientButton extends StatelessWidget {
                       label,
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),
                     ),
@@ -974,7 +959,7 @@ class PremiumActionCircle extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -1008,7 +993,7 @@ class PremiumListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tint = danger ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF87171) : A2Z.destructiveOf(context)) : iconTint;
+    final tint = danger ? A2Z.destructiveOf(context) : iconTint;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1036,7 +1021,7 @@ class PremiumListTile extends StatelessWidget {
                       title,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: danger ? tint : cs.onSurface,
                       ),
                     ),

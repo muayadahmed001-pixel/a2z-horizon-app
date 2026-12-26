@@ -160,7 +160,7 @@ class _AgentRequestChatSheetState extends State<_AgentRequestChatSheet> {
                   '$meta • العميل: $_customerName',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cs.onSurface, height: 1.45),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: cs.onSurface, height: 1.45),
                 ),
               ),
             ],
@@ -288,7 +288,7 @@ class _SendButton extends StatelessWidget {
               end: Alignment.bottomLeft,
             ),
             shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: A2Z.gradB.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
+            boxShadow: A2ZShadow.card(context),
           ),
           child: Material(
             color: Colors.transparent,
@@ -354,7 +354,7 @@ class _ChatBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(sender, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: sub)),
+            Text(sender, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: sub)),
             const SizedBox(height: 3),
             Text(body, style: TextStyle(fontSize: 12.5, color: fg, height: 1.5)),
             const SizedBox(height: 3),

@@ -72,7 +72,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                 'المقاصة والتسوية البنكية الآلية (ACH)',
                 style: TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 15.5,
                   color: Theme.of(context).colorScheme.onPrimary,
                 ),
@@ -92,7 +92,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
             indicatorWeight: 3.5,
             labelColor: Theme.of(context).colorScheme.onPrimary,
             unselectedLabelColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8),
-            labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
+            labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13),
             unselectedLabelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12),
             tabs: const [
               Tab(
@@ -166,10 +166,10 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                       child: Text(
                         allZero
                             ? 'جميع أرصدة المقاصة مصفرة عبر كل العملات — لا وسطاء ولا أرصدة معلقة ✓'
-                            : 'يوجد أرصدة مقاصة غير مصفرة — يجب معالجتها فوراً قبل أي عملية جديدة!',
+                            : 'يوجد أرصدة مقاصة غير مصفرة — يجب معالجتها فوراً قبل أي عملية جديدة',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           fontSize: 12.5,
                           color: allZero ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                         ),
@@ -208,7 +208,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                             Money.fmt(bal),
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 18,
                               color: isZero ? A2Z.inkOf(context) : A2Z.destructiveOf(context),
                             ),
@@ -226,7 +226,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: isZero ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                               ),
                             ),
@@ -258,7 +258,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           'طبيعة حساب المقاصة 1103 (Trust Clearing)',
                           style: TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 13.5,
                             color: A2Z.primaryOf(context),
                           ),
@@ -289,7 +289,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                     'آخر قيود اليومية المرتبطة بالمقاصة (1103)',
                     style: TextStyle(
                       fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                       color: A2Z.inkOf(context),
                     ),
@@ -334,7 +334,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                                 e.code,
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12.5,
                                   color: A2Z.primaryOf(context),
                                 ),
@@ -362,7 +362,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                             '${Money.fmt(e.amount)} ${e.currency}',
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 13,
                               color: A2Z.inkOf(context),
                             ),
@@ -381,10 +381,6 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
   }
 
   Widget _currencyChip(String cur) {
-    String flag = '🇾🇪';
-    if (cur == 'SAR') flag = '🇸🇦';
-    if (cur == 'USD') flag = '🇺🇸';
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -392,8 +388,8 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        '$flag $cur',
-        style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
+        cur,
+        style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.primaryOf(context)),
       ),
     );
   }
@@ -419,7 +415,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
             icon: Icon(Icons.flash_on_rounded, color: Theme.of(context).colorScheme.onPrimary),
             label: const Text(
               'بدء دورة مقاصة ACH جديدة',
-              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
+              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13),
             ),
             onPressed: () => _openBuildBatchDialog(context, app, me),
           ),
@@ -445,7 +441,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           'لا توجد دفعات تسوية ACH بعد',
                           style: TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 15,
                             color: A2Z.inkOf(context),
                           ),
@@ -465,7 +461,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                           ),
                           icon: Icon(Icons.flash_on_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 18),
-                          label: const Text('إطلاق دورة تسوية الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+                          label: const Text('إطلاق دورة تسوية الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
                           onPressed: () => _openBuildBatchDialog(context, app, me),
                         ),
                       ],
@@ -521,7 +517,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                         b.batchNumber,
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 14,
                           color: A2Z.inkOf(context),
                         ),
@@ -570,7 +566,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                       icon: const Icon(Icons.send_rounded, size: 16),
-                      label: const Text('تقديم للبنك (Submit)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
+                      label: const Text('تقديم للبنك (Submit)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
                       onPressed: () => _submitBatch(b.id, app),
                     ),
                   ),
@@ -579,7 +575,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                       icon: const Icon(Icons.approval_rounded, size: 16),
-                      label: const Text('إقرار استلام البنك (Acknowledge)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
+                      label: const Text('إقرار استلام البنك (Acknowledge)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
                       onPressed: () => _acknowledgeBatchDialog(b.id, app),
                     ),
                   ),
@@ -588,7 +584,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context)),
                       icon: const Icon(Icons.verified_rounded, size: 16),
-                      label: const Text('تسوية وإقفال دفتري نهائي (Settle)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12)),
+                      label: const Text('تسوية وإقفال دفتري نهائي (Settle)', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
                       onPressed: () => _settleBatch(b.id, app, me),
                     ),
                   ),
@@ -609,7 +605,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                           SizedBox(width: 6),
                           Text(
                             'تمت التسوية بنجاح وأُقفلت القيود المحاسبية بالكامل',
-                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11.5, color: A2Z.okOf(context)),
+                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 11.5, color: A2Z.okOf(context)),
                           ),
                         ],
                       ),
@@ -629,7 +625,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
       children: [
         Text(title, style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.inkSoftOf(context))),
         const SizedBox(height: 2),
-        Text(val, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: c)),
+        Text(val, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12, color: c)),
       ],
     );
   }
@@ -662,7 +658,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: border)),
-      child: Text(label, style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, fontWeight: FontWeight.w800, color: text)),
+      child: Text(label, style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, fontWeight: FontWeight.w600, color: text)),
     );
   }
 
@@ -735,7 +731,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                         'شهادة التسوية والمقاصة الرقمية المعتمدة',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 16,
                           color: A2Z.inkOf(context),
                         ),
@@ -769,7 +765,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: 'A2Z',
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13.5,
                                 color: A2Z.primaryOf(context),
                                 height: 1.4,
@@ -782,7 +778,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: clearingOk ? A2Z.okOf(context) : A2Z.warnOf(context),
                               ),
                             ),
@@ -793,7 +789,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                               style: TextStyle(
                                 fontFamily: 'A2Z',
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: balanced ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                               ),
                             ),
@@ -807,7 +803,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                     children: [
                       Text(
                         'بصمة النزاهة الرقمية للدفتر (SHA-256 Hash):',
-                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context)),
+                        style: TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context)),
                       ),
                       const SizedBox(height: 6),
                       Container(
@@ -842,7 +838,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
                           icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: const Text('نسخ البصمة الرقمية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
+                          label: const Text('نسخ البصمة الرقمية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: hash));
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -882,7 +878,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
               children: [
                 Icon(Icons.flash_on_rounded, color: A2Z.primaryOf(context), size: 24),
                 SizedBox(width: 8),
-                Text('بدء دورة مقاصة ACH جديدة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+                Text('بدء دورة مقاصة ACH جديدة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
               ],
             ),
             content: Column(
@@ -952,7 +948,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                     );
                   }
                 },
-                child: const Text('تجميع الدفعة الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+                child: const Text('تجميع الدفعة الآن', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -986,7 +982,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('إقرار استلام البنك للدورة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15)),
+          title: const Text('إقرار استلام البنك للدورة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 15)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1020,7 +1016,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                   );
                 }
               },
-              child: const Text('تأكيد الإقرار', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+              child: const Text('تأكيد الإقرار', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
             ),
           ],
         ),
@@ -1044,7 +1040,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
               children: [
                 Icon(Icons.verified_rounded, color: A2Z.okOf(context), size: 26),
                 SizedBox(width: 8),
-                Text('تمت التسوية البنكية بنجاح', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+                Text('تمت التسوية البنكية بنجاح', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
               ],
             ),
             content: Text(
@@ -1055,7 +1051,7 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
                 onPressed: () => Navigator.pop(dCtx),
-                child: const Text('إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+                child: const Text('إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
               ),
             ],
           ),

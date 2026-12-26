@@ -207,8 +207,8 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                       child: _buildPin(
                         title: widget.storeName ?? 'المتجر',
                         icon: Icons.storefront,
-                        gradient: const [Color(0xFF1E88E5), Color(0xFF0D47A1)],
-                        badgeColor: const Color(0xFFD1E4FF),
+                        gradient: const [A2Z.gradA, A2Z.gradC],
+                        badgeColor: A2Z.primaryContainer,
                         maxLabelWidth: pinMaxWidth,
                       ),
                     ),
@@ -365,7 +365,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                         '~$eta دقيقة',
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: colors.onPrimaryContainer,
                         ),
                       ),
@@ -380,7 +380,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                         const Icon(
                           Icons.route,
                           size: 14,
-                          color: Color(0xFF1976D2),
+                          color: A2Z.primary,
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -389,7 +389,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               fontSize: 13,
                             ),
                           ),
@@ -417,7 +417,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                       icon: const Icon(
                         Icons.phone_in_talk,
                         size: 18,
-                        color: Color(0xFF1976D2),
+                        color: A2Z.primary,
                       ),
                       tooltip: 'اتصال بالكابتن',
                     ),
@@ -427,7 +427,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
                       icon: const Icon(
                         Icons.store,
                         size: 18,
-                        color: Color(0xFF0D47A1),
+                        color: A2Z.gradC,
                       ),
                       tooltip: 'اتصال بالمتجر',
                     ),
@@ -503,7 +503,7 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
@@ -519,7 +519,8 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
             border: Border.all(color: Colors.white, width: 2.5),
             boxShadow: [
               BoxShadow(
-                color: gradient.last.withValues(alpha: 0.4),
+                // v16.46.2: ظل محايد تحت دبوس الخريطة بدل توهج بلون التدرج
+                color: Colors.black.withValues(alpha: 0.25),
                 blurRadius: isPulse ? 10 : 6,
                 spreadRadius: isPulse ? 2 : 0,
               ),
@@ -615,7 +616,7 @@ class _RoutePolylinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF1976D2)
+      ..color = A2Z.primary
       ..strokeWidth = 3.5
       ..style = PaintingStyle.stroke;
 
@@ -680,12 +681,12 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
+                    color: A2Z.royalSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Icons.edit_location_alt,
-                    color: Color(0xFF1976D2),
+                    color: A2Z.primary,
                     size: 20,
                   ),
                 ),
@@ -697,7 +698,7 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                       Text(
                         'تحديد موقع التوصيل على الخريطة',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),
                       ),
@@ -756,7 +757,7 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0A1F44),
+                            color: A2Z.navyDark,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Text(
@@ -764,7 +765,7 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 10,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -804,9 +805,9 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                     Text(
                       '${_lat.toStringAsFixed(5)}, ${_lng.toStringAsFixed(5)}',
                       style: const TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
-                        color: Color(0xFF1976D2),
+                        color: A2Z.primary,
                       ),
                     ),
                   ],
@@ -816,7 +817,7 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                   width: double.infinity,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF1976D2),
+                      backgroundColor: A2Z.primary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -829,7 +830,7 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
                     icon: const Icon(Icons.check_circle_outline),
                     label: const Text(
                       'تأكيد وحفظ الموقع المختار',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -910,7 +911,7 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
             children: [
               const Text(
                 'رمز وتأكيد الاستلام الآمن',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
               ),
               IconButton(
                 icon: const Icon(Icons.close),
@@ -932,7 +933,7 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFD1E4FF), width: 1.5),
+              border: Border.all(color: A2Z.primaryContainer, width: 1.5),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x0A0A1F44),
@@ -959,7 +960,7 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
             decoration: BoxDecoration(
               color: const Color(0xFFF0F7FF),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF1976D2), width: 1.5),
+              border: Border.all(color: A2Z.primary, width: 1.5),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -968,17 +969,17 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
                   _currentPin,
                   style: const TextStyle(
                     fontFamily: 'monospace',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 28,
                     letterSpacing: 8,
-                    color: Color(0xFF0D47A1),
+                    color: A2Z.gradC,
                   ),
                 ),
                 IconButton(
                   icon: const Icon(
                     Icons.copy,
                     size: 20,
-                    color: Color(0xFF1976D2),
+                    color: A2Z.primary,
                   ),
                   tooltip: 'نسخ الرمز',
                   onPressed: () {
@@ -1001,7 +1002,7 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
                 child: CircularProgressIndicator(
                   value: progress,
                   strokeWidth: 2.5,
-                  color: const Color(0xFF1976D2),
+                  color: A2Z.primary,
                   backgroundColor: const Color(0xFFE2E8F0),
                 ),
               ),
@@ -1134,7 +1135,7 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
               'تاجر: ${info.name ?? '—'} ${info.city != null ? '• ${info.city}' : ''} ${info.amount != null ? '• المبلغ ${info.amount}' : ''}',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
             ),
-            backgroundColor: const Color(0xFF15803D),
+            backgroundColor: A2Z.ok,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1175,7 +1176,7 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
           widget.title,
           style: const TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             fontSize: 16,
           ),
         ),
@@ -1247,13 +1248,6 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
                                   Colors.transparent,
                                 ],
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: A2Z.gold,
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
-                                ),
-                              ],
                             ),
                           ),
                         );

@@ -204,7 +204,7 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
                       children: [
                         Text(
                           _isWifi ? 'سجّل شبكة الواي فاي' : 'سجّل غرفة توصيل',
-                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
+                          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(context)),
                         ),
                         Text(
                           _isWifi ? 'أضف شبكتك بأنفسك — باقاتها وكروتها للعملاء' : 'انضم كغرفة توصيل تابعة للمنصة',
@@ -259,7 +259,7 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
         Text(
           _savedLocally ? 'حُفظ طلب التسجيل على الجهاز (محلياً — سيُرسل عند الاتصال)' : 'تم إرسال طلب التسجيل بنجاح',
           textAlign: TextAlign.center,
-          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(context)),
+          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 17, color: A2Z.inkOf(context)),
         ),
         const SizedBox(height: 6),
         Text(
@@ -279,7 +279,7 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: () => Navigator.pop(context),
-          child: const Text('تم — إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+          child: const Text('تم — إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14)),
         ),
       ],
     );
@@ -343,7 +343,7 @@ class _ProviderRegSheetState extends State<ProviderRegSheet> {
           onPressed: _busy ? null : _submit,
           child: _busy
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-              : const Text('إرسال طلب التسجيل للإدارة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+              : const Text('إرسال طلب التسجيل للإدارة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14)),
         ),
         const SizedBox(height: 8),
         Text(

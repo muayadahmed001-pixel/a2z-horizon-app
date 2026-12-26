@@ -432,7 +432,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: const Text('فئة جديدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          title: const Text('فئة جديدة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -785,7 +785,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 9.5,
-                        fontWeight: i == _step ? FontWeight.w900 : FontWeight.w600,
+                        fontWeight: FontWeight.w600,
                         color: i == _step ? A2Z.primaryOf(context) : A2Z.ink3Of(context),
                       ),
                       maxLines: 1,
@@ -864,7 +864,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                     TextButton.icon(
                       onPressed: _quickAddCategory,
                       icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
-                      label: const Text('فئة جديدة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      label: const Text('فئة جديدة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -896,7 +896,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                     color: _productType == t ? A2Z.primaryOf(context) : A2Z.ink3Of(context),
                     size: 20,
                   ),
-                  title: Text(productTypeLabel(t), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  title: Text(productTypeLabel(t), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   subtitle: Text(productTypeHint(t), style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                   dense: true,
                   contentPadding: EdgeInsets.zero,
@@ -999,7 +999,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('عرض 360 درجة في صفحة المنتج', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                      Text('عرض 360 درجة في صفحة المنتج', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                       Text('صوّر المنتج من 4 زوايا فأكثر — يمر الزبون عليها بدوّار تلقائي وسحب بالإصبع', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                     ],
                   ),
@@ -1085,7 +1085,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                 for (final axis in _template.axes) ...[
                   Row(
                     children: [
-                      Text('${axis.label}:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                      Text('${axis.label}:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                       const Spacer(),
                       if (axis.withImage) Text('لكل قيمة صورة', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
                     ],
@@ -1097,7 +1097,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                 FilledButton.icon(
                   onPressed: _generateCombos,
                   icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-                  label: const Text('توليد التشكيلات', style: TextStyle(fontWeight: FontWeight.w900)),
+                  label: const Text('توليد التشكيلات', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -1147,7 +1147,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                               ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text(variantLabel(_combos[i].options), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                              child: Text(variantLabel(_combos[i].options), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                             ),
                             InkWell(
                               onTap: () => setState(() {
@@ -1269,7 +1269,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                   Icon(Icons.local_fire_department_rounded, size: 20, color: A2Z.warnOf(context)),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text('عرض ترويجي على هذا المنتج', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                    child: Text('عرض ترويجي على هذا المنتج', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                   ),
                   Switch(value: _offerOn, onChanged: (v) => setState(() => _offerOn = v)),
                 ],
@@ -1300,7 +1300,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('بداية العرض', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
-                              Text('${_offerStart.year}-${_offerStart.month}-${_offerStart.day}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                              Text('${_offerStart.year}-${_offerStart.month}-${_offerStart.day}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                             ],
                           ),
                         ),
@@ -1326,7 +1326,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('نهاية العرض', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
-                              Text('${_offerEnd.year}-${_offerEnd.month}-${_offerEnd.day}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                              Text('${_offerEnd.year}-${_offerEnd.month}-${_offerEnd.day}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                             ],
                           ),
                         ),
@@ -1370,7 +1370,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           children: [
             for (final v in values)
               FilterChip(
-                label: Text(v, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w800)),
+                label: Text(v, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w600)),
                 selected: true,
                 onSelected: (_) => setState(() => values.remove(v)),
                 backgroundColor: A2Z.primaryOf(context),
@@ -1419,7 +1419,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                 _axisValues.putIfAbsent(axis.key, () => <String>{}).addAll(axis.options);
               }),
               icon: const Icon(Icons.bolt_rounded, size: 16),
-              label: const Text('المقترحة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              label: const Text('المقترحة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
             ),
           ],
         ),
@@ -1499,7 +1499,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: sel ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
+                    Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: sel ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
                     Text(audience, style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
                     Text(example, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                   ],
@@ -1639,7 +1639,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                   Expanded(
                     child: Text(
                       'طلب سعر خاص حسب الطلب — للتفاوض مع تجار الجملة الكبار',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)),
                     ),
                   ),
                   Switch(
@@ -1689,7 +1689,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             children: [
               Icon(icon, size: 18, color: enabled ? A2Z.primaryOf(context) : A2Z.ink3Of(context)),
               const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
               if (locked) ...[
                 const SizedBox(width: 6),
                 Icon(Icons.lock_rounded, size: 13, color: A2Z.ink3Of(context)),
@@ -1770,7 +1770,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             children: [
               for (final d in kServiceDays)
                 FilterChip(
-                  label: Text(d, style: TextStyle(fontSize: 11.5, color: _days.contains(d) ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context), fontWeight: _days.contains(d) ? FontWeight.w900 : FontWeight.w600)),
+                  label: Text(d, style: TextStyle(fontSize: 11.5, color: _days.contains(d) ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context), fontWeight: FontWeight.w600)),
                   selected: _days.contains(d),
                   onSelected: (v) => setState(() => v ? _days.add(d) : _days.remove(d)),
                 ),
@@ -1850,7 +1850,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: sel ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
+                    Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sel ? A2Z.primaryOf(context) : A2Z.inkOf(context))),
                     Text(audience, style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
                     const SizedBox(height: 2),
                     Text(example, style: TextStyle(fontSize: 10, height: 1.4, color: A2Z.ink3Of(context))),
@@ -1905,7 +1905,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(fontSize: small ? 11.5 : 12.5, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
+          Text(title, style: TextStyle(fontSize: small ? 11.5 : 12.5, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context))),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: 3),
             Text(sub, style: TextStyle(fontSize: small ? 10 : 11, height: 1.5, color: A2Z.inkSoftOf(context))),
@@ -1930,7 +1930,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
             children: [
               Icon(icon, size: 17, color: A2Z.primaryOf(context)),
               const SizedBox(width: 6),
-              Expanded(child: Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)))),
+              Expanded(child: Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)))),
             ],
           ),
           const SizedBox(height: 8),
@@ -2011,7 +2011,7 @@ Future<void> showProductActionsSheet(BuildContext context, Product p, {required 
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(p.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx))),
+                      Text(p.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(ctx))),
                       Text('${p.pricingTypeLabel} • ${p.stockTypeLabel}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx))),
                     ],
                   ),
@@ -2135,7 +2135,7 @@ class _ActionTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: color)),
+                  Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
                   Text(sub, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context))),
                 ],
               ),

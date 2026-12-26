@@ -77,7 +77,7 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('إهداء سلة مشتريات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                      const Text('إهداء سلة مشتريات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18), textAlign: TextAlign.center),
                       const SizedBox(height: 4),
                       Text('يحجز الرصيد باسم المستلم — يتسوق ويدفع من السلة',
                           style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
@@ -210,14 +210,14 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إهداء سلة مشتريات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('إهداء سلة مشتريات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         elevation: 0,
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'gift_add',
         onPressed: _openCreateSheet,
         icon: const Icon(Icons.shopping_basket_rounded),
-        label: const Text('سلة جديدة', style: TextStyle(fontWeight: FontWeight.w900)),
+        label: const Text('سلة جديدة', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: Column(
         children: [
@@ -230,7 +230,7 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
             child: TabBar(
               controller: _tabs,
               dividerColor: Colors.transparent,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
               tabs: const [
                 Tab(text: 'أرسلتها', height: 36),
                 Tab(text: 'استلمتها', height: 36),
@@ -295,7 +295,7 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('${Money.fmt(g.remaining, withSymbol: true, cur: g.currency)} متبقية', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5)),
+                            Text('${Money.fmt(g.remaining, withSymbol: true, cur: g.currency)} متبقية', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
                             Text(
                               '${g.giftNumber} • من أصل ${Money.fmt(g.amount, withSymbol: true, cur: g.currency)}',
                               style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
@@ -309,12 +309,12 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
                           color: (g.usable ? A2Z.okOf(context) : A2Z.ink3Of(context)).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(g.statusLabelAr, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: g.usable ? A2Z.okOf(context) : A2Z.ink3Of(context))),
+                        child: Text(g.statusLabelAr, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: g.usable ? A2Z.okOf(context) : A2Z.ink3Of(context))),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text('المستلم: ${g.recipientName} • ${_maskPhone(g.recipientPhone)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  Text('المستلم: ${g.recipientName} • ${_maskPhone(g.recipientPhone)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   if (g.recipientAddress.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
@@ -327,7 +327,7 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
                   if (g.note != null && g.note!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text('«${g.note}»', style: TextStyle(fontSize: 10.5, fontStyle: FontStyle.italic, color: A2Z.ink3Of(context))),
+                      child: Text('«${g.note}»', style: TextStyle(fontSize: 10.5, fontStyle: FontStyle.normal, color: A2Z.ink3Of(context))),
                     ),
                   if (g.senderUserId == me?.id && g.status == 'ACTIVE' && g.spentAmount == 0)
                     Align(
@@ -359,7 +359,7 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text('اتسوق من السوق واختر «الدفع من سلة الإهداء» عند إتمام الطلب — رمز الإغلاق يصلك على هاتفك ويسلمه المندوب ليغلق الطلب',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant, height: 1.5)),
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant, height: 1.5)),
                             ),
                           ],
                         ),

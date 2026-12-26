@@ -97,7 +97,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   children: [
                     Icon(Icons.confirmation_number_rounded, color: A2Z.primaryOf(context), size: 24),
                     SizedBox(width: 8),
-                    Text('إنشاء قسيمة تخفيض جديدة ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                    Text('إنشاء قسيمة تخفيض جديدة ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -341,7 +341,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     }
                   },
                   icon: const Icon(Icons.check_circle_rounded),
-                  label: const Text('اعتماد وطرح القسيمة الآن ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                  label: const Text('اعتماد وطرح القسيمة الآن ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                   style: FilledButton.styleFrom(
                     backgroundColor: A2Z.primaryOf(context),
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -375,7 +375,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
             backgroundColor: A2Z.primaryOf(context),
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
             icon: const Icon(Icons.add),
-            label: const Text('قسيمة جديدة', style: TextStyle(fontWeight: FontWeight.w800)),
+            label: const Text('قسيمة جديدة', style: TextStyle(fontWeight: FontWeight.w600)),
           );
         },
       ),
@@ -483,7 +483,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('قسائم المتجر الحالية:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context))),
+                  Text('قسائم المتجر الحالية:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.inkOf(context))),
                   Text('${coupons.length} قسيمة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), fontWeight: FontWeight.bold)),
                 ],
               ),
@@ -503,7 +503,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                     children: [
                       Icon(Icons.confirmation_number_outlined, size: 48, color: A2Z.ink3Of(context)),
                       SizedBox(height: 12),
-                      Text('لا توجد قسائم تخفيض حالية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkSoftOf(context))),
+                      Text('لا توجد قسائم تخفيض حالية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkSoftOf(context))),
                       SizedBox(height: 6),
                       Text('اضغط على "قسيمة جديدة" لإنشاء كود خصم ترويجي لزبائن متجرك.',
                           textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
@@ -541,12 +541,12 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
               Icon(icon, color: color, size: 18),
             ],
           ),
           const SizedBox(height: 6),
-          Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: color)),
+          Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: color)),
           const SizedBox(height: 2),
           Text(subtitle, style: TextStyle(fontSize: 9.5, color: color.withValues(alpha: 0.8))),
         ],
@@ -595,7 +595,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                         child: Text(
                           c.code,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.2, color: A2Z.primaryOf(context)),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, letterSpacing: 1.2, color: A2Z.primaryOf(context)),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -621,7 +621,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
           ),
           if (c.title.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(c.title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
+            Text(c.title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
           ],
           const SizedBox(height: 8),
 
@@ -638,7 +638,7 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
                   c.discountAmount > 0
                       ? '${c.kindLabel} — ${Money.fmt(c.discountAmount, withSymbol: true)}'
                       : c.kindLabel,
-                  style: TextStyle(color: A2Z.warnOf(context), fontWeight: FontWeight.w800, fontSize: 12),
+                  style: TextStyle(color: A2Z.warnOf(context), fontWeight: FontWeight.w600, fontSize: 12),
                 ),
               ),
               const SizedBox(width: 8),

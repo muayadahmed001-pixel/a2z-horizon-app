@@ -40,7 +40,7 @@ class SaleMethodPicker extends StatelessWidget {
                     'اختر طريقة إدخال المنتج',
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.inkOf(context),
                     ),
                   ),
@@ -49,7 +49,7 @@ class SaleMethodPicker extends StatelessWidget {
                   '٦ طرق',
                   style: TextStyle(
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.ink3Of(context),
                   ),
                 ),
@@ -136,7 +136,7 @@ class SaleMethodPicker extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       height: 1.2,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       color: selected
                                           ? color
                                           : A2Z.inkOf(context),

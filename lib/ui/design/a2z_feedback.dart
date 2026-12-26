@@ -130,7 +130,7 @@ class A2ZEmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 15.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: cs.onSurface,
               ),
             ),

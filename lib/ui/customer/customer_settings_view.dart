@@ -54,7 +54,7 @@ class CustomerSettingsView extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 14,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
           ),
@@ -70,7 +70,7 @@ class CustomerSettingsView extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'الإعدادات',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
         ),
         elevation: 0,
       ),
@@ -98,7 +98,7 @@ class CustomerSettingsView extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: cs.primary,
                           ),
                         ),
@@ -117,7 +117,7 @@ class CustomerSettingsView extends StatelessWidget {
                                   style: TextStyle(
                                     fontFamily: 'A2Z',
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     color: cs.onSurface,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -169,7 +169,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'الوضع الليلي',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -194,7 +194,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'اللغة',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -215,7 +215,7 @@ class CustomerSettingsView extends StatelessWidget {
                     'AR',
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.brandTextOf(context),
                     ),
                   ),
@@ -233,7 +233,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'اسم العرض',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -258,7 +258,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'العملات الرئيسية',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -305,7 +305,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'إخفاء اسمي عند التحويل',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -360,7 +360,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'توثيق الهوية',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -385,7 +385,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'الحساب التجاري — انضم بنشاطك',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -412,7 +412,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'الخصوصية والحساب',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -441,7 +441,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'الملف الشخصي',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -462,7 +462,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'عملة الدفع',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -486,7 +486,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'عناويني',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -515,7 +515,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'الإشعارات',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -546,7 +546,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'الأمان ورمز الدفع',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -574,7 +574,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'الأجهزة الموثوقة',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -607,7 +607,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'الدعم والمساعدة',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -627,7 +627,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'عن التطبيق',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -656,7 +656,7 @@ class CustomerSettingsView extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.ink3Of(context),
                     ),
                   ),
@@ -692,7 +692,7 @@ class CustomerSettingsView extends StatelessWidget {
                   'تسجيل الخروج',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -719,7 +719,7 @@ class CustomerSettingsView extends StatelessWidget {
               'لغة التطبيق',
               style: TextStyle(
                 fontFamily: 'A2Z',
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 16,
               ),
             ),
@@ -737,7 +737,7 @@ class CustomerSettingsView extends StatelessWidget {
               ),
               title: const Text(
                 'العربية',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
               trailing: Icon(
                 Icons.check_circle_rounded,
@@ -771,7 +771,7 @@ class CustomerSettingsView extends StatelessWidget {
             onPressed: () => Navigator.pop(ctx),
             child: const Text(
               'إغلاق',
-              style: TextStyle(fontWeight: FontWeight.w800),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         ],

@@ -256,7 +256,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'A2Z',
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 16.5,
                 color: A2Z.inkOf(host),
               ),
@@ -279,7 +279,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                 textDirection: TextDirection.ltr,
                 style: TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 20,
                   color: A2Z.inkOf(host),
                   letterSpacing: 0.5,
@@ -347,7 +347,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
             icon: const Icon(Icons.receipt_long_rounded, size: 17),
             label: const Text(
               'متابعة مطالباتي',
-              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900),
+              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -509,7 +509,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                       : 'عرض الحسابات',
                   style: const TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),
                 ),
@@ -530,7 +530,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                 textDirection: TextDirection.ltr,
                 style: const TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
                 decoration: InputDecoration(
                   labelText: 'رقم العملية / السند *',
@@ -613,7 +613,7 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                   _busy ? 'جارٍ الإرسال…' : 'إرسال مطالبة التغذية',
                   style: const TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 14.5,
                   ),
                 ),
@@ -684,7 +684,7 @@ class _FieldLabel extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: A2Z.ink3Of(context),
             ),
           ),
@@ -786,7 +786,7 @@ class _DepositStepper extends StatelessWidget {
                           textDirection: TextDirection.ltr,
                           style: const TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12,
                             color: Colors.white,
                           ),

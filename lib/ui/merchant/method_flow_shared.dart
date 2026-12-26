@@ -116,7 +116,7 @@ class MethodBadge extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: dense ? 9.5 : 10.5,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: c,
               ),
             ),
@@ -234,7 +234,7 @@ class FlowChoiceChip extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 11.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: selected
                     ? (c.computeLuminance() > 0.40
                           ? Colors.black
@@ -390,7 +390,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
           icon: const Icon(Icons.add_rounded, size: 18),
           label: const Text(
             'إضافة حجم/صنف',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ),
       ),
@@ -447,7 +447,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
           icon: const Icon(Icons.add_rounded, size: 18),
           label: const Text(
             'إضافة إضافة',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ),
       ),
@@ -617,7 +617,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
                 a,
                 style: const TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               onDeleted: () {
@@ -652,7 +652,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
             ),
             child: const Text(
               'إضافة',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -685,7 +685,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
                 c,
                 style: const TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               onDeleted: () {
@@ -719,7 +719,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
             ),
             child: const Text(
               'إضافة',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -1111,7 +1111,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
       builder: (ctx) => AlertDialog(
         title: const Text(
           'إضافة وحدة بيع',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         content: TextField(
           controller: ctrl,
@@ -1148,7 +1148,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
       builder: (ctx) => AlertDialog(
         title: const Text(
           'حجم آخر',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         content: TextField(
           controller: ctrl,
@@ -1250,7 +1250,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
       t,
       style: TextStyle(
         fontSize: 11.5,
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w600,
         color: A2Z.inkOf(context),
       ),
     ),
@@ -1318,7 +1318,7 @@ class _ColorPickChip extends StatelessWidget {
               name,
               style: TextStyle(
                 fontSize: 11.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
             ),

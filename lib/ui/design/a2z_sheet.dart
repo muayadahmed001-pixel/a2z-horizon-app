@@ -81,7 +81,7 @@ class A2ZSheetHeader extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: cs.onSurface,
                             height: 1.25,
                           ),

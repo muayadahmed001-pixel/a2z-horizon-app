@@ -85,7 +85,7 @@ class _CustomerPortalState extends State<CustomerPortal> {
           const SnackBar(
             content: Text(
               'يمكنك تصفح خدمات أكثر بالتبديل بين الواجهات عبر السحب يميناً ويساراً',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
             ),
             behavior: SnackBarBehavior.floating,
             duration: Duration(seconds: 4),
@@ -395,7 +395,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   gradient: A2Z.balanceCardGradient,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: const Color(0xFF60A5FA).withValues(alpha: 0.35),
+                    color: const A2ZBrand.deepDark.withValues(alpha: 0.35),
                     width: 1.4,
                   ),
                   boxShadow: [
@@ -431,9 +431,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                               Text(
                                 'A2Z-${me.phone.length > 6 ? me.phone.substring(me.phone.length - 6) : me.phone}',
                                 style: const TextStyle(
-                                  color: Color(0xFF90CAF9),
+                                  color: A2ZBrand.border,
                                   fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontFamily: 'A2Z',
                                 ),
                               ),
@@ -453,7 +453,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(
-                                      'مرحباً، أهلاً بعودتك!',
+                                      'حسابك',
                                       style: TextStyle(
                                         color: Colors.white.withValues(
                                           alpha: 0.65,
@@ -466,7 +466,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                       me.name,
                                       style: const TextStyle(
                                         color: Colors.white,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 16,
                                       ),
                                       maxLines: 1,
@@ -488,7 +488,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                       color: A2Z.nightCard2,
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color: const Color(0xFF60A5FA),
+                                        color: const A2ZBrand.deepDark,
                                         width: 1.5,
                                       ),
                                     ),
@@ -506,7 +506,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                         width: 18,
                                         height: 18,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF22C55E),
+                                          color: A2Z.success,
                                           shape: BoxShape.circle,
                                           border: Border.all(
                                             color: Colors.white,
@@ -618,7 +618,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Color(0xFF90CAF9),
+                                  color: A2ZBrand.border,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -645,7 +645,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       height: 1.35,
                                     ),
                                     textAlign: TextAlign.center,
@@ -666,7 +666,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                           ),
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 26,
                                       fontFamily: 'A2Z',
                                     ),
@@ -753,7 +753,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                 style: TextStyle(
                                   color: Colors.white60,
                                   fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             )
@@ -800,7 +800,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: sel
-                                            ? const Color(0xFF60A5FA)
+                                            ? const A2ZBrand.deepDark
                                             : Colors.white.withValues(
                                                 alpha: 0.2,
                                               ),
@@ -812,7 +812,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 12,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontFamily: 'A2Z',
                                       ),
                                     ),
@@ -863,7 +863,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 11.5,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
@@ -950,7 +950,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                     ),
                     child: const Text(
                       'توثيق ←',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -1041,7 +1041,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       // v16.21 (واجهات العميل): القسائم — استلام/إرسال ومسح QR لمطالبة قسيمة
                       _ServiceBox(
                         icon: Icons.redeem_rounded,
-                        label: 'قسائمي 🎁',
+                        label: 'قسائمي',
                         sub: 'إهداء ومسح QR',
                         onTap: () => Navigator.push(
                           context,
@@ -1175,7 +1175,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         title: Text(
                           Ops.labels[e.opType] ?? e.opType,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             fontSize: 13,
                           ),
                         ),
@@ -1197,7 +1197,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                 color: isDeposit
                                     ? A2Z.okOf(context)
                                     : A2Z.destructiveOf(context),
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13,
                                 fontFamily: 'A2Z',
                               ),
@@ -1341,14 +1341,14 @@ class _ActionCircleGold extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: const Color(0xFF90CAF9).withValues(alpha: 0.5),
+                      color: const A2ZBrand.border.withValues(alpha: 0.5),
                       width: 1.2,
                     ),
                   ),
                   alignment: Alignment.center,
                   child: Icon(
                     iconData,
-                    color: const Color(0xFF90CAF9),
+                    color: const A2ZBrand.border,
                     size: 22,
                   ),
                 ),
@@ -1423,7 +1423,7 @@ class _ServiceBox extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: cs.onSurface,
                     height: 1.25,
                   ),
@@ -1494,7 +1494,7 @@ class _TrustCard extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               fontSize: 12,
               color: cs.onSurface,
             ),

@@ -85,7 +85,7 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
         title: Text(
           'تفعيل «${dev.deviceName}»',
           style: TextStyle(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             fontSize: 15,
             color: A2Z.inkOf(ctx),
           ),
@@ -121,7 +121,7 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
               'تفعيل',
-              style: TextStyle(fontWeight: FontWeight.w800),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -143,7 +143,7 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
       builder: (ctx) => AlertDialog(
         title: const Text(
           'إزالة الجهاز؟',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w600),
         ),
         content: Text(
           'سيُزال «${dev.deviceName}» من أجهزتك الموثوقة. إن كان هذا هو جهازك الحالي سيُطلب منك رمز تفعيل عند الدخول القادم.',
@@ -300,7 +300,7 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
                                           Text(
                                             dev.deviceName,
                                             style: TextStyle(
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               fontSize: 13.5,
                                               color: A2Z.inkOf(context),
                                             ),
@@ -329,7 +329,7 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
                                           'أدخل الرمز',
                                           style: TextStyle(
                                             fontSize: 11.5,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ),

@@ -260,7 +260,7 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
               ErrorRetryCard(label: 'لا توجد محافظ تجارية على الخادم — أنشئ مركزك التجاري أولاً', onRetry: _loadTree)
             else ...[
               // ===== المحفظة والجيب =====
-              Text('محفظة التسوية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: cs.onSurface)),
+              Text('محفظة التسوية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: cs.onSurface)),
               const SizedBox(height: 8),
               DropdownButtonFormField<_MerchantWalletPick>(
                 initialValue: _pick,
@@ -269,7 +269,7 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
                 items: _picks
                     .map((w) => DropdownMenuItem(
                           value: w,
-                          child: Text('${w.name} • ${w.currency} • ${ServerAmt.withCur(w.balance, w.currency)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                          child: Text('${w.name} • ${w.currency} • ${ServerAmt.withCur(w.balance, w.currency)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                         ))
                     .toList(),
                 onChanged: (w) {
@@ -382,13 +382,13 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
                 ),
                 child: _busy
                     ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white))
-                    : const Text('إرسال طلب التسوية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5)),
+                    : const Text('إرسال طلب التسوية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14.5)),
               ),
             ],
             const SizedBox(height: 20),
 
             // ===== سجل الطلبات =====
-            Text('سجل طلبات التسوية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: cs.onSurface)),
+            Text('سجل طلبات التسوية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5, color: cs.onSurface)),
             const SizedBox(height: 10),
             if (_loadingRequests)
               const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
@@ -428,24 +428,24 @@ class _MerchantPayoutViewState extends State<MerchantPayoutView> {
           Row(
             children: [
               Expanded(
-                child: Text('${r['requestNumber'] ?? ''}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: cs.onSurface)),
+                child: Text('${r['requestNumber'] ?? ''}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: cs.onSurface)),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-                child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color)),
+                child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color)),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text('${ServerAmt.withCur('${r['amount'] ?? '0'}', '${r['currency']}')} ${r['currency']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: cs.primary)),
+          Text('${ServerAmt.withCur('${r['amount'] ?? '0'}', '${r['currency']}')} ${r['currency']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 15, color: cs.primary)),
           const SizedBox(height: 6),
           Text('الصافي: ${ServerAmt.withCur('${r['netAmount'] ?? '0'}', '${r['currency']}')} ${r['currency']} • رسوم المنصة: ${ServerAmt.withCur('${r['feePlatform'] ?? '0'}', '${r['currency']}')}', style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
           Text('${(r['method'] ?? 'BANK') == 'BANK' ? 'بنكي' : 'محفظة إلكترونية'} • ${r['destinationInfo'] ?? ''}', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
           if ((r['reviewNote'] ?? '').toString().isNotEmpty)
             Text('ملاحظة الإدارة: ${r['reviewNote']}', style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context), fontWeight: FontWeight.w700)),
           if ((r['entryNumber'] ?? '').toString().isNotEmpty)
-            Text('قيد: ${r['entryNumber']}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: cs.primary)),
+            Text('قيد: ${r['entryNumber']}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: cs.primary)),
         ],
       ),
     );

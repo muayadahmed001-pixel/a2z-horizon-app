@@ -175,7 +175,7 @@ class AgentLimitsCard extends StatelessWidget {
             ? null
             : TextButton(
                 onPressed: onRetry,
-                child: const Text('إعادة المحاولة', style: TextStyle(fontWeight: FontWeight.w900)),
+                child: const Text('إعادة المحاولة', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
       );
     }
@@ -209,7 +209,7 @@ class AgentLimitsCard extends StatelessWidget {
                   children: [
                     Text(
                       'حدودي المتاحة للعملاء',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, height: 1.3),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, height: 1.3),
                     ),
                     SizedBox(height: 2),
                     Text(
@@ -231,7 +231,7 @@ class AgentLimitsCard extends StatelessWidget {
             runSpacing: 7,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text('عمولتي:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+              const Text('عمولتي:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
               _PctChip(label: 'التغذية', pct: data.feedFeePct, color: feedTint),
               _PctChip(label: 'الاسترداد', pct: data.refundFeePct, color: refundTint),
             ],
@@ -259,7 +259,7 @@ class AgentLimitsCard extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             icon: const Icon(Icons.edit_rounded, size: 17),
-            label: const Text('ضبط الحدود والعمولات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+            label: const Text('ضبط الحدود والعمولات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
           ),
         ],
       ),
@@ -304,7 +304,7 @@ class _LimitCurrencyRow extends StatelessWidget {
                 child: Text(
                   cur,
                   textDirection: TextDirection.ltr,
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: cs.primary),
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: cs.primary),
                 ),
               ),
               const SizedBox(width: 7),
@@ -313,11 +313,11 @@ class _LimitCurrencyRow extends StatelessWidget {
                   Currencies.nameOf(cur),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurface),
                 ),
               ),
               if (limitedBy != null)
-                Text(limitedBy, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+                Text(limitedBy, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
             ],
           ),
           const SizedBox(height: 10),
@@ -380,7 +380,7 @@ class _AvailColumn extends StatelessWidget {
             // المبلغ رقمي (LTR) — «غير محدود» نص عربي باتجاه السياق
             value,
             textDirection: unlimited ? null : TextDirection.ltr,
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: color),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: color),
           ),
         ),
       ],
@@ -406,7 +406,7 @@ class _PctChip extends StatelessWidget {
       ),
       child: Text(
         '$label ${pctText(pct)}%',
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: color),
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: color),
       ),
     );
   }
@@ -607,7 +607,7 @@ class _AgentLimitsSheetState extends State<_AgentLimitsSheet> {
         message: _loadError ?? 'تحقق من اتصالك بالخادم ثم أعد المحاولة.',
         action: TextButton(
           onPressed: _load,
-          child: const Text('إعادة المحاولة', style: TextStyle(fontWeight: FontWeight.w900)),
+          child: const Text('إعادة المحاولة', style: TextStyle(fontWeight: FontWeight.w600)),
         ),
       );
     }
@@ -709,7 +709,7 @@ class _PctField extends StatelessWidget {
       textDirection: TextDirection.ltr,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
-      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15),
+      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 15),
       decoration: InputDecoration(
         labelText: label,
         suffixText: '%',

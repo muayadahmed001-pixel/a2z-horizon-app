@@ -84,7 +84,7 @@ class A2ZMiniScreen extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                       maxLines: 1,
@@ -183,7 +183,7 @@ class A2ZSettingRow extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'A2Z',
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: danger
                           ? A2Z.destructiveOf(context)
                           : A2Z.inkOf(context),
@@ -298,7 +298,7 @@ class A2ZBanner extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: titleColor,
                   ),
                 ),
@@ -349,13 +349,7 @@ class A2ZSuccessReceipt extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: A2Z.okOf(context).withValues(alpha: 0.35),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              boxShadow: A2ZShadow.floating(context),
             ),
             alignment: Alignment.center,
             child: Icon(
@@ -372,7 +366,7 @@ class A2ZSuccessReceipt extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 18,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: A2Z.inkOf(context),
             ),
             textAlign: TextAlign.center,
@@ -439,7 +433,7 @@ class A2ZKVRow extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.inkOf(context),
                 ),
               ),

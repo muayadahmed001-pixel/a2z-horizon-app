@@ -202,19 +202,13 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: hasOpen
-              ? [const Color(0xFF0D47A1), const Color(0xFF1976D2)]
+              ? [A2Z.gradC, A2Z.primary]
               : [const Color(0xFF37474F), const Color(0xFF263238)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: (hasOpen ? A2Z.primaryOf(context) : Colors.black).withValues(alpha: 0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        boxShadow: A2ZShadow.card(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -393,7 +387,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
             fit: BoxFit.scaleDown,
             child: Text(
               amount,
-              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w900, fontFamily: 'A2Z'),
+              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'A2Z'),
             ),
           ),
         ],
@@ -553,7 +547,7 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                   Text(
                     formatMoney(s.amount, 'YER'),
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                       fontFamily: 'A2Z',
                       color: isDigital ? A2Z.primaryOf(context) : A2Z.okOf(context),

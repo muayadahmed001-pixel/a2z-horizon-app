@@ -112,7 +112,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                     children: [
                       Icon(Icons.local_offer_rounded, color: A2Z.primaryOf(context), size: 24),
                       SizedBox(width: 8),
-                      Text('إضافة عرض ترويجي جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      Text('إضافة عرض ترويجي جديد ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -288,7 +288,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                                               child: Text(
                                                 'خصم ${previewPercent(p, offerPriceCtrls[p.id]!)}%',
                                                 style: TextStyle(
-                                                    color: A2Z.okOf(context), fontWeight: FontWeight.w800, fontSize: 11.5),
+                                                    color: A2Z.okOf(context), fontWeight: FontWeight.w600, fontSize: 11.5),
                                               ),
                                             ),
                                         ],
@@ -313,7 +313,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                         children: [
                           Text(
                             'مجموع أسعار المنتجات المختارة: ${Money.fmt(sumHalala, withSymbol: true)}',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.ink3Of(ctx)),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.ink3Of(ctx)),
                           ),
                           const SizedBox(height: 8),
                           TextField(
@@ -621,7 +621,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                       }
                     },
                     icon: const Icon(Icons.check_circle_rounded),
-                    label: const Text('نشر العروض الترويجية الآن ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    label: const Text('نشر العروض الترويجية الآن ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     style: FilledButton.styleFrom(
                       backgroundColor: A2Z.primaryOf(context),
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -660,7 +660,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
             backgroundColor: A2Z.primaryOf(context),
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
             icon: const Icon(Icons.add),
-            label: const Text('عرض جديد', style: TextStyle(fontWeight: FontWeight.w800)),
+            label: const Text('عرض جديد', style: TextStyle(fontWeight: FontWeight.w600)),
           );
         },
       ),
@@ -768,7 +768,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('قائمة العروض والصفقات الحالية:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context))),
+                  Text('قائمة العروض والصفقات الحالية:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.inkOf(context))),
                   Text('${storeOffers.length} عرض', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), fontWeight: FontWeight.bold)),
                 ],
               ),
@@ -788,7 +788,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                     children: [
                       Icon(Icons.local_offer_outlined, size: 48, color: A2Z.ink3Of(context)),
                       SizedBox(height: 12),
-                      Text('لا توجد عروض ترويجية حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkSoftOf(context))),
+                      Text('لا توجد عروض ترويجية حالياً', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkSoftOf(context))),
                       SizedBox(height: 6),
                       Text('اضغط على "عرض جديد" لإنشاء صفقات ترويجية وشارات متميزة لزبائن متجرك.',
                           textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
@@ -826,12 +826,12 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
               Icon(icon, color: color, size: 18),
             ],
           ),
           const SizedBox(height: 6),
-          Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: color)),
+          Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: color)),
           const SizedBox(height: 2),
           Text(subtitle, style: TextStyle(fontSize: 9.5, color: color.withValues(alpha: 0.8))),
         ],
@@ -859,7 +859,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
           const SizedBox(width: 8),
           Text(
             Money.fmt(o.offerPrice!, withSymbol: true),
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.primaryOf(context)),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.primaryOf(context)),
           ),
           const SizedBox(width: 8),
           if (o.discountPercent > 0)
@@ -868,7 +868,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
               decoration: BoxDecoration(color: A2Z.warnSoftOf(context), borderRadius: BorderRadius.circular(20)),
               child: Text(
                 'خصم ${o.discountPercent}%',
-                style: TextStyle(color: A2Z.warnOf(context), fontWeight: FontWeight.w800, fontSize: 11),
+                style: TextStyle(color: A2Z.warnOf(context), fontWeight: FontWeight.w600, fontSize: 11),
               ),
             ),
         ],
@@ -876,7 +876,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
     } else {
       priceBlock = o.offerPrice != null
           ? Text('سعر العرض: ${Money.fmt(o.offerPrice!, withSymbol: true)}',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primaryOf(context)))
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.primaryOf(context)))
           : Text('عرض ترويجي عام على المتجر',
               style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700));
     }
@@ -913,7 +913,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   child: Text(
                     o.badgeText,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: A2Z.primaryOf(context), fontWeight: FontWeight.w800, fontSize: 11.5),
+                    style: TextStyle(color: A2Z.primaryOf(context), fontWeight: FontWeight.w600, fontSize: 11.5),
                   ),
                 ),
               ),
@@ -933,7 +933,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
               Expanded(
                 child: Text(
                   o.title,
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context)),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(context)),
                 ),
               ),
               if (o.isBundle)
@@ -941,7 +941,7 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(color: A2Z.primaryOf(context).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(8)),
                   child: Text('باقة (${o.bundleIdsList.length} أصناف)',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context))),
                 ),
             ],
           ),

@@ -288,9 +288,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
           color: cs.surface,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: cs.primary.withValues(alpha: 0.35), width: 1.5),
-          boxShadow: const [
-            BoxShadow(color: Color(0x55000000), blurRadius: 28, offset: Offset(0, 12)),
-          ],
+          boxShadow: A2ZShadow.floating(context),
         ),
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -320,7 +318,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                           Flexible(
                             child: Text(
                               'التسوق الذاتي داخل المتجر',
-                              style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w900, fontSize: 15.5),
+                              style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w600, fontSize: 15.5),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -399,7 +397,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                             child: OutlinedButton.icon(
                               onPressed: _toggleCamera,
                               icon: Icon(_cameraOn ? Icons.camera_alt_outlined : Icons.photo_camera_rounded, size: 18),
-                              label: Text(_cameraOn ? 'إيقاف الكاميرا' : 'مسح الباركود بالكاميرا', style: const TextStyle(fontWeight: FontWeight.w900)),
+                              label: Text(_cameraOn ? 'إيقاف الكاميرا' : 'مسح الباركود بالكاميرا', style: const TextStyle(fontWeight: FontWeight.w600)),
                             ),
                           ),
                         ],
@@ -456,7 +454,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                         style: TextStyle(color: A2Z.inkOf(context), fontSize: 13),
                         onSubmitted: (_) => _processManualInput(),
                         decoration: InputDecoration(
-                          hintText: 'ادخل الباركود أو اسم الصنف أو الـ SKU...',
+                          hintText: 'باركود أو اسم صنف أو SKU',
                           hintStyle: TextStyle(color: A2Z.mutedOf(context), fontSize: 12),
                           border: InputBorder.none,
                           prefixIcon: Icon(Icons.qr_code, color: cs.primary, size: 18),
@@ -475,7 +473,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('أصناف المتجر السريعة:', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11, fontWeight: FontWeight.w800)),
+                          Text('أصناف المتجر السريعة:', style: TextStyle(color: A2Z.ink3Of(context), fontSize: 11, fontWeight: FontWeight.w600)),
                           Text('(${_storeProducts.length} صنف)', style: TextStyle(color: A2Z.mutedOf(context), fontSize: 10)),
                         ],
                       ),
@@ -519,12 +517,12 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                                   Icon(Icons.shopping_basket_rounded, size: 16, color: cs.primary),
                                   const SizedBox(width: 6),
                                   Text('سلة التسوق الذاتي ($totalCount)',
-                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                                 ],
                               ),
                               if (_cartItems.isNotEmpty)
                                 Text('${Money.fmt(_cartSubtotal)} ر.ي',
-                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context), fontFamily: 'A2Z')),
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.okOf(context), fontFamily: 'A2Z')),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -546,7 +544,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(name, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          Text(name, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                                           Text('${Money.fmt(p)} × $q = ${Money.fmt(p * q)} ر.ي',
                                               style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                                         ],
@@ -557,7 +555,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                                       icon: const Icon(Icons.remove_circle_outline_rounded, size: 18),
                                       onPressed: () => _changeQty(it, -1),
                                     ),
-                                    Text('$q', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context))),
+                                    Text('$q', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.inkOf(context))),
                                     IconButton(
                                       visualDensity: VisualDensity.compact,
                                       icon: Icon(Icons.add_circle_outline_rounded, size: 18, color: A2Z.okOf(context)),
@@ -580,7 +578,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                       Text(
                         'آخر صنف مضاف: ${_lastScannedProduct!.name}',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: A2Z.okOf(context), fontSize: 11, fontWeight: FontWeight.w800),
+                        style: TextStyle(color: A2Z.okOf(context), fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ],
@@ -602,7 +600,7 @@ class _CustomerSelfShoppingScannerDialogState extends State<CustomerSelfShopping
                 icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
                 label: Text(
                   'تأكيد السلة والانتقال للدفع (${Money.fmt(_cartSubtotal)} ر.ي)',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: A2Z.okOf(context),

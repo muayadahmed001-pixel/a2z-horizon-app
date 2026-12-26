@@ -140,16 +140,16 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.2),
+                color: A2Z.success.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.local_gas_station_rounded, color: Color(0xFF10B981), size: 24),
+              child: const Icon(Icons.local_gas_station_rounded, color: A2Z.success, size: 24),
             ),
             const SizedBox(width: 10),
             const Expanded(
               child: Text(
                 'سند تعبئة الوقود الفوري',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
               ),
             ),
           ],
@@ -181,7 +181,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                       order.deliveryPin,
                       style: const TextStyle(
                         color: Color(0xFF38BDF8),
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 26,
                         letterSpacing: 6,
                         fontFamily: 'monospace',
@@ -201,7 +201,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('نوع الوقود:', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
-                Text(fuelLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                Text(fuelLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
               ],
             ),
             const SizedBox(height: 6),
@@ -210,7 +210,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
               children: [
                 const Text('كمية الوقود المحسوبة:', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
                 Text('${_calculatedLiters.toStringAsFixed(2)} لتر',
-                    style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.w900, fontSize: 13)),
+                    style: const TextStyle(color: A2Z.success, fontWeight: FontWeight.w600, fontSize: 13)),
               ],
             ),
             const SizedBox(height: 6),
@@ -220,7 +220,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                 const Text('المبلغ الإجمالي:', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
                 Text('${Money.fmt(_selectedAmount * 100)} ر.ي',
                     // v16.39 (بلاغ العميل): ذهب الهوية بدل الكهرماني الدخيل — مبلغ مالي على بطاقة فاتحة
-                    style: const TextStyle(color: A2Z.goldDark, fontWeight: FontWeight.w900, fontSize: 14)),
+                    style: const TextStyle(color: A2Z.goldDark, fontWeight: FontWeight.w600, fontSize: 14)),
               ],
             ),
             const SizedBox(height: 12),
@@ -236,7 +236,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'أظهر هذا الرمز لعامل المضخة للبدء بالصب ومصادقة التعبئة بنقرة واحدة.',
+                      'أظهر هذا الرمز لعامل المضخة للبدء بالصب ومصادقة التعبئة.',
                       style: TextStyle(color: Color(0xFF93C5FD), fontSize: 10.5),
                     ),
                   ),
@@ -283,13 +283,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
         ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.15),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: A2ZShadow.card(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -302,9 +296,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF0369A1)]),
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(color: const Color(0xFF0284C7).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3)),
-                  ],
+                  boxShadow: A2ZShadow.raised(context),
                 ),
                 child: const Icon(Icons.local_gas_station_rounded, color: Colors.white, size: 24),
               ),
@@ -317,7 +309,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                       children: [
                         const Text(
                           'حاسبة تعبئة الوقود الذكية',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
                         ),
                         const SizedBox(width: 6),
                         Container(
@@ -368,7 +360,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text('بنزين سوبر 95',
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
                             Text('$_petrolPricePerLiter ر.ي / لتر',
                                 style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 10)),
                           ],
@@ -402,7 +394,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text('ديزل عالي الكفاءة',
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
                             Text('$_dieselPricePerLiter ر.ي / لتر',
                                 style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 10)),
                           ],
@@ -418,18 +410,18 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
 
           // شريط أزرار الاختصارات السريعة (3,000 / 5,000 / 10,000 / 20,000 / 50,000 / فل تانكي)
           const Text('اختصارات المبالغ السريعة:',
-              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w800)),
+              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildPresetChip(3000, '3,000 ر.ي 🏍️ (دباب)'),
-                _buildPresetChip(5000, '5,000 ر.ي 🚗 (صغيرة)'),
-                _buildPresetChip(10000, '10,000 ر.ي 🚙 (صالون)'),
-                _buildPresetChip(20000, '20,000 ر.ي 🛻 (شاص)'),
-                _buildPresetChip(50000, '50,000 ر.ي 🚛 (شاحنة)'),
-                _buildPresetChip(35000, 'فلّ التانكي ⛽'),
+                _buildPresetChip(3000, '3,000 ر.ي (دباب)'),
+                _buildPresetChip(5000, '5,000 ر.ي (صغيرة)'),
+                _buildPresetChip(10000, '10,000 ر.ي (صالون)'),
+                _buildPresetChip(20000, '20,000 ر.ي (شاص)'),
+                _buildPresetChip(50000, '50,000 ر.ي (شاحنة)'),
+                _buildPresetChip(35000, 'فلّ التانكي'),
               ],
             ),
           ),
@@ -446,7 +438,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
             child: TextField(
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
               onChanged: (val) {
                 final amt = int.tryParse(val) ?? 0;
                 setState(() => _selectedAmount = amt);
@@ -483,9 +475,8 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                       '${_calculatedLiters.toStringAsFixed(2)} لتر',
                       style: const TextStyle(
                         color: Color(0xFF38BDF8),
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 24,
-                        letterSpacing: 0.5,
                       ),
                     ),
                   ],
@@ -503,7 +494,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                           style: TextStyle(color: Color(0xFF94A3B8), fontSize: 9.5)),
                       Text(
                         '$_currentPricePerLiter ر.ي',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                     ],
                   ),
@@ -595,8 +586,8 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                 : const Icon(Icons.flash_on_rounded, size: 20),
             label: Text(
-              _submitting ? 'جارٍ اعتماد سند التعبئة…' : 'طلب تعبئة الوقود الفوري (${_calculatedLiters.toStringAsFixed(1)} لتر) ⚡',
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+              _submitting ? 'جارٍ اعتماد سند التعبئة…' : 'طلب تعبئة الوقود الفوري (${_calculatedLiters.toStringAsFixed(1)} لتر)',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
             ),
           ),
         ],
@@ -626,7 +617,7 @@ class _GasStationFuelFillCardState extends State<GasStationFuelFillCard> {
             style: TextStyle(
               color: active ? Colors.white : const Color(0xFFCBD5E1),
               fontSize: 11,
-              fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w700,
             ),
           ),
         ),

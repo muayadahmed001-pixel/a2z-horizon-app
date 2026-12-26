@@ -88,12 +88,12 @@ class _AirtimeAdvancePageState extends State<AirtimeAdvancePage> {
                           const SizedBox(height: 14),
                           FilledButton.icon(
                             icon: const Icon(Icons.bolt_rounded),
-                            label: const Text('اطلب سلفة شحن', style: TextStyle(fontWeight: FontWeight.w800)),
+                            label: const Text('اطلب سلفة شحن', style: TextStyle(fontWeight: FontWeight.w600)),
                             onPressed: _openTakeSheet,
                           ),
                           const SizedBox(height: 18),
                           if (_advances.isNotEmpty)
-                            Text('سجل السلف', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                            Text('سجل السلف', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                           const SizedBox(height: 8),
                           ..._advances.map((a) => _AdvanceCard(adv: a, onChanged: _load, toast: _toast)),
                         ],
@@ -113,7 +113,7 @@ class _AirtimeAdvancePageState extends State<AirtimeAdvancePage> {
         // v16.42: تدرج ذهب الهوية (v16.39 سابقاً في المحفظة) بدل كهرمان 92400E→B45309 الدخيل
         gradient: const LinearGradient(colors: [A2Z.gold, A2Z.goldDark], begin: Alignment.topRight, end: Alignment.bottomLeft),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: A2Z.goldDark.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 6))],
+        boxShadow: A2ZShadow.raised(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,7 +131,7 @@ class _AirtimeAdvancePageState extends State<AirtimeAdvancePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('سلفة فورية بلا تعقيد', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                    const Text('سلفة فورية بلا تعقيد', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
                     Text('سقف ${Money.fmt(FinanceEngine.kAdvanceMax, withSymbol: true)} • رسوم ${Money.fmt(FinanceEngine.kAdvanceFee, withSymbol: true)}',
                         style: const TextStyle(color: Color(0xFFFFF8E1), fontSize: 11, fontFamily: 'A2Z')),
                   ],
@@ -178,7 +178,7 @@ class _AirtimeAdvancePageState extends State<AirtimeAdvancePage> {
             const SizedBox(height: 16),
             FilledButton.icon(
               icon: const Icon(Icons.bolt_rounded),
-              label: const Text('استلم السلفة الآن', style: TextStyle(fontWeight: FontWeight.w800)),
+              label: const Text('استلم السلفة الآن', style: TextStyle(fontWeight: FontWeight.w600)),
               onPressed: () async {
                 final amt = int.tryParse(amountCtrl.text.trim()) ?? 0;
                 final fin = context.read<AppState>().fin;
@@ -236,7 +236,7 @@ class _AdvanceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('${Money.fmt(adv.amount, withSymbol: true)} + رسوم ${Money.fmt(adv.fee)}',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
                 Text(adv.stateLabelAr, style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
               ],
             ),
@@ -249,7 +249,7 @@ class _AdvanceCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
               icon: const Icon(Icons.payment_rounded, size: 16),
-              label: const Text('سدد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+              label: const Text('سدد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
               onPressed: () async {
                 final res = await context.read<AppState>().fin.airtimeAdvanceRepay(userId: context.read<AppState>().me!.id, advanceId: adv.id);
                 toast(res.message, ok: res.ok);

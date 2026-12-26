@@ -100,13 +100,7 @@ class FinancialReceiptModal extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: A2Z.okOf(context).withValues(alpha: 0.35),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  boxShadow: A2ZShadow.card(context),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
@@ -124,7 +118,7 @@ class FinancialReceiptModal extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 16.5,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
               textAlign: TextAlign.center,
@@ -137,7 +131,7 @@ class FinancialReceiptModal extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 22,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context),
               ),
               textAlign: TextAlign.center,
@@ -209,7 +203,7 @@ class FinancialReceiptModal extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'A2Z',
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.inkOf(context),
                           ),
                         ),
@@ -259,7 +253,7 @@ class FinancialReceiptModal extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text('تم', style: TextStyle(fontFamily: 'A2Z', fontSize: 14, fontWeight: FontWeight.w800)),
+                    child: const Text('تم', style: TextStyle(fontFamily: 'A2Z', fontSize: 14, fontWeight: FontWeight.w600)),
                   ),
                 ),
               ],
@@ -293,7 +287,7 @@ class FinancialReceiptModal extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkOf(context),
                   ),
                   maxLines: 2,

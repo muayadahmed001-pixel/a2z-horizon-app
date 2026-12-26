@@ -46,7 +46,7 @@ class _AdminAuditHaltsViewState extends State<AdminAuditHaltsView> with SingleTi
       appBar: AppBar(
         title: const Text(
           'التدقيق الأمني وقاطع الدائرة',
-          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17),
+          style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 17),
         ),
         leading: widget.onBack != null
             ? IconButton(
@@ -60,7 +60,7 @@ class _AdminAuditHaltsViewState extends State<AdminAuditHaltsView> with SingleTi
           unselectedLabelColor: A2Z.ink3Of(context),
           indicatorColor: cs.primary,
           indicatorWeight: 3,
-          labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
+          labelStyle: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13),
           tabs: const [
             Tab(text: 'قاطع الدائرة والتوقفات'),
             Tab(text: 'سجل التدقيق الأمني'),
@@ -147,10 +147,10 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isNormal ? 'قاطع الدائرة: نشط والنظام آمن' : 'تنبيه: قاطع الدائرة مفعل!',
+                            isNormal ? 'قاطع الدائرة: نشط والنظام آمن' : 'تنبيه: قاطع الدائرة مفعل',
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 15,
                               color: isNormal ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                             ),
@@ -196,12 +196,12 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                   children: [
                     Text(
                       'فحص نبض الميزان المزدوج اللحظي',
-                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: cs.primary),
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: cs.primary),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '(Double-Entry Heartbeat)',
-                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 10.5, color: cs.primary.withValues(alpha: 0.75)),
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 10.5, color: cs.primary.withValues(alpha: 0.75)),
                     ),
                   ],
                 ),
@@ -214,7 +214,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                 children: [
                   const Text(
                     'سجل قاطع الدائرة والتوقفات',
-                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15),
+                    style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 15),
                   ),
                   Text(
                     '${halts.length} حالة مسجلة',
@@ -250,7 +250,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
           const SizedBox(height: 12),
           Text(
             'لا توجد أي حالات توقف مسجلة',
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.inkOf(context)),
           ),
           const SizedBox(height: 4),
           Text(
@@ -306,7 +306,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 13,
                           color: A2Z.inkOf(context),
                         ),
@@ -326,7 +326,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                   isResolved ? 'تمت المعالجة' : 'توقف نشط',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 10,
                     color: isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                   ),
@@ -363,7 +363,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () => _confirmResolveHalt(id),
-              child: const Text('معالجة التوقف واستئناف العمليات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12)),
+              child: const Text('معالجة التوقف واستئناف العمليات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
             ),
           ],
         ],
@@ -405,7 +405,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
             Icon(balanced ? Icons.verified : Icons.warning_amber_rounded, color: balanced ? okColor : badColor, size: 24),
             const SizedBox(width: 8),
             const Expanded(
-              child: Text('فحص نبض الميزان المزدوج', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+              child: Text('فحص نبض الميزان المزدوج', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
             ),
           ],
         ),
@@ -415,7 +415,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
           children: [
             const Text(
               'نتائج القاعدة الذهبية (المدين = الدائن لكل عملة) محسوبة الآن من الدفتر:',
-              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5),
+              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5),
             ),
             const SizedBox(height: 10),
             if (currencies.isEmpty)
@@ -438,7 +438,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
             style: FilledButton.styleFrom(backgroundColor: A2Z.primaryOf(context)),
-            child: const Text('إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+            child: const Text('إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -472,7 +472,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('معالجة التوقف واستئناف العمليات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15)),
+        title: const Text('معالجة التوقف واستئناف العمليات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 15)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -510,7 +510,7 @@ class _CircuitBreakerHaltsTabState extends State<_CircuitBreakerHaltsTab> {
                 SnackBar(content: Text('تمت معالجة التوقف واستئناف الخدمة'), backgroundColor: A2Z.ok),
               );
             },
-            child: const Text('تأكيد الاستئناف', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+            child: const Text('تأكيد الاستئناف', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -589,7 +589,7 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
                             'سجل تدقيق مشفّر تسلسلياً (Hash-Chained)',
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 13.5,
                               color: Colors.white,
                             ),
@@ -720,7 +720,7 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
                   _actionLabel(l.action),
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 10.5,
                     color: badgeColor,
                   ),
@@ -799,7 +799,7 @@ class _AuditLogsStreamTabState extends State<_AuditLogsStreamTab> {
           const SizedBox(height: 10),
           Text(
             'لا توجد سجلات تدقيق مسجلة',
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.inkOf(context)),
           ),
         ],
       ),

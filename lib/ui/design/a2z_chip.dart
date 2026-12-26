@@ -38,10 +38,13 @@ class A2ZChip extends StatelessWidget {
         a2zToneColors(context, tone);
     final bool isStatus = kind == A2ZChipKind.status;
 
-    final Color bg = isStatus || selected ? c.bg : cs.surface;
+    // Hairline: الرقاقة المحددة تُميَّز بحدّ بلون الهوية وسطح محايد (بلا تعبئة)؛
+    // رقاقة الحالة تبقى بطبقة دلالية ناعمة لأنها قراءة فقط لا اختيار.
+    final Color bg = isStatus ? c.bg : cs.surface;
     final Color fg = isStatus || selected ? c.fg : cs.onSurfaceVariant;
-    final Color border =
-        isStatus || selected ? c.border : cs.outline.withValues(alpha: 0.7);
+    final Color border = isStatus
+        ? c.border
+        : (selected ? c.fg : cs.outline.withValues(alpha: 0.7));
 
     final Widget chip = AnimatedContainer(
       duration: A2ZMotion.durationOf(context, A2ZMotion.fast),
@@ -89,7 +92,7 @@ class A2ZChip extends StatelessWidget {
                 count! > 99 ? '99+' : '$count',
                 style: TextStyle(
                   fontSize: 10.5,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: selected || isStatus ? fg : cs.primary,
                 ),
               ),
@@ -164,7 +167,7 @@ class A2ZBadge extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 fontSize: 10,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: cs.surface,
                 height: 1.1,
               ),
@@ -246,7 +249,7 @@ class A2ZAvatar extends StatelessWidget {
         maxLines: 1,
         style: TextStyle(
           fontSize: size * 0.36,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
           color: c.fg,
         ),
       ),

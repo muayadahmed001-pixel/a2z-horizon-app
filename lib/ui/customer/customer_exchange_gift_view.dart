@@ -40,7 +40,7 @@ class CustomerExchangeDeskScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'المصارفة — تبديل العملة',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
         ),
         elevation: 0,
         // v16.9.7: إدارة العملات الرئيسية (تخصيص + تفعيل) من شاشة المصارفة مباشرة
@@ -69,7 +69,7 @@ class CustomerGiftEidiyaScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'الإهداء والعيدية',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
         ),
         elevation: 0,
       ),
@@ -205,7 +205,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
@@ -227,7 +227,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                       'العملات الرئيسية',
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -287,13 +287,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: A2Z.royalBlue.withValues(alpha: 0.15),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  boxShadow: A2ZShadow.card(context),
                 ),
                 child: Column(
                   children: [
@@ -312,7 +306,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                               'سعر صرف معتمد ومثبت',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13,
                               ),
                             ),
@@ -332,7 +326,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             style: const TextStyle(
                               color: A2Z.goldLight,
                               fontSize: 11,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -344,7 +338,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: 1,
                       ),
                     ),
@@ -423,7 +417,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: A2Z.warnOf(context),
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -484,7 +478,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             'تبديل جزئي',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: !_fullBalance
                                   ? A2Z.inkOf(context)
                                   : A2Z.ink3Of(context),
@@ -510,15 +504,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: _fullBalance
-                                ? [
-                                    BoxShadow(
-                                      color: A2Z
-                                          .primaryOf(context)
-                                          .withValues(alpha: 0.25),
-                                      blurRadius: 4,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ]
+                                ? A2ZShadow.card(context)
                                 : null,
                           ),
                           alignment: Alignment.center,
@@ -526,7 +512,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             'تبديل كامل للرصيد',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: _fullBalance
                                   ? Theme.of(context).colorScheme.onPrimary
                                   : A2Z.ink3Of(context),
@@ -583,7 +569,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                           hintText: '0.00',
                           suffixText: _fromPocket!.currency,
                           suffixStyle: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.inkOf(context),
                           ),
                           border: OutlineInputBorder(
@@ -644,7 +630,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.inkOf(context),
                           ),
                         ),
@@ -656,7 +642,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.brandTextOf(context),
                           ),
                         ),
@@ -672,7 +658,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                   style: TextStyle(
                     color: A2Z.destructiveOf(context),
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -701,7 +687,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                           Text(
                             'ملخص قيد المقاصة والتبديل',
                             style: TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 13,
                               color: A2Z.inkOf(context),
                             ),
@@ -721,7 +707,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         style: TextStyle(
                           fontSize: 12,
                           color: A2Z.okOf(context),
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
@@ -773,7 +759,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                   ),
                   child: const Text(
                     'مراجعة التبديل والقيد →',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
                 )
               else
@@ -790,7 +776,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                         ),
                         child: const Text(
                           'تعديل',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                          style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -850,7 +836,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
                             : const Text(
                                 'تأكيد التبديل الآن',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 14,
                                 ),
                               ),
@@ -900,7 +886,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
             child: Text(
               '${c.code} — ${c.name} (جيب جديد)',
               style: TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 13,
                 color: A2Z.warnOf(context),
               ),
@@ -1223,13 +1209,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: A2Z.royalBlue.withValues(alpha: 0.2),
-                      blurRadius: 12,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
+                  boxShadow: A2ZShadow.raised(context),
                 ),
                 child: Column(
                   children: [
@@ -1248,7 +1228,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                               'مظروف عيدية وإهداء A2Z',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                               ),
                             ),
@@ -1268,7 +1248,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                             style: TextStyle(
                               color: A2Z.goldLight,
                               fontSize: 10,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -1384,7 +1364,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                               : const Text(
                                   'تحقق',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -1413,7 +1393,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                                     : 'U',
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -1427,7 +1407,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                                       Text(
                                         _recipientUser!.name,
                                         style: TextStyle(
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w600,
                                           fontSize: 13,
                                           color: A2Z.inkOf(context),
                                         ),
@@ -1477,7 +1457,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                           'من جيبك',
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.ink3Of(context),
                           ),
                         ),
@@ -1540,7 +1520,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       'مبلغ الإهداء والعيدية',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.ink3Of(context),
                       ),
                     ),
@@ -1608,7 +1588,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                       'رسالة التهنئة مع العيدية',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.ink3Of(context),
                       ),
                     ),
@@ -1664,7 +1644,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                                   t.title,
                                   style: TextStyle(
                                     fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: A2Z.inkSoftOf(context),
                                   ),
                                 ),
@@ -1685,7 +1665,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                   style: TextStyle(
                     color: A2Z.destructiveOf(context),
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -1842,7 +1822,7 @@ class _GiftEidiyaTabState extends State<_GiftEidiyaTab> {
                     : const Text(
                         'إرسال العيدية والمظروف الآن',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 14,
                         ),
                       ),
@@ -1887,7 +1867,7 @@ Widget _buildSuccessCard({
           title,
           style: TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             color: A2Z.inkOf(context),
           ),
         ),
@@ -1907,7 +1887,7 @@ Widget _buildSuccessCard({
           child: Text(
             'رقم القيد: $entry',
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               fontSize: 12,
               color: A2Z.inkOf(context),
             ),

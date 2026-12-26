@@ -286,7 +286,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('تم استلام طلب انضمام منشأتك ✓ (يُحفظ على الجهاز عند انقطاع الاتصال ويُرسل عند عودته) — يمكنك تسجيل الدخول لمتابعة حالة الطلب.'),
-            backgroundColor: Color(0xFF16A34A),
+            backgroundColor: A2Z.ok,
             duration: Duration(seconds: 4),
           ),
         );
@@ -385,7 +385,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 24,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: 1.2,
                         fontFamily: 'A2Z',
                       ),
@@ -432,7 +432,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             Text(
                               'أدخل رمز التحقق',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)),
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)),
                             ),
                             const SizedBox(height: 4),
                             // v16.19: حين يُعرض الرمز أدناه لم تُرسل رسالة إلى الرقم
@@ -461,7 +461,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: A2Z.warnOf(context),
                                   ),
                                 ),
@@ -477,7 +477,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               maxLength: 6,
                               style: TextStyle(
                                 fontSize: 24,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 letterSpacing: 8,
                                 color: A2Z.inkOf(context),
                                 fontFamily: 'A2Z',
@@ -519,7 +519,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       height: 20,
                                       child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
                                     )
-                                  : const Text('تحقق وادخل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                                  : const Text('تحقق وادخل', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                             ),
                             const SizedBox(height: 10),
                             TextButton.icon(
@@ -574,7 +574,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextField(
                                 controller: _nameCtrl,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 15,
                                   color: A2Z.inkOf(context),
                                   fontFamily: 'A2Z',
@@ -590,7 +590,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 initialValue: _country,
                                 dropdownColor: cs.surface,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 14,
                                   color: A2Z.inkOf(context),
                                   fontFamily: 'A2Z',
@@ -617,7 +617,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               keyboardType: TextInputType.phone,
                               textDirection: TextDirection.ltr,
                               style: TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 16,
                                 color: A2Z.inkOf(context),
                                 fontFamily: 'A2Z',
@@ -631,7 +631,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 // — كانت +967 ثابتة حتى مع اختيار السعودية أو الإمارات
                                 prefixText: '${_mode == 'register' ? (Countries.dial[_country] ?? '+967') : '+967'}  ',
                                 prefixStyle: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   color: A2Z.inkOf(context),
                                   fontSize: 14,
                                   fontFamily: 'A2Z',
@@ -646,7 +646,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               controller: _passCtrl,
                               obscureText: _obscurePass,
                               style: TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                                 color: A2Z.inkOf(context),
                                 fontFamily: 'A2Z',
@@ -707,7 +707,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     )
                                   : Text(
                                       _mode == 'login' ? 'تسجيل الدخول' : 'إنشاء الحساب',
-                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
                                     ),
                             ),
                             const SizedBox(height: 8),
@@ -724,7 +724,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   icon: Icon(Icons.pin_rounded, size: 16, color: cs.primary),
                                   label: Text(
                                     'الدخول السريع بالرمز السري المحفوظ',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.primary),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.primary),
                                   ),
                                 ),
                               ),
@@ -775,7 +775,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     'سجّل منشأتك التجارية',
                                     style: TextStyle(
                                       fontFamily: 'A2Z',
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       color: cs.primary,
                                       fontSize: 13,
                                     ),
@@ -871,7 +871,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.95),
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
@@ -887,7 +887,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   label: Text(
                                     '${acc['name']} (${Roles.labels[acc['role']] ?? acc['role']})',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 11,
                                       color: cs.onSurface,
                                     ),
@@ -958,7 +958,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Text(
             label,
             style: TextStyle(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 13,
               color: active ? cs.primary : A2Z.ink3Of(context),
             ),

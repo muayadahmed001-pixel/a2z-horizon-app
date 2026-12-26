@@ -109,7 +109,7 @@ class _DesignGalleryPageState extends State<DesignGalleryPage> {
                 'تدرج CTA التجاري',
                 style: TextStyle(
                   color: A2ZTokens.of(context).onCommerce,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 14,
                 ),
               ),
@@ -377,7 +377,7 @@ class _DesignGalleryPageState extends State<DesignGalleryPage> {
               const A2ZAvatar(name: 'ن', size: 40, circle: false),
             ]),
           ]),
-          _section('الورقات والحوارات والتوست', 'اضغط للتجربة', <Widget>[
+          _section('الأوراق والحوار والتوست', 'اضغط للتجربة', <Widget>[
             _GalleryWrap(children: <Widget>[
               A2ZButton(
                 label: 'ورقة سفلية',
@@ -788,7 +788,7 @@ class _DesignGalleryPageState extends State<DesignGalleryPage> {
                   'Aa',
                   style: TextStyle(
                     color: onColor,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),
                 ),

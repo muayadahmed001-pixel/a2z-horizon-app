@@ -83,7 +83,7 @@ void showFundingHubSheet(BuildContext context) {
                             Text(
                               'التغذية موقوفة مؤقتاً — الدفع نقدي فقط',
                               style: TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13.5,
                                 color: A2Z.destructiveOf(context),
                               ),
@@ -114,7 +114,7 @@ void showFundingHubSheet(BuildContext context) {
                 tint: A2Z.okOf(context),
                 title: 'فوري من حساباتي المرتبطة',
                 sub:
-                    'وان كاش • جيب • جوالي • كريمي — أمر تحويل لحظي بضغطة واحدة',
+                    'وان كاش • جيب • جوالي • كريمي — تحويل لحظي من الحساب المرتبط',
                 onTap: () => go(() => showInstantLinkedAccountsSheet(context)),
               ),
               HubTile(
@@ -183,7 +183,7 @@ void showFundingHubSheet(BuildContext context) {
                         'مطالباتي السابقة',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           fontSize: 11.5,
                         ),
                       ),
@@ -290,12 +290,12 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                             'دفع وتغذية فورية',
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 16,
                             ),
                           ),
                           Text(
-                            'اختر حسابك المرتبط — أمر تحويل لحظي بضغطة بلا إدخال بيانات',
+                            'اختر حسابك المرتبط — تحويل لحظي بلا إدخال بيانات الحساب',
                             style: TextStyle(fontFamily: 'A2Z', fontSize: 11),
                           ),
                         ],
@@ -319,7 +319,7 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                           'تعذر قراءة حساباتك المحفوظة',
                           style: const TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 14,
                           ),
                         ),
@@ -348,7 +348,7 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                             'إعادة المحاولة',
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -370,7 +370,7 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                           'ما عندك حسابات مرتبطة بعد',
                           style: const TextStyle(
                             fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 14,
                           ),
                         ),
@@ -401,7 +401,7 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                             'أضف واربط حسابك',
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -457,7 +457,7 @@ Future<void> showInstantLinkedAccountsSheet(BuildContext context) async {
                                           pm.providerName,
                                           style: const TextStyle(
                                             fontFamily: 'A2Z',
-                                            fontWeight: FontWeight.w900,
+                                            fontWeight: FontWeight.w600,
                                             fontSize: 13.5,
                                           ),
                                         ),
@@ -529,7 +529,7 @@ Future<void> _instantAmountFlow(
                   'مبلغ العملية من ${pm.providerName}',
                   style: const TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 15,
                   ),
                 ),
@@ -583,7 +583,7 @@ Future<void> _instantAmountFlow(
                 'أرسل أمر التحويل الفوري',
                 style: TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               onPressed: () async {
@@ -689,7 +689,7 @@ class HubAmountField extends StatelessWidget {
       onChanged: onChanged,
       style: const TextStyle(
         fontFamily: 'A2Z',
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w600,
         fontSize: 15,
       ),
       decoration: InputDecoration(
@@ -786,8 +786,8 @@ class HubTile extends StatelessWidget {
                             fontFamily: 'A2Z',
                             fontSize: hero ? 15 : 13,
                             fontWeight: hero
-                                ? FontWeight.w900
-                                : FontWeight.w800,
+                                ? FontWeight.w600
+                                : FontWeight.w600,
                             color: enabled ? cs.onSurface : cs.onSurfaceVariant,
                             height: 1.3,
                           ),
@@ -856,7 +856,7 @@ class HubSectionHeader extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 11.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: A2Z.ink3Of(context),
             ),
           ),
@@ -956,7 +956,7 @@ class HubChoiceChip extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 11,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: fg,
               ),
             ),

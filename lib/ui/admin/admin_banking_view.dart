@@ -177,7 +177,7 @@ class _TreasuryEntryCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('خزينة الرسوم والمطالبات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                      Text('خزينة الرسوم والمطالبات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
                       Text(
                         'مطالبات الإيداع وطلبات الصرف والرسوم المعلقة',
                         maxLines: 1,
@@ -239,7 +239,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                 children: const [
                   Text(
                     'المحافظ الرقابية الست — عين الإدارة على كل ريال',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
                   ),
                   SizedBox(height: 4),
                   Text(
@@ -270,7 +270,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                               Text('${m['wallets']} مركز تاجر', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                               Text(
                                 Money.fmt((m['amount'] as int? ?? 0), cur: m['currency'] as String, withSymbol: true),
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                               ),
                             ],
                           ),
@@ -298,7 +298,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                               StatusChip('قابل للتسديد', tone: 'ok', small: true),
                               Text(
                                 Money.fmt((p['settleable'] as int? ?? 0), cur: p['currency'] as String, withSymbol: true),
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                               ),
                             ],
                           ),
@@ -326,7 +326,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                               Text('${s['batches']} دفعة بنكية', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                               Text(
                                 Money.fmt((s['amount'] as int? ?? 0), cur: s['currency'] as String, withSymbol: true),
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.okOf(context), fontFamily: 'monospace'),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.okOf(context), fontFamily: 'monospace'),
                               ),
                             ],
                           ),
@@ -356,7 +356,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                                   Text('تغذية (دائن)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                                   Text(
                                     '+${Money.fmt((d['deposits'] as int? ?? 0), cur: d['currency'] as String, withSymbol: true)}',
-                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
                                   ),
                                 ],
                               ),
@@ -367,7 +367,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                                   Text('استرداد (مدين)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w700)),
                                   Text(
                                     '-${Money.fmt((d['withdraws'] as int? ?? 0), cur: d['currency'] as String, withSymbol: true)}',
-                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context), fontFamily: 'monospace'),
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.destructiveOf(context), fontFamily: 'monospace'),
                                   ),
                                 ],
                               ),
@@ -429,8 +429,8 @@ class _CustodyPocketsTab extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-              Text(' ذهب العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.warnOf(context), fontSize: 12)),
-                            Text('${goldGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.warnOf(context), fontFamily: 'monospace')),
+              Text(' ذهب العملاء', style: TextStyle(fontWeight: FontWeight.w600, color: A2Z.warnOf(context), fontSize: 12)),
+                            Text('${goldGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.warnOf(context), fontFamily: 'monospace')),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -439,7 +439,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                           children: goldVals.map((v) {
                             return Text(
                               '${Money.fmtInt((v['value'] as int? ?? 0))} ${v['currency']}',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.warnOf(context)),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.warnOf(context)),
                             );
                           }).toList(),
                         ),
@@ -460,8 +460,8 @@ class _CustodyPocketsTab extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-              Text(' فضة العملاء', style: TextStyle(fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context), fontSize: 12)),
-                            Text('${silverGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
+              Text(' فضة العملاء', style: TextStyle(fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context), fontSize: 12)),
+                            Text('${silverGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -470,7 +470,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                           children: silVals.map((v) {
                             return Text(
                               '${Money.fmtInt((v['value'] as int? ?? 0))} ${v['currency']}',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context)),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context)),
                             );
                           }).toList(),
                         ),
@@ -544,7 +544,7 @@ class _CustodyPocketsTab extends StatelessWidget {
                 child: Icon(icon, color: color, size: 18),
               ),
               const SizedBox(width: 8),
-              Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+              Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
             ],
           ),
           const SizedBox(height: 10),
@@ -589,7 +589,7 @@ class _BanksRegistryTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-         Text(' الحسابات البنكية بالأغراض المعتمدة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+         Text(' الحسابات البنكية بالأغراض المعتمدة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                   SizedBox(height: 4),
                   Text('أمانة العملاء / تسوية محلي / تسوية عابر للحدود / تشغيل المنصة — أرقام مقنعة فقط', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                 ],
@@ -634,7 +634,7 @@ class _BanksRegistryTab extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     a.bankName,
-                                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context)),
+                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context)),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -651,7 +651,7 @@ class _BanksRegistryTab extends StatelessWidget {
                             ),
                             child: Text(
                               purposeNames[a.accountPurpose] ?? a.accountPurpose,
-                              style: TextStyle(color: pColor, fontSize: 10, fontWeight: FontWeight.w800),
+                              style: TextStyle(color: pColor, fontSize: 10, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],
@@ -674,14 +674,14 @@ class _BanksRegistryTab extends StatelessWidget {
                               Text('رصيد كشف البنك الرسمي', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                               Text(
                                 Money.fmt(a.currentBalance, cur: a.currency, withSymbol: true),
-                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                               ),
                             ],
                           ),
                           FilledButton.tonalIcon(
                             onPressed: () => _openUpdateBalanceSheet(context, app, a),
                             icon: const Icon(Icons.edit_note, size: 16),
-                            label: const Text('تحديث الكشف', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                            label: const Text('تحديث الكشف', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                           ),
                         ],
                       ),
@@ -715,7 +715,7 @@ class _BanksRegistryTab extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'تحديث رصيد كشف البنك — ${a.bankName}',
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                   ),
                 ),
               ],
@@ -752,7 +752,7 @@ class _BanksRegistryTab extends StatelessWidget {
                 toast(context, res.message, error: !res.ok);
                 app.bump();
               },
-              child: const Text('حفظ رصيد الكشف', style: TextStyle(fontWeight: FontWeight.w900)),
+              child: const Text('حفظ رصيد الكشف', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
             const SizedBox(height: 20),
           ],
@@ -801,7 +801,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 children: [
                   Icon(SectionHead.iconForEmoji('📤'), size: 18, color: A2Z.primaryOf(context)),
                   SizedBox(width: 8),
-                  Text('بناء دفعة تسوية تجار', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                  Text('بناء دفعة تسوية تجار', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                 ],
               ),
               const SizedBox(height: 4),
@@ -877,7 +877,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                         if (res.ok) app.bump();
                       },
                 icon: const Icon(Icons.send, size: 16),
-                label: Text(_building ? 'جارٍ البناء…' : 'بناء دفعة التسوية', style: const TextStyle(fontWeight: FontWeight.w800)),
+                label: Text(_building ? 'جارٍ البناء…' : 'بناء دفعة التسوية', style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -937,7 +937,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(b.batchNumber, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'monospace')),
+                Text(b.batchNumber, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, fontFamily: 'monospace')),
                 StatusChip(sInfo['text']!, tone: sInfo['tone']!, small: true),
               ],
             ),
@@ -948,7 +948,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 Text('${b.merchantCount} تاجر • إجمالي:', style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
                 Text(
                   Money.fmt(b.grossAmount, cur: b.currencyFrom, withSymbol: true),
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                 ),
               ],
             ),
@@ -958,7 +958,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 Text('صافي الصرف لبنوك التجار:', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                 Text(
                   Money.fmt(b.netAmount, cur: b.currencyFrom, withSymbol: true),
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.okOf(context), fontFamily: 'monospace'),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.okOf(context), fontFamily: 'monospace'),
                 ),
               ],
             ),
@@ -1024,7 +1024,7 @@ class _SettlementsTabState extends State<_SettlementsTab> {
                 if (b.status == 'SETTLED')
                   Expanded(
                     child: Center(
-                      child: Text('تمت التسوية بنجاح واستقرت القيود بالدفتر', style: TextStyle(color: A2Z.okOf(context), fontSize: 11, fontWeight: FontWeight.w800)),
+                      child: Text('تمت التسوية بنجاح واستقرت القيود بالدفتر', style: TextStyle(color: A2Z.okOf(context), fontSize: 11, fontWeight: FontWeight.w600)),
                     ),
                   ),
               ],
@@ -1073,7 +1073,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
                 children: [
                   Icon(SectionHead.iconForEmoji('🔍'), size: 18, color: A2Z.primaryOf(context)),
                   SizedBox(width: 8),
-                  Text('تشغيل مطابقة بنكية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                  Text('تشغيل مطابقة بنكية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                 ],
               ),
               const SizedBox(height: 4),
@@ -1097,7 +1097,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
                               '${a.bankName} (${a.currency})',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w800),
+                              style: const TextStyle(fontWeight: FontWeight.w600),
                             ))
                         .toList(),
                     items: accounts.map((a) {
@@ -1129,7 +1129,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
                         app.bump();
                       },
                 icon: const Icon(Icons.manage_search, size: 18),
-                label: Text(_running ? 'جارٍ الفحص والمطابقة…' : 'تشغيل المطابقة البنكية الآن', style: const TextStyle(fontWeight: FontWeight.w800)),
+                label: Text(_running ? 'جارٍ الفحص والمطابقة…' : 'تشغيل المطابقة البنكية الآن', style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -1183,7 +1183,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(r.runNumber, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, fontFamily: 'monospace')),
+                Text(r.runNumber, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, fontFamily: 'monospace')),
                 StatusChip(isMatched ? 'مكتملة ومطابقة' : 'تتطلب مراجعة', tone: isMatched ? 'ok' : 'warn', small: true),
               ],
             ),
@@ -1210,7 +1210,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
                     Text('فرق المطابقة المرصود:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5, color: A2Z.destructiveOf(context))),
                     Text(
                       Money.fmt(r.differenceAmount.abs(), cur: r.currency, withSymbol: true),
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.destructiveOf(context), fontFamily: 'monospace'),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.destructiveOf(context), fontFamily: 'monospace'),
                     ),
                   ],
                 ),
@@ -1243,7 +1243,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
           children: [
             Text(label, style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context))),
             const SizedBox(height: 2),
-            Text(val, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: c, fontFamily: 'monospace')),
+            Text(val, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c, fontFamily: 'monospace')),
           ],
         ),
       ),
@@ -1323,7 +1323,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('غرفة المقاصة الآلية اليومية (ACH Netting)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                        Text('غرفة المقاصة الآلية اليومية (ACH Netting)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
                         Text('تسوية وتصفية مبيعات اليوم لجميع المتاجر وحسابات الضمانات', style: TextStyle(color: Colors.white70, fontSize: 11)),
                       ],
                     ),
@@ -1351,7 +1351,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                   if (r.ok) app.bump();
                 },
                 icon: const Icon(Icons.flash_on),
-        label: const Text('تشغيل دورة المقاصة ACH الآن ', style: TextStyle(fontWeight: FontWeight.w900)),
+        label: const Text('تشغيل دورة المقاصة ACH الآن ', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -1366,7 +1366,7 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.currency_exchange_rounded, size: 18),
-        label: const Text('فتح مركز المقاصة الشامل وشهادة النزاهة ', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+        label: const Text('فتح مركز المقاصة الشامل وشهادة النزاهة ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
               ),
             ],
           ),
@@ -1421,14 +1421,14 @@ class _PayoutsAndClearingTab extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('${req.bankName} • IBAN: ${req.accountIban}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
+                                Text('${req.bankName} • IBAN: ${req.accountIban}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
                                 Text('طلب سحب رقم #${req.id} • ${Dates.ago(req.createdAt)}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                               ],
                             ),
                           ),
                           Text(
                             Money.fmt(req.amount, cur: req.currency, withSymbol: true),
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, fontFamily: 'monospace', color: A2Z.primaryOf(context)),
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, fontFamily: 'monospace', color: A2Z.primaryOf(context)),
                           ),
                         ],
                       ),

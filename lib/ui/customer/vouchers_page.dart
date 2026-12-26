@@ -86,7 +86,7 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('إرسال قسيمة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                      const Text('إرسال قسيمة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18), textAlign: TextAlign.center),
                       const SizedBox(height: 4),
                       Text('قسيمة = قيمة مخزنة برمز — للدفع والتسوق فقط ولا تُسترد نقداً',
                           style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx), height: 1.5), textAlign: TextAlign.center),
@@ -236,7 +236,7 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('القسائم', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('القسائم', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         elevation: 0,
         // v16.21: مسح قسيمة QR — مطالبة قسيمة برمزها إن كانت نشطة وغير مهدية
         actions: [
@@ -251,7 +251,7 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
         heroTag: 'voucher_add',
         onPressed: _openSendSheet,
         icon: const Icon(Icons.card_giftcard_rounded),
-        label: const Text('إرسال قسيمة', style: TextStyle(fontWeight: FontWeight.w900)),
+        label: const Text('إرسال قسيمة', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: Column(
         children: [
@@ -264,7 +264,7 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
             child: TabBar(
               controller: _tabs,
               dividerColor: Colors.transparent,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
               tabs: const [
                 Tab(text: 'قسائمي', height: 36),
                 Tab(text: 'أرسلتها', height: 36),
@@ -377,7 +377,7 @@ class VoucherCard extends StatelessWidget {
                         children: [
                           Text(
                             Money.fmt(v.amount, withSymbol: true, cur: v.currency),
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                           ),
                           Text(
                             '${v.kindLabelAr} • صالحة حتى ${_dayOnly(v.expiresAt)}',
@@ -395,7 +395,7 @@ class VoucherCard extends StatelessWidget {
                             color: statusColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text(v.statusLabelAr, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: statusColor)),
+                          child: Text(v.statusLabelAr, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: statusColor)),
                         ),
                         // شارة «باقٍ رصيد» عند الاستخدام الجزئي (PARTIAL)
                         if (v.status == 'PARTIAL') ...[
@@ -406,7 +406,7 @@ class VoucherCard extends StatelessWidget {
                               color: A2Z.okOf(context).withValues(alpha: 0.10),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Text('باقٍ رصيد', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
+                            child: Text('باقٍ رصيد', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: A2Z.okOf(context))),
                           ),
                         ],
                       ],
@@ -429,7 +429,7 @@ class VoucherCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'المتبقي: ${Money.fmt(v.remainingAmount, withSymbol: true, cur: v.currency)} من ${Money.fmt(v.amount, withSymbol: true, cur: v.currency)}',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context)),
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.okOf(context)),
                           ),
                         ),
                       ],
@@ -448,7 +448,7 @@ class VoucherCard extends StatelessWidget {
                         ),
                         child: Text(
                           v.code,
-                          style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, letterSpacing: 1.5, fontSize: 13),
+                          style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, letterSpacing: 1.5, fontSize: 13),
                           textDirection: TextDirection.ltr,
                           textAlign: TextAlign.center,
                         ),
@@ -486,7 +486,7 @@ class VoucherCard extends StatelessWidget {
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text('مقفلة على متجر #${v.storeId} — لا تُقبل الدفع في متجر آخر',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.warnOf(context))),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.warnOf(context))),
                         ),
                       ],
                     ),
@@ -494,7 +494,7 @@ class VoucherCard extends StatelessWidget {
                 if (v.note != null && v.note!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text('«${v.note}»', style: TextStyle(fontSize: 10.5, fontStyle: FontStyle.italic, color: A2Z.ink3Of(context))),
+                    child: Text('«${v.note}»', style: TextStyle(fontSize: 10.5, fontStyle: FontStyle.normal, color: A2Z.ink3Of(context))),
                   ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -532,7 +532,7 @@ Future<void> showVoucherQrSheet(BuildContext context, Voucher v) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('قسيمتك جاهزة للدفع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text('قسيمتك جاهزة للدفع', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17), textAlign: TextAlign.center),
               const SizedBox(height: 4),
               Text(
                 '${Money.fmt(v.amount, withSymbol: true, cur: v.currency)} • ${v.kindLabelAr} • ${v.statusLabelAr}',
@@ -550,7 +550,7 @@ Future<void> showVoucherQrSheet(BuildContext context, Voucher v) {
                 ),
                 child: Text(
                   v.code,
-                  style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 14),
+                  style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, letterSpacing: 2, fontSize: 14),
                   textDirection: TextDirection.ltr,
                   textAlign: TextAlign.center,
                 ),
@@ -559,14 +559,14 @@ Future<void> showVoucherQrSheet(BuildContext context, Voucher v) {
               if (v.usedAmount > 0)
                 Text(
                   'المتبقي: ${Money.fmt(v.remainingAmount, withSymbol: true, cur: v.currency)} من ${Money.fmt(v.amount, withSymbol: true, cur: v.currency)} — استخدام جزئي',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.okOf(ctx)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.okOf(ctx)),
                   textAlign: TextAlign.center,
                 ),
               if (v.storeId != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text('مقفلة على متجر #${v.storeId} — لا تُقبل الدفع في متجر آخر',
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.warnOf(ctx)), textAlign: TextAlign.center),
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.warnOf(ctx)), textAlign: TextAlign.center),
                 ),
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -657,8 +657,8 @@ Future<void> _showClaimResultSheet(BuildContext context, OpResult r, {VoidCallba
           ),
           const SizedBox(height: 14),
           Text(
-            r.ok ? 'وجدنا قسيمة وأُضيفت لرصيدك 🎁' : 'تعذّرت مطالبة القسيمة',
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+            r.ok ? 'وجدنا قسيمة وأُضيفت لرصيدك' : 'تعذّرت مطالبة القسيمة',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
@@ -673,7 +673,7 @@ Future<void> _showClaimResultSheet(BuildContext context, OpResult r, {VoidCallba
               ),
               child: Text(
                 code,
-                style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 14),
+                style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, letterSpacing: 2, fontSize: 14),
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.center,
               ),

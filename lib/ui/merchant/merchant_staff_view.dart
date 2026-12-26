@@ -67,7 +67,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                         children: [
                           Icon(Icons.person_add_alt_1_rounded, color: A2Z.royalBlue, size: 24),
                           SizedBox(width: 8),
-                          Text('إضافة موظف وتحديد صلاحياته', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                          Text('إضافة موظف وتحديد صلاحياته', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                         ],
                       ),
                       IconButton(icon: const Icon(Icons.close), tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx)),
@@ -77,7 +77,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
 
                   // الفرع
                   if (stores.length > 1) ...[
-                    const Text('تعيين الموظف في الفرع:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                    const Text('تعيين الموظف في الفرع:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<int>(
                       initialValue: targetStoreId,
@@ -126,7 +126,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                   const SizedBox(height: 12),
 
                   // المسمى الوظيفي (توسيع أدوار الموظفين — تعديلات زياد صورة 8)
-                  const Text('الدور الوظيفي ومستوى المسؤولية:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  const Text('الدور الوظيفي ومستوى المسؤولية:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     initialValue: roleType,
@@ -189,7 +189,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                   const SizedBox(height: 16),
 
                   // الصلاحيات المالية والتشغيلية المستقلة
-                  const Text('الصلاحيات المستقلة (الجزء 2):', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.royalBlue)),
+                  const Text('الصلاحيات المستقلة (الجزء 2):', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.royalBlue)),
                   const SizedBox(height: 4),
                   CheckboxListTile(
                     title: const Text('مشاهدة سجل المبيعات والطلبات', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
@@ -273,7 +273,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text('إنشاء حساب الموظف وتفعيل الصلاحيات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    child: const Text('إنشاء حساب الموظف وتفعيل الصلاحيات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                   ),
                 ],
               ),
@@ -335,7 +335,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                         children: [
                           Icon(Icons.edit_note_rounded, color: A2Z.royalBlue, size: 24),
                           SizedBox(width: 8),
-                          Text('تعديل بيانات الموظف وصلاحياته', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                          Text('تعديل بيانات الموظف وصلاحياته', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                         ],
                       ),
                       IconButton(icon: const Icon(Icons.close), tooltip: 'إغلاق', onPressed: () => Navigator.pop(ctx)),
@@ -367,7 +367,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                   const SizedBox(height: 12),
 
                   // المسمى الوظيفي — نفس قائمة الأدوار مع تسهيلات جاهزة لكل دور
-                  const Text('الدور الوظيفي ومستوى المسؤولية:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  const Text('الدور الوظيفي ومستوى المسؤولية:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     initialValue: roleType,
@@ -423,7 +423,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                   const SizedBox(height: 16),
 
                   // الصلاحيات المالية والتشغيلية المستقلة — نفس التسميات
-                  const Text('الصلاحيات المستقلة (الجزء 2):', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.royalBlue)),
+                  const Text('الصلاحيات المستقلة (الجزء 2):', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.royalBlue)),
                   const SizedBox(height: 4),
                   CheckboxListTile(
                     title: const Text('مشاهدة سجل المبيعات والطلبات', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
@@ -498,7 +498,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text('حفظ تعديلات الموظف', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    child: const Text('حفظ تعديلات الموظف', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                   ),
                 ],
               ),
@@ -588,7 +588,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                 decoration: BoxDecoration(
                   gradient: A2Z.royalBlueGradient,
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [BoxShadow(color: A2Z.primary.withValues(alpha: 0.18), blurRadius: 14, offset: const Offset(0, 6))],
+                  boxShadow: A2ZShadow.card(context),
                 ),
                 child: Row(
                   children: [
@@ -602,7 +602,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('فريق العمل والصلاحيات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                          const Text('فريق العمل والصلاحيات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
                           const SizedBox(height: 2),
                           Text('إجمالي الموظفين المسجلين: ${staff.length} موظف', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
                         ],
@@ -621,7 +621,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                        label: const Text('إضافة موظف', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                        label: const Text('إضافة موظف', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                       ),
                     ),
                   ],
@@ -634,7 +634,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('تصفية حسب الفرع:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    const Text('تصفية حسب الفرع:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     DropdownButton<int?>(
                       value: _selectedStoreId,
                       underline: const SizedBox(),
@@ -662,7 +662,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                     children: [
                       Icon(Icons.people_outline, size: 54, color: A2Z.ink3Of(context)),
                       const SizedBox(height: 12),
-                      const Text('لا يوجد موظفون مسجلون حالياً', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                      const Text('لا يوجد موظفون مسجلون حالياً', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                       const SizedBox(height: 6),
                       Text('اضغط على «إضافة موظف» لإنشاء حسابات الكاشير والمشرفين', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ],
@@ -696,7 +696,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                                     Row(
                                       children: [
                                         Flexible(
-                                          child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
                                         ),
                                         const SizedBox(width: 8),
                                         Flexible(
@@ -708,7 +708,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                                             ),
                                             child: Text(
                                               _roleLabel(s.roleType),
-                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.brandTextOf(context)),
+                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.brandTextOf(context)),
                                             ),
                                           ),
                                         ),
@@ -784,7 +784,7 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
             label,
             style: TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: fg,
             ),
           ),

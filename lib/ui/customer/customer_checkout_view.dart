@@ -441,7 +441,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
             ),
@@ -760,7 +760,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
               'تعذر تحميل السلة',
               style: TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
             ),
@@ -1055,7 +1055,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       appBar: AppBar(
         title: const Text(
           'إتمام الطلب والدفع',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
       body:
@@ -1081,7 +1081,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       'سلة التسوق فارغة',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                     ),
@@ -1153,7 +1153,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 15,
                                         color: A2Z.inkOf(context),
                                       ),
@@ -1173,7 +1173,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                       '${Money.fmt(_subtotalYer)} ر.ي',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         color: A2Z.commerceOf(context),
                                       ),
                                     ),
@@ -1242,7 +1242,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                   color: A2Z.inkOf(context),
                                 ),
@@ -1290,7 +1290,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               Text(
                                 '${Money.fmt(p * q)} ر.ي',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                   color: A2Z.inkOf(context),
                                 ),
@@ -1355,7 +1355,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 Text(
                                   '${Money.fmt(_subtotalYer)} ر.ي',
                                   style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -1407,14 +1407,14 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                             'مجاني',
                                             style: TextStyle(
                                               color: A2Z.okOf(context),
-                                              fontWeight: FontWeight.w900,
+                                              fontWeight: FontWeight.w600,
                                               fontSize: 13,
                                             ),
                                           )
                                         : Text(
                                             '${Money.fmt(_deliveryFeeYer)} ر.ي',
                                             style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               fontSize: 13,
                                             ),
                                           ),
@@ -1462,7 +1462,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                   'الإجمالي المستحق',
                                   style: TextStyle(
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     color: A2Z.inkOf(context),
                                   ),
                                 ),
@@ -1470,7 +1470,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                   '${Money.fmt(_totalYer)} ر.ي',
                                   style: const TextStyle(
                                     fontSize: 18,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     color: A2Z.royalBlue,
                                   ),
                                 ),
@@ -1505,7 +1505,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             Text(
                               'آلية الشراء والتوصيل',
                               style: TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                                 color: A2Z.inkOf(context),
                               ),
@@ -1540,7 +1540,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                       'سلتك تجمع منتجات من عدة متاجر — تم تفعيل «مكاتب توصيل المنصة» تلقائياً.',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                         color: A2Z.warnOf(context),
                                       ),
                                     ),
@@ -1560,7 +1560,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             'اختر مكتب التوصيل المعتمد:',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.inkOf(context),
                             ),
                           ),
@@ -1648,7 +1648,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                                     style: TextStyle(
                                                       fontSize: 12,
                                                       fontWeight:
-                                                          FontWeight.w900,
+                                                          FontWeight.w600,
                                                       color: A2Z.inkOf(context),
                                                     ),
                                                   ),
@@ -1668,7 +1668,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                               '${Money.fmt(off.fee)} ر.ي',
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                fontWeight: FontWeight.w900,
+                                                fontWeight: FontWeight.w600,
                                                 color: sel
                                                     ? cs.primary
                                                     : A2Z.inkOf(context),
@@ -1712,7 +1712,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               Text(
                                 'طريقة استلام وتنفيذ الطلب',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 15,
                                   color: A2Z.inkOf(context),
                                 ),
@@ -1755,7 +1755,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               Text(
                                 'عنوان التوصيل',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 15,
                                   color: A2Z.inkOf(context),
                                 ),
@@ -1831,7 +1831,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                                 : 'حدد موقعك على الخريطة',
                                             style: TextStyle(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               color: A2Z.okOf(context),
                                             ),
                                           ),
@@ -1909,7 +1909,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                     : 'رسوم التوصيل لـ${_selectedZone!.name}: ${Money.fmt(_selectedZone!.fee, withSymbol: true)}${_selectedZone!.minFree > 0 ? ' — مجاني عند طلب من ${Money.fmt(_selectedZone!.minFree, withSymbol: true)}' : ''}',
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: _selectedZone!.isFree
                                       ? A2Z.okOf(context)
                                       : A2Z.primaryOf(context),
@@ -1953,7 +1953,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             Text(
                               'طريقة الدفع',
                               style: TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                                 color: A2Z.inkOf(context),
                               ),
@@ -2087,7 +2087,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                       'إضافة وسيلة دفع',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     onPressed: () async {
@@ -2140,7 +2140,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                           'تم الدفع الفوري من ${_selectedPm!.providerName}${(_instantPaidRef ?? '').isNotEmpty ? ' — أمر تحويل $_instantPaidRef' : ''} — رصيدك اكتمل، أكمل الطلب الآن',
                                           style: TextStyle(
                                             fontSize: 11,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w600,
                                             color: A2Z.okOf(context),
                                           ),
                                         ),
@@ -2171,9 +2171,9 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                           size: 18,
                                         ),
                                   label: Text(
-                                    'دفع فوري من ${_selectedPm!.providerName} — أمر تحويل لحظي بضغطة',
+                                    'دفع فوري من ${_selectedPm!.providerName} — أمر تحويل يُنفَّذ عند تأكيد الطلب',
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -2201,7 +2201,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                     'أو استخدم الدفع اليدوي المباشر بدلاً من ذلك',
                                     style: TextStyle(
                                       fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
@@ -2221,7 +2221,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
-                                          'اربط حسابك من «حساباتي» بكود التحقق أو عبر API — يصبح الدفع فورياً بضغطة واحدة',
+                                          'اربط حسابك من «حساباتي» بكود التحقق أو عبر API — يصبح الدفع فورياً بعد الربط',
                                           style: TextStyle(
                                             fontSize: 10,
                                             height: 1.5,
@@ -2237,7 +2237,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 label: const Text(
                                   'بدء الدفع المباشر — أسرع من التغذية',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -2271,7 +2271,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                             'الدفع المباشر جاهز ($_directPayNumber) — أكمل الطلب لتأكيد الدفع للتاجر',
                                             style: TextStyle(
                                               fontSize: 11,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               color: A2Z.okOf(context),
                                             ),
                                           ),
@@ -2474,7 +2474,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           },
                           child: const Text(
                             'تطبيق',
-                            style: TextStyle(fontWeight: FontWeight.w900),
+                            style: TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
@@ -2510,7 +2510,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: A2Z.destructiveOf(context),
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -2543,7 +2543,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: A2Z.okOf(context),
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -2612,7 +2612,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               Text(
                                 'تفاصيل الفاتورة',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                   color: A2Z.inkOf(context),
                                 ),
@@ -2630,7 +2630,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               Text(
                                 '${Money.fmt(_previewData!['grandYer'] ?? _totalYer)} ر.ي',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                 ),
                               ),
@@ -2648,7 +2648,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 Text(
                                   '-${Money.fmt(_previewData!['discount'])} ر.ي',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 12,
                                     color: A2Z.okOf(context),
                                   ),
@@ -2665,7 +2665,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               Text(
                                 '${Money.fmt(_previewData!['deliveryFee'] ?? _deliveryFeeYer)} ر.ي',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                 ),
                               ),
@@ -2712,7 +2712,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                         '1 ${_previewData!['pocketCurrency']} = ${(_previewData!['exchangeRate'] as num?)?.toStringAsFixed(2) ?? '—'} ر.ي',
                                         style: TextStyle(
                                           fontSize: 11.5,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ],
@@ -2739,7 +2739,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                         '${Money.fmt(_previewData!['debitAmount'])} ${_previewData!['pocketCurrency']}',
                                         style: const TextStyle(
                                           fontSize: 13,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ],
@@ -2798,7 +2798,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           : const Text(
                               'مراجعة الطلب والمحاسبة →',
                               style: TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                               ),
                             ),
@@ -2820,7 +2820,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             child: const Text(
                               'رجوع وتعديل',
                               style: TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13,
                               ),
                             ),
@@ -2858,7 +2858,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 : const Text(
                                     'تأكيد الطلب والدفع ✓',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 15,
                                     ),
                                   ),
@@ -3071,7 +3071,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.inkOf(context),
                             ),
                           ),
@@ -3081,7 +3081,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           '${Money.fmt(o.fee)} ر.ي',
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontFamily: 'A2Z',
                             color: o.id == off?.id
                                 ? cs.primary
@@ -3287,7 +3287,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       builder: (ctx) => AlertDialog(
         title: Text(
           'دفع فوري من ${_selectedPm!.providerName}',
-          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3297,7 +3297,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
               'المطلوب: ${Money.fmt(grandAmount, withSymbol: true)} — الحساب المرتبط: ${_selectedPm!.maskedNumber}',
               style: const TextStyle(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 8),
@@ -3418,7 +3418,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                   Text(
                     'الدفع المباشر — ${_payMethod == 'BANK' ? 'من حسابك البنكي' : 'من محفظتك الإلكترونية'}',
                     style: const TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 17,
                     ),
                     textAlign: TextAlign.center,
@@ -3457,7 +3457,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               '${_selectedPm!.providerName} • ${_selectedPm!.maskedNumber}',
                               style: const TextStyle(
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -3477,7 +3477,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               Money.fmt(_totalYer, withSymbol: true),
                               style: const TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -3498,7 +3498,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 dpNumber!,
                                 style: const TextStyle(
                                   fontSize: 11.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   letterSpacing: 1,
                                 ),
                               ),
@@ -3523,7 +3523,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           : const Icon(Icons.play_arrow_rounded),
                       label: const Text(
                         'إنشاء عملية الدفع وعرض حساب المنصة',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                       onPressed: busy
                           ? null
@@ -3557,7 +3557,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       '1) حوّل ${Money.fmt(grandAmount, withSymbol: true)} إلى حساب المنصة من ${_selectedPm!.providerName}',
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -3565,7 +3565,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       '2) أدخل رقم العملية الواصل من إشعار التحويل:',
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -3600,7 +3600,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                         label: const Text(
                           'تحقق من وصول الدفع وأرسل الرمز لهاتفي',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
                         ),
@@ -3651,7 +3651,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 'وصل الدفع ✓ — رمز التأكيد (6 خانات) أُرسل إلى هاتفك، أدخله هنا:',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: A2Z.okOf(ctx),
                                 ),
                               ),
@@ -3692,7 +3692,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             : const Icon(Icons.check_circle_rounded),
                         label: const Text(
                           'تأكيد الرمز وجاهزية الدفع',
-                          style: TextStyle(fontWeight: FontWeight.w900),
+                          style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                         onPressed: busy
                             ? null
@@ -3758,7 +3758,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                         style: TextStyle(
                           fontSize: 11,
                           color: A2Z.destructiveOf(ctx),
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -3778,7 +3778,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       appBar: AppBar(
         title: const Text(
           'إيصال الطلب',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w600),
         ),
         automaticallyImplyLeading: false,
       ),
@@ -3812,7 +3812,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                   'تم إتمام الطلب بنجاح!',
                   style: TextStyle(
                     fontSize: 22,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkOf(context),
                   ),
                 ),
@@ -3855,7 +3855,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           child: Text(
                             _completedOrder!.code,
                             style: const TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 15,
                               color: A2Z.royalBlue,
                             ),
@@ -3901,7 +3901,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                             child: Text(
                               _completedOrder!.deliveryPin,
                               style: TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 16,
                                 letterSpacing: 4,
                                 color: Theme.of(context).colorScheme.primary,
@@ -3934,7 +3934,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                           child: Text(
                             '${Money.fmt(_completedOrder!.total + _completedOrder!.deliveryFee)} ر.ي',
                             style: TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 15,
                               color: A2Z.inkOf(context),
                             ),
@@ -3968,7 +3968,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                 ? 'مدفوع من المحفظة'
                                 : 'نقدي عند الاستلام',
                             style: TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               fontSize: 13,
                               color: A2Z.inkOf(context),
                             ),
@@ -4012,7 +4012,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                 icon: const Icon(Icons.two_wheeler, size: 22),
                 label: const Text(
                   'تتبع مسار الطلب والكابتن مباشرة →',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                 ),
               ),
             ),
@@ -4032,7 +4032,7 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                 ),
                 child: const Text(
                   'متابعة التسوق',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                 ),
               ),
             ),

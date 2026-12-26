@@ -131,7 +131,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                   const SizedBox(height: 14),
 
                   // 1) بطاقة دعم المنصة A2Z + مؤشر المساعد الذكي المستقبلي
-                  Text('الدعم الفني للمنصة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                  Text('الدعم الفني للمنصة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                   const SizedBox(height: 8),
                   Material(
                     color: A2Z.surfaceOf(context),
@@ -169,7 +169,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                                 children: [
                                   Row(
                                     children: [
-                                      Text('دعم المنصة A2Z', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                                      Text('دعم المنصة A2Z', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                                       const SizedBox(width: 6),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -177,7 +177,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                                           color: A2Z.okOf(context).withValues(alpha: 0.14),
                                           borderRadius: BorderRadius.circular(8),
                                         ),
-                                        child: Text('محادثة', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+                                        child: Text('محادثة', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: A2Z.okOf(context))),
                                       ),
                                     ],
                                   ),
@@ -201,7 +201,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('محادثاتك مع المتاجر', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                      Text('محادثاتك مع المتاجر', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                       Text(_countLabel(_storeThreads.length), style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                     ],
                   ),
@@ -218,7 +218,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                         children: [
                           Icon(Icons.storefront_outlined, size: 42, color: A2Z.ink3Of(context)),
                           const SizedBox(height: 10),
-                          Text('لا توجد محادثات متاجر بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.inkOf(context))),
+                          Text('لا توجد محادثات متاجر بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                           const SizedBox(height: 4),
                           Text(
                             'عند مراسلة أي متجر من صفحته ستظهر محادثتك معه هنا لسهولة المتابعة',
@@ -257,7 +257,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                             title: Row(
                               children: [
                                 Expanded(
-                                  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                                  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                                 ),
                                 Text(_timeLabel((t['lastAt'] ?? '').toString()), style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                               ],
@@ -280,7 +280,7 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
                                       margin: const EdgeInsets.only(right: 6),
                                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                       decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(10)),
-                                      child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                                      child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
                                     ),
                                 ],
                               ),

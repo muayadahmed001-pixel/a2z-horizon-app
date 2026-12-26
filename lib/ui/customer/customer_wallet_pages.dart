@@ -239,7 +239,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                     Text(
                                       k.label,
                                       style: TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 12,
                                         color: isSel
                                             ? const Color(0xFF141005)
@@ -264,7 +264,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       Money.fmt(price, withSymbol: false),
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontFamily: 'A2Z',
                                         color: isSel
                                             ? Colors.black
@@ -299,9 +299,9 @@ class _MetalsPageState extends State<MetalsPage> {
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [
-                          Color(0xFF0A192F),
+                          A2Z.nightBg,
                           Color(0xFF0D2744),
-                          Color(0xFF1565C0),
+                          A2Z.gradB,
                         ],
                         begin: Alignment.topRight,
                         end: Alignment.bottomLeft,
@@ -340,14 +340,14 @@ class _MetalsPageState extends State<MetalsPage> {
                                       'خزنة المدخرات — الجيب 4',
                                       style: TextStyle(
                                         color: Colors.white,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 15,
                                       ),
                                     ),
                                     Text(
                                       'ذهب وفضة حقيقية — محفوظة بالكامل باسمك',
                                       style: TextStyle(
-                                        color: Color(0xFFD4AF37),
+                                        color: A2Z.gold,
                                         fontSize: 10,
                                       ),
                                     ),
@@ -373,7 +373,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                   ),
                                   style: const TextStyle(
                                     color: Color(0xFFFFF8E1),
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 15,
                                     fontFamily: 'A2Z',
                                   ),
@@ -413,7 +413,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                           style: TextStyle(
                                             color: A2Z.gold, // v16.42: ذهب الهوية
                                             fontSize: 11,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ],
@@ -423,7 +423,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       '${Grams.fmt(goldMilli)} غرام',
                                       style: const TextStyle(
                                         color: Colors.white,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 16,
                                         fontFamily: 'A2Z',
                                       ),
@@ -467,7 +467,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                           style: TextStyle(
                                             color: Color(0xFFE2E8F0),
                                             fontSize: 11,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ],
@@ -477,7 +477,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       '${Grams.fmt(silverMilli)} غرام',
                                       style: const TextStyle(
                                         color: Colors.white,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 16,
                                         fontFamily: 'A2Z',
                                       ),
@@ -537,7 +537,7 @@ class _MetalsPageState extends State<MetalsPage> {
                             label: Text(
                               'شراء ${currentKarat.label}',
                               style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -547,7 +547,7 @@ class _MetalsPageState extends State<MetalsPage> {
                             label: Text(
                               'بيع ${currentKarat.label}',
                               style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -606,7 +606,7 @@ class _MetalsPageState extends State<MetalsPage> {
                               'أدخل المبلغ وستُحسب الجرامات آلياً حسب سعر اللحظة',
                           suffixText: activeCur,
                           suffixStyle: const TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.primary,
                           ),
                           filled: true,
@@ -696,7 +696,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                         : 'ستبيع من (${currentKarat.label}):',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       color: A2Z.brandTextOf(context),
                                     ),
                                   ),
@@ -704,7 +704,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                     '${physicalGrams.toStringAsFixed(3)} غرام',
                                     style: TextStyle(
                                       fontSize: 16,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       color: A2Z.brandTextOf(context),
                                       fontFamily: 'A2Z',
                                     ),
@@ -732,7 +732,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                     '${pureGrams.toStringAsFixed(4)} غرام',
                                     style: const TextStyle(
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       fontFamily: 'A2Z',
                                     ),
                                   ),
@@ -759,7 +759,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                     '${Money.fmt(unitPriceInCur, withSymbol: true, cur: activeCur)}/غرام',
                                     style: const TextStyle(
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       fontFamily: 'A2Z',
                                     ),
                                   ),
@@ -786,7 +786,7 @@ class _MetalsPageState extends State<MetalsPage> {
                               const Text(
                                 'معاينة القيد المزدوج قبل التأكيد:',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 11.5,
                                 ),
                               ),
@@ -833,7 +833,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                 ),
                                 child: const Text(
                                   'معاينة القيد →',
-                                  style: TextStyle(fontWeight: FontWeight.w800),
+                                  style: TextStyle(fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ),
@@ -939,7 +939,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                           ? 'تأكيد الشراء الفوري'
                                           : 'تأكيد البيع وحصاد المبلغ',
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 14,
                                       ),
                                     ),
@@ -1026,7 +1026,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                       Text(
                                         isBuy ? 'شراء معدن' : 'بيع معدن',
                                         style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w600,
                                           fontSize: 12.5,
                                         ),
                                       ),
@@ -1044,7 +1044,7 @@ class _MetalsPageState extends State<MetalsPage> {
                                 Text(
                                   '${isBuy ? "-" : "+"}${Money.fmt(e.amount, withSymbol: true, cur: e.currency)}',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 12.5,
                                     color: isBuy
                                         ? A2Z.destructiveOf(context)
@@ -1115,7 +1115,7 @@ class _MetalsPageState extends State<MetalsPage> {
           Text(
             amt,
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               fontSize: 11,
               fontFamily: 'A2Z',
               color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context),
@@ -1180,7 +1180,7 @@ class _CountdownLockTileState extends State<_CountdownLockTile> {
     final m = (remaining.inMinutes % 60).toString().padLeft(2, '0');
     final s = (remaining.inSeconds % 60).toString().padLeft(2, '0');
 
-    return _row(widget.label, 'قفل البيع مفتوح بعد $h:$m:$s ⏳', false);
+    return _row(widget.label, 'قفل البيع مفتوح بعد $h:$m:$s', false);
   }
 
   Widget _row(String label, String status, bool isUnlocked) {
@@ -1197,7 +1197,7 @@ class _CountdownLockTileState extends State<_CountdownLockTile> {
             color: isUnlocked
                 ? A2Z.okOf(context)
                 : A2Z.warnOf(context), // v16.42: دلالياً متكيفان بدل الدخيلين 81C784/FFB74D
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             fontSize: 10.5,
           ),
         ),
@@ -1243,11 +1243,11 @@ class _SettlementSheet extends StatelessWidget {
               height: 68,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
-                border: Border.all(color: const Color(0xFFD4AF37), width: 2),
+                color: const A2Z.gold.withValues(alpha: 0.18),
+                border: Border.all(color: const A2Z.gold, width: 2),
               ),
               alignment: Alignment.center,
-              child: const Text('⏳', style: TextStyle(fontSize: 32)),
+              child: const Icon(Icons.hourglass_top_rounded, size: 32, color: A2Z.gold),
             ),
           ),
           const SizedBox(height: 12),
@@ -1256,7 +1256,7 @@ class _SettlementSheet extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: A2Z.gold, // v16.42: ذهب الهوية بدل كهرمان E8C74A
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 17,
             ),
           ),
@@ -1305,22 +1305,22 @@ class _SettlementSheet extends StatelessWidget {
                         Icon(
                           Icons.monetization_on_rounded,
                           size: 14,
-                          color: Color(0xFFD4AF37),
+                          color: A2Z.gold,
                         ),
                         Icon(
                           Icons.arrow_back_rounded,
                           size: 12,
-                          color: Color(0xFFD4AF37),
+                          color: A2Z.gold,
                         ),
                         Icon(
                           Icons.arrow_back_rounded,
                           size: 12,
-                          color: Color(0xFFD4AF37),
+                          color: A2Z.gold,
                         ),
                         Icon(
                           Icons.arrow_back_rounded,
                           size: 12,
-                          color: Color(0xFFD4AF37),
+                          color: A2Z.gold,
                         ),
                       ],
                     ),
@@ -1348,7 +1348,7 @@ class _SettlementSheet extends StatelessWidget {
                       style: TextStyle(
                         color: A2Z.ok, // v16.42: أخضر الهوية بدل دخيل 81C784
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -1379,7 +1379,7 @@ class _SettlementSheet extends StatelessWidget {
 
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF1E88E5),
+              backgroundColor: A2Z.gradA,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -1388,7 +1388,7 @@ class _SettlementSheet extends StatelessWidget {
             onPressed: () => Navigator.pop(context),
             child: const Text(
               'تم — عودة إلى الخزنة',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
             ),
           ),
         ],
@@ -1410,7 +1410,7 @@ class _SettlementSheet extends StatelessWidget {
             value,
             style: const TextStyle(
               color: Colors.white,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 12,
               fontFamily: 'A2Z',
             ),
@@ -1530,7 +1530,7 @@ class LedgerPage extends StatelessWidget {
                 Text(
                   'قيد ${e.code}',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 16,
                   ),
                   textAlign: TextAlign.center,
@@ -1667,12 +1667,12 @@ class _RewardsPageState extends State<RewardsPage>
               controller: _tabs,
               dividerColor: Colors.transparent,
               labelStyle: const TextStyle(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 12.5,
               ),
               tabs: const [
-                Tab(text: 'قسائم 🎁', height: 48),
-                Tab(text: 'نقاط ⭐', height: 48),
+                Tab(text: 'قسائم', height: 48),
+                Tab(text: 'نقاط', height: 48),
               ],
             ),
           ),
@@ -1724,7 +1724,7 @@ class _RewardsPageState extends State<RewardsPage>
                       label: const Text(
                         'مسح قسيمة',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 12,
                         ),
                       ),
@@ -1741,7 +1741,7 @@ class _RewardsPageState extends State<RewardsPage>
                       label: const Text(
                         'إرسال قسيمة',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 12,
                         ),
                       ),
@@ -1769,7 +1769,7 @@ class _RewardsPageState extends State<RewardsPage>
                       Text(
                         'أكواد الخصم والهدايا',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 14,
                           color: A2Z.inkOf(context),
                         ),
@@ -1835,7 +1835,7 @@ class _RewardsPageState extends State<RewardsPage>
                                 Text(
                                   c.code,
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 13,
                                     color: A2Z.warnOf(context),
                                     fontFamily: 'monospace',
@@ -1886,14 +1886,14 @@ class _RewardsPageState extends State<RewardsPage>
                                   ClipboardData(text: c.code),
                                 );
                                 if (!context.mounted) return;
-                                toast(context, 'تم نسخ الكود ${c.code} 🎟️');
+                                toast(context, 'تم نسخ الكود ${c.code}');
                               },
                               icon: const Icon(Icons.copy_rounded, size: 14),
                               label: Text(
                                 'نسخ الكود ←',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   color: A2Z.warnOf(context),
                                 ),
                               ),
@@ -1908,7 +1908,7 @@ class _RewardsPageState extends State<RewardsPage>
               Text(
                 'قسائمي المالية',
                 style: TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 14,
                   color: A2Z.inkOf(context),
                 ),
@@ -1979,7 +1979,7 @@ class _RewardsPageState extends State<RewardsPage>
                     Money.fmtInt(points),
                     style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 34,
                       fontFamily: 'A2Z',
                     ),
@@ -2019,7 +2019,7 @@ class _RewardsPageState extends State<RewardsPage>
                       'النقاط لا تُستبدل نقداً — تُجمع من مشترياتك (كاش باك 1%) وتُستخدم داخل المنصة',
                       style: TextStyle(
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         height: 1.6,
                         color: A2Z.warnOf(context),
                       ),
@@ -2053,7 +2053,7 @@ class _RewardsPageState extends State<RewardsPage>
                       Text(
                         'باقة مكافآت الإحالات',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 14,
                           color: A2Z.inkOf(context),
                         ),
@@ -2075,7 +2075,7 @@ class _RewardsPageState extends State<RewardsPage>
                         Text(
                           'المكافأة: ${Money.fmtInt(activePack.rewardPoints)} نقطة',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.primaryOf(context),
                             fontSize: 12,
                           ),
@@ -2110,7 +2110,7 @@ class _RewardsPageState extends State<RewardsPage>
                           '${(activePack.progress * 100).toInt()}%',
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.okOf(context),
                           ),
                         ),
@@ -2223,7 +2223,7 @@ class _RewardsPageState extends State<RewardsPage>
               '${Money.fmtInt(reward)} نقطة',
               style: TextStyle(
                 fontSize: 10,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: A2Z.primaryOf(context),
               ),
             ),
@@ -2310,7 +2310,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                         Text(
                           'لا موافقات معلقة',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 16,
                           ),
                         ),
@@ -2353,15 +2353,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                   .withValues(alpha: 0.45),
                               width: 1.5,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: A2Z
-                                    .warnOf(context)
-                                    .withValues(alpha: 0.08),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
+                            boxShadow: A2ZShadow.card(context),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2383,15 +2375,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                         end: Alignment.bottomRight,
                                       ),
                                       borderRadius: BorderRadius.circular(14),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: A2Z
-                                              .goldDark
-                                              .withValues(alpha: 0.3),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 3),
-                                        ),
-                                      ],
+                                      boxShadow: A2ZShadow.raised(context),
                                     ),
                                     alignment: Alignment.center,
                                     child: const Icon(
@@ -2409,7 +2393,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                         Text(
                                           'طلب استرداد من $merchantName',
                                           style: TextStyle(
-                                            fontWeight: FontWeight.w900,
+                                            fontWeight: FontWeight.w600,
                                             fontSize: 13.5,
                                             color: A2Z.inkOf(context),
                                           ),
@@ -2444,7 +2428,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                     child: Text(
                                       Money.fmt(rc.amount, withSymbol: true),
                                       style: TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 13,
                                         color: A2Z.warnOf(context),
                                         fontFamily: 'A2Z',
@@ -2489,7 +2473,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                           : const Text(
                                               'رفض',
                                               style: TextStyle(
-                                                fontWeight: FontWeight.w800,
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                     ),
@@ -2524,7 +2508,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
                                           : const Text(
                                               'موافقة صريحة على الاسترداد',
                                               style: TextStyle(
-                                                fontWeight: FontWeight.w900,
+                                                fontWeight: FontWeight.w600,
                                                 fontSize: 12,
                                               ),
                                             ),

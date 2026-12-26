@@ -179,12 +179,12 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                       const SizedBox(height: 16),
                       Text(
                         'تم سداد المورّد بنجاح',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: A2Z.inkOf(context)),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18, color: A2Z.inkOf(context)),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         'رقم القيد المحاسبي المزدوج: $_successEntryCode',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.primaryOf(context)),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.primaryOf(context)),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -321,7 +321,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                                 Expanded(
                                   child: Text(
                                     'ملخص السداد لمورّد «$_recipientName»:',
-                                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.primaryOf(context)),
+                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.primaryOf(context)),
                                   ),
                                 ),
                               ],
@@ -390,7 +390,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                           });
                         },
                         icon: const Icon(Icons.arrow_forward),
-                        label: const Text('معاينة القيد المزدوج للسداد →', style: TextStyle(fontWeight: FontWeight.w900)),
+                        label: const Text('معاينة القيد المزدوج للسداد →', style: TextStyle(fontWeight: FontWeight.w600)),
                       )
                     else
                       Row(
@@ -439,7 +439,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
                               icon: _busy
                                   ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                                   : const Icon(Icons.check_circle_outline),
-               label: const Text('تأكيد السداد المباشر للمورد ', style: TextStyle(fontWeight: FontWeight.w900)),
+               label: const Text('تأكيد السداد المباشر للمورد ', style: TextStyle(fontWeight: FontWeight.w600)),
                             ),
                           ),
                         ],
@@ -471,7 +471,7 @@ class _SuppliersSettlementTabState extends State<_SuppliersSettlementTab> {
             '${isDebit ? '-' : '+'} $amount',
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: isDebit ? A2Z.destructiveOf(context) : A2Z.okOf(context),
             ),
           ),
@@ -585,7 +585,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-          const Text('طلب توريد جديد ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+          const Text('طلب توريد جديد ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                     const SizedBox(height: 4),
                     Text('اختر الفرع وحدد المبلغ المراد توريده لصندوق المركز', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                     const SizedBox(height: 14),
@@ -667,7 +667,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                               }
                             },
                       icon: const Icon(Icons.send_outlined),
-                      label: const Text('إرسال طلب التوريد للموافقة', style: TextStyle(fontWeight: FontWeight.w900)),
+                      label: const Text('إرسال طلب التوريد للموافقة', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -726,7 +726,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                                 children: [
                                   Text(
                                     '${r.branchName ?? "الفرع"} ↳ إلى ${r.hqName ?? "المركز الرئيسي"}',
-                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                                   ),
                                   Text(
                                     r.createdAt.length >= 16 ? r.createdAt.substring(0, 16) : r.createdAt,
@@ -738,7 +738,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
                             Text(
                               '${Money.fmt(r.amount)} ر.ي',
                               style: TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 14,
                                 color: A2Z.primaryOf(context),
                               ),
@@ -805,7 +805,7 @@ class _BranchSupplyTabState extends State<_BranchSupplyTab> {
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(height: 4),
-          Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color)),
+          Text(value, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: color)),
           const SizedBox(height: 2),
           Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
         ],
@@ -888,14 +888,12 @@ class _PayoutsTabState extends State<_PayoutsTab> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
+                  colors: [A2Z.gradC, A2Z.primary],
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                 ),
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x331976D2), blurRadius: 14, offset: Offset(0, 6)),
-                ],
+                boxShadow: A2ZShadow.card(context),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -910,7 +908,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                   const SizedBox(height: 8),
                   Text(
                     '${Money.fmt(availableBal)} ر.ي',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 26),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 26),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -930,7 +928,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('طلب سحب أرباح لحساب بنكي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                    const Text('طلب سحب أرباح لحساب بنكي', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                     const SizedBox(height: 4),
                     Text('يتم حجز المبلغ مؤقتاً في الأمانات حتى اعتماد التحويل من البنك الخارجي', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                     const SizedBox(height: 14),
@@ -1000,7 +998,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                               }
                             },
                       icon: const Icon(Icons.send),
-                      label: const Text('إرسال طلب السحب للإدارة المالية', style: TextStyle(fontWeight: FontWeight.w900)),
+                      label: const Text('إرسال طلب السحب للإدارة المالية', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -1048,7 +1046,7 @@ class _PayoutsTabState extends State<_PayoutsTab> {
                     ),
                     title: Text(
                       'سحب ${Money.fmt(p.amount)} ر.ي',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                     ),
                     subtitle: Text('${p.bankName}\n${p.accountIban}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                     isThreeLine: true,

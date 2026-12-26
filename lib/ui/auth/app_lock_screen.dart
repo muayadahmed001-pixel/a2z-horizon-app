@@ -116,7 +116,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 21,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontFamily: 'A2Z',
                       ),
                     ),
@@ -166,18 +166,18 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFEBEE).withValues(alpha: 0.92),
+                          color: A2Z.badSoft.withValues(alpha: 0.92),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFFCDD2)),
+                          border: Border.all(color: A2Z.destructive.withValues(alpha: 0.35)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFC62828)),
+                            const Icon(Icons.warning_amber_rounded, size: 18, color: A2Z.destructive),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _error,
-                                style: const TextStyle(color: Color(0xFFC62828), fontSize: 12, fontWeight: FontWeight.w700),
+                                style: const TextStyle(color: A2Z.destructive, fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ),
                           ],
@@ -191,7 +191,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       icon: const Icon(Icons.logout_rounded, size: 16, color: Colors.white70),
                       label: const Text(
                         'تسجيل الدخول بحساب آخر',
-                        style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, fontSize: 12.5),
+                        style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 12.5),
                       ),
                     ),
 

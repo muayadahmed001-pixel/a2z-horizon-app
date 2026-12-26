@@ -115,7 +115,7 @@ Widget? _securitySeasonBanners(AppState app) {
   }
   if (RemoteConfig.seasonEnabled && RemoteConfig.seasonTitle.isNotEmpty) {
     warnings.add(_ThinBanner(
-      color: const Color(0xFF0E7490),
+      color: A2Z.info,
       icon: null,
       emoji: RemoteConfig.seasonIcon,
       text: '${RemoteConfig.seasonTitle} — ${RemoteConfig.seasonMessage}',
@@ -153,7 +153,7 @@ class _ThinBanner extends StatelessWidget {
                   text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: c),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c),
                 ),
               ),
             ],
@@ -224,7 +224,7 @@ class _VpnRequiredScreen extends StatelessWidget {
                           height: 92,
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: <Color>[Color(0xFFE3F2FD), Color(0xFFBBDEFB), Color(0xFF90CAF9)],
+                              colors: <Color>[A2Z.royalSoft, Color(0xFFBBDEFB), Color(0xFF90CAF9)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -247,7 +247,7 @@ class _VpnRequiredScreen extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 22,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                           height: 1.3,
                         ),

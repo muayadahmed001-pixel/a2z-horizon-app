@@ -63,7 +63,7 @@ class _MerchantPendingViewState extends State<MerchantPendingView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('تسوية الرصيد المستحق ($currency)', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+                Text('تسوية الرصيد المستحق ($currency)', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17), textAlign: TextAlign.center),
                 const SizedBox(height: 4),
                 Text('المتاح ${Money.fmt(available, withSymbol: true, cur: currency)} — اتركه فارغاً أو اكتب المبلغ الكلي للتسوية الكلية، أو أدخل مبلغاً جزئياً',
                     style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx), height: 1.5), textAlign: TextAlign.center),
@@ -82,7 +82,7 @@ class _MerchantPendingViewState extends State<MerchantPendingView> {
                   icon: _settling
                       ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                       : const Icon(Icons.done_all_rounded),
-                  label: const Text('تسوية وإيداع في جيبي الآن', style: TextStyle(fontWeight: FontWeight.w900)),
+                  label: const Text('تسوية وإيداع في جيبي الآن', style: TextStyle(fontWeight: FontWeight.w600)),
                   onPressed: _settling
                       ? null
                       : () async {
@@ -117,7 +117,7 @@ class _MerchantPendingViewState extends State<MerchantPendingView> {
     final totals = (_summary?['totals'] as Map<String, int>?) ?? const {};
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الرصيد المستحق', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('الرصيد المستحق', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         elevation: 0,
       ),
       body: _loading
@@ -141,7 +141,7 @@ class _MerchantPendingViewState extends State<MerchantPendingView> {
                         Expanded(
                           child: Text(
                             'المبالغ التي دفعها العملاء مباشرة (محفظة إلكترونية/بنك/قسيمة/سلة إهداء) تبقى هنا «رصيداً مستحقاً» لك — وتسويها في أي وقت لتُودع في جيبك',
-                            style: TextStyle(fontSize: 11, height: 1.6, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                            style: TextStyle(fontSize: 11, height: 1.6, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
                           ),
                         ),
                       ],
@@ -183,21 +183,21 @@ class _MerchantPendingViewState extends State<MerchantPendingView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(Money.fmt(e.value, withSymbol: true, cur: e.key), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                                  Text(Money.fmt(e.value, withSymbol: true, cur: e.key), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                                   Text('مستحق لك الآن — ${e.key}', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                                 ],
                               ),
                             ),
                             FilledButton.icon(
                               icon: const Icon(Icons.done_all_rounded, size: 16),
-                              label: const Text('تسوية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+                              label: const Text('تسوية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
                               onPressed: () => _settle(e.key, e.value),
                             ),
                           ],
                         ),
                       ),
                     const SizedBox(height: 6),
-                    Text('بنود الرصيد المستحق', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                    Text('بنود الرصيد المستحق', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
                     const SizedBox(height: 8),
                     ..._items.map((it) => Container(
                           margin: const EdgeInsets.only(bottom: 8),
@@ -225,7 +225,7 @@ class _MerchantPendingViewState extends State<MerchantPendingView> {
                                   children: [
                                     Text(
                                       it.orderCode != null ? 'الطلب ${it.orderCode}' : (it.sourceLabel ?? 'بند'),
-                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                                     ),
                                     Text(
                                       '${it.sourceLabel ?? ''} • ${_day(it.createdAt)}${it.status == 'SETTLED' ? ' • مسوّى' : ''}',
@@ -238,7 +238,7 @@ class _MerchantPendingViewState extends State<MerchantPendingView> {
                               Text(
                                 '${it.kind == 'CREDIT' ? '+' : '−'}${Money.fmt(it.amount, withSymbol: true, cur: it.currency)}',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                   color: it.kind == 'CREDIT' ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                                 ),

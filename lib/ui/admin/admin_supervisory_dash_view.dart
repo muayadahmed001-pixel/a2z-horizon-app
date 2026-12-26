@@ -37,7 +37,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الرقابة التجارية والعائلية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('الرقابة التجارية والعائلية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         // v15.4.2: وراثة الثيم المركزي (AppBar + TabBar) بدل الألوان الصلبة
         elevation: 0,
         bottom: TabBar(
@@ -95,7 +95,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                       children: [
                         Icon(SectionHead.iconForEmoji('⚖️'), size: 20, color: A2Z.primaryOf(context)),
                         SizedBox(width: 8),
-                        Text('المعادلة الرقابية لفروع المتاجر والكاشير', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                        Text('المعادلة الرقابية لفروع المتاجر والكاشير', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -109,7 +109,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                       child: Center(
                         child: Text(
                           'الداخل (مبيعات رقمية + نقدي بالدرج) = الخارج (رصيد الفرع + مسحوب ومورّد)',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.primaryOf(context)),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -137,7 +137,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     children: [
                       Icon(SectionHead.iconForEmoji('🏪'), size: 38, color: A2Z.primaryOf(context)),
                       SizedBox(height: 8),
-                      Text('لا توجد فروع تجارية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                      Text('لا توجد فروع تجارية بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                       SizedBox(height: 4),
                       Text('ستظهر هنا معادلة كل فرع كاشير لحظة إنشائه واعتماده', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ],
@@ -187,7 +187,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(r.branch, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                      Text(r.branch, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                       const SizedBox(height: 2),
                       Text('تابع لـ ${r.hq}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                     ],
@@ -201,10 +201,10 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     border: Border.all(color: r.equationHolds ? A2Z.okOf(context).withValues(alpha: 0.40) : A2Z.warnOf(context).withValues(alpha: 0.50)),
                   ),
                   child: Text(
-                    r.equationHolds ? 'المعادلة مطابقة ✓' : 'تحقق فوري!',
+                    r.equationHolds ? 'المعادلة مطابقة ✓' : 'تحقق فوري',
                     style: TextStyle(
                       color: r.equationHolds ? A2Z.okOf(context) : A2Z.warnOf(context),
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 10.5,
                     ),
                   ),
@@ -230,7 +230,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt((r.digitalSales * 100).round(), withSymbol: true),
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -252,7 +252,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt((r.cashPending * 100).round(), withSymbol: true),
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.warnOf(context), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.warnOf(context), fontFamily: 'monospace'),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -278,7 +278,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt((r.balance * 100).round(), withSymbol: true),
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -300,7 +300,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt((r.suppliedOut * 100).round(), withSymbol: true),
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.okOf(context), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.okOf(context), fontFamily: 'monospace'),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -348,7 +348,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('سقوف التحويلات العائلية عبر الدول', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                          Text('سقوف التحويلات العائلية عبر الدول', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                           SizedBox(height: 2),
                           Text('الحدود الشهرية: 2,000\$ للحسابات العادية و 5,000\$ للحسابات الموثقة كلياً (KYC)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                         ],
@@ -371,7 +371,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     children: [
                       Icon(SectionHead.iconForEmoji('👨‍👩‍👧'), size: 38, color: A2Z.primaryOf(context)),
                       SizedBox(height: 8),
-                      Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                      Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                       SizedBox(height: 4),
                       Text('ستظهر هنا سقوف التحويلات العائلية عبر الدول فور تكوين المجموعات', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                     ],
@@ -417,7 +417,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(r.member, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                      Text(r.member, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                       const SizedBox(height: 2),
            Text(' ${r.group} • ${r.phone}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                     ],
@@ -430,10 +430,10 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    r.verified ? '✔ موثق' : '⏳ غير موثق',
+                    r.verified ? '✓ موثق' : 'غير موثق',
                     style: TextStyle(
                       color: r.verified ? A2Z.okOf(context) : A2Z.warnOf(context),
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 10.5,
                     ),
                   ),
@@ -462,7 +462,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                 Text(
                   '${Money.fmt((r.totalUsd * 100).round(), cur: 'USD')}\$',
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13,
                     color: exceeded ? A2Z.destructiveOf(context) : A2Z.inkOf(context),
                     fontFamily: 'monospace',
@@ -470,7 +470,7 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                 ),
                 Text(
                   'السقف: ${Money.fmt((r.capUsd * 100).round(), cur: 'USD')}\$',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context), fontFamily: 'monospace'),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context), fontFamily: 'monospace'),
                 ),
               ],
             ),
@@ -489,10 +489,10 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    r.withinCap ? 'ضمن السقف' : 'تجاوز السقف!',
+                    r.withinCap ? 'ضمن السقف' : 'تجاوز السقف',
                     style: TextStyle(
                       color: r.withinCap ? A2Z.okOf(context) : A2Z.destructiveOf(context),
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 10,
                     ),
                   ),

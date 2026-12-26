@@ -96,13 +96,13 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('إضافة حساب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                  const Text('إضافة حساب', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
                   Text('حفظ بيانات حسابك ثم اربطه — ليصبح الدفع والتغذية والاسترداد فورياً منه',
                       style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
                   const SizedBox(height: 14),
                   // المزودون اليمنيون — اختيار واحد يضبط النوع والجهة تلقائياً
-                  Text('حساباتك السريعة:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(ctx))),
+                  Text('حساباتك السريعة:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.ink3Of(ctx))),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
@@ -114,7 +114,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                             p.$2 == 'BANK' ? Icons.account_balance_rounded : Icons.account_balance_wallet_rounded,
                             size: 16,
                           ),
-                          label: Text(p.$1, style: const TextStyle(fontWeight: FontWeight.w900)),
+                          label: Text(p.$1, style: const TextStyle(fontWeight: FontWeight.w600)),
                           onPressed: () => setS(() {
                             kind = p.$2;
                             provider.text = p.$3;
@@ -328,7 +328,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                       Icon(Icons.sms_rounded, color: Theme.of(ctx).colorScheme.primary, size: 22),
                       const SizedBox(width: 8),
                       Text('ربط ${pm.providerName} بكود التحقق',
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -346,7 +346,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('${pm.providerName} • رسالة نصية الآن',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.ink3Of(ctx))),
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.ink3Of(ctx))),
                         const SizedBox(height: 4),
                         Text(
                           'أرسلت ${pm.providerName} كود ربط حسابك بمنصة A2Z: $code — ألصقه في التطبيق ليُفعّل الحساب للدفع الفوري',
@@ -362,7 +362,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     maxLength: 6,
                     textDirection: TextDirection.ltr,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 8),
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 8),
                     decoration: const InputDecoration(
                       labelText: 'ألصق الكود المرسل من المحفظة',
                       counterText: '',
@@ -402,18 +402,18 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('ربط ${pm.providerName} مباشرة عبر API',
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('كيف يعمل الربط المباشر؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+            const Text('كيف يعمل الربط المباشر؟', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
             const SizedBox(height: 8),
             Text('• الخادم يتصل بمحفظة ${pm.providerName} عبر الـ API ويربط حسابك (${pm.maskedNumber})',
                 style: const TextStyle(fontSize: 12, height: 1.6)),
             const Text('• بعد الربط: أي دفع أو تغذية أو استرداد يُرسل أمر تحويل لحظي من محفظتك إلى حساب المنصة وتُصدر نقاطك فوراً',
                 style: TextStyle(fontSize: 12, height: 1.6)),
-            const Text('• ما عاد تحتاج إدخال بيانات الحساب في كل عملية — بضغطة واحدة',
+            const Text('• بعد الربط لا تحتاج إدخال بيانات الحساب في كل عملية',
                 style: TextStyle(fontSize: 12, height: 1.6)),
           ],
         ),
@@ -439,7 +439,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إلغاء ربط الحساب؟', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text('إلغاء ربط الحساب؟', style: TextStyle(fontWeight: FontWeight.w600)),
         content: Text('سيُلغى الربط مع ${pm.providerName} — بيانات الحساب تبقى محفوظة ويمكنك ربطه مجدداً في أي وقت.',
             style: const TextStyle(fontSize: 13, height: 1.6)),
         actions: [
@@ -483,7 +483,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                       Icon(Icons.bolt_rounded, color: A2Z.warnOf(context), size: 24),
                       const SizedBox(width: 8),
                       Text('دفع فوري من ${pm.providerName}',
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -550,7 +550,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('حساباتي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('حساباتي', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         actions: [
           IconButton(icon: const Icon(Icons.add_rounded), tooltip: 'إضافة حساب', onPressed: _openAddSheet),
         ],
@@ -560,7 +560,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
         heroTag: 'pm_add',
         onPressed: _openAddSheet,
         icon: const Icon(Icons.add_card_rounded),
-        label: const Text('أضف حسابك', style: TextStyle(fontWeight: FontWeight.w900)),
+        label: const Text('أضف حسابك', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: _loading
           ? const Center(child: LoadingView())
@@ -587,7 +587,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'حساباتك: الكريمي • وان كاش • جيب • جوالي • بنوك • بطاقات — أضف الحساب مرة واحدة واربطه، ثم كل الدفع والتغذية والاسترداد فوري بضغطة',
+                                    'حساباتك: الكريمي • وان كاش • جيب • جوالي • بنوك • بطاقات — أضف الحساب مرة واحدة واربطه، ثم يصبح الدفع والتغذية والاسترداد منه مباشرة',
                                     style: TextStyle(fontSize: 11, height: 1.6, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700),
                                   ),
                                 ),
@@ -595,7 +595,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                             ),
                             const SizedBox(height: 8),
                             Text('طريقتا الربط:',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: cs.primary)),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.primary)),
                             const SizedBox(height: 4),
                             Text('• ربط بكود التحقق: المحفظة ترسل كوداً وألصقه هنا',
                                 style: TextStyle(fontSize: 11, height: 1.5, color: cs.onSurfaceVariant)),
@@ -615,7 +615,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                                     Icon(Icons.verified_rounded, size: 15, color: A2Z.okOf(context)),
                                     const SizedBox(width: 6),
                                     Text('$linkedCount حساب مرتبط — الدفع منه فوري',
-                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
+                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.okOf(context))),
                                   ],
                                 ),
                               ),
@@ -692,7 +692,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                         Flexible(
                           child: Text(
                             pm.providerName,
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -704,7 +704,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                               color: cs.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text('افتراضي', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: cs.primary)),
+                            child: Text('افتراضي', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: cs.primary)),
                           ),
                         ],
                       ],
@@ -750,7 +750,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                         : 'محفوظ على هذا الجهاز فقط — لم يصل خادم المنصة بعد (يلزم اتصال وجلسة دخول صالحة ليُرفع تلقائياً)',
                     style: TextStyle(
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: onServer ? A2Z.okOf(context) : A2Z.warnOf(context)),
                   ),
                 ),
@@ -779,7 +779,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   pm.isLinked
                       ? '${pm.linkStatusLabelAr}${pm.linkMethod == 'API' ? ' — ربط API' : ' — بكود التحقق'}${pm.linkRef != null ? ' • ${pm.linkRef}' : ''}'
                       : pm.linkStatusLabelAr,
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: badgeColor),
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: badgeColor),
                 ),
               ],
             ),
@@ -798,14 +798,14 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     ),
                     onPressed: () => _instantPay(pm),
                     icon: const Icon(Icons.bolt_rounded, size: 17),
-                    label: const Text('دفع فوري الآن', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    label: const Text('دفع فوري الآن', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
                   onPressed: () => _unlink(pm),
-                  child: const Text('إلغاء الربط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  child: const Text('إلغاء الربط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -816,14 +816,14 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   child: FilledButton.icon(
                     onPressed: () => _linkWithCode(pm),
                     icon: const Icon(Icons.sms_rounded, size: 17),
-                    label: const Text('أدخل الكود المرسل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    label: const Text('أدخل الكود المرسل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
                   onPressed: () => _linkViaApi(pm),
-                  child: const Text('ربط API', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  child: const Text('ربط API', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -834,7 +834,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   child: OutlinedButton.icon(
                     onPressed: pm.kind == 'EWALLET' ? () => _linkWithCode(pm) : null,
                     icon: const Icon(Icons.sms_rounded, size: 17),
-                    label: const Text('ربط بكود التحقق', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    label: const Text('ربط بكود التحقق', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -842,7 +842,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   child: OutlinedButton.icon(
                     onPressed: () => _linkViaApi(pm),
                     icon: const Icon(Icons.api_rounded, size: 17),
-                    label: const Text('ربط API مباشر', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    label: const Text('ربط API مباشر', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ),
                 ),
               ],

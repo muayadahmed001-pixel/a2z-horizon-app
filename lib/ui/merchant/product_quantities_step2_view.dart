@@ -160,10 +160,10 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
               height: 22,
               decoration: const BoxDecoration(color: k123Emerald, shape: BoxShape.circle),
               alignment: Alignment.center,
-              child: const Text('٢', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+              child: const Text('٢', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 8),
-            const Text('الكميات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const Text('الكميات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           ],
         ),
       ),
@@ -267,7 +267,7 @@ class _ProductQuantitiesStep2ViewState extends State<ProductQuantitiesStep2View>
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _filter == id ? k123Emerald : A2Z.lineOf(context)),
                   ),
-                  child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _filter == id ? Colors.white : A2Z.inkSoftOf(context))),
+                  child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: _filter == id ? Colors.white : A2Z.inkSoftOf(context))),
                 ),
               ),
           ],
@@ -401,7 +401,7 @@ class _QtyRowState extends State<_QtyRow> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                    Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     Text(
                       '${sym.emoji} ${p.category.isNotEmpty ? p.category : sym.name} • الوحدة: ${p.unit}',
@@ -428,10 +428,10 @@ class _QtyRowState extends State<_QtyRow> {
                   ),
                   child: Column(
                     children: [
-                      Text('الإجمالي', style: TextStyle(fontSize: 9, color: A2Z.ink3Of(context), fontWeight: FontWeight.w800)),
+                      Text('الإجمالي', style: TextStyle(fontSize: 9, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600)),
                       Text(
                         '$_variantsTotal',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: _variantsTotal > 0 ? k123Emerald : A2Z.destructiveOf(context)),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _variantsTotal > 0 ? k123Emerald : A2Z.destructiveOf(context)),
                       ),
                     ],
                   ),
@@ -449,7 +449,7 @@ class _QtyRowState extends State<_QtyRow> {
                         textAlign: TextAlign.center,
                         keyboardType: const TextInputType.numberWithOptions(),
                         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                         decoration: InputDecoration(
                           isDense: true,
                           // v16.18.4 (QA): تسمية للحقل (كان بلا تسمية) — تظهر كتلميح عند الفراغ وتُقرأ في شجرة الدلالات
@@ -472,7 +472,7 @@ class _QtyRowState extends State<_QtyRow> {
                     color: A2Z.okOf(context).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text(p.stockTypeLabel, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+                  child: Text(p.stockTypeLabel, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.okOf(context))),
                 ),
             ],
           ),
@@ -512,7 +512,7 @@ class _QtyRowState extends State<_QtyRow> {
                               v.label.isEmpty ? 'قياسي' : v.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: v.stockSteps > 0 ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: v.stockSteps > 0 ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
                             ),
                           ),
                           _stepBtn(Icons.remove_rounded, A2Z.surfaceOf(context), A2Z.inkOf(context), 'خصم وحدة من تشكيلة «${v.label.isEmpty ? 'قياسي' : v.label}»', () => _variantChange(v, -1)),
@@ -521,7 +521,7 @@ class _QtyRowState extends State<_QtyRow> {
                             child: Text(
                               '${v.stockSteps}',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: v.stockSteps > 0 ? k123Emerald : A2Z.destructiveOf(context)),
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: v.stockSteps > 0 ? k123Emerald : A2Z.destructiveOf(context)),
                             ),
                           ),
                           _stepBtn(Icons.add_rounded, k123Emerald.withValues(alpha: 0.15), k123Emerald, 'إضافة وحدة لتشكيلة «${v.label.isEmpty ? 'قياسي' : v.label}»', () => _variantChange(v, 1)),

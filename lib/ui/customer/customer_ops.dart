@@ -118,7 +118,7 @@ void showExchangeSheet(BuildContext context) {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('تبديل عملة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+                  const Text('تبديل عملة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
                   Text('بين جيوبك — يمر عبر مقاصة الأمانة (رصيدها يبقى صفراً)', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
@@ -211,7 +211,7 @@ void showPosAuthSheet(BuildContext context) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('تفويض نقطة البيع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18), textAlign: TextAlign.center),
+              const Text('تفويض نقطة البيع', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18), textAlign: TextAlign.center),
               const SizedBox(height: 4),
               Text('يولّد رمزاً من 6 خانات يعطيه الكاشير — صالح 5 دقائق لمرة واحدة وبسقف مبلغ. بلا رمز صالح لا يجوز الخصم من محفظتك.',
                   style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), height: 1.7), textAlign: TextAlign.center),
@@ -246,7 +246,7 @@ void showPosAuthSheet(BuildContext context) {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(color: A2Z.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-                        child: Text(code, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 8, color: A2Z.onPrimaryContainer, fontFamily: 'A2Z')),
+                        child: Text(code, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: 8, color: A2Z.onPrimaryContainer, fontFamily: 'A2Z')),
                       ),
                       const SizedBox(height: 10),
                       Text('سقف ${Money.fmt(amt, withSymbol: true)} — صالح 5 دقائق — لمرة واحدة', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
@@ -271,7 +271,7 @@ void showPosAuthSheet(BuildContext context) {
                   if (codes.isEmpty) return const SizedBox.shrink();
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('رموز نشطة:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                    ...codes.map((c) => ListTile(dense: true, leading: const Icon(Icons.key), title: Text('${c['code']}', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 4)), subtitle: Text('سقف ${Money.fmt((c['amount'] ?? 0) as int, withSymbol: true)}', style: const TextStyle(fontSize: 11)))),
+                    ...codes.map((c) => ListTile(dense: true, leading: const Icon(Icons.key), title: Text('${c['code']}', style: const TextStyle(fontWeight: FontWeight.w600, letterSpacing: 4)), subtitle: Text('سقف ${Money.fmt((c['amount'] ?? 0) as int, withSymbol: true)}', style: const TextStyle(fontSize: 11)))),
                   ]);
                 },
               ),

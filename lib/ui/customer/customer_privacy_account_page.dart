@@ -128,7 +128,7 @@ class _CustomerPrivacyAccountPageState
                         child: Text(
                           'حذف الحساب نهائياً',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 16,
                             color: A2Z.destructiveOf(ctx),
                           ),
@@ -155,7 +155,7 @@ class _CustomerPrivacyAccountPageState
                   Text(
                     'لماذا تحذف حسابك؟ (يساعدنا لنتحسن)',
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       fontSize: 12.5,
                       color: A2Z.inkOf(ctx),
                     ),
@@ -265,7 +265,7 @@ class _CustomerPrivacyAccountPageState
                       },
                       child: const Text(
                         'طلب الحذف النهائي',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -355,7 +355,7 @@ class _CustomerPrivacyAccountPageState
                                     child: Text(
                                       'الرقم البديل (Alias)',
                                       style: TextStyle(
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 13.5,
                                         color: A2Z.inkOf(context),
                                       ),
@@ -393,7 +393,7 @@ class _CustomerPrivacyAccountPageState
                                         _alias!,
                                         style: TextStyle(
                                           fontSize: 16,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w600,
                                           letterSpacing: 2,
                                           color: cs.primary,
                                         ),
@@ -484,7 +484,7 @@ class _CustomerPrivacyAccountPageState
                                   Text(
                                     'حذف الحساب نهائياً',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 13.5,
                                       color: A2Z.destructiveOf(context),
                                     ),
@@ -516,7 +516,7 @@ class _CustomerPrivacyAccountPageState
                                   child: const Text(
                                     'طلب حذف الحساب',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),

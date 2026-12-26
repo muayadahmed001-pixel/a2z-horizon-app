@@ -197,10 +197,10 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
               height: 22,
               decoration: const BoxDecoration(color: k123Amber, shape: BoxShape.circle),
               alignment: Alignment.center,
-              child: const Text('٣', style: TextStyle(color: A2Z.ink, fontSize: 11, fontWeight: FontWeight.w900)),
+              child: const Text('٣', style: TextStyle(color: A2Z.ink, fontSize: 11, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 8),
-            const Text('التسعير والبيع', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const Text('التسعير والبيع', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           ],
         ),
       ),
@@ -304,7 +304,7 @@ class _ProductPricingStep3ViewState extends State<ProductPricingStep3View> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _filter == id ? k123Amber : A2Z.lineOf(context)),
                   ),
-                  child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _filter == id ? A2Z.ink : A2Z.inkSoftOf(context))),
+                  child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: _filter == id ? A2Z.ink : A2Z.inkSoftOf(context))),
                 ),
               ),
           ],
@@ -795,7 +795,7 @@ class _PricingCardState extends State<_PricingCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                        Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 4),
                         Text(
                           p.tracksQuantity ? 'الكمية: ${p.stepsLabel(p.stock)}' : p.stockTypeLabel,
@@ -820,7 +820,7 @@ class _PricingCardState extends State<_PricingCard> {
                               'الربح التقديري: ${Money.fmt(p.price - p.costPrice)} ر.ي',
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: p.price - p.costPrice >= 0 ? k123Emerald : A2Z.destructiveOf(context),
                               ),
                             ),
@@ -832,7 +832,7 @@ class _PricingCardState extends State<_PricingCard> {
                               'طريقة البيع${typeBadge.replaceAll(' • ', ': ')}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: A2Z.infoOf(context)),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.infoOf(context)),
                             ),
                           ),
                       ],
@@ -853,7 +853,7 @@ class _PricingCardState extends State<_PricingCard> {
                       ),
                       child: Text(
                         priced ? '${Money.fmt(p.price)} ر.ي' : 'اضغط للتسعير',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: priced ? k123Emerald : k123Amber),
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: priced ? k123Emerald : k123Amber),
                       ),
                     ),
                   ),
@@ -876,7 +876,7 @@ class _PricingCardState extends State<_PricingCard> {
                   // (سطر لكل تشكيلة بحقل سعرها + سعر التجزئة = الأقل)
                   if (_variants.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    Text('أسعار التشكيلات (${_variants.length}) — سعر البيع الأساسي = أقل سعر تشكيلة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Purple)),
+                    Text('أسعار التشكيلات (${_variants.length}) — سعر البيع الأساسي = أقل سعر تشكيلة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: k123Purple)),
                     const SizedBox(height: 6),
                     for (final v in _variants)
                       Padding(
@@ -901,7 +901,7 @@ class _PricingCardState extends State<_PricingCard> {
                                 v.label.isEmpty ? 'قياسي' : v.label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)),
                               ),
                             ),
                             SizedBox(
@@ -911,7 +911,7 @@ class _PricingCardState extends State<_PricingCard> {
                                 enabled: !_busy,
                                 textAlign: TextAlign.center,
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                                 decoration: InputDecoration(
                                   hintText: 'سعر التشكيلة',
                                   isDense: true,
@@ -930,7 +930,7 @@ class _PricingCardState extends State<_PricingCard> {
                   TextField(
                     controller: _costCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: k123Blue),
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: k123Blue),
                     decoration: const InputDecoration(
                       labelText: 'سعر الشراء',
                       hintText: 'اختياري',
@@ -968,7 +968,7 @@ class _PricingCardState extends State<_PricingCard> {
   // ============================================================
   List<Widget> _buildMealEditor(BuildContext context, ProductSymbolSpec sym) {
     return [
-      Text('السعر الأساسي والأحجام', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      Text('السعر الأساسي والأحجام', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
       const SizedBox(height: 4),
       Text('السعر الأساسي = سعر أول حجم — يُحسب تلقائياً', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
       const SizedBox(height: 6),
@@ -987,7 +987,7 @@ class _PricingCardState extends State<_PricingCard> {
                     border: const OutlineInputBorder(),
                     isDense: true,
                   ),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
               const SizedBox(width: 6),
@@ -997,7 +997,7 @@ class _PricingCardState extends State<_PricingCard> {
                   controller: _sizes[i].price,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(labelText: 'السعر (ر.ي)', border: OutlineInputBorder(), isDense: true),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
               IconButton(
@@ -1013,13 +1013,13 @@ class _PricingCardState extends State<_PricingCard> {
         ),
       // v16.18.4 (QA): ارتفاع ≥ 44 (كان 38)
       OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
         onPressed: () => setState(() => _sizes.add(_SzRow('', ''))),
         icon: const Icon(Icons.add_rounded, size: 16),
         label: const Text('إضافة حجم'),
       ),
       const SizedBox(height: 14),
-      Text('الإضافات والخيارات (توفّر سريع)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      Text('الإضافات والخيارات (توفّر سريع)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
       const SizedBox(height: 4),
       Text('مفتاح كل إضافة يوقفها عند نفادها — السعر 0 = مجانية', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
       const SizedBox(height: 6),
@@ -1044,7 +1044,7 @@ class _PricingCardState extends State<_PricingCard> {
                 child: TextField(
                   controller: _addons[i].name,
                   decoration: const InputDecoration(isDense: true, border: InputBorder.none, hintText: 'اسم الإضافة'),
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _addons[i].enabled ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: _addons[i].enabled ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
                 ),
               ),
               SizedBox(
@@ -1054,7 +1054,7 @@ class _PricingCardState extends State<_PricingCard> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textAlign: TextAlign.center,
                   decoration: const InputDecoration(labelText: 'ر.ي', isDense: true, border: OutlineInputBorder()),
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                 ),
               ),
               IconButton(
@@ -1109,7 +1109,7 @@ class _PricingCardState extends State<_PricingCard> {
               });
             },
             icon: const Icon(Icons.add_rounded, size: 16, color: k123Blue),
-            label: const Text('إضافة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: k123Blue)),
+            label: const Text('إضافة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: k123Blue)),
           ),
         ],
       ),
@@ -1137,7 +1137,7 @@ class _PricingCardState extends State<_PricingCard> {
           children: [
             Row(
               children: [
-                Expanded(child: Text('تفعيل البيع بالمبلغ (ر.ي)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context)))),
+                Expanded(child: Text('تفعيل البيع بالمبلغ (ر.ي)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)))),
                 Switch(
                   value: _amountOn,
                   activeThumbColor: k123Blue,
@@ -1159,7 +1159,7 @@ class _PricingCardState extends State<_PricingCard> {
                   isDense: true,
                   prefixIcon: const Icon(Icons.scale_rounded, size: 18),
                 ),
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
             ],
@@ -1169,7 +1169,7 @@ class _PricingCardState extends State<_PricingCard> {
       const SizedBox(height: 12),
       // ---------- تعدد وحدات البيع ----------
       if (!_amountOn) ...[
-        Text('تعدد وحدات البيع (فعّل أكثر من وحدة بأسعارها)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+        Text('تعدد وحدات البيع (فعّل أكثر من وحدة بأسعارها)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
         const SizedBox(height: 4),
         Text('أول وحدة مفعّلة تصبح الوحدة الأساسية — مثال: كيلو 4000 + ربع كيلو 1000', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
         const SizedBox(height: 6),
@@ -1191,7 +1191,7 @@ class _PricingCardState extends State<_PricingCard> {
                   onChanged: (v) => setState(() => _unitRows[i].enabled = v),
                 ),
                 Expanded(
-                  child: Text(_unitRows[i].name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _unitRows[i].enabled ? A2Z.inkOf(context) : A2Z.ink3Of(context))),
+                  child: Text(_unitRows[i].name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _unitRows[i].enabled ? A2Z.inkOf(context) : A2Z.ink3Of(context))),
                 ),
                 SizedBox(
                   width: 90,
@@ -1200,7 +1200,7 @@ class _PricingCardState extends State<_PricingCard> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     textAlign: TextAlign.center,
                     decoration: const InputDecoration(labelText: 'ر.ي', isDense: true, border: OutlineInputBorder()),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -1248,7 +1248,7 @@ class _PricingCardState extends State<_PricingCard> {
                 });
               },
               icon: const Icon(Icons.add_rounded, size: 16, color: k123Blue),
-              label: const Text('وحدة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: k123Blue)),
+              label: const Text('وحدة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: k123Blue)),
             ),
           ],
         ),
@@ -1264,7 +1264,7 @@ class _PricingCardState extends State<_PricingCard> {
   // ============================================================
   List<Widget> _buildSimpleEditor(BuildContext context, ProductSymbolSpec sym, List<String> units) {
     return [
-      Text('وحدة البيع:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+      Text('وحدة البيع:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
       const SizedBox(height: 2),
       Text('وحدات رمز «${sym.name}» — تغيير الوحدة يعني أن الأسعار الجديدة تُحسب بالوحدة الجديدة', style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
       const SizedBox(height: 6),
@@ -1286,7 +1286,7 @@ class _PricingCardState extends State<_PricingCard> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _unit == u ? k123Blue : A2Z.lineOf(context)),
                 ),
-                child: Text(u, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _unit == u ? Colors.white : A2Z.inkSoftOf(context))),
+                child: Text(u, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: _unit == u ? Colors.white : A2Z.inkSoftOf(context))),
               ),
             ),
         ],
@@ -1312,7 +1312,7 @@ class _PricingCardState extends State<_PricingCard> {
               decoration: BoxDecoration(color: k123Emerald.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(10)),
               child: Text(
                 'السعر الأساسي يُحسب تلقائياً من المحرر أعلاه عند الحفظ',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: k123Emerald),
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: k123Emerald),
               ),
             ),
           ),
@@ -1323,7 +1323,7 @@ class _PricingCardState extends State<_PricingCard> {
                 child: TextField(
                   controller: _retailCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   decoration: const InputDecoration(labelText: 'سعر التجزئة *', hintText: 'مثال: 2500', border: OutlineInputBorder(), isDense: true),
                 ),
               )
@@ -1332,7 +1332,7 @@ class _PricingCardState extends State<_PricingCard> {
                 child: TextField(
                   controller: _retailCtrl,
                   enabled: false,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: k123Emerald),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: k123Emerald),
                   decoration: const InputDecoration(labelText: 'السعر الأساسي (تلقائي)', border: OutlineInputBorder(), isDense: true),
                 ),
               ),
@@ -1341,7 +1341,7 @@ class _PricingCardState extends State<_PricingCard> {
               child: TextField(
                 controller: _wholesaleCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(labelText: 'سعر الجملة', hintText: 'اختياري — من ${p.minWholesaleUnitsText} ${p.unit}', border: const OutlineInputBorder(), isDense: true),
               ),
             ),
@@ -1354,7 +1354,7 @@ class _PricingCardState extends State<_PricingCard> {
               child: TextField(
                 controller: _bulkCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(labelText: 'جملة الجملة', hintText: 'اختياري — من ${p.minBulkUnitsText} ${p.unit}', border: const OutlineInputBorder(), isDense: true),
               ),
             ),
@@ -1383,7 +1383,7 @@ class _PricingCardState extends State<_PricingCard> {
                         child: Text(
                           p.canUseSpecialPrice ? 'سعر خاص / كميات خاصة' : 'السعر خاص مقفل (سعران مطلوبان)',
                           maxLines: 2,
-                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: p.canUseSpecialPrice ? A2Z.inkOf(context) : A2Z.mutedOf(context)),
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: p.canUseSpecialPrice ? A2Z.inkOf(context) : A2Z.mutedOf(context)),
                         ),
                       ),
                     ],

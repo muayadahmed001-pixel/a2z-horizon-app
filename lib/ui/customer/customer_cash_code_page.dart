@@ -89,14 +89,14 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('كود استرداد نقدي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(ctx))),
+              Text('كود استرداد نقدي', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(ctx))),
               const SizedBox(height: 4),
               Text('يجمّد المبلغ فوراً وينشئ كوداً لوكيل التغذية — صالح 6 ساعات، أدنى مبلغ 20، مضاعفات 5، سقف يومي 1,000,000 ر.ي',
                   style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx))),
               if (pocketBalance >= 0) ...[
                 const SizedBox(height: 6),
                 Text('الرصيد المتاح في الجيب: ${Money.fmt(pocketBalance, withSymbol: true, cur: pocketCur)}',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.okOf(ctx))),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.okOf(ctx))),
               ],
               const SizedBox(height: 14),
               TextField(
@@ -119,7 +119,7 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   icon: const Icon(Icons.key_rounded, size: 18),
-                  label: const Text('إنشاء الكود', style: TextStyle(fontWeight: FontWeight.w800)),
+                  label: const Text('إنشاء الكود', style: TextStyle(fontWeight: FontWeight.w600)),
                   onPressed: () {
                     final amount = Money.parse(amountCtrl.text);
                     if (amountCtrl.text.trim().isEmpty || amount <= 0) {
@@ -174,14 +174,14 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: Theme.of(ctx).colorScheme.surface,
-          title: Row(children: [Icon(Icons.key_rounded, color: A2Z.okOf(ctx), size: 20), const SizedBox(width: 8), Text('كودك جاهز', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx)))]),
+          title: Row(children: [Icon(Icons.key_rounded, color: A2Z.okOf(ctx), size: 20), const SizedBox(width: 8), Text('كودك جاهز', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(ctx)))]),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                 decoration: BoxDecoration(color: A2Z.softBgOf(ctx), borderRadius: BorderRadius.circular(14)),
-                child: Text(code, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 6, color: Theme.of(ctx).colorScheme.primary)),
+                child: Text(code, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: 6, color: Theme.of(ctx).colorScheme.primary)),
               ),
               const SizedBox(height: 10),
               Text('شاركه مع الوكيل فقط — يعطيك النقد بعد التأكد من هويتك', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
@@ -211,7 +211,7 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(ctx).colorScheme.surface,
-        title: Text('إلغاء الكود؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(ctx))),
+        title: Text('إلغاء الكود؟', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(ctx))),
         content: Text(
           'سيُلغى الكود #${cc.code} بمبلغ ${Money.fmt(cc.amount, withSymbol: true, cur: cc.currency)} ويعود المبلغ إلى جيبك فوراً.',
           style: TextStyle(fontSize: 13, color: A2Z.inkSoftOf(ctx), height: 1.5),
@@ -279,7 +279,7 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
                           FilledButton.tonalIcon(
                             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                             icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                            label: const Text('إنشاء كود جديد', style: TextStyle(fontWeight: FontWeight.w800)),
+                            label: const Text('إنشاء كود جديد', style: TextStyle(fontWeight: FontWeight.w600)),
                             onPressed: _createCode,
                           ),
                           const SizedBox(height: 12),
@@ -305,9 +305,9 @@ class _CustomerCashCodePageState extends State<CustomerCashCodePage> {
                                   children: [
                                     Row(
                                       children: [
-                                        Text('#${cc.code}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 3, color: cs.primary)),
+                                        Text('#${cc.code}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: 3, color: cs.primary)),
                                         const Spacer(),
-                                        Text(Money.fmt(cc.amount, withSymbol: true, cur: cc.currency), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                                        Text(Money.fmt(cc.amount, withSymbol: true, cur: cc.currency), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                                       ],
                                     ),
                                     const SizedBox(height: 4),

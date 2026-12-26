@@ -18,9 +18,9 @@ import '../../data/models.dart';
 ///   الخطوة ٢ الكميات    → الأزرق العميق (A2Z.gradC)
 ///   الخطوة ٣ التسعير    → الذهبي الداكن (A2Z.goldDark — لون المال في الهوية)
 ///   بطاقات التشكيلات    → الكحلي (من تدرج الهوية 0A1F44→1E3A8A)
-const Color k123Blue = Color(0xFF1565C0);
-const Color k123Emerald = Color(0xFF0D47A1);
-const Color k123Amber = Color(0xFFAA771C);
+const Color k123Blue = A2Z.gradB;
+const Color k123Emerald = A2Z.gradC;
+const Color k123Amber = A2Z.goldDark;
 const Color k123Purple = Color(0xFF1E3A8A); // v16.19 بطاقات التشكيلات — حُوّلت للكحلي في v16.40
 
 /// صورة مصغرة للمنتج: الصورة الملتقطة إن وجدت وإلا رمز المنتج
@@ -72,7 +72,7 @@ class Banner123 extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+          Text(title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text(sub, style: TextStyle(fontSize: 10.5, height: 1.5, color: A2Z.ink3Of(context))),
         ],

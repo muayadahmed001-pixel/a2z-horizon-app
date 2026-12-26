@@ -258,7 +258,7 @@ class AgentHomeTab extends StatelessWidget {
                     message: 'طلبات تغذية واسترداد من المستخدمين بانتظار اعتمادك — نفّذها فوراً لخدمة عملائك.',
                     action: TextButton(
                       onPressed: () => onGoTab(1),
-                      child: const Text('مراجعة ←', style: TextStyle(fontWeight: FontWeight.w900)),
+                      child: const Text('مراجعة ←', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ).animate().fadeIn(duration: const Duration(milliseconds: 400))
                 else
@@ -359,7 +359,7 @@ class _HomeQuickAction extends StatelessWidget {
                     child: Text(
                       '$badge',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.surface, height: 1.2),
+                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.surface, height: 1.2),
                     ),
                   ),
                 ),
@@ -368,7 +368,7 @@ class _HomeQuickAction extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             label,
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: cs.onSurface),
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: cs.onSurface),
           ),
         ],
       ),
@@ -453,7 +453,7 @@ class _HomeWalletSummary extends StatelessWidget {
                   const Expanded(
                     child: Text(
                       'جيوبك — رصيدك المتاح',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, height: 1.3),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.3),
                     ),
                   ),
                   Container(
@@ -472,7 +472,7 @@ class _HomeWalletSummary extends StatelessWidget {
                       active ? 'مفعّلة' : 'موقوفة',
                       style: TextStyle(
                         fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: active
                             ? (Theme.of(context).brightness == Brightness.dark ? A2Z.okOf(context) : A2Z.okOf(context))
                             : (Theme.of(context).brightness == Brightness.dark ? A2Z.destructiveOf(context) : A2Z.destructiveOf(context)),
@@ -536,7 +536,7 @@ class _MiniPendingChip extends StatelessWidget {
       ),
       child: Text(
         '$label: $count',
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: c),
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c),
       ),
     );
   }
@@ -560,21 +560,19 @@ class _PocketTile extends StatelessWidget {
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(color: A2Z.gradB.withValues(alpha: 0.28), blurRadius: 10, offset: const Offset(0, 4)),
-        ],
+        boxShadow: A2ZShadow.card(context),
       ),
       child: Column(
         children: [
           Text(
             currency.isEmpty ? '—' : (Currencies.symbolOf(currency)),
-            style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800),
+            style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 5),
           FittedBox(
             child: Text(
               ServerAmt.fmt(balance),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15.5),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15.5),
             ),
           ),
         ],
@@ -601,7 +599,7 @@ class _HomeRecentHistory extends StatelessWidget {
           sub: 'أحدث القيود على جليبتك',
           action: TextButton(
             onPressed: onGoAll,
-            child: const Text('عرض الكل ←', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+            child: const Text('عرض الكل ←', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
           ),
         ),
         PremiumCard(
@@ -685,7 +683,7 @@ class AgentRequestsTab extends StatelessWidget {
             body = ListView(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
               children: [
-                const PremiumSectionHead(icon: Icons.pending_actions_rounded, title: 'طلبات التغذية والاسترداد', sub: 'اعتمد أو ارفض بضغطة'),
+                const PremiumSectionHead(icon: Icons.pending_actions_rounded, title: 'طلبات التغذية والاسترداد', sub: 'اعتمد أو ارفض — التنفيذ فوري بقيد مزدوج'),
                 PremiumAlert(
                   type: PremiumAlertType.danger,
                   title: 'تعذر جلب الطلبات',
@@ -800,7 +798,7 @@ class _RequestCardState extends State<_RequestCard> {
       final cur = '${widget.request['currency']}';
       final proofLine = (!isFund || method == 'CASH')
           ? ''
-          : '\nالسند: ${widget.request['operationRef'] ?? 'غير مدخل'} • المُحوّل: ${widget.request['senderName'] ?? 'غير مدخل'} • المطابقة: ${(widget.request['nameMatchOk'] == true) ? 'مطابق' : (widget.request['nameMatchOk'] == false ? 'لا يطابق الاسم!' : 'غير محسومة')}';
+          : '\nالسند: ${widget.request['operationRef'] ?? 'غير مدخل'} • المُحوّل: ${widget.request['senderName'] ?? 'غير مدخل'} • المطابقة: ${(widget.request['nameMatchOk'] == true) ? 'مطابق' : (widget.request['nameMatchOk'] == false ? 'لا يطابق الاسم' : 'غير محسومة')}';
       final netLine = (!isFund && (widget.request['netAmount'] ?? '').toString().isNotEmpty)
           ? '\nالصافي الذي تصرفه نقداً: ${feeAmt(widget.request['netAmount'], cur)} $cur (رسوم المنصة ${feeAmt(widget.request['feePlatform'], cur)} + عمولتك ${feeAmt(widget.request['feeAgent'], cur)})'
           : '';
@@ -831,7 +829,7 @@ class _RequestCardState extends State<_RequestCard> {
     final res = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('سبب الرفض (اختياري)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+        title: const Text('سبب الرفض (اختياري)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
         content: TextField(
           controller: ctrl,
           maxLines: 2,
@@ -889,7 +887,7 @@ class _RequestCardState extends State<_RequestCard> {
                   children: [
                     Text(
                       isFund ? 'طلب تغذية — ${r['customerName'] ?? customer['fullName'] ?? ''}' : 'طلب استرداد الرصيد — ${r['customerName'] ?? customer['fullName'] ?? ''}',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: cs.onSurface, height: 1.3),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: cs.onSurface, height: 1.3),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -915,7 +913,7 @@ class _RequestCardState extends State<_RequestCard> {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         '${ServerAmt.fmt('${r['amount']}')} ${r['currency']}',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: accent),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: accent),
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -944,7 +942,7 @@ class _RequestCardState extends State<_RequestCard> {
                     '${r['customerNote']}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, fontStyle: FontStyle.italic),
+                    style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, fontStyle: FontStyle.normal),
                   ),
                 ),
             ],
@@ -953,7 +951,7 @@ class _RequestCardState extends State<_RequestCard> {
             const SizedBox(height: 6),
             Text(
               'قيد: ${r['entryNumber']}',
-              style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF90CAF9) : A2Z.gradB, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF90CAF9) : A2Z.gradB, fontWeight: FontWeight.w600),
             ),
           ],
           // ============ سند التحويل (بنكي/محفظة) — قاعدة مطابقة الاسم REQ 30/11 ============
@@ -971,10 +969,10 @@ class _RequestCardState extends State<_RequestCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('رقم العملية/السند: ${r['operationRef'] ?? '—'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: cs.onSurface)),
-                  Text('اسم المُحوّل: ${r['senderName'] ?? '—'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cs.onSurface)),
+                  Text('رقم العملية/السند: ${r['operationRef'] ?? '—'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: cs.onSurface)),
+                  Text('اسم المُحوّل: ${r['senderName'] ?? '—'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: cs.onSurface)),
                   if (r['nameMatchOk'] == false)
-                    Text('تحذير: اسم المُحوّل لا يطابق اسم العميل المسجل — لا تعتمد قبل التأكد (الإيقاف أو الغرامة)', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context), height: 1.4)),
+                    Text('تحذير: اسم المُحوّل لا يطابق اسم العميل المسجل — لا تعتمد قبل التأكد (الإيقاف أو الغرامة)', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.destructiveOf(context), height: 1.4)),
                 ],
               ),
             ),
@@ -999,7 +997,7 @@ class _RequestCardState extends State<_RequestCard> {
             child: TextButton.icon(
               onPressed: () => showAgentRequestChatSheet(context, r, onSent: () => context.read<AppState>().bump()),
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
-              label: const Text('سجل الدردشة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+              label: const Text('سجل الدردشة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             ),
           ),
           if (status == 'PENDING') ...[
@@ -1016,7 +1014,7 @@ class _RequestCardState extends State<_RequestCard> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     icon: const Icon(Icons.close_rounded, size: 17),
-                    label: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                    label: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1203,9 +1201,7 @@ class _PocketsDetail extends StatelessWidget {
                     end: Alignment.bottomLeft,
                   ),
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(color: A2Z.gradB.withValues(alpha: 0.30), blurRadius: 14, offset: const Offset(0, 5)),
-                  ],
+                  boxShadow: A2ZShadow.raised(context),
                 ),
                 child: Row(
                   children: [
@@ -1225,13 +1221,13 @@ class _PocketsDetail extends StatelessWidget {
                         children: [
                           Text(
                             'جيب ${Currencies.nameOf((p['currency'] ?? '').toString())}',
-                            style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800),
+                            style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 3),
                           FittedBox(
                             child: Text(
                               '${ServerAmt.fmt((p['cashBalance'] ?? '0').toString())} ${(p['currency'] ?? '').toString()}',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 18),
                             ),
                           ),
                         ],
@@ -1245,7 +1241,7 @@ class _PocketsDetail extends StatelessWidget {
                       ),
                       child: Text(
                         active ? 'مفعّل' : 'موقوف',
-                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white),
+                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                     ),
                   ],
@@ -1371,7 +1367,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
               Expanded(
                 child: Text(
                   isFund ? 'تغذية مباشرة لعميل برقم هاتفه' : 'استرداد رصيد مباشر لعميل',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: cs.onSurface),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: cs.onSurface),
                 ),
               ),
             ],
@@ -1569,7 +1565,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
         children: [
           Text(
             'تسوية مع الإدارة — حركة السيولة الفعلية',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: cs.onSurface),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: cs.onSurface),
           ),
           const SizedBox(height: 5),
           Text(
@@ -1598,7 +1594,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
                   ),
                   items: Currencies.all
-                      .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5))))
+                      .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5))))
                       .toList(),
                   onChanged: (v) => setState(() => _currency = v ?? 'YER'),
                 ),
@@ -1647,7 +1643,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
             const SizedBox(height: 8),
           ],
           if (_limitError != null) ...[
-            Text(_limitError!, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context))),
+            Text(_limitError!, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.destructiveOf(context))),
             const SizedBox(height: 8),
           ],
           PremiumGradientButton(
@@ -1728,7 +1724,7 @@ class _SettlementsList extends StatelessWidget {
                       children: [
                         Text(
                           dir ? 'تسليم سيولة للإدارة (رفع الجليبة)' : 'طلب صرف سيولة من الإدارة',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: cs.onSurface),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: cs.onSurface),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1746,7 +1742,7 @@ class _SettlementsList extends StatelessWidget {
                     children: [
                       Text(
                         '${ServerAmt.fmt('${s['amount']}')} ${s['currency']}',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: cs.onSurface),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: cs.onSurface),
                       ),
                       const SizedBox(height: 3),
                       PremiumStatusBadge(label: statusLabel, color: color),
@@ -1967,7 +1963,7 @@ class _HistoryTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: cs.onSurface),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: cs.onSurface),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1991,7 +1987,7 @@ class _HistoryTile extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(
                 '$sign${ServerAmt.fmt('${e['amountTo']}')} ${e['currencyTo'] ?? ''}',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: color),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: color),
               ),
             ),
           ),
@@ -2187,7 +2183,7 @@ class AgentSettingsTab extends StatelessWidget {
               const Text(
                 'الدعم والمساعدة',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
               ),
               const SizedBox(height: 8),
               Text(
@@ -2238,9 +2234,7 @@ class _AgentHeroHeader extends StatelessWidget {
               )
             : A2Z.royalBlueGradient,
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
-        boxShadow: [
-          BoxShadow(color: A2Z.gradB.withValues(alpha: 0.35), blurRadius: 22, offset: const Offset(0, 8)),
-        ],
+        boxShadow: A2ZShadow.raised(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2258,7 +2252,7 @@ class _AgentHeroHeader extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   name.isNotEmpty ? name.characters.first : 'أ',
-                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w600),
                 ),
               ),
               const SizedBox(width: 12),
@@ -2267,13 +2261,13 @@ class _AgentHeroHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'أهلاً بك في محفظة الوكيل',
-                      style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800),
+                      'محفظة الوكيل',
+                      style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       name,
-                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2306,7 +2300,7 @@ class _AgentHeroHeader extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'رصيدك المتاح محفوظ بأمان — كل حركة تُسجَّل فوراً',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10.5, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],

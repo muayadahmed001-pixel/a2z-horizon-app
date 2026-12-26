@@ -74,7 +74,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   children: [
                     Icon(Icons.tune_rounded, color: A2Z.primaryOf(ctx), size: 24),
                     const SizedBox(width: 8),
-                    Text('إضافة خيار تخصيص جديد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(ctx))),
+                    Text('إضافة خيار تخصيص جديد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(ctx))),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -179,7 +179,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   icon: saving
                       ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                       : const Icon(Icons.check_circle_rounded),
-                  label: const Text('حفظ وإتاحة الخيار للمتسوقين', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                  label: const Text('حفظ وإتاحة الخيار للمتسوقين', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                   style: FilledButton.styleFrom(
                     backgroundColor: A2Z.primaryOf(context),
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -214,7 +214,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
             backgroundColor: A2Z.primaryOf(context),
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
             icon: const Icon(Icons.add),
-            label: const Text('إضافة خيار جديد', style: TextStyle(fontWeight: FontWeight.w800)),
+            label: const Text('إضافة خيار جديد', style: TextStyle(fontWeight: FontWeight.w600)),
           );
         },
       ),
@@ -335,7 +335,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('خيارات التخصيص للمتجر:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkSoftOf(context))),
+                      Text('خيارات التخصيص للمتجر:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.inkSoftOf(context))),
                       // v16.18.4 (QA): صياغة عربية للعدد + فواصل آلاف
                       Text('${Money.fmtInt(modifiers.length)} ${_countAr(modifiers.length, one: 'خيار واحد', two: 'خياران', few: 'خيارات', many: 'خياراً')}',
                           style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), fontWeight: FontWeight.bold)),
@@ -358,7 +358,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                         children: [
                           Icon(Icons.tune_rounded, size: 48, color: A2Z.mutedOf(context)),
                           const SizedBox(height: 12),
-                          Text('لا توجد خيارات تخصيص حتى الآن', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkOf(context))),
+                          Text('لا توجد خيارات تخصيص حتى الآن', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                           const SizedBox(height: 6),
                           Text('اضغط على «إضافة خيار جديد» لإضافة تغليف هدايا، نكهات إضافية، أو أحجام خاصة.',
                               textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
@@ -398,12 +398,12 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
               Icon(icon, color: color, size: 18),
             ],
           ),
           const SizedBox(height: 6),
-          Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: color)),
+          Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: color)),
           const SizedBox(height: 2),
           Text(subtitle, style: TextStyle(fontSize: 9.5, color: color.withValues(alpha: 0.8))),
         ],
@@ -451,7 +451,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                         m.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: A2Z.inkOf(context)),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -469,7 +469,7 @@ class _MerchantModifiersViewState extends State<MerchantModifiersView> {
                 Text(
                   m.extraPrice > 0 ? '+${Money.fmt(m.extraPrice)} ر.ي' : 'مجاني',
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13,
                     color: m.extraPrice > 0 ? A2Z.primaryOf(context) : A2Z.okOf(context),
                   ),

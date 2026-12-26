@@ -73,7 +73,7 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
     });
     showA2ZToast(
       context,
-      added ? 'تمت الإضافة إلى المفضلة ♥' : 'تمت الإزالة من المفضلة',
+      added ? 'تمت الإضافة إلى المفضلة' : 'تمت الإزالة من المفضلة',
       type: added ? A2ZToastType.success : A2ZToastType.info,
     );
     app.bump();
@@ -137,7 +137,7 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                       icon: Icons.favorite_border_rounded,
                       title: 'لا توجد عناصر في المفضلة بعد',
                       message:
-                          'انقر على القلب ♥ بجانب أي منتج في السوق لحفظه هنا، أو على قلب «المفضلة» في صفحة أي متجر لحفظ المحل نفسه',
+                          'انقر على رمز القلب بجانب أي منتج في السوق لحفظه هنا، أو على قلب «المفضلة» في صفحة أي متجر لحفظ المحل نفسه',
                     ),
                   ),
                 ),
@@ -161,7 +161,7 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                       Expanded(
                         child: Text(
                           '${favStores.length + favProducts.length} عنصر محفوظ',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)),
                         ),
                       ),
                       A2ZBadge(
@@ -353,7 +353,7 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                                     p.name,
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       color: A2Z.inkOf(ctx),
                                     ),
                                     maxLines: 1,
@@ -366,7 +366,7 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
                                     tone: A2ZTone.primary,
                                     style: const TextStyle(
                                       fontSize: 12.5,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontFamily: 'A2Z',
                                     ),
                                   ),

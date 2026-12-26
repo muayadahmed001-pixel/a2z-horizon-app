@@ -214,14 +214,14 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 11,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
             const SizedBox(width: 8),
             const Text(
               'الكميات والمخزون',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -414,7 +414,7 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13.5,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: A2Z.inkOf(context),
                         ),
                       ),
@@ -436,7 +436,7 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                             '${_qtyText(total)} $unitLabel',
                             style: TextStyle(
                               fontSize: 11.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: total <= 0
                                   ? A2Z.destructiveOf(context)
                                   : k123Emerald,
@@ -491,7 +491,7 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.inkOf(context),
                             ),
                           ),
@@ -614,7 +614,7 @@ class _QtyStepperBoxState extends State<_QtyStepperBox> {
                 '−',
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.inkOf(context),
                 ),
               ),
@@ -634,7 +634,7 @@ class _QtyStepperBoxState extends State<_QtyStepperBox> {
               ],
               style: TextStyle(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
               decoration: const InputDecoration(
@@ -663,7 +663,7 @@ class _QtyStepperBoxState extends State<_QtyStepperBox> {
                 '+',
                 style: TextStyle(
                   fontSize: 17,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.okOf(context),
                 ),
               ),

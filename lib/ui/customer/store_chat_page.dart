@@ -307,7 +307,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(widget.storeName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  Text(widget.storeName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                   Text('سجل الدردشة محفوظ • ${_msgs.length} رسالة', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                 ],
               ),
@@ -334,7 +334,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
                   child: Text(
                     'رسائلك تصل لفريق المتجر مباشرة — الدردشات محفوظة أسبوعاً ثم تُحذف تلقائياً (أو عند بلوغ 200 رسالة)',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
                   ),
                 ),
                 Expanded(
@@ -385,7 +385,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
                 padding: const EdgeInsets.only(bottom: 2, right: 4),
                 child: Text(
                   roleLabel != null ? '$who — $roleLabel' : who!,
-                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: roleLabel != null ? A2Z.primary : cs.onSurfaceVariant),
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: roleLabel != null ? A2Z.primary : cs.onSurfaceVariant),
                 ),
               ),
             Container(
@@ -468,7 +468,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
                             const SizedBox(width: 8),
                             Text(
                               '${((m.audioMs ?? 0) / 1000).round()} ث',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -519,7 +519,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
           Row(children: [
             const Icon(Icons.sell_rounded, color: Colors.white, size: 15),
             const SizedBox(width: 5),
-            Text('كود خصم خصيصاً لك', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: 0.92))),
+            Text('كود خصم خصيصاً لك', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.92))),
           ]),
           const SizedBox(height: 8),
           Container(
@@ -531,7 +531,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
               children: [
                 Expanded(
                   child: Text(m.body,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: Color(0xFF0B5D2E)),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: Color(0xFF0B5D2E)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textDirection: TextDirection.ltr),
@@ -556,7 +556,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
           const SizedBox(height: 7),
           Text(
             amount > 0 ? 'خصم بقيمة ${Money.fmt(amount, withSymbol: true)} على طلبك من هذا المتجر' : 'خصم بمبلغ ثابت على طلبك',
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: 0.95)),
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.95)),
           ),
           Text('صالح حتى: $expLabel — مرة واحدة', style: TextStyle(fontSize: 9, color: Colors.white.withValues(alpha: 0.75))),
         ],
@@ -589,12 +589,12 @@ class _StoreChatPageState extends State<StoreChatPage> {
             Expanded(
               child: Text(
                 'جارٍ التسجيل… ${_recSeconds}s (الحد 90ث)',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: cs.onSurface),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurface),
               ),
             ),
             TextButton(
               onPressed: () => _stopRecording(cancel: true),
-              child: Text('إلغاء', style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w900)),
+              child: Text('إلغاء', style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 4),
             Material(

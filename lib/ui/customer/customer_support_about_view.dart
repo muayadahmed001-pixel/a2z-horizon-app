@@ -126,7 +126,7 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 14.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.inkOf(context),
                             ),
                           ),
@@ -187,7 +187,7 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: A2Z.inkOf(context),
                                 ),
                               ),
@@ -223,7 +223,7 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   color: Theme.of(context).colorScheme.primary,
                                 ),
                                 textDirection: TextDirection.ltr,
@@ -276,7 +276,7 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: A2Z.inkOf(context),
                                 ),
                               ),
@@ -310,7 +310,7 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   color: A2Z.okOf(context),
                                 ),
                                 textDirection: TextDirection.ltr,
@@ -362,7 +362,7 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                     ),
@@ -418,7 +418,7 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
                                       style: TextStyle(
                                         fontFamily: 'A2Z',
                                         fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                         color: A2Z.inkOf(context),
                                       ),
                                     ),
@@ -490,21 +490,15 @@ class CustomerAboutView extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [
-                  Color(0xFF42A5F5),
-                  Color(0xFF1976D2),
-                  Color(0xFF0D47A1),
+                  Color(0xFF42A5F5), // Identity light-blue — no A2Z token of the same value (debt)
+                  A2Z.primary, // 0xFF1976D2
+                  A2Z.deep, // 0xFF0D47A1
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: A2Z.primaryOf(context).withValues(alpha: 0.25),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              boxShadow: A2ZShadow.card(context),
             ),
             child: Column(
               children: [
@@ -513,7 +507,7 @@ class CustomerAboutView extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 28,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
                     letterSpacing: 1.5,
                   ),
@@ -524,7 +518,7 @@ class CustomerAboutView extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 12.5,
-                    color: Color(0xFFE3F2FD),
+                    color: A2Z.soft, // 0xFFE3F2FD
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -598,7 +592,7 @@ class CustomerAboutView extends StatelessWidget {
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 14.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.inkOf(context),
                             ),
                           ),
@@ -634,7 +628,7 @@ class CustomerAboutView extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'A2Z',
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: A2Z.inkOf(context),
                           letterSpacing: 0.5,
                         ),
@@ -754,7 +748,7 @@ class CustomerAboutView extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 10.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
               textAlign: TextAlign.center,

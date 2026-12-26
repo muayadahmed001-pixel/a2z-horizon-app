@@ -194,7 +194,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                   _saveSetting(key, out);
                 },
                 icon: const Icon(Icons.save_rounded, size: 18),
-                label: const Text('حفظ على الخادم', style: TextStyle(fontWeight: FontWeight.w900)),
+                label: const Text('حفظ على الخادم', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -276,7 +276,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                   contentPadding: EdgeInsets.zero,
                   value: active,
                   activeThumbColor: Theme.of(ctx).colorScheme.primary,
-                  title: Text('القاعدة مفعّلة', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx))),
+                  title: Text('القاعدة مفعّلة', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.inkOf(ctx))),
                   onChanged: (v) => setS(() => active = v),
                 ),
                 const SizedBox(height: 8),
@@ -300,7 +300,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                     _saveLimit(rule, maxRaw.toStringAsFixed(2), minRaw?.toStringAsFixed(2), active);
                   },
                   icon: const Icon(Icons.save_rounded, size: 18),
-                  label: const Text('حفظ القاعدة على الخادم', style: TextStyle(fontWeight: FontWeight.w900)),
+                  label: const Text('حفظ القاعدة على الخادم', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -397,7 +397,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('متصل بقاعدة الحقيقة الوحيدة', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                Text('متصل بقاعدة الحقيقة الوحيدة', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                 const SizedBox(height: 2),
                 Text(
                   'كل تعديل يُحفظ على الخادم ويُقيد في سجل التدقيق — لا إعدادات محلية من هذا الإصدار',
@@ -438,7 +438,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                   ),
                   child: Icon(Icons.vpn_lock_rounded, color: vpn ? cs.primary : Theme.of(context).colorScheme.onSurfaceVariant, size: 22),
                 ),
-                title: Text('اشتراط تفعيل VPN للعمل', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                title: Text('اشتراط تفعيل VPN للعمل', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                 subtitle: Text(
                   vpn ? 'مفعّل: يلزم كل المستخدمين باتصال آمن قبل المتابعة' : 'معطل: مسموح بالدخول المباشر',
                   style: TextStyle(fontSize: 10.5, color: vpn ? A2Z.okOf(context) : A2Z.ink3Of(context), fontWeight: FontWeight.w700),
@@ -520,7 +520,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
         ),
         child: Text(
           '$current $suffix',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: cs.primary),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.primary),
         ),
       ),
       onTap: () => _editNumericSheet(
@@ -555,7 +555,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
                 const SizedBox(height: 8),
                 Text(
                   'لا قواعد حدود مسجلة على الخادم بعد',
-                  style: TextStyle(fontSize: 12.5, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 12.5, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -599,7 +599,7 @@ class _AdminSystemSettingsViewState extends State<AdminSystemSettingsView> {
         children: [
           Text(
             '${rule['maxAmountUsd']} \$',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: cs.primary),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.primary),
           ),
           Text(
             'أدنى ${rule['minAmountUsd']} \$',

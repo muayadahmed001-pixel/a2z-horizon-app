@@ -138,7 +138,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('إضافة عملة رئيسية',
-                              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+                              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
                           Text('أضف عملة لمحفظتك — بتخصص عملة واحدة والبقية فارغة عادي',
                               style: TextStyle(fontFamily: 'A2Z', fontSize: 11)),
                         ],
@@ -160,7 +160,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text('أضفت كل العملات المتاحة بالكتالوج',
-                              style: TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.okOf(ctx))),
+                              style: TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.okOf(ctx))),
                         ),
                       ],
                     ),
@@ -183,7 +183,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(e.name,
-                                      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13)),
+                                      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13)),
                                   Text(e.code, style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(ctx))),
                                 ],
                               ),
@@ -196,7 +196,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                               },
                               icon: const Icon(Icons.add_rounded, size: 16),
                               // v16.20: تسمية واضحة لكل زر (كانت «إضافة» ×4 بلا تمييز في شجرة الدلالة)
-                              label: Text('إضافة ${e.code}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                              label: Text('إضافة ${e.code}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
                             ),
                           ],
                         ),
@@ -220,7 +220,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                           Expanded(
                             child: Text(
                               'أو أضف أي عملة تكتبها بنفسك — اسم ورمز حسب رغبتك',
-                              style: const TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w900),
+                              style: const TextStyle(fontFamily: 'A2Z', fontSize: 12, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],
@@ -282,7 +282,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(customError!,
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(ctx))),
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.destructiveOf(ctx))),
                               ),
                             ],
                           ),
@@ -299,7 +299,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                         icon: adding
                             ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(ctx).colorScheme.onPrimary))
                             : const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('أضف هذه العملة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                        label: const Text('أضف هذه العملة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
                       ),
                     ],
                   ),
@@ -332,7 +332,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('تخصيص ${MainCurrencyCatalog.nameOf(mc.code)}',
-                    style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16),
+                    style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16),
                     textAlign: TextAlign.center),
                 const SizedBox(height: 4),
                 Text('غيّر اسم ورمز العملة كما تشاء — تطبق على كل مبالغ التطبيق',
@@ -378,7 +378,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                           if (mounted) setState(() {});
                         },
                         icon: const Icon(Icons.check_rounded, size: 18),
-                        label: const Text('حفظ التخصيص', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                        label: const Text('حفظ التخصيص', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -389,7 +389,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (mounted) setState(() {});
                       },
-                      child: const Text('إعادة للرسمي', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
+                      child: const Text('إعادة للرسمي', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -416,7 +416,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إزالة العملة الرئيسية؟', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+        title: const Text('إزالة العملة الرئيسية؟', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
         content: Text(
           'ستُزال «${mc.customName ?? MainCurrencyCatalog.nameOf(mc.code)}» من عملاتك الرئيسية — رصيد الجيب نفسه لا يتأثر إطلاقاً ويمكنك إضافتها مجدداً في أي وقت.',
           style: const TextStyle(fontFamily: 'A2Z', fontSize: 13, height: 1.6),
@@ -453,7 +453,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('العملات الرئيسية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        title: const Text('العملات الرئيسية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17)),
         elevation: 0,
         actions: [
           IconButton(
@@ -467,7 +467,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
         heroTag: 'cur_add',
         onPressed: _openAddSheet,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('أضف عملة رئيسية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+        label: const Text('أضف عملة رئيسية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
@@ -506,7 +506,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                         Flexible(
                                           child: Text(
                                             mc.customName ?? MainCurrencyCatalog.nameOf(mc.code),
-                                            style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5),
+                                            style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
@@ -520,7 +520,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                             ),
                                             child: Text('مخصصة',
                                                 style: TextStyle(
-                                                    fontSize: 9, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
+                                                    fontSize: 9, fontWeight: FontWeight.w600, color: A2Z.okOf(context))),
                                           ),
                                         ],
                                       ],
@@ -585,7 +585,7 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(mc.customName ?? MainCurrencyCatalog.nameOf(mc.code),
-                                        style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13)),
+                                        style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13)),
                                     Text(
                                       mc.activeForPayment ? 'مفعّلة — الدفع منها متاح في كل العمليات' : 'غير مفعّلة — لا يُدفع منها',
                                       style: TextStyle(
@@ -686,13 +686,13 @@ class _CurrencyHubPageState extends State<CurrencyHubPage> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(title,
-                    style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5)),
+                    style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14.5)),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: tint.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
                 child: Text(badge,
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w900, color: tint)),
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w600, color: tint)),
               ),
             ],
           ),

@@ -82,7 +82,7 @@ class ServiceGridTile extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: cs.onSurface,
                     height: 1.25,
                   ),
@@ -139,7 +139,7 @@ class ServicesSectionHead extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 14,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
           ),
@@ -219,7 +219,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
               children: [
                 Icon(Icons.swap_vert_rounded, size: 20, color: Theme.of(ctx).colorScheme.primary),
                 const SizedBox(width: 8),
-                Text('ترتيب الخدمات بالسحب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx))),
+                Text('ترتيب الخدمات بالسحب', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(ctx))),
                 const Spacer(),
                 TextButton(
                   onPressed: () {
@@ -230,7 +230,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
                       behavior: SnackBarBehavior.floating,
                     ));
                   },
-                  child: const Text('حفظ', style: TextStyle(fontWeight: FontWeight.w900)),
+                  child: const Text('حفظ', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
                 // إغلاق واضح للورقة — كانت تُغلق بال scrim فقط
                 IconButton(
@@ -528,7 +528,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
         appBar: AppBar(
           // v16.9.1: الصفحة أصبحت «تبويب الخدمات» — يُفتح من زر «المزيد» في الشاشة الرئيسية
           // أعلى الصفحة نظيفة: زر الترتيب بالسحب انتقل داخل تبويب الخدمات
-          title: const Text('الخدمات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          title: const Text('الخدمات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17)),
           elevation: 0,
         ),
         body: Column(
@@ -540,7 +540,7 @@ class _CustomerServicesViewState extends State<CustomerServicesView> {
                 onChanged: (v) => setState(() => _q = v),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'ابحث عن خدمة… تغذية، إهداء، ذهب، عائلة، عملات',
+                  hintText: 'بحث',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _q.isEmpty
                       ? null
@@ -658,7 +658,7 @@ class _ReorderPill extends StatelessWidget {
                   const SizedBox(width: 7),
                   Text(
                     'ترتيب الخدمات بالسحب',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurface),
                   ),
                 ],
               ),

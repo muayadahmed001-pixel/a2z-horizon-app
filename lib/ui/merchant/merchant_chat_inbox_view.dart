@@ -79,7 +79,7 @@ class _MerchantChatInboxViewState extends State<MerchantChatInboxView> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('دردشات الزبائن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            const Text('دردشات الزبائن', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
             Text(widget.storeName, style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
           ],
         ),
@@ -88,7 +88,7 @@ class _MerchantChatInboxViewState extends State<MerchantChatInboxView> {
             TextButton.icon(
               onPressed: widget.onOpenInquiries,
               icon: const Icon(Icons.help_outline_rounded, size: 18),
-              label: const Text('الاستفسارات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+              label: const Text('الاستفسارات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             ),
           IconButton(tooltip: 'تحديث الدردشات', icon: const Icon(Icons.refresh_rounded, size: 20), onPressed: _load),
         ],
@@ -104,7 +104,7 @@ class _MerchantChatInboxViewState extends State<MerchantChatInboxView> {
                       children: [
                         Icon(Icons.forum_outlined, size: 46, color: cs.onSurfaceVariant),
                         const SizedBox(height: 12),
-                        Text('لا توجد دردشات بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: cs.onSurface)),
+                        Text('لا توجد دردشات بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: cs.onSurface)),
                         const SizedBox(height: 6),
                         Text(
                           'عندما يراسلك زبون من صفحة متجرك ستظهر محادثته هنا — ويصل ردّه لمن تسمح له بالرد من فريقك',
@@ -135,14 +135,14 @@ class _MerchantChatInboxViewState extends State<MerchantChatInboxView> {
                               backgroundColor: A2Z.primary.withValues(alpha: 0.1),
                               child: Text(
                                 ((t['customerName'] ?? 'ز') as String).characters.first.toUpperCase(),
-                                style: const TextStyle(fontWeight: FontWeight.w900, color: A2Z.primary),
+                                style: const TextStyle(fontWeight: FontWeight.w600, color: A2Z.primary),
                               ),
                             ),
                             title: Text(
                               (t['customerName'] ?? 'زبون') as String,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: cs.onSurface),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: cs.onSurface),
                             ),
                             subtitle: Text(
                               '${(t['lastBody'] ?? '') as String} • ${_timeLabel((t['lastAt'] ?? '') as String)}',
@@ -156,7 +156,7 @@ class _MerchantChatInboxViewState extends State<MerchantChatInboxView> {
                                     decoration: BoxDecoration(color: A2Z.primary, borderRadius: BorderRadius.circular(12)),
                                     child: Text(
                                       '${t['unread']}',
-                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
                                     ),
                                 )
                                 : Icon(Icons.chevron_left_rounded, color: cs.onSurfaceVariant),
@@ -332,7 +332,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('إرسال كود خصم لـ ${widget.customerName}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+        title: Text('إرسال كود خصم لـ ${widget.customerName}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,7 +360,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('إنشاء وإرسال', style: TextStyle(fontWeight: FontWeight.w900)),
+            child: const Text('إنشاء وإرسال', style: TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -525,14 +525,14 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
               backgroundColor: A2Z.primary.withValues(alpha: 0.12),
               child: Text(
                 widget.customerName.characters.first.toUpperCase(),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.primary),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.primary),
               ),
             ),
             const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.customerName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                Text(widget.customerName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                 Text('${widget.storeName} • ${_msgs.length} رسالة', style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
               ],
             ),
@@ -554,7 +554,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
                   child: Text(
                     'ردك يظهر للزبون باسمك ودورك: ${me?.name ?? ''} — $roleLabel${_canReply ? '' : ' • لا تملك صلاحية الرد'}',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
                   ),
                 ),
                 Expanded(
@@ -590,7 +590,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
             if (!mine)
               Padding(
                 padding: const EdgeInsets.only(bottom: 2, left: 4),
-                child: Text(who ?? '', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: cs.onSurfaceVariant)),
+                child: Text(who ?? '', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
               ),
             Container(
               padding: EdgeInsets.symmetric(horizontal: m.hasAttachment ? 6 : 12, vertical: m.hasAttachment ? 6 : 9),
@@ -651,7 +651,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
                             const SizedBox(width: 8),
                             Text(
                               '${((m.audioMs ?? 0) / 1000).round()} ث',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -698,7 +698,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
           Row(children: [
             const Icon(Icons.sell_rounded, color: Colors.white, size: 15),
             const SizedBox(width: 5),
-            Text('كود خصم شخصي', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: 0.9))),
+            Text('كود خصم شخصي', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.9))),
           ]),
           const SizedBox(height: 8),
           Container(
@@ -712,7 +712,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Text(m.body, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: A2Z.okOf(context), fontFeatures: []), maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr),
+                  child: Text(m.body, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: A2Z.okOf(context), fontFeatures: []), maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr),
                 ),
                 InkWell(
                   onTap: () {
@@ -731,7 +731,7 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
           const SizedBox(height: 7),
           Text(
             amount > 0 ? 'قيمة الخصم: ${Money.fmt(amount, withSymbol: true)}' : 'خصم بمبلغ ثابت',
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: 0.95)),
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.95)),
           ),
           Text('صالح حتى: $expLabel — مرة واحدة', style: TextStyle(fontSize: 9, color: Colors.white.withValues(alpha: 0.75))),
         ],
@@ -768,11 +768,11 @@ class _MerchantChatThreadPageState extends State<MerchantChatThreadPage> {
             Icon(Icons.mic_rounded, color: A2Z.destructiveOf(context), size: 22),
             const SizedBox(width: 10),
             Expanded(
-              child: Text('جارٍ التسجيل… ${_recSeconds}s', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: cs.onSurface)),
+              child: Text('جارٍ التسجيل… ${_recSeconds}s', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurface)),
             ),
             TextButton(
               onPressed: () => _stopRecording(cancel: true),
-              child: Text('إلغاء', style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w900)),
+              child: Text('إلغاء', style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w600)),
             ),
             Material(
               color: A2Z.royalBlue,

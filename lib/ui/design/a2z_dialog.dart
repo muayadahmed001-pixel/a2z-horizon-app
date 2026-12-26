@@ -89,7 +89,7 @@ class A2ZDialog extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: cs.onSurface,
                   height: 1.3,
                 ),

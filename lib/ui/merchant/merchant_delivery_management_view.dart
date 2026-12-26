@@ -96,7 +96,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
               Expanded(
                 child: Text(
                   z.name,
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context)),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context)),
                 ),
               ),
               Switch(
@@ -114,7 +114,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
             free
                 ? 'توصيل مجاني${z.minFree > 0 ? ' — عند طلب من ${Money.fmt(z.minFree, withSymbol: true)}' : ' دون حد أدنى'}'
                 : 'رسوم التوصيل: ${Money.fmt(z.fee, withSymbol: true)}${z.minFree > 0 ? ' — مجاني عند طلب من ${Money.fmt(z.minFree, withSymbol: true)}' : ''}',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: free ? A2Z.okOf(context) : A2Z.primaryOf(context)),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: free ? A2Z.okOf(context) : A2Z.primaryOf(context)),
           ),
           const SizedBox(height: 2),
           Row(
@@ -188,7 +188,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(existing == null ? 'إضافة منطقة توصيل' : 'تعديل منطقة «${existing.name}»',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.inkOf(ctx))),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: A2Z.inkOf(ctx))),
                     ),
                     IconButton(tooltip: 'إغلاق', icon: const Icon(Icons.close_rounded), onPressed: busy ? null : () => Navigator.pop(ctx)),
                   ],
@@ -242,7 +242,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                 const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('المنطقة مفعّلة (يراها العملاء)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx))),
+                  title: Text('المنطقة مفعّلة (يراها العملاء)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(ctx))),
                   value: active,
                   activeThumbColor: A2Z.okOf(ctx),
                   onChanged: (v) => setSheet(() => active = v),
@@ -289,7 +289,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           }
                         },
                   icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded, size: 18),
-                  label: Text(existing == null ? 'إضافة المنطقة' : 'حفظ التعديلات', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                  label: Text(existing == null ? 'إضافة المنطقة' : 'حفظ التعديلات', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
                 const SizedBox(height: 24),
               ],
@@ -467,14 +467,14 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         // لا يُقيَّم في تعبير ثابت (const_eval_method_invocation)
                         Text(
                           'إعدادات وسياسة التوصيل للمتجر',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.inkOf(context)),
                         ),
                       ],
                     ),
                     const Divider(height: 24),
 
                     // 1) أنواع الطلب والاستلام المعتمدة بالمتجر
-                    const Text('أنواع الطلب والاستلام المعتمدة:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    const Text('أنواع الطلب والاستلام المعتمدة:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -483,7 +483,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         FilterChip(
                           selected: _allowDelivery,
              label: const Text('توصيل لموقع العميل '),
-                          labelStyle: TextStyle(color: _allowDelivery ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowDelivery ? FontWeight.w800 : FontWeight.w500),
+                          labelStyle: TextStyle(color: _allowDelivery ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowDelivery ? FontWeight.w600 : FontWeight.w500),
                           selectedColor: A2Z.infoSoftOf(context),
                           checkmarkColor: A2Z.primaryOf(context),
                           onSelected: (v) => setState(() => _allowDelivery = v),
@@ -491,7 +491,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         FilterChip(
                           selected: _allowPickup,
                           label: const Text('استلام سفري من المحل'),
-                          labelStyle: TextStyle(color: _allowPickup ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowPickup ? FontWeight.w800 : FontWeight.w500),
+                          labelStyle: TextStyle(color: _allowPickup ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowPickup ? FontWeight.w600 : FontWeight.w500),
                           selectedColor: A2Z.infoSoftOf(context),
                           checkmarkColor: A2Z.primaryOf(context),
                           onSelected: (v) => setState(() => _allowPickup = v),
@@ -499,7 +499,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         FilterChip(
                           selected: _allowDineIn,
              label: const Text('حجز طاولة ومحلي '),
-                          labelStyle: TextStyle(color: _allowDineIn ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowDineIn ? FontWeight.w800 : FontWeight.w500),
+                          labelStyle: TextStyle(color: _allowDineIn ? A2Z.brandTextOf(context) : A2Z.inkOf(context), fontWeight: _allowDineIn ? FontWeight.w600 : FontWeight.w500),
                           selectedColor: A2Z.infoSoftOf(context),
                           checkmarkColor: A2Z.primaryOf(context),
                           onSelected: (v) => setState(() => _allowDineIn = v),
@@ -512,7 +512,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     // دورة 24 (مواصفة التوحيد #2): كانت 3 شرائح ChoiceChip في صف
                     // واحد — خيارات 3+ تُعرض قائمة منسدلة واحدة بنمط مدة الإعلان
                     // المعتمد في دورة 23.
-                    const Text('سياسة تسعير التوصيل للتاجر:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    const Text('سياسة تسعير التوصيل للتاجر:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       key: ValueKey('delivery-pricing-$_pricingPolicy'),
@@ -566,11 +566,11 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
 
                     // خيارات التوصيل المعتمدة للمتجر (توصيل التاجر / توصيل المنصة)
                     Text('آليات التوصيل المتاحة لعملاء المتجر:',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(context))),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkOf(context))),
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text('تفعيل توصيل المتجر المباشر', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
+                      title: Text('تفعيل توصيل المتجر المباشر', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
                       subtitle: Text('توصيل الطلبات بواسطة كباتن المتجر الخاصين (سلة متجر واحد)', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                       value: _supportsMerchantDelivery,
                       activeThumbColor: A2Z.primary,
@@ -578,7 +578,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text('تفعيل التوصيل عبر مكاتب المنصة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context))),
+                      title: Text('تفعيل التوصيل عبر مكاتب المنصة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
                       subtitle: Text('يتيح للعميل الجمع بين متجرك ومتاجر أخرى في طلب موحد', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                       value: _supportsPlatformDelivery,
                       activeThumbColor: A2Z.primary,
@@ -618,7 +618,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           ),
                           child: Text(
                             '${_deliveryRadiusKm.toStringAsFixed(0)} كم',
-                            style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w800, fontSize: 11.5),
+                            style: TextStyle(color: A2Z.inkOf(context), fontWeight: FontWeight.w600, fontSize: 11.5),
                           ),
                         ),
                       ],
@@ -674,7 +674,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           icon: _isSavingSettings
                               ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
                               : const Icon(Icons.save_rounded, size: 18),
-                          label: const Text('حفظ الإعدادات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                          label: const Text('حفظ الإعدادات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                           style: FilledButton.styleFrom(
                             backgroundColor: A2Z.primaryOf(context),
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -714,14 +714,14 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                         Expanded(
                           child: Text(
                             'مناطق التوصيل (المحافظات/الأحياء)',
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.inkOf(context)),
                           ),
                         ),
                         TextButton.icon(
                           style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
                           onPressed: () => _openZoneSheet(activeStore),
                           icon: const Icon(Icons.add_location_alt_rounded, size: 18),
-                          label: const Text('إضافة منطقة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                          label: const Text('إضافة منطقة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                         ),
                       ],
                     ),
@@ -771,7 +771,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           'الطلبات الجارية والتوصيل (${activeDeliveryOrders.length})',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12.5,
                             color: _selectedTab == 0 ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
                           ),
@@ -797,7 +797,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           'المكتملة والمسلّمة (${completedDeliveryOrders.length})',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12.5,
                             color: _selectedTab == 1 ? Theme.of(context).colorScheme.onPrimary : A2Z.inkOf(context),
                           ),
@@ -858,14 +858,14 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
               Icon(icon, color: color, size: 18),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             value,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: color),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color),
           ),
           const SizedBox(height: 2),
           Text(subtitle, style: TextStyle(fontSize: 9.5, color: color.withValues(alpha: 0.8))),
@@ -915,7 +915,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                   const SizedBox(width: 8),
                   Text(
                     ord.code,
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primaryOf(context)),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.primaryOf(context)),
                   ),
                 ],
               ),
@@ -936,7 +936,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     color: isDelivered
                         ? A2Z.okOf(context)
                         : (isInDelivery ? A2Z.infoOf(context) : A2Z.warnOf(context)),
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 11,
                   ),
                 ),
@@ -968,7 +968,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                 Expanded(
                   child: Text(
                     'ملاحظة العميل: ${ord.note}',
-                    style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontStyle: FontStyle.italic),
+                    style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
                   ),
                 ),
               ],
@@ -986,7 +986,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                   Text('إجمالي الطلب:', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
                   Text(
                     '${Money.fmt(ord.total)} ر.ي',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.primaryOf(context)),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.primaryOf(context)),
                   ),
                 ],
               ),
@@ -1003,7 +1003,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                     const SizedBox(width: 6),
                     Text(
                       'رمز التسليم: ${ord.deliveryPin}',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.primaryOf(context)),
                     ),
                   ],
                 ),
@@ -1034,7 +1034,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('كابتن التوصيل المعين', style: TextStyle(fontSize: 10, color: A2Z.inkSoftOf(context))),
-                            Text('لم يُعيَّن كابتن بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                            Text('لم يُعيَّن كابتن بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
                           ],
                         )
                       : FutureBuilder<User?>(
@@ -1051,7 +1051,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                                   snap.connectionState == ConnectionState.waiting && !snap.hasData
                                       ? 'جارٍ جلب بيانات الكابتن…'
                                       : (name == null || name.isEmpty ? 'لم يُعيَّن كابتن بعد' : '$name ($phone)'),
-                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5),
                                 ),
                               ],
                             );
@@ -1102,7 +1102,7 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
         children: [
           Icon(icon, size: 48, color: A2Z.ink3Of(context)),
           const SizedBox(height: 12),
-          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: A2Z.inkSoftOf(context))),
+          Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkSoftOf(context))),
           const SizedBox(height: 6),
           Text(subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: A2Z.inkSoftOf(context))),
         ],

@@ -143,7 +143,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                                   'أرباحي والتوصيلات',
                                   style: TextStyle(
                                     fontFamily: 'A2Z',
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 16,
                                     color: A2Z.inkOf(context),
                                   ),
@@ -173,7 +173,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         '${delivered.length} توصيلة',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 11,
                           color: A2Z.primaryOf(context),
                         ),
@@ -188,23 +188,13 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                 // يختفي تلقائياً في الوضع المحلي بلا خادم
                 _ServerFeeEntriesCard(),
 
-                // بطاقة أرباح اليوم الكبرى (Emerald Radiant Card)
+                // بطاقة أرباح اليوم (كان تدرج Emerald دخيل وتوهج أخضر → سطح ok الهوية + الظل الرسمي)
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF065F46), Color(0xFF047857), Color(0xFF10B981)],
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                    ),
+                    color: A2Z.ok,
                     borderRadius: BorderRadius.circular(22),
-                    boxShadow: [
-                      BoxShadow(
-                        color: A2Z.okOf(context).withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
+                    boxShadow: A2ZShadow.raised(context),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,7 +211,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                 ),
                               ),
@@ -238,7 +228,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                               style: const TextStyle(
                                 fontFamily: 'A2Z',
                                 color: Colors.white,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 10.5,
                               ),
                             ),
@@ -251,7 +241,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         style: const TextStyle(
                           fontFamily: 'A2Z',
                           color: Colors.white,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 28,
                         ),
                         textDirection: TextDirection.ltr,
@@ -339,7 +329,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                                   'عهدة النقد المحصّل (الدفع عند الاستلام)',
                                   style: TextStyle(
                                     fontFamily: 'A2Z',
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 13.5,
                                     color: A2Z.inkOf(context),
                                   ),
@@ -372,7 +362,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                             formatMoney(cashInHand, 'YER'),
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 17,
                               color: cashInHand > 0 ? A2Z.warnOf(context) : A2Z.okOf(context),
                             ),
@@ -392,7 +382,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                           icon: const Icon(Icons.handshake_outlined, size: 18),
                           label: const Text(
                             'تسجيل توريد النقد للمتجر',
-                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13),
+                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13),
                           ),
                         ),
                       ],
@@ -456,7 +446,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                       'سجل التوصيلات المكتملة',
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 15,
                         color: A2Z.inkOf(context),
                       ),
@@ -508,7 +498,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                 title,
                 style: TextStyle(
                   fontFamily: 'A2Z',
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   fontSize: 11.5,
                   color: A2Z.ink3Of(context),
                 ),
@@ -527,7 +517,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
             val,
             style: TextStyle(
               fontFamily: 'A2Z',
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 17,
               color: color,
             ),
@@ -589,7 +579,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                             o.orderCode.isNotEmpty ? o.orderCode : '#ORD-${o.id}',
                             style: TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 13.5,
                               color: A2Z.inkOf(context),
                             ),
@@ -609,7 +599,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                         '+ ${formatMoney(o.deliveryFee, o.currency)}',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 14,
                           color: A2Z.okOf(context),
                         ),
@@ -647,7 +637,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                       isCash ? 'نقدي عند التسليم' : 'دفع رقمي',
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         fontSize: 9.5,
                         color: isCash ? A2Z.warnOf(context) : A2Z.primaryOf(context),
                       ),
@@ -676,7 +666,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           const SizedBox(height: 10),
           Text(
             'لا توجد توصيلات في هذه الفترة',
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5, color: A2Z.inkOf(context)),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14.5, color: A2Z.inkOf(context)),
           ),
           const SizedBox(height: 4),
           Text(
@@ -717,7 +707,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
               KV('إجمالي المبلغ', formatMoney(o.grandTotal, o.currency), bold: true),
               KV('أجرة التوصيل (أتعابك)', formatMoney(o.deliveryFee, o.currency), bold: true),
               const SizedBox(height: 14),
-              Text('القيود المرتبطة بهذا الطلب:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.inkOf(context))),
+              Text('القيود المرتبطة بهذا الطلب:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkOf(context))),
               const SizedBox(height: 8),
               FutureBuilder<List<JournalEntry>>(
                 future: app.repo.entries(actorId: riderId, limit: 300),
@@ -747,7 +737,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('حسناً — إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5)),
+                child: const Text('حسناً — إغلاق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5)),
               ),
             ],
           ),
@@ -774,21 +764,21 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-            child: Text(Ops.labels[e.opType] ?? e.opType, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 10, color: color)),
+            child: Text(Ops.labels[e.opType] ?? e.opType, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 10, color: color)),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(e.note, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11.5, color: A2Z.inkOf(context))),
+                Text(e.note, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 11.5, color: A2Z.inkOf(context))),
                 Text(Dates.fmtFull(e.createdAt), style: TextStyle(fontFamily: 'A2Z', fontSize: 10, color: A2Z.ink3Of(context))),
               ],
             ),
           ),
           Text(
             formatMoney(e.amount, e.currency),
-            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: color),
+            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12, color: color),
             textDirection: TextDirection.ltr,
           ),
         ],
@@ -830,8 +820,8 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('المبلغ المسلّم يداً بيد:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12)),
-                    Text(formatMoney(storeId == null ? 0 : (pendingByStore[storeId] ?? 0), 'YER'), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16), textDirection: TextDirection.ltr),
+                    const Text('المبلغ المسلّم يداً بيد:', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
+                    Text(formatMoney(storeId == null ? 0 : (pendingByStore[storeId] ?? 0), 'YER'), style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16), textDirection: TextDirection.ltr),
                   ],
                 ),
               ),
@@ -916,7 +906,7 @@ class _RiderHistoryEarningsViewState extends State<RiderHistoryEarningsView> {
                           handingOver = false;
                         }
                       },
-                child: Text(handingOver ? 'جارٍ تسجيل التوريد…' : 'تأكيد التسليم والتوريد', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                child: Text(handingOver ? 'جارٍ تسجيل التوريد…' : 'تأكيد التسليم والتوريد', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14)),
               ),
             ],
           ),
@@ -980,7 +970,7 @@ class _ServerFeeEntriesCardState extends State<_ServerFeeEntriesCard> {
               Icon(Icons.receipt_long_rounded, size: 18, color: A2Z.okOf(context)),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('قيود أجورك الدفترية (الخادم)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                child: Text('قيود أجورك الدفترية (الخادم)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
               ),
               Text('${rows.length} تسليم', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
             ],
@@ -994,10 +984,10 @@ class _ServerFeeEntriesCardState extends State<_ServerFeeEntriesCard> {
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(
                 children: [
-                  Text('قيد #$num', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context), fontFamily: 'A2Z')),
+                  Text('قيد #$num', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.okOf(context), fontFamily: 'A2Z')),
                   const SizedBox(width: 10),
                   Expanded(child: Text(storeName, style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  Text(Money.fmt(fee, withSymbol: true), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
+                  Text(Money.fmt(fee, withSymbol: true), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context), fontFamily: 'A2Z')),
                 ],
               ),
             );

@@ -179,7 +179,7 @@ class _A2ZOptionSheetState<T> extends State<A2ZOptionSheet<T>> {
                       widget.title,
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: cs.onSurface,
                       ),
                     ),

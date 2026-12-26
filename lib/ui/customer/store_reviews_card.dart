@@ -48,7 +48,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
           title: Row(children: [
             Icon(Icons.star_rounded, color: A2Z.gold, size: 22), // v16.42: ذهب الهوية بدل amber دخيل
             const SizedBox(width: 8),
-            const Text('تقييم ومراجعة المتجر', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            const Text('تقييم ومراجعة المتجر', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
           ]),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -115,13 +115,13 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
           title: Row(children: [
             Icon(Icons.gpp_bad_rounded, color: A2Z.destructiveOf(ctx), size: 22),
             const SizedBox(width: 8),
-            const Text('الإبلاغ عن المتجر', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            const Text('الإبلاغ عن المتجر', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
           ]),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('بلاغك يُراجع من إدارة المنصة — تحمي زبائن آخرين 🛡️', style: TextStyle(fontSize: 11.5)),
+              const Text('بلاغك يُراجع من إدارة المنصة — تحمي زبائن آخرين', style: TextStyle(fontSize: 11.5)),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 key: ValueKey('report-reason-$reason'),
@@ -212,7 +212,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                       Expanded(
                         child: Text(
                           'تنبيه: أبلغ $reports مستخدمين مختلفين عن هذا المتجر — تعامل بحذر واطلب الدفع عند الاستلام',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context)),
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.destructiveOf(context)),
                         ),
                       ),
                     ],
@@ -233,7 +233,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                             'تقييمات الزبائن',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context)),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -242,7 +242,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                             '${widget.store.rating.toStringAsFixed(1)} ★',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: A2Z.goldDark), // v16.42: ذهب الهوية الداكن
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.goldDark), // v16.42: ذهب الهوية الداكن
                           ),
                         ),
                       ],
@@ -252,7 +252,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                   TextButton.icon(
                     onPressed: _addReview,
                     icon: const Icon(Icons.rate_review_outlined, size: 16),
-                    label: const Text('أضف تقييمك', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    label: const Text('أضف تقييمك', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -269,7 +269,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(rv.userName, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                              child: Text(rv.userName, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                             ),
                             for (int i = 1; i <= 5; i++)
                               Icon(
@@ -292,7 +292,7 @@ class _StoreReviewsCardState extends State<StoreReviewsCard> {
                 child: TextButton.icon(
                   onPressed: _addReport,
                   icon: Icon(Icons.flag_rounded, size: 16, color: A2Z.destructiveOf(context)),
-                  label: Text('الإبلاغ عن المتجر (نصاب أو مشكلة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.destructiveOf(context))),
+                  label: Text('الإبلاغ عن المتجر (نصاب أو مشكلة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.destructiveOf(context))),
                 ),
               ),
             ],

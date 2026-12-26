@@ -70,7 +70,7 @@ Future<String?> _askReason(BuildContext context, {required String title, require
               ),
               onPressed: ctrl.text.trim().isEmpty ? null : () => Navigator.pop(ctx, ctrl.text.trim()),
               icon: const Icon(Icons.block_rounded, size: 18),
-              label: const Text('متابعة الرفض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5)),
+              label: const Text('متابعة الرفض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5)),
             ),
           ],
         ),
@@ -186,7 +186,7 @@ class _ChipBar extends StatelessWidget {
               onSelected: (_) => onChanged(o.$1),
               labelStyle: TextStyle(
                 fontFamily: 'A2Z',
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 11.5,
                 color: selected ? cs.onPrimary : cs.onSurfaceVariant,
               ),
@@ -225,7 +225,7 @@ class _KV extends StatelessWidget {
               v.isEmpty ? '—' : v,
               textDirection: mono ? TextDirection.ltr : null,
               textAlign: mono ? TextAlign.end : null,
-              style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w800, color: color ?? A2Z.inkOf(context)),
+              style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w600, color: color ?? A2Z.inkOf(context)),
             ),
           ),
           if (mono && v.isNotEmpty)
@@ -272,7 +272,7 @@ class _NoteBox extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+                Text(label, style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w600, color: A2Z.ink3Of(context))),
                 const SizedBox(height: 2),
                 Text(text, style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(context), height: 1.45)),
               ],
@@ -303,7 +303,7 @@ class _PersonRow extends StatelessWidget {
             child: Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: name, style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                  TextSpan(text: name, style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                   if (phone.isNotEmpty) TextSpan(text: ' • $phone', style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.ink3Of(context))),
                 ],
               ),
@@ -360,7 +360,7 @@ Widget _decisionBtn({
       onPressed: onTap,
       style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : Colors.black, minimumSize: const Size(44, 46), padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6), shape: shape),
       icon: Icon(icon, size: 16),
-      label: Text(label, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12)),
+      label: Text(label, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
     );
   }
   return OutlinedButton.icon(
@@ -373,7 +373,7 @@ Widget _decisionBtn({
       shape: shape,
     ),
     icon: Icon(icon, size: 16),
-    label: Text(label, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12)),
+    label: Text(label, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12)),
   );
 }
 
@@ -493,10 +493,10 @@ class _DepositClaimsTabState extends State<_DepositClaimsTab> with AutomaticKeep
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_s(c['claimNumber']), textDirection: TextDirection.ltr, textAlign: TextAlign.end, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                    Text(_s(c['claimNumber']), textDirection: TextDirection.ltr, textAlign: TextAlign.end, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                     Text('${_acctKindLabel(c['kind'])} • ${_s(c['providerName'])}', style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context))),
                     if (status == 'MATCHED')
-                      Text('وُجدت حركة بنكية مطابقة — تحقق بشري قبل الإصدار', style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w800, color: cs.primary)),
+                      Text('وُجدت حركة بنكية مطابقة — تحقق بشري قبل الإصدار', style: TextStyle(fontFamily: 'A2Z', fontSize: 10, fontWeight: FontWeight.w600, color: cs.primary)),
                   ],
                 ),
               ),
@@ -504,7 +504,7 @@ class _DepositClaimsTabState extends State<_DepositClaimsTab> with AutomaticKeep
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(feeAmt(c['amount'], cur), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                  Text(feeAmt(c['amount'], cur), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                   const SizedBox(height: 3),
                   StatusPill(status),
                 ],
@@ -527,7 +527,7 @@ class _DepositClaimsTabState extends State<_DepositClaimsTab> with AutomaticKeep
                     _s(c['senderName']).isEmpty ? 'غير مذكور' : _s(c['senderName']),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                    style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -576,7 +576,7 @@ class _DepositClaimsTabState extends State<_DepositClaimsTab> with AutomaticKeep
   List<Widget> _matchTag(IconData icon, Color color, String label) => [
         Icon(icon, size: 15, color: color),
         const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
+        Text(label, style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, fontWeight: FontWeight.w600, color: color)),
       ];
 
   Future<void> _review(Map<String, dynamic> c, bool approve) async {
@@ -645,7 +645,7 @@ class _PayoutRequestsTabState extends State<_PayoutRequestsTab> with AutomaticKe
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final labelStyle = TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context));
+    final labelStyle = TextStyle(fontFamily: 'A2Z', fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.ink3Of(context));
     return RefreshIndicator(
       onRefresh: () async => _reload(),
       child: ListView(
@@ -725,7 +725,7 @@ class _PayoutRequestsTabState extends State<_PayoutRequestsTab> with AutomaticKe
                   children: [
                     Text(
                       isMerchant && merchant.isNotEmpty ? '${_kindLabel(kind)} — $merchant' : _kindLabel(kind),
-                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context)),
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context)),
                     ),
                     Text(
                       '${_s(r['requestNumber'])} • ${Dates.ago(_s(r['createdAt']))}',
@@ -738,7 +738,7 @@ class _PayoutRequestsTabState extends State<_PayoutRequestsTab> with AutomaticKe
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(feeAmt(r['amount'], cur), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                  Text(feeAmt(r['amount'], cur), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                   const SizedBox(height: 3),
                   StatusPill(status),
                 ],
@@ -890,7 +890,7 @@ class _FeesHoldTabState extends State<_FeesHoldTab> with AutomaticKeepAliveClien
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('الحساب $account — الرسوم المعلقة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                          Text('الحساب $account — الرسوم المعلقة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
                           if (accountName.isNotEmpty)
                             Text(accountName, style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, color: A2Z.ink3Of(context), height: 1.35)),
                         ],
@@ -943,15 +943,15 @@ class _FeesHoldTabState extends State<_FeesHoldTab> with AutomaticKeepAliveClien
               Expanded(
                 child: Text(
                   cur + (name.isEmpty ? '' : ' — $name'),
-                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context)),
+                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context)),
                 ),
               ),
-              Text(feeAmt(b['balance'], cur), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15, color: cs.primary)),
+              Text(feeAmt(b['balance'], cur), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 15, color: cs.primary)),
             ],
           ),
           if (countries.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('المعلق حسب الدولة', style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context))),
+            Text('المعلق حسب الدولة', style: TextStyle(fontFamily: 'A2Z', fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.ink3Of(context))),
             ...countries.map(
               (c) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
@@ -959,7 +959,7 @@ class _FeesHoldTabState extends State<_FeesHoldTab> with AutomaticKeepAliveClien
                   children: [
                     Text('• ${_s(c['countryCode'])}', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.inkSoftOf(context))),
                     const Spacer(),
-                    Text(feeAmt(c['balance'], cur), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.inkOf(context))),
+                    Text(feeAmt(c['balance'], cur), textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                   ],
                 ),
               ),
@@ -1067,7 +1067,7 @@ class _ReleaseFeesFormState extends State<_ReleaseFeesForm> {
             children: [
               Icon(Icons.swap_horiz_rounded, size: 18, color: cs.primary),
               const SizedBox(width: 8),
-              Text('تحويل رسوم معلقة إلى الخزينة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+              Text('تحويل رسوم معلقة إلى الخزينة', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
             ],
           ),
           const SizedBox(height: 4),
@@ -1085,7 +1085,7 @@ class _ReleaseFeesFormState extends State<_ReleaseFeesForm> {
                   items: list
                       .map((b) => DropdownMenuItem(
                             value: _s(b['currency']),
-                            child: Text('${_s(b['currency'])} — ${feeAmt(b['balance'], _s(b['currency']))}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5)),
+                            child: Text('${_s(b['currency'])} — ${feeAmt(b['balance'], _s(b['currency']))}', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5)),
                           ))
                       .toList(),
                   onChanged: (v) => setState(() => _currency = v ?? _currency),
@@ -1127,7 +1127,7 @@ class _ReleaseFeesFormState extends State<_ReleaseFeesForm> {
               ),
               onPressed: _busy ? null : _submit,
               icon: Icon(_busy ? Icons.hourglass_top_rounded : Icons.volunteer_activism_rounded, size: 18),
-              label: Text(_busy ? 'جارٍ تحويل الرسوم…' : 'تحويل $name إلى الخزينة', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5)),
+              label: Text(_busy ? 'جارٍ تحويل الرسوم…' : 'تحويل $name إلى الخزينة', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5)),
             ),
           ),
         ],

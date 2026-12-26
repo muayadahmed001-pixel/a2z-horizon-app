@@ -41,7 +41,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('النزاعات والامتثال المالي AML', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('النزاعات والامتثال المالي AML', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         // v15.4.2: وراثة الثيم المركزي (AppBar + TabBar) بدل الألوان الصلبة
         elevation: 0,
         bottom: TabBar(
@@ -200,7 +200,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                     children: [
                       Icon(SectionHead.iconForEmoji('⚖️'), size: 38, color: A2Z.primaryOf(context)),
                       const SizedBox(height: 8),
-                      Text('لا توجد نزاعات في هذا التبويب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+                      Text('لا توجد نزاعات في هذا التبويب', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
                       const SizedBox(height: 4),
                       Text('أي شكوى جديدة ستظهر هنا فور تقديمها', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
                     ],
@@ -260,7 +260,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                     children: [
                       Text(
                         'نزاع #${disp.id} ${disp.orderCode != null ? "• طلب ${disp.orderCode}" : ""}',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context)),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context)),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -273,7 +273,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                 if (disp.amount > 0)
                   Text(
                     Money.fmt(disp.amount, withSymbol: true),
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: cs.primary, fontFamily: 'monospace'),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: cs.primary, fontFamily: 'monospace'),
                   ),
               ],
             ),
@@ -313,7 +313,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                       isResolved ? 'القرار الإداري (تم التعويض والتسوية):' : 'القرار الإداري (رد الشكوى):',
                       style: TextStyle(
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                       ),
                     ),
@@ -360,7 +360,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                           setState(() {});
                         }
                       },
-                      child: const Text('رد الشكوى', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      child: const Text('رد الشكوى', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -394,7 +394,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                           setState(() {});
                         }
                       },
-                      child: const Text('تعويض وتسوية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      child: const Text('تعويض وتسوية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ),
                 ],
@@ -407,7 +407,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                     'تاريخ التسوية: ${disp.resolvedAt != null ? Dates.fmtDate(disp.resolvedAt!) : Dates.fmtDate(disp.createdAt)}',
                     style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
                   ),
-                  Text('مغلق ومسجل بالدفتر', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+                  Text('مغلق ومسجل بالدفتر', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context))),
                 ],
               ),
           ],
@@ -511,9 +511,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(color: const Color(0xFF0A1F44).withValues(alpha: 0.15), blurRadius: 10, offset: const Offset(0, 4)),
-                  ],
+                  boxShadow: A2ZShadow.card(context),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -523,7 +521,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                         const Icon(Icons.security, color: Color(0xFF93C5FD), size: 22),
                         const SizedBox(width: 8),
                         const Expanded(
-                          child: Text('الفحوص الرقابية — محسوبة الآن من الدفتر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          child: Text('الفحوص الرقابية — محسوبة الآن من الدفتر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5)),
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -533,7 +531,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                           ),
                           child: Text(
                             allOk ? 'كلها سليمة' : '$failed للمراجعة',
-                            style: TextStyle(color: allOk ? const Color(0xFF34D399) : const Color(0xFFFBBF24), fontWeight: FontWeight.w800, fontSize: 10),
+                            style: TextStyle(color: allOk ? const Color(0xFF34D399) : const Color(0xFFFBBF24), fontWeight: FontWeight.w600, fontSize: 10),
                           ),
                         ),
                       ],
@@ -578,7 +576,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                         Icon(SectionHead.iconForEmoji('📊'), size: 18, color: A2Z.primaryOf(context)),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text('العمليات الكبيرة — من آخر 50 قيداً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                          child: Text('العمليات الكبيرة — من آخر 50 قيداً', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                         ),
                       ],
                     ),
@@ -607,7 +605,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                               children: [
                                 Text(
                                   e.code.isNotEmpty ? e.code : '#${e.id}',
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: cs.primary, fontFamily: 'monospace'),
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: cs.primary, fontFamily: 'monospace'),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -619,7 +617,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                                 ),
                                 Text(
                                   Money.fmt(e.amount, withSymbol: true),
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, fontFamily: 'monospace', color: A2Z.inkOf(context)),
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, fontFamily: 'monospace', color: A2Z.inkOf(context)),
                                 ),
                               ],
                             ),
@@ -640,7 +638,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('السياسات والضوابط الرقابية المطبقة تلقائياً:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.okOf(context))),
+                    Text('السياسات والضوابط الرقابية المطبقة تلقائياً:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.okOf(context))),
                     const SizedBox(height: 6),
                     Text('• يُفحص تطابق الاسم والرقم مع قائمة العقوبات قبل اعتماد أي معاملة في الأستاذ.', style: TextStyle(fontSize: 11, color: A2Z.inkOf(context), height: 1.4)),
                     Text('• يتم تعليق العمليات فوراً في حال تجاوز سقف السحب اليومي للحسابات غير الموثقة.', style: TextStyle(fontSize: 11, color: A2Z.inkOf(context), height: 1.4)),
@@ -675,7 +673,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
             status,
             style: TextStyle(
               color: ok ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5),
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 11.5,
             ),
           ),
@@ -705,7 +703,7 @@ class _AdminDisputesAmlViewState extends State<AdminDisputesAmlView> with Single
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                 ),
               ],
             ),

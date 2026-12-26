@@ -36,7 +36,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('طلبات السوق وبرج المراقبة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('طلبات السوق وبرج المراقبة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         // v15.4.2: وراثة الثيم المركزي — كانت بيضاء صلبة فتختفي نصوص الوضع الليلي
         elevation: 0,
         actions: [
@@ -261,7 +261,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       children: [
                         Icon(Icons.inventory_2_outlined, size: 40, color: A2Z.primaryOf(context)),
                         const SizedBox(height: 10),
-                        Text('لا توجد طلبات مطابقة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(context))),
+                        Text('لا توجد طلبات مطابقة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(context))),
                         const SizedBox(height: 4),
                         Text('جرّب تغيير عبارة البحث أو اختيار تبويب فلتر آخر', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                       ],
@@ -313,7 +313,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                 Text(
                   value,
                   // QA: لون الإحصاء بدل inkOf — الخلفية пастيلية ثابتة فتضيع في الوضع الليلي
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color, fontFamily: 'monospace'),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: color, fontFamily: 'monospace'),
                 ),
               ],
             ),
@@ -350,14 +350,14 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                     ),
                     child: Text(
                       order.orderNumber,
-                      style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w900, fontSize: 12, fontFamily: 'monospace'),
+                      style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w600, fontSize: 12, fontFamily: 'monospace'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       '${order.storeName} • ${order.storeCategory}',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: A2Z.inkOf(context)),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context)),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -405,7 +405,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                   ),
                   Text(
                     Money.fmt(order.total, withSymbol: true),
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
                   ),
                 ],
               ),
@@ -468,7 +468,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
         children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Text(label, style: TextStyle(color: fg, fontWeight: FontWeight.w900, fontSize: 10)),
+          Text(label, style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 10)),
         ],
       ),
     );
@@ -514,7 +514,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${order.orderNumber} — ${order.storeName}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx))),
+                        Text('${order.orderNumber} — ${order.storeName}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(ctx))),
                         const SizedBox(height: 2),
                         Text('${order.storeCategory} • ${order.storeCity} • ${Dates.fmtDate(order.createdAt)}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                       ],
@@ -540,7 +540,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: A2Z.lineOf(context)),
                     ),
-                    child: Text('العملة: ${order.currency}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.inkOf(ctx))),
+                    child: Text('العملة: ${order.currency}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: A2Z.inkOf(ctx))),
                   ),
                 ],
               ),
@@ -568,7 +568,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                             ],
                           ),
                           const SizedBox(height: 6),
-                          Text(order.customerName, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.inkOf(ctx)), overflow: TextOverflow.ellipsis),
+                          Text(order.customerName, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkOf(ctx)), overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 2),
                           Text(order.customerPhone, style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
                         ],
@@ -595,7 +595,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                             ],
                           ),
                           const SizedBox(height: 6),
-                          Text(order.driverName ?? 'لم يُعيّن بعد', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: order.driverName != null ? A2Z.inkOf(ctx) : A2Z.warnOf(context)), overflow: TextOverflow.ellipsis),
+                          Text(order.driverName ?? 'لم يُعيّن بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: order.driverName != null ? A2Z.inkOf(ctx) : A2Z.warnOf(context)), overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 2),
                           Text(order.driverPhone ?? 'PIN: ${order.deliveryPin}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
                         ],
@@ -636,7 +636,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
               const SizedBox(height: 14),
 
               // جدول الأصناف
-       Text(' الأصناف (${order.items.length})', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(ctx))),
+       Text(' الأصناف (${order.items.length})', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(ctx))),
               SizedBox(height: 8),
               Container(
                 decoration: BoxDecoration(
@@ -667,9 +667,9 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             child: Row(
                               children: [
-                                Expanded(flex: 3, child: Text(it.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(ctx)))),
-                                Expanded(child: Text('×${it.qty}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'monospace'))),
-                                Expanded(flex: 2, child: Text(Money.fmt(it.price * it.qty, withSymbol: true), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, fontFamily: 'monospace', color: A2Z.inkOf(ctx)))),
+                                Expanded(flex: 3, child: Text(it.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkOf(ctx)))),
+                                Expanded(child: Text('×${it.qty}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'monospace'))),
+                                Expanded(flex: 2, child: Text(Money.fmt(it.price * it.qty, withSymbol: true), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace', color: A2Z.inkOf(ctx)))),
                               ],
                             ),
                           )),
@@ -692,7 +692,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('المجموع الفرعي', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w600)),
-                        Text(Money.fmt(order.subtotal, withSymbol: true), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, fontFamily: 'monospace')),
+                        Text(Money.fmt(order.subtotal, withSymbol: true), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace')),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -700,15 +700,15 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('أجرة التوصيل (تُصرف للكابتن)', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.w600)),
-                        Text(Money.fmt(order.deliveryFee, withSymbol: true), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, fontFamily: 'monospace')),
+                        Text(Money.fmt(order.deliveryFee, withSymbol: true), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace')),
                       ],
                     ),
                     Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: A2Z.infoOf(context))),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('الإجمالي المدفوع من جيب العميل', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.inkOf(ctx))),
-                        Text(Money.fmt(order.total, withSymbol: true), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context), fontFamily: 'monospace')),
+                        Text('الإجمالي المدفوع من جيب العميل', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.inkOf(ctx))),
+                        Text(Money.fmt(order.total, withSymbol: true), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context), fontFamily: 'monospace')),
                       ],
                     ),
                   ],
@@ -731,7 +731,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                       _showReassignDriverModal(context, app, order.id);
                     },
                     icon: Icon(Icons.swap_horiz, color: A2Z.primaryOf(context)),
-          label: Text('إعادة إسناد السائق اللوجستي ', style: TextStyle(fontWeight: FontWeight.w800, color: A2Z.primaryOf(context))),
+          label: Text('إعادة إسناد السائق اللوجستي ', style: TextStyle(fontWeight: FontWeight.w600, color: A2Z.primaryOf(context))),
                   ),
                 ),
 
@@ -746,7 +746,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('إغلاق', style: TextStyle(fontWeight: FontWeight.w800)),
+                child: const Text('إغلاق', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -772,7 +772,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('اختيار كابتن بديل للطلب', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16), textAlign: TextAlign.center),
+                const Text('اختيار كابتن بديل للطلب', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16), textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 if (riders.isEmpty)
                   const Padding(
@@ -782,7 +782,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                 else
                   ...riders.map((r) => ListTile(
                         leading: Icon(SectionHead.iconForEmoji('🛵'), size: 22, color: A2Z.primaryOf(context)),
-                        title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text(r.phone),
                         onTap: () async {
                           final res = await app.orders.adminReassignDriver(

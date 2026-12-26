@@ -355,7 +355,7 @@ class _AdminRatesView extends StatelessWidget {
                           ),
                           child: Text(
                             display(s[key] ?? current, money: money),
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: cs.primary, fontFamily: 'A2Z'),
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.primary, fontFamily: 'A2Z'),
                           ),
                         ),
                         onTap: () => _editSettingSheet(
@@ -539,7 +539,7 @@ class _AdminSanctionsView extends StatelessWidget {
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             leading: Icon(sa.active == 1 ? Icons.block : Icons.block_flipped, color: sa.active == 1 ? A2Z.destructiveOf(context) : A2Z.inkSoftOf(context)),
-                            title: Text(sa.phone, style: const TextStyle(fontWeight: FontWeight.w800)),
+                            title: Text(sa.phone, style: const TextStyle(fontWeight: FontWeight.w600)),
                             subtitle: Text(sa.reason.isEmpty ? 'بلا سبب مذكور' : sa.reason, style: const TextStyle(fontSize: 11.5)),
                             trailing: TextButton(
                               // الرقم المرفوع أصلاً ليس له إجراء — الزر معطّل بدل «مرفوع» قابل للضغط
@@ -873,7 +873,7 @@ class _AdminDeliveryOfficesViewState extends State<_AdminDeliveryOfficesView> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(),
         icon: const Icon(Icons.add_business_rounded),
-        label: const Text('مكتب جديد', style: TextStyle(fontWeight: FontWeight.w900)),
+        label: const Text('مكتب جديد', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: FutureBuilder<List<DeliveryOffice>>(
         future: _future,
@@ -919,7 +919,7 @@ class _AdminDeliveryOfficesViewState extends State<_AdminDeliveryOfficesView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(o.name, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                          Text(o.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                           const SizedBox(height: 2),
                           Text('${o.city} • ${Money.fmt(o.fee)} ر.ي • ${o.estimatedTime}',
                               style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),

@@ -80,7 +80,7 @@ class A2ZStatTile extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: cs.onSurface,
               ),
             ),
@@ -342,7 +342,7 @@ class _A2ZStepperState extends State<A2ZStepper> {
               ],
               style: TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: cs.onSurface,
               ),
               decoration: const InputDecoration(
@@ -377,7 +377,7 @@ class _A2ZStepperState extends State<A2ZStepper> {
                         '${widget.value}',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: _enabled ? cs.onSurface : cs.onSurfaceVariant,
                           height: 1.15,
                         ),

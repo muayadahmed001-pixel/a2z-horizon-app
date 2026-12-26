@@ -44,7 +44,7 @@ class _AdminControlsViewState extends State<AdminControlsView> with SingleTicker
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الضوابط والرقابة التشغيلية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('الضوابط والرقابة التشغيلية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         leading: widget.onBack != null
             ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: widget.onBack)
             : null,
@@ -130,7 +130,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('الحدود التشغيلية — سقوف العمليات المالية', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          Text('الحدود التشغيلية — سقوف العمليات المالية', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5)),
                           SizedBox(height: 2),
                           Text(
                             'سقوف يومية وشهرية بالمكافئ الدولاري — تُفحص داخل معاملة القيد نفسها لمنع التجاوز بالتزامن',
@@ -179,7 +179,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                             Expanded(
                               child: Text(
                                 r.operationLabel,
-                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                               ),
                             ),
                             Container(
@@ -192,7 +192,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                                 r.active ? 'مفعّلة' : 'معطلة',
                                 style: TextStyle(
                                   fontSize: 10,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: r.active ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                                 ),
                               ),
@@ -210,7 +210,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                               Text(' • التوثيق: ${r.kycStatus == "VERIFIED" ? "موثّق" : "غير موثّق"}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
                             ],
                             if (r.subjectType != null) ...[
-                              Text(' • الكيان: ${r.subjectType == "MERCHANT" ? "تاجر" : "عميل"}', style: TextStyle(fontSize: 11, color: A2Z.primaryOf(context), fontWeight: FontWeight.w800)),
+                              Text(' • الكيان: ${r.subjectType == "MERCHANT" ? "تاجر" : "عميل"}', style: TextStyle(fontSize: 11, color: A2Z.primaryOf(context), fontWeight: FontWeight.w600)),
                             ],
                           ],
                         ),
@@ -222,7 +222,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('السقف الأعلى المسموح:', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
-                                Text('${Money.fmtInt(r.maxAmountUsd.round())}\$ أمريكي', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context))),
+                                Text('${Money.fmtInt(r.maxAmountUsd.round())}\$ أمريكي', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context))),
                               ],
                             ),
                             if (r.minAmountUsd > 0)
@@ -230,7 +230,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text('الحد الأدنى للعملية:', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
-                                  Text('${Money.fmtInt(r.minAmountUsd.round())}\$ (One Cash)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: A2Z.warnOf(context))),
+                                  Text('${Money.fmtInt(r.minAmountUsd.round())}\$ (One Cash)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.warnOf(context))),
                                 ],
                               ),
                             ElevatedButton.icon(
@@ -242,7 +242,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                               ),
                               onPressed: () => _showEditLimitModal(context, r),
                               icon: const Icon(Icons.edit, size: 14),
-                              label: const Text('تعديل الحد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                              label: const Text('تعديل الحد', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                             ),
                           ],
                         ),
@@ -289,7 +289,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                   child: Container(width: 40, height: 4, decoration: BoxDecoration(color: A2Z.lineOf(context), borderRadius: BorderRadius.circular(2))),
                 ),
                 const SizedBox(height: 16),
-                Text('تعديل حد «${r.operationLabel}»', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                Text('تعديل حد «${r.operationLabel}»', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                 const SizedBox(height: 2),
                 Text('الدورة: ${r.period} • الحساب بالمكافئ الدولاري الموحد', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                 const SizedBox(height: 16),
@@ -302,7 +302,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
                 ),
                 const SizedBox(height: 12),
 
@@ -315,13 +315,13 @@ class _LimitsTabState extends State<_LimitsTab> {
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                 ),
                 const SizedBox(height: 12),
 
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('القاعدة مفعّلة — تفحص كل عملية', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                  title: const Text('القاعدة مفعّلة — تفحص كل عملية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   subtitle: Text('عند التعطيل لن يتم اعتراض العمليات بهذا السقف', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                   value: active,
                   activeThumbColor: A2Z.okOf(context),
@@ -370,7 +370,7 @@ class _LimitsTabState extends State<_LimitsTab> {
                       messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
                     }
                   },
-                  child: const Text('حفظ الحد التشغيلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                  child: const Text('حفظ الحد التشغيلي', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                 ),
               ],
             ),
@@ -389,7 +389,7 @@ class _LimitsTabState extends State<_LimitsTab> {
           children: [
             Icon(SectionHead.iconForEmoji(icon), size: 20, color: col), // QA: أيقونة Material بدل إيموجي
             const SizedBox(height: 4),
-            Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: col), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(value, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: col), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(label, style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
           ],
         ),
@@ -454,7 +454,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('قائمة العقوبات والحظر المالي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          Text('قائمة العقوبات والحظر المالي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5)),
                           SizedBox(height: 2),
                           Text(
                             'كل اسم هنا يُحظر فوراً من أي عملية إيداع أو تحويل أو سحب — تُفحص القائمة قبل كل عملية',
@@ -476,7 +476,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('إدراج شخص في قائمة العقوبات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                      const Text('إدراج شخص في قائمة العقوبات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                       const SizedBox(height: 10),
                       TextField(
                         controller: _nameCtrl,
@@ -499,7 +499,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                         ),
                         onPressed: () => _confirmAdd(context),
                         icon: const Icon(Icons.block, size: 16),
-                        label: const Text('إدراج في القائمة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                        label: const Text('إدراج في القائمة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                       ),
                     ],
                   ),
@@ -518,7 +518,7 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                         children: [
                           Icon(SectionHead.iconForEmoji('🛡️'), size: 32, color: A2Z.okOf(context)),
                           const SizedBox(height: 8),
-                          const Text('القائمة نظيفة — لا أسماء محظورة حالياً', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                          const Text('القائمة نظيفة — لا أسماء محظورة حالياً', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                           const SizedBox(height: 2),
                           Text('كل عمليات المنصة تخضع للفحص التلقائي قبل التنفيذ', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                         ],
@@ -534,12 +534,12 @@ class _SanctionsTabState extends State<_SanctionsTab> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.35))),
                     child: ListTile(
                       leading: CircleAvatar(backgroundColor: A2Z.badSoftOf(context), child: Icon(SectionHead.iconForEmoji('🚫'), size: 16, color: A2Z.destructiveOf(context))),
-                      title: Text(s.fullName.isNotEmpty ? s.fullName : s.phone, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                      title: Text(s.fullName.isNotEmpty ? s.fullName : s.phone, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                       subtitle: Text('${s.country} • السبب: ${s.reason}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
                       trailing: TextButton(
                         style: TextButton.styleFrom(foregroundColor: A2Z.destructiveOf(context)),
                         onPressed: () => _confirmRemove(context, s),
-                        child: const Text('إزالة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+                        child: const Text('إزالة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
                       ),
                     ),
                   );
@@ -677,7 +677,7 @@ class _RatesTabState extends State<_RatesTab> {
                         children: [
                           Icon(SectionHead.iconForEmoji('💱'), size: 20, color: A2Z.primaryOf(context)),
                           SizedBox(width: 8),
-                          Text('تحديث أسعار الصرف (FX)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                          Text('تحديث أسعار الصرف (FX)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -717,7 +717,7 @@ class _RatesTabState extends State<_RatesTab> {
                         controller: _fxRateCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(labelText: 'سعر الصرف المعتمد', border: OutlineInputBorder(), isDense: true),
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton(
@@ -742,7 +742,7 @@ class _RatesTabState extends State<_RatesTab> {
                             messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
                           }
                         },
-                        child: const Text('تحديث سعر الصرف وحساب العكسي', style: TextStyle(fontWeight: FontWeight.w900)),
+                        child: const Text('تحديث سعر الصرف وحساب العكسي', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
                     ],
                   ),
@@ -762,7 +762,7 @@ class _RatesTabState extends State<_RatesTab> {
                         children: [
                           Icon(SectionHead.iconForEmoji('🪙'), size: 20, color: A2Z.primaryOf(context)),
                           SizedBox(width: 8),
-                          Text('تحديث سعر غرام المعدن الرسمي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                          Text('تحديث سعر غرام المعدن الرسمي', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -801,7 +801,7 @@ class _RatesTabState extends State<_RatesTab> {
                         controller: _metalPriceCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(labelText: 'السعر للغرام الواحد', border: OutlineInputBorder(), isDense: true),
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton(
@@ -826,7 +826,7 @@ class _RatesTabState extends State<_RatesTab> {
                             messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
                           }
                         },
-                        child: const Text('تحديث سعر المعدن', style: TextStyle(fontWeight: FontWeight.w900)),
+                        child: const Text('تحديث سعر المعدن', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
                     ],
                   ),
@@ -842,7 +842,7 @@ class _RatesTabState extends State<_RatesTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('أسعار الصرف الرسمية:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      const Text('أسعار الصرف الرسمية:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
@@ -853,13 +853,13 @@ class _RatesTabState extends State<_RatesTab> {
                             decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(8)),
                             child: Text(
                               '${r.fromCurrency} → ${r.toCurrency}: ${r.rate >= 1 ? r.rate.toStringAsFixed(2) : r.rate.toStringAsFixed(5)}',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'monospace'),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'monospace'),
                             ),
                           );
                         }).toList(),
                       ),
                       const Divider(height: 20),
-                      const Text('أسعار المعادن للغرام:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      const Text('أسعار المعادن للغرام:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
@@ -875,7 +875,7 @@ class _RatesTabState extends State<_RatesTab> {
                               '${m.metalType == "GOLD" ? "ذهب" : "فضة"} (${m.currency}): ${Money.fmt((m.pricePerGram * 100).round(), cur: m.currency)}',
                               style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: m.metalType == 'GOLD' ? A2Z.warnOf(context) : A2Z.inkSoftOf(context),
                               ),
                             ),
@@ -935,7 +935,7 @@ class _HaltsTab extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('سجل قاطع الدائرة وحالات التوقف', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          Text('سجل قاطع الدائرة وحالات التوقف', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5)),
                           SizedBox(height: 2),
                           Text(
                             'أي فشل في أي فحص رقابي يوقف النظام فوراً لحماية الأمانات — السجلات خالدة ولا تُمحى',
@@ -957,7 +957,7 @@ class _HaltsTab extends StatelessWidget {
                       children: [
                         Icon(SectionHead.iconForEmoji('🟢'), size: 38, color: A2Z.okOf(context)),
                         const SizedBox(height: 12),
-                        const Text('لا حالات توقف — قاطع الدائرة سليم والنظام يعمل بنجاح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                        const Text('لا حالات توقف — قاطع الدائرة سليم والنظام يعمل بنجاح', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         const SizedBox(height: 4),
                         Text('لم يتم تسجيل أي تعليق أو خرق محاسبي في دفتر الأستاذ', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                       ],
@@ -986,10 +986,10 @@ class _HaltsTab extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-               Text(isResolved ? '✔' : '', style: const TextStyle(fontSize: 18)),
+               Text(isResolved ? '✓' : '', style: const TextStyle(fontSize: 18)),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(checkName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                                child: Text(checkName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1001,7 +1001,7 @@ class _HaltsTab extends StatelessWidget {
                                   isResolved ? 'معالَج' : 'توقف نشط',
                                   style: TextStyle(
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: isResolved ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                                   ),
                                 ),
@@ -1026,7 +1026,7 @@ class _HaltsTab extends StatelessWidget {
                                   messenger.showSnackBar(SnackBar(content: Text('تعذر حفظ الضابط — تحقق من الاتصال وحاول مجدداً'), backgroundColor: A2Z.destructiveOf(context)));
                                 }
                               },
-                              child: const Text('معالجة التوقف وإعادة التشغيل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                              child: const Text('معالجة التوقف وإعادة التشغيل', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                             ),
                           ],
                         ],
@@ -1237,7 +1237,7 @@ class _OpsFallbackTabState extends State<_OpsFallbackTab> {
                         Text(
                           _topupEnabled ? 'تغذية الحساب مفعّلة' : 'التغذية موقوفة — نقدي فقط',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 14.5,
                             color: _topupEnabled ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                           ),
@@ -1295,12 +1295,12 @@ class _OpsFallbackTabState extends State<_OpsFallbackTab> {
             Expanded(
               child: Text(
                 'السقوف اليومية (احتياط الأدمن)',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context)),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context)),
               ),
             ),
             Text(
               '0 = بلا سقف',
-              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.ink3Of(context)),
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.ink3Of(context)),
             ),
           ],
         ),
@@ -1316,7 +1316,7 @@ class _OpsFallbackTabState extends State<_OpsFallbackTab> {
                 controller: _capCtrls[key],
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 textAlign: TextAlign.right,
-                style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 14),
+                style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14),
                 decoration: InputDecoration(
                   labelText: _capLabels[key],
                   hintText: _capHints[key],
@@ -1420,7 +1420,7 @@ class _ProductTemplatesCardState extends State<_ProductTemplatesCard> {
               Icon(Icons.category_rounded, size: 20, color: A2Z.primaryOf(context)),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('قوالب إدخال المنتجات — حدود الصور لكل نشاط', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                child: Text('قوالب إدخال المنتجات — حدود الصور لكل نشاط', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
               ),
             ],
           ),
@@ -1437,7 +1437,7 @@ class _ProductTemplatesCardState extends State<_ProductTemplatesCard> {
                   Expanded(
                     child: Text(
                       t.label,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)),
                     ),
                   ),
                   Text(
@@ -1457,7 +1457,7 @@ class _ProductTemplatesCardState extends State<_ProductTemplatesCard> {
                   ),
                   Text(
                     '${photoLimitForTemplate(t.id, settings)}',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: A2Z.primaryOf(context)),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context)),
                   ),
                   IconButton(
                     tooltip: 'زيادة حد الصور',

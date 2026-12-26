@@ -189,7 +189,7 @@ class _MethodStep3ViewState extends State<MethodStep3View> {
       appBar: AppBar(
         title: const Text(
           '٣. التسعير والتكلفة (التجزئة والجملة)',
-          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
         ),
         // v16.40 (بلاغ العميل): حُذف شريح «واجهة العميل» من الزاوية اليسرى —
         // البحث وزر الباركود بنفس الصف هما إجراء الشاشة، ومعاينة العميل تُفتح
@@ -803,7 +803,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                     ),
@@ -832,7 +832,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                               text: '${Money.fmt(profit)} ر.ي',
                               style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 color: profit >= 0
                                     ? k123Emerald
                                     : A2Z.destructiveOf(context),
@@ -882,7 +882,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                         : 'اضغط للتسعير',
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: (p.active == 1 && p.price > 0)
                           ? A2Z.okOf(context)
                           : A2Z.warnOf(context),
@@ -925,7 +925,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 color: A2Z.commerceOf(context),
                               ),
                             ),
@@ -1068,7 +1068,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                     ),
@@ -1089,7 +1089,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         'سعر كل مقاس / لون',
         style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w600,
           color: A2Z.inkOf(context),
         ),
       ),
@@ -1112,7 +1112,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.inkOf(context),
                     ),
                   ),
@@ -1143,7 +1143,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         'أسعار خيارات الكمية:',
         style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w600,
           color: A2Z.inkOf(context),
         ),
       ),
@@ -1166,7 +1166,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.inkOf(context),
                     ),
                   ),
@@ -1187,7 +1187,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
           'أسعار الإضافات والتوابع:',
           style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             color: A2Z.inkOf(context),
           ),
         ),
@@ -1216,7 +1216,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                     ),
@@ -1257,7 +1257,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     'الحد الأدنى للبيع (إعداد واحد يفعّل الطريقتين)',
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: darkOrange,
                     ),
                   ),
@@ -1277,7 +1277,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     'بالمبلغ أو بالجرام',
                     style: TextStyle(
                       fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: midOrange,
                     ),
                   ),
@@ -1395,7 +1395,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: orange,
                           ),
                         ),
@@ -1430,21 +1430,13 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         decoration: BoxDecoration(
           color: selected ? A2Z.commerceOf(context) : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: A2Z.commerceOf(context).withValues(alpha: 0.25),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
+          boxShadow: selected ? A2ZShadow.card(context) : null,
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             color: selected
                 ? A2Z.onCommerceOf(context)
                 : A2Z.inkSoftOf(context),
@@ -1467,7 +1459,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
         unitsTitle,
         style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w600,
           color: A2Z.inkOf(context),
         ),
       ),
@@ -1492,7 +1484,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                   info.multiUnits[i].name,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkOf(context),
                   ),
                 ),
@@ -1555,7 +1547,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
           'أسعار الإضافات الاختيارية:',
           style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             color: A2Z.inkOf(context),
           ),
         ),
@@ -1584,7 +1576,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                     ),
@@ -1634,7 +1626,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
       borderRadius: BorderRadius.circular(10),
       style: TextStyle(
         fontSize: 12,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
         color: A2Z.inkOf(context),
       ),
       decoration: InputDecoration(
@@ -1688,7 +1680,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
       builder: (ctx) => AlertDialog(
         title: const Text(
           'إضافة وحدة شراء',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         content: TextField(
           controller: ctrl,
@@ -1734,7 +1726,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 10,
-            fontWeight: highlight ? FontWeight.w900 : FontWeight.w700,
+            fontWeight: highlight ? FontWeight.w600 : FontWeight.w700,
             color: highlight ? A2Z.commerceOf(context) : A2Z.ink3Of(context),
           ),
         ),
@@ -1772,7 +1764,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
       ],
       style: TextStyle(
         fontSize: dense ? 12 : 13,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
         color: A2Z.inkOf(context),
       ),
       decoration: InputDecoration(

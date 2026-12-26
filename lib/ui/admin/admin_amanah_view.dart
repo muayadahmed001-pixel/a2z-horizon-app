@@ -93,13 +93,7 @@ class AdminAmanahView extends StatelessWidget {
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0D3A7A).withValues(alpha: 0.4),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: A2ZShadow.raised(context),
       ),
       padding: EdgeInsets.all(20),
       child: Column(
@@ -119,7 +113,7 @@ class AdminAmanahView extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'الأمانة — كل رصيد رقمي عندنا مغطى بفلوس حقيقية',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
                           ),
                         ),
                       ],
@@ -141,7 +135,7 @@ class AdminAmanahView extends StatelessWidget {
                 ),
                 onPressed: () => _openCertificateSheet(context, data),
                 icon: const Icon(Icons.print, size: 16),
-                label: const Text('شهادة التغطية', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+                label: const Text('شهادة التغطية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
               ),
             ],
           ),
@@ -179,7 +173,7 @@ class AdminAmanahView extends StatelessWidget {
                             : 'انتبه: هناك عملة لم تتطابق تغطيتها بالكامل — راجع الدفتر',
                         style: TextStyle(
                           color: data.allCovered ? const Color(0xFFD1FAE5) : A2Z.warnOf(context), // v16.42: تحذير الهوية بدل كهرمان FEF3C7
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 12.5,
                         ),
                       ),
@@ -201,7 +195,7 @@ class AdminAmanahView extends StatelessWidget {
                   ),
                   child: Text(
                     data.verificationSeal,
-                    style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontFamily: 'monospace', fontWeight: FontWeight.w800),
+                    style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontFamily: 'monospace', fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -235,7 +229,7 @@ class AdminAmanahView extends StatelessWidget {
                   children: data.fedToday.map((f) {
                     return Text(
                       '${Money.fmt((f['amount'] as int? ?? 0), cur: f['currency'] as String, withSymbol: true)} (${f['count']} عملية)',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                     );
                   }).toList(),
                 ),
@@ -255,7 +249,7 @@ class AdminAmanahView extends StatelessWidget {
                   children: data.beforeSettlement.map((b) {
                     return Text(
                       '${Money.fmt((b['amount'] as int? ?? 0), cur: b['currency'] as String, withSymbol: true)} (${b['merchants']} تاجر)',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.warnOf(context), fontFamily: 'monospace'),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: A2Z.warnOf(context), fontFamily: 'monospace'),
                     );
                   }).toList(),
                 ),
@@ -275,7 +269,7 @@ class AdminAmanahView extends StatelessWidget {
                   children: data.burned.map((b) {
                     return Text(
                       '${Money.fmt((b['total'] as int? ?? 0), cur: b['currency'] as String, withSymbol: true)} (${b['batches']} دفعة)',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.destructiveOf(context), fontFamily: 'monospace'),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: A2Z.destructiveOf(context), fontFamily: 'monospace'),
                     );
                   }).toList(),
                 ),
@@ -295,7 +289,7 @@ class AdminAmanahView extends StatelessWidget {
                   children: data.reservedNow.map((r) {
                     return Text(
                       '${Money.fmt((r['amount'] as int? ?? 0), cur: r['currency'] as String, withSymbol: true)} (${r['count']} حجز)',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: A2Z.primaryOf(context), fontFamily: 'monospace'),
                     );
                   }).toList(),
                 ),
@@ -332,7 +326,7 @@ class AdminAmanahView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.inkOf(context))),
+                    Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.inkOf(context))),
                     Text(sub, style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context))),
                   ],
                 ),
@@ -367,14 +361,14 @@ class AdminAmanahView extends StatelessWidget {
                       ),
                       child: Text(
                         c.currency,
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: A2Z.primaryOf(context)),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.primaryOf(context)),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text('حساب الناس بعملة ${c.currency}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                    Text('حساب الناس بعملة ${c.currency}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
                   ],
                 ),
-                StatusChip(c.covered ? 'متطابقة تماماً ✓' : 'يوجد فرق ⚠️', tone: c.covered ? 'ok' : 'warn', small: true),
+                StatusChip(c.covered ? 'متطابقة تماماً ✓' : 'يوجد فرق', tone: c.covered ? 'ok' : 'warn', small: true),
               ],
             ),
             const SizedBox(height: 12),
@@ -393,7 +387,7 @@ class AdminAmanahView extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt(c.owedToPeople, cur: c.currency, withSymbol: true),
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context), fontFamily: 'monospace'),
                         ),
                       ],
                     ),
@@ -411,7 +405,7 @@ class AdminAmanahView extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           Money.fmt(c.coveringPeople, cur: c.currency, withSymbol: true),
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.okOf(context), fontFamily: 'monospace'),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.okOf(context), fontFamily: 'monospace'),
                         ),
                       ],
                     ),
@@ -515,10 +509,10 @@ class AdminAmanahView extends StatelessWidget {
                     children: [
                       Icon(SectionHead.iconForEmoji('🪙'), size: 18, color: A2Z.primaryOf(context)),
                       SizedBox(width: 8),
-                      Text('ذهب الناس وفضتهم عندنا بالخزائن', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkOf(context))),
+                      Text('ذهب الناس وفضتهم عندنا بالخزائن', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkOf(context))),
                     ],
                   ),
-                  StatusChip(metalsMatched ? 'غرام بغرام ✓' : 'فرق بالغرامات ⚠️', tone: metalsMatched ? 'ok' : 'warn', small: true),
+                  StatusChip(metalsMatched ? 'غرام بغرام ✓' : 'فرق بالغرامات', tone: metalsMatched ? 'ok' : 'warn', small: true),
                 ],
               ),
               const SizedBox(height: 10),
@@ -532,7 +526,7 @@ class AdminAmanahView extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('ذهب الناس أمانة', style: TextStyle(fontSize: 10.5, color: A2Z.warnOf(context))),
-                          Text('${goldGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.warnOf(context), fontFamily: 'monospace')),
+                          Text('${goldGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.warnOf(context), fontFamily: 'monospace')),
                           Text('بالخزائن: ${vaultGold.toStringAsFixed(3)} غ', style: TextStyle(fontSize: 9.5, color: A2Z.warnOf(context))),
                         ],
                       ),
@@ -547,7 +541,7 @@ class AdminAmanahView extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('فضة الناس أمانة', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
-                          Text('${silverGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
+                          Text('${silverGrams.toStringAsFixed(3)} غ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
                           Text('بالخزائن: ${vaultSil.toStringAsFixed(3)} غ', style: TextStyle(fontSize: 9.5, color: A2Z.inkSoftOf(context))),
                         ],
                       ),
@@ -579,7 +573,7 @@ class AdminAmanahView extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('نقاط المكافآت المستحقة للناس', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: A2Z.inkOf(context))),
+                      Text('نقاط المكافآت المستحقة للناس', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkOf(context))),
                       Text('عند $holders مستخدم • مغطاة من عمولات المنصة', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
                     ],
                   ),
@@ -588,7 +582,7 @@ class AdminAmanahView extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('${Money.fmtInt(pts)} نقطة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primaryOf(context), fontFamily: 'monospace')),
+                  Text('${Money.fmtInt(pts)} نقطة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.primaryOf(context), fontFamily: 'monospace')),
                   Text('\$$valUsd', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: A2Z.okOf(context), fontFamily: 'monospace')),
                 ],
               ),
@@ -610,7 +604,7 @@ class AdminAmanahView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-     Text(' كيف تقرأ هذه الشاشة؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: A2Z.primaryOf(context))),
+     Text(' كيف تقرأ هذه الشاشة؟', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.primaryOf(context))),
           SizedBox(height: 6),
           Text('• التغذية اليوم: كل الأموال التي شحنها العملاء اليوم عبر البنوك والمحافظ للدخول في النظام.', style: TextStyle(fontSize: 11, color: A2Z.primaryOf(context), height: 1.4)),
           Text('• قاعد قبل التسوية: أرباح ومستحقات التجار الجالسة بأمان حتى يطلبوا سحبها كفلوس حقيقية.', style: TextStyle(fontSize: 11, color: A2Z.primaryOf(context), height: 1.4)),
@@ -655,7 +649,7 @@ class AdminAmanahView extends StatelessWidget {
                     Icon(Icons.verified, color: A2Z.primaryOf(context), size: 44),
                     const SizedBox(height: 8),
                     Text('منصة A2Z للمحافظ الرقمية', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: A2Z.primaryOf(context))),
-                    Text('شهادة تغطية الرصيد والأمانة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                    Text('شهادة تغطية الرصيد والأمانة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                     Text('تُصدر آلياً من دفاتر النظام المحاسبية الخالدة', style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
                     const SizedBox(height: 14),
                     Container(
@@ -676,17 +670,17 @@ class AdminAmanahView extends StatelessWidget {
                         TableRow(
                           decoration: BoxDecoration(color: A2Z.inkOf(context)),
                           children: [
-                            Padding(padding: const EdgeInsets.all(8), child: Text('العملة', style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w800, fontSize: 11))),
-                            Padding(padding: const EdgeInsets.all(8), child: Text('رصيد الناس', style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w800, fontSize: 11))),
-                            Padding(padding: const EdgeInsets.all(8), child: Text('التغطية الحقيقية', style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w800, fontSize: 11))),
-                            Padding(padding: const EdgeInsets.all(8), child: Text('الحالة', style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w800, fontSize: 11))),
+                            Padding(padding: const EdgeInsets.all(8), child: Text('العملة', style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w600, fontSize: 11))),
+                            Padding(padding: const EdgeInsets.all(8), child: Text('رصيد الناس', style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w600, fontSize: 11))),
+                            Padding(padding: const EdgeInsets.all(8), child: Text('التغطية الحقيقية', style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w600, fontSize: 11))),
+                            Padding(padding: const EdgeInsets.all(8), child: Text('الحالة', style: TextStyle(color: A2Z.surfaceOf(context), fontWeight: FontWeight.w600, fontSize: 11))),
                           ],
                         ),
                         ...data.currencies.map((c) {
                           final bool matched = c.owedToPeople == c.coveringPeople;
                           return TableRow(
                             children: [
-                              Padding(padding: const EdgeInsets.all(8), child: Text(c.currency, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11))),
+                              Padding(padding: const EdgeInsets.all(8), child: Text(c.currency, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11))),
                               Padding(padding: const EdgeInsets.all(8), child: Text(Money.fmt(c.owedToPeople), style: const TextStyle(fontSize: 11, fontFamily: 'monospace'))),
                               Padding(padding: const EdgeInsets.all(8), child: Text(Money.fmt(c.coveringPeople), style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: A2Z.okOf(context)))),
                               // الحالة تُحسب من الأرقام الفعلية — لا تُكتب «مطابقة» ثابتة
@@ -694,7 +688,7 @@ class AdminAmanahView extends StatelessWidget {
                                 padding: const EdgeInsets.all(8),
                                 child: Text(
                                   matched ? 'مطابقة ✓' : 'غير مطابقة ✗',
-                                  style: TextStyle(color: matched ? A2Z.okOf(context) : A2Z.destructiveOf(context), fontWeight: FontWeight.w800, fontSize: 11),
+                                  style: TextStyle(color: matched ? A2Z.okOf(context) : A2Z.destructiveOf(context), fontWeight: FontWeight.w600, fontSize: 11),
                                 ),
                               ),
                             ],
@@ -741,7 +735,7 @@ class AdminAmanahView extends StatelessWidget {
                   }
                 },
                 icon: const Icon(Icons.copy_all_rounded),
-                label: const Text('نسخ نص الشهادة إلى الحافظة', style: TextStyle(fontWeight: FontWeight.w900)),
+                label: const Text('نسخ نص الشهادة إلى الحافظة', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),

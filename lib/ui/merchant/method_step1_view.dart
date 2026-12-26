@@ -178,7 +178,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       builder: (ctx) => AlertDialog(
         title: const Text(
           'إضافة قسم جديد',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         content: TextField(
           controller: ctrl,
@@ -375,7 +375,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     });
     toast(
       context,
-      r.ok ? 'تم الحفظ! انتقل لإدارة الكمية والتسعير' : r.message,
+      r.ok ? 'تم الحفظ — انتقل لإدارة الكمية والتسعير' : r.message,
       error: !r.ok,
     );
     if (r.ok) await _reload();
@@ -452,7 +452,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       appBar: AppBar(
         title: const Text(
           '١. إدخال المنتج',
-          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
         ),
         // v16.40 (بلاغ العميل): حُذف شريح «٢. الكميات» من الزاوية اليسرى — التنقل
         // بين الخطوات يتم من بوابة التاجر فقط، والشاشة تحتفظ بمسار إدخال واحد نظيف.
@@ -506,7 +506,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.commerceDeepOf(context),
                     ),
                   ),
@@ -527,7 +527,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                       'إلغاء',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.commerceOf(context),
                       ),
                     ),
@@ -563,7 +563,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                 'أولاً: بيانات المنتج الأساسية',
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.inkOf(context),
                 ),
               ),
@@ -663,7 +663,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                                   '+ قسم',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     color: A2Z.commerceOf(context),
                                   ),
                                 ),
@@ -727,7 +727,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                         : 'تجهيز المنتج تلقائياً',
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.inkOf(context),
                     ),
                   ),
@@ -751,7 +751,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                     : 'إعداد البيع المقترح: ${detected.shortName}',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.okOf(context),
                 ),
               ),
@@ -770,7 +770,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                 'ثانياً: تفاصيل المنتج',
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.inkOf(context),
                 ),
               ),
@@ -860,7 +860,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                 ),
@@ -886,7 +886,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                       'الأصناف المدخلة (${_products.length})',
                       style: TextStyle(
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                     ),
@@ -1027,7 +1027,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 8,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -1084,7 +1084,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkOf(context),
                   ),
                 ),

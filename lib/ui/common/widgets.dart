@@ -47,6 +47,7 @@ class SectionHead extends StatelessWidget {
       case '💬': return Icons.chat_bubble_outline_rounded;
       case '💰': return Icons.monetization_on_rounded;
       case '💳': return Icons.credit_card_rounded;
+      case '💵': return Icons.payments_rounded;
       case '🔑': return Icons.vpn_key_rounded;
       case '🥇': return Icons.workspace_premium_rounded;
       case '🛵': return Icons.two_wheeler_rounded;
@@ -132,7 +133,7 @@ class SectionHead extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
                 if (sub != null && sub!.isNotEmpty)
                   Text(sub!, style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context), height: 1.5), maxLines: 2, overflow: TextOverflow.ellipsis),
               ],
@@ -182,7 +183,7 @@ class StatTile extends StatelessWidget {
           const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: tone ?? A2Z.inkOf(context), fontFamily: 'A2Z')),
+            child: Text(value, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17, color: tone ?? A2Z.inkOf(context), fontFamily: 'A2Z')),
           ),
           if (sub != null) Text(sub!, style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context))),
         ],
@@ -268,7 +269,7 @@ class EmptyState extends StatelessWidget {
               child: Icon(iconData, size: 34, color: cs.primary),
             ),
             const SizedBox(height: 14),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15), textAlign: TextAlign.center),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15), textAlign: TextAlign.center),
             if (sub != null) ...[
               const SizedBox(height: 6),
               Text(sub!, style: TextStyle(fontSize: 12.5, color: A2Z.ink3Of(context), height: 1.6), textAlign: TextAlign.center),
@@ -319,7 +320,7 @@ class KV extends StatelessWidget {
           Flexible(
             child: Text(
               v,
-              style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: vColor ?? A2Z.inkOf(context), fontFamily: 'A2Z'),
+              style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w600 : FontWeight.w500, color: vColor ?? A2Z.inkOf(context), fontFamily: 'A2Z'),
             ),
           ),
         ],
@@ -503,7 +504,7 @@ class TxRow extends StatelessWidget {
                 Text(
                   '${isCredit ? '+' : '-'}${Money.fmt(amount.abs())}',
                   style: TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13,
                     color: isCredit ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                     fontFamily: 'A2Z',
@@ -597,7 +598,7 @@ class PortalSwitchPill extends StatelessWidget {
                     const Expanded(
                       child: Text(
                         'بواباتك — اختر لوحة العمل',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                       ),
                     ),
                   ],
@@ -631,7 +632,7 @@ class PortalSwitchPill extends StatelessWidget {
                       title: Text(
                         title + (isCurrent ? ' — الحالية' : ''),
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 13.5,
                           color: dark ? const Color(0xFFEAF1FB) : A2Z.inkOf(context),
                         ),
@@ -687,13 +688,7 @@ class PortalSwitchPill extends StatelessWidget {
             gradient: A2Z.brandGradient,
             borderRadius: BorderRadius.circular(A2Z.rMd),
             border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: A2Z.primary.withValues(alpha: 0.35),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            boxShadow: A2ZShadow.card(context),
           ),
           alignment: Alignment.center,
           child: Row(
@@ -708,7 +703,7 @@ class PortalSwitchPill extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 11,
                   ),
                 ),
@@ -753,12 +748,12 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
       decoration: BoxDecoration(
         gradient: isNight
             ? const LinearGradient(
-                colors: [Color(0xFF061426), Color(0xFF0A192F), Color(0xFF0F2B48)],
+                colors: [Color(0xFF061426), Color(0xFF0A192F), A2Z.nightCard],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               )
             : const LinearGradient(
-                colors: [Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1976D2)],
+                colors: [A2Z.gradC, A2Z.gradB, A2Z.primary],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
@@ -768,13 +763,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
             width: 1,
           ),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: (isNight ? Colors.black : const Color(0xFF0D47A1)).withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        boxShadow: A2ZShadow.card(context),
       ),
       child: SafeArea(
         bottom: false,
@@ -813,14 +802,14 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                             child: Container(
                               padding: const EdgeInsets.all(3),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEF4444),
+                                color: A2Z.destructive,
                                 shape: BoxShape.circle,
                                 border: Border.all(color: Colors.white, width: 1.5),
                               ),
                               constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
                               child: Text(
                                 '$unreadCount',
-                                style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
+                                style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w600),
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -870,7 +859,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                 child: Center(
                   child: ShaderMask(
                     shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Colors.white, Color(0xFFE3F2FD), Color(0xFF90CAF9)],
+                      colors: [Colors.white, A2Z.royalSoft, Color(0xFF90CAF9)],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                     ).createShader(bounds),
@@ -879,7 +868,7 @@ class A2ZHeader extends StatelessWidget implements PreferredSizeWidget {
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 27,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontStyle: FontStyle.italic,
                         letterSpacing: 3,
                         fontFamily: 'A2Z',
@@ -967,7 +956,7 @@ class A2ZSideDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF0A1F44),
+      backgroundColor: A2Z.navyDark,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -985,7 +974,7 @@ class A2ZSideDrawer extends StatelessWidget {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF153A60),
+                      color: A2Z.nightCard2,
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xFF90CAF9), width: 1.5),
                     ),
@@ -997,7 +986,7 @@ class A2ZSideDrawer extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(userName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                        Text(userName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
                         const SizedBox(height: 3),
                         Text(userPhone, style: const TextStyle(color: Color(0xFF90CAF9), fontSize: 12, fontFamily: 'A2Z')),
                         const SizedBox(height: 4),
@@ -1040,7 +1029,7 @@ class A2ZSideDrawer extends StatelessWidget {
                   if (availablePortals.length > 1) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      child: Text('بواباتك — بدّل بضغطة واحدة', style: TextStyle(color: const Color(0xFF90CAF9).withValues(alpha: 0.9), fontSize: 11, fontWeight: FontWeight.w900)),
+                      child: Text('بواباتك — اختر البوابة', style: TextStyle(color: const Color(0xFF90CAF9).withValues(alpha: 0.9), fontSize: 11, fontWeight: FontWeight.w600)),
                     ),
                     ...availablePortals.map((p) {
                       final meta = _portalMeta[p] ?? {'title': p, 'icon': Icons.apps_rounded, 'sub': ''};
@@ -1049,7 +1038,7 @@ class A2ZSideDrawer extends StatelessWidget {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 6),
                         decoration: BoxDecoration(
-                          color: isCurrent ? const Color(0xFF1976D2).withValues(alpha: 0.25) : const Color(0xFF0F2B48),
+                          color: isCurrent ? A2Z.primary.withValues(alpha: 0.25) : A2Z.nightCard,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: isCurrent ? const Color(0xFF64B5F6) : const Color(0xFF1E3A8A)),
                         ),
@@ -1059,13 +1048,13 @@ class A2ZSideDrawer extends StatelessWidget {
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: isCurrent ? const Color(0xFF1976D2).withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.06),
+                              color: isCurrent ? A2Z.primary.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.06),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
                             child: Icon(portalIcon, color: isCurrent ? const Color(0xFF64B5F6) : Colors.white70, size: 20),
                           ),
-                          title: Text(meta['title']! as String, style: TextStyle(color: isCurrent ? const Color(0xFF90CAF9) : Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          title: Text(meta['title']! as String, style: TextStyle(color: isCurrent ? const Color(0xFF90CAF9) : Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5)),
                           subtitle: Text(meta['sub']! as String, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10.5)),
                           trailing: isCurrent ? const Icon(Icons.check_circle, color: Color(0xFF64B5F6), size: 18) : const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 12),
                           onTap: () => onSelectPortal?.call(p),
@@ -1101,7 +1090,7 @@ class A2ZSideDrawer extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('تسجيل الخروج', style: TextStyle(fontWeight: FontWeight.w800)),
+                label: const Text('تسجيل الخروج', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ),
           ],
@@ -1129,14 +1118,14 @@ class _DrawerItem extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: const Color(0xFF153A60),
+          color: A2Z.nightCard2,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: const Color(0xFF1E3A8A)),
         ),
         alignment: Alignment.center,
         child: Icon(iconData, size: 18, color: const Color(0xFF90CAF9)),
       ),
-      title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
+      title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5)),
       subtitle: Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11)),
       trailing: const Icon(Icons.arrow_forward_rounded, color: Color(0xFF90CAF9), size: 16), // في RTL يشير يساراً = «اذهب»
     );
@@ -1193,7 +1182,7 @@ class SubPageHeader extends StatelessWidget {
                     Expanded(
                       child: Text(
                         title,
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(context)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1345,11 +1334,11 @@ class QrVisual extends StatelessWidget {
         errorCorrectionLevel: QrErrorCorrectLevel.M,
         eyeStyle: const QrEyeStyle(
           eyeShape: QrEyeShape.square,
-          color: Color(0xFF0A1F44),
+          color: A2Z.navyDark,
         ),
         dataModuleStyle: const QrDataModuleStyle(
           dataModuleShape: QrDataModuleShape.square,
-          color: Color(0xFF0A1F44),
+          color: A2Z.navyDark,
         ),
         semanticsLabel: 'رمز الدفع QR',
       ),
@@ -1424,7 +1413,7 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
             child: Text(
               'رمز الدفع الديناميكي الآمن',
               textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
             ),
           ),
         ],
@@ -1438,13 +1427,7 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: cs.primary, width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: cs.primary.withValues(alpha: 0.15),
-                  blurRadius: 16,
-                  spreadRadius: 2,
-                ),
-              ],
+              boxShadow: A2ZShadow.raised(context),
             ),
             child: QrVisual(text: payload, size: 160),
           ),
@@ -1465,7 +1448,7 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'يتجدد الرمز خلال $_secondsLeft ثانية لمنع الاحتيال 🔒',
+                  'يتجدد الرمز خلال $_secondsLeft ثانية لمنع الاحتيال',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: A2Z.ink3Of(context)),
                 ),
@@ -1473,7 +1456,7 @@ class _DynamicQrDialogState extends State<_DynamicQrDialog> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(code, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: A2Z.primary, letterSpacing: 2, fontFamily: 'A2Z')),
+          Text(code, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18, color: A2Z.primary, letterSpacing: 2, fontFamily: 'A2Z')),
           const SizedBox(height: 4),
           Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           const SizedBox(height: 8),
@@ -1507,7 +1490,7 @@ class ErrorRetryCard extends StatelessWidget {
           children: [
             Icon(Icons.error_outline_rounded, size: 48, color: cs.error),
             const SizedBox(height: 12),
-            Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cs.onSurface)),
+            Text(label, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: cs.onSurface)),
             if (error != null) ...[
               const SizedBox(height: 6),
               Text('$error', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),

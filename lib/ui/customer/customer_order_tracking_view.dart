@@ -248,7 +248,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 15.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkOf(context),
                   ),
                 ),
@@ -303,7 +303,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: cs.onPrimaryContainer,
                   ),
                 ),
@@ -333,7 +333,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 28,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: cs.primary,
                         letterSpacing: 4,
                       ),
@@ -361,7 +361,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               );
             },
             icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-            label: const Text('عرض رمز وكود QR الدوار', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+            label: const Text('عرض رمز وكود QR الدوار', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           ),
           const SizedBox(height: A2ZSpace.sm),
           Text(
@@ -438,7 +438,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontSize: 14,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.inkOf(context),
                 ),
               ),
@@ -484,13 +484,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                         color: circleColor,
                         shape: BoxShape.circle,
                         boxShadow: isCurrent
-                            ? [
-                                BoxShadow(
-                                  color: cs.primary.withValues(alpha: 0.35),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
+                            ? A2ZShadow.card(context)
                             : null,
                       ),
                       alignment: Alignment.center,
@@ -517,7 +511,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: isCurrent ? 13 : 12,
-                        fontWeight: isCurrent ? FontWeight.w900 : (isDone ? FontWeight.w700 : FontWeight.w500),
+                        fontWeight: isCurrent ? FontWeight.w600 : (isDone ? FontWeight.w700 : FontWeight.w500),
                         color: isCurrent
                             ? cs.primary
                             : (isDone ? A2Z.inkOf(context) : A2Z.ink3Of(context)),
@@ -562,7 +556,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkOf(context),
                   ),
                 ),
@@ -605,7 +599,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 14,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: A2Z.inkOf(context),
             ),
           ),
@@ -625,7 +619,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.inkOf(context),
                             ),
                           ),
@@ -638,7 +632,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                                 style: TextStyle(
                                   fontFamily: 'A2Z',
                                   fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: A2Z.ink3Of(context),
                                 ),
                               ),
@@ -652,7 +646,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                       textDirection: TextDirection.ltr,
@@ -702,7 +696,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: bold ? 14 : 12,
-              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w700,
               color: color ?? A2Z.inkOf(context),
             ),
             textDirection: TextDirection.ltr,
@@ -726,7 +720,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 13.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: A2Z.inkOf(context),
             ),
           ),

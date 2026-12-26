@@ -424,16 +424,16 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
               height: 22,
               decoration: const BoxDecoration(color: k123Blue, shape: BoxShape.circle),
               alignment: Alignment.center,
-              child: const Text('١', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+              child: const Text('١', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 8),
-            const Text('إدخال المنتج', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const Text('إدخال المنتج', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             if (_deleteMode) ...[
               const SizedBox(width: 10),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: A2Z.destructiveOf(context).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                child: Text('${_selectedForDelete.length} معلَّم', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.destructiveOf(context))),
+                child: Text('${_selectedForDelete.length} معلَّم', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.destructiveOf(context))),
               ),
             ],
           ],
@@ -443,7 +443,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
           if (_deleteMode)
             TextButton(
               onPressed: _selectedForDelete.isEmpty ? null : _confirmBulkDelete,
-              child: Text('تأكيد الحذف (${_selectedForDelete.length})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+              child: Text('تأكيد الحذف (${_selectedForDelete.length})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
             )
           else
             IconButton(
@@ -486,7 +486,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
       children: [
         // ---------- شبكة الرموز الـ 15 ----------
-        Text('اختر رمز المنتج *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+        Text('اختر رمز المنتج *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
         const SizedBox(height: 8),
         GridView.count(
           crossAxisCount: 4,
@@ -527,7 +527,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                       Text(s.emoji, style: const TextStyle(fontSize: 22, height: 1.1)),
                       const SizedBox(height: 4),
                       Text(s.name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, height: 1.2, color: s.id == _symbolId ? k123Blue : A2Z.inkOf(context))),
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, height: 1.2, color: s.id == _symbolId ? k123Blue : A2Z.inkOf(context))),
                     ],
                   ),
                 ),
@@ -553,7 +553,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('الرمز المختار: ${sym.name}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                    Text('الرمز المختار: ${sym.name}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 3),
                     Text(
                       sym.hasVariants
@@ -579,7 +579,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
         ),
         const SizedBox(height: 14),
         // ---------- نموذج بيانات المنتج ----------
-        Text('بيانات المنتج (${sym.emoji} ${sym.name})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
+        Text('بيانات المنتج (${sym.emoji} ${sym.name})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context))),
         const SizedBox(height: 8),
         TextField(
           controller: _nameCtrl,
@@ -587,7 +587,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
         ),
         const SizedBox(height: 10),
         // ---------- صورة المنتج (إجبارية: صورة حقيقية أو أيقونة الرمز) ----------
-        Text('صورة المنتج * (حتى $_maxImages صور — إجبارية: صورة حقيقية أو أيقونة الرمز)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+        Text('صورة المنتج * (حتى $_maxImages صور — إجبارية: صورة حقيقية أو أيقونة الرمز)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
         const SizedBox(height: 6),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -670,7 +670,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                     children: [
                       Text(sym.emoji, style: const TextStyle(fontSize: 16)),
                       const SizedBox(width: 6),
-                      Flexible(child: Text('استخدام أيقونة الرمز جاهزة', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: _useIcon ? k123Blue : A2Z.inkSoftOf(context)))),
+                      Flexible(child: Text('استخدام أيقونة الرمز جاهزة', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: _useIcon ? k123Blue : A2Z.inkSoftOf(context)))),
                     ],
                   ),
                 ),
@@ -692,7 +692,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // v16.19: المحور الأول — أثاث: الموديل/عدد المقاعد، إلكترونيات: السعة، ملابس/أحذية: المقاسات
-                Text(sym.axis1Label.isNotEmpty ? '${sym.axis1Label}:' : 'المقاسات المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                Text(sym.axis1Label.isNotEmpty ? '${sym.axis1Label}:' : 'المقاسات المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -717,13 +717,13 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? k123Blue : A2Z.lineOf(context)),
                           ),
-                          child: Text(v1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? Colors.white : A2Z.inkSoftOf(context))),
+                          child: Text(v1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? Colors.white : A2Z.inkSoftOf(context))),
                         ),
                       ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text('الألوان المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                Text('الألوان المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -767,7 +767,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                 // تركته بقرار العميل ٢٠٢٦/١٢/١٣: الرام صار حقل نص في المواصفات)
                 if (sym.axis3Options.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Text('${sym.axis3Label}:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                  Text('${sym.axis3Label}:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -784,7 +784,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: _axis3.contains(v3) ? k123Blue : A2Z.lineOf(context)),
                             ),
-                            child: Text(v3, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _axis3.contains(v3) ? Colors.white : A2Z.inkSoftOf(context))),
+                            child: Text(v3, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _axis3.contains(v3) ? Colors.white : A2Z.inkSoftOf(context))),
                           ),
                         ),
                     ],
@@ -799,7 +799,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('صورة خاصة لكل لون (اختياري — تتغير تلقائياً عند اختيار العميل للون):', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
+                        Text('صورة خاصة لكل لون (اختياري — تتغير تلقائياً عند اختيار العميل للون):', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context))),
                         const SizedBox(height: 6),
                         for (final cName in _colors)
                           Padding(
@@ -818,9 +818,9 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                                     decoration: BoxDecoration(color: color123FromHex(_hexOfColor(cName)), shape: BoxShape.circle, border: Border.all(color: A2Z.lineOf(context))),
                                   ),
                                 const SizedBox(width: 8),
-                                Expanded(child: Text(cName, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)))),
+                                Expanded(child: Text(cName, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)))),
                                 TextButton(
-                                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 30), textStyle: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
+                                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 30), textStyle: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
                                   onPressed: _colorImgBusy ? null : () => _pickColorImage(cName),
                                   child: Text((_colorImages[cName] ?? '').isNotEmpty ? 'تغيير' : 'رفع'),
                                 ),
@@ -844,7 +844,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                       ),
                       child: Text(
                         'سيتم إنشاء ${_buildVariantSpecs().length} تركيبة حسب الخيارات المحددة. المخزون والسعر يبدآن بصفر ولا يتم افتراض كميات غير مدخلة.',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context)),
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context)),
                       ),
                     ),
                   ),
@@ -865,7 +865,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${sym.emoji} مواصفات ${sym.name} (حقول منفصلة وسهلة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Blue)),
+                Text('${sym.emoji} مواصفات ${sym.name} (حقول منفصلة وسهلة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: k123Blue)),
                 const SizedBox(height: 8),
                 // الحقول النصفية (الأبعاد ثلاثة في سطر) — كالأثاث
                 if (sym.fields.any((f) => f.half)) ...[
@@ -886,7 +886,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                                 isDense: true,
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
                               ),
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                               onChanged: (v) => _attrValues[f.key] = v,
                             ),
                           ),
@@ -898,7 +898,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                 // بقية الحقول: pills أو نص حر
                 for (final f in sym.fields.where((f) => !f.half))
                   if (f.type == SymbolFieldType.pills) ...[
-                    Text(f.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+                    Text(f.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context))),
                     const SizedBox(height: 5),
                     Wrap(
                       spacing: 6,
@@ -915,7 +915,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: _attrPills[f.key] == opt ? k123Blue : A2Z.lineOf(context)),
                               ),
-                              child: Text(opt, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _attrPills[f.key] == opt ? Colors.white : A2Z.inkSoftOf(context))),
+                              child: Text(opt, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _attrPills[f.key] == opt ? Colors.white : A2Z.inkSoftOf(context))),
                             ),
                           ),
                       ],
@@ -953,7 +953,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(sym.prepLabel, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Emerald)),
+                Text(sym.prepLabel, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: k123Emerald)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -982,7 +982,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                               ],
                               Text(
                                 pr,
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _preps.contains(pr) ? Colors.white : A2Z.inkSoftOf(context)),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _preps.contains(pr) ? Colors.white : A2Z.inkSoftOf(context)),
                               ),
                             ],
                           ),
@@ -1028,7 +1028,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
         Text('يُحفظ المنتج وتُفرّغ الحقول فوراً لإضافة المنتج التالي — ويظهر تلقائياً في شاشتي (٢) الكميات و(٣) التسعير', style: TextStyle(fontSize: 10, height: 1.5, color: A2Z.ink3Of(context))),
         // ---------- المنتجات المضافة ----------
         const SizedBox(height: 16),
-        Text('المنتجات المضافة (${_products.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
+        Text('المنتجات المضافة (${_products.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context))),
         const SizedBox(height: 8),
         if (_products.isEmpty)
           Banner123(
@@ -1076,7 +1076,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                          Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 3),
                           Text(
                             '${symbol123ForProduct(p.emoji).emoji} ${p.category.isNotEmpty ? p.category : symbol123ForProduct(p.emoji).name} • الوحدة: ${p.unit}${p.barcode.isNotEmpty ? ' • #${p.barcode}' : ''}',
@@ -1092,7 +1092,7 @@ class _ProductEntryStep1ViewState extends State<ProductEntryStep1View> {
                                 p.variants,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: k123Purple),
+                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: k123Purple),
                               ),
                             ),
                         ],
@@ -1530,7 +1530,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                 Text(sym.emoji, style: const TextStyle(fontSize: 24)),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('تعديل المنتج — ${_p.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                  child: Text('تعديل المنتج — ${_p.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 ),
                 IconButton(
                   tooltip: 'إغلاق نافذة التعديل',
@@ -1550,7 +1550,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
               ),
               child: Text(
                 'الرمز: ${sym.name} — الوحدة: ${_p.unit}${sym.hasVariants ? ' • منتج بتشكيلات (المحاور والألوان أدناه)' : ''}',
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context)),
+                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context)),
               ),
             ),
             const SizedBox(height: 12),
@@ -1584,7 +1584,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
             ),
             const SizedBox(height: 12),
             // ---------- الصور ----------
-            Text('صور المنتج (${_images.length}/$_maxImages — ملابس ٦، أحذية ٤، البقية ٣)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+            Text('صور المنتج (${_images.length}/$_maxImages — ملابس ٦، أحذية ٤، البقية ٣)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
             const SizedBox(height: 6),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1663,7 +1663,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                         children: [
                           Text(sym.emoji, style: const TextStyle(fontSize: 16)),
                           const SizedBox(width: 6),
-                          Flexible(child: Text('استخدام أيقونة الرمز جاهزة', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: _useIcon ? k123Blue : A2Z.inkSoftOf(context)))),
+                          Flexible(child: Text('استخدام أيقونة الرمز جاهزة', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: _useIcon ? k123Blue : A2Z.inkSoftOf(context)))),
                         ],
                       ),
                     ),
@@ -1684,7 +1684,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(sym.axis1Label.isNotEmpty ? '${sym.axis1Label}:' : 'المقاسات المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                    Text(sym.axis1Label.isNotEmpty ? '${sym.axis1Label}:' : 'المقاسات المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -1709,13 +1709,13 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? k123Blue : A2Z.lineOf(context)),
                               ),
-                              child: Text(v1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? Colors.white : A2Z.inkSoftOf(context))),
+                              child: Text(v1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: (sym.axis1Options.isNotEmpty ? _axis1.contains(v1) : _sizes.contains(v1)) ? Colors.white : A2Z.inkSoftOf(context))),
                             ),
                           ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Text('الألوان المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                    Text('الألوان المتوفرة:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -1758,7 +1758,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                     ),
                     if (sym.axis3Options.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      Text('${sym.axis3Label}:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                      Text('${sym.axis3Label}:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 6,
@@ -1776,7 +1776,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: _axis3.contains(v3) ? k123Blue : A2Z.lineOf(context)),
                                 ),
-                                child: Text(v3, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _axis3.contains(v3) ? Colors.white : A2Z.inkSoftOf(context))),
+                                child: Text(v3, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _axis3.contains(v3) ? Colors.white : A2Z.inkSoftOf(context))),
                               ),
                             ),
                         ],
@@ -1791,7 +1791,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('صورة خاصة لكل لون (اختياري — تتغير تلقائياً عند اختيار العميل للون):', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: A2Z.inkSoftOf(context))),
+                            Text('صورة خاصة لكل لون (اختياري — تتغير تلقائياً عند اختيار العميل للون):', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context))),
                             const SizedBox(height: 6),
                             for (final cName in _colors)
                               Padding(
@@ -1810,9 +1810,9 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                                         decoration: BoxDecoration(color: color123FromHex(_hexOfColor(cName)), shape: BoxShape.circle, border: Border.all(color: A2Z.lineOf(context))),
                                       ),
                                     const SizedBox(width: 8),
-                                    Expanded(child: Text(cName, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkOf(context)))),
+                                    Expanded(child: Text(cName, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.inkOf(context)))),
                                     TextButton(
-                                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 44), textStyle: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
+                                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 44), textStyle: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
                                       onPressed: _colorImgBusy ? null : () => _pickColorImage(cName),
                                       child: Text((_colorImages[cName] ?? '').isNotEmpty ? 'تغيير' : 'رفع'),
                                     ),
@@ -1838,7 +1838,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                             _existingVariantCount == _buildVariantSpecs().length
                                 ? 'التركيبات الحالية ($_existingVariantCount) — المخزون والسعر المحفوظان في (٢) و(٣) يبقيان ما لم تغيّر الخيارات.'
                                 : 'ستصبح ${_buildVariantSpecs().length} تركيبة بعد الحفظ — تغيير الخيارات يعيد توليدها بمخزون وسعر من الصفر (بتأكيد).',
-                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: A2Z.primaryOf(context)),
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context)),
                           ),
                         ),
                       ),
@@ -1859,7 +1859,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${sym.emoji} مواصفات ${sym.name} (حقول منفصلة وسهلة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Blue)),
+                    Text('${sym.emoji} مواصفات ${sym.name} (حقول منفصلة وسهلة)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: k123Blue)),
                     const SizedBox(height: 8),
                     if (sym.fields.any((f) => f.half)) ...[
                       Row(
@@ -1879,7 +1879,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                                     isDense: true,
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
                                   ),
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                                   onChanged: (v) => _attrValues[f.key] = v,
                                 ),
                               ),
@@ -1890,7 +1890,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                     ],
                     for (final f in sym.fields.where((f) => !f.half))
                       if (f.type == SymbolFieldType.pills) ...[
-                        Text(f.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: A2Z.inkSoftOf(context))),
+                        Text(f.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.inkSoftOf(context))),
                         const SizedBox(height: 5),
                         Wrap(
                           spacing: 6,
@@ -1909,7 +1909,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(color: _attrPills[f.key] == opt ? k123Blue : A2Z.lineOf(context)),
                                   ),
-                                  child: Text(opt, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _attrPills[f.key] == opt ? Colors.white : A2Z.inkSoftOf(context))),
+                                  child: Text(opt, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _attrPills[f.key] == opt ? Colors.white : A2Z.inkSoftOf(context))),
                                 ),
                               ),
                           ],
@@ -1947,7 +1947,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(sym.prepLabel, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: k123Emerald)),
+                    Text(sym.prepLabel, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: k123Emerald)),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -1975,7 +1975,7 @@ class _EditProductSheetState extends State<_EditProductSheet> {
                                   ],
                                   Text(
                                     pr,
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _preps.contains(pr) ? Colors.white : A2Z.inkSoftOf(context)),
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _preps.contains(pr) ? Colors.white : A2Z.inkSoftOf(context)),
                                   ),
                                 ],
                               ),

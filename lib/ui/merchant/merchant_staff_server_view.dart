@@ -403,7 +403,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('دعوة ${_roleLabel(role)} — $branchName', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                        Text('دعوة ${_roleLabel(role)} — $branchName', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                         Text('آخر 4 أرقام: ••••${(inv['phoneHint'] ?? '').toString()}', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context))),
                       ],
                     ),
@@ -416,7 +416,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
                       style: FilledButton.styleFrom(backgroundColor: A2Z.okOf(context), padding: const EdgeInsets.symmetric(vertical: 10)),
                       onPressed: () => _respondInvitation(inv, 'ACCEPT'),
                       icon: const Icon(Icons.check_circle_outline, size: 18),
-                      label: const Text('أقبل الدعوة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      label: const Text('أقبل الدعوة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -425,7 +425,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
                       style: OutlinedButton.styleFrom(foregroundColor: A2Z.destructiveOf(context), side: BorderSide(color: A2Z.destructiveOf(context)), padding: const EdgeInsets.symmetric(vertical: 10)),
                       onPressed: () => _respondInvitation(inv, 'DECLINE'),
                       icon: const Icon(Icons.cancel_outlined, size: 18),
-                      label: const Text('أرفض', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                      label: const Text('أرفض', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                     ),
                   ),
                 ]),
@@ -509,7 +509,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
         decoration: BoxDecoration(
           gradient: A2Z.royalBlueGradient,
           borderRadius: BorderRadius.circular(18),
-          boxShadow: [BoxShadow(color: A2Z.primary.withValues(alpha: 0.18), blurRadius: 14, offset: const Offset(0, 6))],
+          boxShadow: A2ZShadow.card(context),
         ),
         child: Row(children: [
           Container(
@@ -522,7 +522,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('فريق $branchName', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                Text('فريق $branchName', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
                 const SizedBox(height: 2),
                 Text('${activeMembers.length} عضو • ${pendingInvites.length} دعوة قيد الرد', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
               ],
@@ -541,7 +541,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                label: const Text('دعوة موظف', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                label: const Text('دعوة موظف', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
               ),
             ),
         ]),
@@ -588,9 +588,9 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         leading: CircleAvatar(
           backgroundColor: A2Z.royalSoft,
-          child: Text(name.isNotEmpty ? name.characters.first : '؟', style: const TextStyle(color: A2Z.primary, fontWeight: FontWeight.w900, fontSize: 16)),
+          child: Text(name.isNotEmpty ? name.characters.first : '؟', style: const TextStyle(color: A2Z.primary, fontWeight: FontWeight.w600, fontSize: 16)),
         ),
-        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
         subtitle: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -602,7 +602,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(6)),
-                child: Text('مسؤول الصندوق', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: A2Z.okOf(context))),
+                child: Text('مسؤول الصندوق', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: A2Z.okOf(context))),
               ),
             ],
           ],
@@ -656,7 +656,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
               Icon(_roleIcon(role), size: 20, color: A2Z.primaryOf(context)),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('دعوة ${_roleLabel(role)} — ••••$phoneHint', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                child: Text('دعوة ${_roleLabel(role)} — ••••$phoneHint', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               ),
               StatusChip(_statusLabel(status), tone: tone, small: true),
             ]),
@@ -689,7 +689,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
                   });
                 },
                 icon: const Icon(Icons.cancel_outlined, size: 16),
-                label: const Text('إلغاء الدعوة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                label: const Text('إلغاء الدعوة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               ),
             ] else ...[
               const SizedBox(height: 8),
@@ -700,7 +700,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
                   _showInviteSheet(const ['CASHIER', 'SUPERVISOR', 'DRIVER'], reinvite: inv);
                 },
                 icon: const Icon(Icons.replay_rounded, size: 16),
-                label: const Text('إعادة إرسال الدعوة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                label: const Text('إعادة إرسال الدعوة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               ),
             ],
           ],
@@ -735,7 +735,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
                     child: Text(
                       reinvite == null ? 'دعوة موظف إلى الفريق' : 'إعادة إرسال دعوة',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: A2Z.inkOf(ctx)),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17, color: A2Z.inkOf(ctx)),
                     ),
                   ),
                   IconButton(icon: const Icon(Icons.close_rounded), tooltip: 'إغلاق', onPressed: busy ? null : () => Navigator.pop(ctx)),
@@ -807,7 +807,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
                           if (ctx.mounted) Navigator.pop(ctx);
                         },
                   icon: const Icon(Icons.send_rounded, size: 18),
-                  label: Text(busy ? 'جارٍ إرسال الدعوة…' : 'إرسال الدعوة', style: const TextStyle(fontWeight: FontWeight.w900)),
+                  label: Text(busy ? 'جارٍ إرسال الدعوة…' : 'إرسال الدعوة', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ],
             ),

@@ -67,7 +67,7 @@ class SplashScreen extends StatelessWidget {
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 26,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: 1.2,
                       fontFamily: 'A2Z',
                     ),

@@ -78,7 +78,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('إضافة شخص مسموح له بطلب الدفع', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text('إضافة شخص مسموح له بطلب الدفع', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17), textAlign: TextAlign.center),
               const SizedBox(height: 4),
               Text('حدد لكل شخص سقفاً لكل طلب وسقفاً يومياً — يستطيع إرسال طلب دفع عنك توافق عليه',
                   style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx), height: 1.5), textAlign: TextAlign.center),
@@ -151,7 +151,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('طلب دفع من شخص', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+              const Text('طلب دفع من شخص', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17), textAlign: TextAlign.center),
               const SizedBox(height: 4),
               Text('فقط من أضافك لقائمة الدفع عنه — يصله طلبك للتوافق عليه',
                   style: TextStyle(fontSize: 11, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
@@ -223,7 +223,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('دفع الطلب ${r.requestNumber}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17), textAlign: TextAlign.center),
+                  Text('دفع الطلب ${r.requestNumber}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17), textAlign: TextAlign.center),
                   const SizedBox(height: 4),
                   Text('${Money.fmt(r.amount, withSymbol: true, cur: r.currency)}${r.purpose != null ? ' — ${r.purpose}' : ''}',
                       style: TextStyle(fontSize: 12, color: A2Z.ink3Of(ctx)), textAlign: TextAlign.center),
@@ -266,7 +266,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الدفع عن الآخرين', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('الدفع عن الآخرين', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         elevation: 0,
       ),
       body: _loading
@@ -282,7 +282,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                   child: TabBar(
                     controller: _tabs,
                     dividerColor: Colors.transparent,
-                    labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                    labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
                     tabs: const [
                       Tab(text: 'أدفع عنهم', height: 36),
                       Tab(text: 'طلباتي', height: 36),
@@ -341,7 +341,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                                               child: Column(
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
-                                                  Text(name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                                                  Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                                                   Text(
                                                     'سقف الطلب: ${a.capPerRequest > 0 ? Money.fmt(a.capPerRequest, withSymbol: true) : 'بلا سقف'} • اليومي: ${a.capDaily > 0 ? Money.fmt(a.capDaily, withSymbol: true) : 'بلا سقف'}',
                                                     style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context)),
@@ -394,7 +394,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                                                 Expanded(
                                                   child: Text(
                                                     '${snap.data ?? '...'} يطلب ${Money.fmt(r.amount, withSymbol: true, cur: r.currency)}',
-                                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
                                                   ),
                                                 ),
                                                 Container(
@@ -408,7 +408,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                                                         .withValues(alpha: 0.12),
                                                     borderRadius: BorderRadius.circular(8),
                                                   ),
-                                                  child: Text(r.statusLabelAr, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900)),
+                                                  child: Text(r.statusLabelAr, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600)),
                                                 ),
                                               ],
                                             ),
@@ -503,7 +503,7 @@ class _PayForOthersPageState extends State<PayForOthersPage> with SingleTickerPr
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
                                               Text('${r.requestNumber} — ${Money.fmt(r.amount, withSymbol: true, cur: r.currency)}',
-                                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                                               Text(r.statusLabelAr, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                                             ],
                                           ),

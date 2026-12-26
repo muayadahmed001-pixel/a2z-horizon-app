@@ -242,7 +242,7 @@ class _PosPrinterSettingsSheetState extends State<PosPrinterSettingsSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('الطباعة الحرارية غير متاحة في المتصفح', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                    const Text('الطباعة الحرارية غير متاحة في المتصفح', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                     const SizedBox(height: 4),
                     Text(
                       'طباعة الفواتير عبر البلوتوث تعمل من تطبيق A2Z على الجوال أو التابلت. من المتصفح: بعد كل بيع انسخ نص الفاتورة أو شاركها عبر واتساب.',
@@ -287,7 +287,7 @@ class _PosPrinterSettingsSheetState extends State<PosPrinterSettingsSheet> {
                         ? 'الطابعة موصولة: ${PosPrinter.connectedName ?? '—'}'
                         : 'لا توجد طابعة موصولة',
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 12.5,
                       color: _connected ? A2Z.okOf(context) : A2Z.warnOf(context),
                     ),
@@ -320,7 +320,7 @@ class _PosPrinterSettingsSheetState extends State<PosPrinterSettingsSheet> {
           ] else ...[
             Text(
               'الأجهزة المقترنة (${_devices.length})',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: A2Z.ink3Of(context)),
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.ink3Of(context)),
             ),
             const SizedBox(height: 6),
             if (_devices.isEmpty)
@@ -334,7 +334,7 @@ class _PosPrinterSettingsSheetState extends State<PosPrinterSettingsSheet> {
                     dense: true,
                     leading: Icon(Icons.print_outlined, color: cs.primary, size: 22),
                     title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     subtitle: Text(d.mac, style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace')),
                     trailing: FilledButton(
                       onPressed: () => _connect(d),

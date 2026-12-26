@@ -141,7 +141,7 @@ class A2ZSheetBody extends StatelessWidget {
                         Text(
                           title!,
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 15.5,
                             color: cs.onSurface,
                           ),

@@ -51,7 +51,7 @@ class _AdminKycViewState extends State<AdminKycView> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('اعرف عميلك والمستخدمين (KYC)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        title: const Text('اعرف عميلك والمستخدمين (KYC)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         leading: widget.onBack != null
             ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: widget.onBack)
             : null,
@@ -132,7 +132,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                         children: [
                           Text(
                             'طلبات التوثيق (KYC) — اعتماد إداري إلزامي',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5),
                           ),
                           SizedBox(height: 2),
                           Text(
@@ -155,7 +155,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                       children: [
                         Icon(SectionHead.iconForEmoji('✅'), size: 40, color: A2Z.okOf(context)),
                         const SizedBox(height: 12),
-                        const Text('لا طلبات توثيق بانتظار المراجعة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                        const Text('لا طلبات توثيق بانتظار المراجعة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                         const SizedBox(height: 4),
                         Text('ستظهر طلبات التوثيق هنا فور تقديمها من العملاء من صفحة الحساب', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(context))),
                       ],
@@ -188,18 +188,12 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                     end: Alignment.bottomRight,
                                   ),
                                   borderRadius: BorderRadius.circular(12),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: A2Z.primaryOf(context).withValues(alpha: 0.25),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
+                                  boxShadow: A2ZShadow.card(context),
                                 ),
                                 alignment: Alignment.center,
                                 child: Text(
-                                  u.fullName.isNotEmpty ? u.fullName.substring(0, 1) : '👤',
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
+                                  u.fullName.isNotEmpty ? u.fullName.substring(0, 1) : '—',
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 18),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -207,7 +201,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(u.fullName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                                    Text(u.fullName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                                     const SizedBox(height: 2),
                                     Text(u.phone, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: A2Z.ink3Of(context))),
                                     const SizedBox(height: 6),
@@ -236,7 +230,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('المستند المقدَّم', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.ink3Of(context))),
+                                    Text('المستند المقدَّم', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: A2Z.ink3Of(context))),
                                     const SizedBox(height: 6),
                                     Wrap(
                                       spacing: 6,
@@ -287,7 +281,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                   ),
                                   onPressed: () => _showReviewConfirmation(context, u, false),
                                   icon: const Icon(Icons.close, size: 16),
-                                  label: const Text('رفض الطلب', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                                  label: const Text('رفض الطلب', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -302,7 +296,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                                   ),
                                   onPressed: () => _showReviewConfirmation(context, u, true),
                                   icon: const Icon(Icons.verified_user_rounded, size: 16),
-                                  label: const Text('توثيق (تحقق حيوي)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                                  label: const Text('توثيق (تحقق حيوي)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                                 ),
                               ),
                             ],
@@ -356,7 +350,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                       children: [
                         Text(
                           approve ? 'اعتماد توثيق «${u.fullName}»؟' : 'رفض توثيق «${u.fullName}»؟',
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                         ),
                         Text(
                           approve
@@ -377,7 +371,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('سبب الرفض المعتمد:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: A2Z.destructiveOf(context))),
+                      Text('سبب الرفض المعتمد:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: A2Z.destructiveOf(context))),
                       const SizedBox(height: 2),
                       Text(reason, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                     ],
@@ -423,7 +417,7 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                           ));
                         }
                       },
-                      child: Text(approve ? 'اعتماد نهائي' : 'تأكيد الرفض', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      child: Text(approve ? 'اعتماد نهائي' : 'تأكيد الرفض', style: const TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ),
                 ],
@@ -547,7 +541,7 @@ class _KycSelfieBox extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Text('سيلفي التحقق الحيوي — $name', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+            Text('سيلفي التحقق الحيوي — $name', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
             const SizedBox(height: 4),
             TextButton.icon(
               onPressed: () => Navigator.pop(ctx),
@@ -597,7 +591,7 @@ class _KycSelfieBox extends StatelessWidget {
             onPressed: () => _open(context),
             style: TextButton.styleFrom(foregroundColor: A2Z.primaryOf(context), minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 8)), // QA: هدف لمسي 44
             icon: const Icon(Icons.zoom_in_rounded, size: 16),
-            label: const Text('فتح الصورة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+            label: const Text('فتح الصورة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
           ),
       ],
     );
@@ -817,9 +811,9 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                         radius: 20,
                         backgroundColor: u.role == 'ADMIN' ? A2Z.primaryOf(context).withValues(alpha: 0.14) : A2Z.infoSoftOf(context),
                         child: Text(
-                          u.name.isNotEmpty ? u.name.substring(0, 1) : '👤',
+                          u.name.isNotEmpty ? u.name.substring(0, 1) : '—',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: u.role == 'ADMIN' ? A2Z.primaryOf(context) : A2Z.infoOf(context),
                           ),
                         ),
@@ -829,7 +823,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                           Flexible(
                             child: Text(
                               u.name,
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -852,7 +846,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                           tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         onPressed: () => _showUserDetailSheet(context, u.id),
-                        child: const Text('عرض', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                        child: const Text('عرض', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                       ),
                     ),
                   );
@@ -917,8 +911,8 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                               radius: 26,
                               backgroundColor: u.role == 'ADMIN' ? A2Z.primaryOf(context) : A2Z.infoOf(context),
                               child: Text(
-                                u.name.isNotEmpty ? u.name.substring(0, 1) : '👤',
-                                style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w900, fontSize: 22),
+                                u.name.isNotEmpty ? u.name.substring(0, 1) : '—',
+                                style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w600, fontSize: 22),
                               ),
                             ),
                             const SizedBox(width: 14),
@@ -931,7 +925,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                       Expanded(
                                         child: Text(
                                           u.name,
-                                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                                         ),
                                       ),
                                       _kycStatusPill(u.kyc),
@@ -975,7 +969,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                     const SizedBox(width: 8),
                                     Text(
                                       (w['merchantName'] as String?) ?? 'محفظة الحساب الشخصية',
-                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -999,7 +993,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
            Text('خزنة المعادن ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: A2Z.warnOf(context))),
-                                            Text('${g.toStringAsFixed(2)}g ذهب • ${s.toStringAsFixed(2)}g فضة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: A2Z.warnOf(context))),
+                                            Text('${g.toStringAsFixed(2)}g ذهب • ${s.toStringAsFixed(2)}g فضة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: A2Z.warnOf(context))),
                                           ],
                                         ),
                                       );
@@ -1013,7 +1007,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
                                           Text('جيب $cur', style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
-                                          Text(Money.fmt(bal, withSymbol: true, cur: cur), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: A2Z.inkOf(context))),
+                                          Text(Money.fmt(bal, withSymbol: true, cur: cur), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkOf(context))),
                                         ],
                                       ),
                                     );
@@ -1034,7 +1028,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                               child: ListTile(
                                 dense: true,
                                 leading: const Icon(Icons.storefront, color: A2Z.primary),
-                                title: Text((mr['merchantName'] as String?) ?? 'متجر', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                                title: Text((mr['merchantName'] as String?) ?? 'متجر', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                                 subtitle: Text('الصفة: ${mr["role"]} • المدينة: ${mr["city"]}', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                               ),
                             )),
@@ -1062,14 +1056,14 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(e['operation'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                                          Text(e['operation'] as String, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
                                           Text(e['description'] as String, style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
                                         ],
                                       ),
                                     ),
                                     Text(
                                       Money.fmt((e['amountFrom'] as int?) ?? 0, withSymbol: true, cur: (e['currencyFrom'] as String?) ?? 'YER'),
-                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: A2Z.inkOf(context)),
+                                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: A2Z.inkOf(context)),
                                     ),
                                   ],
                                 ),
@@ -1080,7 +1074,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(backgroundColor: A2Z.softBgOf(context), foregroundColor: A2Z.inkOf(context)),
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('إغلاق ملف المستخدم', style: TextStyle(fontWeight: FontWeight.w800)),
+                        child: const Text('إغلاق ملف المستخدم', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
                     ],
                   );
@@ -1105,7 +1099,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color)),
+                Text(value, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: color)),
                 Text(label, style: TextStyle(fontSize: 10, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
               ],
             ),
@@ -1139,7 +1133,7 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(label, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: fg)),
+      child: Text(label, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: fg)),
     );
   }
 

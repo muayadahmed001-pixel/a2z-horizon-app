@@ -93,7 +93,7 @@ class _DisplayNameSheetState extends State<_DisplayNameSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('اسم العرض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+                      const Text('اسم العرض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
                       Text('الاسم الرباعي المسجل لا يتغير — هذا للعرض فقط (مثلاً إخفاء الاسم الأول)', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant, height: 1.4)),
                     ],
                   ),
@@ -107,7 +107,7 @@ class _DisplayNameSheetState extends State<_DisplayNameSheet> {
               children: [
                 for (var i = 0; i < _parts.length; i++)
                   FilterChip(
-                    label: Text(_parts[i], style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _visible[i] ? Colors.white : cs.onSurface)),
+                    label: Text(_parts[i], style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _visible[i] ? Colors.white : cs.onSurface)),
                     selected: _visible[i],
                     onSelected: (v) => setState(() => _visible[i] = v),
                     selectedColor: cs.primary,
@@ -128,9 +128,9 @@ class _DisplayNameSheetState extends State<_DisplayNameSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('هكذا يظهر اسمك للآخرين:', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontWeight: FontWeight.w800)),
+                  Text('هكذا يظهر اسمك للآخرين:', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
-                  Text(_anyVisible ? _preview : '—', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+                  Text(_anyVisible ? _preview : '—', style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
                 ],
               ),
             ),
@@ -140,7 +140,7 @@ class _DisplayNameSheetState extends State<_DisplayNameSheet> {
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
               child: _busy
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('حفظ اسم العرض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5)),
+                  : const Text('حفظ اسم العرض', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14.5)),
             ),
           ],
         ),

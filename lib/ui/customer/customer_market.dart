@@ -319,7 +319,7 @@ class _MarketScreenState extends State<MarketScreen> {
         }
       });
       if (added) {
-        A2ZToast.success(context, 'أُضيف إلى مفضلتك ♥');
+        A2ZToast.success(context, 'أُضيف إلى مفضلتك');
       } else {
         A2ZToast.info(context, 'تمت الإزالة من المفضلة');
       }
@@ -782,7 +782,7 @@ class _MarketScreenState extends State<MarketScreen> {
                               ? 'لا توجد عناصر في المفضلة بعد'
                               : 'لا توجد منتجات مطابقة للبحث أو الفلتر',
                           style: TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             fontSize: 14,
                             color: A2Z.inkOf(context),
                           ),
@@ -792,7 +792,7 @@ class _MarketScreenState extends State<MarketScreen> {
                           _offersOnly
                               ? 'أوقف فلتر «العروض» من الشريط العلوي لتصفح كل المنتجات'
                               : _favOnly
-                              ? 'انقر على رمز القلب ♥ بجانب أي منتج لحفظه هنا'
+                              ? 'انقر على رمز القلب بجانب أي منتج لحفظه هنا'
                               : 'جرّب تعديل كلمة البحث أو اختيار فئة أخرى',
                           style: TextStyle(
                             fontSize: 12,
@@ -934,7 +934,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 style: TextStyle(
                   color: fg,
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   fontFamily: ltrLabel ? 'A2Z' : null,
                 ),
               ),
@@ -1071,7 +1071,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     'تصفح حسب الفئة',
                     style: TextStyle(
                       color: A2Z.inkOf(context),
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 16,
                     ),
                   ),
@@ -1124,7 +1124,7 @@ class _MarketScreenState extends State<MarketScreen> {
                               style: TextStyle(
                                 color: sel ? Colors.white : A2Z.inkOf(context),
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1178,7 +1178,7 @@ class _MarketScreenState extends State<MarketScreen> {
             Text(
               'لا يوجد عروض حالية',
               style: TextStyle(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 15,
                 color: A2Z.inkOf(context),
               ),
@@ -1240,7 +1240,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                       color: Theme.of(
                                         context,
                                       ).colorScheme.onPrimary,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 13,
                                     ),
                                     maxLines: 1,
@@ -1259,7 +1259,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                     color: Theme.of(
                                       context,
                                     ).colorScheme.onPrimary,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -1273,7 +1273,7 @@ class _MarketScreenState extends State<MarketScreen> {
                           child: const Text(
                             'دخول المتجر ←',
                             style: TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               fontSize: 11.5,
                             ),
                           ),
@@ -1321,7 +1321,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                                 : 'عرض خاص')),
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   color: a2zToneColors(
                                     context,
                                     A2ZTone.danger,
@@ -1337,7 +1337,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                   Text(
                                     off.title,
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 13,
                                       color: A2Z.inkOf(context),
                                     ),
@@ -1362,7 +1362,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                         'سعر العرض: ${Money.fmt(off.offerPrice!)} ر.ي',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w600,
                                           color: A2Z.okOf(context),
                                         ),
                                       ),
@@ -1487,7 +1487,7 @@ class _MarketScreenState extends State<MarketScreen> {
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _searchQ = v.trim()),
               decoration: InputDecoration(
-                hintText: 'ابحث في السوق عن وجبة أو منتج أو متجر…',
+                hintText: 'ابحث في السوق',
                 hintStyle: TextStyle(
                   fontSize: 12.5,
                   color: A2Z.ink3Of(context),
@@ -1556,9 +1556,8 @@ class _MarketScreenState extends State<MarketScreen> {
           'منتجات موجودة لديك',
           style: TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             color: A2Z.inkOf(context),
-            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 3),
@@ -1678,7 +1677,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 9,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -1859,7 +1858,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                       style: TextStyle(
                                         color: A2Z.inkOf(context),
                                         fontSize: 18,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),
@@ -1891,7 +1890,7 @@ class _MarketScreenState extends State<MarketScreen> {
                           Text(
                             p.name,
                             style: TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               fontSize: 12.5,
                               color: A2Z.inkOf(context),
                             ),
@@ -1932,7 +1931,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                       currency: store?.currency ?? 'YER',
                                       tone: A2ZTone.primary,
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w600,
                                         fontSize: 13,
                                         fontFamily: 'A2Z',
                                       ),
@@ -2113,7 +2112,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                 s.currency,
                                 style: const TextStyle(
                                   color: Color(0xFF90CAF9),
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 10,
                                 ),
                               ),
@@ -2127,7 +2126,7 @@ class _MarketScreenState extends State<MarketScreen> {
                               s.name,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                                 shadows: [
                                   Shadow(color: Colors.black87, blurRadius: 6),
@@ -2191,7 +2190,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                             'توصيل التاجر',
                                             style: TextStyle(
                                               fontSize: 10,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               color: A2Z.okOf(context),
                                             ),
                                           ),
@@ -2223,7 +2222,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                             'توصيل المنصة',
                                             style: TextStyle(
                                               fontSize: 10,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               color: A2Z.primaryOf(context),
                                             ),
                                           ),
@@ -2266,7 +2265,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                   Text(
                                     'تصفح',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 11.5,
                                       color: A2Z.primaryOf(context),
                                     ),
@@ -2358,7 +2357,7 @@ class _MarketScreenState extends State<MarketScreen> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -2370,7 +2369,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   'عرض السلة والمتابعة',
                   style: TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -2382,7 +2381,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   'إتمام الطلب',
                   style: TextStyle(
                     color: Color(0xFF90CAF9),
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),
                 ),
@@ -2470,7 +2469,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                       color: cs.onSurface,
                     ),
@@ -2505,7 +2504,7 @@ class _MarketScreenState extends State<MarketScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: cs.primary,
                           fontFamily: 'A2Z',
                         ),
@@ -2525,7 +2524,7 @@ class _MarketScreenState extends State<MarketScreen> {
                         child: Text(
                           'PIN: ${o.deliveryPin}',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 11,
                             color: A2Z.warnOf(context),
                           ),
@@ -2606,7 +2605,7 @@ class _MarketScreenState extends State<MarketScreen> {
                       'إلغاء الطلب',
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -2679,7 +2678,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 child: Text(
                   iq.storeName ?? 'المتجر',
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                     color: A2Z.inkOf(context),
                   ),
@@ -2736,7 +2735,7 @@ class _MarketScreenState extends State<MarketScreen> {
                         Text(
                           'رد المتجر:',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 11,
                             color: A2Z.okOf(context),
                           ),
@@ -2799,7 +2798,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     child: Text(
                       title,
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 17,
                         color: A2Z.inkOf(context),
                       ),
@@ -2843,7 +2842,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   'الدولة:',
                   style: TextStyle(
                     color: A2Z.brandTextOf(context),
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
                 ),
@@ -2897,7 +2896,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                     : A2Z.inkOf(context),
                                 fontSize: 11,
                                 fontWeight: isSel
-                                    ? FontWeight.w900
+                                    ? FontWeight.w600
                                     : FontWeight.w600,
                               ),
                             ),
@@ -2925,7 +2924,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   'المنطقة / المحافظة:',
                   style: TextStyle(
                     color: A2Z.brandTextOf(context),
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
                 ),
@@ -2956,7 +2955,7 @@ class _MarketScreenState extends State<MarketScreen> {
                             color: A2Z.inkOf(context),
                             fontSize: 12.5,
                             fontWeight: _selectedRegion == r
-                                ? FontWeight.w900
+                                ? FontWeight.w600
                                 : FontWeight.w600,
                           ),
                         ),
@@ -2983,7 +2982,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   'سياق عملة بيع التاجر:',
                   style: TextStyle(
                     color: A2Z.brandTextOf(context),
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
                 ),
@@ -3011,7 +3010,7 @@ class _MarketScreenState extends State<MarketScreen> {
                             color: A2Z.inkOf(context),
                             fontSize: 12.5,
                             fontWeight: _merchantCurrency == curr
-                                ? FontWeight.w900
+                                ? FontWeight.w600
                                 : FontWeight.w600,
                           ),
                         ),
@@ -3147,7 +3146,7 @@ class _MarketScreenState extends State<MarketScreen> {
                       'فئات وخدمات المنصة الكبرى:',
                       style: TextStyle(
                         color: A2Z.brandTextOf(context),
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
                     ),
@@ -3339,7 +3338,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     'إعادة ضبط الكل',
                     style: TextStyle(
                       color: A2Z.brandTextOf(context),
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -3374,10 +3373,10 @@ class _MarketScreenState extends State<MarketScreen> {
     }
 
     final rates = [
-      {'code': 'SAR (ريال سعودي)', 'rate': rate(0, 141.33), 'flag': '🇸🇦'},
-      {'code': 'USD (دولار أمريكي)', 'rate': rate(1, 530.50), 'flag': '🇺🇸'},
-      {'code': 'AED (درهم إماراتي)', 'rate': rate(2, 144.40), 'flag': '🇦🇪'},
-      {'code': 'EGP (جنيه مصري)', 'rate': rate(3, 11.40), 'flag': '🇪🇬'},
+      {'code': 'SAR (ريال سعودي)', 'rate': rate(0, 141.33)},
+      {'code': 'USD (دولار أمريكي)', 'rate': rate(1, 530.50)},
+      {'code': 'AED (درهم إماراتي)', 'rate': rate(2, 144.40)},
+      {'code': 'EGP (جنيه مصري)', 'rate': rate(3, 11.40)},
     ];
 
     A2ZDialogs.sheet(
@@ -3405,13 +3404,17 @@ class _MarketScreenState extends State<MarketScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(r['flag']!, style: const TextStyle(fontSize: 18)),
+                        Icon(
+                          SectionHead.iconForEmoji('💱'),
+                          size: 18,
+                          color: A2Z.primaryOf(context),
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           r['code']!,
                           style: TextStyle(
                             color: A2Z.inkOf(context),
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             fontSize: 13,
                           ),
                         ),
@@ -3421,7 +3424,7 @@ class _MarketScreenState extends State<MarketScreen> {
                       r['rate']!,
                       style: TextStyle(
                         color: A2Z.brandTextOf(context),
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
                         fontFamily: 'A2Z',
                       ),
@@ -3589,7 +3592,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     ),
                     child: const Text(
                       'دخول',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -3601,7 +3604,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   style: TextStyle(
                     color: A2Z.brandTextOf(context),
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -3773,7 +3776,7 @@ class _MarketScreenState extends State<MarketScreen> {
                           ),
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: A2Z.inkOf(context),
                           ),
                           maxLines: 2,
@@ -3884,7 +3887,7 @@ class _MarketScreenState extends State<MarketScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 color: A2Z.inkOf(context),
                               ),
                             ),
@@ -3898,7 +3901,7 @@ class _MarketScreenState extends State<MarketScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 8.5,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: Color(0xFF166534),
                         ),
                       ),
@@ -4019,7 +4022,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                 Text(
                                   p.name,
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 11.5,
                                     color: A2Z.inkOf(ctx),
                                   ),
@@ -4032,7 +4035,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                   currency: favCur,
                                   tone: A2ZTone.success,
                                   style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -4162,7 +4165,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                 Text(
                                   'طلب #${o.id} • ${OrderStatus.labels[o.status] ?? o.status}',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 12,
                                     color: A2Z.inkOf(context),
                                   ),
@@ -4213,7 +4216,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                 'تتبع',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -4556,7 +4559,7 @@ class _AdBannerSlide extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: fg, fontSize: 9, fontWeight: FontWeight.w800),
+        style: TextStyle(color: fg, fontSize: 9, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -4596,7 +4599,7 @@ class _AdBannerSlide extends StatelessWidget {
                           storeName,
                           style: TextStyle(
                             color: A2Z.primaryOf(ctx),
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
                         ),
@@ -4605,7 +4608,7 @@ class _AdBannerSlide extends StatelessWidget {
                           title.isEmpty ? 'عرض دعائي من $storeName' : title,
                           style: TextStyle(
                             color: A2Z.inkOf(ctx),
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             fontSize: 15,
                           ),
                         ),
@@ -4656,7 +4659,7 @@ class _AdBannerSlide extends StatelessWidget {
                   icon: const Icon(Icons.storefront_rounded, size: 18),
                   label: Text(
                     'زيارة متجر «${store.name}»',
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: A2Z.royalBlue,
@@ -4709,13 +4712,7 @@ class _AdBannerSlide extends StatelessWidget {
             color: const Color(0xFF1976D2).withValues(alpha: 0.4),
             width: 1.2,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.blue.withValues(alpha: 0.12),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
+          boxShadow: A2ZShadow.card(context),
         ),
         child: Row(
           children: [
@@ -4736,7 +4733,7 @@ class _AdBannerSlide extends StatelessWidget {
                           style: const TextStyle(
                             color: Color(0xFF90CAF9),
                             fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -4771,7 +4768,7 @@ class _AdBannerSlide extends StatelessWidget {
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (body.isNotEmpty) ...[

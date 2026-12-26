@@ -17,7 +17,7 @@ class A2ZFilterTab {
   final int? count;
 }
 
-/// تبويبات فلترة أفقية — الاختيار يُبرز برقاقة ملوّنة.
+/// تبويبات فلترة أفقية — الاختيار يُبرز بحدّ الهوية (Hairline) لا بالتعبئة.
 class A2ZFilterTabs extends StatelessWidget {
   const A2ZFilterTabs({
     super.key,
@@ -134,27 +134,39 @@ class A2ZBottomBar extends StatelessWidget {
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final double maxW = constraints.maxWidth;
-              final double itemW = items.isEmpty ? maxW : maxW / items.length;
+              final int count = items.isEmpty ? 1 : items.length;
+              final double itemW = maxW / count;
               final double indicatorW = itemW * 0.56;
-              final double baseLeft = rtl
-                  ? maxW - (index + 1) * itemW
-                  : index * itemW;
-              final double indicatorLeft = baseLeft + (itemW - indicatorW) / 2;
+              // المؤشر يتحرك بتحويل (إزاحة نسبية) لا بموضع/حجم مُحرَّك:
+              // إزاحة مركز الخانة المحددة نسبةً إلى مركز الشريط، معكوسة في RTL.
+              final double slotCenter = (index + 0.5) / count;
+              final double dx = rtl ? 0.5 - slotCenter : slotCenter - 0.5;
 
               return Stack(
                 children: <Widget>[
                   if (showIndicator)
-                    AnimatedPositioned(
-                      duration: dur,
-                      curve: A2ZMotion.curveOf(context),
-                      left: indicatorLeft,
-                      top: 8,
-                      width: indicatorW,
-                      height: 36,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(A2ZRadius.full),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedSlide(
+                          offset: Offset(dx, 0),
+                          duration: dur,
+                          curve: A2ZMotion.curveOf(context),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: SizedBox(
+                                width: indicatorW,
+                                height: 36,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: cs.primary.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(A2ZRadius.full),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -248,7 +260,7 @@ class _A2ZNavButton extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: fg,
                     height: 1.2,
                   ),

@@ -73,7 +73,7 @@ class AgentAccountsMiniList extends StatelessWidget {
             const Expanded(
               child: Text(
                 'حساباتي لاستلام تحويلات العملاء',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
               ),
             ),
           ],
@@ -93,7 +93,7 @@ class AgentAccountsMiniList extends StatelessWidget {
               child: Text(
                 '+${accounts.length - 2} حسابات أخرى — من المحفظة',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
               ),
             ),
         ],
@@ -108,7 +108,7 @@ class AgentAccountsMiniList extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             icon: const Icon(Icons.add_card_rounded, size: 17),
-            label: const Text('إضافة/تعديل الحسابات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+            label: const Text('إضافة/تعديل الحسابات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           ),
         ],
       ],
@@ -198,7 +198,7 @@ class _AccountRow extends StatelessWidget {
                     '${account['providerName'] ?? ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: cs.onSurface),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: cs.onSurface),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -223,7 +223,7 @@ class _AccountRow extends StatelessWidget {
                     child: Text(
                       number.isEmpty ? '—' : number,
                       textDirection: TextDirection.ltr,
-                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12, color: cs.onSurface),
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12, color: cs.onSurface),
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -258,7 +258,7 @@ class ActiveChip extends StatelessWidget {
       ),
       child: Text(
         active ? 'مفعّل' : 'معطّل',
-        style: TextStyle(fontSize: small ? 9.5 : 10, fontWeight: FontWeight.w900, color: color),
+        style: TextStyle(fontSize: small ? 9.5 : 10, fontWeight: FontWeight.w600, color: color),
       ),
     );
   }
@@ -540,7 +540,7 @@ class _AgentAccountsSheetState extends State<_AgentAccountsSheet> {
             message: _loadError,
             action: TextButton(
               onPressed: _load,
-              child: const Text('إعادة المحاولة', style: TextStyle(fontWeight: FontWeight.w900)),
+              child: const Text('إعادة المحاولة', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
           )
         else if (_accounts.isEmpty)
@@ -667,7 +667,7 @@ class _AgentAccountsSheetState extends State<_AgentAccountsSheet> {
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text('إلغاء التعديل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                  child: const Text('إلغاء التعديل', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -745,7 +745,7 @@ class _ManageAccountRow extends StatelessWidget {
                         '${account['providerName'] ?? ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: cs.onSurface),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: cs.onSurface),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -758,7 +758,7 @@ class _ManageAccountRow extends StatelessWidget {
                       Text(
                         number.isEmpty ? '—' : number,
                         textDirection: TextDirection.ltr,
-                        style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 12.5, color: cs.onSurface),
+                        style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5, color: cs.onSurface),
                       ),
                     ],
                   ),
@@ -780,7 +780,7 @@ class _ManageAccountRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                   icon: const Icon(Icons.edit_rounded, size: 15),
-                  label: const Text('تعديل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+                  label: const Text('تعديل', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
                 ),
                 const SizedBox(width: 4),
                 TextButton.icon(
@@ -793,7 +793,7 @@ class _ManageAccountRow extends StatelessWidget {
                   icon: Icon(active ? Icons.block_rounded : Icons.check_circle_outline_rounded, size: 15),
                   label: Text(
                     active ? 'تعطيل' : 'تفعيل',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5),
                   ),
                 ),
               ],
@@ -830,7 +830,7 @@ class _AcctField extends StatelessWidget {
       autocorrect: false,
       keyboardType: TextInputType.text,
       style: numeric
-          ? const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14.5)
+          ? const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14.5)
           : const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
       decoration: InputDecoration(
         labelText: label,

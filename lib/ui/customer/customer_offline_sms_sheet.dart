@@ -47,7 +47,7 @@ Future<void> showOfflineSmsSheet(BuildContext context) async {
                   children: [
                     Icon(Icons.portable_wifi_off_rounded, color: Theme.of(ctx).colorScheme.primary, size: 20),
                     const SizedBox(width: 8),
-                    Text('وضع الطوارئ بدون نت (SMS)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx))),
+                    Text('وضع الطوارئ بدون نت (SMS)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(ctx))),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -93,7 +93,7 @@ Future<void> showOfflineSmsSheet(BuildContext context) async {
                   width: double.infinity,
                   child: FilledButton.icon(
                     icon: const Icon(Icons.sms_rounded, size: 18),
-                    label: const Text('جهّز الرسالة وأرسلها', style: TextStyle(fontWeight: FontWeight.w800)),
+                    label: const Text('جهّز الرسالة وأرسلها', style: TextStyle(fontWeight: FontWeight.w600)),
                     onPressed: () async {
                       final app = context.read<AppState>();
                       // محدد المعدل (نمط ون كاش: مهلة على كل عملية)

@@ -112,7 +112,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.75)], begin: Alignment.topRight, end: Alignment.bottomLeft),
         borderRadius: BorderRadius.circular(22),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
+        boxShadow: A2ZShadow.raised(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -130,7 +130,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('مستواك الحالي: ${info.tierLabelAr}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                    Text('مستواك الحالي: ${info.tierLabelAr}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
                     Text('نقاطك المتاحة ${Money.fmtInt(info.points)} نقطة', style: const TextStyle(color: Color(0xFFFFF8E1), fontSize: 12, fontFamily: 'A2Z')),
                   ],
                 ),
@@ -171,7 +171,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('سلّم المستويات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+          Text('سلّم المستويات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
           const SizedBox(height: 10),
           ...tiers.map((t) {
             final reached = info.points >= t.$3;
@@ -188,7 +188,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                       children: [
                         Row(
                           children: [
-                            Text(t.$2, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: reached ? _tierAccent(context, t.$5) : A2Z.ink3Of(context))),
+                            Text(t.$2, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: reached ? _tierAccent(context, t.$5) : A2Z.ink3Of(context))),
                             if (isCurrent) ...[
                               const SizedBox(width: 8),
                               StatusChip('مستواك', tone: 'ok', small: true),
@@ -222,7 +222,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('كيف تكسب النقاط؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: A2Z.inkOf(context))),
+          Text('كيف تكسب النقاط؟', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
           const SizedBox(height: 10),
           _ruleRow(context, Icons.shopping_bag_outlined, 'كل عملية شراء من السوق', 'نقاط حسب قيمة العملية'),
           _ruleRow(context, Icons.mobile_friendly_rounded, 'شحن الرصيد والسداد', 'نقاط على كل عملية'),
@@ -253,7 +253,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: A2Z.inkOf(context))),
+                Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.inkOf(context))),
                 Text(sub, style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
               ],
             ),

@@ -79,7 +79,7 @@ class _CustomerDirectChatViewState extends State<CustomerDirectChatView> {
       });
       if (_msgs.isEmpty) {
         _appendLocal(_ChatMsg(
-          text: 'أهلاً بك في المحادثة المباشرة مع دعم A2Z — اكتب استفسارك وسيتابع معك فريق الدعم فوراً.',
+          text: 'المحادثة المباشرة مع دعم A2Z — اكتب استفسارك وسيتابع معك فريق الدعم.',
           fromMe: false,
           at: DateTime.now(),
         ));
@@ -152,7 +152,7 @@ class _CustomerDirectChatViewState extends State<CustomerDirectChatView> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('المحادثة المباشرة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                const Text('المحادثة المباشرة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                 Text('دعم A2Z — متصل', style: TextStyle(fontSize: 10, color: A2Z.okOf(context), fontWeight: FontWeight.w700)),
               ],
             ),

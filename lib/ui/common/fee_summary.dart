@@ -47,7 +47,7 @@ class FeeBreakdownCard extends StatelessWidget {
             children: [
               Icon(icon, size: 18, color: cs.primary),
               const SizedBox(width: 8),
-              Text(title, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13, color: cs.onSurface)),
+              Text(title, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13, color: cs.onSurface)),
             ],
           ),
           const SizedBox(height: 10),
@@ -56,14 +56,14 @@ class FeeBreakdownCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(
                 children: [
-                  Expanded(child: Text(l.label, style: TextStyle(fontSize: 12.5, color: l.emphasized ? cs.onSurface : cs.onSurfaceVariant, fontWeight: l.emphasized ? FontWeight.w900 : FontWeight.w600))),
+                  Expanded(child: Text(l.label, style: TextStyle(fontSize: 12.5, color: l.emphasized ? cs.onSurface : cs.onSurfaceVariant, fontWeight: l.emphasized ? FontWeight.w600 : FontWeight.w500))),
                   Text(
                     l.value,
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontFamily: 'A2Z',
                       fontSize: l.emphasized ? 14.5 : 13,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: l.emphasized ? cs.primary : (l.negative ? A2Z.destructiveOf(context) : cs.onSurface),
                     ),
                   ),
@@ -99,7 +99,7 @@ class LimitBadge extends StatelessWidget {
       child: Text(
         '$label: ${unlimited ? 'غير محدود' : value}',
         textDirection: TextDirection.rtl,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
       ),
     );
   }
@@ -148,7 +148,7 @@ class PlatformAccountCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${a['providerName']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: cs.onSurface)),
+                      Text('${a['providerName']}', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5, color: cs.onSurface)),
                       Text(isBank ? 'حساب بنكي — $currency' : 'محفظة إلكترونية — $currency', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
                     ],
                   ),
@@ -180,7 +180,7 @@ class PlatformAccountCard extends StatelessWidget {
           Icon(icon, size: 14, color: cs.onSurfaceVariant),
           const SizedBox(width: 6),
           Text('$label: ', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
-          Expanded(child: Text(value, textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w900, color: cs.onSurface))),
+          Expanded(child: Text(value, textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurface))),
           GestureDetector(
             onTap: () => A2ZToast.show(context, 'نُسخ $label', type: ToastType.success),
             child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.copy_rounded, size: 15, color: cs.primary)),
@@ -232,11 +232,11 @@ class StatusPill extends StatelessWidget {
 
   static (String, Color) of(String s) => switch (s) {
         'PENDING' => ('بانتظار المراجعة', A2Z.warn), // v16.42: تحذير الهوية بدل كهرمان دخيل
-        'MATCHED' => ('وُجدت حركة مطابقة — تحقق بشري', const Color(0xFF0369A1)),
-        'CREDITED' || 'APPROVED' => ('نُفذت', const Color(0xFF047857)),
-        'REJECTED' => ('مرفوضة', const Color(0xFFB91C1C)),
-        'CANCELLED' => ('ملغاة', const Color(0xFF64748B)),
-        _ => (s, const Color(0xFF475569)),
+        'MATCHED' => ('وُجدت حركة مطابقة — تحقق بشري', A2Z.info), // v16.46.2: رموز الهوية بدل لوحة Tailwind (sky/emerald/red/slate)
+        'CREDITED' || 'APPROVED' => ('نُفذت', A2Z.ok),
+        'REJECTED' => ('مرفوضة', A2Z.destructive),
+        'CANCELLED' => ('ملغاة', A2Z.ink3),
+        _ => (s, A2Z.ink3),
       };
 
   @override
@@ -245,7 +245,7 @@ class StatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-      child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: color)),
+      child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: color)),
     );
   }
 }

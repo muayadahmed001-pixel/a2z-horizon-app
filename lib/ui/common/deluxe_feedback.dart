@@ -34,10 +34,10 @@ class A2ZToast {
         SnackBar(
           content: Text(message),
           backgroundColor: type == ToastType.error
-              ? const Color(0xFFC62828)
+              ? A2Z.destructive
               : type == ToastType.success
-                  ? const Color(0xFF10B981)
-                  : const Color(0xFF0F2B48),
+                  ? A2Z.ok
+                  : A2Z.nightCard,
         ),
       );
       return;
@@ -125,9 +125,9 @@ class _DeluxeToastWidgetState extends State<_DeluxeToastWidget> with SingleTicke
   Color get _accentColor {
     switch (widget.type) {
       case ToastType.success:
-        return const Color(0xFF10B981); // Emerald
+        return A2Z.ok; // نجاح الهوية (كان Emerald دخيل)
       case ToastType.error:
-        return const Color(0xFFEF4444); // Crimson
+        return A2Z.destructive;
       case ToastType.warning:
         return A2Z.warnOf(context); // v16.42: تحذير الهوية بدل كهرمان F59E0B الدخيل
       case ToastType.info:
@@ -175,11 +175,6 @@ class _DeluxeToastWidgetState extends State<_DeluxeToastWidget> with SingleTicke
                       blurRadius: 24,
                       offset: const Offset(0, 10),
                     ),
-                    BoxShadow(
-                      color: _accentColor.withValues(alpha: 0.15),
-                      blurRadius: 16,
-                      spreadRadius: 1,
-                    ),
                   ],
                 ),
                 child: ClipRRect(
@@ -224,8 +219,7 @@ class _DeluxeToastWidgetState extends State<_DeluxeToastWidget> with SingleTicke
                                     style: TextStyle(
                                       color: _accentColor,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.2,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -310,7 +304,7 @@ class A2ZDialogs {
                     borderRadius: BorderRadius.circular(26),
                     border: Border.all(
                       color: danger
-                          ? const Color(0xFFEF4444).withValues(alpha: 0.6)
+                          ? A2Z.destructive.withValues(alpha: 0.6)
                           : (isDark ? cs.primary.withValues(alpha: 0.35) : A2Z.lineOf(ctx)),
                       width: 1.5,
                     ),
@@ -319,10 +313,6 @@ class A2ZDialogs {
                         color: Colors.black.withValues(alpha: 0.5),
                         blurRadius: 32,
                         offset: const Offset(0, 16),
-                      ),
-                      BoxShadow(
-                        color: (danger ? const Color(0xFFEF4444) : cs.primary).withValues(alpha: 0.15),
-                        blurRadius: 20,
                       ),
                     ],
                   ),
@@ -341,20 +331,20 @@ class A2ZDialogs {
                               shape: BoxShape.circle,
                               gradient: LinearGradient(
                                 colors: danger
-                                    ? [const Color(0xFFEF4444).withValues(alpha: 0.25), const Color(0xFF991B1B).withValues(alpha: 0.1)]
+                                    ? [A2Z.destructive.withValues(alpha: 0.25), A2Z.destructive.withValues(alpha: 0.1)]
                                     : [cs.primary, cs.primary.withValues(alpha: 0.65)],
                                 begin: Alignment.topRight,
                                 end: Alignment.bottomLeft,
                               ),
                               border: Border.all(
-                                color: danger ? const Color(0xFFEF4444) : cs.primary.withValues(alpha: 0.4),
+                                color: danger ? A2Z.destructive : cs.primary.withValues(alpha: 0.4),
                                 width: 1.8,
                               ),
                             ),
                             child: Center(
                               child: Icon(
                                 (icon is IconData ? icon : null) ?? (danger ? Icons.warning_rounded : Icons.shield_rounded),
-                                color: danger ? const Color(0xFFEF4444) : Colors.white,
+                                color: danger ? A2Z.destructive : Colors.white,
                                 size: 24,
                               ),
                             ),
@@ -367,8 +357,7 @@ class A2ZDialogs {
                           style: TextStyle(
                             color: A2Z.inkOf(ctx),
                             fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.2,
+                            fontWeight: FontWeight.w600,
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -378,17 +367,17 @@ class A2ZDialogs {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             decoration: BoxDecoration(
-                              color: danger ? const Color(0x30EF4444) : A2Z.softBgOf(ctx),
+                              color: danger ? A2Z.destructive.withValues(alpha: 0.19) : A2Z.softBgOf(ctx),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: danger ? const Color(0x60EF4444) : A2Z.lineOf(ctx),
+                                color: danger ? A2Z.destructive.withValues(alpha: 0.38) : A2Z.lineOf(ctx),
                               ),
                             ),
                             child: Text(
                               amountLine,
                               style: TextStyle(
-                                color: danger ? const Color(0xFFFCA5A5) : A2Z.primaryOf(ctx),
-                                fontWeight: FontWeight.w900,
+                                color: danger ? A2Z.destructiveOf(ctx) : A2Z.primaryOf(ctx),
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                               ),
                               textAlign: TextAlign.center,
@@ -447,15 +436,9 @@ class A2ZDialogs {
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(14),
                                   gradient: danger
-                                      ? const LinearGradient(colors: [Color(0xFFEF4444), Color(0xFFB91C1C)])
+                                      ? LinearGradient(colors: [A2Z.destructive, A2Z.destructive.withValues(alpha: 0.85)])
                                       : const LinearGradient(colors: [A2Z.gradA, A2Z.gradB]),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: (danger ? const Color(0xFFEF4444) : cs.primary).withValues(alpha: 0.35),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
+                                  boxShadow: A2ZShadow.card(ctx),
                                 ),
                                 child: ElevatedButton(
                                   onPressed: () => Navigator.pop(ctx, true),
@@ -470,7 +453,7 @@ class A2ZDialogs {
                                     confirmLabel,
                                     style: TextStyle(
                                       color: Colors.white,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -512,7 +495,7 @@ class A2ZDialogs {
         final bool isLight = Theme.of(ctx).brightness == Brightness.light;
         final Color surface = cs.surface;
         final Color titleColor = A2Z.inkOf(ctx);
-        final Color subColor = isLight ? cs.onSurfaceVariant : const Color(0xFF94A3B8);
+        final Color subColor = A2Z.ink3Of(ctx);
         final Color accent = cs.primary;
         final Color dividerColor = isLight ? cs.outline.withValues(alpha: 0.45) : const Color(0x306090D0);
         // الكيبورد: نرفع الورقة فوق viewInsets مرة واحدة + منطقة آمنة سفلية
@@ -569,7 +552,7 @@ class A2ZDialogs {
                                   style: TextStyle(
                                     color: titleColor,
                                     fontSize: 16,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 if (subTitle != null) ...[

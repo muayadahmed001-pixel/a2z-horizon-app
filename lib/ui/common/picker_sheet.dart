@@ -241,7 +241,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
                                           style: TextStyle(
                                             fontFamily: 'A2Z',
                                             fontSize: 13,
-                                            fontWeight: FontWeight.w900,
+                                            fontWeight: FontWeight.w600,
                                             color: A2Z.inkOf(context),
                                             height: 1.3,
                                           ),
@@ -264,7 +264,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
                                             style: TextStyle(
                                               fontFamily: 'A2Z',
                                               fontSize: 9.5,
-                                              fontWeight: FontWeight.w900,
+                                              fontWeight: FontWeight.w600,
                                               color: tint,
                                             ),
                                           ),

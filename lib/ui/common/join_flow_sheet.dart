@@ -189,7 +189,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('سيُطلب رفع الصورة لاحقاً من الإدارة'),
-        backgroundColor: Color(0xFF0D47A1), // v16.42: أزرق الهوية العميق كصنوجات الملف نفسها بدل كهرمان B45309
+        backgroundColor: A2Z.gradC, // v16.42: أزرق الهوية العميق كصنوجات الملف نفسها بدل كهرمان B45309
         duration: Duration(seconds: 2),
       ),
     );
@@ -393,12 +393,12 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                 child: Container(
                   width: 74,
                   height: 74,
-                  decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFFECACA))),
-                  child: const Icon(Icons.gpp_bad_rounded, color: Color(0xFFB91C1C), size: 38),
+                  decoration: BoxDecoration(color: A2Z.badSoft, borderRadius: BorderRadius.circular(22), border: Border.all(color: A2Z.destructive.withValues(alpha: 0.35))),
+                  child: const Icon(Icons.gpp_bad_rounded, color: A2Z.destructive, size: 38),
                 ),
               ),
               const SizedBox(height: 16),
-              const Center(child: Text('التوثيق مطلوب أولاً', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 17))),
+              const Center(child: Text('التوثيق مطلوب أولاً', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 17))),
               const SizedBox(height: 10),
               const Text(
                 'لا يمكن فتح حساب تاجر قبل توثيق حسابك الشخصي.\nالتوثيق ببطاقة شخصية أو جواز سفر أو رخصة سواقة + سيلفي للتحقق الحيوي — من الإعدادات ← توثيق الهوية.',
@@ -409,7 +409,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
               FilledButton(
                 onPressed: () => Navigator.pop(context),
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 13)),
-                child: const Text('سأوثّق من الإعدادات ثم أعود', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+                child: const Text('سأوثّق من الإعدادات ثم أعود', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -439,7 +439,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
               children: [
                 if (_step != _JoinStep.top && _step != _JoinStep.sent)
                   IconButton(
-                    icon: const Icon(Icons.arrow_forward, color: Color(0xFF0D47A1)),
+                    icon: const Icon(Icons.arrow_forward, color: A2Z.gradC),
                     tooltip: 'رجوع',
                     onPressed: () {
                       setState(() {
@@ -461,9 +461,9 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                         _stepTitle,
                         style: const TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           fontSize: 16,
-                          color: Color(0xFF0A1F44),
+                          color: A2Z.navyDark,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -482,7 +482,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Color(0xFF64748B)),
+                  icon: Icon(Icons.close, color: A2Z.ink3Of(context)),
                   tooltip: 'إغلاق',
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -502,20 +502,20 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                       margin: const EdgeInsets.only(bottom: 14),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFEBEE),
+                        color: A2Z.badSoft,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFFCDD2)),
+                        border: Border.all(color: A2Z.destructive.withValues(alpha: 0.35)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, color: Color(0xFFC62828), size: 20),
+                          const Icon(Icons.error_outline, color: A2Z.destructive, size: 20),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               _error,
                               style: const TextStyle(
                                 fontFamily: 'A2Z',
-                                color: Color(0xFFC62828),
+                                color: A2Z.destructive,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -557,7 +557,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
       height: 4,
       width: isCurrent ? 24 : 10,
       decoration: BoxDecoration(
-        color: isDoneOrCurrent ? const Color(0xFF1976D2) : const Color(0xFFE2E8F0),
+        color: isDoneOrCurrent ? A2Z.primary : A2Z.lineOf(context),
         borderRadius: BorderRadius.circular(3),
       ),
     );
@@ -583,12 +583,12 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'اختر طبيعة نشاطك التجاري — كل فئة تفتح قائمة الأنشطة الدقيقة المناسبة لها ثم نموذج بيانات المنشأة.',
           style: TextStyle(
             fontFamily: 'A2Z',
             fontSize: 12.5,
-            color: Color(0xFF64748B),
+            color: A2Z.ink3Of(context),
             height: 1.5,
           ),
         ),
@@ -641,25 +641,25 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                             label,
                             style: const TextStyle(
                               fontFamily: 'A2Z',
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               fontSize: 15,
-                              color: Color(0xFF0A1F44),
+                              color: A2Z.navyDark,
                             ),
                           ),
                           const SizedBox(height: 3),
                           Text(
                             sub,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 11,
-                              color: Color(0xFF64748B),
+                              color: A2Z.ink3Of(context),
                               height: 1.35,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: Color(0xFF1976D2), size: 24),
+                    const Icon(Icons.chevron_right_rounded, color: A2Z.primary, size: 24),
                   ],
                 ),
               ),
@@ -692,20 +692,20 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   color: cs.onPrimaryContainer,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   fontSize: 11,
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: Text(
                 'اختر النشاط المناسب لمنشأتك بدقة:',
                 style: TextStyle(
                   fontFamily: 'A2Z',
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF475569),
+                  color: A2Z.ink3Of(context),
                 ),
               ),
             ),
@@ -745,25 +745,25 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, color: isSel ? const Color(0xFF0D47A1) : const Color(0xFF1E88E5), size: 26),
+                    Icon(icon, color: isSel ? A2Z.gradC : A2Z.gradA, size: 26),
                     const SizedBox(height: 6),
                     Text(
                       id,
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
-                        color: isSel ? const Color(0xFF0D47A1) : const Color(0xFF0A1F44),
+                        color: isSel ? A2Z.gradC : A2Z.navyDark,
                       ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 3),
                     Text(
                       sub,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 9.5,
-                        color: Color(0xFF64748B),
+                        color: A2Z.ink3Of(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -794,13 +794,13 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
           children: [
             Chip(
               avatar: Icon(Icons.label_outline, size: 14, color: cs.onPrimaryContainer),
-              label: Text(_topCatLabel, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 11)),
+              label: Text(_topCatLabel, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 11)),
               backgroundColor: cs.primaryContainer,
               side: BorderSide(color: cs.primary.withValues(alpha: 0.30)),
             ),
             Chip(
               avatar: const Icon(Icons.check_circle, size: 14, color: Colors.white),
-              label: Text(_selectedActivity, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 11, color: Colors.white)),
+              label: Text(_selectedActivity, style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 11, color: Colors.white)),
               backgroundColor: cs.primary,
               side: BorderSide.none,
             ),
@@ -814,10 +814,10 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
           controller: _bizNameCtrl,
           decoration: InputDecoration(
             hintText: _bizNamePlaceholder,
-            prefixIcon: const Icon(Icons.storefront, color: Color(0xFF1976D2)),
+            prefixIcon: const Icon(Icons.storefront, color: A2Z.primary),
             filled: true,
-            fillColor: const Color(0xFFF8FAFC),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+            fillColor: A2Z.softBgOf(context),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: A2Z.lineOf(context))),
           ),
         ),
         const SizedBox(height: 12),
@@ -855,7 +855,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                         _licenseImageRef != null ? 'تم تسجيل طلب إرفاق الصورة — الرفع لاحقاً' : 'اختر صورة واجهة المتجر / اللافتة الخارجية',
                         style: TextStyle(
                           fontFamily: 'A2Z',
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           fontSize: 12.5,
                           color: _licenseImageRef != null ? A2Z.warnOf(context) : A2Z.inkOf(context),
                         ),
@@ -895,9 +895,9 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                     controller: _cityCtrl,
                     decoration: InputDecoration(
                       hintText: 'مثال: صنعاء',
-                      prefixIcon: const Icon(Icons.location_city, color: Color(0xFF1976D2)),
+                      prefixIcon: const Icon(Icons.location_city, color: A2Z.primary),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: A2Z.softBgOf(context),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
@@ -914,9 +914,9 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                     controller: _streetCtrl,
                     decoration: InputDecoration(
                       hintText: 'مثال: شارع حدة',
-                      prefixIcon: const Icon(Icons.signpost_outlined, color: Color(0xFF1976D2)),
+                      prefixIcon: const Icon(Icons.signpost_outlined, color: A2Z.primary),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: A2Z.softBgOf(context),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
@@ -937,7 +937,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                 textDirection: TextDirection.ltr,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                 decoration: InputDecoration(
-                  hintText: 'خط العرض, الطول الجغرافي',
+                  hintText: 'خط العرض، الطول الجغرافي',
                   prefixIcon: Icon(Icons.pin_drop_outlined, color: cs.primary),
                   filled: true,
                   fillColor: A2Z.softBgOf(context),
@@ -963,21 +963,21 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
         ),
 
         const SizedBox(height: 16),
-        const Divider(color: Color(0xFFE2E8F0)),
+        Divider(color: A2Z.lineOf(context)),
         const SizedBox(height: 10),
 
         // 5. Login Credentials
         Row(
           children: const [
-            Icon(Icons.vpn_key_outlined, size: 16, color: Color(0xFF0D47A1)),
+            Icon(Icons.vpn_key_outlined, size: 16, color: A2Z.gradC),
             SizedBox(width: 6),
             Text(
               'بيانات الدخول — لفتح متجرك بعد الاعتماد',
               style: TextStyle(
                 fontFamily: 'A2Z',
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 13,
-                color: Color(0xFF0A1F44),
+                color: A2Z.navyDark,
               ),
             ),
           ],
@@ -989,9 +989,9 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
           controller: _applicantNameCtrl,
           decoration: InputDecoration(
             hintText: 'الاسم الثلاثي أو الرباعي',
-            prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF1976D2)),
+            prefixIcon: const Icon(Icons.person_outline, color: A2Z.primary),
             filled: true,
-            fillColor: const Color(0xFFF8FAFC),
+            fillColor: A2Z.softBgOf(context),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
@@ -1010,9 +1010,9 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                     textDirection: TextDirection.ltr,
                     decoration: InputDecoration(
                       hintText: '770000002',
-                      prefixIcon: const Icon(Icons.phone_outlined, color: Color(0xFF1976D2)),
+                      prefixIcon: const Icon(Icons.phone_outlined, color: A2Z.primary),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: A2Z.softBgOf(context),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
@@ -1030,9 +1030,9 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                     textDirection: TextDirection.ltr,
                     decoration: InputDecoration(
                       hintText: 'store_owner',
-                      prefixIcon: const Icon(Icons.alternate_email, color: Color(0xFF1976D2)),
+                      prefixIcon: const Icon(Icons.alternate_email, color: A2Z.primary),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: A2Z.softBgOf(context),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
@@ -1049,13 +1049,13 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
           obscureText: !_showPassword,
           decoration: InputDecoration(
             hintText: '••••••••',
-            prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF1976D2)),
+            prefixIcon: const Icon(Icons.lock_outline, color: A2Z.primary),
             suffixIcon: IconButton(
-              icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility, color: const Color(0xFF64748B)),
+              icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility, color: A2Z.ink3Of(context)),
               onPressed: () => setState(() => _showPassword = !_showPassword),
             ),
             filled: true,
-            fillColor: const Color(0xFFF8FAFC),
+            fillColor: A2Z.softBgOf(context),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
@@ -1065,7 +1065,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
         FilledButton(
           onPressed: _busy ? null : _submit,
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF0D47A1),
+            backgroundColor: A2Z.gradC,
             padding: const EdgeInsets.symmetric(vertical: 15),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
@@ -1073,18 +1073,18 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
               : const Text(
                   'إرسال طلب الانضمام للتحقق',
-                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 15),
+                  style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 15),
                 ),
         ),
         const SizedBox(height: 8),
 
-        const Text(
+        Text(
           'تراجع الإدارة بيانات السجل ثم يُنشأ متجرك كاملاً — الحساب والفروع والقائمة — ويصلك تنبيه فوري بالاعتماد.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'A2Z',
             fontSize: 10.5,
-            color: Color(0xFF64748B),
+            color: A2Z.ink3Of(context),
             height: 1.45,
           ),
         ),
@@ -1126,7 +1126,7 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 18,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
           ),
@@ -1155,13 +1155,13 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
                 Navigator.pop(context);
               },
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D47A1),
+                backgroundColor: A2Z.gradC,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(
                 'تمام — فهمت',
-                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14),
+                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14),
               ),
             ),
           ),
@@ -1180,18 +1180,18 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
             label,
             style: const TextStyle(
               fontFamily: 'A2Z',
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               fontSize: 12,
-              color: Color(0xFF0A1F44),
+              color: A2Z.navyDark,
             ),
           ),
           if (hint != null)
             Text(
               hint,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 10,
-                color: Color(0xFF64748B),
+                color: A2Z.ink3Of(context),
               ),
             ),
         ],

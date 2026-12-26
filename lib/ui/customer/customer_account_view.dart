@@ -151,7 +151,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                       style: TextStyle(
                         fontFamily: 'A2Z',
                         fontSize: 16,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: A2Z.inkOf(context),
                       ),
                     ),
@@ -232,7 +232,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 10,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: kycOk
                                   ? A2Z.okOf(context)
                                   : A2Z.warnOf(context),
@@ -536,13 +536,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
         color: A2Z.surfaceOf(context),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: A2Z.lineOf(context)),
-        boxShadow: [
-          BoxShadow(
-            color: A2Z.primaryOf(context).withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: A2ZShadow.card(context),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -594,7 +588,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                         style: const TextStyle(
                           fontFamily: 'A2Z',
                           fontSize: 26,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
                       ),
@@ -609,7 +603,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                             style: const TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 16.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: Colors.white,
                             ),
                             maxLines: 1,
@@ -679,7 +673,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                                   style: const TextStyle(
                                     fontFamily: 'A2Z',
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: Colors.white,
                                   ),
                                 ),
@@ -700,7 +694,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                     const SizedBox(width: 8),
                     _buildGlassStatTile('🎁', 'نقاطي', '$_rewardPoints'),
                     const SizedBox(width: 8),
-                    _buildGlassStatTile('🌍', 'العملات', '$uniqueCurrencies'),
+                    _buildGlassStatTile('🌐', 'العملات', '$uniqueCurrencies'),
                   ],
                 ),
               ],
@@ -757,7 +751,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.inkOf(context),
                             ),
                           ),
@@ -807,7 +801,11 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(icon, style: const TextStyle(fontSize: 12)),
+                Icon(
+                  SectionHead.iconForEmoji(icon),
+                  size: 12,
+                  color: Colors.white.withValues(alpha: 0.85),
+                ),
                 const SizedBox(width: 4),
                 Text(
                   label,
@@ -826,7 +824,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
               style: const TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 15,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: Colors.white,
               ),
               textDirection: TextDirection.ltr,
@@ -857,9 +855,8 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 11,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: A2Z.mutedOf(context),
-                letterSpacing: 0.5,
               ),
             ),
           ),
@@ -927,7 +924,7 @@ Future<void> showPayCurrencySheet(BuildContext context, AppState app) async {
               'عملة الدفع',
               style: TextStyle(
                 fontFamily: 'A2Z',
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 16,
               ),
             ),
@@ -954,7 +951,7 @@ Future<void> showPayCurrencySheet(BuildContext context, AppState app) async {
               ),
               title: const Text(
                 'من أي جيب (تلقائي)',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
               ),
             ),
             for (final c in curs)
@@ -972,7 +969,7 @@ Future<void> showPayCurrencySheet(BuildContext context, AppState app) async {
                 title: Text(
                   'جيب مخصص — $c',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 13.5,
                   ),
                 ),
@@ -1365,7 +1362,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                           '${i + 1}',
                           style: TextStyle(
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: i == _step
                                 ? Theme.of(context).colorScheme.onPrimary
                                 : A2Z.mutedOf(context),
@@ -1377,7 +1374,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                   steps[i],
                   style: TextStyle(
                     fontSize: 9,
-                    fontWeight: i == _step ? FontWeight.w900 : FontWeight.w600,
+                    fontWeight: i == _step ? FontWeight.w600 : FontWeight.w600,
                     color: i == _step ? A2Z.primary : A2Z.ink3Of(context),
                   ),
                 ),
@@ -1471,7 +1468,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                   child: Text(
                     'السابق',
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       fontSize: 13,
                       color: A2Z.ink3Of(context),
                     ),
@@ -1515,7 +1512,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                         style: const TextStyle(
                           fontFamily: 'A2Z',
                           fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
               ),
@@ -1561,7 +1558,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 13.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: A2Z.inkOf(context),
             ),
           ),
@@ -1603,7 +1600,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                             e.value,
                             style: TextStyle(
                               fontSize: 13.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.inkOf(context),
                             ),
                           ),
@@ -1664,7 +1661,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 13.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: A2Z.inkOf(context),
             ),
           ),
@@ -1729,7 +1726,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
           '$title${required_ ? '' : ' (اختياري)'}',
           style: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             color: ready ? A2Z.okOf(context) : A2Z.ink3Of(context),
           ),
         ),
@@ -1813,7 +1810,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                 'مرفقة',
                 style: TextStyle(
                   fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: A2Z.okOf(context),
                 ),
               ),
@@ -1866,7 +1863,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             style: TextStyle(
               fontFamily: 'A2Z',
               fontSize: 13.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: A2Z.inkOf(context),
             ),
           ),
@@ -1921,7 +1918,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                             'التقط الآن',
                             style: TextStyle(
                               fontSize: 11.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: A2Z.brandTextOf(context),
                             ),
                           ),
@@ -1956,7 +1953,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                   'إعادة التصوير',
                   style: TextStyle(
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.okOf(context),
                   ),
                 ),
@@ -2104,7 +2101,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 15,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: A2Z.inkOf(context),
               ),
               decoration: InputDecoration(
@@ -2225,10 +2222,10 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                     child: Text(
                       _gpsCaptured
                           ? 'الموقع المختار من الخريطة: ${_gpsLat!.toStringAsFixed(5)}, ${_gpsLng!.toStringAsFixed(5)} ✓'
-                          : 'تحديد الموقع من الخريطة 📍',
+                          : 'تحديد الموقع من الخريطة',
                       style: TextStyle(
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: _gpsCaptured
                             ? A2Z.okOf(context)
                             : A2Z.brandTextOf(context),
@@ -2270,7 +2267,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
             value,
             style: TextStyle(
               fontSize: 11.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: A2Z.okOf(context),
             ),
           ),
@@ -2345,7 +2342,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                 label: Text(
                   'متابعة الطلب عبر واتساب الدعم',
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 12.5,
                     color: A2Z.okOf(context),
                   ),
@@ -2369,7 +2366,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                     style: TextStyle(
                       fontFamily: 'A2Z',
                       fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -2401,7 +2398,7 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
                   title,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: A2Z.inkOf(context),
                   ),
                 ),

@@ -422,7 +422,7 @@ class _RedeemRequestSheetState extends State<_RedeemRequestSheet> {
                   _busy ? 'جارٍ الإرسال…' : 'إرسال طلب الاسترداد',
                   style: const TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 14.5,
                   ),
                 ),
@@ -697,7 +697,7 @@ class _EmptyClaims extends StatelessWidget {
             isDep ? 'لا توجد مطالبات إيداع بعد' : 'لا توجد طلبات استرداد بعد',
             style: TextStyle(
               fontFamily: 'A2Z',
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 15,
               color: A2Z.inkOf(context),
             ),
@@ -781,7 +781,7 @@ class _DepositClaimCard extends StatelessWidget {
                       '${claim['providerName']}',
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13.5,
                         color: A2Z.inkOf(context),
                       ),
@@ -806,7 +806,7 @@ class _DepositClaimCard extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                       color: A2Z.inkOf(context),
                     ),
@@ -842,7 +842,7 @@ class _DepositClaimCard extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'A2Z',
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.inkOf(context),
                     ),
                   ),
@@ -866,7 +866,7 @@ class _DepositClaimCard extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'A2Z',
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: nameOk == true
                               ? A2Z.okOf(context)
                               : A2Z.warnOf(context),
@@ -915,7 +915,7 @@ class _DepositClaimCard extends StatelessWidget {
                   'إلغاء المطالبة',
                   style: TextStyle(
                     fontFamily: 'A2Z',
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 12,
                   ),
                 ),
@@ -984,7 +984,7 @@ class _RedeemRequestCard extends StatelessWidget {
                       textAlign: TextAlign.start,
                       style: TextStyle(
                         fontFamily: 'A2Z',
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13.5,
                         color: A2Z.inkOf(context),
                       ),
@@ -1009,7 +1009,7 @@ class _RedeemRequestCard extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontFamily: 'A2Z',
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                       color: A2Z.warnOf(context),
                     ),
@@ -1093,7 +1093,7 @@ class _Row extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'A2Z',
                 fontSize: 12.5,
-                fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.w700,
                 color: color,
                 height: 1.4,
               ),
@@ -1135,7 +1135,7 @@ class _NoteBox extends StatelessWidget {
                   TextSpan(
                     text: '$label: ',
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: A2Z.warnOf(context),
                     ),
                   ),

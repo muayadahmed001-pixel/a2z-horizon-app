@@ -36,7 +36,7 @@ Future<void> showAgentCashCodeSheet(BuildContext context) async {
                 children: [
                   Icon(Icons.key_rounded, color: Theme.of(ctx).colorScheme.primary, size: 20),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('صرف كود استرداد نقدي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx)))),
+                  Expanded(child: Text('صرف كود استرداد نقدي', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(ctx)))),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
                     tooltip: 'إغلاق',
@@ -57,7 +57,7 @@ Future<void> showAgentCashCodeSheet(BuildContext context) async {
                 enabled: !busy,
                 textAlign: TextAlign.center,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 22, letterSpacing: 10, color: A2Z.inkOf(ctx)),
+                style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 22, letterSpacing: 10, color: A2Z.inkOf(ctx)),
                 decoration: InputDecoration(
                   labelText: 'كود الاسترداد (6 أرقام)',
                   border: const OutlineInputBorder(),
@@ -78,7 +78,7 @@ Future<void> showAgentCashCodeSheet(BuildContext context) async {
                   icon: busy
                       ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Theme.of(ctx).colorScheme.onPrimary))
                       : const Icon(Icons.payments_rounded, size: 18),
-                  label: Text(busy ? 'جارٍ التحقق والصرف…' : 'تحقق وصرف', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  label: Text(busy ? 'جارٍ التحقق والصرف…' : 'تحقق وصرف', style: const TextStyle(fontWeight: FontWeight.w600)),
                   onPressed: busy
                       ? null
                       : () async {
@@ -114,7 +114,7 @@ Future<void> showAgentCashCodeSheet(BuildContext context) async {
               const SizedBox(height: 8),
               TextButton(
                 onPressed: busy ? null : () => Navigator.pop(ctx),
-                child: const Text('تراجع — إغلاق', style: TextStyle(fontWeight: FontWeight.w800)),
+                child: const Text('تراجع — إغلاق', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),

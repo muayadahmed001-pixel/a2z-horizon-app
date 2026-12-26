@@ -107,7 +107,7 @@ class TeamGateSheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('الدخول للفريق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context))),
+                    Text('الدخول للفريق', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(context))),
                     Text('اختر نوع الفريق المناسب لك', style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.ink3Of(context))),
                   ],
                 ),
@@ -189,7 +189,7 @@ class _TeamGateBox extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 13.5, color: A2Z.inkOf(context))),
+                    Text(title, style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
                     const SizedBox(height: 3),
                     Text(sub, style: TextStyle(fontSize: 11, height: 1.4, color: A2Z.inkSoftOf(context))),
                   ],
@@ -274,7 +274,7 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                   children: [
                     Text(
                       'دخول أعضاء الفريق',
-                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(context)),
                     ),
                     Text(
                       'كاشير • كابتن • مشرف متاجر',
@@ -346,7 +346,7 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                       );
                       if (routed) {
                         // التخطير قبل الإغلاق — سياق الورقة يبطل بعد pop
-                        toast(context, 'مرحباً بعودتك! ${app.me?.name}');
+                        toast(context, 'تم فتح بوابة العمل — ${app.me?.name}');
                         if (context.mounted) Navigator.pop(context);
                       }
                     } else {
@@ -355,7 +355,7 @@ class _TeamLoginModalState extends State<TeamLoginModal> {
                   },
             child: busy
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : const Text('تسجيل الدخول لبوابة العمل', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                : const Text('تسجيل الدخول لبوابة العمل', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14)),
           ),
         ],
       ),
@@ -435,7 +435,7 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
                   children: [
                     Text(
                       'دخول مزودي الخدمات',
-                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16, color: A2Z.inkOf(context)),
+                      style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(context)),
                     ),
                     Text(
                       'كباتن التوصيل وفرق الشحن',
@@ -505,7 +505,7 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
                         rejectMsg: 'هذا الحساب ليس مزود خدمة — إن كنت موظف متجر استخدم «دخول الفريق»',
                       );
                       if (routed) {
-                        toast(context, 'أهلاً بك في بوابة مزودي الخدمات');
+                        toast(context, 'تم فتح بوابة مزودي الخدمات');
                         if (context.mounted) Navigator.pop(context);
                       }
                     } else {
@@ -514,7 +514,7 @@ class _ServiceProvidersLoginModalState extends State<ServiceProvidersLoginModal>
                   },
             child: busy
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : const Text('تسجيل الدخول لبوابة مزودي الخدمات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 14)),
+                : const Text('تسجيل الدخول لبوابة مزودي الخدمات', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 14)),
           ),
         ],
       ),

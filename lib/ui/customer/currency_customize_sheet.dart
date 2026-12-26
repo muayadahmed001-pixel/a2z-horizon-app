@@ -115,7 +115,7 @@ class _CurrencyCustomizeSheetState extends State<_CurrencyCustomizeSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('تخصيص العملة',
-                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+                            style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 16)),
                         Text(
                           'غيّر اسم ورمز عملتك كما تشاء — عرض فقط دون تغيير الأموال',
                           style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
@@ -151,7 +151,7 @@ class _CurrencyCustomizeSheetState extends State<_CurrencyCustomizeSheet> {
                         Expanded(
                           child: Text(
                             '$c • ${Currencies.nameOf(c)}${Currencies.isCustomized(c) ? ' ✓' : ''}',
-                            style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800),
+                            style: const TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w600),
                           ),
                         ),
                       ]),
@@ -181,7 +181,7 @@ class _CurrencyCustomizeSheetState extends State<_CurrencyCustomizeSheet> {
                   children: [
                     Text(
                       'العملة المختارة: ${Currencies.nameOf(_selected)} (${Currencies.symbolOf(_selected)})',
-                      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5),
+                      style: const TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5),
                     ),
                     const SizedBox(height: 10),
                     TextField(
@@ -218,14 +218,14 @@ class _CurrencyCustomizeSheetState extends State<_CurrencyCustomizeSheet> {
                             icon: _saving
                                 ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
                                 : const Icon(Icons.check_rounded, size: 18),
-                            label: const Text('حفظ التخصيص', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800)),
+                            label: const Text('حفظ التخصيص', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600)),
                           ),
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton(
                           onPressed: _saving ? null : () => _save(reset: true),
                           style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
-                          child: const Text('إعادة للرسمي', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w800, fontSize: 12.5)),
+                          child: const Text('إعادة للرسمي', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w600, fontSize: 12.5)),
                         ),
                       ],
                     ),
@@ -269,7 +269,7 @@ class _CurrencyCustomizeSheetState extends State<_CurrencyCustomizeSheet> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(_notice!,
-                            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w800, color: A2Z.okOf(context))),
+                            style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, fontWeight: FontWeight.w600, color: A2Z.okOf(context))),
                       ),
                     ],
                   ),
