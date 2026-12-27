@@ -196,6 +196,24 @@ void main() {
     await _disposeMarket(tester);
   });
 
+  testWidgets('كلمة من اسم المنتج وحدها (ليست في اسم المتجر ولا قسمه) تجده — v16.46.4', (tester) async {
+    // تقرير الاختبار البشري: «بيتزا» و«أرز» أعادتا 0 نتيجة لأن المتجر كان يُشترط
+    // أن يطابق اسمُه كلمةَ البحث. هنا الكلمة «بسمتي» في اسم المنتج فقط.
+    await pumpMarket(tester);
+    await _settleDb(tester);
+    await tester.enterText(searchField, 'بسمتي');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('لا توجد منتجات مطابقة للبحث أو الفلتر'), findsNothing);
+    expect(find.textContaining('أرز بسمتي'), findsWidgets);
+    expect(find.textContaining('1 منتجاً'), findsOneWidget);
+    // وكلمة من اسم المتجر وحدها تعرض منتجاته أيضاً
+    await tester.enterText(searchField, 'الأداء');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('أرز بسمتي'), findsWidgets);
+    expect(find.textContaining('1 منتجاً'), findsOneWidget);
+    await _disposeMarket(tester);
+  });
+
   testWidgets('زر «تم» على لوحة المفاتيح يطبّق البحث فوراً (flush)', (tester) async {
     await pumpMarket(tester);
     await _settleDb(tester);

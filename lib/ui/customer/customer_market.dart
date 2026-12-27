@@ -622,6 +622,11 @@ class _MarketScreenState extends State<MarketScreen> {
         final storeById = {for (final s in stores) s.id: s};
 
         // تصفية المتاجر حسب فلاتر Part 5 (Rules 2, 4, 5)
+        // v16.46.4 (تقرير الاختبار البشري): المتجر يُبقى في النتائج إذا طابق اسمه/
+        // قسمه كلمة البحث أو وُجد فيه منتج يطابقها — كان يُشترط أن يطابق اسم
+        // المتجر نفسه، فكان بحث «بيتزا» أو «أرز» يعيد 0 نتيجة دائماً.
+        final storeQueryMatchedIds = <int>{};
+        final normalizedStoreQuery = normalizeArabic(_searchQ);
         var filteredStores = stores.where((s) {
           // v16.13 (طلب العميل 8/12): المتاجر المغلقة لا تظهر للزبائن أبداً —
           // مغلقة مؤقتاً أو خارج أوقات الدوام = مخفية من السوق والبحث
@@ -659,11 +664,13 @@ class _MarketScreenState extends State<MarketScreen> {
               _storeCountryOf(s) != _selectedCountry) {
               return false;
               }
-          final normalizedStoreQuery = normalizeArabic(_searchQ);
-          if (normalizedStoreQuery.isNotEmpty &&
-              !normalizeArabic(s.name).contains(normalizedStoreQuery) &&
-              !normalizeArabic(s.category).contains(normalizedStoreQuery)) {
-            return false;
+          if (normalizedStoreQuery.isNotEmpty) {
+            final bool byStore = normalizeArabic(s.name).contains(normalizedStoreQuery) ||
+                normalizeArabic(s.category).contains(normalizedStoreQuery);
+            if (byStore) storeQueryMatchedIds.add(s.id);
+            final bool byProduct = allProducts.any((Product p) =>
+                p.storeId == s.id && customerMarketProductMatchesQuery(p, _searchQ));
+            if (!byStore && !byProduct) return false;
           }
           return true;
         }).toList();
@@ -684,8 +691,11 @@ class _MarketScreenState extends State<MarketScreen> {
           if (!filteredStoreIds.contains(p.storeId)) {
             return false;
           }
-          // بحث
-          if (!customerMarketProductMatchesQuery(p, _searchQ)) return false;
+          // بحث: نتيجة = منتج يطابق الكلمة، أو أي منتج من متجر طابق اسمه الكلمة
+          if (!customerMarketProductMatchesQuery(p, _searchQ) &&
+              !storeQueryMatchedIds.contains(p.storeId)) {
+            return false;
+          }
           // فئة المتجر
           if (_storeCat != 'الكل') {
             final st = storeById[p.storeId];
