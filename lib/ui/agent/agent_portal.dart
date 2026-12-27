@@ -11,8 +11,10 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/pay_pin.dart';
+import '../../core/server_meta.dart';
 import '../../core/theme.dart';
-import '../../data/models.dart' show User;
+import '../../data/models.dart' show User, OpResult;
 import '../../state/app_state.dart';
 import '../common/premium.dart';
 import '../common/settings.dart';
@@ -48,6 +50,16 @@ String _friendlyMsg(String? raw, String fallback) {
   if (m.contains('_') && RegExp(r'^[A-Z0-9_:\- ]+$').hasMatch(m)) return fallback;
   return m;
 }
+
+/// v16.46.5 — سياسة الخادم الحالية (refund-user → 503 دائمة):
+/// نص refundUnavailableReason كما يعيده الخادم في كل استجابة
+const String kAgentRefundUnavailableReason =
+    'الاسترداد عبر الوكيل غير متاح مؤقتاً حتى إثبات تسليم النقد أو التحويل الخارجي والتسوية.';
+
+/// v16.46.5 — مسار الاعتماد الذرّي للنقد المستلم فعلياً فقط (approve v2):
+/// نص رسالة الخادم عند محاولة اعتماد غير النقد
+const String kAgentCashOnlyApprovalReason =
+    'هذا المسار للنقد المستلم فعلياً فقط؛ الاسترداد والطرق الخارجية غير متاحة هنا';
 
 class AgentPortal extends StatefulWidget {
   const AgentPortal({super.key});
@@ -768,7 +780,7 @@ class _AgentRequestsTabState extends State<AgentRequestsTab> {
               PremiumAlert(
                 type: PremiumAlertType.info,
                 title: 'كيف يعمل الاعتماد؟',
-                message: 'الاعتماد ينفذ قيداً مزدوجاً حقيقياً فوراً: التغذية خصم من جليبتك وإضافة لجيب المستخدم، والاسترداد العكس مع صرفك النقدي. لا يمكن التغذية لحسابك الشخصي مطلقاً.',
+                message: 'الاعتماد متاح لطلبات التغذية النقدية (تسليم نقداً بيد اليد) حصراً: خصم من جليبتك وإضافة لجيب المستخدم بقيد مزدوج ذرّي واحد، ويتطلب مرجع سند استلام النقد وإقرارك بالاستلام. طلبات الاسترداد تُرفض أو تبقى معلقة حتى تفعيل مسارها. لا يمكن التغذية لحسابك الشخصي مطلقاً.',
               ),
             ],
           );
@@ -826,45 +838,173 @@ class _RequestCardState extends State<_RequestCard> {
     }
   }
 
+  /// هل الاعتماد النقدي متاح لهذا الطلب؟ — عقد الخادم v16.46.5: PENDING +
+  /// FUND + CASH + عميل موثق + بلا قيد سابق؛ الحقل cashApprovalAvailable
+  /// يصل من requests/my-requests، وعند غيابه (خادم أقدم) نطبق الشروط نفسها محلياً.
+  bool get _cashApprovalAvailable {
+    final r = widget.request;
+    if (r['cashApprovalAvailable'] != null) return r['cashApprovalAvailable'] == true;
+    return r['type'] == 'FUND' && '${r['method'] ?? 'CASH'}' == 'CASH' && r['kycVerified'] != false;
+  }
+
+  /// سبب تعذر الاعتماد — نص رسالة الخادم نفسه حيث وُجد
+  String get _approvalBlockReason {
+    final r = widget.request;
+    if (r['type'] != 'FUND') {
+      return (r['refundUnavailableReason'] ?? kAgentRefundUnavailableReason).toString();
+    }
+    if ('${r['method'] ?? 'CASH'}' != 'CASH') return kAgentCashOnlyApprovalReason;
+    return 'توثيق حساب العميل شرط لاعتماد التغذية النقدية';
+  }
+
   Future<void> _decide(bool approve) async {
     final app = context.read<AppState>();
-    String? note;
     if (!approve) {
-      note = await _askNote();
+      final note = await _askNote();
       if (note == null) return;
-    } else {
-      final isFund = widget.request['type'] == 'FUND';
-      final method = '${widget.request['method'] ?? 'CASH'}';
-      final cur = '${widget.request['currency']}';
-      final proofLine = (!isFund || method == 'CASH')
-          ? ''
-          : '\nالسند: ${widget.request['operationRef'] ?? 'غير مدخل'} • المُحوّل: ${widget.request['senderName'] ?? 'غير مدخل'} • المطابقة: ${(widget.request['nameMatchOk'] == true) ? 'مطابق' : (widget.request['nameMatchOk'] == false ? 'لا يطابق الاسم' : 'غير محسومة')}';
-      final netLine = (!isFund && (widget.request['netAmount'] ?? '').toString().isNotEmpty)
-          ? '\nالصافي الذي تصرفه نقداً: ${feeAmt(widget.request['netAmount'], cur)} $cur (رسوم المنصة ${feeAmt(widget.request['feePlatform'], cur)} + عمولتك ${feeAmt(widget.request['feeAgent'], cur)})'
-          : '';
-      final okGo = await confirmMoney(
-        context,
-        title: isFund ? 'اعتماد طلب التغذية' : 'اعتماد طلب الاسترداد',
-        amountLine: isFund
-            ? 'سيُخصم ${ServerAmt.fmt('${widget.request['amount']}')} ${widget.request['currency']} من جليبتك ويُضاف لجيب ${widget.request['customerName'] ?? 'المستخدم'}'
-            : 'سيُخصم ${ServerAmt.fmt('${widget.request['amount']}')} ${widget.request['currency']} من جيب ${widget.request['customerName'] ?? 'المستخدم'} وتصرفه نقداً',
-        sub: '$proofLine$netLine',
-        confirmLabel: 'اعتماد وتنفيذ',
-        danger: widget.request['nameMatchOk'] == false,
-      );
-      if (!okGo) return;
+      setState(() => _busy = true);
+      final r = await app.agentReject('${widget.request['id']}', note: note);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      toast(context, _friendlyMsg(r.message, 'تعذر رفض الطلب — تحقق من الاتصال'), error: !r.ok);
+      if (r.ok) {
+        HapticFeedback.mediumImpact();
+        widget.onChanged?.call();
+      }
+      return;
     }
-    setState(() => _busy = true);
-    final r = approve
-        ? await app.agentApprove('${widget.request['id']}', note: note)
-        : await app.agentReject('${widget.request['id']}', note: note);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    toast(context, _friendlyMsg(r.message, approve ? 'تعذر اعتماد الطلب — تحقق من الاتصال' : 'تعذر رفض الطلب — تحقق من الاتصال'), error: !r.ok);
+    final r = await _approveAtomic();
+    if (r == null || !mounted) return;
+    toast(context, _friendlyMsg(r.message, 'تعذر اعتماد الطلب — تحقق من الاتصال'), error: !r.ok);
     if (r.ok) {
       HapticFeedback.mediumImpact();
       widget.onChanged?.call();
     }
+  }
+
+  /// v16.46.5 — الاعتماد الذرّي (approve v2): حوار مرجع السند + إقرار استلام
+  /// النقد + معاينة قيم المطابقة (expected*)، ثم استدعاء الخادم بالجسم الكامل.
+  /// null = تراجع الوكيل قبل التنفيذ (حوار/رمز الدفع) — لا رسالة ولا قيد.
+  Future<OpResult?> _approveAtomic() async {
+    final r = widget.request;
+    final cur = '${r['currency']}';
+    final amountRaw = '${r['amount']}';
+    final ref = await _askCashReceipt(cur: cur, amountRaw: amountRaw);
+    if (ref == null || !mounted) return null;
+    // نفس رمز الدفع السري المعمول به في العمليات المالية إن كان مفعّلاً
+    final unlocked = await PayPin.ensureUnlocked(
+      context,
+      reason: 'اعتماد طلب التغذية\n${feeAmt(amountRaw, cur)} إلى ${r['customerName'] ?? 'المستخدم'}',
+    );
+    if (!unlocked || !mounted) return null;
+    setState(() => _busy = true);
+    try {
+      return await context.read<AppState>().agentApprove(
+            requestId: '${r['id']}',
+            expectedAgentWalletId: '${r['agentWalletId']}',
+            expectedCustomerUserId: '${r['customerUserId']}',
+            expectedCurrency: cur,
+            expectedAmount: amountRaw,
+            cashReceiptRef: ref,
+          );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// حوار الاعتماد: مرجع سند استلام النقد + إقرار الاستلام + معاينة قيم
+  /// المطابقة التي ستُرسل كما هي (المبلغ نص الطلب نفسه — مقارنة نصية بالخادم)
+  Future<String?> _askCashReceipt({required String cur, required String amountRaw}) async {
+    final r = widget.request;
+    final refCtrl = TextEditingController();
+    bool confirmed = false;
+    String? refError;
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('اعتماد طلب التغذية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${r['requestNumber'] ?? ''} • ${r['customerName'] ?? 'المستخدم'} • ${feeAmt(amountRaw, cur)}',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(ctx).colorScheme.onSurface, height: 1.4),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'سيُخصم ${feeAmt(amountRaw, cur)} من جليبتك ويُضاف لجيب العميل بقيد مزدوج ذرّي واحد — الرسوم والإيصال والطلب تُحدَّث معاً أو لا يُنفَّذ شيء.',
+                  style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.onSurfaceVariant, height: 1.5),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: refCtrl,
+                  textDirection: TextDirection.ltr,
+                  maxLength: 128,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_-]'))],
+                  decoration: InputDecoration(
+                    labelText: 'مرجع سند استلام النقد *',
+                    helperText: 'رقم إيصال/سند استلامك من العميل (4–128 حرفاً: حروف إنجليزية وأرقام و - و _)؛ يُستعمل مرة واحدة',
+                    helperMaxLines: 2,
+                    counterText: '',
+                    errorText: refError,
+                    errorMaxLines: 2,
+                    filled: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                InkWell(
+                  onTap: () => setD(() => confirmed = !confirmed),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        checked: confirmed,
+                        button: true,
+                        label: 'إقرار استلام النقد',
+                        child: Checkbox(value: confirmed, onChanged: (v) => setD(() => confirmed = v ?? false)),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            'أُقر أنني استلمت ${feeAmt(amountRaw, cur)} من العميل نقداً فعلاً',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(ctx).colorScheme.onSurface, height: 1.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تراجع')),
+            // الزر معطّل حتى يُقرّ الوكيل باستلام النقد — حالة ظاهرة لا صمت
+            FilledButton(
+              onPressed: !confirmed
+                  ? null
+                  : () {
+                      final ref = refCtrl.text.trim();
+                      if (!isValidAgentCashReceiptRef(ref)) {
+                        setD(() => refError = 'المرجع 4–128 حرفاً: حروف إنجليزية وأرقام و - و _ حصراً');
+                        return;
+                      }
+                      Navigator.pop(ctx, ref);
+                    },
+              child: const Text('اعتماد وتنفيذ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    refCtrl.dispose();
+    return res;
   }
 
   Future<String?> _askNote() async {
@@ -1049,33 +1189,75 @@ class _RequestCardState extends State<_RequestCard> {
           ),
           if (status == 'PENDING') ...[
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _decide(false),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: A2Z.destructiveOf(context),
-                      side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.45)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            // ============ الاعتماد النقدي متاح حصراً (FUND + CASH + موثق) ============
+            if (_cashApprovalAvailable) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _decide(false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: A2Z.destructiveOf(context),
+                        side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.45)),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 17),
+                      label: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     ),
-                    icon: const Icon(Icons.close_rounded, size: 17),
-                    label: const Text('رفض', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: PremiumGradientButton(
-                    label: _busy ? 'جارٍ التنفيذ…' : 'اعتماد وتنفيذ',
-                    icon: Icons.check_rounded,
-                    busy: _busy,
-                    onPressed: _busy ? null : () => _decide(true),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: PremiumGradientButton(
+                      label: _busy ? 'جارٍ التنفيذ…' : 'اعتماد وتنفيذ',
+                      icon: Icons.check_rounded,
+                      busy: _busy,
+                      onPressed: _busy ? null : () => _decide(true),
+                    ),
                   ),
+                ],
+              ),
+            ] else ...[
+              // الاسترداد والطرق الخارجية لا تُعتمد هنا — السبب بنص الخادم
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: A2Z.warnOf(context).withValues(alpha: isDark ? 0.10 : 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: A2Z.warnOf(context).withValues(alpha: 0.30)),
                 ),
-              ],
-            ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.block_rounded, size: 15, color: A2Z.warnOf(context)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _approvalBlockReason,
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant, height: 1.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _decide(false),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: A2Z.destructiveOf(context),
+                    side: BorderSide(color: A2Z.destructiveOf(context).withValues(alpha: 0.45)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 17),
+                  label: const Text('رفض الطلب', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                ),
+              ),
+            ],
           ],
         ],
       ),
@@ -1344,72 +1526,90 @@ class _DirectOpCardState extends State<_DirectOpCard> {
   final _phoneCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
-  final _authCodeCtrl = TextEditingController();
+  final _receiptRefCtrl = TextEditingController();
   String _currency = 'YER';
   bool _busy = false;
+  String? _receiptRefError;
 
   @override
   void dispose() {
     _phoneCtrl.dispose();
     _amountCtrl.dispose();
     _noteCtrl.dispose();
-    _authCodeCtrl.dispose();
+    _receiptRefCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  /// v16.46.5 (عقد الخادم): التغذية النقدية بمرحلتين — المرحلة 1 معاينة موثّقة
+  /// (feed-user-review) ثم ورقة مراجعة ومرحلة 2 تنفيذ (feed-user-v3). الاسترداد
+  /// المباشر موقوف على الخادم نهائياً — بطاقة الاسترداد تعرض السياسة فقط.
+  Future<void> _preview() async {
     if (_busy) return;
     final phone = _phoneCtrl.text.trim().replaceAll(RegExp(r'\D'), '');
     final amount = _amountCtrl.text.trim().replaceAll(',', '');
-    // التحقق كله قبل حوار التأكيد — كان رمز التفويض يُفحص بعده وبعد قفل الزر،
-    // فيبقى الزر معطلاً (busy) إلى الأبد عند نقص الرمز
-    if (phone.length < 9 || phone.length > 15) {
-      toast(context, 'أدخل رقم هاتف صحيحاً للمستخدم (9 أرقام على الأقل)', error: true);
+    final ref = _receiptRefCtrl.text.trim();
+    final note = _noteCtrl.text.trim();
+    if (!isValidAgentPhone(phone)) {
+      toast(context, 'أدخل رقم هاتف العميل كما هو مسجل (4–15 رقماً)', error: true);
       return;
     }
-    final amt = double.tryParse(amount);
-    if (amt == null || !amt.isFinite || amt <= 0) {
-      toast(context, 'أدخل مبلغاً صحيحاً أكبر من صفر', error: true);
+    if (!isValidAgentAmountString(amount, checkMax: false)) {
+      toast(context, 'أدخل مبلغاً صحيحاً أكبر من صفر — بلا فواصل آلاف ولا صفر بادئ', error: true);
       return;
     }
-    final authCode = _authCodeCtrl.text.trim();
-    if (widget.mode != 'FUND' && (authCode.length != 6 || !RegExp(r'^\d{6}$').hasMatch(authCode))) {
-      toast(context, 'أدخل رمز تفويض العميل المكون من 6 أرقام', error: true);
+    if ((double.tryParse(amount) ?? 0) > kAgentFeedMaxAmount) {
+      toast(context, 'المبلغ يتجاوز الحد الأعلى للتغذية الواحدة (2,000,000)', error: true);
+      return;
+    }
+    if (!isValidAgentCashReceiptRef(ref)) {
+      setState(() => _receiptRefError = 'المرجع 4–128 حرفاً: حروف إنجليزية وأرقام و - و _ حصراً');
+      return;
+    }
+    setState(() => _receiptRefError = null);
+    if (!isValidAgentNote(note)) {
+      toast(context, 'الملاحظة لا تتجاوز 200 حرفاً وبلا أسطر تحكم', error: true);
       return;
     }
     final app = context.read<AppState>();
-    final amtLabel = ServerAmt.fmt(amount, cur: _currency);
-    final okGo = await confirmMoney(
-      context,
-      title: widget.mode == 'FUND' ? 'تأكيد التغذية المباشرة' : 'تأكيد الاسترداد النقدي',
-      amountLine: widget.mode == 'FUND'
-          ? 'سيُخصم $amtLabel $_currency من جليبتك ويُضاف لجيب العميل $phone'
-          : 'سيُخصم $amtLabel $_currency من جيب العميل $phone وتصرفه نقداً',
-      confirmLabel: widget.mode == 'FUND' ? 'تنفيذ التغذية' : 'صرف الاسترداد',
-    );
-    if (!okGo || !mounted) return;
     setState(() => _busy = true);
-    try {
-      final r = widget.mode == 'FUND'
-          ? await app.agentFeedUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim())
-          : await app.agentRefundUser(phone: phone, currency: _currency, amount: amount, note: _noteCtrl.text.trim(), authCode: authCode);
-      if (!mounted) return;
-      toast(
-        context,
-        _friendlyMsg(r.message, widget.mode == 'FUND' ? 'تعذر تنفيذ التغذية — تحقق من الاتصال أو رصيد جليبتك' : 'تعذر صرف الاسترداد — تحقق من الاتصال أو رصيد العميل'),
-        error: !r.ok,
-      );
-      if (r.ok) {
-        HapticFeedback.mediumImpact();
-        _amountCtrl.clear();
-        _noteCtrl.clear();
-        _phoneCtrl.clear();
-        _authCodeCtrl.clear();
-        widget.onChanged?.call();
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final r = await app.agentFeedUserReview(
+      phone: phone,
+      currency: _currency,
+      amount: amount,
+      cashReceiptRef: ref,
+      note: note.isEmpty ? null : note,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!r.ok) {
+      HapticFeedback.heavyImpact();
+      toast(context, _friendlyMsg(r.message, 'تعذرت المعاينة — تحقق من الاتصال ثم أعد المحاولة'), error: true);
+      return;
     }
+    final retry = await A2ZBottomSheet.show<String>(
+      context: context,
+      title: 'معاينة التغذية النقدية',
+      subtitle: 'راجع التفاصيل ثم نفّذ — لا قيد مالي قبل التنفيذ',
+      titleIcon: Icons.fact_check_outlined,
+      builder: (_) => _FeedPreviewSheet(
+        preview: r.data,
+        phone: phone,
+        currency: _currency,
+        amount: amount,
+        cashReceiptRef: ref,
+        note: note.isEmpty ? null : note,
+        onExecuted: () {
+          _phoneCtrl.clear();
+          _amountCtrl.clear();
+          _noteCtrl.clear();
+          _receiptRefCtrl.clear();
+          widget.onChanged?.call();
+        },
+      ),
+    );
+    // 409 أو أي فشل تنفيذ داخل الورقة: «إعادة المعاينة» تُعيد المرحلة 1
+    // (المعاينة صلاحيتها 5 دقائق وتتغير مع أي حركة على الجيوب)
+    if (retry == 'retry' && mounted) await _preview();
   }
 
   @override
@@ -1451,105 +1651,307 @@ class _DirectOpCardState extends State<_DirectOpCard> {
           const SizedBox(height: 6),
           Text(
             isFund
-                ? 'تأكد أن العميل سلّمك المبلغ نقدياً أو بنكياً أو عبر محفظته الإلكترونية قبل التنفيذ'
-                : 'سلّم العميل المبلغ نقداً بيد اليد ثم نفّذ — يخصم من جيبه وترتفع جليبتك',
+                ? 'تأكد أن العميل سلّمك المبلغ نقداً فعلاً وأدخل رقم سند الاستلام — التغذية تتم بمعاينة موثّقة ثم تنفيذ بإقرار استلام النقد'
+                : 'الاسترداد النقدي عبر الوكيل موقوف على الخادم — لا تُنفَّذ أي عملية من هذه البطاقة',
             style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant, height: 1.55),
           ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _phoneCtrl,
-            keyboardType: TextInputType.phone,
-            textDirection: TextDirection.ltr,
-            decoration: InputDecoration(
-              labelText: 'رقم هاتف العميل',
-              prefixIcon: const Icon(Icons.phone_rounded, size: 20),
-              filled: true,
-              fillColor: A2Z.softBgOf(context),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
-            ),
-          ),
+          // ============ وضع الاسترداد: سياسة الخادم + زر معطّل ============
           if (!isFund) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            PremiumAlert(
+              type: PremiumAlertType.warning,
+              title: 'الاسترداد المباشر غير متاح حالياً',
+              message: 'الاسترداد عبر الوكيل غير متاح مؤقتاً حتى إثبات تسليم النقد أو التحويل الخارجي والتسوية. البديل: العميل يطلب الاسترداد من تطبيقه عبر مسارات المنصة المتاحة — وطلبات الاسترداد التي تصلك قرارك فيها الرفض أو إبقاؤها معلقة.',
+            ),
+            const SizedBox(height: 12),
+            PremiumGradientButton(
+              label: 'صرف الاسترداد الآن',
+              icon: Icons.local_shipping_rounded,
+              color: accent,
+              colorEnd: isDark ? A2Z.gold : A2Z.goldDark,
+              onPressed: null,
+            ),
+          ],
+          // ============ وضع التغذية: معاينة → إقرار → تنفيذ ============
+          if (isFund) ...[
+            const SizedBox(height: 14),
             TextField(
-              controller: _authCodeCtrl,
-              keyboardType: TextInputType.number,
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              maxLength: 6,
               decoration: InputDecoration(
-                labelText: 'رمز تفويض العميل (6 أرقام) *',
-                hintText: 'يطلبه العميل من تطبيقه لتفويض الاسترداد',
-                counterText: '',
-                prefixIcon: const Icon(Icons.key_rounded, size: 20),
+                labelText: 'رقم هاتف العميل',
+                prefixIcon: const Icon(Icons.phone_rounded, size: 20),
                 filled: true,
                 fillColor: A2Z.softBgOf(context),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
               ),
             ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _currency,
-                  decoration: InputDecoration(
-                    labelText: 'العملة',
-                    prefixIcon: const Icon(Icons.currency_exchange_rounded, size: 20),
-                    filled: true,
-                    fillColor: A2Z.softBgOf(context),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _currency,
+                    decoration: InputDecoration(
+                      labelText: 'العملة',
+                      prefixIcon: const Icon(Icons.currency_exchange_rounded, size: 20),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                    items: Currencies.all
+                        .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontSize: 12.5))))
+                        .toList(),
+                    onChanged: (v) => setState(() => _currency = v ?? 'YER'),
                   ),
-                  items: Currencies.all
-                      .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontSize: 12.5))))
-                      .toList(),
-                  onChanged: (v) => setState(() => _currency = v ?? 'YER'),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: _amountCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    textDirection: TextDirection.ltr,
+                    // أرقام فقط (وكسور عشرية للعملات غير اليمنية) — كانت الحروف تُقبل ثم يفشل التحليل
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(Money.allowsDecimals(_currency) ? r'[0-9.,]' : r'[0-9,]'))],
+                    decoration: InputDecoration(
+                      labelText: 'المبلغ',
+                      prefixIcon: const Icon(Icons.payments_rounded, size: 20),
+                      filled: true,
+                      fillColor: A2Z.softBgOf(context),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _receiptRefCtrl,
+              textDirection: TextDirection.ltr,
+              maxLength: 128,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_-]'))],
+              decoration: InputDecoration(
+                labelText: 'مرجع سند استلام النقد *',
+                helperText: 'رقم إيصال/سند استلامك من العميل — حروف إنجليزية وأرقام و - و _ (4–128)؛ يُستعمل مرة واحدة',
+                helperMaxLines: 2,
+                counterText: '',
+                errorText: _receiptRefError,
+                errorMaxLines: 2,
+                prefixIcon: const Icon(Icons.receipt_long_rounded, size: 20),
+                filled: true,
+                fillColor: A2Z.softBgOf(context),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _noteCtrl,
+              maxLines: 2,
+              maxLength: 200,
+              decoration: InputDecoration(
+                labelText: 'ملاحظة (اختياري)',
+                counterText: '',
+                filled: true,
+                fillColor: A2Z.softBgOf(context),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            PremiumGradientButton(
+              label: _busy ? 'جارٍ إعداد المعاينة…' : 'معاينة التغذية',
+              icon: Icons.fact_check_outlined,
+              color: accent,
+              colorEnd: A2Z.gradB,
+              busy: _busy,
+              onPressed: _busy ? null : _preview,
+            ),
+          ],
+        ],
+      ),
+    ).animate(key: ValueKey('card-${widget.mode}')).fadeIn(duration: const Duration(milliseconds: 300)).slideY(begin: 0.05, end: 0, curve: Curves.easeOut);
+  }
+}
+
+// ============================================================
+// ورقة معاينة التغذية النقدية (المرحلة 2 من عقد الخادم الحالي)
+// تعرض هوية العميل + الرسوم والصافي + رصيد جيبتك + إقرار استلام
+// النقد، ثم تنفّذ feed-user-v3 بمفتاح العملية العائد من المعاينة نفسها.
+// ============================================================
+class _FeedPreviewSheet extends StatefulWidget {
+  final Map<String, dynamic> preview;
+  final String phone;
+  final String currency;
+  final String amount;
+  final String cashReceiptRef;
+  final String? note;
+
+  /// بعد نجاح التنفيذ: تفريغ نموذج البطاقة الأم وإعادة جلب الجيوب/السجل
+  final VoidCallback? onExecuted;
+  const _FeedPreviewSheet({
+    required this.preview,
+    required this.phone,
+    required this.currency,
+    required this.amount,
+    required this.cashReceiptRef,
+    this.note,
+    this.onExecuted,
+  });
+
+  @override
+  State<_FeedPreviewSheet> createState() => _FeedPreviewSheetState();
+}
+
+class _FeedPreviewSheetState extends State<_FeedPreviewSheet> {
+  bool _confirmed = false;
+  bool _busy = false;
+  String? _error;
+
+  String _s(String k) => ServerResponse.str(widget.preview[k]);
+
+  /// متبقي صلاحية المعاينة (expiresAt من الخادم بالميلي ثانية — صلاحيتها 5 دقائق)
+  String _expiryLine() {
+    final ms = int.tryParse('${widget.preview['expiresAt']}') ?? 0;
+    final mins = ((ms - DateTime.now().millisecondsSinceEpoch) / 60000).ceil();
+    if (mins <= 0) return 'انتهت صلاحية هذه المعاينة — أغلقها وأعد المعاينة من البطاقة';
+    return 'صلاحية هذه المعاينة $mins دقيقة';
+  }
+
+  Future<void> _execute() async {
+    if (_busy || !_confirmed) return;
+    // نفس رمز الدفع السري المعمول به في العمليات المالية إن كان مفعّلاً
+    final unlocked = await PayPin.ensureUnlocked(
+      context,
+      reason: 'تنفيذ التغذية النقدية\n${feeAmt(widget.preview['grossAmount'], widget.currency)} إلى ${_s('customerName')}',
+    );
+    if (!unlocked || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final r = await context.read<AppState>().agentFeedUserExecute(
+          idempotencyKey: _s('idempotencyKey'),
+          phone: widget.phone,
+          currency: widget.currency,
+          amount: widget.amount,
+          cashReceiptRef: widget.cashReceiptRef,
+          reviewToken: _s('reviewToken'),
+          note: widget.note,
+        );
+    if (!mounted) return;
+    if (r.ok) {
+      Navigator.pop(context);
+      HapticFeedback.mediumImpact();
+      toast(context, _friendlyMsg(r.message, 'تمت التغذية'));
+      widget.onExecuted?.call();
+      return;
+    }
+    HapticFeedback.heavyImpact();
+    setState(() {
+      _busy = false;
+      _error = r.message;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final cur = widget.currency;
+    final gross = feeAmt(widget.preview['grossAmount'], cur);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // هوية العميل كما أعادها الخادم (الاسم + آخر 4 أرقام من هاتفه)
+        Row(
+          children: [
+            Icon(Icons.badge_outlined, size: 18, color: cs.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'العميل: ${_s('customerName')} — هاتفه ينتهي بـ ${_s('phoneHint')}',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurface, height: 1.5),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text('المرجع: ${widget.cashReceiptRef} • العملة: $cur', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+        const SizedBox(height: 10),
+        // تفصيل الرسوم والصافي كما حسبها الخادم (لا يُعاد حسابها محلياً)
+        FeeBreakdownCard(
+          title: 'تفصيل التغذية',
+          icon: Icons.calculate_outlined,
+          lines: [
+            FeeLine('المبلغ المستلم نقداً', gross),
+            FeeLine('رسوم المنصة', feeAmt(widget.preview['feePlatform'], cur), negative: true),
+            FeeLine('عمولتك', feeAmt(widget.preview['feeAgent'], cur), negative: true),
+            FeeLine('ما يُضاف لجيب العميل', feeAmt(widget.preview['netAmount'], cur), emphasized: true),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'جليبتك الآن: ${feeAmt(widget.preview['agentCashBalance'], cur)} • المحجوز منها: ${feeAmt(widget.preview['agentReservedBalance'], cur)}',
+          style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 4),
+        Text(_expiryLine(), style: TextStyle(fontSize: 11, color: A2Z.warnOf(context), fontWeight: FontWeight.w600)),
+        const SizedBox(height: 12),
+        // إقرار استلام النقد — شرط التنفيذ (confirmCashReceived على الخادم)
+        InkWell(
+          onTap: _busy ? null : () => setState(() => _confirmed = !_confirmed),
+          borderRadius: BorderRadius.circular(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                checked: _confirmed,
+                button: true,
+                label: 'إقرار استلام النقد',
+                child: Checkbox(
+                  value: _confirmed,
+                  onChanged: _busy ? null : (v) => setState(() => _confirmed = v ?? false),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 6),
               Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  textDirection: TextDirection.ltr,
-                  // أرقام فقط (وكسور عشرية للعملات غير اليمنية) — كانت الحروف تُقبل ثم يفشل التحليل
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(Money.allowsDecimals(_currency) ? r'[0-9.,]' : r'[0-9,]'))],
-                  decoration: InputDecoration(
-                    labelText: 'المبلغ',
-                    prefixIcon: const Icon(Icons.payments_rounded, size: 20),
-                    filled: true,
-                    fillColor: A2Z.softBgOf(context),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'أُقر أنني استلمت $gross من العميل نقداً فعلاً وأتحمل مسؤولية صحة المرجع المسجل',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurface, height: 1.5),
                   ),
                 ),
               ),
             ],
           ),
+        ),
+        if (_error != null) ...[
           const SizedBox(height: 10),
-          TextField(
-            controller: _noteCtrl,
-            maxLines: 2,
-            decoration: InputDecoration(
-              labelText: 'ملاحظة (اختياري)',
-              filled: true,
-              fillColor: A2Z.softBgOf(context),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
-            ),
+          PremiumAlert(
+            type: PremiumAlertType.danger,
+            title: 'لم يُنفَّذ التنفيذ',
+            message: _error!,
           ),
-          const SizedBox(height: 14),
-          PremiumGradientButton(
-            label: isFund ? 'تنفيذ التغذية الآن' : 'صرف الاسترداد الآن',
-            icon: isFund ? Icons.bolt_rounded : Icons.local_shipping_rounded,
-            color: accent,
-            colorEnd: isFund ? A2Z.gradB : (isDark ? A2Z.gold : A2Z.goldDark), // v16.42: ذهب الهوية بدل كهرماني 92400E/B45309
-            busy: _busy,
-            onPressed: _busy ? null : _submit,
+          const SizedBox(height: 8),
+          // 409 (تغيرت/انتهت المعاينة) أو أي فشل آخر: أعد المرحلة 1 من البطاقة
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => Navigator.pop(context, 'retry'),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('إعادة المعاينة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           ),
         ],
-      ),
-    ).animate(key: ValueKey('card-${widget.mode}')).fadeIn(duration: const Duration(milliseconds: 300)).slideY(begin: 0.05, end: 0, curve: Curves.easeOut);
+        const SizedBox(height: 14),
+        PremiumGradientButton(
+          label: _busy ? 'جارٍ التنفيذ…' : 'تنفيذ التغذية الآن',
+          icon: Icons.bolt_rounded,
+          busy: _busy,
+          onPressed: (_busy || !_confirmed) ? null : _execute,
+        ),
+      ],
+    );
   }
 }
 

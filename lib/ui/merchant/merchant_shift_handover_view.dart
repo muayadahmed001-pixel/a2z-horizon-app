@@ -744,11 +744,17 @@ class _MerchantShiftHandoverViewState extends State<MerchantShiftHandoverView> {
                       controller: actualCtrl,
                       keyboardType: TextInputType.number,
                       onChanged: (_) => setModalState(() {}),
-                      decoration: const InputDecoration(
+                      // v16.46.5 (QA POS #3): القيمة كانت معبأة مسبقاً بالنقد المتوقع
+                      // دون إعلان — الكاشير يكتب عدّه فيلتصق بالمبلغ القديم (50000
+                      // تصبح 5120000). اللمس يظلل الكل فالكتابة تستبدل، والقيمة
+                      // معلَنة نصاً في helper فتظهر في الواجهة وفي الدلالة.
+                      onTap: () => actualCtrl.selection = TextSelection(baseOffset: 0, extentOffset: actualCtrl.text.length),
+                      decoration: InputDecoration(
                         labelText: 'العد الفعلي للنقد الموجود بالدرج',
+                        helperText: 'معبأ بالنقد المتوقع ${formatMoney(expectedCash, 'YER')} — اكتب عدّك الفعلي ليحل محله',
                         suffixText: 'YER',
-                        prefixIcon: Icon(Icons.account_balance_wallet_rounded),
-                        border: OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.account_balance_wallet_rounded),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
 

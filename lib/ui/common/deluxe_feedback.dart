@@ -351,15 +351,20 @@ class A2ZDialogs {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        // Title
-                        Text(
-                          title,
-                          style: TextStyle(
-                            color: A2Z.inkOf(ctx),
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
+                        // Title — v16.46.5 (QA r2 — a11y): العنوان/المبلغ/الرسالة
+                        // تُعلن صراحة لشجرة الدلالات (كان يظهر الحوار للقارئ أزراراً
+                        // بلا نص الحوار نفسه)
+                        Semantics(
+                          label: title,
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              color: A2Z.inkOf(ctx),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 10),
                         // Amount Line or Highlight
@@ -373,30 +378,36 @@ class A2ZDialogs {
                                 color: danger ? A2Z.destructive.withValues(alpha: 0.38) : A2Z.lineOf(ctx),
                               ),
                             ),
-                            child: Text(
-                              amountLine,
-                              style: TextStyle(
-                                color: danger ? A2Z.destructiveOf(ctx) : A2Z.primaryOf(ctx),
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
+                            child: Semantics(
+                              label: amountLine,
+                              child: Text(
+                                amountLine,
+                                style: TextStyle(
+                                  color: danger ? A2Z.destructiveOf(ctx) : A2Z.primaryOf(ctx),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                ),
+                                textAlign: TextAlign.center,
+                                // فرض LTR على جملة عربية كان يعكس ترتيب كلماتها
+                                textDirection: _hasArabic(amountLine) ? null : TextDirection.ltr,
                               ),
-                              textAlign: TextAlign.center,
-                              // فرض LTR على جملة عربية كان يعكس ترتيب كلماتها
-                              textDirection: _hasArabic(amountLine) ? null : TextDirection.ltr,
                             ),
                           ),
                           const SizedBox(height: 10),
                         ],
                         // Message
-                        Text(
-                          message,
-                          style: TextStyle(
-                            color: A2Z.inkSoftOf(ctx),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            height: 1.5,
+                        Semantics(
+                          label: message.isEmpty ? 'بلا تفاصيل' : message,
+                          child: Text(
+                            message,
+                            style: TextStyle(
+                              color: A2Z.inkSoftOf(ctx),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              height: 1.5,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
                         ),
                         if (subMessage != null && subMessage.isNotEmpty) ...[
                           const SizedBox(height: 8),

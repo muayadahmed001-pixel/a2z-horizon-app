@@ -12,7 +12,6 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/arabic_command_parser.dart';
 import '../../core/constants.dart' show SettingsKeys;
 import '../../core/format.dart';
@@ -862,14 +861,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                                 ),
                                 // الاتصال المباشر بالمتج
                                 InkWell(
-                                  onTap: () async {
-                                    final uri = Uri(scheme: 'tel', path: widget.store.phone);
-                                    if (await canLaunchUrl(uri)) {
-                                      await launchUrl(uri);
-                                    } else if (context.mounted) {
-                                      toast(context, 'تعذر فتح الاتصال — الرقم: ${widget.store.phone}', warning: true);
-                                    }
-                                  },
+                                  // v16.46.5 (QA rider #2): المساعد المشترك — على
+                                  // الويب يُنسخ الرقم بدل رابط tel:
+                                  onTap: () => a2zLaunchCall(context, widget.store.phone),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(color: A2Z.okSoftOf(context), borderRadius: BorderRadius.circular(8), border: Border.all(color: A2Z.okOf(context), width: 1)),

@@ -29,12 +29,21 @@ class AdminOverviewView extends StatefulWidget {
   State<AdminOverviewView> createState() => _AdminOverviewViewState();
 }
 
+/// v16.46.5 (SERVER-FIRST KPIs): ما يعيده محمّل اللوحة — بيانات العرض بعد
+/// دمج أرقام الخادم فوق أرقام الجهاز، وعلم «هل بطاقات الأرقام من الخادم؟»
+/// لعرض شارة المصدر («بيانات الخادم» / «بيانات محلية») على شبكة KPI.
+typedef AdminOverviewLoad = ({AdminOverviewData data, bool kpisFromServer});
+
 class _AdminOverviewViewState extends State<AdminOverviewView> {
   /// يتغيّر فقط عند سحب التحديث/إعادة المحاولة فيعيد A2ZMemoFuture الاستعلام.
   int _reloadToken = 0;
 
   /// نفس ما كان يفعله bump (تحديث حالة التطبيق) + إعادة استعلام اللوحة نفسها.
-  void _refresh() {
+  /// v16.46.5: السحب يجبر جلب KPIs خادمية جديدة أولاً (تجاوز كاش 30 ث) ثم
+  /// يعيد بناء اللوحة — فزر التحديث يعطي أرقام الخادم لا أرقام الجهاز.
+  Future<void> _refresh() async {
+    await context.read<AppState>().fetchAdminOverview(force: true);
+    if (!mounted) return;
     context.read<AppState>().bump();
     setState(() => _reloadToken++);
   }
@@ -47,9 +56,20 @@ class _AdminOverviewViewState extends State<AdminOverviewView> {
     final app = context.read<AppState>();
     final bool isNight = context.select<AppState, bool>((s) => s.isNight);
 
-    return A2ZMemoFuture<AdminOverviewData>(
+    // v16.46.5 (SERVER-FIRST KPIs — توجيه المالك: «ما يجب التحقق من الخادم
+    // يجب التحقق من الخادم»): بطاقات الأرقام (مستخدمون/متاجر/طلبات/قيود +
+    // مجموعات KYC وحجم اليوم) من GET /admin/overview عند الاتصال، وأرقام
+    // قاعدة الجهاز احتياطاً عند غيابه (أوفلاين/403/404 → null من الجلب).
+    // حدود الدورة (دين موثق): القوائم والتنقل التفصيلي (آخر القيود، الفحوص
+    // الثمانية، حالة التوقف) تبقى من قاعدة الجهاز — ترحيلها للخادم دورة
+    // منفصلة (الشرح في app_state.dart فوق parseAdminOverviewServerKpis).
+    return A2ZMemoFuture<AdminOverviewLoad>(
       reloadToken: _reloadToken,
-      loader: () => app.repo.adminOverview(),
+      loader: () async {
+        final local = await app.repo.adminOverview();
+        final server = parseAdminOverviewServerKpis(await app.fetchAdminOverview());
+        return (data: applyServerOverviewKpis(local, server), kpisFromServer: server != null);
+      },
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           // هيكل تحميل يشبه بنية اللوحة بدل دوّار وسط الشاشة
@@ -70,7 +90,7 @@ class _AdminOverviewViewState extends State<AdminOverviewView> {
           return const LoadingView(label: 'جارٍ جلب نبض مركز القيادة…');
         }
 
-        final data = snap.data!;
+        final (data: data, kpisFromServer: kpisFromServer) = snap.data!;
         final checksPassed = data.checks.where((c) => c.passed).length;
         final allPassed = checksPassed == data.checks.length && data.checks.isNotEmpty;
 
@@ -106,7 +126,16 @@ class _AdminOverviewViewState extends State<AdminOverviewView> {
 
               // ============ 1) هيرو مركز القيادة ============
               _buildHeroCard(context, data),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+
+              // v16.46.5: شارة مصدر أرقام شبكة KPI — الخادم عند الاتصال
+              // (الحقيقة الرقابية) وقاعدة الجهاز عند غيابه؛ لا تُعرض فوق
+              // الهيرو لأن حالات التوثيق فيه دمج خادمي/محلي بحسب التوفر.
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: _buildKpiSourceTag(context, kpisFromServer),
+              ),
+              const SizedBox(height: 8),
 
               // ============ 2) بطاقات KPI الأربعة ============
               _buildKpiGrid(context, data),
@@ -295,6 +324,34 @@ class _AdminOverviewViewState extends State<AdminOverviewView> {
           Text(
             '$count',
             style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'monospace'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// شارة مصدر بطاقات KPI (v16.46.5): «بيانات الخادم» عند الاتصال و
+  /// «بيانات محلية» في الوضع المحلي — خط hairline خفيف بلا تعبئة ثقيلة.
+  Widget _buildKpiSourceTag(BuildContext context, bool fromServer) {
+    final color = fromServer ? A2Z.primaryOf(context) : A2Z.inkSoftOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            fromServer ? Icons.cloud_done_outlined : Icons.smartphone_outlined,
+            size: 12,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            fromServer ? 'بيانات الخادم' : 'بيانات محلية',
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),

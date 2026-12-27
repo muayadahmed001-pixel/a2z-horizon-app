@@ -8,7 +8,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants.dart';
 import '../../core/format.dart';
@@ -83,15 +82,8 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
     showA2ZToast(context, 'تم نسخ $label: $text', type: A2ZToastType.success);
   }
 
-  /// أرقام واتساب: نزع كل ما ليس رقماً وإضافة مفتاح اليمن (967) للرقم المحلي التسعة أرقام
-  String _waDigits(String phone) {
-    var digits = phone.replaceAll(RegExp(r'\D'), '');
-    if (digits.startsWith('00')) digits = digits.substring(2);
-    if (digits.length == 9 && digits.startsWith('7')) digits = '967$digits';
-    return digits;
-  }
-
-  /// اتصال / واتساب الكابتن الحقيقي المعيَّن للطلب — يُفتح التطبيق الخارجي المناسب، دون أرقام وهمية
+  /// اتصال / واتساب الكابتن الحقيقي المعيَّن للطلب — عبر المساعد المشترك
+  /// (v16.46.5: على الويب يُنسخ الرقم بدل رابط tel: الذي يفرّغ الصفحة)
   Future<void> _contactRider(Order o, {required bool whatsapp}) async {
     User? rider;
     if (o.riderId != null) {
@@ -107,12 +99,10 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
       showA2ZToast(context, 'لم يُعيَّن كابتن بعد', type: A2ZToastType.error);
       return;
     }
-    final uri = whatsapp ? Uri.parse('https://wa.me/${_waDigits(phone)}') : Uri(scheme: 'tel', path: phone);
-    try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) showA2ZToast(context, 'لا يوجد تطبيق لإتمام الاتصال', type: A2ZToastType.error);
-    } catch (_) {
-      if (mounted) showA2ZToast(context, 'لا يوجد تطبيق لإتمام الاتصال', type: A2ZToastType.error);
+    if (whatsapp) {
+      await a2zLaunchWhatsApp(context, phone);
+    } else {
+      await a2zLaunchCall(context, phone);
     }
   }
 

@@ -4,7 +4,6 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -1085,16 +1084,9 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                       return IconButton(
                         onPressed: phone.isEmpty
                             ? null
-                            : () async {
-                                // فتح تطبيق الاتصال برقم الكابتن الحقيقي
-                                try {
-                                  final ok = await launchUrl(Uri(scheme: 'tel', path: phone));
-                                  if (!ok && context.mounted) toast(context, 'تعذر فتح تطبيق الاتصال على هذا الجهاز', error: true);
-                                } catch (_) {
-                                  if (!context.mounted) return;
-                                  toast(context, 'تعذر فتح تطبيق الاتصال — اتصل بالكابتن على $phone', error: true);
-                                }
-                              },
+                            // v16.46.5 (QA rider #2): المساعد المشترك — على
+                            // الويب يُنسخ رقم الكابتن بدل رابط tel:
+                            : () => a2zLaunchCall(context, phone),
                         icon: Icon(Icons.phone_in_talk_rounded, color: A2Z.okOf(context), size: 20),
                         tooltip: phone.isEmpty ? 'اتصال بالكابتن' : 'اتصال بالكابتن $phone',
                       );

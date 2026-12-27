@@ -218,6 +218,304 @@ class _PosSellState extends State<_PosSell> {
     }
   }
 
+  /// تنفيذ البيع/التحصيل — المسار المشترك لزر «تنفيذ البيع» في لوحة المبيعات
+  /// ولزر «تحصيل الطلب» من السلة (v16.46.5 — QA POS #1): تحقق من المدخلات،
+  /// تأكيد مالي، تنفيذ في المحرك، إيصال حراري، ثم تفريغ السلة.
+  /// [sheetContext] = سياق ورقة التحصيل إن فُتح التحصيل من السلة: يعرض التوست
+  /// والتأكيد فوق الورقة، وتُغلق الورقة قبل فتح الإيصال.
+  Future<void> _executeCharge(
+    BuildContext context, {
+    required AppState app,
+    required User me,
+    required Store store,
+    required int feeBps,
+    BuildContext? sheetContext,
+  }) async {
+    final feedback = sheetContext ?? context;
+    final amt = Money.parse(amount.text);
+    if (amt <= 0) {
+      toast(feedback, 'أدخل مبلغاً صحيحاً', error: true);
+      return;
+    }
+    if (mode == 'SPLIT' && orderType == 'DINE_IN' && tableNumCtrl.text.trim().isEmpty) {
+      toast(feedback, 'أدخل رقم الطاولة أو اختر نوع طلب «سفري»', error: true);
+      return;
+    }
+    // تحقق قبل شاشة التأكيد: أجزاء الدفع المجزأ يجب أن تساوي الفاتورة، والخصم من المحفظة يتطلب رمز تفويض
+    if (mode == 'SPLIT') {
+      final cashVal = Money.parse(splitCash.text);
+      final walletVal = Money.parse(splitWallet.text);
+      if (cashVal <= 0 || walletVal <= 0) {
+        // الدفع المجزأ = جزء نقدي + جزء من المحفظة؛ الدفع النقدي وحده له وضع «نقدي»
+        toast(feedback, cashVal <= 0 ? 'أدخل الجزء النقدي للدفع المجزأ' : 'أدخل المبلغ المخصوم من المحفظة — للدفع النقدي فقط اختر «نقدي»', error: true);
+        return;
+      }
+      if (walletVal > 0 && phone.text.trim().isEmpty) {
+        toast(feedback, 'أدخل رقم هاتف العميل للدفع من المحفظة', error: true);
+        return;
+      }
+      if (walletVal > 0 && authCode.text.trim().length != 6) {
+        toast(feedback, 'أدخل رمز تفويض العميل المكوّن من 6 أرقام للدفع من المحفظة', error: true);
+        return;
+      }
+      if (cashVal + walletVal + couponDiscount != amt) {
+        toast(feedback, 'مجموع النقد (${Money.fmt(cashVal)}) والمحفظة (${Money.fmt(walletVal)}) لا يساوي إجمالي الفاتورة (${Money.fmt(amt)})', error: true);
+        return;
+      }
+    }
+    if (mode == 'DIGITAL') {
+      if (phone.text.trim().isEmpty) {
+        toast(feedback, 'أدخل رقم هاتف العميل', error: true);
+        return;
+      }
+      if (authCode.text.trim().length != 6) {
+        toast(feedback, 'أدخل رمز تفويض العميل المكوّن من 6 أرقام', error: true);
+        return;
+      }
+    }
+    final fee = mode == 'DIGITAL' ? (amt * feeBps ~/ 10000) : 0;
+    final ok = await confirmMoney(
+      feedback,
+      title: mode == 'SPLIT' ? 'إتمام الدفع المجزأ' : (mode == 'DIGITAL' ? 'تنفيذ البيع الرقمي' : 'تسجيل بيع نقدي'),
+      amountLine: mode == 'SPLIT'
+          ? 'إجمالي الفاتورة: ${Money.fmt(amt, withSymbol: true)}'
+          : (mode == 'DIGITAL' ? 'حسم ${Money.fmt(amt, withSymbol: true)} من العميل' : 'تسجيل ${Money.fmt(amt, withSymbol: true)} نقداً بالدرج'),
+      confirmLabel: 'تنفيذ البيع',
+    );
+    if (!ok) return;
+
+    // قفل الازدواج: الزر يُعطَّل حتى تنتهي العملية (finally)
+    setState(() => _charging = true);
+    try {
+      OpResult r;
+      if (mode == 'SPLIT') {
+        final cashVal = Money.parse(splitCash.text);
+        final walletVal = Money.parse(splitWallet.text);
+        final tbl = int.tryParse(tableNumCtrl.text.trim());
+        r = await app.orders.posSplitPayment(
+          cashierId: me.id,
+          storeId: store.id,
+          cashAmount: cashVal,
+          walletAmount: walletVal,
+          authCode: authCode.text,
+          customerPhone: phone.text,
+          // الأصناف الحقيقية من السلة (كان أول صنف ×1 دائماً) → خصم المخزون الصحيح
+          items: [for (final line in _posCart) {'productId': line.product.id, 'qty': line.qty}],
+          couponCode: couponCtrl.text.isEmpty ? null : couponCtrl.text,
+          discountAmount: couponDiscount,
+          orderType: orderType,
+          tableNumber: tbl,
+        );
+      } else if (mode == 'DIGITAL') {
+        r = await app.orders.posDigitalSale(
+          cashierId: me.id,
+          storeId: store.id,
+          customerPhone: phone.text,
+          amount: amt,
+          authCode: authCode.text,
+          // مفتاح تماثل ثابت لنفس الفاتورة — إعادة المحاولة لا تُخصم مرتين
+          idemKey: _idemKeyFor(),
+          // خصم المخزون الفعلي من السلة (P0 — كان المبلغ فقط)
+          items: [for (final line in _posCart) {'productId': line.product.id, 'qty': line.qty}],
+        );
+      } else {
+        r = await app.orders.posCashSale(
+          cashierId: me.id,
+          storeId: store.id,
+          amount: amt,
+          // خصم المخزون الفعلي من السلة (P0 — كان المبلغ فقط)
+          items: [for (final line in _posCart) {'productId': line.product.id, 'qty': line.qty}],
+        );
+      }
+
+      if (!feedback.mounted) return;
+      toast(feedback, r.message, error: !r.ok);
+      if (r.ok) {
+        _idemKey = null;
+        _idemFingerprint = null;
+        // رقم الفاتورة الحقيقي — من بيانات النتيجة أو مستخرج من نص الرسالة
+        // (البيع النقدي/الرقمي لا يرجعان saleCode؛ كان يُعرض رقم عشوائي
+        // لا يوجد في أي سجل فيتعذر التحقق من الإيصال)
+        final saleCode = _saleCodeOf(r);
+        // أغلق ورقة التحصيل إن كانت مفتوحة — الإيصال يفتح فوق لوحة المبيعات
+        if (sheetContext != null && sheetContext.mounted) Navigator.of(sheetContext).pop();
+        if (!mounted) return;
+        _showThermalReceipt(
+          context: context,
+          store: store,
+          code: saleCode,
+          amt: amt,
+          fee: fee,
+          saleMode: mode,
+          custPhone: mode == 'CASH' ? '' : phone.text,
+          cashPart: mode == 'SPLIT' ? Money.parse(splitCash.text) : (mode == 'CASH' ? amt : 0),
+          walletPart: mode == 'SPLIT' ? Money.parse(splitWallet.text) : (mode == 'DIGITAL' ? amt : 0),
+          discount: couponDiscount,
+          orderType: mode == 'CASH' ? 'DINE_IN' : orderType,
+          tableNumber: mode == 'CASH' ? null : int.tryParse(tableNumCtrl.text.trim()),
+        );
+        setState(() {
+          _posCart.clear();
+          phone.clear();
+          authCode.clear();
+          amount.clear();
+          splitCash.clear();
+          splitWallet.clear();
+          couponCtrl.clear();
+          couponDiscount = 0;
+          tableNumCtrl.clear();
+          orderType = 'DINE_IN';
+        });
+        app.bump();
+      }
+    } catch (_) {
+      // لا نعرض الخطأ الخام — رسالة عربية واضحة؛ إعادة المحاولة تستخدم نفس مفتاح التماثل
+      if (!feedback.mounted) return;
+      toast(feedback, 'تعذر إتمام العملية — حاول مرة أخرى', error: true);
+    } finally {
+      if (mounted) setState(() => _charging = false);
+    }
+  }
+
+  /// ورقة تحصيل الطلب (v16.46.5 — QA POS #1): زر «تحصيل الطلب» في السلة كان
+  /// يكتفي بتمرير وتلميح «اختر طريقة الدفع في لوحة المبيعات»؛ الآن يفتح ورقة
+  /// تحصيل حقيقية — طريقة الدفع وحقولها وزر التنفيذ بنفس مسار لوحة المبيعات
+  /// (_executeCharge) — الكاشير يُحصّل من مكان واحد دون البحث عن اللوحة.
+  void _collectOrder(
+    BuildContext context, {
+    required AppState app,
+    required User me,
+    required Store store,
+    required int feeBps,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      barrierLabel: 'إغلاق',
+      backgroundColor: A2Z.surfaceOf(context),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => A2ZSheetBody(
+          scrollPaddingHorizontal: 20,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('تحصيل الطلب', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17), textAlign: TextAlign.center),
+              const SizedBox(height: 4),
+              Text(
+                '${_posCart.fold<int>(0, (a, l) => a + l.qty)} قطعة في ${_posCart.length} أصناف • ${Money.fmt(_posCart.fold<int>(0, (a, l) => a + l.total), withSymbol: true)}',
+                style: TextStyle(fontSize: 12, color: A2Z.ink3Of(ctx)),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              const Text('طريقة الدفع', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              const SizedBox(height: 6),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'DIGITAL', icon: Icon(Icons.qr_code), label: Text('رقمي')),
+                  ButtonSegment(value: 'CASH', icon: Icon(Icons.payments), label: Text('نقدي')),
+                  ButtonSegment(value: 'SPLIT', icon: Icon(Icons.call_split), label: Text('مجزأ')),
+                ],
+                selected: {mode},
+                onSelectionChanged: (m) {
+                  setState(() {
+                    mode = m.first;
+                    if (mode == 'SPLIT') {
+                      final total = Money.parse(amount.text);
+                      splitCash.text = Money.fmt(total ~/ 2);
+                      splitWallet.text = Money.fmt(total - (total ~/ 2));
+                    }
+                  });
+                  setSheet(() {});
+                },
+              ),
+              const SizedBox(height: 12),
+              if (mode == 'DIGITAL') ...[
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'رقم هاتف العميل', prefixIcon: Icon(Icons.phone_outlined)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: authCode,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(labelText: 'رمز التفويض (6 خانات من المحفظة)', prefixIcon: Icon(Icons.lock_outline), counterText: ''),
+                ),
+              ] else if (mode == 'SPLIT') ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: splitCash,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(labelText: 'النقد (ر.ي)', prefixIcon: Icon(Icons.payments)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: splitWallet,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(labelText: 'المحفظة (ر.ي)', prefixIcon: Icon(Icons.wallet)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'هاتف العميل', prefixIcon: Icon(Icons.phone)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: authCode,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(labelText: 'رمز التفويض', prefixIcon: Icon(Icons.pin), counterText: ''),
+                ),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text('بيع نقدي: يُسجل في درج النقد ويظهر في تقرير إغلاق الوردية', style: TextStyle(fontSize: 11.5, color: A2Z.ink3Of(ctx))),
+                ),
+              const SizedBox(height: 6),
+              Text(
+                'الإجمالي المستحق: ${Money.fmt(Money.parse(amount.text), withSymbol: true)}',
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: mode == 'SPLIT' ? A2Z.infoOf(context) : A2Z.primary,
+                  foregroundColor: mode == 'SPLIT' ? Theme.of(context).colorScheme.onPrimary : Colors.white,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                ),
+                onPressed: _charging
+                    ? null
+                    : () => _executeCharge(
+                          context,
+                          app: app,
+                          me: me,
+                          store: store,
+                          feeBps: feeBps,
+                          sheetContext: ctx,
+                        ),
+                icon: _charging ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.bolt),
+                label: Text(_charging ? 'جارٍ التنفيذ…' : 'تنفيذ البيع', style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openBarcodeDialog(List<Product> products) {
     showDialog(
       context: context,
@@ -246,8 +544,17 @@ class _PosSellState extends State<_PosSell> {
           ),
         ],
       ),
-      body: FutureBuilder<List<dynamic>>(
-        future: Future.wait([
+      body: A2ZMemoFuture<List<dynamic>>(
+        // v16.46.5: عدّاد البيانات المتزامن — الوردية/المبيعات تتغير بأوامر المحرك
+        // المحلية وbump() يزوده فوراً (serverGeneration لا يزاد إلا بعد refresh
+        // الكامل — وفي الاختبار بلا خادم لا يكتمل).
+        reloadToken: app.dataVersion,
+        // v16.46.5 (QA POS #2): الاستعلام كان يُعاد مع كل إعادة بناء (كل ضغطة منتج
+        // في الكتالوج، كل إزالة/زيادة في السلة، كل notify من AppState) فتُستبدل
+        // بيانات اللوحة وتُبنى شجرتها من جديد بعد كل حوار (الإيصال) — الآن
+        // يُحمّل مرة عند التركيب ويُعاد فقط عند جيل مزامنة جديد (bump/الاستطلاع)
+        // مع بقاء بيانات الدورة السابقة أثناء الانتظار: اللوحات وتمريرها يبقيان.
+        loader: () => Future.wait([
           app.repo.myStoresOf(me.id),
           app.repo.storeStaffProducts(me.id),
           app.orders.posCurrentShift(me.id),
@@ -621,148 +928,7 @@ class _PosSellState extends State<_PosSell> {
                             ),
                             onPressed: _charging
                                 ? null
-                                : () async {
-                                    final amt = Money.parse(amount.text);
-                                    if (amt <= 0) {
-                                      toast(context, 'أدخل مبلغاً صحيحاً', error: true);
-                                      return;
-                                    }
-                                    if (mode == 'SPLIT' && orderType == 'DINE_IN' && tableNumCtrl.text.trim().isEmpty) {
-                                      toast(context, 'أدخل رقم الطاولة أو اختر نوع طلب «سفري»', error: true);
-                                      return;
-                                    }
-                                    // تحقق قبل شاشة التأكيد: أجزاء الدفع المجزأ يجب أن تساوي الفاتورة، والخصم من المحفظة يتطلب رمز تفويض
-                                    if (mode == 'SPLIT') {
-                                      final cashVal = Money.parse(splitCash.text);
-                                      final walletVal = Money.parse(splitWallet.text);
-                                      if (cashVal <= 0 || walletVal <= 0) {
-                                        // الدفع المجزأ = جزء نقدي + جزء من المحفظة؛ الدفع النقدي وحده له وضع «نقدي»
-                                        toast(context, cashVal <= 0 ? 'أدخل الجزء النقدي للدفع المجزأ' : 'أدخل المبلغ المخصوم من المحفظة — للدفع النقدي فقط اختر «نقدي»', error: true);
-                                        return;
-                                      }
-                                      if (walletVal > 0 && phone.text.trim().isEmpty) {
-                                        toast(context, 'أدخل رقم هاتف العميل للدفع من المحفظة', error: true);
-                                        return;
-                                      }
-                                      if (walletVal > 0 && authCode.text.trim().length != 6) {
-                                        toast(context, 'أدخل رمز تفويض العميل المكوّن من 6 أرقام للدفع من المحفظة', error: true);
-                                        return;
-                                      }
-                                      if (cashVal + walletVal + couponDiscount != amt) {
-                                        toast(context, 'مجموع النقد (${Money.fmt(cashVal)}) والمحفظة (${Money.fmt(walletVal)}) لا يساوي إجمالي الفاتورة (${Money.fmt(amt)})', error: true);
-                                        return;
-                                      }
-                                    }
-                                    if (mode == 'DIGITAL') {
-                                      if (phone.text.trim().isEmpty) {
-                                        toast(context, 'أدخل رقم هاتف العميل', error: true);
-                                        return;
-                                      }
-                                      if (authCode.text.trim().length != 6) {
-                                        toast(context, 'أدخل رمز تفويض العميل المكوّن من 6 أرقام', error: true);
-                                        return;
-                                      }
-                                    }
-                                    final fee = mode == 'DIGITAL' ? (amt * feeBps ~/ 10000) : 0;
-                                    final ok = await confirmMoney(
-                                      context,
-                                      title: mode == 'SPLIT' ? 'إتمام الدفع المجزأ' : (mode == 'DIGITAL' ? 'تنفيذ البيع الرقمي' : 'تسجيل بيع نقدي'),
-                                      amountLine: mode == 'SPLIT'
-                                          ? 'إجمالي الفاتورة: ${Money.fmt(amt, withSymbol: true)}'
-                                          : (mode == 'DIGITAL' ? 'حسم ${Money.fmt(amt, withSymbol: true)} من العميل' : 'تسجيل ${Money.fmt(amt, withSymbol: true)} نقداً بالدرج'),
-                                      confirmLabel: 'تنفيذ البيع',
-                                    );
-                                    if (!ok || !context.mounted) return;
-
-                                    // قفل الازدواج: الزر يُعطَّل حتى تنتهي العملية (finally)
-                                    setState(() => _charging = true);
-                                    try {
-                                      OpResult r;
-                                      if (mode == 'SPLIT') {
-                                        final cashVal = Money.parse(splitCash.text);
-                                        final walletVal = Money.parse(splitWallet.text);
-                                        final tbl = int.tryParse(tableNumCtrl.text.trim());
-                                        r = await app.orders.posSplitPayment(
-                                          cashierId: me.id,
-                                          storeId: store.id,
-                                          cashAmount: cashVal,
-                                          walletAmount: walletVal,
-                                          authCode: authCode.text,
-                                          customerPhone: phone.text,
-                                          // الأصناف الحقيقية من السلة (كان أول صنف ×1 دائماً) → خصم المخزون الصحيح
-                                          items: [for (final line in _posCart) {'productId': line.product.id, 'qty': line.qty}],
-                                          couponCode: couponCtrl.text.isEmpty ? null : couponCtrl.text,
-                                          discountAmount: couponDiscount,
-                                          orderType: orderType,
-                                          tableNumber: tbl,
-                                        );
-                                      } else if (mode == 'DIGITAL') {
-                                        r = await app.orders.posDigitalSale(
-                                          cashierId: me.id,
-                                          storeId: store.id,
-                                          customerPhone: phone.text,
-                                          amount: amt,
-                                          authCode: authCode.text,
-                                          // مفتاح تماثل ثابت لنفس الفاتورة — إعادة المحاولة لا تُخصم مرتين
-                                          idemKey: _idemKeyFor(),
-                                          // خصم المخزون الفعلي من السلة (P0 — كان المبلغ فقط)
-                                          items: [for (final line in _posCart) {'productId': line.product.id, 'qty': line.qty}],
-                                        );
-                                      } else {
-                                        r = await app.orders.posCashSale(
-                                          cashierId: me.id,
-                                          storeId: store.id,
-                                          amount: amt,
-                                          // خصم المخزون الفعلي من السلة (P0 — كان المبلغ فقط)
-                                          items: [for (final line in _posCart) {'productId': line.product.id, 'qty': line.qty}],
-                                        );
-                                      }
-
-                                      if (!context.mounted) return;
-                                      toast(context, r.message, error: !r.ok);
-                                      if (r.ok) {
-                                        _idemKey = null;
-                                        _idemFingerprint = null;
-                                        // رقم الفاتورة الحقيقي — من بيانات النتيجة أو مستخرج من نص الرسالة
-                                        // (البيع النقدي/الرقمي لا يرجعان saleCode؛ كان يُعرض رقم عشوائي
-                                        // لا يوجد في أي سجل فيتعذر التحقق من الإيصال)
-                                        final saleCode = _saleCodeOf(r);
-                                        _showThermalReceipt(
-                                          context: context,
-                                          store: store,
-                                          code: saleCode,
-                                          amt: amt,
-                                          fee: fee,
-                                          saleMode: mode,
-                                          custPhone: mode == 'CASH' ? '' : phone.text,
-                                          cashPart: mode == 'SPLIT' ? Money.parse(splitCash.text) : (mode == 'CASH' ? amt : 0),
-                                          walletPart: mode == 'SPLIT' ? Money.parse(splitWallet.text) : (mode == 'DIGITAL' ? amt : 0),
-                                          discount: couponDiscount,
-                                          orderType: mode == 'CASH' ? 'DINE_IN' : orderType,
-                                          tableNumber: mode == 'CASH' ? null : int.tryParse(tableNumCtrl.text.trim()),
-                                        );
-                                        setState(() {
-                                          _posCart.clear();
-                                          phone.clear();
-                                          authCode.clear();
-                                          amount.clear();
-                                          splitCash.clear();
-                                          splitWallet.clear();
-                                          couponCtrl.clear();
-                                          couponDiscount = 0;
-                                          tableNumCtrl.clear();
-                                          orderType = 'DINE_IN';
-                                        });
-                                        app.bump();
-                                      }
-                                    } catch (_) {
-                                      // لا نعرض الخطأ الخام — رسالة عربية واضحة؛ إعادة المحاولة تستخدم نفس مفتاح التماثل
-                                      if (!context.mounted) return;
-                                      toast(context, 'تعذر إتمام العملية — حاول مرة أخرى', error: true);
-                                    } finally {
-                                      if (mounted) setState(() => _charging = false);
-                                    }
-                                  },
+                                : () => _executeCharge(context, app: app, me: me, store: store, feeBps: feeBps),
                             icon: _charging ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: mode == 'SPLIT' ? Theme.of(context).colorScheme.onPrimary : Colors.white)) : const Icon(Icons.bolt),
               label: Text(_charging ? 'جارٍ التنفيذ…' : 'تنفيذ البيع', style: const TextStyle(fontWeight: FontWeight.w600)),
                           ),
@@ -801,9 +967,15 @@ class _PosSellState extends State<_PosSell> {
                   onRemove: _removeCart,
                   onClear: _clearCart,
                   onCheckout: () {
-                    // تمرير حقيقي إلى قسم التحصيل في لوحة المبيعات بدل الاكتفاء بتنبيه
-                    _scrollToPayment();
-                    toast(context, 'اختر طريقة الدفع في لوحة المبيعات ثم اضغط «تنفيذ»');
+                    // v16.46.5 (QA POS #1): الزر يفتح ورقة التحصيل مباشرة — طريقة
+                    // الدفع وحقولها وزر التنفيذ في مكان واحد (نفس مسار لوحة المبيعات)؛
+                    // التلميح يبقى فقط لو لم يكن هناك ما يُحصَّل أصلاً.
+                    if (_posCart.isEmpty) {
+                      _scrollToPayment();
+                      toast(context, 'اختر طريقة الدفع في لوحة المبيعات ثم اضغط «تنفيذ»');
+                      return;
+                    }
+                    _collectOrder(context, app: app, me: me, store: store, feeBps: feeBps);
                   },
                 ),
                 const SizedBox(height: 14),
@@ -1441,7 +1613,10 @@ class _PosSellState extends State<_PosSell> {
 
   /// إقفال الوردية — يتطلب عدّ النقد الفعلي (لا يقبل حقلاً فارغاً) ويعرض النقد المتوقع للمقارنة
   static void closeShiftDialog(BuildContext context, AppState app, PosShift shift, {int expectedCash = 0}) {
-    final cashCtrl = TextEditingController();
+    // v16.46.5 (QA POS #3): حقل العدّ يُعبأ مسبقاً بالنقد المتوقع (أغلب الإغلاقات
+    // بلا عجز) بقيمة مرئية ومعلَنة — كانت القيمة في واجهة الجرد تكتب خفية فتصدم
+    // الكاشير (50000 تصبح 5120000). اللمس يظلل الكل فالعدّ الفعلي يستبدلها مباشرة.
+    final cashCtrl = TextEditingController(text: expectedCash > 0 ? Money.fmt(expectedCash) : '');
     var closing = false; // قفل الازدواج: يُحفظ خارج builder حتى لا يُعاد ضبطه عند إعادة البناء
     showDialog(
       context: context,
@@ -1462,7 +1637,17 @@ class _PosSellState extends State<_PosSell> {
               child: Text('النقد المتوقع في الدرج: ${Money.fmt(expectedCash, withSymbol: true)}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.okOf(context))),
             ),
             const SizedBox(height: 10),
-            TextField(controller: cashCtrl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'النقد الفعلي بالدرج (ر.ي)')),
+            TextField(
+              controller: cashCtrl,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              // ظلل القيمة المعُبأة عند اللمس — الكتابة تستبدلها ولا تلتصق بها
+              onTap: () => cashCtrl.selection = TextSelection(baseOffset: 0, extentOffset: cashCtrl.text.length),
+              decoration: InputDecoration(
+                labelText: 'النقد الفعلي بالدرج (ر.ي)',
+                helperText: 'معبأ بالنقد المتوقع ${Money.fmt(expectedCash, withSymbol: true)} — اكتب عدّك الفعلي ليحل محله',
+              ),
+            ),
           ],
         ),
         actions: [

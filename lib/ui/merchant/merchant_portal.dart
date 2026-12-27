@@ -66,6 +66,20 @@ const List<String> kYemenRegions = [
   return (label: status, color: A2Z.brandTextOf(context), soft: A2Z.softBgOf(context));
 }
 
+/// v16.46.5 (QA r2-20): سجل «المركز الرئيسي» لسياق «كافة الفروع مجمّعة».
+/// سياق المجمّع (activeStoreId == null) كان يعرض أول صف من جدول stores —
+/// وقد يكون فرعاً بعيداً (معرفات الخادم الكبيرة تُدرج بعد المركز المحلي أو
+/// تحل محله) فيظل المركز الرئيسي STR-XXXX غير قابل للوصول والإعدادات تُفتح
+/// على صف الفرع الفارغ (الهاتف/الدوام بلا قيم). الحل: سياق المجمّع يُجسَّد
+/// بسجل المركز نفسه (type=HQ) — وإن غاب سجل المركز نُرجع أول متجر تراجعاً
+/// حتى لا تنهار الشاشات.
+Store? hqStoreOf(List<Store> stores) {
+  for (final s in stores) {
+    if (!s.isBranch) return s;
+  }
+  return stores.isEmpty ? null : stores.first;
+}
+
 class MerchantPortal extends StatefulWidget {
   const MerchantPortal({super.key});
 
@@ -106,37 +120,55 @@ class _MerchantPortalState extends State<MerchantPortal> {
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: tab, children: tabs)),
       // v15.4: شريط التنقل الفاخر الموحد — مؤشر منزلق متوهج + زجاجية واعية بالثيم
-      bottomNavigationBar: PremiumNavBar(
-        currentIndex: tab,
-        onTap: (i) => setState(() => tab = i),
-        destinations: [
-          const PremiumNavDestination(
-            icon: Icons.dashboard_outlined,
-            activeIcon: Icons.dashboard_rounded,
-            label: 'الرئيسية',
-          ),
-          PremiumNavDestination(
-            icon: Icons.receipt_long_outlined,
-            activeIcon: Icons.receipt_long_rounded,
-            label: 'الطلبات',
-            badge: app.unread,
-          ),
-          const PremiumNavDestination(
-            icon: Icons.restaurant_menu,
-            activeIcon: Icons.menu_book_rounded,
-            label: 'القائمة',
-          ),
-          const PremiumNavDestination(
-            icon: Icons.account_balance_wallet_outlined,
-            activeIcon: Icons.account_balance_wallet_rounded,
-            label: 'المحفظة',
-          ),
-          const PremiumNavDestination(
-            icon: Icons.settings_outlined,
-            activeIcon: Icons.settings_rounded,
-            label: 'الإعدادات',
-          ),
-        ],
+      // v16.46.5 (QA r2-21): شارة «الطلبات» كانت عدّاد الإشعارات غير المقروءة
+      // (app.unread) فيقرؤها التاجر «طلب واحد» بينما القائمة (0) في كل الفروع
+      // والفلاتر — مصدران مختلفان لنفس العدّاد الظاهر. الآن الشارة من نفس
+      // استعلام القائمة (ordersForMerchantUser بنطاق الفرع النشط) ومَنْطِقها:
+      // «بانتظار التأكيد» — فتطابق العدّاد الذي يعرضه الفلتر نفسه.
+      bottomNavigationBar: A2ZMemoFuture<int>(
+        reloadToken: activeStoreId,
+        loader: () async {
+          final orders = await app.repo.ordersForMerchantUser(app.me!.id);
+          final scoped = activeStoreId != null
+              ? orders.where((o) => o.storeId == activeStoreId).toList()
+              : orders;
+          return scoped.where((o) => o.status == OrderStatus.pending).length;
+        },
+        builder: (context, snap) {
+          final pendingBadge = snap.data ?? 0;
+          return PremiumNavBar(
+            currentIndex: tab,
+            onTap: (i) => setState(() => tab = i),
+            destinations: [
+              const PremiumNavDestination(
+                icon: Icons.dashboard_outlined,
+                activeIcon: Icons.dashboard_rounded,
+                label: 'الرئيسية',
+              ),
+              PremiumNavDestination(
+                icon: Icons.receipt_long_outlined,
+                activeIcon: Icons.receipt_long_rounded,
+                label: 'الطلبات',
+                badge: pendingBadge,
+              ),
+              const PremiumNavDestination(
+                icon: Icons.restaurant_menu,
+                activeIcon: Icons.menu_book_rounded,
+                label: 'القائمة',
+              ),
+              const PremiumNavDestination(
+                icon: Icons.account_balance_wallet_outlined,
+                activeIcon: Icons.account_balance_wallet_rounded,
+                label: 'المحفظة',
+              ),
+              const PremiumNavDestination(
+                icon: Icons.settings_outlined,
+                activeIcon: Icons.settings_rounded,
+                label: 'الإعدادات',
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -162,6 +194,7 @@ Future<void> _copyStoreLink(BuildContext context, Store store) async {
 void showStoreQrModal(BuildContext context, Store store) {
   showModalBottomSheet(
     context: context,
+    barrierLabel: 'إغلاق',
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (ctx) => Padding(
@@ -308,6 +341,7 @@ Widget _infoLine(BuildContext context, String label, String value) {
 void showStoreInfoDialog(BuildContext context, Store store) {
   showDialog(
     context: context,
+    barrierLabel: 'إغلاق',
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(
@@ -375,6 +409,7 @@ void showStoreInfoDialog(BuildContext context, Store store) {
 void showBranchVerificationRequiredDialog(BuildContext context, User me) {
   showDialog(
     context: context,
+    barrierLabel: 'إغلاق',
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(
@@ -433,6 +468,7 @@ void showCommercialVerificationSheet(BuildContext context, AppState app, User me
 
   showModalBottomSheet(
     context: context,
+    barrierLabel: 'إغلاق',
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (ctx) => StatefulBuilder(
@@ -599,6 +635,7 @@ void showCreateHqDialog(BuildContext context, AppState app, User me) {
 
   showModalBottomSheet(
     context: context,
+    barrierLabel: 'إغلاق',
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => Padding(
@@ -861,7 +898,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
               // v16.17: منتجات كل متاجر التاجر — تُفلتر بعد تعريف المتجر النشط
               final allMyProducts = snap.data![3] as List<Product>;
 
-              final primaryStore = stores.isNotEmpty ? stores.first : null;
+              final primaryStore = hqStoreOf(stores);
               final activeStore = widget.activeStoreId != null
                   ? stores.firstWhere((s) => s.id == widget.activeStoreId, orElse: () => primaryStore!)
                   : primaryStore;
@@ -1572,6 +1609,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
   void _showBranchesSheet(BuildContext context, AppState app, List<Store> stores, Store? activeStore, User me) {
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
@@ -1632,6 +1670,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
     }
     showDialog(
       context: context,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
@@ -1700,6 +1739,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
     final link = 'https://a2z.market/s/${store.id}';
     showDialog(
       context: context,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
@@ -1746,6 +1786,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
     // v15.4.2: عقد الورقة الموحد — استفسارات حقيقية من جدول inquiries مع رد فعلي
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
@@ -1790,6 +1831,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
     final app = context.read<AppState>();
     showDialog(
       context: context,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -1864,6 +1906,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
     // v15.4.2: عقد الورقة الموحد
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
@@ -1954,6 +1997,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
 
     await showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
@@ -1982,10 +2026,15 @@ class _MerchantHomeState extends State<_MerchantHome> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Switch(
-                    value: alwaysOpen,
-                    onChanged: (v) => setSheet(() => alwaysOpen = v),
-                    activeThumbColor: A2Z.primaryOf(context),
+                  // v16.46.5 (QA r2 — a11y): المفتاح يُعلن باسمه لا «مفتاح تشغيل» فحسب
+                  Semantics(
+                    label: 'دوام متواصل 24 ساعة',
+                    toggled: alwaysOpen,
+                    child: Switch(
+                      value: alwaysOpen,
+                      onChanged: (v) => setSheet(() => alwaysOpen = v),
+                      activeThumbColor: A2Z.primaryOf(context),
+                    ),
                   ),
                   const SizedBox(width: 4),
                   const Expanded(child: Text('دوام متواصل 24 ساعة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
@@ -2115,6 +2164,14 @@ class _MerchantHomeState extends State<_MerchantHome> {
                           toast(ctx, 'اسم المتجر قصير جداً', error: true);
                           return;
                         }
+                        // v16.46.5 (QA r2-13): هاتف فارغ يُرفض قبل الحفظ — كان
+                        // يُمرَّر فراغاً فيُخزن فوق هاتف المتجر الحالي (خطر
+                        // «الحفظ فوق بيانات فارغة» الذي أبلغ عنه الاختبار البشري)
+                        final phone = phoneCtrl.text.trim();
+                        if (phone.isEmpty || RegExp(r'^[0-9]{4,15}$').hasMatch(phone) == false) {
+                          toast(ctx, 'أدخل رقم هاتف المتجر (4-15 رقماً) — يظهر للزبائن للاتصال', error: true);
+                          return;
+                        }
                         String hours = '';
                         if (alwaysOpen) {
                           hours = const StoreHours(alwaysOpen: true).encode();
@@ -2138,7 +2195,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                           ownerId: app.me!.id,
                           storeId: store.id,
                           name: name,
-                          phone: phoneCtrl.text.trim(),
+                          phone: phone,
                           backgroundImage: backgroundImage,
                           hoursJson: hours,
                         );
@@ -2325,6 +2382,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
         );
     showDialog(
       context: context,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => AlertDialog(
         title: Text('نظام ١ - ٢ - ٣ البسيط', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: A2Z.primaryOf(context))),
         content: Column(
@@ -2574,6 +2632,7 @@ class _MerchantInquiriesListState extends State<_MerchantInquiriesList> {
     final replyCtrl = TextEditingController(text: q.reply ?? '');
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => Padding(
@@ -2727,6 +2786,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
     final barcodeItems = products.where((p) => p.barcode.isNotEmpty).toList();
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
@@ -2855,7 +2915,10 @@ class _MerchantMenuState extends State<_MerchantMenu> {
             toast(context, 'لا يوجد متجر مسجل لك حالياً', error: true);
             return;
           }
-          _editProduct(context, null, stores, stores.first.category);
+          // v16.46.5 (QA r2-20): منتج جديد في سياق المجمّع يُسجَّل على المركز
+          // الرئيسي (سجل HQ) لا على أول فرع في الجدول
+          final hq = hqStoreOf(stores)!;
+          _editProduct(context, null, stores, hq.category, initialStoreId: hq.id);
         },
       ),
       body: RefreshIndicator(
@@ -2878,11 +2941,11 @@ class _MerchantMenuState extends State<_MerchantMenu> {
             final scopedProducts = widget.activeStoreId != null
                 ? allProducts.where((p) => p.storeId == widget.activeStoreId).toList()
                 : allProducts;
-            final primaryStore = stores.isNotEmpty ? stores.first : null;
+            final primaryStore = hqStoreOf(stores);
             final activeStore = widget.activeStoreId != null
                 ? stores.firstWhere((s) => s.id == widget.activeStoreId, orElse: () => primaryStore!)
                 : primaryStore;
-            final storeCategory = activeStore?.category ?? (stores.isNotEmpty ? stores.first.category : '');
+            final storeCategory = activeStore?.category ?? (stores.isNotEmpty ? hqStoreOf(stores)!.category : '');
             final availableSections = sectionsFor(storeCategory);
             // خدمة الأقسام: اختيار قسم حقيقي من القاعدة يُصفّي المنتجات بـ sectionId
             final selectedDbSection = _selectedCategory.startsWith('sec-') ? int.tryParse(_selectedCategory.substring(4)) : null;
@@ -3497,6 +3560,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
 
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => Padding(
@@ -3627,6 +3691,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
 
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => Padding(
@@ -3747,7 +3812,10 @@ class _MerchantMenuState extends State<_MerchantMenu> {
 
   Future<void> _editProduct(BuildContext context, Product? p, List<Store> stores, String storeCategory, {int? initialStoreId}) async {
     final availableSections = sectionsFor(storeCategory);
-    int assignedStoreId = p?.storeId ?? (initialStoreId ?? (stores.isNotEmpty ? stores.first.id : 1));
+    // v16.46.5 (QA r2-20): الافتراضي للمجمّع هو سجل المركز الرئيسي (HQ) لا
+    // أول صف — معرفات الخادم الكبيرة قد تجعل أول صف فرعاً فينتهي الصنف الجديد
+    // إلى فرع لا يراه التاجر في السياق المجمّع للمركز.
+    int assignedStoreId = p?.storeId ?? (initialStoreId ?? (stores.isNotEmpty ? hqStoreOf(stores)!.id : 1));
     // خدمة الأقسام: أقسام المتجر الحقيقية من القاعدة — تظهر للعميل بترتيب التاجر
     List<StoreSection> dbSections = const <StoreSection>[];
     Future<void> reloadDbSections() async {
@@ -3762,10 +3830,13 @@ class _MerchantMenuState extends State<_MerchantMenu> {
     int? selectedSectionId = p?.sectionId;
     if (selectedSectionId != null && !dbSections.any((s) => s.id == selectedSectionId)) selectedSectionId = null;
     final name = TextEditingController(text: p?.name ?? '');
-    final price = TextEditingController(text: p == null ? '' : Money.fmt(p.price));
-    final wholesalePrice = TextEditingController(text: (p == null || p.wholesalePrice == 0) ? '' : Money.fmt(p.wholesalePrice));
+    // v16.46.5 (تصحيح ما بعد التعبئة المسبقة): حقل السعر بوحدة الريال نفسها
+    // التي حُفظ بها (600 ر.ي) — Money.fmt يقسم على 100 (وحدات صغرى) فكان
+    // يعرض 600 كـ«6» وإعادة الحفظ تفسد السعر.
+    final price = TextEditingController(text: p == null ? '' : '${p.price}');
+    final wholesalePrice = TextEditingController(text: (p == null || p.wholesalePrice == 0) ? '' : '${p.wholesalePrice}');
     final wholesaleMinQty = TextEditingController(text: '${p?.wholesaleMinQty ?? 6}');
-    final bulkPrice = TextEditingController(text: (p == null || p.bulkPrice == 0) ? '' : Money.fmt(p.bulkPrice));
+    final bulkPrice = TextEditingController(text: (p == null || p.bulkPrice == 0) ? '' : '${p.bulkPrice}');
     final bulkMinQty = TextEditingController(text: '${p?.bulkMinQty ?? 24}');
     final stock = TextEditingController(text: p == null ? '' : '${p.stock}');
     final minStock = TextEditingController(text: '${p?.minStockAlert ?? 5}');
@@ -3781,6 +3852,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
 
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
@@ -3810,6 +3882,7 @@ class _MerchantMenuState extends State<_MerchantMenu> {
 
                 if (stores.length > 1) ...[
                   DropdownButtonFormField<int>(
+                    isExpanded: true,
                     initialValue: stores.any((s) => s.id == assignedStoreId) ? assignedStoreId : stores.first.id,
                     decoration: const InputDecoration(labelText: 'الفرع التابع له الصنف *', prefixIcon: Icon(Icons.storefront_outlined)),
                     items: stores.map((s) => DropdownMenuItem(
@@ -3855,7 +3928,10 @@ class _MerchantMenuState extends State<_MerchantMenu> {
                 ),
                 const SizedBox(height: 12),
 
+                // v16.46.5: isExpanded يمنع فيض القسم (QA r2-23 — فائض 90px يميناً
+                // مع تسميات الأقسام الطويلة يقاطع الحوار ويكسر الاختبار والواجهة)
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: availableSections.any((s) => s.id == selectedCat) ? selectedCat : (availableSections.firstOrNull?.id ?? 'عام'),
                   decoration: const InputDecoration(labelText: 'قسم الصنف (حسب نشاط المتجر)'),
                   items: availableSections.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.icon} ${s.label} (${s.methodLabel})'))).toList(),
@@ -4494,6 +4570,7 @@ class _FullOrderCard extends StatelessWidget {
     // v15.4.2: عقد الورقة الموحد — قائمة الكباتن تُمرر ولا تُقص
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
@@ -4547,6 +4624,7 @@ class _FullOrderCard extends StatelessWidget {
   void _confirmCancelOrder(BuildContext context, AppState app) {
     showDialog(
       context: context,
+      barrierLabel: 'إغلاق',
       builder: (ctx) => AlertDialog(
     title: const Text('إلغاء واسترداد الطلب '),
         content: Column(
@@ -4980,6 +5058,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
 
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
@@ -5110,6 +5189,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
 
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
@@ -5243,6 +5323,7 @@ class _MerchantWalletState extends State<_MerchantWallet> {
 
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
@@ -5790,7 +5871,9 @@ class _MerchantMore extends StatelessWidget {
             final staff = (snap.data?[1] as List<StaffMemberInfo>?) ?? [];
             final consents = (snap.data?[2] as List<RefundConsent>?) ?? [];
             final orders = (snap.data?[3] as List<Order>?) ?? [];
-            final primaryStore = stores.isNotEmpty ? stores.first : null;
+            // v16.46.5 (QA r2-20): «المزيد/الإعدادات» تعمل على سجل المركز الرئيسي
+            // نفسه (type=HQ) في سياق «كافة الفروع مجمّعة» — لا أول صف قد يكون فرعاً
+            final primaryStore = hqStoreOf(stores);
             final pendingOrders = orders.where((o) => o.status == OrderStatus.pending).length;
 
             VoidCallback push(Widget page) => () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -6132,6 +6215,7 @@ class _MerchantMore extends StatelessWidget {
     if (!context.mounted) return;
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => Padding(
@@ -6282,6 +6366,7 @@ class _MerchantMore extends StatelessWidget {
 
     showModalBottomSheet(
       context: context,
+      barrierLabel: 'إغلاق',
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => Padding(
@@ -6515,14 +6600,20 @@ class _StaffCard extends StatelessWidget {
             const SizedBox(height: 8),
             const Divider(height: 1),
             const SizedBox(height: 8),
+            // v16.46.5 (QA r2-08): كانت الأشرطة الأربع تُعرض كلها (الممنوطة
+            // منها بخلفية خضراء والباقية محايدة) فتقرأها عين التاجر «كل
+            // الصلاحيات ممنوحة» رغم أنه منح اثنتين فقط. الآن: الممنوحة فقط —
+            // وبلا أي صلاحية مالية يُعلن ذلك صراحة بدل صف فارغ.
             Wrap(
               spacing: 6,
               runSpacing: 4,
               children: [
-                _PermissionBadge(label: 'المبيعات والطلبات', active: s.canViewSales, icon: Icons.storefront),
-                _PermissionBadge(label: 'التحويل', active: s.canWalletTransfer, icon: Icons.swap_horiz),
-                _PermissionBadge(label: 'السحب البنكي', active: s.canWalletWithdraw, icon: Icons.account_balance),
-                _PermissionBadge(label: 'التسوية والإقفال', active: s.canSettlement, icon: Icons.balance),
+                if (s.canViewSales) _PermissionBadge(label: 'المبيعات والطلبات', active: true, icon: Icons.storefront),
+                if (s.canWalletTransfer) _PermissionBadge(label: 'التحويل', active: true, icon: Icons.swap_horiz),
+                if (s.canWalletWithdraw) _PermissionBadge(label: 'السحب البنكي', active: true, icon: Icons.account_balance),
+                if (s.canSettlement) _PermissionBadge(label: 'التسوية والإقفال', active: true, icon: Icons.balance),
+                if (!s.canViewSales && !s.canWalletTransfer && !s.canWalletWithdraw && !s.canSettlement)
+                  Text('لا صلاحيات مالية ممنوحة لهذا الموظف', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
               ],
             ),
           ],
@@ -6547,7 +6638,8 @@ class _MerchantProfileHeader extends StatelessWidget {
         final stores = snap.data ?? <Store>[];
         Store? store;
         if (stores.isNotEmpty) {
-          store = stores.where((s) => s.id == activeStoreId).firstOrNull ?? stores.first;
+          // v16.46.5 (QA r2-20): سياق المجمّع يعرض رصيد المركز الرئيسي (سجل HQ)
+          store = stores.where((s) => s.id == activeStoreId).firstOrNull ?? hqStoreOf(stores);
         }
         final String? balanceLine = store == null
             ? null

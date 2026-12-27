@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../common/deluxe_feedback.dart';
 import '../common/media_helpers.dart';
 import '../design/a2z_design.dart';
 import 'customer_store_details_view.dart';
@@ -111,23 +112,108 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
     app.bump();
   }
 
+  /// v16.46.5 (QA المفضلة): إضافة من المفضلة = نفس مسار السوق تماماً —
+  /// كان الزر يستدعي addToCart بلا وضع التوصيل وبلا معالجة قيود «متجر واحد»
+  /// فبقي عطلاً صامتاً (لا إضافة ولا حوار التحويل ولا خطأ). الآن: وضع التوصيل
+  /// الفعلي، حوار «متجر مختلف في السلة» بخياراته الثلاثة، وفتح صفحة المنتج
+  /// للتشكيلات، وتوست النجاح/الخطأ نفسه الذي يظهر من شبكة السوق.
   Future<void> _quickAdd(Product p, AppState app) async {
     if (app.me == null) {
-      showA2ZToast(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة', type: A2ZToastType.warning);
+      A2ZToast.error(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة');
       return;
     }
+    // منتج التشكيلات (مقاس/لون/سعة/RAM) لا يُضاف نقرة واحدة — يُفتح
+    // صفحة المنتج لاختيار التشكيلة أولاً كما في السوق
+    if (p.variants.trim().isNotEmpty || p.variantsJson.trim().isNotEmpty) {
+      try {
+        final store = await app.repo.store(p.storeId);
+        if (!mounted) return;
+        if (!store.active || !store.openByHours) {
+          A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
+          return;
+        }
+        A2ZToast.info(
+          context,
+          'اختر ${p.variantsJson.trim().isNotEmpty ? 'اللون و' : ''}المقاس أولاً ثم أضف للسلة',
+        );
+        Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerStoreDetailsView(store: store)));
+      } catch (_) {
+        if (mounted) A2ZToast.info(context, '«${p.name}» — المتجر غير متاح حالياً');
+      }
+      return;
+    }
+    await _addToCart(p, app);
+  }
+
+  Future<void> _addToCart(Product p, AppState app) async {
     try {
-      await app.orders.addToCart(app.me!.id, p.id, 1);
+      await app.orders.addToCart(
+        app.me!.id,
+        p.id,
+        1,
+        deliveryMode: app.shoppingMode,
+      );
       if (!mounted) return;
       setState(() => _addedFlashId = p.id);
-      showA2ZToast(context, 'أُضيف «${p.name}» إلى السلة بنجاح ✓', type: A2ZToastType.success);
+      A2ZToast.success(context, 'أُضيف «${p.name}» إلى السلة بنجاح ✓');
       app.bump();
       Future.delayed(const Duration(milliseconds: 1400), () {
         if (mounted && _addedFlashId == p.id) setState(() => _addedFlashId = null);
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      showA2ZToast(context, 'تعذر إضافة «${p.name}» إلى السلة — حاول مرة أخرى', type: A2ZToastType.error);
+      final msg = e.toString();
+      if (msg.contains('MERCHANT_DELIVERY_LOCK:') || msg.contains('SELF_SHOPPING_LOCK:')) {
+        final clean = msg
+            .replaceAll(
+              RegExp(r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:)'),
+              '',
+            )
+            .trim();
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('متجر مختلف في السلة'),
+            content: Text(
+              clean.isNotEmpty
+                  ? clean
+                  : 'لا يمكن جمع منتجات من متاجر مختلفة في وضع التوصيل الفردي أو التسوق الذاتي. يمكنك التبديل لمكاتب توصيل المنصة أو إفراغ السلة.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
+              OutlinedButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await app.orders.clearCart(app.me!.id);
+                  if (!mounted) return;
+                  await _addToCart(p, app);
+                },
+                child: const Text('إفراغ السلة والإضافة'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  app.setShoppingMode('PLATFORM_DELIVERY');
+                  await _addToCart(p, app);
+                },
+                child: const Text('مكاتب توصيل المنصة'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      final cleanMsg = msg
+          .replaceFirst(RegExp(r'^.*?(MERCHANT_UNSUPPORTED:|OpFail:\s*)'), '')
+          .replaceFirst(RegExp(r'^Exception:\s*'), '')
+          .trim();
+      A2ZToast.error(
+        context,
+        cleanMsg.isNotEmpty ? cleanMsg : 'تعذر إضافة «${p.name}» إلى السلة',
+      );
     }
   }
 

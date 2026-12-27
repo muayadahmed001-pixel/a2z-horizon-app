@@ -645,6 +645,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextField(
                               controller: _passCtrl,
                               obscureText: _obscurePass,
+                              // v16.46.5 (QA الدخول): Enter في كلمة المرور ينفّذ نفس
+                              // معالج زر «تسجيل الدخول» بدل تجاهل الضغطة
+                              onSubmitted: _busy
+                                  ? null
+                                  : (_) => (_mode == 'login' ? _doLogin : _doRegister)(),
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 15,

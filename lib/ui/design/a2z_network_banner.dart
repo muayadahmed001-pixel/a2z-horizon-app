@@ -4,11 +4,12 @@
 // ============================================================
 import 'package:flutter/material.dart';
 
+import '../../core/network/api_client.dart';
 import '../../core/theme.dart';
 
 enum A2ZNetworkStatus { offline, online, syncing }
 
-class A2ZNetworkBanner extends StatelessWidget {
+class A2ZNetworkBanner extends StatefulWidget {
   const A2ZNetworkBanner({
     super.key,
     this.status = A2ZNetworkStatus.offline,
@@ -23,7 +24,57 @@ class A2ZNetworkBanner extends StatelessWidget {
   final String retryLabel;
 
   @override
+  State<A2ZNetworkBanner> createState() => _A2ZNetworkBannerState();
+}
+
+class _A2ZNetworkBannerState extends State<A2ZNetworkBanner> {
+  /// v16.46.5 (QA r2 — مشترك): شريط «وضع عدم الاتصال» كان يظل معلقاً بعد عودة
+  /// الخادم (استجابات 200) حتى يضغط المستخدم «إعادة المحاولة» يدوياً — مصدر
+  /// الشريط (app.serverOnline) لا يُعاد تقييمه إلا عند تحديث كامل للحالة.
+  /// الحل: الشريط يستمع بنفسه إلى ApiClient.serverOnline (العارض الذي يقلبه
+  /// أي 2xx) ويختفي لحظة التحول الفعلي انقطاع→عودة. نمط التحول شرط أساسي:
+  /// إن لم يُرصد انقطاع فعلي (جلسة محلية بلا خادم أصلاً) يبقى الشريط كما
+  /// كان — رسالة «بياناتك محلية» مقصودة في الوضع المحلي.
+  bool _observedOutage = false;
+  bool _recovered = false;
+
+  bool get _isOffline => widget.status == A2ZNetworkStatus.offline;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_isOffline) return;
+    _observedOutage = !ApiClient.serverOnline.value;
+    ApiClient.serverOnline.addListener(_onServerOnlineChanged);
+  }
+
+  @override
+  void dispose() {
+    if (_isOffline) ApiClient.serverOnline.removeListener(_onServerOnlineChanged);
+    super.dispose();
+  }
+
+  void _onServerOnlineChanged() {
+    if (!mounted || !_isOffline) return;
+    final online = ApiClient.serverOnline.value;
+    if (!online) {
+      _observedOutage = true;
+      return;
+    }
+    if (_observedOutage) {
+      // عودة حقيقية بعد انقطاع مرصود (أي 2xx صفّرها العميل الموحد) — يختفي
+      // الشريط فوراً بلا انتظار زر «إعادة المحاولة».
+      setState(() => _recovered = true);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isOffline && _recovered) {
+      // الخادم عاد فعلاً (استجابة ناجحة عبر العميل الموحد) — لا مكان لشريط
+      // «وضع عدم الاتصال» فوق بوابة عاملة على خادم مستجيب.
+      return const SizedBox.shrink();
+    }
     final ColorScheme cs = Theme.of(context).colorScheme;
     final A2ZTokens t = A2ZTokens.of(context);
 
@@ -32,27 +83,27 @@ class A2ZNetworkBanner extends StatelessWidget {
     late final Color border;
     late final IconData icon;
     late final String text;
-    final bool showSpinner = status == A2ZNetworkStatus.syncing;
+    final bool showSpinner = widget.status == A2ZNetworkStatus.syncing;
 
-    switch (status) {
+    switch (widget.status) {
       case A2ZNetworkStatus.offline:
         fg = t.danger;
         bg = t.dangerSoft;
         border = t.danger.withValues(alpha: 0.30);
         icon = Icons.wifi_off_rounded;
-        text = message ?? 'لا يوجد اتصال بالإنترنت — تعمل الآن بالبيانات المحفوظة.';
+        text = widget.message ?? 'لا يوجد اتصال بالإنترنت — تعمل الآن بالبيانات المحفوظة.';
       case A2ZNetworkStatus.online:
         fg = t.success;
         bg = t.successSoft;
         border = t.success.withValues(alpha: 0.30);
         icon = Icons.wifi_rounded;
-        text = message ?? 'تم استعادة الاتصال بالإنترنت.';
+        text = widget.message ?? 'تم استعادة الاتصال بالإنترنت.';
       case A2ZNetworkStatus.syncing:
         fg = cs.primary;
         bg = cs.primaryContainer.withValues(alpha: 0.65);
         border = cs.primary.withValues(alpha: 0.28);
         icon = Icons.sync_rounded;
-        text = message ?? 'جارٍ مزامنة بياناتك…';
+        text = widget.message ?? 'جارٍ مزامنة بياناتك…';
     }
 
     return AnimatedContainer(
@@ -91,9 +142,9 @@ class A2ZNetworkBanner extends StatelessWidget {
               ),
             ),
           ),
-          if (onRetry != null)
+          if (widget.onRetry != null)
             TextButton(
-              onPressed: onRetry,
+              onPressed: widget.onRetry,
               style: TextButton.styleFrom(
                 foregroundColor: fg,
                 minimumSize: const Size(48, 48),
@@ -103,7 +154,7 @@ class A2ZNetworkBanner extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              child: Text(retryLabel),
+              child: Text(widget.retryLabel),
             ),
         ],
       ),

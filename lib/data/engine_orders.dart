@@ -1176,15 +1176,31 @@ class OrderEngine {
   }
 
   // ==================== قبول الكابتن ====================
+  // v16.46.5 (QA rider #1): مطابقة قاعدة الإنتاج (orders/driver-accept في الويب
+  // تتطلب merchantRole {walletId: store.merchantWalletId, role: 'DRIVER'}) —
+  // الكابتن هنا عميل يحمل دور تاجر، فمحلياً الدور من merchant_roles على متجر
+  // الطلب أو أي فرع لنفس التاجر (المالك المشترك = مكافئ merchantWalletId)،
+  // أو كابتن المنصة القديم (users.role = DRIVER). المرحلة والتسليم والبلاغ
+  // لا تفحص الدور أصلاً بل إسناد المهمة (o.riderId) فلا تتغير.
   Future<OpResult> driverAccept({required int riderId, required int orderId, DateTime? at}) async {
     final d = await db;
     try {
       return await d.transaction((txn) async {
         final rider = await eng.userById(txn, riderId);
-        if (rider.role != Roles.driver || !rider.isActive) throw OpFail('غير مصرح — هذا القسم للكباتن النشطين فقط');
+        if (!rider.isActive) throw OpFail('غير مصرح — هذا القسم للكباتن النشطين فقط');
         final rows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId]);
         if (rows.isEmpty) throw OpFail('الطلب غير موجود');
         final o = Order.fromMap(rows.first);
+        // دور كابن على متجر الطلب أو أحد فروعه (نفس مالك المتجر)
+        final staffDriverRole = await txn.rawQuery(
+            'SELECT mr.id FROM merchant_roles mr JOIN stores s ON s.id = mr.storeId '
+            "WHERE mr.userId = ? AND UPPER(mr.roleType) = 'DRIVER' "
+            'AND s.ownerId = (SELECT ownerId FROM stores WHERE id = ?) LIMIT 1',
+            [riderId, o.storeId]);
+        final isPlatformDriver = rider.role == Roles.driver;
+        if (staffDriverRole.isEmpty && !isPlatformDriver) {
+          throw OpFail('غير مصرح — يجب أن تكون كابتن توصيل مسجلاً على متجر هذا الطلب أو كابتن منصة نشطاً');
+        }
         if (o.status != OrderStatus.confirmed) throw OpFail('المهمة لم تعد متاحة في الطابور');
         // مطالبة ذرية (إصلاح P-13 في الويب)
         final n = await txn.rawUpdate(

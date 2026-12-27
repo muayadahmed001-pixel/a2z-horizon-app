@@ -78,12 +78,21 @@ class Repo {
     bool inserted = false;
     for (final item in needed) {
       if (!existingNums.contains(item['number'])) {
-        await d.insert('pockets', {
-          'userId': userId,
-          'number': item['number'],
-          'currency': item['currency'],
-          'balance': 0,
-        });
+        // v16.46.5 (QA الأرصدة): INSERT OR IGNORE — استدعاءان متوازيان لهذه
+        // الدالة (جلب الجيوب أثناء الدخول/المزامنة) كانا يقرآن الغياب نفسه ثم
+        // يُدرجان معاً فيفشل الثاني بقيد UNIQUE(userId,number) رقم 2067 وتتعطل
+        // مزامنة الأرصدة (_syncLocalPocketBalancesFromServer) برصيد قديم.
+        // التجاهل هنا آمن: إن أدرج الآخر السطر فنفس القيم المطلوبة موجودة.
+        await d.insert(
+          'pockets',
+          {
+            'userId': userId,
+            'number': item['number'],
+            'currency': item['currency'],
+            'balance': 0,
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
         inserted = true;
       }
     }

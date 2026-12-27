@@ -376,8 +376,14 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
     final app = context.watch<AppState>();
     final me = app.me!;
 
-    return FutureBuilder<List<dynamic>>(
-      future: Future.wait([
+    return A2ZMemoFuture<List<dynamic>>(
+      // v16.46.5 (QA الرئيسية): الاستعلام كان يُعاد مع كل إعادة بناء (كل notify
+      // من AppState: استطلاع ٢٥ ث، كل مزامنة/حركة) فيُستبدل جسم اللوحة بنتيجة
+      // جديدة والبطاقة تختفي إذا فشل/علق أحد الجلبات حتى إعادة تحميل كاملة.
+      // الآن (نمط v16.46.3 نفسه): يُحمّل مرة عند التركيب ويُعاد فقط عند جيل
+      // مزامنة جديد (bump/الاستطلاع) مع بقاء بيانات الدورة السابقة أثناء
+      // الانتظار — بطاقة الرصيد لا تُهدم ولا تختفي بعد إغلاق حوار/الرجوع من صفحة.
+      loader: () => Future.wait([
         app.fetchPockets(),
         app.repo.metals(me.id),
         app.repo.rewardPoints(me.id),

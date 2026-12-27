@@ -266,9 +266,16 @@ class A2ZSettingsTile extends StatelessWidget {
 
     Widget? tr;
     if (toggleValue != null) {
-      tr = Switch(
-        value: toggleValue!,
-        onChanged: onToggle,
+      // v16.46.5 (QA r2 — a11y): مفتاح التبديل يُعلن باسم الإعداد نفسه
+      // («الوضع الليلي» مثلاً) لا «مفتاح تشغيل» فحسب — التسمية كانت تعتمد
+      // على نص الشريكة المجاورة فقط.
+      tr = Semantics(
+        label: title,
+        toggled: toggleValue,
+        child: Switch(
+          value: toggleValue!,
+          onChanged: onToggle,
+        ),
       );
     } else if (trailing != null) {
       tr = trailing;

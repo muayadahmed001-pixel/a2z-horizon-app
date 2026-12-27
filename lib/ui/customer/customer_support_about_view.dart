@@ -5,7 +5,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
 import '../common/widgets.dart';
 import 'customer_account_widgets.dart';
@@ -59,26 +58,11 @@ class _CustomerSupportViewState extends State<CustomerSupportView> {
     );
   }
 
-  /// يحوّل أي رقم هاتف إلى أرقام فقط (لمدخل wa.me)
-  String _digits(String phone) => phone.replaceAll(RegExp(r'[^0-9]'), '');
+  /// v16.46.5 (QA rider #2): الاتصال والواتساب عبر المساعد المشترك — على
+  /// الويب يُنسخ رقم الخط الساخن بدل رابط tel: الذي يفرّغ الصفحة
+  void _callHotline(String number) => a2zLaunchCall(context, number);
 
-  /// يفتح رابطاً خارجياً (هاتف/واتساب) مع رسالة ودية عند عدم توفر تطبيق
-  Future<void> _launchExternal(Uri uri) async {
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) {
-        toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
-      }
-    } catch (_) {
-      if (mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
-    }
-  }
-
-  void _callHotline(String number) =>
-      _launchExternal(Uri(scheme: 'tel', path: _digits(number)));
-
-  void _openWhatsApp(String number) =>
-      _launchExternal(Uri.parse('https://wa.me/${_digits(number)}'));
+  void _openWhatsApp(String number) => a2zLaunchWhatsApp(context, number);
 
   @override
   Widget build(BuildContext context) {

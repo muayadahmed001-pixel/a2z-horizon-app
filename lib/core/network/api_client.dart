@@ -146,6 +146,12 @@ class ApiClient {
 
     _dio.interceptors.add(AuthInterceptor(onUnauthorized: onUnauthorized));
 
+    // v16.46.5 (QA r2 — مشترك): أي استجابة 2xx عبر أي مسار في هذا العميل
+    // تعني أن الخادم متاح فعلاً — نُصفّر نافذة الأوفلاين فوراً (كان
+    // التصفير في _unwrapResponse وحدها يغطي get/post/put/delete فقط،
+    // وأي مسار مستقبلي يترك الشريط «وضع عدم الاتصال» عالقاً رغم استجابات 200).
+    _dio.interceptors.add(const _OnlineOn2xxInterceptor());
+
     if (debugLogging) {
       _dio.interceptors.add(
         LogInterceptor(
@@ -309,5 +315,20 @@ class ApiClient {
     }
 
     return Map<String, dynamic>.from(body);
+  }
+}
+
+/// v16.46.5 (QA r2 — مشترك): معترض «الخادم متاح» — أي استجابة 2xx عبر
+/// العميل المركزي (أي مسار، لا get/post/put/delete فقط) تُصفّر نافذة
+/// الأوفلاين فوراً وتُعيد شريط «وضع عدم الاتصال» إلى حالته الطبيعية.
+/// استجابة HTTP فعلية = الخادم يتنفس مهما كان جسمها.
+class _OnlineOn2xxInterceptor extends Interceptor {
+  const _OnlineOn2xxInterceptor();
+
+  @override
+  void onResponse(Response response, ResponseInterceptorHandler handler) {
+    final code = response.statusCode ?? 0;
+    if (code >= 200 && code < 300) ApiClient.markServerOnline();
+    handler.next(response);
   }
 }

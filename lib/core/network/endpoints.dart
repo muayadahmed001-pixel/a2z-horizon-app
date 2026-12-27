@@ -107,8 +107,12 @@ class Endpoints {
   static const String agentCancelRequest = '/agent/cancel-request';
   static const String agentApprove = '/agent/approve';
   static const String agentReject = '/agent/reject';
-  static const String agentFeedUser = '/agent/feed-user';
-  static const String agentRefundUser = '/agent/refund-user';
+  // v16.46.5 (عقد الخادم v3): التغذية النقدية الموثّقة بمرحلتين — معاينة بلا
+  // قيد مالي (feed-user-review) ثم تنفيذ بمفتاح العملية ذاته من المعاينة
+  // (feed-user-v3 بترويسة X-Idempotency-Key). المسار القديم feed-user موقوف
+  // على الخادم نهائياً (503) ومسار refund-user موقوف كذلك — لا يجوز استدعاؤهما.
+  static const String agentFeedUserReview = '/agent/feed-user-review';
+  static const String agentFeedUserV3 = '/agent/feed-user-v3';
   static const String agentSettleRequest = '/agent/settle-request';
   // REQ العميل 30/11: حدود الوكيل الذاتية + عمولاته + حساباته + سجل الدردشة المحفوظ + معاينة الرسوم
   static const String agentQuote = '/agent/quote';
@@ -153,6 +157,12 @@ class Endpoints {
   static const String adminSettingsSet = '/admin/settings-set';
   static const String adminLimits = '/admin/limits';
   static const String adminLimitUpdate = '/admin/limit-update';
+
+  // v16.46.5 (توجيه المالك: «ما يجب التحقق من الخادم يجب التحقق من الخادم»):
+  // أرقام KPI مركز القيادة (مستخدمون/متاجر/طلبات/قيود + مجموعات KYC) من
+  // الخادم أولاً عند الاتصال — GET /admin/overview (قراءة فقط)؛ الأوفلاين
+  // أو 403/404 يسقط لأرقام قاعدة الجهاز في الواجهة.
+  static const String adminOverview = '/admin/overview';
 
   // ---------- إعدادات تشغيلية عامة (v16.5.1 — احتياط الأدمن) ----------
   // GET عام بلا مصادقة: حالة التغذية (مفعّلة/موقوفة — نقدي فقط) لعرضها في مركز التغذية

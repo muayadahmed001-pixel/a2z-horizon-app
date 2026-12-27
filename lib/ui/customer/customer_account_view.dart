@@ -5,7 +5,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -1285,19 +1284,10 @@ class _CustomerKycScreenState extends State<CustomerKycScreen> {
   }
 
   /// متابعة واتساب الدعم (نمط المحافظ اليمنية — مراجعة يدوية + تابع واتساب)
-  Future<void> _openWhatsApp() async {
-    final uri = Uri.parse(
-      'https://wa.me/9678008005?text=${Uri.encodeComponent('مرحباً، لدي استفسار عن طلب توثيق هويتي في A2Z')}',
-    );
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) {
-        toast(context, 'لا يوجد تطبيق لفتح واتساب', error: true);
-      }
-    } catch (_) {
-      if (mounted) toast(context, 'لا يوجد تطبيق لفتح واتساب', error: true);
-    }
-  }
+  /// v16.46.5 (QA rider #2): عبر المساعد المشترك — على الويب يفتح الرابط https
+  /// وإن تعذّر يُنسخ الرقم إلى الحافظة.
+  Future<void> _openWhatsApp() =>
+      a2zLaunchWhatsApp(context, '9678008005', message: 'مرحباً، لدي استفسار عن طلب توثيق هويتي في A2Z');
 
   @override
   Widget build(BuildContext context) {

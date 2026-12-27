@@ -30,6 +30,110 @@ import '../core/device_guard.dart';
 import '../core/rate_limiter.dart';
 import '../core/remote_config.dart';
 
+// ============================================================
+// v16.46.5 — بنّاءو أجسام عقد وكيل التغذية الحالي (server contract)
+// دوال نقية قابلة للاختبار — مطابقة نصية لتحققات الخادم:
+//  - feed-user-review / feed-user-v3 : src/lib/agent-direct-reviewed.ts
+//  - approve v2 الذرّي               : src/lib/agent-atomic-approval.ts
+// الخادم يرفض أي حقل زائد أو ناقص (exact) — لذلك تُبنى الأجسام حصراً
+// بالحقول المذكورة هنا، وكلها نصوص كما تُقارن نصياً في الخادم.
+// ============================================================
+
+/// مرجع سند التسليم النقدي: 4–128 حرفاً من [A-Za-z0-9_-] حصراً (proofRef)
+final RegExp kAgentCashReceiptRefRx = RegExp(r'^[A-Za-z0-9_-]{4,128}$');
+
+/// نص المبلغ كما يقارنه الخادم: (0|[1-9]…11)(.حتى 8 كسور) — بلا فواصل ولا صفر بادئ
+final RegExp kAgentAmountStringRx = RegExp(r'^(0|[1-9]\d{0,11})(\.\d{1,8})?$');
+
+/// رقم هاتف العميل: 4–15 رقماً حصراً (feed-user-review)
+final RegExp kAgentPhoneRx = RegExp(r'^\d{4,15}$');
+
+/// الحد الأعلى للتغذية الواحدة على الخادم (2,000,000) — تُسبق الفحوص المحلية
+const double kAgentFeedMaxAmount = 2000000;
+
+/// صالح مرجع سند التسليم النقدي؟ (المطابقة النصية لتحقق الخادم)
+bool isValidAgentCashReceiptRef(String v) =>
+    v.isNotEmpty && kAgentCashReceiptRefRx.hasMatch(v);
+
+/// صالح نص المبلغ (نص خام بلا فواصل، أكبر من صفر، ≤ حد التغذية)؟
+bool isValidAgentAmountString(String v, {bool checkMax = true}) {
+  if (v.isEmpty || !kAgentAmountStringRx.hasMatch(v)) return false;
+  final n = double.tryParse(v);
+  if (n == null || !n.isFinite || n <= 0) return false;
+  return !checkMax || n <= kAgentFeedMaxAmount;
+}
+
+/// صالح رقم هاتف العميل (4–15 رقماً)؟
+bool isValidAgentPhone(String v) => kAgentPhoneRx.hasMatch(v);
+
+/// صالحة الملاحظة؟ (اختيارية؛ ≤ 200 حرفاً بلا محارف تحكم — كما يتحقق الخادم)
+bool isValidAgentNote(String v) =>
+    v.length <= 200 && !RegExp(r'[\x00-\x1f\x7f]').hasMatch(v);
+
+/// جسم المرحلة 1 — معاينة التغذية النقدية (POST /agent/feed-user-review):
+/// {agentWalletId, currency, amount, cashReceiptRef, phone, note?} حصراً
+Map<String, dynamic> buildAgentFeedReviewBody({
+  required String agentWalletId,
+  required String phone,
+  required String currency,
+  required String amount,
+  required String cashReceiptRef,
+  String? note,
+}) => <String, dynamic>{
+        'agentWalletId': agentWalletId,
+        'currency': currency,
+        'amount': amount,
+        'cashReceiptRef': cashReceiptRef,
+        'phone': phone,
+        if (note != null && note.isNotEmpty) 'note': note,
+      };
+
+/// جسم المرحلة 2 — تنفيذ التغذية الموثّقة (POST /agent/feed-user-v3):
+/// حقول المرحلة 1 نفسها + {reviewToken, confirmCashReceived: true} حصراً؛
+/// يُرسل مع ترويسة X-Idempotency-Key نفسها العائدة من المعاينة (ليست مفتاحاً جديداً)
+Map<String, dynamic> buildAgentFeedExecuteBody({
+  required String agentWalletId,
+  required String phone,
+  required String currency,
+  required String amount,
+  required String cashReceiptRef,
+  required String reviewToken,
+  String? note,
+}) => <String, dynamic>{
+        'agentWalletId': agentWalletId,
+        'currency': currency,
+        'amount': amount,
+        'cashReceiptRef': cashReceiptRef,
+        'phone': phone,
+        'reviewToken': reviewToken,
+        'confirmCashReceived': true,
+        if (note != null && note.isNotEmpty) 'note': note,
+      };
+
+/// جسم الاعتماد الذرّي v2 (POST /agent/approve + X-Idempotency-Key):
+/// {requestId, expectedAgentWalletId, expectedCustomerUserId, expectedCurrency,
+///  expectedAmount, confirmCashReceived, cashReceiptRef, note?} حصراً —
+/// expectedAmount يجب أن يكون النص نفسه الموجود في request['amount']
+/// (الخادم يقارن سلسلة نصية لا قيمة رقمية)
+Map<String, dynamic> buildAgentApproveAtomicBody({
+  required String requestId,
+  required String expectedAgentWalletId,
+  required String expectedCustomerUserId,
+  required String expectedCurrency,
+  required String expectedAmount,
+  required String cashReceiptRef,
+  String? note,
+}) => <String, dynamic>{
+        'requestId': requestId,
+        'expectedAgentWalletId': expectedAgentWalletId,
+        'expectedCustomerUserId': expectedCustomerUserId,
+        'expectedCurrency': expectedCurrency,
+        'expectedAmount': expectedAmount,
+        'confirmCashReceived': true,
+        'cashReceiptRef': cashReceiptRef,
+        if (note != null && note.isNotEmpty) 'note': note,
+      };
+
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final Engine eng;
   final OrderEngine orders;
@@ -151,6 +255,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     me = null;
     userPockets = [];
     userWallet = null;
+    _agentWalletId = null; // v16.46.5: كاش محفظة الوكيل للجلسة حصراً
     apiMerchantRoles = []; // إصلاح P0: تنظيف أدوار العمل عند انتهاء الجلسة
     activePortal = 'client';
     availablePortals = ['client'];
@@ -1844,6 +1949,37 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get isAgent => me?.role == Roles.agent;
 
+  /// v16.46.5: معرف محفظة الوكيل (wallet.id من GET /agent/my-wallet) — يخزَّن
+  /// مؤقتاً عند أول جلب ناجح؛ هو حقل إلزامي في أجسام معاينة/تنفيذ التغذية
+  /// النقدية (feed-user-review / feed-user-v3) على الخادم الحالي.
+  String? _agentWalletId;
+  String? get agentWalletId => _agentWalletId;
+
+  /// محفظة الوكيل + جيوبها + عدّادات الطلبات المعلقة
+  /// v16.3: فشل الجلب يعيد خريطة دفاعية برسالة عربية بدل استثناء
+  /// v16.46.5: يخزّن wallet.id في agentWalletId لعقد التغذية بمرحلتين
+  Future<Map<String, dynamic>> fetchAgentWallet() async {
+    try {
+      final res = await ApiClient.instance.get(Endpoints.agentMyWallet);
+      final wid = ServerResponse.str(res['wallet']?['id']);
+      if (wid.isNotEmpty) _agentWalletId = wid;
+      return ServerResponse.map(res);
+    } catch (err) {
+      _recordFetchFailure('fetchAgentWallet', err);
+      return _failedFetchMap(err);
+    }
+  }
+
+  /// ضمان توفر معرف محفظة الوكيل (من الكاش أو من جلب my-wallet) —
+  /// null يعني تعذر الجلب (فشل الشبكة أو حساب بلا محفظة وكيل)
+  Future<String?> _ensureAgentWalletId() async {
+    final cached = _agentWalletId;
+    if (cached != null && cached.isNotEmpty) return cached;
+    await fetchAgentWallet();
+    final id = _agentWalletId;
+    return (id != null && id.isNotEmpty) ? id : null;
+  }
+
   // ============================================================
   // v16.3 — التحليل الدفاعي لاستجابات الخادم (انظر core/server_meta.dart)
   // القاعدة: دوال الجلب لا ترمي استثناءات تكسر الواجهة — الفشل يعيد
@@ -1902,17 +2038,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// محفظة الوكيل + جيوبها + عدّادات الطلبات المعلقة
-  /// v16.3: فشل الجلب يعيد خريطة دفاعية برسالة عربية بدل استثناء
-  Future<Map<String, dynamic>> fetchAgentWallet() async {
-    try {
-      final res = await ApiClient.instance.get(Endpoints.agentMyWallet);
-      return ServerResponse.map(res);
-    } catch (err) {
-      _recordFetchFailure('fetchAgentWallet', err);
-      return _failedFetchMap(err);
-    }
-  }
+  /// محفظة الوكيل + جيوبها + عدّادات الطلبات المعلقة موجودة أعلاه
+  /// (fetchAgentWallet — تخزّن wallet.id في agentWalletId لعقد التغذية بمرحلتين)
 
   /// طلبات الوكيل (قائمة الاعتماد) — أو طلبات المستخدم (my=true)
   /// v16.3: تحليل دفاعي للقائمة + فشل بلا استثناء
@@ -2034,13 +2161,33 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// الوكيل: اعتماد طلب — ينفذ القيد المالي فعلياً
-  Future<OpResult> agentApprove(String requestId, {String? note}) async {
+  /// الوكيل: اعتماد طلب تغذية نقدية — v16.46.5 العقد الذرّي (approve v2)
+  /// الجسم كاملاً بترويسة X-Idempotency-Key؛ كل قيم expected* تأتي من صف
+  /// الطلب كما أعاده الخادم (requests / my-requests)، وexpectedAmount هو
+  /// نص request['amount'] نفسه (مقارنة نصية على الخادم).
+  Future<OpResult> agentApprove({
+    required String requestId,
+    required String expectedAgentWalletId,
+    required String expectedCustomerUserId,
+    required String expectedCurrency,
+    required String expectedAmount,
+    required String cashReceiptRef,
+    String? note,
+  }) async {
     try {
-      final res = await ApiClient.instance.post(Endpoints.agentApprove, data: {
-        'requestId': requestId,
-        if (note != null && note.isNotEmpty) 'note': note,
-      });
+      final res = await ApiClient.instance.post(
+        Endpoints.agentApprove,
+        data: buildAgentApproveAtomicBody(
+          requestId: requestId,
+          expectedAgentWalletId: expectedAgentWalletId,
+          expectedCustomerUserId: expectedCustomerUserId,
+          expectedCurrency: expectedCurrency,
+          expectedAmount: expectedAmount,
+          cashReceiptRef: cashReceiptRef,
+          note: note,
+        ),
+        idempotencyKey: ApiClient.generateIdempotencyKey(),
+      );
       final entry = ServerResponse.str(res['entryNumber']);
       bump();
       return OpResult(true, 'نُفذت العملية — قيد $entry', data: res);
@@ -2069,20 +2216,72 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// الوكيل: تغذية مباشرة برقم الهاتف
-  Future<OpResult> agentFeedUser({
+  /// الوكيل: المرحلة 1 — معاينة التغذية النقدية الموثّقة (POST feed-user-review)
+  /// بلا أي قيد مالي؛ تعيد هوية العميل (الاسم + آخر 4 أرقام) والرسوم والصافي
+  /// ورصيد جيبتك لحظتها + idempotencyKey وreviewToken وexpiresAt (صلاحية 5 دقائق).
+  /// agentWalletId يُحل داخلياً من محفظة الوكيل (my-wallet) — لا يُدخل يدوياً.
+  Future<OpResult> agentFeedUserReview({
     required String phone,
     required String currency,
     required String amount,
+    required String cashReceiptRef,
     String? note,
   }) async {
+    final walletId = await _ensureAgentWalletId();
+    if (walletId == null) {
+      return OpResult(false, 'تعذر جلب محفظة الوكيل من الخادم — تحقق من الاتصال ثم أعد المعاينة');
+    }
     try {
-      final res = await ApiClient.instance.post(Endpoints.agentFeedUser, data: {
-        'phone': phone,
-        'currency': currency,
-        'amount': amount,
-        if (note != null && note.isNotEmpty) 'note': note,
-      });
+      final res = await ApiClient.instance.post(
+        Endpoints.agentFeedUserReview,
+        data: buildAgentFeedReviewBody(
+          agentWalletId: walletId,
+          phone: phone,
+          currency: currency,
+          amount: amount,
+          cashReceiptRef: cashReceiptRef,
+          note: note,
+        ),
+      );
+      return OpResult(true, 'المعاينة جاهزة — راجعها ثم نفّذ قبل انتهاء صلاحيتها', data: res);
+    } on ApiException catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    } catch (e) {
+      return OpResult(false, ServerErrors.message(e));
+    }
+  }
+
+  /// الوكيل: المرحلة 2 — تنفيذ التغذية الموثّقة (POST feed-user-v3) بترويسة
+  /// X-Idempotency-Key نفسها العائدة من المعاينة (لا مفتاح جديد) وجسم
+  /// المعاينة نفسه + reviewToken + إقرار استلام النقد. 409 يعني تغيرت/انتهت
+  /// المعاينة — تُعرض رسالة الخادم ويُعاد التقديم من المرحلة 1.
+  Future<OpResult> agentFeedUserExecute({
+    required String idempotencyKey,
+    required String phone,
+    required String currency,
+    required String amount,
+    required String cashReceiptRef,
+    required String reviewToken,
+    String? note,
+  }) async {
+    final walletId = await _ensureAgentWalletId();
+    if (walletId == null) {
+      return OpResult(false, 'تعذر جلب محفظة الوكيل من الخادم — تحقق من الاتصال ثم أعد المعاينة');
+    }
+    try {
+      final res = await ApiClient.instance.post(
+        Endpoints.agentFeedUserV3,
+        data: buildAgentFeedExecuteBody(
+          agentWalletId: walletId,
+          phone: phone,
+          currency: currency,
+          amount: amount,
+          cashReceiptRef: cashReceiptRef,
+          reviewToken: reviewToken,
+          note: note,
+        ),
+        idempotencyKey: idempotencyKey,
+      );
       final entry = ServerResponse.str(res['entryNumber']);
       bump();
       return OpResult(true, 'تمت التغذية — قيد $entry', data: res);
@@ -2094,32 +2293,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// الوكيل: استرداد نقدي مباشر برقم الهاتف
-  Future<OpResult> agentRefundUser({
-    required String phone,
-    required String currency,
-    required String amount,
-    String? note,
-    String? authCode,
-  }) async {
-    try {
-      final res = await ApiClient.instance.post(Endpoints.agentRefundUser, data: {
-        'phone': phone,
-        'currency': currency,
-        'amount': amount,
-        if (note != null && note.isNotEmpty) 'note': note,
-        if (authCode != null && authCode.isNotEmpty) 'authCode': authCode,
-      });
-      final entry = ServerResponse.str(res['entryNumber']);
-      bump();
-      return OpResult(true, 'تم صرف الاسترداد — قيد $entry', data: res);
-    } on ApiException catch (e) {
-      bump();
-      return OpResult(false, ServerErrors.message(e));
-    } catch (e) {
-      return OpResult(false, ServerErrors.message(e));
-    }
-  }
+  // ملاحظة عقد v16.46.5: مسارا التغذية القديم (feed-user) والاسترداد المباشر
+  // (refund-user) موقوفان نهائياً على الخادم (503) — حُذف استدعاؤهما من
+  // الواجهة؛ الاسترداد النقدي عبر الوكيل غير متاح حتى إثبات تسليم النقد
+  // أو التحويل الخارجي والتسوية (سياسة الخادم refundExecutionAvailable=false).
 
   /// الوكيل: طلب تسوية مع الإدارة (IN: تسليم سيولة / OUT: صرف سيولة)
   Future<OpResult> agentSettleRequest({
@@ -3091,8 +3268,169 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  /// عدّاد تغيّر البيانات محلياً/على الخادم — يُزاد **متزامناً** في bump() فوراً
+  /// (v16.46.5): شاشات المذكرة A2ZMemoFuture تعيد التحميل معه، أما serverGeneration
+  /// فلا يزاد إلا بعد اكتمال refresh() المتزامن — في الاختبارات (بلا خادم) لا
+  /// يكتمل أبداً فتبقى شاشة نقطة البيع على وردية قديمة (اختبار P02).
+  int dataVersion = 0;
+
   void bump() {
+    dataVersion++;
     refresh();
     notifyListeners();
   }
+
+  // ============================================================
+  // v16.46.5 (ADMIN-OVERVIEW-SERVER-FIRST) — مركز القيادة: أرقام الخادم
+  // توجيه المالك: «ما يجب التحقق من الخادم يجب التحقق من الخادم» — كان مركز
+  // القيادة يبني KPIs الرقابة من sqlite الجهاز فحسب (QA r2: 13 مستخدماً
+  // محلياً مقابل 9 على الخادم). الآن: GET /admin/overview هو مصدر الأرقام
+  // عند الاتصال، وقاعدة الجهاز احتياط عند غيابه (403/404/أوفلاين → null).
+  // حدود هذه الدورة (دين موثق): بطاقات الأرقام فقط — المستخدمون/المتاجر/
+  // الطلبات/القيود + مجموعات KYC + حجم اليوم. القوائم والتنقل التفصيلي
+  // (آخر القيود، الفحوص الرقابية الثمانية، حالة التوقف) يبقى من قاعدة
+  // الجهاز؛ ترحيله للخادم دورة منفصلة (انظر parseAdminOverviewServerKpis).
+  // ============================================================
+
+  /// آخر استجابة /admin/overview ناجحة (خام كما جاءت من الخادم) — كاش قصير
+  /// لأن الاستطلاع الدوري (كل 25 ث) يعيد تنفيذ محمّل اللوحة مع كل جيل مزامنة.
+  Map<String, dynamic>? _adminOverviewCache;
+
+  /// لحظة آخر جلب ناجح — بعدها بنافذة الصلاحية يُعاد الجلب لا إعادة الاستخدام.
+  DateTime _adminOverviewCacheAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// نافذة صلاحية كاش KPIs (~30 ث) — أقصر قليلاً من الاستطلاع حتى يظل رقم
+  /// الخادم طازجاً دون طلب جديد مع كل جيل مزامنة متتالٍ.
+  static const Duration _adminOverviewStaleAfter = Duration(seconds: 30);
+
+  /// KPI مركز القيادة من الخادم (raw) مع كاش ~30 ث:
+  ///  - بلا جلسة أو خادم غير متاح → null فوراً (كما يحرس _syncServerOrdersFromApi).
+  ///  - 403 (ليست صلاحية أدمن) / 404 (خادم قديم بلا نقطة overview) → null بهدوء.
+  ///  - فشل اتصال آخر → null ويُسجل السبب في lastServerNotice (نمط دوال الجلب).
+  /// الواجهة (admin_overview_view) تسقط عند null لأرقام قاعدة الجهاز بشارة
+  /// «بيانات محلية» — لا شيء يُكسر في الوضع المحلي.
+  Future<Map<String, dynamic>?> fetchAdminOverview({bool force = false}) async {
+    if (me == null) {
+      _adminOverviewCache = null; // بلا جلسة: لا كاش أدمن يُترك بعد الخروج
+      return null;
+    }
+    if (!serverOnline) return null;
+    if (!force && _adminOverviewCache != null && DateTime.now().difference(_adminOverviewCacheAt) < _adminOverviewStaleAfter) {
+      return _adminOverviewCache;
+    }
+    try {
+      final res = await ApiClient.instance.get(Endpoints.adminOverview);
+      _adminOverviewCache = res;
+      _adminOverviewCacheAt = DateTime.now();
+      return res;
+    } on ApiException catch (e) {
+      // 403: حساب بلا صلاحية أدمن · 404: خادم قبل إضافة overview — حالة
+      // متوقعة لا تُسجل إزعاجاً؛ في الحالتين تعمل اللوحة بأرقام الجهاز.
+      if (e.statusCode == 403 || e.statusCode == 404) return null;
+      _recordFetchFailure('fetchAdminOverview', e);
+      return null;
+    } catch (err) {
+      _recordFetchFailure('fetchAdminOverview', err);
+      return null;
+    }
+  }
+}
+
+// ============================================================
+// v16.46.5 (ADMIN-OVERVIEW-SERVER-FIRST) — تحليل KPIs الخادم (دوال نقية)
+// الحقول حرفياً كما يعيدها معالج الخادم (src/app/api/admin/[action]/route.ts
+// · action 'overview' — ok() يبسط البيانات في أعلى الجسم):
+//   usersTotal · usersNewToday · kyc{PENDING,SUBMITTED,VERIFIED,REJECTED} ·
+//   storesTotal · storesActive · ordersToday · ordersTotal · entriesToday ·
+//   entriesTotal · todayVolumeUsd(نص toFixed(2)) · lastEntry · recentEntries ·
+//   checks · systemHalted · haltReason
+// لا حالة ولا شبكة هنا — قابلة للاختبار مباشرة
+// (test/admin_overview_server_v16_46_5_test.dart).
+// ============================================================
+
+/// أرقام KPI مركز القيادة كما يبعدها الخادم — الحقيقة الرقابية عند الاتصال.
+/// kyc == null يعني أن الخادم لم يبعدها فيُبقى توزيع الجهاز عند الدمج.
+class AdminOverviewServerKpis {
+  final int usersTotal;
+  final int usersNewToday;
+  final Map<String, int>? kyc;
+  final int storesTotal;
+  final int storesActive;
+  final int ordersToday;
+  final int ordersTotal;
+  final int entriesToday;
+  final int entriesTotal;
+  final double todayVolumeUsd;
+
+  const AdminOverviewServerKpis({
+    required this.usersTotal,
+    required this.usersNewToday,
+    this.kyc,
+    required this.storesTotal,
+    required this.storesActive,
+    required this.ordersToday,
+    required this.ordersTotal,
+    required this.entriesToday,
+    required this.entriesTotal,
+    required this.todayVolumeUsd,
+  });
+}
+
+/// تحليل دفاعي لاستجابة /admin/overview (نمط v16.3: بلا استثناءات):
+///  - null (أوفلاين/403/404) أو بلا الأرقام الأساسية → null = استخدم أرقام الجهاز.
+///  - «todayVolumeUsd» نص رقمي على الخادم (toFixed) ويُقبل رقماً كذلك.
+AdminOverviewServerKpis? parseAdminOverviewServerKpis(Map<String, dynamic>? res) {
+  if (res == null) return null;
+  final usersTotal = ServerResponse.numv(res['usersTotal'])?.toInt();
+  final storesTotal = ServerResponse.numv(res['storesTotal'])?.toInt();
+  final ordersTotal = ServerResponse.numv(res['ordersTotal'])?.toInt();
+  final entriesTotal = ServerResponse.numv(res['entriesTotal'])?.toInt();
+  // الأركان الأربعة: غياب أي منها يعني استجابة ليست نظرة عامة صالحة
+  if (usersTotal == null || storesTotal == null || ordersTotal == null || entriesTotal == null) {
+    return null;
+  }
+  Map<String, int>? kyc;
+  final rawKyc = res['kyc'];
+  if (rawKyc is Map) {
+    kyc = <String, int>{
+      for (final e in rawKyc.entries) e.key.toString(): ServerResponse.numv(e.value)?.toInt() ?? 0,
+    };
+  }
+  return AdminOverviewServerKpis(
+    usersTotal: usersTotal,
+    usersNewToday: ServerResponse.numv(res['usersNewToday'])?.toInt() ?? 0,
+    kyc: kyc,
+    storesTotal: storesTotal,
+    storesActive: ServerResponse.numv(res['storesActive'])?.toInt() ?? 0,
+    ordersToday: ServerResponse.numv(res['ordersToday'])?.toInt() ?? 0,
+    ordersTotal: ordersTotal,
+    entriesToday: ServerResponse.numv(res['entriesToday'])?.toInt() ?? 0,
+    entriesTotal: entriesTotal,
+    todayVolumeUsd: ServerResponse.numv(res['todayVolumeUsd'])?.toDouble() ?? 0.0,
+  );
+}
+
+/// دمج أرقام الخادم فوق بيانات الجهاز لمركز القيادة:
+///  - server == null → local كما هو حرفياً (الوضع المحلي/فشل الجلب).
+///  - server != null → بطاقات الأرقام من الخادم؛ القوائم والفحوص الثمانية
+///    وحالة التوقف تبقى من local (دين الدورة: الترحيل لاحقاً).
+AdminOverviewData applyServerOverviewKpis(AdminOverviewData local, AdminOverviewServerKpis? server) {
+  if (server == null) return local;
+  return AdminOverviewData(
+    usersTotal: server.usersTotal,
+    usersNewToday: server.usersNewToday,
+    kyc: server.kyc ?? local.kyc,
+    storesTotal: server.storesTotal,
+    storesActive: server.storesActive,
+    ordersToday: server.ordersToday,
+    ordersTotal: server.ordersTotal,
+    entriesToday: server.entriesToday,
+    entriesTotal: server.entriesTotal,
+    todayVolumeUsd: server.todayVolumeUsd,
+    lastEntry: local.lastEntry,
+    recentEntries: local.recentEntries,
+    checks: local.checks,
+    systemHalted: local.systemHalted,
+    haltReason: local.haltReason,
+  );
 }

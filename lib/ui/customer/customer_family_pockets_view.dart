@@ -840,7 +840,9 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
 
     if (!mounted) return;
     int selectedPocketId = pockets.first.id;
-    final amtCtrl = TextEditingController(text: '100');
+    // v16.46.5 (QA العائلة): الحقل يبدأ فارغاً — كانت القيمة المبدئية «100»
+    // تجعل ضغط المبالغ السريعة (+100) بلا أثر مرئي؛ الآن يملؤها الاختيار.
+    final amtCtrl = TextEditingController();
     bool showReceipt = false;
     String receiptCode = '';
 
@@ -969,6 +971,7 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         labelText: 'المبلغ المراد تحويله',
+                        hintText: 'مثال: 1000',
                         suffixText: cur,
                         prefixIcon: const Icon(Icons.payments_rounded),
                         border: const OutlineInputBorder(),
@@ -1042,9 +1045,9 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                         // الوحدات الصغرى (0.01) — النص 1000 يعني 1,000 ر.ي (كان يُرسل 1000 وحدة = 10 ر.ي)
                         final amt = Money.parseCur(amtCtrl.text, cur: cur);
                         if (amt <= 0) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('الرجاء إدخال مبلغ صحيح أكبر من صفر')),
-                          );
+                          // v16.46.5 (QA العائلة): التغذية الراجعة داخل الورقة نفسها —
+                          // SnackBar على سقالة الصفحة تبقى مغطاة بالورقة فلا تُرى (لا رد فعل إطلاقاً)
+                          toast(ctx, 'الرجاء إدخال مبلغ صحيح أكبر من صفر', error: true);
                           return;
                         }
 
@@ -1063,9 +1066,8 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
                             receiptCode = eCode;
                           });
                         } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(res.message), backgroundColor: A2Z.destructive),
-                          );
+                          // النتيجة الحقيقية بمبلغها (مثل: رصيدك غير كافٍ — المتاح …)
+                          toast(ctx, res.message, error: true);
                         }
                       },
                       child: const Text('تأكيد التغذية الفورية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),

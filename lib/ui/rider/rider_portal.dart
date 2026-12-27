@@ -10,7 +10,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
 import '../../core/driver_location.dart';
 import '../../core/format.dart';
@@ -24,44 +23,13 @@ import '../common/settings.dart';
 import '../notifications_screen.dart';
 import '../common/geo_qr_views.dart';
 import 'rider_history_earnings_view.dart';
+import 'rider_vehicle_input.dart';
 
 class RiderPortal extends StatefulWidget {
   const RiderPortal({super.key});
 
   @override
   State<RiderPortal> createState() => _RiderPortalState();
-}
-
-/// فتح طلب اتصال هاتفي حقيقي عبر تطبيق الهاتف — برسالة عربية عند غياب الرقم أو تعذر الفتح
-Future<void> launchPhoneCall(BuildContext context, String? phone) async {
-  final digits = (phone ?? '').replaceAll(RegExp(r'\D'), '');
-  if (digits.isEmpty) {
-    toast(context, 'رقم الهاتف غير متاح', error: true);
-    return;
-  }
-  try {
-    final launched = await launchUrl(Uri(scheme: 'tel', path: digits), mode: LaunchMode.externalApplication);
-    if (!launched && context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
-  } catch (_) {
-    if (context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
-  }
-}
-
-/// فتح محادثة واتساب حقيقية مع الرقم (9 أرقام تبدأ بـ 7 → تُسبق بـ 967)
-Future<void> launchWhatsApp(BuildContext context, String? phone, {String? message}) async {
-  var digits = (phone ?? '').replaceAll(RegExp(r'\D'), '');
-  if (digits.isEmpty) {
-    toast(context, 'رقم الهاتف غير متاح', error: true);
-    return;
-  }
-  if (digits.length == 9 && digits.startsWith('7')) digits = '967$digits';
-  try {
-    final uri = Uri.parse('https://wa.me/$digits${message == null ? '' : '?text=${Uri.encodeComponent(message)}'}');
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
-  } catch (_) {
-    if (context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
-  }
 }
 
 class _RiderPortalState extends State<RiderPortal> {
@@ -461,7 +429,7 @@ class _TaskCard extends StatelessWidget {
                       onPressed: () async {
                         final owner = store == null ? null : await app.repo.userById(store.ownerId);
                         if (!context.mounted) return;
-                        await launchPhoneCall(context, owner?.phone);
+                        await a2zLaunchCall(context, owner?.phone);
                       },
                     ),
                   ]),
@@ -478,7 +446,7 @@ class _TaskCard extends StatelessWidget {
                     IconButton(
                       icon: Icon(Icons.phone, size: 18, color: A2Z.okOf(context)),
                       tooltip: 'اتصال بالعميل',
-                      onPressed: () => launchPhoneCall(context, customer?.phone),
+                      onPressed: () => a2zLaunchCall(context, customer?.phone),
                     ),
                     IconButton(
                       icon: const Icon(Icons.map, size: 18, color: A2Z.primary),
@@ -559,7 +527,7 @@ class _TaskCard extends StatelessWidget {
                           side: const BorderSide(color: Color(0xFF25D366)),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
-            onPressed: () => launchWhatsApp(context, customer?.phone, message: 'مرحباً ${customer?.name ?? ""}، معك كابتن توصيل A2Z بخصوص الطلب ${o.code} '),
+            onPressed: () => a2zLaunchWhatsApp(context, customer?.phone, message: 'مرحباً ${customer?.name ?? ""}، معك كابتن توصيل A2Z بخصوص الطلب ${o.code} '),
                         icon: const Icon(Icons.chat_bubble_outline, size: 16),
                         label: const Text('واتساب العميل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                       ),
@@ -1153,6 +1121,9 @@ class _LiveLocationToggleState extends State<_LiveLocationToggle> {
 }
 
 // ==================== حساب الكابتن والإعدادات ====================
+// v16.46.5 (QA rider #3): تفكيك «نطاق التوصيل» في ملف نقي بجانب هذا
+// (rider_vehicle_input.dart) ليُختبر وحده دون تبعيات الواجهة.
+
 class _RiderProfile extends StatefulWidget {
   const _RiderProfile();
 
@@ -1166,6 +1137,7 @@ class _RiderProfileState extends State<_RiderProfile> {
   String _vehicleType = 'دراجة نارية (Motorcycle)';
   String _plate = '';
   String _range = '';
+  String _rangeRegion = '';
 
   @override
   void initState() {
@@ -1187,6 +1159,7 @@ class _RiderProfileState extends State<_RiderProfile> {
       repo.setting('rider_vehicle_$id'),
       repo.setting('rider_plate_$id'),
       repo.setting('rider_range_$id'),
+      repo.setting('rider_range_region_$id'),
     ]);
     if (!mounted) return;
     setState(() {
@@ -1194,10 +1167,12 @@ class _RiderProfileState extends State<_RiderProfile> {
       final vehicle = results[1];
       final plate = results[2];
       final range = results[3];
+      final rangeRegion = results[4];
       if (online != null) _isOnline = online == '1';
       if (vehicle != null && vehicle.isNotEmpty) _vehicleType = vehicle;
       if (plate != null) _plate = plate;
       if (range != null) _range = range;
+      if (rangeRegion != null) _rangeRegion = rangeRegion;
     });
   }
 
@@ -1226,10 +1201,16 @@ class _RiderProfileState extends State<_RiderProfile> {
     if (mounted && !r.ok) toast(context, r.message, error: true);
   }
 
+  /// التسمية المعروضة للنطاق: «المنطقة — القيمة» إن حُفظت المنطقة بجانبها
+  String get _rangeDisplay {
+    if (_range.isEmpty) return '';
+    return _rangeRegion.isEmpty ? _range : '$_rangeRegion — $_range';
+  }
+
   /// تحرير رقم اللوحة ونطاق التوصيل (كانا نصين ثابتين «7421 - صنعاء» / «أمانة العاصمة — 15 كم»)
   void _editVehicleDetails() {
     final plateCtrl = TextEditingController(text: _plate);
-    final rangeCtrl = TextEditingController(text: _range);
+    final rangeCtrl = TextEditingController(text: _rangeDisplay);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1246,18 +1227,32 @@ class _RiderProfileState extends State<_RiderProfile> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           FilledButton(
             onPressed: () {
+              // v16.46.5 (QA rider #3): صيغة التوثيق «أمانة العاصمة — 15 كم»
+              // كانت تُسقط بصمت؛ الآن تُفكَّك إلى قيمة أساس (الأرقام + «كم»)
+              // يقبلها مسار الحفظ، والمنطقة تُخزَّن بجانبها للعرض، ومدخل بلا
+              // أرقام يُرفض برسالة صريحة لا صمتاً.
+              final parsed = parseRiderRangeInput(rangeCtrl.text);
+              if (parsed == null) {
+                toast(ctx, 'نطاق التوصيل غير صالح — أدخل المسافة بالكيلومترات، مثال: أمانة العاصمة — 15 كم', error: true);
+                return;
+              }
               Navigator.pop(ctx);
               final plate = plateCtrl.text.trim();
-              final range = rangeCtrl.text.trim();
               setState(() {
                 _plate = plate;
-                _range = range;
+                _range = parsed.value;
+                _rangeRegion = parsed.region;
               });
+              final app = context.read<AppState>();
+              final id = app.me?.id;
+              final cur = (app.apiDriverProfile?['available'] as bool?) ?? _isOnline;
+              if (id != null) {
+                // المنطقة عرض محلي فقط — القيمة الأساس هي التي تسافر للحفظ
+                unawaited(app.repo.saveSetting('rider_range_region_$id', parsed.region));
+              }
               // v16.46.1: الحفظ عبر الخادم (مع المحلي داخلياً) — يوحد بيانات
               // المركبة على كل أجهزة الكابتن
-              final app = context.read<AppState>();
-              final cur = (app.apiDriverProfile?['available'] as bool?) ?? _isOnline;
-              unawaited(app.setDriverProfile(available: cur, plate: plate, rangeLabel: range).then((r) {
+              unawaited(app.setDriverProfile(available: cur, plate: plate, rangeLabel: parsed.value).then((r) {
                 if (mounted && !r.ok) toast(context, r.message, error: true);
               }));
               toast(context, 'تم حفظ بيانات المركبة');
@@ -1332,7 +1327,7 @@ class _RiderProfileState extends State<_RiderProfile> {
               A2ZSettingsTile(
                 icon: Icons.pin_outlined,
                 title: 'رقم اللوحة ونطاق التوصيل',
-                subtitle: '${_plate.isEmpty ? 'اللوحة غير محددة' : _plate} • ${_range.isEmpty ? 'النطاق غير محدد' : _range}',
+                subtitle: '${_plate.isEmpty ? 'اللوحة غير محددة' : _plate} • ${_rangeDisplay.isEmpty ? 'النطاق غير محدد' : _rangeDisplay}',
                 onTap: _editVehicleDetails,
               ),
               Padding(

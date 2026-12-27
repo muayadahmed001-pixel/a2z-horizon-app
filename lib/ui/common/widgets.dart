@@ -3,9 +3,12 @@
 // SectionHead / StatTile / StatusChip / EmptyState / ConfirmMoney / MoneyText
 // ============================================================
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/pay_pin.dart';
@@ -533,6 +536,68 @@ void toast(BuildContext context, String msg, {bool error = false, bool warning =
             ? const Duration(milliseconds: 3800)
             : const Duration(milliseconds: 2800),
   );
+}
+
+// ============================================================
+// v16.46.5 (QA rider #2): روابط الاتصال والواتساب عبر مساعد واحد —
+// روابط tel: على الويب تفتح about:blank فتُفرغ الصفحة (عيب QA)، فيُنسخ
+// الرقم إلى الحافظة بدلاً منها؛ وبقية المنصات تفتح التطبيق كما كان.
+// ============================================================
+
+/// نسخ رقم اتصال إلى الحافظة مع إشعار — بديل الويب الآمن لفتح تطبيق الهاتف
+void a2zCopyPhone(BuildContext context, String digits) {
+  Clipboard.setData(ClipboardData(text: digits));
+  toast(context, 'تم نسخ الرقم — استخدمه من تطبيق الهاتف');
+}
+
+/// فتح طلب اتصال هاتفي برقم [phone]: على الويب تُنسخ الأرقام إلى الحافظة
+/// (روابط tel: تفرّغ الصفحة هناك)، وعلى بقية المنصات يُفتح تطبيق الهاتف
+/// برسالة عربية عند تعذر الفتح.
+Future<void> a2zLaunchCall(BuildContext context, String? phone) async {
+  final digits = (phone ?? '').replaceAll(RegExp(r'\D'), '');
+  if (digits.isEmpty) {
+    toast(context, 'رقم الهاتف غير متاح', error: true);
+    return;
+  }
+  if (kIsWeb) {
+    a2zCopyPhone(context, digits);
+    return;
+  }
+  try {
+    final launched = await launchUrl(Uri(scheme: 'tel', path: digits), mode: LaunchMode.externalApplication);
+    if (!launched && context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+  } catch (_) {
+    if (context.mounted) toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+  }
+}
+
+/// فتح محادثة واتساب مع [phone] عبر wa.me: رابط https يفتح على الويب أيضاً،
+/// وعند تعذر فتحه يُنسخ الرقم إلى الحافظة. الأرقام المحلية اليمنية
+/// (9 أرقام تبدأ بـ7) تُسبق بمفتاح 967، و[message] نص اختياري للرسالة.
+Future<void> a2zLaunchWhatsApp(BuildContext context, String? phone, {String? message}) async {
+  var digits = (phone ?? '').replaceAll(RegExp(r'\D'), '');
+  if (digits.startsWith('00')) digits = digits.substring(2);
+  if (digits.length == 9 && digits.startsWith('7')) digits = '967$digits';
+  if (digits.isEmpty) {
+    toast(context, 'رقم الهاتف غير متاح', error: true);
+    return;
+  }
+  final uri = Uri.parse('https://wa.me/$digits${message == null ? '' : '?text=${Uri.encodeComponent(message)}'}');
+  void fallback() {
+    if (!context.mounted) return;
+    if (kIsWeb) {
+      a2zCopyPhone(context, digits);
+    } else {
+      toast(context, 'لا يوجد تطبيق لفتح هذا الرابط', error: true);
+    }
+  }
+
+  try {
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched) fallback();
+  } catch (_) {
+    fallback();
+  }
 }
 
 /// شريط علوي مخصص لصفحات الأدوار (خلفية بيضاء + أفاتار + إشعارات)

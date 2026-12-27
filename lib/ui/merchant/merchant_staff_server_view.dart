@@ -199,10 +199,32 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
         toast(context, (res['message'] ?? 'تعذر إرسال الدعوة').toString(), error: true);
       }
     } on ApiException catch (e) {
-      toast(context, ServerErrors.message(e), error: true);
+      // v16.46.5 (QA r2-08): رفض الخادم العام «لا يمكن إرسال دعوة لهذا الحساب»
+      // كان يخفي السبب الحقيقي (الهاتف مسجل مسبقاً لحساب آخر — نفس ما يكشفه
+      // مسار «إضافة موظف») — نكشفه هنا أيضاً ببحث محلي بالهاتف.
+      if (!mounted) return;
+      final app = context.read<AppState>();
+      final reason = await _inviteRejectionReason(app, phone, ServerErrors.message(e));
+      if (!mounted) return;
+      toast(context, reason, error: true);
     } catch (_) {
       toast(context, 'تعذر الوصول للخادم — تحقق من الاتصال', error: true);
     }
+  }
+
+  /// سبب الرفض الحقيقي للدعوة إن كان الرقم مسجلاً لحساب آخر على هذا الجهاز
+  /// (الخادم يرفضه برسالة عامة) — وإلا رسالة الخادم الأصلية كما هي.
+  Future<String> _inviteRejectionReason(AppState app, String phone, String fallback) async {
+    try {
+      final existing = await app.repo.userByPhone(phone);
+      if (existing != null) {
+        if (app.me != null && existing.id == app.me!.id) {
+          return 'رقم هاتفك نفسه — لا يمكنك دعوة نفسك إلى فريق الفرع؛ استخدم رقماً آخر للموظف';
+        }
+        return 'رقم الهاتف مسجل مسبقاً لحساب آخر — لا يمكن إرسال دعوة لهذا الحساب؛ استخدم «إضافة موظف» برقم مختلف';
+      }
+    } catch (_) {}
+    return fallback;
   }
 
   Future<void> _cancelInvitation(Map<String, dynamic> inv) async {
